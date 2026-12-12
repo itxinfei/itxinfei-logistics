@@ -46,37 +46,21 @@ public final class CoordTransform {
     private static final double X_PI = PI * 3000.0 / 180.0;
 
     /**
-     * 判断坐标是否在中国境外（标准 eviltransform 判断，含边境线细化矩形）
+     * 判断坐标是否在中国境外。
+     *
+     * <p>口径采用 eviltransform 公开标准实现的<b>包围盒</b>：经度 [72.004, 137.8347]、
+     * 纬度 [0.8293, 55.8271] 之外即境外（GCJ02 仅在中国大陆有效，境外不加偏移）。
+     * 曾有一版额外用若干矩形“细化”国界，会把乌鲁木齐/兰州/拉萨/昆明/西宁与整个海南岛
+     * 判为境外（实测 (87.62,43.82)→true、(109.51,18.25)→true），导致这些地区的 GPS 上报被直接拒收，
+     * 已回退为标准包围盒（2026-12-12）。</p>
      *
      * @param lng 经度
      * @param lat 纬度
      * @return true-境外（不加偏移）
      */
     public static boolean outOfChina(double lng, double lat) {
-        // 基础包围盒
-        if (lng < 72.004 || lng > 137.8347) {
-            return true;
-        }
-        if (lat < 0.8293 || lat > 55.8271) {
-            return true;
-        }
-        // 细化排除：边境线外但落在基础包围盒内的区域
-        if (lng < 104.005 && lat > 24.632) {
-            return true;
-        }
-        if (lng < 111.667 && lat > 42.353) {
-            return true;
-        }
-        if (lng > 122.928 && lat < 29.618) {
-            return true;
-        }
-        if (lng < 120.86 && lat < 19.902) {
-            return true;
-        }
-        if (lng > 121.257 && lat < 21.234) {
-            return true;
-        }
-        return false;
+        // 基础包围盒（eviltransform 标准实现，含端点）
+        return lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271;
     }
 
     /**

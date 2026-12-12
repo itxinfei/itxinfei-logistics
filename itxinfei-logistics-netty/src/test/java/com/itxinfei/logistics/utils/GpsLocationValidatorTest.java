@@ -19,12 +19,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li>经度 [-180,180]、纬度 [-90,90]；</li>
  *   <li>设备时间必须真实存在（yyyyMMddHHmmss，严格解析，0230/2 月 30 日拒绝）；</li>
  *   <li>type 仅 truck/courier，大小写不敏感；</li>
- *   <li>境内判定（{@link CoordTransform#outOfChina}）。</li>
  * </ul>
  *
- * <p>注：本测试只固化"确定正确"的口径。境内判定中 {@code outOfChina} 的细化排除矩形
- * 会把乌鲁木齐/兰州/拉萨等省会城市判成境外（实测 {@code (87.62,43.82)} → outOfChina=true），
- * 该缺陷单列跟进，不在本类里写会失败的断言。</p>
+ * <p>境内判定走 {@link CoordTransform#outOfChina}，口径为 eviltransform 标准包围盒
+ * （2026-12-12 回退了会误伤西北/东北城市的“细化矩形”版）。曾被误判的城市已全部写进
+ * {@link #testMajorChineseCitiesAreWithinChina()}，防止回退。</p>
  */
 class GpsLocationValidatorTest {
 
@@ -91,7 +90,7 @@ class GpsLocationValidatorTest {
     // ==================== 境内判定 ====================
 
     @Test
-    @DisplayName("国内主要城市必须判为境内")
+    @DisplayName("国内主要城市必须判为境内（含曾被误判的西北/东北城市）")
     void testMajorChineseCitiesAreWithinChina() {
         double[][] cities = {
                 {116.40, 39.90},   // 北京
@@ -102,11 +101,29 @@ class GpsLocationValidatorTest {
                 {104.07, 30.67},   // 成都
                 {108.94, 34.34},   // 西安
                 {126.53, 45.80},   // 哈尔滨
+                {87.62, 43.82},    // 乌鲁木齐（旧“细化矩形”版会误判为境外）
+                {103.83, 36.06},   // 兰州
+                {91.11, 29.66},    // 拉萨
+                {102.72, 25.04},   // 昆明
+                {101.78, 36.62},   // 西宁
+                {109.51, 18.25},   // 三亚（旧版把海南岛判为境外）
         };
         for (double[] c : cities) {
             assertTrue(GpsLocationValidator.isWithinChina(c[0], c[1]),
                     String.format("城市坐标 (%.2f, %.2f) 被误判为境外", c[0], c[1]));
         }
+    }
+
+    @Test
+    @DisplayName("包围盒端点含边界：恰好落在边界上仍算境内")
+    void testBoundingBoxEndpointsInclusive() {
+        assertTrue(GpsLocationValidator.isWithinChina(72.004, 30.0), "经度下界含端点");
+        assertTrue(GpsLocationValidator.isWithinChina(137.8347, 40.0), "经度上界含端点");
+        assertTrue(GpsLocationValidator.isWithinChina(116.4, 0.8293), "纬度下界含端点");
+        assertTrue(GpsLocationValidator.isWithinChina(116.4, 55.8271), "纬度上界含端点");
+        // 越界即境外
+        assertFalse(GpsLocationValidator.isWithinChina(72.0039, 30.0));
+        assertFalse(GpsLocationValidator.isWithinChina(137.8348, 40.0));
     }
 
     @Test

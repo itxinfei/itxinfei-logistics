@@ -253,13 +253,15 @@ public class BaiduGeoClient implements GeoClient {
     private static final double GCJ_EE = 0.00669342162296594323;
     private static final double BD_X_PI = Math.PI * 3000.0 / 180.0;
 
+    /**
+     * 境内外判定：与 {@code itxinfei-logistics-netty CoordTransform#outOfChina} 保持同一口径
+     * （eviltransform 标准包围盒，2026-12-12 同步回退；两处需一并修改）。
+     *
+     * <p>旧版额外用若干矩形“细化”国界，会把乌鲁木齐/兰州/拉萨/昆明/西宁与海南岛判成境外，
+     * 已删除。若后续再做边界细化，必须先有权威数据源并在两处同步。</p>
+     */
     private static boolean outOfChina(double lng, double lat) {
-        return lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271
-                || (lng < 104.005 && lat > 24.632)
-                || (lng < 111.667 && lat > 42.353)
-                || (lng > 122.928 && lat < 29.618)
-                || (lng < 120.86 && lat < 19.902)
-                || (lng > 121.257 && lat < 21.234);
+        return lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271;
     }
 
     private static double[] wgs84ToGcj02(double lng, double lat) {
