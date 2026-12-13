@@ -105,6 +105,8 @@ const refreshQueue = () => { queueCount.value = getOfflineQueue().length; };
 // 401 时队列无法清完，会话内只提示一次，避免每次 onShow 重复弹
 let offlineAuthNotified = false;
 const silentFlush = async () => {
+  // 与手动补传共用 flushing 锁，避免 onShow 与点击并发导致同 id 重复发送
+  if (flushing.value) return;
   if (!getOfflineQueue().length) return;
   const r = await flushQueue();
   refreshQueue();

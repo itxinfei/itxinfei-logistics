@@ -192,8 +192,24 @@ export function locationPush(data: any) {
       method: 'POST',
       data,
       header,
-      // 定位上报失败静默入离线队列，避免频繁弹窗
-      success: (res: any) => resolve(res.data),
+      // 定位上报失败静默入离线队列，避免频繁弹窗；仅 HTTP 2xx 判成功（DRV-04）
+      success: (res: any) => {
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          resolve(res.data)
+          return
+        }
+        if (res.statusCode === 401) {
+          handle401()
+        }
+        enqueueOffline({
+          id: 'loc_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+          url: NETTY_BASE + '/netty/push',
+          method: 'POST',
+          data,
+        })
+        trimQueue()
+        reject(new Error('定位上报失败，已加入离线队列'))
+      },
       fail: () => {
         enqueueOffline({
           id: 'loc_' + Date.now() + '_' + Math.floor(Math.random() * 10000),

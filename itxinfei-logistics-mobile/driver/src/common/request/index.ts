@@ -76,7 +76,8 @@ export function request<T = any>(
       },
       fail: () => {
         uni.showToast({ title: '网络连接失败', icon: 'none' })
-        reject(new Error('网络连接失败'))
+        // network 标记：供离线队列判定「网络层失败」用，避免依赖错误文案
+        reject(Object.assign(new Error('网络连接失败'), { network: true }))
       },
     })
   })

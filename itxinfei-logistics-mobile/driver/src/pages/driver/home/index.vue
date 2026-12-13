@@ -355,6 +355,8 @@ async function loadTruck() {
 // 与 courier/customer 对齐；司机端原为离线队列唯一闭环端，补齐自动触发
 let offlineAuthNotified = false
 async function silentFlush() {
+  // 与立即上报/手动补传共用 flushing 锁，避免并发导致同 id 重复发送
+  if (flushing.value) return
   if (!getOfflineQueue().length) return
   const r = await flushQueue()
   refreshQueue()

@@ -15,11 +15,12 @@ import { isDemo, demoCaptcha, checkDemoCaptcha, DEMO_ATTACHMENT } from '../../de
 import { enqueueOffline, type OfflineItem } from '../utils/offline'
 import { trimQueue } from '../utils/flushQueue'
 
-// 写操作离线兜底（DRV-04）：仅网络层失败（request 封装 reject 「网络连接失败」）入队；
-// 业务错误码（如库存不足/状态不允许）不入队，避免恢复后重复提交垃圾。
+// 写操作离线兜底（DRV-04）：仅网络层失败（request 封装带 network 标记）入队；
+// 业务错误码（如库存不足/状态不允许）与 401 不入队，避免恢复后重复提交垃圾。
 function withOfflineQueue<T>(p: Promise<T>, item: Omit<OfflineItem, 'ts'>): Promise<T> {
   return p.catch((e: any) => {
-    if (String(e?.message || '') === '网络连接失败') {
+    const networkErr = e?.network === true || String(e?.message || '') === '网络连接失败'
+    if (networkErr && typeof e?.code === 'undefined') {
       enqueueOffline(item)
       trimQueue()
     }

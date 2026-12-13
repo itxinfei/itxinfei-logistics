@@ -208,24 +208,41 @@ public class BusinessHallController {
     @PostMapping("/courier/scope")
     @SaCheckPermission("courier:update")
     public Result saveCourierScope(@RequestBody CourierScopeVo vo) {
-        //验证和处理范围和区域信息
+        //验证和处理范围和区域信息（空数组＝清空该快递员范围，符合全量覆盖口径）
         Result result = validateParam(vo);
         if (!"0".equals(result.get("code").toString())) {
             return result;
         }
-        //保存前先清理一遍
-        CourierScopeDto deleteDto = new CourierScopeDto();
-        deleteDto.setUserId(vo.getCourier().getUserId());
-        courierScopeFeign.deleteCourierScope(deleteDto);
-        //保存数据
-        List<CourierScopeDto> saveList = vo.getAreas().stream().map(areaVo -> {
-            CourierScopeDto dto = new CourierScopeDto();
-            dto.setAreaId(areaVo.getId());
-            dto.setUserId(vo.getCourier().getUserId());
-            dto.setMutiPoints(areaVo.getMutiPoints());
-            return dto;
-        }).collect(Collectors.toList());
-        courierScopeFeign.batchSaveCourierScope(saveList);
+        String userId = vo.getCourier().getUserId();
+        // 先取旧范围：删除后若保存失败则回滚，避免「旧的删了、新的没存上」
+        List<CourierScopeDto> oldList = courierScopeFeign.findAllCourierScope(null, userId);
+        try {
+            //保存前先清理一遍
+            CourierScopeDto deleteDto = new CourierScopeDto();
+            deleteDto.setUserId(userId);
+            courierScopeFeign.deleteCourierScope(deleteDto);
+            //保存数据
+            List<CourierScopeDto> saveList = vo.getAreas().stream().map(areaVo -> {
+                CourierScopeDto dto = new CourierScopeDto();
+                dto.setAreaId(areaVo.getId());
+                dto.setUserId(userId);
+                dto.setMutiPoints(areaVo.getMutiPoints());
+                return dto;
+            }).collect(Collectors.toList());
+            if (!saveList.isEmpty()) {
+                courierScopeFeign.batchSaveCourierScope(saveList);
+            }
+        } catch (Exception e) {
+            // 回滚旧范围（best-effort）
+            if (oldList != null && !oldList.isEmpty()) {
+                try {
+                    courierScopeFeign.batchSaveCourierScope(oldList);
+                } catch (Exception ignored) {
+                    // 回滚失败不掩盖原始错误
+                }
+            }
+            return Result.error(5000, "范围保存失败，请稍后重试");
+        }
         return Result.ok();
     }
 
@@ -237,45 +254,58 @@ public class BusinessHallController {
      */
     private Result validateParam(CourierScopeVo vo) {
         List<AreaSimpleVo> areas = vo.getAreas();
-        if (areas == null || areas.size() == 0) {
+        if (areas == null) {
             return Result.error(5000, "范围信息为空");
-        } else {
-            for (AreaSimpleVo areaSimpleVo : areas) {
-                String adcodeOld = "";
-                AreaDTO area = new AreaDTO();
-                //一个区域的多个范围
-                List<List<Map>> list = areaSimpleVo.getMutiPoints();
-                if (list == null || list.size() == 0) {
-                    return Result.error(5000, "范围信息为空");
-                } else {
-                    for (List<Map> listMap : list) {
-                        for(int i=0;i<listMap.size();i++){
-                            Map pointMap = listMap.get(i);
-                            String point = getPoint(pointMap);
-                            Map map = geoClient.reverseGeocode(point);
-                            String adcode = map.getOrDefault("adcode", "").toString();
-                            if (StringUtils.isBlank(adcode)) {
-                                return Result.error(5000, "根据地图获取区划编码为空");
-                            } else {
-                                if (!StringUtils.equals(adcode, adcodeOld) && i>0) {
-                                    return Result.error(5000, "一个机构作业范围必须在一个区域内");
-                                }
-                                // 远程调用直接返回 AreaDTO，可能为 null，判空避免 NPE
-                                AreaDTO areaByCode = areaFeign.getByCode(adcode + "000000");
-                                if (areaByCode != null) {
-                                    area = areaByCode;
-                                }
-                            }
-                            adcodeOld = adcode;
-                        }
-
-                    }
-                }
-                areaSimpleVo.setId(area.getId() + "");
-                areaSimpleVo.setName(area.getName());
-            }
-
         }
+        // 空数组＝清空，放行由保存分支只执行删除
+        for (AreaSimpleVo areaSimpleVo : areas) {
+            Result filled = fillOneArea(areaSimpleVo, "一个快递员作业范围必须在一个区域内");
+            if (!"0".equals(filled.get("code").toString())) {
+                return filled;
+            }
+        }
+        return Result.ok();
+    }
+
+    /**
+     * 逆地理回填单个区域的 id/name；任一步失败即返回错误，禁止空区域落库
+     */
+    private Result fillOneArea(AreaSimpleVo areaSimpleVo, String crossAreaMsg) {
+        //一个区域的多个范围
+        List<List<Map>> list = areaSimpleVo.getMutiPoints();
+        if (list == null || list.size() == 0) {
+            return Result.error(5000, "范围信息为空");
+        }
+        AreaDTO area = null;
+        String adcodeOld = "";
+        for (List<Map> listMap : list) {
+            for (int i = 0; i < listMap.size(); i++) {
+                Map pointMap = listMap.get(i);
+                String point = getPoint(pointMap);
+                // 远程调用可能返回 null，直接判空，避免 NPE
+                Map map = geoClient.reverseGeocode(point);
+                if (map == null) {
+                    return Result.error(5000, "地图服务返回为空，请稍后重试");
+                }
+                Object adcodeObj = map.get("adcode");
+                String adcode = adcodeObj == null ? "" : adcodeObj.toString();
+                if (StringUtils.isBlank(adcode)) {
+                    return Result.error(5000, "根据地图获取区划编码为空");
+                }
+                if (i > 0 && !StringUtils.equals(adcode, adcodeOld)) {
+                    return Result.error(5000, crossAreaMsg);
+                }
+                // 远程调用直接返回 AreaDTO，可能为 null，判空避免脏数据落库
+                AreaDTO areaByCode = areaFeign.getByCode(adcode + "000000");
+                if (areaByCode == null) {
+                    return Result.error(5000, "根据区划编码未找到行政区域：" + adcode);
+                }
+                area = areaByCode;
+                adcodeOld = adcode;
+            }
+        }
+        areaSimpleVo.setId(area.getId() + "");
+        areaSimpleVo.setName(area.getName());
         return Result.ok();
     }
 

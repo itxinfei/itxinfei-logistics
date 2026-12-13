@@ -2,6 +2,7 @@
 // 与 courier/driver 同口径；幂等靠稳定 id（入队侧生成），补传侧同 id 只发一次。
 import { GATEWAY, TOKEN_KEY, TOKEN_HEADER } from '../config'
 import { getOfflineQueue, removeOfflineItem } from './offline'
+import { handle401 } from '../request'
 
 /** 队列长度上限：超出丢最旧，防无限膨胀 */
 export const OFFLINE_QUEUE_MAX = 200
@@ -64,9 +65,13 @@ export async function flushQueue() {
       removeOfflineItem(item.id)
       ok += 1
     } else {
-      // 断网/服务不可用时逐条重试无意义，保留队列等下次触发；401 同理（需重新登录）
-      if (result === 'unauthorized') unauthorized += 1
-      else fail += 1
+      // 断网/服务不可用时逐条重试无意义，保留队列等下次触发；401 清登录态跳登录（队列待重登后补传）
+      if (result === 'unauthorized') {
+        unauthorized += 1
+        handle401()
+      } else {
+        fail += 1
+      }
       break
     }
   }

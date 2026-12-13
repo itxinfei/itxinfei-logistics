@@ -15,6 +15,13 @@ const BASE_URL = (import.meta.env && import.meta.env.VITE_API_BASE) || '/prod-ap
  * @param {Object} options { url, method, data, header, loading }
  * @returns {Promise<any>} 成功返回 res.data（业务数据）
  */
+/** 401 统一处理：清登录态跳登录（无 refreshToken，禁止静默刷新） */
+export function handle401() {
+  uni.removeStorageSync('xfwl_token');
+  uni.removeStorageSync('userInfo');
+  uni.reLaunch({ url: '/pages/customer/login/index' });
+}
+
 export function request(options) {
   // 演示模式：不落网络，按路径直接返回本地假数据（构建产物零后端依赖）
   // 不挂 setTimeout：定时器一旦被宿主节流，Promise 会永久 pending，页面停在"正在获取"
@@ -51,9 +58,7 @@ export function request(options) {
         const body = res.data;
         // 401：清登录态跳登录
         if (res.statusCode === 401 || (body && body.code === 401)) {
-          uni.removeStorageSync('xfwl_token');
-          uni.removeStorageSync('userInfo');
-          uni.reLaunch({ url: '/pages/customer/login/index' });
+          handle401();
           hideLoading();
           reject(body || { code: 401, msg: '登录已过期' });
           return;
@@ -70,7 +75,8 @@ export function request(options) {
       fail: (err) => {
         hideLoading();
         uni.showToast({ title: '网络异常，请重试', icon: 'none' });
-        reject(err);
+        // network 标记：供离线队列判定「网络层失败」用，避免依赖 toast 文案
+        reject(Object.assign(err || {}, { network: true }));
       }
     });
   });

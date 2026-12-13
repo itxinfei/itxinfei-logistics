@@ -7,7 +7,7 @@
       </div>
       <div class="page-toolbar__right">
         <el-button v-if="subjectId" v-hasPerm="savePerm" type="primary" :icon="Plus" @click="openCreate">新增区域</el-button>
-        <el-button v-if="subjectId && areas.length" v-hasPerm="savePerm" type="primary" plain :loading="saving" @click="handleSave">保存全部</el-button>
+        <el-button v-if="subjectId" v-hasPerm="savePerm" type="primary" plain :loading="saving" @click="handleSave">保存全部</el-button>
       </div>
     </div>
 
@@ -17,7 +17,7 @@
           <el-empty v-if="loadError" description="范围加载失败">
             <el-button type="primary" @click="loadAreas">重试</el-button>
           </el-empty>
-          <el-empty v-else :description="subjectId ? '暂无业务范围' : '请先选择要维护的机构/快递员'" />
+          <el-empty v-else :description="subjectId ? '暂无业务范围；点击「保存全部」将清空该范围' : '请先选择要维护的机构/快递员'" />
         </template>
         <el-table-column type="index" label="#" width="50" align="center" />
         <el-table-column prop="name" label="区域名称" min-width="180" show-overflow-tooltip />
