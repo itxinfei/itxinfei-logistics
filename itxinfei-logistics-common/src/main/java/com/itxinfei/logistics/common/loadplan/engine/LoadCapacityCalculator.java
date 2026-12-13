@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.common.loadplan.engine;
 
+import com.itxinfei.logistics.common.loadplan.constant.GoodsCategoryCode;
 import com.itxinfei.logistics.common.loadplan.model.LoadCargoItem;
 import com.itxinfei.logistics.common.loadplan.model.LoadPlanIssueType;
 import com.itxinfei.logistics.common.loadplan.model.LoadPlanRuleConfig;
@@ -48,10 +49,31 @@ public final class LoadCapacityCalculator {
 
     /**
      * 单车能否装下该货量项（硬约束，不含资格判定）
+     *
+     * <p>P2-⑤ 新增货物类别混装检查：车辆 {@code allowedCategories} 为空时跳过；
+     * 货物类别为 GENERAL 或 null 视为通用货、所有车都能装；
+     * 特殊类别（REFRIGERATED/HAZARDOUS/FRESH/FRAGILE）必须在车辆 allowedCategories 里。</p>
      */
     public static boolean canFitItem(LoadVehicleCandidate vehicle, LoadCargoItem item, LoadPlanRuleConfig config) {
-        return effectiveWeight(vehicle, config).compareTo(item.getWeight()) >= 0
-                && effectiveVolume(vehicle, config).compareTo(item.getVolume()) >= 0;
+        if (effectiveWeight(vehicle, config).compareTo(item.getWeight()) < 0
+                || effectiveVolume(vehicle, config).compareTo(item.getVolume()) < 0) {
+            return false;
+        }
+        // P2-⑤ 货物类别混装检查
+        if (!isCategoryAllowed(vehicle, item)) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 货物类别是否被车辆允许（委托 {@link com.itxinfei.logistics.common.loadplan.constant.CategoryRule} 真源）。
+     *
+     * @see com.itxinfei.logistics.common.loadplan.constant.CategoryRule#isAllowed
+     */
+    public static boolean isCategoryAllowed(LoadVehicleCandidate vehicle, LoadCargoItem item) {
+        return com.itxinfei.logistics.common.loadplan.constant.CategoryRule.isAllowed(
+                vehicle.getAllowedCategories(), item.getCategoryCode());
     }
 
     /**

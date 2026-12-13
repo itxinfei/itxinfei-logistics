@@ -65,7 +65,7 @@ public class LoadPlanApplicationService {
         if (!probe.available()) {
             if (fallbackAllowed) {
                 LoadPlanSolveResponse response = ruleEngine.solve(request, problem, startNanos);
-                return withFallbackWarning(response, "OR_TOOLS_UNAVAILABLE_FALLBACK_RULE",
+                return withFallbackWarning(response, requested, "OR_TOOLS_UNAVAILABLE_FALLBACK_RULE",
                         "OR-Tools 不可用，已降级规则引擎: " + probe.status() + " - " + probe.message());
             }
             throw new OptimizerUnavailableException("OR-Tools 不可用且请求禁止降级: " + probe.message());
@@ -93,7 +93,7 @@ public class LoadPlanApplicationService {
                 throw new OptimizerUnavailableException("OR-Tools 求解失败且请求禁止降级: " + e.getMessage());
             }
             LoadPlanSolveResponse response = ruleEngine.solve(request, problem, startNanos);
-            return withFallbackWarning(response, "ORTOOLS_SOLVE_FAILED_FALLBACK_RULE",
+            return withFallbackWarning(response, requested, "ORTOOLS_SOLVE_FAILED_FALLBACK_RULE",
                     "OR-Tools 求解失败，已降级规则引擎: " + e.getClass().getSimpleName());
         }
     }
@@ -142,10 +142,22 @@ public class LoadPlanApplicationService {
         );
     }
 
-    private LoadPlanSolveResponse withFallbackWarning(LoadPlanSolveResponse response, String code, String message) {
+    private LoadPlanSolveResponse withFallbackWarning(LoadPlanSolveResponse response,
+                                                       EngineName requestedEngine,
+                                                       String code, String message) {
         List<String> warnings = new ArrayList<>(response.warnings());
         warnings.add(code + ": " + message);
-        return withWarnings(response, warnings);
+        // fallback 到其他引擎时，requestedEngine 保持用户请求的值（OR_TOOLS），
+        // engineUsed 才是实际执行的引擎（RULE），让调用方能看到完整链路
+        LoadPlanSolveResponse base = withWarnings(response, warnings);
+        return new LoadPlanSolveResponse(
+                base.requestId(), base.requestHash(), base.tenantId(), base.sceneCode(),
+                requestedEngine, base.engineUsed(), base.status(), base.feasible(),
+                base.resultCode(), base.message(), base.orderCount(), base.vehicleCount(),
+                base.usedVehicleCount(), base.totalPieceCount(), base.totalWeightKg(),
+                base.totalVolumeM3(), base.overallWeightUtilization(),
+                base.overallVolumeUtilization(), base.solveDurationMs(), base.bins(),
+                base.violations(), List.copyOf(warnings), base.score());
     }
 
     private LoadPlanSolveResponse withWarnings(LoadPlanSolveResponse response, List<String> warnings) {

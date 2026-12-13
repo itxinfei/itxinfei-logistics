@@ -242,13 +242,14 @@ class TaskTripsSchedulingServiceImplTest {
         group.setEndOrgId(22L);
         OrderLineSimpleDTO line = new OrderLineSimpleDTO(cache, List.of(group));
 
+        LocalDateTime future = LocalDateTime.now().plusDays(30);
         LoadVehicleCandidate candidate = LoadVehicleCandidate.builder()
                 .tripsId(500L)
                 .truckId(1L)
                 .driverId(200L)
                 .truckTypeId(9L)
                 .transportLineId(LINE_ID_1)
-                .departureTime(NOW.plusHours(3))
+                .departureTime(future)
                 .allowableLoad(bd("2000"))
                 .allowableVolume(bd("10"))
                 .measureLong(bd("4.2"))
@@ -277,7 +278,7 @@ class TaskTripsSchedulingServiceImplTest {
         assertEquals(0, bd("2000").compareTo(a.getAllowableLoad()));
         assertEquals(0, bd("10").compareTo(a.getAllowableVolume()));
         assertEquals(0, bd("4.2").compareTo(a.getMeasureLong()));
-        assertEquals(NOW.plusHours(3), a.getDepartureTime());
+        assertEquals(future, a.getDepartureTime());
         assertEquals(1, a.getCargoItems().size());
         assertEquals("3001", a.getCargoItems().get(0).getOrderId());
         verify(scheduleExceptionOrderService, never())
@@ -366,12 +367,15 @@ class TaskTripsSchedulingServiceImplTest {
     }
 
     private static LoadVehicleCandidate truck(Long truckId) {
+        // departureTime 设得足够远（30 天后），确保任何运行时间都 ≥ minDepartureLeadMinutes 门槛，
+        // 避免因 execute() 用实时 LocalDateTime.now() 导致 flaky（DEPARTURE_TOO_SOON 淘汰）。
+        LocalDateTime farFuture = LocalDateTime.now().plusDays(30);
         return LoadVehicleCandidate.builder()
                 .tripsId(500L + truckId)
                 .truckId(truckId)
                 .driverId(200L + truckId)
                 .transportLineId(LINE_ID_1)
-                .departureTime(NOW.plusHours(2))
+                .departureTime(farFuture)
                 .allowableLoad(bd("1000"))
                 .allowableVolume(bd("5"))
                 .truckStatus(1)

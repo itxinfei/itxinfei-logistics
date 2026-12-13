@@ -16,6 +16,7 @@ import com.itxinfei.logistics.service.ICacheLineUseService;
 import com.itxinfei.logistics.service.IScheduleExceptionOrderService;
 import com.itxinfei.logistics.service.ITaskRoutePlanningService;
 import com.itxinfei.logistics.utils.IdConvert;
+import com.itxinfei.logistics.utils.RouteScoring;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -256,21 +257,24 @@ public class TaskRoutePlanningServiceImpl implements ITaskRoutePlanningService {
         if (map.size() == 0) {
             return null;
         }
-        List<CacheLineEntity> cacheLineDtos = map.keySet().stream().collect(Collectors.toList());
-        if (cacheLineDtos.size() == 1) {
-            return map.get(cacheLineDtos.get(0)).get(0);
+        List<CacheLineEntity> routes = new ArrayList<>(map.keySet());
+        if (routes.size() == 1) {
+            return map.get(routes.get(0)).get(0);
         }
+        // 单维度参数保留原行为（向后兼容）
         if (ScheduleParams.DISTANCE.getValue().equals(params)) {
-            cacheLineDtos.sort(Comparator.comparing(CacheLineEntity::getDistance));
+            routes.sort(Comparator.comparing(CacheLineEntity::getDistance));
         } else if (ScheduleParams.COST.getValue().equals(params)) {
-            cacheLineDtos.sort(Comparator.comparing(CacheLineEntity::getCost));
+            routes.sort(Comparator.comparing(CacheLineEntity::getCost));
         } else if (ScheduleParams.ESTIMATEDTIME.getValue().equals(params)) {
-            cacheLineDtos.sort(Comparator.comparing(CacheLineEntity::getEstimatedTime));
+            routes.sort(Comparator.comparing(CacheLineEntity::getEstimatedTime, Comparator.nullsLast(Integer::compareTo)));
         } else if (ScheduleParams.TRANSFER.getValue().equals(params)) {
-            cacheLineDtos.sort(Comparator.comparing(CacheLineEntity::getTransferCount));
+            routes.sort(Comparator.comparing(CacheLineEntity::getTransferCount, Comparator.nullsLast(Integer::compareTo)));
+        } else {
+            // WEIGHTED / null / 未知参数：走综合加权评分（默认等权四维度）
+            routes = RouteScoring.rank(routes, null);
         }
-
-        return map.get(cacheLineDtos.get(0)).get(0);
+        return map.get(routes.get(0)).get(0);
     }
 
     /**

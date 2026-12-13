@@ -28,6 +28,11 @@ public class GoodsTypeDto implements Serializable {
     @NotNull
     private String name;
     /**
+     * 货物类别：GENERAL通用/REFRIGERATED冷藏/HAZARDOUS危险品/FRESH生鲜/FRAGILE易碎
+     */
+    @Schema(description = "货物类别：GENERAL/REFRIGERATED/HAZARDOUS/FRESH/FRAGILE")
+    private String categoryCode;
+    /**
      * 默认重量，单位：千克
      */
     @Schema(description = "默认重量")

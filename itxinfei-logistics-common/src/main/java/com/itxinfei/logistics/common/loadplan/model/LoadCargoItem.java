@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Set;
 
 /**
  * 配载货量项（《77》§5.1）
@@ -68,9 +69,16 @@ public class LoadCargoItem {
     private BigDecimal volume;
 
     /**
-     * 货型 ID，P0 仅保留/提示，不参与计算
+     * 本订单包含的所有货物类型 ID 集合（一个订单可能有多种货物类型）；
+     * 由装配侧填充，enrich 时反查 categoryCode 并取最严格者（HAZARDOUS > REFRIGERATED > FRESH/FRAGILE > GENERAL）
      */
-    private String goodsTypeId;
+    private Set<String> goodsTypeIds;
+
+    /**
+     * 货物类别（GENERAL/REFRIGERATED/HAZARDOUS/FRESH/FRAGILE），由装配侧从 goodsTypeId 反查填充；
+     * null 或 GENERAL 视为通用货，不触发混装限制
+     */
+    private String categoryCode;
 
     /**
      * 预计到达/时效，用于排序（越早越优先）

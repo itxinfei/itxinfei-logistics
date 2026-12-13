@@ -52,6 +52,13 @@ public class LoadPlanRuleConfig {
     private Boolean autoConfirm = Boolean.TRUE;
 
     /**
+     * P2-⑧ 时间窗软约束缓冲（分钟）：maxArrival = departure + estimatedTravel + softBuffer。
+     * <p>默认 60 分钟（同城物流常见容忍窗口）；0 表示"准点到达"，负数表示硬 deadline（不可迟到）。</p>
+     */
+    @Builder.Default
+    private Integer timeWindowSoftBufferMinutes = 60;
+
+    /**
      * 取《77》§5.2 默认配置
      */
     public static LoadPlanRuleConfig defaults() {

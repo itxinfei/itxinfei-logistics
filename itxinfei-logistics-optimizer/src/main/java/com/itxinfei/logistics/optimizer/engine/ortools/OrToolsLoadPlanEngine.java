@@ -5,6 +5,8 @@ import com.google.ortools.linearsolver.MPConstraint;
 import com.google.ortools.linearsolver.MPObjective;
 import com.google.ortools.linearsolver.MPSolver;
 import com.google.ortools.linearsolver.MPVariable;
+import com.itxinfei.logistics.common.loadplan.constant.CategoryRule;
+import com.itxinfei.logistics.common.loadplan.constant.GoodsCategoryCode;
 import com.itxinfei.logistics.optimizer.api.dto.ConstraintViolationDto;
 import com.itxinfei.logistics.optimizer.api.dto.LoadPlanSolveResponse;
 import com.itxinfei.logistics.optimizer.api.dto.SolveLoadPlanRequest;
@@ -87,10 +89,22 @@ public class OrToolsLoadPlanEngine implements LoadPlanEngine {
                     : properties.previewTimeLimitMs();
             solver.setTimeLimit(timeLimitMs);
 
+            // --- 读取 OR-Tools 目标函数配置 ---
+            OptimizerProperties.OrTools orToolsCfg = properties.engines().ortools();
+            OptimizerProperties.Objective objCfg = orToolsCfg.objective();
+            boolean softAssignment = Boolean.TRUE.equals(objCfg.softOrderAssignment());
+            double newTruckCost = objCfg.enabledNewTruckCost();
+            double fixedCostMult = objCfg.fixedCostMultiplier();
+            double dummyPenalty = objCfg.dummyPenalty();
+
+            // --- 变量矩阵：assignment[order][vehicle_or_dummy] ---
             int orderCount = problem.orders().size();
             int vehicleCount = eligibleVehicles.size();
-            MPVariable[][] assignment = new MPVariable[orderCount][vehicleCount];
+            int totalCols = softAssignment ? vehicleCount + 1 : vehicleCount; // +1 虚拟车列
+            MPVariable[][] assignment = new MPVariable[orderCount][totalCols];
             MPVariable[] vehicleUsed = new MPVariable[vehicleCount];
+            // 虚拟车也需要一个 binary var（软约束开关），罚分在目标函数里体现
+            MPVariable dummyUsed = softAssignment ? solver.makeIntVar(0, orderCount, "dummy_orders") : null;
 
             for (int vehicleIndex = 0; vehicleIndex < vehicleCount; vehicleIndex++) {
                 vehicleUsed[vehicleIndex] = solver.makeIntVar(0, 1, "vehicle_used_" + vehicleIndex);
@@ -100,12 +114,35 @@ public class OrToolsLoadPlanEngine implements LoadPlanEngine {
                     assignment[orderIndex][vehicleIndex] = solver.makeIntVar(0, 1,
                             "order_" + orderIndex + "_vehicle_" + vehicleIndex);
                 }
+                if (softAssignment) {
+                    assignment[orderIndex][vehicleCount] = solver.makeIntVar(0, 1,
+                            "order_" + orderIndex + "_dummy");
+                }
             }
 
+            // --- 约束 ---
             for (int orderIndex = 0; orderIndex < orderCount; orderIndex++) {
+                // 硬约束 [1,1]：每票必须分配到某处（软约束下包括虚拟车）
                 MPConstraint exactlyOneVehicle = solver.makeConstraint(1, 1, "one_vehicle_order_" + orderIndex);
                 for (int vehicleIndex = 0; vehicleIndex < vehicleCount; vehicleIndex++) {
+                    // P2-⑤ 货物类别硬约束：类别不允许的 (o, v) 对，不加 coefficient → solver 只能选允许的车
+                    if (!CategoryRule.isAllowed(
+                            eligibleVehicles.get(vehicleIndex).allowedCategories(),
+                            problem.orders().get(orderIndex).categoryCode())) {
+                        continue;
+                    }
                     exactlyOneVehicle.setCoefficient(assignment[orderIndex][vehicleIndex], 1);
+                }
+                if (softAssignment) {
+                    exactlyOneVehicle.setCoefficient(assignment[orderIndex][vehicleCount], 1);
+                }
+            }
+            if (softAssignment) {
+                // dummyUsed = sum(assignment[*][dummy])，供目标函数直接用 dummyPenalty
+                MPConstraint dummySum = solver.makeConstraint(0, 0, "dummy_sum");
+                dummySum.setCoefficient(dummyUsed, -1);
+                for (int orderIndex = 0; orderIndex < orderCount; orderIndex++) {
+                    dummySum.setCoefficient(assignment[orderIndex][vehicleCount], 1);
                 }
             }
 
@@ -121,6 +158,10 @@ public class OrToolsLoadPlanEngine implements LoadPlanEngine {
                         vehicle.effectiveVolumeM3() * VOLUME_SCALE);
                 for (int orderIndex = 0; orderIndex < orderCount; orderIndex++) {
                     PreparedLoadOrder order = problem.orders().get(orderIndex);
+                    // P2-⑤ 类别不允许的 (o, v) 对不加容量 coefficient
+                    if (!CategoryRule.isAllowed(vehicle.allowedCategories(), order.categoryCode())) {
+                        continue;
+                    }
                     weightCapacity.setCoefficient(assignment[orderIndex][vehicleIndex],
                             -order.weightKg() * WEIGHT_SCALE);
                     volumeCapacity.setCoefficient(assignment[orderIndex][vehicleIndex],
@@ -128,11 +169,79 @@ public class OrToolsLoadPlanEngine implements LoadPlanEngine {
                 }
             }
 
+            // --- 时间窗软约束（P2-⑧：三字段齐自动启用 maxArrival，缺失则用 softBuffer 补算） ---
+            OptimizerProperties.TimeWindow twCfg = orToolsCfg.timeWindow();
+            boolean timeWindowEnabled = true;
+            for (PreparedVehicle v : eligibleVehicles) {
+                // departureTimeMinutes + estimatedTravelMinutes 必须有
+                if (v.departureTimeMinutes() == null || v.estimatedTravelMinutes() == null) {
+                    timeWindowEnabled = false;
+                    break;
+                }
+                // maxArrivalMinutes 可显式提供也可 softBuffer 自动补算，但前两字段齐了就够
+            }
+            // 预先计算每辆车的 effective maxArrival（显式优先，softBuffer 兜底）
+            long[] effectiveMaxArrival = null;
+            if (timeWindowEnabled) {
+                effectiveMaxArrival = new long[vehicleCount];
+                int softBuffer = twCfg.softBufferMinutes() != null ? twCfg.softBufferMinutes() : 60;
+                for (int i = 0; i < vehicleCount; i++) {
+                    PreparedVehicle v = eligibleVehicles.get(i);
+                    if (v.maxArrivalMinutes() != null) {
+                        effectiveMaxArrival[i] = v.maxArrivalMinutes();
+                    } else {
+                        effectiveMaxArrival[i] = v.departureTimeMinutes()
+                                + v.estimatedTravelMinutes()
+                                + softBuffer;
+                    }
+                }
+            }
+            MPVariable[] lateSlack = null;
+            if (timeWindowEnabled && Boolean.TRUE.equals(twCfg.softArrival())) {
+                lateSlack = new MPVariable[vehicleCount];
+                for (int vehicleIndex = 0; vehicleIndex < vehicleCount; vehicleIndex++) {
+                    PreparedVehicle vehicle = eligibleVehicles.get(vehicleIndex);
+                    // 硬约束 1：arrival[v] = departure[v] + travel[v] + lateSlack[v]
+                    // 这里不建 arrival 变量，直接让 lateSlack[v] ≥ departure[v] + travel[v] - maxArrival[v]
+                    // 简化 MIP：lateSlack[v] 代表迟到分钟数，arrival = departure + travel 假设同路同耗时
+                    long departurePlusTravel = vehicle.departureTimeMinutes()
+                            + vehicle.estimatedTravelMinutes();
+                    long maxArrival = effectiveMaxArrival[vehicleIndex];
+                    lateSlack[vehicleIndex] = solver.makeIntVar(0,
+                            Math.max(0L, departurePlusTravel - maxArrival) + 1440L,
+                            "late_slack_" + vehicleIndex);
+                    // 硬约束 2：lateSlack[v] ≥ arrival[v] - maxArrival[v]（迟到不小于实际超时）
+                    // vehicleUsed[v]=0 时用 big-M 让 slack 不生效：
+                    //   lateSlack[v] ≥ (departure+travel - maxArrival) - M*(1 - vehicleUsed[v])
+                    //   → vehicleUsed[v]=1: lateSlack[v] ≥ departure+travel-maxArrival
+                    //   → vehicleUsed[v]=0: lateSlack[v] ≥ departure+travel-maxArrival - M（松弛）
+                    long minLate = departurePlusTravel - maxArrival; // 可为负
+                    long bigM = 1440L; // 一天分钟数
+                    MPConstraint lateCons = solver.makeConstraint(
+                            Math.max(0L, minLate - bigM), Long.MAX_VALUE, "late_" + vehicleIndex);
+                    lateCons.setCoefficient(lateSlack[vehicleIndex], 1);
+                    lateCons.setCoefficient(vehicleUsed[vehicleIndex], bigM);
+                    // 硬约束 3（上界）：lateSlack[v] ≤ 1440 * vehicleUsed[v]
+                    // 确保未启用车辆的 lateSlack 强制为 0，不浪费目标函数值
+                    MPConstraint lateUpper = solver.makeConstraint(Long.MIN_VALUE, 0L, "late_upper_" + vehicleIndex);
+                    lateUpper.setCoefficient(lateSlack[vehicleIndex], 1);
+                    lateUpper.setCoefficient(vehicleUsed[vehicleIndex], -bigM);
+                }
+            }
+
+            // --- 目标函数：配置化 ---
             MPObjective objective = solver.objective();
             for (int vehicleIndex = 0; vehicleIndex < vehicleCount; vehicleIndex++) {
                 PreparedVehicle vehicle = eligibleVehicles.get(vehicleIndex);
-                double coefficient = 100_000d + vehicle.fixedCost() * 100d;
+                double coefficient = newTruckCost + vehicle.fixedCost() * fixedCostMult;
                 objective.setCoefficient(vehicleUsed[vehicleIndex], coefficient);
+                // 迟到罚分（每分钟 latePenalty）
+                if (timeWindowEnabled && lateSlack != null && lateSlack[vehicleIndex] != null) {
+                    objective.setCoefficient(lateSlack[vehicleIndex], twCfg.latePenaltyPerMinute());
+                }
+            }
+            if (softAssignment && dummyUsed != null) {
+                objective.setCoefficient(dummyUsed, dummyPenalty);
             }
             objective.setMinimization();
 
@@ -157,6 +266,9 @@ public class OrToolsLoadPlanEngine implements LoadPlanEngine {
                 }
             }
 
+            List<ConstraintViolationDto> violations = new ArrayList<>(problem.violations());
+            List<String> unassignedOrderIds = new ArrayList<>();
+
             for (int orderIndex = 0; orderIndex < orderCount; orderIndex++) {
                 PreparedLoadOrder order = problem.orders().get(orderIndex);
                 boolean assigned = false;
@@ -171,17 +283,48 @@ public class OrToolsLoadPlanEngine implements LoadPlanEngine {
                     }
                 }
                 if (!assigned) {
-                    throw new OrToolsSolveException("OR-Tools 返回结果中订单未分配车辆: " + order.orderId());
+                    if (softAssignment) {
+                        // 软约束下：订单被分配到虚拟车列 → 运力不足，转人工
+                        unassignedOrderIds.add(order.orderId());
+                    } else {
+                        throw new OrToolsSolveException("OR-Tools 返回结果中订单未分配车辆: " + order.orderId());
+                    }
                 }
+            }
+
+            if (!unassignedOrderIds.isEmpty()) {
+                violations.add(ConstraintViolationDto.hard(
+                        "ORTOOLS_DUMMY_ASSIGNMENT",
+                        "OR-Tools 软约束下 " + unassignedOrderIds.size()
+                                + " 单因候选运力不足未分配: " + unassignedOrderIds));
             }
 
             bins.sort((left, right) -> Integer.compare(
                     eligibleVehicles.indexOf(left.vehicle()),
                     eligibleVehicles.indexOf(right.vehicle())));
+            List<String> metadata = new ArrayList<>();
+            metadata.add("OR-Tools status=" + resultStatus + ", wallTime=" + solver.wallTime() + "ms");
+            metadata.add("softAssignment=" + softAssignment + ", newTruckCost=" + newTruckCost
+                    + ", fixedCostMult=" + fixedCostMult + ", dummyPenalty=" + dummyPenalty);
+            metadata.add("timeWindowEnabled=" + timeWindowEnabled
+                    + (timeWindowEnabled ? ", latePenalty/min=" + twCfg.latePenaltyPerMinute() : ""));
+            if (timeWindowEnabled && lateSlack != null) {
+                int lateCount = 0;
+                int totalLateMinutes = 0;
+                for (int i = 0; i < vehicleCount; i++) {
+                    if (vehicleUsed[i].solutionValue() >= 0.5d && lateSlack[i] != null) {
+                        int minutes = (int) Math.round(lateSlack[i].solutionValue());
+                        if (minutes > 0) {
+                            lateCount++;
+                            totalLateMinutes += minutes;
+                        }
+                    }
+                }
+                metadata.add("lateVehicles=" + lateCount + ", totalLateMinutes=" + totalLateMinutes);
+            }
+            metadata.add("unassignedOrders=" + unassignedOrderIds.size());
             return assembler.feasible(request, EngineName.OR_TOOLS, EngineName.OR_TOOLS,
-                    bins, List.of(),
-                    List.of("OR-Tools status=" + resultStatus + ", wallTime=" + solver.wallTime() + "ms"),
-                    startNanos, properties);
+                    bins, violations, metadata, startNanos, properties);
         } catch (OrToolsSolveException e) {
             throw e;
         } catch (Throwable t) {

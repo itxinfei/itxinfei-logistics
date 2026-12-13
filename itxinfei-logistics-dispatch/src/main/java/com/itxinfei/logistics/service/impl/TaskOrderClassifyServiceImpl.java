@@ -118,10 +118,15 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
             areaMap = getAreaMap(areaIds);
         }
 
+        // 2.5) 批量拉取所有涉及区县的网点列表（agencyScopeMap，key=areaId）。
+        // 逐单 getStartAgencyId/getEndAgencyId 先查此缓存，miss 再调 Feign 兜底，
+        // 把"100 单 × N 次逐单 Feign"收敛成"unique areaId 数 × 1 次 Feign"。
+        Map<String, List<AgencyScopeDto>> agencyScopeMap = buildAgencyScopeMap(newOrderList, transferOrderList);
+
         // 3) 分类（远程调用主要在拼地址/调地图，已通过 areaMap 批量 + 地图缓存去重）
         List<OrderClassifyDTO> orderClassifyDTOS = new ArrayList<>();
-        orderClassifyDTOS.addAll(classifyNewOrders(newOrderList, orgId, areaMap));
-        orderClassifyDTOS.addAll(classifyTransferOrders(transferOrderList, orgId, areaMap));
+        orderClassifyDTOS.addAll(classifyNewOrders(newOrderList, orgId, areaMap, agencyScopeMap));
+        orderClassifyDTOS.addAll(classifyTransferOrders(transferOrderList, orgId, areaMap, agencyScopeMap));
 
         // 进行订单分类
         Map<String, List<OrderClassifyDTO>> orderClassifyDTOGroup = orderClassifyDTOS.stream().collect(Collectors.groupingBy(OrderClassifyDTO::groupBy));
@@ -244,6 +249,8 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
                         .quantity(itemQty)
                         .weight(itemWeight)
                         .volume(itemVolume)
+                        // P2-⑤ 传递完整 goodsTypeIds 集合，后续 enrich 批量查 categoryCode 并取最严格者
+                        .goodsTypeIds(agg == null || agg.goodsTypeIds.isEmpty() ? null : agg.goodsTypeIds)
                         .build());
             }
             group.setPlannedQuantity(qty);
@@ -264,6 +271,8 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
         private int quantity;
         private BigDecimal weight = BigDecimal.ZERO;
         private BigDecimal volume = BigDecimal.ZERO;
+        /** 该订单涉及的所有货物类型 ID（P2-⑤ 用于 categoryCode enrich） */
+        private Set<String> goodsTypeIds = new HashSet<>();
 
         private void add(OrderCargoDto cargo) {
             this.quantity += cargo.getQuantity() == null ? 0 : cargo.getQuantity();
@@ -276,6 +285,9 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
             }
             if (v != null) {
                 this.volume = this.volume.add(v);
+            }
+            if (StringUtils.isNotBlank(cargo.getGoodsTypeId())) {
+                this.goodsTypeIds.add(cargo.getGoodsTypeId().trim());
             }
         }
     }
@@ -335,12 +347,52 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
     }
 
     /**
+     * 批量拉取网点列表：扫描本批所有订单涉及的区县，对每个 unique countyId 调一次 Feign，
+     * 把原来逐单 getStartAgencyId/getEndAgencyId 的 N 次远程调用收敛成 unique countyId 数次。
+     *
+     * @return key = 区县 areaId（String），value = 该区县下所有网点围栏
+     */
+    private Map<String, List<AgencyScopeDto>> buildAgencyScopeMap(List<OrderDTO> newOrders,
+                                                                  List<OrderDTO> transferOrders) {
+        Map<String, List<AgencyScopeDto>> result = new HashMap<>();
+        Set<String> countyIds = new LinkedHashSet<>();
+        collectCountyIds(newOrders, countyIds);
+        collectCountyIds(transferOrders, countyIds);
+        for (String countyId : countyIds) {
+            try {
+                List<AgencyScopeDto> scopes = agencyScopeFeign.findAllAgencyScope(countyId, null, null, null);
+                if (scopes != null && !scopes.isEmpty()) {
+                    result.put(countyId, scopes);
+                }
+            } catch (Exception e) {
+                log.warn("[buildAgencyScopeMap] 区县[{}]网点列表拉取失败，逐单 fallback Feign 兜底: {}",
+                        countyId, e.getMessage());
+            }
+        }
+        log.info("[buildAgencyScopeMap] 批量拉取网点列表完成: unique countyId={}, 命中缓存={}",
+                countyIds.size(), result.size());
+        return result;
+    }
+
+    private void collectCountyIds(List<OrderDTO> orders, Set<String> countyIds) {
+        if (CollectionUtils.isEmpty(orders)) {
+            return;
+        }
+        for (OrderDTO o : orders) {
+            if (StringUtils.isNotBlank(o.getSenderCountyId())) countyIds.add(o.getSenderCountyId());
+            if (StringUtils.isNotBlank(o.getReceiverCountyId())) countyIds.add(o.getReceiverCountyId());
+        }
+    }
+
+    /**
      * 根据订单列表分类「新订单」（当前入库网点为起点）。
      * @param orderList 已拉取的订单列表（远程调用已在外层完成）
      * @param orgId     当前机构id
      * @param areaMap   本批批量查询出的区划映射
      */
-    private List<OrderClassifyDTO> classifyNewOrders(List<OrderDTO> orderList, Long orgId, Map<Long, AreaDTO> areaMap) {
+    private List<OrderClassifyDTO> classifyNewOrders(List<OrderDTO> orderList, Long orgId,
+                                                     Map<Long, AreaDTO> areaMap,
+                                                     Map<String, List<AgencyScopeDto>> agencyScopeMap) {
         if (CollectionUtils.isEmpty(orderList)) {
             return new ArrayList<>();
         }
@@ -350,7 +402,7 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
                 OrderClassifyDTO.OrderClassifyDTOBuilder orderBuilder = OrderClassifyDTO.builder();
                 orderBuilder.order(item);//原始订单
                 orderBuilder.startOrgId(orgId);//起始机构（当前入库网点）
-                orderBuilder.endOrgId(IdConvert.toLong(getEndAgencyId(item, areaMap)));//目的地机构（目的地网点）
+                orderBuilder.endOrgId(IdConvert.toLong(getEndAgencyId(item, areaMap, agencyScopeMap)));//目的地机构（目的地网点）
                 orderBuilder.orderType(item.getOrderType());
                 orderBuilder.currentOrgId(orgId);
                 return orderBuilder.build();
@@ -370,7 +422,9 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
      * @param orgId     当前机构id
      * @param areaMap   本批批量查询出的区划映射
      */
-    private List<OrderClassifyDTO> classifyTransferOrders(List<OrderDTO> orderList, Long orgId, Map<Long, AreaDTO> areaMap) {
+    private List<OrderClassifyDTO> classifyTransferOrders(List<OrderDTO> orderList, Long orgId,
+                                                          Map<Long, AreaDTO> areaMap,
+                                                          Map<String, List<AgencyScopeDto>> agencyScopeMap) {
         if (CollectionUtils.isEmpty(orderList)) {
             return new ArrayList<>();
         }
@@ -381,8 +435,8 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
             try {
                 OrderClassifyDTO.OrderClassifyDTOBuilder orderBuilder = OrderClassifyDTO.builder();
                 orderBuilder.order(item);//原始订单
-                orderBuilder.startOrgId(IdConvert.toLong(getStartAgencyId(item, areaMap)));//起始机构
-                orderBuilder.endOrgId(IdConvert.toLong(getEndAgencyId(item, areaMap)));//目的地机构（目的地网点）
+                orderBuilder.startOrgId(IdConvert.toLong(getStartAgencyId(item, areaMap, agencyScopeMap)));//起始机构
+                orderBuilder.endOrgId(IdConvert.toLong(getEndAgencyId(item, areaMap, agencyScopeMap)));//目的地机构（目的地网点）
                 orderBuilder.orderType(item.getOrderType());
                 orderBuilder.currentOrgId(orgId);
                 return orderBuilder.build();
@@ -402,7 +456,8 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
      * @param areaMap 本批批量区划映射
      * @return
      */
-    private String getStartAgencyId(OrderDTO order, Map<Long, AreaDTO> areaMap) {
+    private String getStartAgencyId(OrderDTO order, Map<Long, AreaDTO> areaMap,
+                                    Map<String, List<AgencyScopeDto>> agencyScopeMap) {
         // 根据当前订单获取发件人地址详细信息，包含省市区
         String address = senderFullAddress(order, areaMap);
         if(StringUtils.isBlank(address)){
@@ -414,7 +469,7 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
         if(StringUtils.isBlank(location)){
             // 百度地图不可用（未配置AK/外网不通）：按发件区县确定性匹配覆盖网点，
             // 不依赖外网、结果可重复，保证内网调度链路不被地图服务中断
-            String fallbackAgencyId = resolveAgencyByCountyId(order.getSenderCountyId());
+            String fallbackAgencyId = resolveAgencyByCountyId(order.getSenderCountyId(), agencyScopeMap);
             if(StringUtils.isNotBlank(fallbackAgencyId)){
                 log.info("百度地图不可用，按发件区县[{}]确定性匹配起始网点[{}]", order.getSenderCountyId(), fallbackAgencyId);
                 return fallbackAgencyId;
@@ -444,9 +499,13 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
             throw exceptionHappend("发件地址区域id和根据坐标计算出的区域不一致");
         }
 
-        // 查询当前区县下的所有网点
-        List<AgencyScopeDto> agencyScope = agencyScopeFeign.findAllAgencyScope(area.getId().toString(), null, null, null);
-        if(agencyScope == null || agencyScope.size() == 0){
+        // 查询当前区县下的所有网点：先查本批预拉缓存，miss 再逐单 Feign 兜底
+        String areaIdKey = area.getId().toString();
+        List<AgencyScopeDto> agencyScope = agencyScopeMap != null ? agencyScopeMap.get(areaIdKey) : null;
+        if (agencyScope == null) {
+            agencyScope = agencyScopeFeign.findAllAgencyScope(areaIdKey, null, null, null);
+        }
+        if(agencyScope == null || agencyScope.isEmpty()){
             throw exceptionHappend("无法获取收件人所在网点信息");
         }
 
@@ -531,7 +590,8 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
      * @param areaMap 本批批量区划映射
      * @return
      */
-    private String getEndAgencyId(OrderDTO order, Map<Long, AreaDTO> areaMap) {
+    private String getEndAgencyId(OrderDTO order, Map<Long, AreaDTO> areaMap,
+                                  Map<String, List<AgencyScopeDto>> agencyScopeMap) {
         // 根据当前订单获取收件人地址详细信息，包含省市区，例如：北京市昌平区建材城西路金燕龙办公楼
         String address = receiverFullAddress(order, areaMap);
         if(StringUtils.isBlank(address)){
@@ -543,7 +603,7 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
         if(StringUtils.isBlank(location)){
             // 百度地图不可用（未配置AK/外网不通）：按收件区县确定性匹配覆盖网点，
             // 不依赖外网、结果可重复，保证内网调度链路不被地图服务中断
-            String fallbackAgencyId = resolveAgencyByCountyId(order.getReceiverCountyId());
+            String fallbackAgencyId = resolveAgencyByCountyId(order.getReceiverCountyId(), agencyScopeMap);
             if(StringUtils.isNotBlank(fallbackAgencyId)){
                 log.info("百度地图不可用，按收件区县[{}]确定性匹配目的网点[{}]", order.getReceiverCountyId(), fallbackAgencyId);
                 return fallbackAgencyId;
@@ -572,9 +632,13 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
             throw exceptionHappend("收货地址区域id和根据坐标计算出的区域不一致");
         }
 
-        // 查询当前区县下的所有网点
-        List<AgencyScopeDto> agencyScope = agencyScopeFeign.findAllAgencyScope(area.getId().toString(), null, null, null);
-        if(agencyScope == null || agencyScope.size() == 0){
+        // 查询当前区县下的所有网点：先查本批预拉缓存，miss 再逐单 Feign 兜底
+        String areaIdKey = area.getId().toString();
+        List<AgencyScopeDto> agencyScope = agencyScopeMap != null ? agencyScopeMap.get(areaIdKey) : null;
+        if (agencyScope == null) {
+            agencyScope = agencyScopeFeign.findAllAgencyScope(areaIdKey, null, null, null);
+        }
+        if(agencyScope == null || agencyScope.isEmpty()){
             throw exceptionHappend("无法获取收件人所在网点信息");
         }
 
@@ -624,11 +688,16 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
      * @param countyId 区县id
      * @return 网点id，无配置时返回 null
      */
-    private String resolveAgencyByCountyId(String countyId){
+    private String resolveAgencyByCountyId(String countyId,
+                                           Map<String, List<AgencyScopeDto>> agencyScopeMap) {
         if(StringUtils.isBlank(countyId)){
             return null;
         }
-        List<AgencyScopeDto> agencyScopes = agencyScopeFeign.findAllAgencyScope(countyId, null, null, null);
+        // 先查本批预拉缓存，miss 再调 Feign 兜底
+        List<AgencyScopeDto> agencyScopes = agencyScopeMap != null ? agencyScopeMap.get(countyId) : null;
+        if (agencyScopes == null) {
+            agencyScopes = agencyScopeFeign.findAllAgencyScope(countyId, null, null, null);
+        }
         if(agencyScopes == null || agencyScopes.isEmpty()){
             return null;
         }

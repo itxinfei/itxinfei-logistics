@@ -23,6 +23,9 @@ public class XfGoodsType {
     /** 货物类型名称 */
     private String name;
 
+    /** 货物类别：GENERAL通用/REFRIGERATED冷藏/HAZARDOUS危险品/FRESH生鲜/FRAGILE易碎 */
+    private String categoryCode;
+
     /** 默认重量(kg) */
     private BigDecimal defaultWeight;
 
@@ -35,6 +38,7 @@ public class XfGoodsType {
     /** 1启用 0禁用 */
     private Integer status;
 
+    private Long tenantId;
     private Long createBy;
     private LocalDateTime createTime;
     private Long updateBy;

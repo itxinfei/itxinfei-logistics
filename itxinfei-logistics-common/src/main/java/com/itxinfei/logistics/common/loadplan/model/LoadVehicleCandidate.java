@@ -8,6 +8,8 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
 
 /**
  * 车辆候选（《77》§5.1）
@@ -52,6 +54,19 @@ public class LoadVehicleCandidate {
      * 车次发车时间
      */
     private LocalDateTime departureTime;
+
+    /**
+     * 预计单程耗时（分钟），来自线路基础数据 base_transport_line.estimatedTime。
+     * <p>null 表示未知（时间窗软约束自动跳过，向后兼容老数据）。</p>
+     */
+    private Integer estimatedTravelMinutes;
+
+    /**
+     * P2-⑧ 最晚允许到达时间（epoch minutes）。
+     * <p>计算公式：{@code maxArrival = departureTime + estimatedTravel + softBuffer}（单位分钟）。
+     * null 表示不封顶（时间窗软约束自动跳过）。</p>
+     */
+    private Long maxArrivalMinutes;
 
     /**
      * 准载重量 kg
@@ -117,4 +132,16 @@ public class LoadVehicleCandidate {
 
     /** 从业资格证有效期至 */
     private LocalDate qualificationValidUntil;
+
+    // ---- P2-⑤ 货物混装约束 ----
+
+    /** 本车车型允许装的货物类型 ID 列表（来自 base_truck_type_goods 关联表） */
+    private List<String> allowedGoodsTypeIds;
+
+    /**
+     * 本车允许装的货物类别集合（GENERAL/REFRIGERATED/HAZARDOUS/FRESH/FRAGILE），
+     * 由装配侧通过 goodsTypeId → GoodsType.categoryCode 反查填充。
+     * <p>null 或空 Set 视为"未配置分类约束"，引擎跳过分类检查（向后兼容老数据）。</p>
+     */
+    private Set<String> allowedCategories;
 }

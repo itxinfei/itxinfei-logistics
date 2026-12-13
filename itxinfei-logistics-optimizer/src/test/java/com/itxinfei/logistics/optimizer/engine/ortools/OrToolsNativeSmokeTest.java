@@ -35,7 +35,7 @@ class OrToolsNativeSmokeTest {
                 90,
                 false,
                 new OptimizerProperties.Engines(
-                        new OptimizerProperties.OrTools(true, "9.12.4544", true),
+                        new OptimizerProperties.OrTools(true, "9.12.4544", true, null, null),
                         new OptimizerProperties.Timefold(false, "not-bundled")
                 )
         );

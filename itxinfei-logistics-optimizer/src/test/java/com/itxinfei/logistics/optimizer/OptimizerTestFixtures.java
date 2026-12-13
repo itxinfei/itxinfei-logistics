@@ -29,13 +29,17 @@ public final class OptimizerTestFixtures {
     }
 
     public static LoadOrderInput order(String id, int pieces, double weightKg, double volumeM3) {
+        // categoryCode=null → PreparedLoadOrder.categoryCode() fallback GENERAL；goodsTypeIds=null → 引擎不做反查
         return new LoadOrderInput(id, id + "-transport", "LINE-001", "AGENCY-END",
-                pieces, weightKg, volumeM3, 0, true);
+                pieces, weightKg, volumeM3, 0, true, null, null, null);
     }
 
     public static LoadVehicleInput vehicle(String id, double weightKg, double volumeM3) {
+        // 后三个时间窗字段 null → OR-Tools 自动跳过时间约束
+        // allowedGoodsTypeIds=null, allowedCategories=null → 引擎跳过类别资格检查（向后兼容）
         return new LoadVehicleInput(id, "TRIPS-001", "DRIVER-001", "TRUCK-4M2",
-                true, true, true, weightKg, volumeM3, 100d, 1);
+                true, true, true, weightKg, volumeM3, 100d, 1,
+                null, null, null, null, null);
     }
 
     public static LoadVehicleInput unavailableVehicle(String id, String reason) {
@@ -43,13 +47,19 @@ public final class OptimizerTestFixtures {
         return switch (reason) {
             case "AVAILABLE" -> new LoadVehicleInput(base.vehicleId(), base.tripsId(), base.driverId(),
                     base.vehicleTypeId(), false, base.gpsOnline(), base.licenseValid(),
-                    base.allowableLoadKg(), base.allowableVolumeM3(), base.fixedCost(), base.sortNo());
+                    base.allowableLoadKg(), base.allowableVolumeM3(), base.fixedCost(), base.sortNo(),
+                    base.departureTimeMinutes(), base.estimatedTravelMinutes(), base.maxArrivalMinutes(),
+                    null, null);
             case "GPS" -> new LoadVehicleInput(base.vehicleId(), base.tripsId(), base.driverId(),
                     base.vehicleTypeId(), base.available(), false, base.licenseValid(),
-                    base.allowableLoadKg(), base.allowableVolumeM3(), base.fixedCost(), base.sortNo());
+                    base.allowableLoadKg(), base.allowableVolumeM3(), base.fixedCost(), base.sortNo(),
+                    base.departureTimeMinutes(), base.estimatedTravelMinutes(), base.maxArrivalMinutes(),
+                    null, null);
             default -> new LoadVehicleInput(base.vehicleId(), base.tripsId(), base.driverId(),
                     base.vehicleTypeId(), base.available(), base.gpsOnline(), false,
-                    base.allowableLoadKg(), base.allowableVolumeM3(), base.fixedCost(), base.sortNo());
+                    base.allowableLoadKg(), base.allowableVolumeM3(), base.fixedCost(), base.sortNo(),
+                    base.departureTimeMinutes(), base.estimatedTravelMinutes(), base.maxArrivalMinutes(),
+                    null, null);
         };
     }
 

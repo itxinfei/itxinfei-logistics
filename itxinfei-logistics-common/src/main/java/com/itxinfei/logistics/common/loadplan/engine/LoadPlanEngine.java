@@ -99,11 +99,17 @@ public class LoadPlanEngine {
                 continue;
             }
 
-            // 没有任何既有车能装下：区分"单票超所有车容量"与"有车但都已被占用"
-            boolean fitsAnyCapacity = eligibleVehicles.stream()
-                    .anyMatch(v -> LoadCapacityCalculator.canFitItem(v, item, config));
-            if (!fitsAnyCapacity) {
-                // 区分「无可用车」与「单票超所有车容量」，避免把资源不足误导成超容异形车
+            // 没有任何既有车能装下：区分三类根因
+            //   a) 所有车容量都不够 → OVERSIZE_SINGLE_ORDER
+            //   b) 有车容量够但都没有该货物的类别资格 → NO_FEASIBLE_VEHICLE（P2-⑤）
+            //   c) 有车但都已被占用 → 进入启用新车分支（下面的 canFitItem 会过滤资格）
+            boolean anyCapacityOk = eligibleVehicles.stream()
+                    .anyMatch(v ->
+                            LoadCapacityCalculator.effectiveWeight(v, config).compareTo(item.getWeight()) >= 0
+                            && LoadCapacityCalculator.effectiveVolume(v, config).compareTo(item.getVolume()) >= 0);
+            boolean anyCategoryOk = eligibleVehicles.stream()
+                    .anyMatch(v -> LoadCapacityCalculator.isCategoryAllowed(v, item));
+            if (!anyCapacityOk) {
                 if (eligibleVehicles.isEmpty()) {
                     issues.add(LoadPlanIssue.of(LoadPlanIssueType.NO_FEASIBLE_VEHICLE,
                             "订单[" + item.getOrderId() + "]无可用车辆（全部离线/停用/被占用/发车过近），需人工配载",
@@ -114,6 +120,14 @@ public class LoadPlanEngine {
                                     + "m³ 超过所有候选车有效容量，需人工安排整车/异形车",
                             item.getOrderId(), null));
                 }
+                unassigned++;
+                continue;
+            }
+            if (!anyCategoryOk) {
+                issues.add(LoadPlanIssue.of(LoadPlanIssueType.NO_FEASIBLE_VEHICLE,
+                        "订单[" + item.getOrderId() + "]货物类别[" + item.getCategoryCode()
+                                + "]无符合资格的候选车辆（所有候选车的 allowedCategories 均不包含该类别），需人工配载",
+                        item.getOrderId(), null));
                 unassigned++;
                 continue;
             }
@@ -141,6 +155,9 @@ public class LoadPlanEngine {
             bin.add(item, config);
             bins.add(bin);
         }
+
+        // 4.5) 空车合并后处理：把装载率低于 30% 的车里的货物挪回其他车，释放空车
+        BinMerger.merge(bins, config);
 
         // 5) 汇总：存在未分配或阻断性异常即不可行
         boolean feasible = unassigned == 0 && validItems.size() == items.size();

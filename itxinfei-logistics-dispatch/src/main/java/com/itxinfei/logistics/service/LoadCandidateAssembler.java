@@ -1,5 +1,7 @@
 package com.itxinfei.logistics.service;
 
+import com.itxinfei.logistics.DTO.base.GoodsTypeDto;
+import com.itxinfei.logistics.common.loadplan.constant.GoodsCategoryCode;
 import com.itxinfei.logistics.common.loadplan.model.LoadVehicleCandidate;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.DTO.UserDTO;
@@ -11,12 +13,17 @@ import com.itxinfei.logistics.DTO.transportline.TransportTripsDto;
 import com.itxinfei.logistics.DTO.transportline.TransportTripsTruckDriverDto;
 import com.itxinfei.logistics.feign.LoadPlanFeign;
 import com.itxinfei.logistics.feign.UserFeign;
+import com.itxinfei.logistics.feign.common.GoodsTypeFeign;
+import com.itxinfei.logistics.feign.transportline.TransportLineFeign;
+import com.itxinfei.logistics.DTO.transportline.TransportLineDto;
 import com.itxinfei.logistics.feign.transportline.TransportTripsFeign;
 import com.itxinfei.logistics.feign.truck.TruckFeign;
 import com.itxinfei.logistics.feign.truck.TruckLicenseFeign;
 import com.itxinfei.logistics.feign.truck.TruckTypeFeign;
 import com.itxinfei.logistics.feign.user.DriverFeign;
 import com.itxinfei.logistics.utils.IdConvert;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -76,8 +83,24 @@ public class LoadCandidateAssembler {
     @Autowired
     private DriverFeign driverFeign;
 
+    @Autowired
+    private GoodsTypeFeign goodsTypeFeign;
+
+    @Autowired
+    private TransportLineFeign transportLineFeign;
+
     /**
-     * 装配某线路在当前时间的全部可用车辆候选
+     * P2-⑤ GoodsTypeFeign 降级熔断计数：车型→类别资格反查失败时 +1。
+     * Prometheus/Grafana 可按 tag location=vehicle-categories 配置告警规则。
+     */
+    @Autowired(required = false)
+    private MeterRegistry meterRegistry;
+
+    /** 本批次 GoodsTypeFeign 降级次数（execute() 单次调度内累计，job 结束时汇总）。 */
+    private final ThreadLocal<int[]> goodsTypeFeignDegraded = ThreadLocal.withInitial(() -> new int[1]);
+
+    /**
+     * 装配某线路在当前时间的全部可用车辆候选（单线路版本）。
      *
      * @param transportLineId 线路ID
      * @param now             当前时间（发车准备时间判定基准）
@@ -87,38 +110,98 @@ public class LoadCandidateAssembler {
         if (transportLineId == null) {
             return Collections.emptyList();
         }
-        List<TransportTripsDto> tripsList = transportTripsFeign.findAll(IdConvert.toStr(transportLineId), null);
-        if (CollectionUtils.isEmpty(tripsList)) {
-            log.info("[C8] 线路[{}]无车次，不参与自动配载", transportLineId);
-            return Collections.emptyList();
+        Map<Long, List<LoadVehicleCandidate>> map = assembleBatch(List.of(transportLineId), now);
+        return map.getOrDefault(transportLineId, Collections.emptyList());
+    }
+
+    /**
+     * 批量装配多条线路的候选车辆（跨线路共享的车辆/司机/证照只查一次 Feign）。
+     *
+     * <p>适用场景：调度器在一个 job 内同时处理多个并行线路时，
+     * 原先每条线路各自独立调 assemble() 会对同一批车辆重复查询 trucks/drivers/licenses，
+     * 批量装配把这些远程调用合并成一次，且返回按 transportLineId 分组的候选池，
+     * 调度器可以在此基础上做"货量/运力比例"排序 + 全局 availableTruckIds 过滤，
+     * 防止某条线路先把好车占了导致其他线路运力不足。</p>
+     *
+     * @param transportLineIds 线路ID集合（空或全 null 返回空 Map）
+     * @param now              当前时间
+     * @return key = transportLineId，value = 该线路候选车辆列表；装配失败的线路不进 Map
+     */
+    public Map<Long, List<LoadVehicleCandidate>> assembleBatch(List<Long> transportLineIds, LocalDateTime now) {
+        Map<Long, List<LoadVehicleCandidate>> result = new HashMap<>();
+        if (transportLineIds == null || transportLineIds.isEmpty()) {
+            return result;
+        }
+        // 去 null 去重，保持顺序（Set 用 LinkedHashSet）
+        Set<Long> lineIds = new LinkedHashSet<>();
+        for (Long id : transportLineIds) {
+            if (id != null) lineIds.add(id);
+        }
+        if (lineIds.isEmpty()) {
+            return result;
         }
 
-        // 1) 枚举车次绑定（含发车时间绝对化，tripsId -> 发车时间）
-        Map<String, List<TransportTripsTruckDriverDto>> bindingsByTrips = new HashMap<>();
+        // P2-⑦ 批量拉取线路 estimatedTime（单程耗时，分钟），后续按 transportLineId 回填到候选车
+        Map<Long, Integer> lineEstimatedMinutes = new HashMap<>();
+        try {
+            List<String> lineIdStrs = lineIds.stream().map(IdConvert::toStr).collect(Collectors.toList());
+            List<TransportLineDto> lines = transportLineFeign.findAll(lineIdStrs, null, null);
+            if (!CollectionUtils.isEmpty(lines)) {
+                for (TransportLineDto line : lines) {
+                    if (line == null || StringUtils.isBlank(line.getId())) continue;
+                    Long lineId = IdConvert.toLong(line.getId());
+                    if (lineId == null || line.getEstimatedTime() == null) continue;
+                    lineEstimatedMinutes.put(lineId, line.getEstimatedTime().intValue());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[C8] TransportLine.estimatedTime 查询失败，P2-⑦ 时间窗透传降级为 null: {}", e.getMessage());
+        }
+
+        // 1) 所有线路的车次拉取（逐线路调用，Feign 接口仅支持单 transportLineId；
+        //    跨线路共享的车辆/司机/证照将在后续步骤合并后批量查询）
+        Map<String, TransportTripsDto> tripsById = new HashMap<>();
+        Map<Long, List<String>> tripsByLineId = new HashMap<>();
         Map<String, LocalDateTime> departureTimeByTrips = new HashMap<>();
-        for (TransportTripsDto trips : tripsList) {
-            if (trips == null || StringUtils.isBlank(trips.getId()) || !Integer.valueOf(1).equals(trips.getStatus())) {
+        for (Long lineId : lineIds) {
+            List<TransportTripsDto> tripsList = transportTripsFeign.findAll(IdConvert.toStr(lineId), null);
+            if (CollectionUtils.isEmpty(tripsList)) {
+                log.warn("[C8-batch] 线路[{}]无车次，跳过", lineId);
                 continue;
             }
-            LocalDateTime departureTime = parseDepartureTime(trips.getDepartureTime());
-            if (departureTime == null) {
-                log.warn("[C8] 车次[{}]发车时间缺失或非法[{}]，跳过", trips.getId(), trips.getDepartureTime());
-                continue;
+            List<String> validTripsIds = new ArrayList<>();
+            for (TransportTripsDto trips : tripsList) {
+                if (trips == null || StringUtils.isBlank(trips.getId()) || !Integer.valueOf(1).equals(trips.getStatus())) {
+                    continue;
+                }
+                LocalDateTime departureTime = parseDepartureTime(trips.getDepartureTime());
+                if (departureTime == null) continue;
+                tripsById.put(trips.getId(), trips);
+                departureTimeByTrips.put(trips.getId(), departureTime);
+                validTripsIds.add(trips.getId());
             }
+            if (!validTripsIds.isEmpty()) {
+                tripsByLineId.put(lineId, validTripsIds);
+            }
+        }
+        if (tripsById.isEmpty()) {
+            return result;
+        }
+
+        // 2) 所有车次的绑定关系拉取（车次→车辆+司机；Feign 接口仅支持单 transportTripsId）
+        Map<String, List<TransportTripsTruckDriverDto>> bindingsByTrips = new HashMap<>();
+        for (String tripsId : tripsById.keySet()) {
             List<TransportTripsTruckDriverDto> bindings = transportTripsFeign.findAllTruckDriverTransportTrips(
-                    trips.getId(), null, null);
-            if (CollectionUtils.isEmpty(bindings)) {
-                continue;
+                    tripsId, null, null);
+            if (!CollectionUtils.isEmpty(bindings)) {
+                bindingsByTrips.put(tripsId, bindings);
             }
-            bindingsByTrips.put(trips.getId(), bindings);
-            departureTimeByTrips.put(trips.getId(), departureTime);
         }
         if (bindingsByTrips.isEmpty()) {
-            log.info("[C8] 线路[{}]车次均未绑定车辆/司机，不参与自动配载", transportLineId);
-            return Collections.emptyList();
+            return result;
         }
 
-        // 2) 批量收集车辆/司机/车型
+        // 3) 跨线路共享：一次收集全部 truckIds + driverIds，后续批量查 Feign
         Set<String> truckIdSet = new LinkedHashSet<>();
         Set<Long> driverIdSet = new LinkedHashSet<>();
         for (List<TransportTripsTruckDriverDto> bindings : bindingsByTrips.values()) {
@@ -127,30 +210,21 @@ public class LoadCandidateAssembler {
                     truckIdSet.add(binding.getTruckId().trim());
                 }
                 Long driverId = IdConvert.toLong(binding.getUserId());
-                if (driverId != null) {
-                    driverIdSet.add(driverId);
-                }
+                if (driverId != null) driverIdSet.add(driverId);
             }
         }
         if (truckIdSet.isEmpty() || driverIdSet.isEmpty()) {
-            log.info("[C8] 线路[{}]车次未绑定有效车辆/司机，不参与自动配载", transportLineId);
-            return Collections.emptyList();
+            return result;
         }
 
-        // 3) 批量查车辆
+        // 4-6) 批量查 trucks / types / drivers / licenses / 占用 / 在线（全量合并后一次 Feign）
         List<TruckDto> trucks = truckFeign.findAll(new ArrayList<>(truckIdSet), null);
-        if (CollectionUtils.isEmpty(trucks)) {
-            log.warn("[C8] 线路[{}]候选车辆查询为空，不参与自动配载", transportLineId);
-            return Collections.emptyList();
-        }
-        Map<String, TruckDto> truckMap = trucks.stream()
+        Map<String, TruckDto> truckMap = CollectionUtils.isEmpty(trucks) ? Collections.emptyMap() : trucks.stream()
                 .filter(t -> t != null && StringUtils.isNotBlank(t.getId()))
                 .collect(Collectors.toMap(TruckDto::getId, t -> t, (a, b) -> a));
 
-        // 4) 批量查车型（尺寸快照；准载以车辆为准，缺失回退车型）
-        Set<String> typeIdSet = trucks.stream()
-                .map(TruckDto::getTruckTypeId)
-                .filter(StringUtils::isNotBlank)
+        Set<String> typeIdSet = truckMap.values().stream()
+                .map(TruckDto::getTruckTypeId).filter(StringUtils::isNotBlank)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         Map<String, TruckTypeDto> typeMap = new HashMap<>();
         if (!typeIdSet.isEmpty()) {
@@ -162,77 +236,122 @@ public class LoadCandidateAssembler {
             }
         }
 
-        // 5) 批量查司机状态
-        List<UserDTO> users = userFeign.list(new ArrayList<>(driverIdSet), null, null, null);
-        Map<Long, Boolean> driverStatusMap = new HashMap<>();
-        if (!CollectionUtils.isEmpty(users)) {
-            driverStatusMap = users.stream()
-                    .filter(u -> u != null && u.getId() != null)
-                    .collect(Collectors.toMap(UserDTO::getId,
-                            u -> Boolean.TRUE.equals(u.getStatus()), (a, b) -> a));
+        // P2-⑤：车型 goodsTypeIds → GoodsType.categoryCode 反查，构建 typeId → allowedCategories
+        Map<String, Set<String>> typeAllowedCategories = new HashMap<>();
+        Map<String, List<String>> typeGoodsTypeIds = new HashMap<>();
+        if (!typeMap.isEmpty()) {
+            Set<String> allGoodsTypeIds = new LinkedHashSet<>();
+            for (TruckTypeDto type : typeMap.values()) {
+                List<String> gids = type.getGoodsTypeIds();
+                if (!CollectionUtils.isEmpty(gids)) {
+                    typeGoodsTypeIds.put(type.getId(), gids);
+                    for (String gid : gids) {
+                        if (StringUtils.isNotBlank(gid)) allGoodsTypeIds.add(gid);
+                    }
+                }
+            }
+            if (!allGoodsTypeIds.isEmpty()) {
+                Map<String, String> goodsTypeCategoryById = new HashMap<>();
+                try {
+                    List<GoodsTypeDto> gts = goodsTypeFeign.findAll(new ArrayList<>(allGoodsTypeIds));
+                    if (!CollectionUtils.isEmpty(gts)) {
+                        for (GoodsTypeDto gt : gts) {
+                            if (gt != null && StringUtils.isNotBlank(gt.getId())) {
+                                goodsTypeCategoryById.put(gt.getId(),
+                                        StringUtils.defaultIfBlank(gt.getCategoryCode(), GoodsCategoryCode.GENERAL));
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    int degraded = goodsTypeFeignDegraded.get()[0]++;
+                    if (meterRegistry != null) {
+                        Counter.builder("tms.goods-category.feign.degraded")
+                                .tag("location", "vehicle-categories")
+                                .tag("cause", safeExceptionName(e))
+                                .description("P2-⑤ 混装约束 GoodsTypeFeign 降级次数")
+                                .register(meterRegistry)
+                                .increment();
+                    }
+                    log.warn("[C8] GoodsType.categoryCode 查询失败（第{}次降级），车型类别资格降级为 GENERAL-all: {}",
+                            degraded, e.getMessage());
+                }
+                for (Map.Entry<String, List<String>> entry : typeGoodsTypeIds.entrySet()) {
+                    Set<String> cats = new HashSet<>();
+                    for (String gid : entry.getValue()) {
+                        String cat = goodsTypeCategoryById.get(gid);
+                        if (cat != null) cats.add(cat);
+                    }
+                    if (!cats.isEmpty()) typeAllowedCategories.put(entry.getKey(), cats);
+                }
+            }
         }
 
-        // 6) 占用与在线过滤
+        List<UserDTO> users = userFeign.list(new ArrayList<>(driverIdSet), null, null, null);
+        Map<Long, Boolean> driverStatusMap = CollectionUtils.isEmpty(users) ? Collections.emptyMap() : users.stream()
+                .filter(u -> u != null && u.getId() != null)
+                .collect(Collectors.toMap(UserDTO::getId, u -> Boolean.TRUE.equals(u.getStatus()), (a, b) -> a));
+
         Set<Long> occupiedTruckIds = queryOccupiedTruckIds(new ArrayList<>(truckIdSet));
         Set<String> onlineTruckIds = gpsOnlineFilter.onlineTruckIds(truckIdSet);
-
-        // 6.1) 批量查证照权威到期日（CMP-02 过期禁派；查不到不拦截，避免历史缺失把候选全打挂）
         Map<String, TruckLicenseDto> truckLicenseMap = queryTruckLicenses(truckIdSet);
         Map<String, TruckDriverLicenseDto> driverLicenseMap = queryDriverLicenses(driverIdSet);
 
-        // 7) 组装候选
-        List<LoadVehicleCandidate> candidates = new ArrayList<>();
-        for (Map.Entry<String, List<TransportTripsTruckDriverDto>> entry : bindingsByTrips.entrySet()) {
-            String tripsId = entry.getKey();
-            for (TransportTripsTruckDriverDto binding : entry.getValue()) {
-                Long truckId = IdConvert.toLong(binding.getTruckId());
-                Long driverId = IdConvert.toLong(binding.getUserId());
-                if (truckId == null || driverId == null) {
-                    continue;
+        // 7) 组装候选：按线路分组回填
+        for (Map.Entry<Long, List<String>> lineEntry : tripsByLineId.entrySet()) {
+            Long lineId = lineEntry.getKey();
+            List<LoadVehicleCandidate> lineCandidates = new ArrayList<>();
+            for (String tripsId : lineEntry.getValue()) {
+                List<TransportTripsTruckDriverDto> bindings = bindingsByTrips.get(tripsId);
+                if (CollectionUtils.isEmpty(bindings)) continue;
+                for (TransportTripsTruckDriverDto binding : bindings) {
+                    Long truckId = IdConvert.toLong(binding.getTruckId());
+                    Long driverId = IdConvert.toLong(binding.getUserId());
+                    if (truckId == null || driverId == null) continue;
+                    TruckDto truck = truckMap.get(binding.getTruckId().trim());
+                    if (truck == null) continue;
+                    TruckTypeDto type = typeMap.get(truck.getTruckTypeId());
+                    BigDecimal allowableLoad = truck.getAllowableLoad() != null && truck.getAllowableLoad().signum() > 0
+                            ? truck.getAllowableLoad() : (type == null ? null : type.getAllowableLoad());
+                    BigDecimal allowableVolume = truck.getAllowableVolume() != null && truck.getAllowableVolume().signum() > 0
+                            ? truck.getAllowableVolume() : (type == null ? null : type.getAllowableVolume());
+                    TruckLicenseDto vehicleLicense = truckLicenseMap.get(binding.getTruckId().trim());
+                    TruckDriverLicenseDto driverLicense = driverLicenseMap.get(IdConvert.toStr(driverId));
+                    lineCandidates.add(LoadVehicleCandidate.builder()
+                            .tripsId(IdConvert.toLong(tripsId))
+                            .truckId(truckId)
+                            .truckTypeId(IdConvert.toLong(truck.getTruckTypeId()))
+                            .driverId(driverId)
+                            .transportLineId(lineId)
+                            .departureTime(departureTimeByTrips.get(tripsId))
+                            // P2-⑦ 线路单程耗时透传（来自 base_transport_line.estimatedTime；null 表示未知）
+                            .estimatedTravelMinutes(lineEstimatedMinutes.get(lineId))
+                            .allowableLoad(allowableLoad)
+                            .allowableVolume(allowableVolume)
+                            .measureLong(type == null ? null : type.getMeasureLong())
+                            .measureWidth(type == null ? null : type.getMeasureWidth())
+                            .measureHigh(type == null ? null : type.getMeasureHigh())
+                            .truckStatus(truck.getStatus())
+                            .onlineStatus(onlineTruckIds.contains(binding.getTruckId().trim()) ? 1 : 0)
+                            .driverStatus(Boolean.TRUE.equals(driverStatusMap.get(driverId)) ? 1 : 0)
+                            .occupied(occupiedTruckIds.contains(truckId))
+                            .validityPeriod(vehicleLicense == null ? null : vehicleLicense.getValidityPeriod())
+                            .expirationDate(vehicleLicense == null ? null : vehicleLicense.getExpirationDate())
+                            .mandatoryScrap(vehicleLicense == null ? null : vehicleLicense.getMandatoryScrap())
+                            .transportCertificateValidUntil(vehicleLicense == null
+                                    ? null : vehicleLicense.getTransportCertificateValidUntil())
+                            .licenseValidUntil(driverLicense == null ? null : driverLicense.getLicenseValidUntil())
+                            .qualificationValidUntil(driverLicense == null
+                                    ? null : driverLicense.getQualificationValidUntil())
+                            // P2-⑤ 货物混装约束透传
+                            .allowedGoodsTypeIds(typeGoodsTypeIds.get(truck.getTruckTypeId()))
+                            .allowedCategories(typeAllowedCategories.get(truck.getTruckTypeId()))
+                            .build());
                 }
-                TruckDto truck = truckMap.get(binding.getTruckId().trim());
-                if (truck == null) {
-                    continue;
-                }
-                TruckTypeDto type = typeMap.get(truck.getTruckTypeId());
-                BigDecimal allowableLoad = truck.getAllowableLoad() != null && truck.getAllowableLoad().signum() > 0
-                        ? truck.getAllowableLoad() : (type == null ? null : type.getAllowableLoad());
-                BigDecimal allowableVolume = truck.getAllowableVolume() != null && truck.getAllowableVolume().signum() > 0
-                        ? truck.getAllowableVolume() : (type == null ? null : type.getAllowableVolume());
-
-                TruckLicenseDto vehicleLicense = truckLicenseMap.get(binding.getTruckId().trim());
-                TruckDriverLicenseDto driverLicense =
-                        driverLicenseMap.get(IdConvert.toStr(driverId));
-
-                candidates.add(LoadVehicleCandidate.builder()
-                        .tripsId(IdConvert.toLong(tripsId))
-                        .truckId(truckId)
-                        .truckTypeId(IdConvert.toLong(truck.getTruckTypeId()))
-                        .driverId(driverId)
-                        .transportLineId(transportLineId)
-                        .departureTime(departureTimeByTrips.get(tripsId))
-                        .allowableLoad(allowableLoad)
-                        .allowableVolume(allowableVolume)
-                        .measureLong(type == null ? null : type.getMeasureLong())
-                        .measureWidth(type == null ? null : type.getMeasureWidth())
-                        .measureHigh(type == null ? null : type.getMeasureHigh())
-                        .truckStatus(truck.getStatus())
-                        .onlineStatus(onlineTruckIds.contains(binding.getTruckId().trim()) ? 1 : 0)
-                        .driverStatus(Boolean.TRUE.equals(driverStatusMap.get(driverId)) ? 1 : 0)
-                        .occupied(occupiedTruckIds.contains(truckId))
-                        .validityPeriod(vehicleLicense == null ? null : vehicleLicense.getValidityPeriod())
-                        .expirationDate(vehicleLicense == null ? null : vehicleLicense.getExpirationDate())
-                        .mandatoryScrap(vehicleLicense == null ? null : vehicleLicense.getMandatoryScrap())
-                        .transportCertificateValidUntil(vehicleLicense == null
-                                ? null : vehicleLicense.getTransportCertificateValidUntil())
-                        .licenseValidUntil(driverLicense == null ? null : driverLicense.getLicenseValidUntil())
-                        .qualificationValidUntil(driverLicense == null
-                                ? null : driverLicense.getQualificationValidUntil())
-                        .build());
             }
+            result.put(lineId, lineCandidates);
+            log.info("[C8-batch] 线路[{}]候选车辆装配完成：{} 台", lineId, lineCandidates.size());
         }
-        log.info("[C8] 线路[{}]候选车辆装配完成：{} 台（含占用/离线标记）", transportLineId, candidates.size());
-        return candidates;
+        return result;
     }
 
     /**
@@ -300,6 +419,23 @@ public class LoadCandidateAssembler {
             log.warn("[C8] 车辆占用查询异常，降级为全部占用转人工: {}", e.getMessage());
             return new HashSet<>(ids);
         }
+    }
+
+    /**
+     * P2-⑤ 获取并重置本批次 GoodsTypeFeign 降级计数。
+     * 由 TaskTripsSchedulingServiceImpl.execute() 结束时调用，汇总到 job 日志。
+     */
+    public int consumeGoodsTypeDegradedCount() {
+        int count = goodsTypeFeignDegraded.get()[0];
+        goodsTypeFeignDegraded.get()[0] = 0;
+        return count;
+    }
+
+    /** 安全提取异常类名作为 Micrometer tag（防止包含特殊字符破坏 tag 值）。 */
+    static String safeExceptionName(Exception e) {
+        if (e == null || e.getClass() == null) return "unknown";
+        String name = e.getClass().getSimpleName();
+        return name.replaceAll("[^a-zA-Z0-9_-]", "_");
     }
 
     /**

@@ -1,35 +1,43 @@
 package com.itxinfei.logistics.optimizer.engine.rule;
 
+import com.itxinfei.logistics.common.loadplan.model.LoadPlanResult;
+import com.itxinfei.logistics.common.loadplan.model.LoadPlanRuleConfig;
 import com.itxinfei.logistics.optimizer.api.dto.ConstraintViolationDto;
 import com.itxinfei.logistics.optimizer.api.dto.LoadPlanSolveResponse;
 import com.itxinfei.logistics.optimizer.api.dto.SolveLoadPlanRequest;
 import com.itxinfei.logistics.optimizer.config.OptimizerProperties;
 import com.itxinfei.logistics.optimizer.domain.EngineName;
 import com.itxinfei.logistics.optimizer.engine.BinAssignment;
-import com.itxinfei.logistics.optimizer.engine.LoadPlanEngine;
 import com.itxinfei.logistics.optimizer.engine.LoadPlanResponseAssembler;
 import com.itxinfei.logistics.optimizer.engine.PreparedLoadOrder;
 import com.itxinfei.logistics.optimizer.engine.PreparedLoadProblem;
-import com.itxinfei.logistics.optimizer.engine.PreparedVehicle;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 /**
  * 确定性 Best Fit Decreasing 规则引擎。
- * 只做透明、可解释、可单测的硬约束配载，不依赖任何原生库。
+ *
+ * <p>实现策略：委托 common 模块的 {@link com.itxinfei.logistics.common.loadplan.engine.LoadPlanEngine}
+ * 做 BFD + 空车合并后处理。本引擎只做模型转换（optimizer ↔ common）和结果组装。
+ * 这样 common 引擎的所有约束（资格检查、排序链、BFD 选箱、空车合并）在此处完全复用，
+ * optimizer Rule 引擎不再维护独立的 BFD 实现。</p>
+ *
+ * @since 2026-12-13 委托 common 引擎落地
  */
 @Component
-public class RuleLoadPlanEngine implements LoadPlanEngine {
+public class RuleLoadPlanEngine implements com.itxinfei.logistics.optimizer.engine.LoadPlanEngine {
 
     private final OptimizerProperties properties;
     private final LoadPlanResponseAssembler assembler;
+    private final com.itxinfei.logistics.common.loadplan.engine.LoadPlanEngine commonEngine;
 
     public RuleLoadPlanEngine(OptimizerProperties properties, LoadPlanResponseAssembler assembler) {
         this.properties = properties;
         this.assembler = assembler;
+        this.commonEngine = new com.itxinfei.logistics.common.loadplan.engine.LoadPlanEngine(); // common 引擎是纯 POJO，直接 new
     }
 
     @Override
@@ -49,103 +57,65 @@ public class RuleLoadPlanEngine implements LoadPlanEngine {
 
     @Override
     public LoadPlanSolveResponse solve(SolveLoadPlanRequest request, PreparedLoadProblem problem, long startNanos) {
+        LocalDateTime now = LocalDateTime.now();
+
+        // optimizer LoadPlanPreparator 在 prepare 阶段已完成资格过滤（eligible=true 才进 vehicles()）
+        // converter 把资格字段硬设为"通过状态"，common 引擎的 checkVehicleEligibility 会全部通过
+        List<PreparedLoadOrder> allOrders = problem.orders();
+        if (allOrders.isEmpty() || problem.vehicles().isEmpty()) {
+            List<ConstraintViolationDto> violations = new ArrayList<>(problem.violations());
+            violations.add(ConstraintViolationDto.hard(
+                    "NO_ELIGIBLE_INPUT",
+                    "规则引擎输入订单或候选车辆为空，无法求解",
+                    null, null, null, null));
+            return assembler.infeasible(request, EngineName.RULE, EngineName.RULE,
+                    List.of(), violations, List.of(), startNanos, properties);
+        }
+
+        LoadPlanRuleConfig commonConfig = OptimizerModelConverter.toCommonConfig(properties);
+        LoadPlanResult commonResult = commonEngine.solve(
+                OptimizerModelConverter.toCommonCargoItems(allOrders, now),
+                OptimizerModelConverter.toCommonVehicles(problem.vehicles(), now, commonConfig),
+                commonConfig,
+                now);
+
+        // common → optimizer 转换
+        OptimizerModelConverter.ConvertedResult converted =
+                OptimizerModelConverter.fromCommonResult(commonResult, problem, allOrders);
+
+        List<BinAssignment> bins = converted.bins();
+        // Preparator 侧的 violations（输入前置诊断） + common 引擎的 issues（求解中）
+        // 注意：Preparator 的 violations 是启发式前置检查，可能在 common 引擎实际求解时"虚警"（例如
+        // Preparator 用 maxVehicle 估算单票容量上限而 common 引擎实际装上了），所以这里以 common
+        // 引擎的 feasible 为最终判断——feasible=true 时把 violations 当作 warnings 传递，不阻塞 feasible。
         List<ConstraintViolationDto> violations = new ArrayList<>(problem.violations());
-        List<BinAssignment> bins = new ArrayList<>();
-        List<PreparedLoadOrder> sortedOrders = problem.orders().stream()
-                .sorted(Comparator
-                        .comparingInt(PreparedLoadOrder::priority).reversed()
-                        .thenComparing(Comparator.comparingDouble(PreparedLoadOrder::weightKg).reversed())
-                        .thenComparing(Comparator.comparingDouble(PreparedLoadOrder::volumeM3).reversed())
-                        .thenComparing(PreparedLoadOrder::orderId))
-                .toList();
+        violations.addAll(converted.violations());
 
-        for (PreparedLoadOrder order : sortedOrders) {
-            BinAssignment best = null;
-            double bestRemaining = Double.MAX_VALUE;
-            for (BinAssignment bin : bins) {
-                if (bin.canFit(order)) {
-                    double remainingScore = bin.remainingWeightKg() + bin.remainingVolumeM3() * 1000d;
-                    if (remainingScore < bestRemaining) {
-                        bestRemaining = remainingScore;
-                        best = bin;
-                    }
-                }
-            }
+        List<String> metadata = new ArrayList<>();
+        metadata.add("Rule delegated to common LoadPlanEngine v1, feasible=" + converted.feasible()
+                + ", unassigned=" + converted.unassignedCount()
+                + ", prepViolations=" + problem.violations().size()
+                + ", commonIssues=" + converted.violations().size());
 
-            if (best == null) {
-                PreparedVehicle vehicle = chooseNewVehicle(problem.vehicles(), bins, order);
-                if (vehicle == null) {
-                    violations.add(ConstraintViolationDto.hard(
-                            "NO_VEHICLE_CAN_FIT_ORDER",
-                            "没有可启用且能容纳该订单的车辆，可能受车辆数量、载重或体积限制",
-                            order.orderId(),
-                            null,
-                            "weight=" + order.weightKg() + "kg,volume=" + order.volumeM3() + "m3",
-                            null));
-                    continue;
-                }
-                best = new BinAssignment(vehicle);
-                bins.add(best);
-                best.add(order);
-            } else {
-                best.add(order);
-            }
+        if (!converted.feasible()) {
+            List<String> warnings = new ArrayList<>();
+            warnings.add("规则引擎（委托 common）检测到容量硬约束风险，未分配订单必须转人工处理");
+            warnings.addAll(metadata);
+            return assembler.infeasible(request, EngineName.RULE, EngineName.RULE,
+                    bins, violations, warnings, startNanos, properties);
         }
 
-        List<PreparedLoadOrder> assignedOrders = bins.stream()
-                .flatMap(bin -> bin.orders().stream())
-                .toList();
-        if (assignedOrders.size() != problem.orders().size()) {
-            return assembler.infeasible(request,
-                    request.engine() == null ? EngineName.RULE : request.engine(),
-                    EngineName.RULE,
-                    bins,
-                    violations,
-                    List.of("规则引擎已按确定性容量硬约束尝试配载，未分配订单必须转人工处理"),
-                    startNanos,
-                    properties);
-        }
-
+        // feasible=true：Preparator 的 violations 和 common 的 issues 都是空的（common 只有 unassigned 才加 issue）
+        // 即使 Preparator 有启发式告警也只当 warnings，不影响 feasible
         if (!violations.isEmpty()) {
-            return assembler.infeasible(request,
-                    request.engine() == null ? EngineName.RULE : request.engine(),
-                    EngineName.RULE,
-                    bins,
-                    violations,
-                    List.of("规则引擎检测到容量硬约束风险"),
-                    startNanos,
-                    properties);
+            List<String> warnings = new ArrayList<>();
+            warnings.add("规则引擎（委托 common）前置诊断有" + violations.size() + "项告警，但 common 引擎仍完成配载");
+            warnings.addAll(metadata);
+            return assembler.feasible(request, EngineName.RULE, EngineName.RULE,
+                    bins, violations, warnings, startNanos, properties);
         }
 
-        return assembler.feasible(request,
-                request.engine() == null ? EngineName.RULE : request.engine(),
-                EngineName.RULE,
-                bins,
-                violations,
-                List.of("规则引擎结果可作为 OR-Tools 故障时的兜底方案"),
-                startNanos,
-                properties);
-    }
-
-    private PreparedVehicle chooseNewVehicle(List<PreparedVehicle> vehicles,
-                                             List<BinAssignment> usedBins,
-                                             PreparedLoadOrder order) {
-        List<String> usedVehicleIds = usedBins.stream()
-                .map(bin -> bin.vehicle().vehicleId())
-                .toList();
-        return vehicles.stream()
-                .filter(PreparedVehicle::eligible)
-                .filter(vehicle -> !usedVehicleIds.contains(vehicle.vehicleId()))
-                .filter(vehicle -> vehicle.effectiveWeightKg() >= order.weightKg())
-                .filter(vehicle -> vehicle.effectiveVolumeM3() >= order.volumeM3())
-                .min(Comparator
-                        .comparingDouble(PreparedVehicle::effectiveWeightKg)
-                        .thenComparingDouble(PreparedVehicle::effectiveVolumeM3)
-                        .thenComparingDouble(PreparedVehicle::fixedCost)
-                        .thenComparing(vehicle -> vehicle.source().sortNo() == null
-                                ? Integer.MAX_VALUE
-                                : vehicle.source().sortNo())
-                        .thenComparing(PreparedVehicle::vehicleId))
-                .orElse(null);
+        return assembler.feasible(request, EngineName.RULE, EngineName.RULE,
+                bins, violations, metadata, startNanos, properties);
     }
 }
