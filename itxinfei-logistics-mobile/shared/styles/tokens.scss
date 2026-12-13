@@ -61,6 +61,12 @@ $c-fill-1:  #F2F3F5;
 $c-border:  #E5E6EB;
 $c-mask:    rgba(0, 0, 0, 0.45);
 
+// 反白层级：深色/相机蒙层之上的半透明白与纯白文字（集中托管，禁止页面写裸 rgba）
+$c-reverse-70: rgba(255, 255, 255, 0.7);
+$c-reverse-40: rgba(255, 255, 255, 0.4);
+$c-reverse-16: rgba(255, 255, 255, 0.16);
+$c-reverse-06: rgba(255, 255, 255, 0.06);
+
 // 4pt 间距标尺（rpx，750 基准）；--s-7 补齐断号，--s-9..13 扩展大间距
 $s-1: 4rpx;  $s-2: 8rpx;  $s-3: 12rpx; $s-4: 16rpx; $s-5: 20rpx;
 $s-6: 24rpx; $s-7: 28rpx; $s-8: 32rpx; $s-9: 40rpx; $s-10: 48rpx;
@@ -136,6 +142,10 @@ $z-fixed: 10; $z-tabbar: 20; $z-modal: 100;
     --c-fill-1: #{$c-fill-1};
     --c-border: #{$c-border};
     --c-mask: #{$c-mask};
+    --c-reverse-70: #{$c-reverse-70};
+    --c-reverse-40: #{$c-reverse-40};
+    --c-reverse-16: #{$c-reverse-16};
+    --c-reverse-06: #{$c-reverse-06};
 
     /* uview-plus 3.8.130 的 $u-* 全部是 var(--u-*, fallback)，
        组件运行时读下面这组变量；因此各端 uni.scss 不需要也不能写死色值。 */

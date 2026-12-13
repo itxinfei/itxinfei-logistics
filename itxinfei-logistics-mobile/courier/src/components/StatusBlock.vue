@@ -9,7 +9,7 @@
     </view>
     <view v-else-if="state === 'empty'" class="sb-col">
       <u-empty mode="data" :text="emptyText || '暂无数据'" />
-      <u-button v-if="retryable" size="mini" :plain="true" text="刷新" @click="emit('retry')" />
+      <u-button v-if="retryable" size="mini" :plain="true" text="重试" @click="emit('retry')" />
     </view>
     <view v-else-if="state === 'nomore'" class="sb-row">
       <text class="t-tip">没有更多了</text>
