@@ -90,7 +90,7 @@ async function onAfterRead(event: any) {
     }
     uni.showToast({ title: '上传成功', icon: 'success' })
   } catch (e) {
-    uni.showToast({ title: '上传失败', icon: 'none' })
+    errorText.value = '上传失败，请重试'
   }
 }
 function onDelete() {
@@ -116,9 +116,10 @@ async function onConfirm() {
     // 修改点：不传 status，仅传 id + 提货照片
     await cargoPickUp({ id: id.value, cargoPickUpPicture: picture.value })
     uni.showToast({ title: '提货成功', icon: 'success' })
+    errorText.value = ''
     setTimeout(() => uni.navigateBack(), 600)
   } catch (e) {
-    uni.showToast({ title: "提货提交失败，请重试", icon: "none" })
+    errorText.value = '提货提交失败，请重试'
   } finally {
     submitting.value = false
   }
@@ -147,9 +148,8 @@ onLoad((opt: any) => {
       })
       .catch(() => {
         // 不阻断提货流程，但必须给可见反馈，不能静默吞掉
-        uni.showToast({ title: '运单号核对信息加载失败，请留意手动核对', icon: 'none' })
         sealed.value = false
-        errorText.value = '任务信息加载失败，发运门禁可能未生效'
+        errorText.value = '运单号核对信息加载失败，请留意手动核对；发运门禁可能未生效'
       })
   }
 })

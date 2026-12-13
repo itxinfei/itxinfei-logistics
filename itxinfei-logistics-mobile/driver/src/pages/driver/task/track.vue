@@ -17,6 +17,8 @@
       ></map>
     </view>
 
+    <ErrorBar :message="errorMsg" />
+
     <view class="card control-card">
       <u-button
         type="primary"
@@ -47,6 +49,7 @@ import { ref, reactive, onUnmounted } from 'vue'
 import { traceLatest, traceReplay } from '@/common/api/driver'
 import { wgs84ToGcj02 } from '@/common/utils/coord'
 import { MAP_LINE } from '@/common/theme.js'
+import ErrorBar from '@shared/ui/ErrorBar.vue'
 import { onLoad } from '@dcloudio/uni-app'
 
 const truckId = ref('')
@@ -54,6 +57,8 @@ const truckId = ref('')
 const isDemo = (import.meta.env && import.meta.env.VITE_DEMO) === 'true'
 const latest = ref<any>(null)
 const polling = ref(false)
+// 请求层已统一提示，页面只承载内联失败文案（避免重复 toast）
+const errorMsg = ref('')
 let timer: any = null
 
 // 地图中心（GCJ-02）
@@ -83,6 +88,7 @@ async function refreshLatest() {
   try {
     const res = await traceLatest(truckId.value, 'truck')
     latest.value = res
+    errorMsg.value = ''
     const g = toGcj02(res)
     if (g) {
       center.latitude = g.latitude
@@ -101,7 +107,7 @@ async function refreshLatest() {
     }
   } catch (e) {
     latest.value = null
-    uni.showToast({ title: '定位刷新失败，稍后重试', icon: 'none' })
+    errorMsg.value = '定位刷新失败，稍后重试'
   }
 }
 
@@ -128,8 +134,9 @@ async function onReplay() {
       center.longitude = pts[pts.length - 1].longitude
     }
     uni.showToast({ title: '已加载回放轨迹', icon: 'none' })
+    errorMsg.value = ''
   } catch (e) {
-    uni.showToast({ title: '回放失败', icon: 'none' })
+    errorMsg.value = '回放失败，请重试'
   }
 }
 

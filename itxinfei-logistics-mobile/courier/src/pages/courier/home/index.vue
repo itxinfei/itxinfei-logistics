@@ -7,6 +7,8 @@
       <text class="t-aux head-sub">取件派件 · 扫码接单 · 实时追踪</text>
     </view>
 
+    <ErrorBar :message="errorMsg" />
+
     <!-- 作业端第一步：扫码。主按钮 ≥96rpx，删掉只赋值不加载数据的装饰 u-tabs -->
     <view class="card scan-cta card-press">
       <text class="t-sub scan-label">开始作业</text>
@@ -68,6 +70,7 @@ import { courierCount } from '@/common/api/courier'
 import { getOfflineQueue } from '@/common/utils/offline'
 import { flushQueue } from '@/common/utils/flushQueue'
 import { onShow } from '@dcloudio/uni-app'
+import ErrorBar from '@shared/ui/ErrorBar.vue'
 
 const ctaStyle = { height: 'var(--s-13)', fontSize: 'var(--f-sub)' }
 const stat = ref<any>(null)
@@ -75,6 +78,7 @@ const statFailed = ref(false)
 const pickupCount = ref(0)
 const dispatchCount = ref(0)
 const queueCount = ref(0)
+const errorMsg = ref('')
 const flushing = ref(false)
 
 // 离线队列计数：进入页面即刷新，让用户看到积压量
@@ -171,10 +175,11 @@ async function loadCount() {
     dispatchCount.value = Number((d && d.count) ?? d) || 0
     stat.value = true
     statFailed.value = false
+    errorMsg.value = ''
   } catch (e) {
     stat.value = false
     statFailed.value = true
-    uni.showToast({ title: '任务数暂不可用', icon: 'none' })
+    errorMsg.value = '任务数暂不可用，请重试'
   }
 }
 

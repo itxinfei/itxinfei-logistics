@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <ErrorBar :message="errorMsg" />
     <view class="card">
       <view class="card-title">送达信息</view>
       <view class="row">
@@ -56,6 +57,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
+import ErrorBar from '@shared/ui/ErrorBar.vue'
 import { cargoFinish, cargoDetail, attachmentUpload } from '@/common/api/driver'
 import { onLoad } from '@dcloudio/uni-app'
 
@@ -68,6 +70,8 @@ const locReady = ref(false)
 const submitting = ref(false)
 // 任务运单号（扫码核对基准，《70》§3.2）
 const expectOrderNo = ref('')
+// 请求层已统一提示，页面只承载内联失败文案（避免重复 toast）
+const errorMsg = ref('')
 
 // 扫码核对：扫到的文本与任务运单号比对提示
 function onVerifyScan() {
@@ -113,8 +117,9 @@ async function onAfterRead(event: any) {
       fileList.value.push({ ...file, status: 'success', message: '' })
     }
     uni.showToast({ title: '上传成功', icon: 'success' })
+    errorMsg.value = ''
   } catch (e) {
-    uni.showToast({ title: '上传失败', icon: 'none' })
+    errorMsg.value = '上传失败，请重试'
   }
 }
 function onDelete() {
@@ -145,9 +150,10 @@ async function onConfirm() {
       deliverPicture: picture.value,
     })
     uni.showToast({ title: '送达成功', icon: 'success' })
+    errorMsg.value = ''
     setTimeout(() => uni.navigateBack(), 600)
   } catch (e) {
-    uni.showToast({ title: "送达提交失败，请重试", icon: "none" })
+    errorMsg.value = '送达提交失败，请重试'
   } finally {
     submitting.value = false
   }
@@ -163,7 +169,7 @@ onLoad((opt: any) => {
       })
       .catch(() => {
         // 不阻断送达流程，但必须给可见反馈，不能静默吞掉
-        uni.showToast({ title: '运单号核对信息加载失败，请留意手动核对', icon: 'none' })
+        errorMsg.value = '运单号核对信息加载失败，请留意手动核对'
       })
   }
 })
