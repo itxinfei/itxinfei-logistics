@@ -15,6 +15,8 @@
 
 export const CANVAS_INK = '#1D2129'
 export const CANVAS_SURFACE = '#FFFFFF'
+/** 画布半透明蒙层，与 tokens.scss 的 $c-mask 同值 */
+export const CANVAS_MASK = 'rgba(0,0,0,0.45)'
 export const MAP_SUCCESS = '#00B42A'
 export const MAP_PRIMARY = '#CC0029'
 export const MAP_LINE = '#CC0029'
