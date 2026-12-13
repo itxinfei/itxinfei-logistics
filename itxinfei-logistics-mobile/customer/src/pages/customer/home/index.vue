@@ -40,6 +40,12 @@
       </view>
     </view>
 
+    <!-- 离线队列（DRV-04）：有积压才出现；补传失败保留记录，不静默丢弃 -->
+    <view v-if="queueCount > 0" class="offline-bar">
+      <text class="t-tip">{{ queueCount }} 条操作待补传（断网时已存本地）</text>
+      <u-button type="primary" plain size="mini" text="立即补传" :loading="flushing" @click="manualFlush" />
+    </view>
+
     <!-- 次要入口：三宫格图标卡，不做下划线文字链 -->
     <view class="quick-grid">
       <view
@@ -62,6 +68,8 @@
 import { ref, computed } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { count } from '../../../common/api/mailing.js';
+import { getOfflineQueue } from '../../../common/utils/offline';
+import { flushQueue } from '../../../common/utils/flushQueue';
 import { useUserStore } from '../../../stores/user.js';
 
 const userStore = useUserStore();
@@ -87,6 +95,44 @@ const countText = computed(() =>
 const countState = computed(() =>
   countLoading.value ? '正在获取' : countFailed.value ? '暂不可用' : '实时更新'
 );
+
+// 离线队列计数（DRV-04）：进入页面即刷新，让用户看到积压量
+const queueCount = ref(0);
+const flushing = ref(false);
+const refreshQueue = () => { queueCount.value = getOfflineQueue().length; };
+
+// 静默补传：onShow 自动尝试一次，失败不打扰（仅更新计数）
+const silentFlush = async () => {
+  if (!getOfflineQueue().length) return;
+  const r = await flushQueue();
+  refreshQueue();
+  if (r.unauthorized > 0) {
+    uni.showToast({ title: '登录已过期，请重新登录后补传', icon: 'none' });
+  } else if (r.ok > 0) {
+    uni.showToast({ title: `已补传 ${r.ok} 条`, icon: 'none' });
+  }
+};
+
+// 手动补传：Loading 态可见，结果明确反馈
+const manualFlush = async () => {
+  if (flushing.value) return;
+  flushing.value = true;
+  try {
+    const r = await flushQueue();
+    refreshQueue();
+    uni.showToast({
+      title:
+        r.unauthorized > 0
+          ? '登录已过期，请重新登录后补传'
+          : r.fail > 0
+            ? `补传 ${r.ok} 条，${r.fail} 条仍待补传`
+            : `已补传 ${r.ok} 条`,
+      icon: 'none',
+    });
+  } finally {
+    flushing.value = false;
+  }
+};
 
 const loadCount = async () => {
   countLoading.value = true;
@@ -129,6 +175,8 @@ onShow(() => {
     return;
   }
   loadCount();
+  refreshQueue();
+  silentFlush();
 });
 </script>
 
@@ -157,6 +205,16 @@ onShow(() => {
 .count-side { display: flex; flex-direction: column; align-items: flex-end; }
 .count-side :deep(.u-button) { margin-top: var(--s-2); }
 .is-error { color: var(--c-error); }
+.offline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-3) var(--s-4);
+  margin-top: var(--s-4);
+  background: var(--c-primary-light);
+  border-radius: var(--r-sm);
+}
+.offline-bar :deep(.u-button) { margin-left: var(--s-3); }
 .quick-grid {
   display: flex;
   gap: var(--s-3);

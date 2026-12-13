@@ -3,10 +3,10 @@
 // 修改点：GATEWAY 用条件编译（构建期静态处理）。运行时读 process.env.UNI_PLATFORM
 // 会被 vite define 漏掉（as any 转型破坏替换匹配），导致 H5 产物直连绝对网关触发 CORS。
 // #ifdef H5
-const GATEWAY = '/prod-api' // 容器 nginx 将 /prod-api/* 重写为网关 /api/*
+export const GATEWAY = '/prod-api' // 容器 nginx 将 /prod-api/* 重写为网关 /api/*
 // #endif
 // #ifndef H5
-const GATEWAY = 'http://192.168.20.88:8760/api'
+export const GATEWAY = 'http://192.168.20.88:8760/api'
 // #endif
 
 // 客户端前缀（快递员端 /web-courier、司机端 /web-driver）

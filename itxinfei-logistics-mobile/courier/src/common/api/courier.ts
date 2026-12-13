@@ -12,6 +12,20 @@ import {
 } from '../config'
 import { get, post, put, handle401 } from '../request'
 import { isDemo, demoCaptcha, checkDemoCaptcha, DEMO_ATTACHMENT } from '../../demo/mock.js'
+import { enqueueOffline, type OfflineItem } from '../utils/offline'
+import { trimQueue } from '../utils/flushQueue'
+
+// 写操作离线兜底（DRV-04）：仅网络层失败（request 封装 reject 「网络连接失败」）入队；
+// 业务错误码（如库存不足/状态不允许）不入队，避免恢复后重复提交垃圾。
+function withOfflineQueue<T>(p: Promise<T>, item: Omit<OfflineItem, 'ts'>): Promise<T> {
+  return p.catch((e: any) => {
+    if (String(e?.message || '') === '网络连接失败') {
+      enqueueOffline(item)
+      trimQueue()
+    }
+    throw e
+  })
+}
 // 签收二态 / 异常类型常量（定义在 constants.ts，便于页面从本模块统一引入）
 export { DELIVERED_SIGN, DELIVERED_REJECT, COURIER_EXCEPTION_TYPES } from '../constants'
 
@@ -128,25 +142,45 @@ export interface DeliveredBody {
   signRemark?: string
 }
 export function delivered(tranOrderId: string, status: string, data?: DeliveredBody) {
-  return put(BASE_URL + '/courier/delivered/' + tranOrderId + '/' + status, data)
+  const url = BASE_URL + '/courier/delivered/' + tranOrderId + '/' + status
+  return withOfflineQueue(put(url, data), {
+    id: 'delivered_' + tranOrderId + '_' + status,
+    url,
+    method: 'PUT',
+    data,
+  })
 }
 // 入库
 export function warehousing(tranOrderId: string) {
-  return put(BASE_URL + '/courier/warehousing/' + tranOrderId)
+  const url = BASE_URL + '/courier/warehousing/' + tranOrderId
+  return withOfflineQueue(put(url), {
+    id: 'warehousing_' + tranOrderId,
+    url,
+    method: 'PUT',
+  })
 }
 // 入自提点（VLG-03）：自提点自取件送达自提点后标记；pickupOrgId 为后端 @RequestParam，须拼在 URL query 上
 export function pickupArrive(tranOrderId: string, pickupOrgId: string) {
-  return put(
+  const url =
     BASE_URL +
-      '/courier/pickup-arrive/' +
-      tranOrderId +
-      '?pickupOrgId=' +
-      encodeURIComponent(pickupOrgId || '')
-  )
+    '/courier/pickup-arrive/' +
+    tranOrderId +
+    '?pickupOrgId=' +
+    encodeURIComponent(pickupOrgId || '')
+  return withOfflineQueue(put(url), {
+    id: 'pickupArrive_' + tranOrderId + '_' + (pickupOrgId || ''),
+    url,
+    method: 'PUT',
+  })
 }
 // 交接
 export function handover(tranOrderId: string) {
-  return put(BASE_URL + '/courier/handover/' + tranOrderId)
+  const url = BASE_URL + '/courier/handover/' + tranOrderId
+  return withOfflineQueue(put(url), {
+    id: 'handover_' + tranOrderId,
+    url,
+    method: 'PUT',
+  })
 }
 
 // ============ 身份证核验（POST 非 GET，form/query：orderNumber,code）============
@@ -164,7 +198,15 @@ export function traceReplay(businessId: string, type = 'courier') {
 
 // ============ 异常上报（三要素：exceptionType + attachmentIds(>=1) + remark）============
 export function exceptionReport(data: any) {
-  return post(BASE_URL + '/courier/exception/report', data)
+  // 幂等键取客户端生成的 id（若有）；否则按任务+类型生成稳定键，重复补传不会建两条异常
+  const bizId = data && (data.id || data.exceptionId)
+  const key = bizId || (data && data.transportOrderId ? data.transportOrderId + '_' + data.exceptionType : '')
+  return withOfflineQueue(post(BASE_URL + '/courier/exception/report', data), {
+    id: 'exceptionReport_' + (key || Date.now()),
+    url: BASE_URL + '/courier/exception/report',
+    method: 'POST',
+    data,
+  })
 }
 
 // ============ 基础数据 ============

@@ -101,7 +101,8 @@ import {
   licenseReminderMy,
   type LicenseReminderItem,
 } from '@/common/api/driver'
-import { getOfflineQueue, removeOfflineItem } from '@/common/utils/offline'
+import { getOfflineQueue } from '@/common/utils/offline'
+import { flushQueue } from '@/common/utils/flushQueue'
 import { useUserStore } from '@/common/store/user'
 import { maskName } from '@/common/utils/desensitive'
 
@@ -249,31 +250,23 @@ async function flushAndReport() {
     await pushOnce(true)
     return
   }
-  let ok = 0
-  let fail = 0
-  for (const item of queued) {
-    try {
-      await new Promise<void>((resolve, reject) => {
-        uni.request({
-          url: item.url,
-          method: item.method as any,
-          data: item.data,
-          header: { 'content-type': 'application/json', token: uni.getStorageSync('xfwl_token') || '' },
-          success: () => resolve(),
-          fail: (err) => reject(err),
-        })
-      })
-      removeOfflineItem(item.id)
-      ok += 1
-    } catch (e) {
-      fail += 1
-      errorMsg.value = `仍有 ${fail} 条定位未补传，请稍后重试`
-    }
+  // 统一走 flushQueue：仅 HTTP 2xx 判成功、失败保留、同 id 幂等去重
+  const r = await flushQueue()
+  const ok = r.ok
+  const fail = r.fail
+  if (r.unauthorized > 0) {
+    errorMsg.value = '登录已过期，请重新登录后补传'
+  } else if (fail > 0) {
+    errorMsg.value = `仍有 ${fail} 条定位未补传，请稍后重试`
   }
   refreshQueue()
-  if (fail === 0) errorMsg.value = ''
+  if (fail === 0 && r.unauthorized === 0) errorMsg.value = ''
   uni.showToast({
-    title: fail ? `补传 ${ok} 条，${fail} 条仍待补传` : `已补传 ${ok} 条`,
+    title: r.unauthorized > 0
+      ? '登录已过期，请重新登录后补传'
+      : fail
+        ? `补传 ${ok} 条，${fail} 条仍待补传`
+        : `已补传 ${ok} 条`,
     icon: 'none',
   })
   await pushOnce(false)

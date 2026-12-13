@@ -37,6 +37,12 @@
       <u-button type="primary" plain size="mini" text="重试" @click="loadCount" />
     </view>
 
+    <!-- 离线队列（DRV-04）：有积压才出现；补传失败保留记录，不静默丢弃 -->
+    <view v-if="queueCount > 0" class="offline-bar">
+      <text class="t-tip">{{ queueCount }} 条操作待补传（断网时已存本地）</text>
+      <u-button type="primary" plain size="mini" text="立即补传" :loading="flushing" @click="manualFlush" />
+    </view>
+
     <!-- 其余入口降为次要宫格，不与扫码争主视觉 -->
     <view class="entry-grid">
       <view class="entry" @click="goTab('pages/courier/task/list')">
@@ -59,6 +65,8 @@
 // 快递员工作台：扫码优先 + 取派计数三态；无装饰控件、无可点击但无落地的入口
 import { ref } from 'vue'
 import { courierCount } from '@/common/api/courier'
+import { getOfflineQueue } from '@/common/utils/offline'
+import { flushQueue } from '@/common/utils/flushQueue'
 import { onShow } from '@dcloudio/uni-app'
 
 const ctaStyle = { height: 'var(--s-13)', fontSize: 'var(--f-sub)' }
@@ -66,6 +74,46 @@ const stat = ref<any>(null)
 const statFailed = ref(false)
 const pickupCount = ref(0)
 const dispatchCount = ref(0)
+const queueCount = ref(0)
+const flushing = ref(false)
+
+// 离线队列计数：进入页面即刷新，让用户看到积压量
+function refreshQueue() {
+  queueCount.value = getOfflineQueue().length
+}
+
+// 静默补传：onShow 自动尝试一次，失败不打扰（仅更新计数）
+async function silentFlush() {
+  if (!getOfflineQueue().length) return
+  const r = await flushQueue()
+  refreshQueue()
+  if (r.unauthorized > 0) {
+    uni.showToast({ title: '登录已过期，请重新登录后补传', icon: 'none' })
+  } else if (r.ok > 0) {
+    uni.showToast({ title: `已补传 ${r.ok} 条`, icon: 'none' })
+  }
+}
+
+// 手动补传： Loading 态可见，结果明确反馈
+async function manualFlush() {
+  if (flushing.value) return
+  flushing.value = true
+  try {
+    const r = await flushQueue()
+    refreshQueue()
+    uni.showToast({
+      title:
+        r.unauthorized > 0
+          ? '登录已过期，请重新登录后补传'
+          : r.fail > 0
+            ? `补传 ${r.ok} 条，${r.fail} 条仍待补传`
+            : `已补传 ${r.ok} 条`,
+      icon: 'none',
+    })
+  } finally {
+    flushing.value = false
+  }
+}
 
 function goTab(path: string) {
   uni.switchTab({ url: '/' + path })
@@ -123,7 +171,11 @@ async function loadCount() {
   }
 }
 
-onShow(() => loadCount())
+onShow(() => {
+  loadCount()
+  refreshQueue()
+  silentFlush()
+})
 </script>
 
 <style lang="scss" scoped>
@@ -169,6 +221,16 @@ onShow(() => loadCount())
   margin-bottom: var(--s-4);
 }
 .stat-error :deep(.u-button) { margin-left: var(--s-3); }
+.offline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-3) var(--s-4);
+  margin-bottom: var(--s-4);
+  background: var(--c-primary-light);
+  border-radius: var(--r-sm);
+}
+.offline-bar :deep(.u-button) { margin-left: var(--s-3); }
 .entry-grid { display: flex; justify-content: space-around; margin-top: var(--s-3); }
 .entry {
   flex: 1;

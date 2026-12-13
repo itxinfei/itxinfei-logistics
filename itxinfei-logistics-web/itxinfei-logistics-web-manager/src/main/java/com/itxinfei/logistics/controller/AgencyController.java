@@ -110,7 +110,7 @@ public class AgencyController {
 
     @Operation(summary = "保存机构业务范围")
     @PostMapping("/scope")
-    @SaCheckPermission("agency:update")
+    @SaCheckPermission("sys:org:update")
     public Result saveScope(@RequestBody AgencyScopeVo vo) {
         //验证和处理范围和区域信息
         Result result = validateParam(vo);

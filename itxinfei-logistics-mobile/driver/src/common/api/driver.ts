@@ -13,6 +13,7 @@ import {
 import { get, post, put, handle401 } from '../request'
 import { isDemo, demoCaptcha, checkDemoCaptcha, DEMO_ATTACHMENT } from '../../demo/mock.js'
 import { enqueueOffline } from '../utils/offline'
+import { trimQueue } from '../utils/flushQueue'
 
 // ============ 鉴权（三端共用 itxinfei-logistics-auth）============
 export function captchaSrc(key: string): string {
@@ -200,6 +201,7 @@ export function locationPush(data: any) {
           method: 'POST',
           data,
         })
+        trimQueue()
         reject(new Error('定位上报失败，已加入离线队列'))
       },
     })

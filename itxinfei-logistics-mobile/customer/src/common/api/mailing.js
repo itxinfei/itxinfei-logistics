@@ -1,11 +1,32 @@
 /* 心飞物流TMS 客户端 · 寄件/运单 API（/web-customer/mailing/**） */
 import { request } from '../request/index.js';
+import { enqueueOffline } from '../utils/offline'
+import { trimQueue } from '../utils/flushQueue'
+
+// 离线兜底（DRV-04）：仅网络层失败入队；业务错误（带 code）不入队，避免恢复后重复提交垃圾
+function withOfflineQueue(promise, item) {
+  return promise.catch((e) => {
+    if (!(e && typeof e.code !== 'undefined')) {
+      enqueueOffline(item);
+      trimQueue();
+    }
+    throw e;
+  });
+}
 
 /** 运费试算 POST /mailing/totalPrice → { amount: "800.00" } */
 export const totalPrice = (data) => request({ url: '/web-customer/mailing/totalPrice', method: 'POST', data });
 
-/** 创建寄件 POST /mailing */
-export const createOrder = (data) => request({ url: '/web-customer/mailing', method: 'POST', data });
+/** 创建寄件 POST /mailing（断网入离线队列，恢复后补传；后端防重保证不重复建单） */
+export const createOrder = (data) => withOfflineQueue(
+  request({ url: '/web-customer/mailing', method: 'POST', data }),
+  {
+    id: 'mailing_' + ((data && (data.id || data.orderId)) || Date.now()),
+    url: '/web-customer/mailing',
+    method: 'POST',
+    data,
+  }
+);
 
 /** 改单 PUT /mailing/{id} */
 export const updateOrder = (id, data) => request({ url: `/web-customer/mailing/${id}`, method: 'PUT', data });

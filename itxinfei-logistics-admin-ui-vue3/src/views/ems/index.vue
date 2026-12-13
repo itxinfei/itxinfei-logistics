@@ -10,14 +10,14 @@
                 <el-form-item label="运单号">
                   <el-input
                     v-model="intakeQuery.waybillNo"
-                    placeholder="精确匹配运单号"
-                    clearable
-                    style="width: 200px"
+                placeholder="精确匹配运单号"
+                clearable
+                class="filter-w200"
                     @keyup.enter="handleIntakeSearch"
                   />
                 </el-form-item>
                 <el-form-item label="分拣状态">
-                  <el-select v-model="intakeQuery.sortStatus" placeholder="全部" clearable style="width: 140px">
+                  <el-select v-model="intakeQuery.sortStatus" placeholder="全部" clearable class="filter-w140">
                     <el-option v-for="item in INTAKE_SORT_STATUS_LABELS" :key="item" :value="item" :label="INTAKE_SORT_STATUS_LABELS[item]" />
                   </el-select>
                 </el-form-item>
@@ -94,12 +94,12 @@
                     v-model="ruleQuery.ruleName"
                     placeholder="规则名称"
                     clearable
-                    style="width: 180px"
+                    class="filter-w180"
                     @keyup.enter="handleRuleSearch"
                   />
                 </el-form-item>
                 <el-form-item label="状态">
-                  <el-select v-model="ruleQuery.status" placeholder="全部" clearable style="width: 120px">
+                  <el-select v-model="ruleQuery.status" placeholder="全部" clearable class="filter-w120">
                     <el-option v-for="item in RULE_STATUS_LABELS" :key="item" :value="item" :label="RULE_STATUS_LABELS[item]" />
                   </el-select>
                 </el-form-item>
@@ -231,7 +231,7 @@
         </el-table-column>
         <el-table-column label="重量(kg)" width="110">
           <template #default="scope">
-            <el-input-number v-model="scope.row.grossWeight" :min="0" :precision="2" :controls="false" style="width: 100%" />
+            <el-input-number v-model="scope.row.grossWeight" :min="0" :precision="2" :controls="false" class="w-full" />
           </template>
         </el-table-column>
         <el-table-column label="操作" width="80" align="center">
@@ -259,17 +259,17 @@
           <el-input v-model="ruleForm.destinationPrefix" placeholder="如：湖北（收件目的地 startsWith 匹配）" />
         </el-form-item>
         <el-form-item label="命中线路" required>
-          <el-select v-model="ruleForm.lineId" placeholder="选择发运线路" filterable style="width: 100%">
+          <el-select v-model="ruleForm.lineId" placeholder="选择发运线路" filterable class="w-full">
             <el-option v-for="line in lineOptions" :key="line.id" :value="line.id" :label="line.name" />
           </el-select>
         </el-form-item>
         <el-form-item label="时效档">
-          <el-select v-model="ruleForm.timeLevel" style="width: 100%">
+          <el-select v-model="ruleForm.timeLevel" class="w-full">
             <el-option v-for="item in TIME_LEVEL_LABELS" :key="item" :value="item" :label="TIME_LEVEL_LABELS[item]" />
           </el-select>
         </el-form-item>
         <el-form-item label="优先级">
-          <el-input-number v-model="ruleForm.priority" :min="1" :max="999" style="width: 100%" />
+          <el-input-number v-model="ruleForm.priority" :min="1" :max="999" class="w-full" />
         </el-form-item>
         <el-form-item label="备注">
           <el-input v-model="ruleForm.remark" type="textarea" :rows="2" />
@@ -291,7 +291,7 @@
       />
       <el-form :model="handoverForm" label-width="100px">
         <el-form-item label="发运线路" required>
-          <el-select v-model="handoverForm.lineId" placeholder="选择线路" filterable style="width: 100%">
+          <el-select v-model="handoverForm.lineId" placeholder="选择线路" filterable class="w-full">
             <el-option v-for="line in lineOptions" :key="line.id" :value="line.id" :label="line.name" />
           </el-select>
         </el-form-item>
@@ -391,6 +391,7 @@ function openIntakeDialog() {
 function newIntakeRow(): BatchIntakeItem {
   return {
     pieceCount: 1,
+    senderAddress: "",
     receiverName: "",
     receiverPhone: "",
     receiverAddress: "",
