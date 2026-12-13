@@ -61,10 +61,19 @@ public class OrgService {
         org.setId(null);
         Long parentId = org.getParentId() == null ? 0L : org.getParentId();
         org.setParentId(parentId);
-        org.setTreePath(buildChildTreePath(parentId));
+        String prefix = buildParentPathPrefix(parentId);
+        org.setTreePath(prefix);
         org.setCreateBy(StpUtil.getLoginIdAsLong());
         org.setCreateTime(LocalDateTime.now());
         orgMapper.insert(org);
+        // 落库拿到雪花 ID 后回填自身到路径（根级约定路径为 ","，无需回填）
+        if (parentId != 0L) {
+            String full = prefix + org.getId() + ",";
+            org.setTreePath(full);
+            orgMapper.update(null, Wrappers.<CoreOrg>lambdaUpdate()
+                    .eq(CoreOrg::getId, org.getId())
+                    .set(CoreOrg::getTreePath, full));
+        }
         return org.getId();
     }
 
@@ -152,17 +161,19 @@ public class OrgService {
     }
 
     /**
-     * 计算挂到指定父节点下的子节点 tree_path
+     * 计算挂到指定父节点下的父链前缀：根级为 {@code ","}；非根取父节点 tree_path（已含父自身）。
+     * 子节点最终路径由 {@code save} 在 insert 后追加自身 ID 得到，形如 {@code ,1,2,<自身>,}。
      */
-    private String buildChildTreePath(Long parentId) {
-        if (parentId == 0L) {
+    private String buildParentPathPrefix(Long parentId) {
+        if (parentId == null || parentId == 0L) {
             return ",";
         }
         CoreOrg parent = orgMapper.selectById(parentId);
         if (parent == null) {
             throw new BizException("所选上级组织不存在");
         }
-        return parent.getTreePath() + parentId + ",";
+        String path = parent.getTreePath();
+        return path == null || path.isBlank() ? "," : path;
     }
 
     /**
@@ -181,11 +192,13 @@ public class OrgService {
                 throw new BizException("所选上级组织不存在");
             }
             // 新父的祖先链里若含本节点，说明它是本节点的后代，移动会成环
-            if (newParent.getTreePath() != null
-                    && newParent.getTreePath().contains("," + self.getId() + ",")) {
+            String parentPath = newParent.getTreePath();
+            if (parentPath != null && parentPath.contains("," + self.getId() + ",")) {
                 throw new BizException("不能将组织移动到它的下级组织下");
             }
-            newTreePath = newParent.getTreePath() + newParentId + ",";
+            // 新路径 = 新父链（已含父自身）+ 本节点 ID；不再重复拼接 newParentId
+            newTreePath = (parentPath == null || parentPath.isBlank() ? "," : parentPath)
+                    + self.getId() + ",";
         }
 
         String oldTreePath = self.getTreePath();
