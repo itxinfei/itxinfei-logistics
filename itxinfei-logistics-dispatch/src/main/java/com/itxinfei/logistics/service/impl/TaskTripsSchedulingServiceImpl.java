@@ -86,7 +86,10 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
                 continue;
             }
 
-            List<LoadVehicleCandidate> candidates = loadCandidateAssembler.assemble(cache.getTransportLineId(), now);
+            // 复制成可变列表：装配器契约未保证返回可变集合，直接 removeIf 遇不可变实现会抛
+            // UnsupportedOperationException（2026-12-13 单测用 List.of 复现）
+            List<LoadVehicleCandidate> candidates =
+                    new ArrayList<>(loadCandidateAssembler.assemble(cache.getTransportLineId(), now));
             if (candidates.isEmpty()) {
                 registerManual(items, agencyId, LoadPlanIssueType.NO_TRIP_BINDING, "线路无可用车次/车辆/司机绑定");
                 continue;
