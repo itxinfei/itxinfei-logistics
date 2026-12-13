@@ -1094,10 +1094,18 @@ function resetForm(): void {
  */
 async function openDialog(parentId?: string, menuId?: string): Promise<void> {
   // 拉全量菜单：上级选项与排序推算都要用完整数据，避免被搜索条件过滤
-  const [allMenus, menuForm] = await Promise.all([
-    MenuAPI.getList({}),
-    menuId ? MenuAPI.getFormData(menuId) : Promise.resolve(null),
-  ]);
+  let allMenus: MenuItem[];
+  let menuForm: MenuForm | null;
+  try {
+    [allMenus, menuForm] = await Promise.all([
+      MenuAPI.getList({}),
+      menuId ? MenuAPI.getFormData(menuId) : Promise.resolve(null),
+    ]);
+  } catch {
+    // 失败由请求拦截器统一提示，清空树并返回，不打开残缺表单
+    parentMenuTree.value = [];
+    return;
+  }
   parentMenuTree.value = allMenus;
 
   dialogState.visible = true;
@@ -1287,6 +1295,9 @@ async function handleSubmit(): Promise<void> {
     closeDialog();
     fetchData();
     refreshUserRoutes();
+  } catch {
+    // 失败由请求拦截器统一提示，保持抽屉与填写内容供重试
+    return;
   } finally {
     loading.value = false;
   }
@@ -1320,6 +1331,9 @@ async function handleDelete(menuId: string): Promise<void> {
     ElMessage.success("删除成功");
     fetchData();
     refreshUserRoutes();
+  } catch {
+    // 失败由请求拦截器统一提示，静默返回
+    return;
   } finally {
     loading.value = false;
   }

@@ -322,7 +322,13 @@ function resetForm(): void {
  * @param deptId 部门 ID（编辑时传入）
  */
 async function openDialog(parentId?: string, deptId?: string): Promise<void> {
-  const data = await DeptAPI.getOptions();
+  let data: OptionItem[];
+  try {
+    data = await DeptAPI.getOptions();
+  } catch {
+    // 失败由请求拦截器统一提示，此处静默返回，不打开残缺表单
+    return;
+  }
   deptOptions.value = [
     {
       value: "0",
@@ -334,8 +340,13 @@ async function openDialog(parentId?: string, deptId?: string): Promise<void> {
   // 先取数回填再开弹窗，避免空表单闪现或在 id 回填前误走新增
   if (deptId) {
     dialogState.title = "修改部门";
-    const form = await DeptAPI.getFormData(deptId);
-    Object.assign(formData, form);
+    try {
+      const form = await DeptAPI.getFormData(deptId);
+      Object.assign(formData, form);
+    } catch {
+      // 失败由请求拦截器统一提示，关闭已回填的选项并返回
+      return;
+    }
   } else {
     dialogState.title = "新增部门";
     formData.parentId = parentId || "0";
@@ -365,6 +376,9 @@ async function handleSubmit(): Promise<void> {
     }
     closeDialog();
     fetchData();
+  } catch {
+    // 失败由请求拦截器统一提示，保持弹窗与填写内容供重试
+    return;
   } finally {
     submitting.value = false;
   }
@@ -396,11 +410,14 @@ async function handleDelete(deptId?: string): Promise<void> {
   loading.value = true;
   try {
     await DeptAPI.deleteByIds(deptIds);
-    ElMessage.success("删除成功");
-    handleResetQuery();
+  } catch {
+    // 失败由请求拦截器统一提示，静默返回
+    return;
   } finally {
     loading.value = false;
   }
+  ElMessage.success("删除成功");
+  handleResetQuery();
 }
 
 /**

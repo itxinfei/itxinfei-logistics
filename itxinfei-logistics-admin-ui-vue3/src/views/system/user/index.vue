@@ -472,10 +472,16 @@ function getAvatarText(row: UserItem): string {
  * 加载表单所需的下拉选项（角色 + 组织），并行请求
  */
 async function loadFormOptions(): Promise<void> {
-  [roleOptions.value, deptOptions.value] = await Promise.all([
-    RoleAPI.getOptions(),
-    OrgAPI.getOptions(),
-  ]);
+  try {
+    [roleOptions.value, deptOptions.value] = await Promise.all([
+      RoleAPI.getOptions(),
+      OrgAPI.getOptions(),
+    ]);
+  } catch {
+    // 失败由请求拦截器统一提示，清空选项避免展示上一次的残留
+    roleOptions.value = [];
+    deptOptions.value = [];
+  }
 }
 
 /**
@@ -493,6 +499,9 @@ async function loadStationsByOrg(deptId?: string): Promise<void> {
       value: String(s.id),
       label: s.name,
     }));
+  } catch {
+    // 失败由请求拦截器统一提示，保持选项为空，供重试
+    return;
   } finally {
     stationLoading.value = false;
   }
@@ -576,12 +585,17 @@ async function handleCreateClick(): Promise<void> {
 async function handleEditClick(id: string): Promise<void> {
   dialogState.title = "修改用户";
   dialogState.mode = DialogMode.EDIT;
-  await loadFormOptions();
-  const data = await UserAPI.getFormData(id);
-  Object.assign(formData, data);
-  await loadStationsByOrg(data.deptId);
-  // 回显岗位选择（loadStationsByOrg 会清空 stationId，需在选项加载后回填）
-  formData.stationId = data.stationId;
+  try {
+    await loadFormOptions();
+    const data = await UserAPI.getFormData(id);
+    Object.assign(formData, data);
+    await loadStationsByOrg(data.deptId);
+    // 回显岗位选择（loadStationsByOrg 会清空 stationId，需在选项加载后回填）
+    formData.stationId = data.stationId;
+  } catch {
+    // 失败由请求拦截器统一提示，此处静默返回，不打开残缺表单
+    return;
+  }
   openDialog();
 }
 
@@ -604,6 +618,9 @@ const handleSubmit = useDebounceFn(async () => {
     }
     closeDialog();
     handleQuery();
+  } catch {
+    // 失败由请求拦截器统一提示，保持抽屉与填写内容供重试
+    return;
   } finally {
     loading.value = false;
   }
@@ -647,19 +664,27 @@ async function handleDelete(id?: string): Promise<void> {
   loading.value = true;
   try {
     await UserAPI.deleteByIds(userIds);
-    ElMessage.success("删除成功");
-    handleQuery();
+  } catch {
+    // 失败由请求拦截器统一提示，静默返回
+    return;
   } finally {
     loading.value = false;
   }
+  ElMessage.success("删除成功");
+  handleQuery();
 }
 
 /**
  * 导出当前查询条件下的用户列表
  */
 async function handleExport(): Promise<void> {
-  const response = await UserAPI.export(params);
-  downloadFile(response);
+  try {
+    const response = await UserAPI.export(params);
+    downloadFile(response);
+  } catch {
+    // 失败由请求拦截器统一提示，静默返回
+    return;
+  }
   ElMessage.success("导出成功");
 }
 
@@ -716,11 +741,14 @@ const handleResetPasswordSubmit = useDebounceFn(async () => {
   resetPasswordSubmitting.value = true;
   try {
     await UserAPI.resetPassword(resetPasswordDialog.userId, resetPasswordForm.password);
-    ElMessage.success("密码重置成功");
     closeResetPasswordDialog();
+  } catch {
+    // 失败由请求拦截器统一提示，保持弹窗与输入供重试
+    return;
   } finally {
     resetPasswordSubmitting.value = false;
   }
+  ElMessage.success("密码重置成功");
 }, 300);
 
 onMounted(() => {

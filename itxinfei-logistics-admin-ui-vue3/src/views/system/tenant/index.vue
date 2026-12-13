@@ -629,6 +629,12 @@ async function handlePlanChange(planId?: number): Promise<void> {
     menuPermOptions.value = applyMenuOptionsDisabled(filteredOptions, false);
     await nextTick();
     updateCheckedMenus();
+  } catch {
+    // 失败由请求拦截器统一提示，清空套餐菜单相关状态，避免展示残留数据
+    planMenuIds.value = [];
+    planPreviewOptions.value = [];
+    menuPermOptions.value = [];
+    return;
   } finally {
     loading.value = false;
   }
@@ -710,6 +716,10 @@ async function openTenantPlanDialog(row: TenantItem): Promise<void> {
     originalEnabledMenuIds.value =
       tenantMenuIds.value.length > 0 ? [...tenantMenuIds.value] : [...planMenuIds.value];
     updateCheckedMenus();
+  } catch {
+    // 失败由请求拦截器统一提示，清空已回填数据并关闭套餐选择窗
+    closeTenantPlanSelectDialog();
+    return;
   } finally {
     loading.value = false;
   }
@@ -754,6 +764,10 @@ async function openTenantCustomizeDialog(row?: TenantItem): Promise<void> {
     tenantPlanSelectVisible.value = false;
     await nextTick();
     updateCheckedMenus();
+  } catch {
+    // 失败由请求拦截器统一提示，清空已回填数据并关闭配置抽屉
+    closeTenantPlanDialog();
+    return;
   } finally {
     loading.value = false;
   }
@@ -815,7 +829,8 @@ async function handleTenantPlanSelectSubmit(): Promise<void> {
     tenantPlanSelectVisible.value = false;
     fetchData();
   } catch {
-    ElMessage.error("套餐选择失败");
+    // 失败由请求拦截器统一提示，保持弹窗供重试
+    return;
   } finally {
     loading.value = false;
   }
@@ -861,7 +876,8 @@ async function handleTenantPlanSubmit(): Promise<void> {
     tenantPlanDialogVisible.value = false;
     fetchData();
   } catch {
-    ElMessage.error("菜单微调失败");
+    // 失败由请求拦截器统一提示，保持抽屉与勾选态供重试
+    return;
   } finally {
     loading.value = false;
   }
@@ -876,7 +892,14 @@ async function openDialog(tenantId?: string): Promise<void> {
   dialogState.visible = true;
   if (tenantId != null && tenantId !== "") {
     dialogState.title = "修改租户";
-    const data = await TenantAPI.getFormData(tenantId);
+    let data: TenantForm;
+    try {
+      data = await TenantAPI.getFormData(tenantId);
+    } catch {
+      // 失败由请求拦截器统一提示，关闭空表单弹窗
+      dialogState.visible = false;
+      return;
+    }
     Object.assign(formData, data);
     formData.adminUsername = "";
     formData.planId = formData.planId != null ? Number(formData.planId) : undefined;
@@ -983,6 +1006,9 @@ const handleSubmit = useDebounceFn(async (): Promise<void> => {
 
     closeDialog();
     handleResetQuery();
+  } catch {
+    // 失败由请求拦截器统一提示，保持弹窗与填写内容供重试
+    return;
   } finally {
     loading.value = false;
   }
@@ -1024,6 +1050,9 @@ async function handleDelete(tenantId?: string): Promise<void> {
     await TenantAPI.deleteByIds(tenantIds);
     ElMessage.success("删除成功");
     handleResetQuery();
+  } catch {
+    // 失败由请求拦截器统一提示，静默返回
+    return;
   } finally {
     loading.value = false;
   }
@@ -1033,11 +1062,16 @@ async function handleDelete(tenantId?: string): Promise<void> {
  * 加载租户套餐选项
  */
 async function fetchPlanOptions(): Promise<void> {
-  const options = await TenantPlanAPI.getOptions();
-  planOptions.value = options.map((item) => ({
-    ...item,
-    value: item.value != null ? Number(item.value) : item.value,
-  }));
+  try {
+    const options = await TenantPlanAPI.getOptions();
+    planOptions.value = options.map((item) => ({
+      ...item,
+      value: item.value != null ? Number(item.value) : item.value,
+    }));
+  } catch {
+    // 失败由请求拦截器统一提示，清空选项，避免列表回显成原始 ID
+    planOptions.value = [];
+  }
 }
 
 onMounted(() => {

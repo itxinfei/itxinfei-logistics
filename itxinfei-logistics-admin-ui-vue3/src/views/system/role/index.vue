@@ -534,9 +534,14 @@ const isAllCollapsed = computed(
 async function loadMenuTree(): Promise<void> {
   if (menuTreeLoaded) return;
 
-  const menuList = await MenuAPI.getList({});
-  permRows.value = buildPermRows(normalizeMenuTree(menuList));
-  menuTreeLoaded = true;
+  try {
+    const menuList = await MenuAPI.getList({});
+    permRows.value = buildPermRows(normalizeMenuTree(menuList));
+    menuTreeLoaded = true;
+  } catch {
+    // 失败由请求拦截器统一提示，清空行数据并保持未加载，便于重试
+    permRows.value = [];
+  }
 }
 
 /**
@@ -567,6 +572,10 @@ async function loadRolePerm(roleId?: string): Promise<void> {
     }
     const menuIds = await RoleAPI.getRoleMenuIds(roleId);
     checkedIds.value = new Set(menuIds.map((menuId) => String(menuId)));
+  } catch {
+    // 失败由请求拦截器统一提示，清空勾选避免残留上一角色的权限被误读
+    checkedIds.value = new Set();
+    return;
   } finally {
     permLoading.value = false;
   }
@@ -686,6 +695,9 @@ async function handleSavePerm(): Promise<void> {
   try {
     await RoleAPI.updateRoleMenus(roleId, menuIds);
     ElMessage.success("分配权限成功");
+  } catch {
+    // 失败由请求拦截器统一提示，保持弹窗与勾选态供重试
+    return;
   } finally {
     saving.value = false;
   }
@@ -758,8 +770,13 @@ async function handleCreateClick(): Promise<void> {
 async function handleEditClick(roleId?: string): Promise<void> {
   if (!roleId) return;
   dialogState.title = "修改角色";
-  const data = await RoleAPI.getFormData(roleId);
-  Object.assign(formData, data);
+  try {
+    const data = await RoleAPI.getFormData(roleId);
+    Object.assign(formData, data);
+  } catch {
+    // 失败由请求拦截器统一提示，此处静默返回，不打开残缺表单
+    return;
+  }
   openDialog();
 }
 
@@ -791,6 +808,9 @@ async function handleSubmit(): Promise<void> {
     }
     closeDialog();
     fetchRoles(roleId);
+  } catch {
+    // 失败由请求拦截器统一提示，保持弹窗与填写内容供重试
+    return;
   } finally {
     submitting.value = false;
   }
@@ -820,6 +840,9 @@ async function handleDelete(roleId?: string): Promise<void> {
     await RoleAPI.deleteByIds(roleId);
     ElMessage.success("删除成功");
     fetchRoles();
+  } catch {
+    // 失败由请求拦截器统一提示，静默返回
+    return;
   } finally {
     loading.value = false;
   }
