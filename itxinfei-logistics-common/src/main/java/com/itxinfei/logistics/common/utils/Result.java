@@ -3,7 +3,6 @@ package com.itxinfei.logistics.common.utils;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.http.HttpStatus;
 
 import java.io.Serializable;
@@ -17,7 +16,6 @@ import java.util.Map;
 @ApiResponses({
         @ApiResponse(responseCode = "0", description = "msg")
 })
-@Slf4j
 public class Result extends HashMap<String, Object> implements Serializable {
     private static final long serialVersionUID = 1L;
 
@@ -59,8 +57,8 @@ public class Result extends HashMap<String, Object> implements Serializable {
 
     @Override
     public Result put(String key, Object value) {
+        // 不放日志：全仓大量 put("data", DTO)，会把手机号/证件号/地址等敏感字段以 INFO 落盘（合规风险）
         super.put(key, value);
-        log.info("key:{} value:{}", key, value);
         return this;
     }
 }
