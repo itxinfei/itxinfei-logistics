@@ -108,12 +108,19 @@ docs/需求文档/
 # ===== 从 Git 索引中永久屏蔽（已取消跟踪，保留本地，禁止提交）=====
 # 内部需求文档 - 76 份 SRS 文档
 docs/需求文档/_archive/
-# 部署脚本与 Docker/Compose 文件
-deploy/
-# CI 配置脚本
-ci/
-# 内网 Gitea 配置（workflows 已保留，其余目录屏蔽）
-.gitea/
+# 部署脚本与 Docker/Compose 文件（2026-12-13 用户拍板方案 A：部署模板入库，
+# CI 才能取到 compose/Dockerfile/nginx；敏感件以黑名单单独排除，见下方四行）
+deploy/**
+!deploy/**
+deploy/backup/**
+deploy/middleware/my.cnf
+deploy/ci/docker-compose.ci.yml
+deploy/run/**
+# CI 配置脚本（仅根目录 /ci/；deploy/ci 属部署资产，随 deploy/** 白名单入库）
+/ci/
+# 内网 Gitea 配置：仅 workflows 入库（DEPLOY_HOST 需随代码修正），其余目录屏蔽
+.gitea/**
+!.gitea/workflows/**
 
 # 中间件与数据库（开源分发版，2026-10-21 脱敏后入库）
 # 原 2026-10-14 规则为整目录禁入，现改为开源版放行；口令均已脱敏为 ********
@@ -136,9 +143,7 @@ ci/
 # 本地备份/归档目录
 codeback/
 
-# 服务器运维敏感文件（不入库）
-deploy/middleware/my.cnf
-deploy/ci/docker-compose.ci.yml
+# 服务器运维敏感文件（不入库；deploy/ 的黑名单见上方部署段）
 心飞物流TMS服务器优化报告-*.md
 
 # ===== AI 工具本地配置与本地调试脚本（明确私有，不进任何 remote） =====
