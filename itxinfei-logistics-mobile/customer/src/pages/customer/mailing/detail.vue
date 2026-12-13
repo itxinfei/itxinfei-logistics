@@ -68,7 +68,11 @@
       <!-- 物流时间轴 -->
       <view class="card">
         <view class="card-title">物流动态</view>
-        <view v-if="routeList.length === 0" class="route-empty">暂无物流动态</view>
+        <!-- 「加载失败」不能显示成「暂无」，分开表述并给重试入口 -->
+        <view v-if="routeList.length === 0" class="route-empty">
+          {{ routeError ? '物流动态加载失败' : '暂无物流动态' }}
+          <text v-if="routeError" class="route-retry" @click="loadRoute">重试</text>
+        </view>
         <view v-else class="route-timeline">
           <view v-for="(r, i) in routeList" :key="i" class="route-node">
             <view class="node-left">
@@ -108,6 +112,8 @@ import StatusBlock from '../../../components/StatusBlock.vue';
 const id = ref('');
 const detail = ref(null);
 const routeList = ref([]);
+// 区分「真无数据」与「加载失败」，避免失败被显示成暂无
+const routeError = ref(false);
 const loading = ref(true);
 const error = ref(false);
 const errorMsg = ref('');
@@ -144,6 +150,7 @@ const loadDetail = async () => {
 };
 
 const loadRoute = async () => {
+  routeError.value = false;
   try {
     const data = await fetchRoute(id.value);
     const list = data || [];
@@ -151,6 +158,7 @@ const loadRoute = async () => {
   } catch (e) {
     errorMsg.value = "物流信息加载失败，请重试";
     routeList.value = [];
+    routeError.value = true;
   }
 };
 
@@ -314,6 +322,10 @@ onLoad((options) => {
   text-align: center;
   color: var(--c-text-3);
   font-size: var(--f-aux);
+}
+.route-retry {
+  margin-left: var(--s-2);
+  color: var(--c-primary);
 }
 .route-timeline { padding: var(--s-2) 0; }
 .route-node { display: flex; }

@@ -203,6 +203,12 @@ function onScan() {
     uni.navigateTo({ url: '/pages/courier/task/detail?id=PD20261130001' })
     return
   }
+  // #ifdef H5
+  // H5 端 uni.scanCode 不可用：统一走摄像头取景页（含识别失败的手动入口）
+  uni.navigateTo({ url: '/pages/courier/scan/index' })
+  return
+  // #endif
+  // #ifndef H5
   uni.scanCode({
     success: (res) => {
       const id = (res.result || '').trim()
@@ -212,8 +218,12 @@ function onScan() {
       }
       uni.navigateTo({ url: '/pages/courier/task/detail?id=' + id })
     },
-    fail: () => {},
+    // 取消或调起失败都要有反馈，不能静默
+    fail: () => {
+      uni.showToast({ title: '已取消扫码', icon: 'none' })
+    },
   })
+  // #endif
 }
 
 // 上拉加载更多：注册 onReachBottom 页面生命周期

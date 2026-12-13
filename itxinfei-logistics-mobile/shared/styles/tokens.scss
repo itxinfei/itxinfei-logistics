@@ -261,11 +261,22 @@ $z-fixed: 10; $z-tabbar: 20; $z-modal: 100;
     right: 0;
     bottom: 0;
     z-index: var(--z-fixed);
+    /* 单行不换行：栏高恒定，页面 .page 的固定占位才永远够用；
+       按钮过多时横向滑动，宁可滑也不换行顶出占位区遮挡内容。 */
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    flex-wrap: nowrap;
+    overflow-x: auto;
     padding: var(--s-3) var(--s-4);
     padding-bottom: calc(var(--s-3) + env(safe-area-inset-bottom));
     background: var(--c-surface);
     border-top: 1rpx solid var(--c-border);
     box-sizing: border-box;
+  }
+
+  .action-bar > * {
+    flex: 0 0 auto;
   }
 
   .text-1 { color: var(--c-text-1); }
