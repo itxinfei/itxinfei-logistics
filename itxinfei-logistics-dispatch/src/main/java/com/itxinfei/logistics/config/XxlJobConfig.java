@@ -31,7 +31,8 @@ public class XxlJobConfig {
     @Value("${xxl.job.executor.ip:}")
     private String ip;
 
-    @Value("${xxl.job.executor.port:9999}")
+    // 默认 9999 与呼叫中心 boot 冲突、19999 被心飞养老占用，最终定 8999（与 application.yml 一致）
+    @Value("${xxl.job.executor.port:8999}")
     private int port;
 
     @Value("${xxl.job.executor.logpath:${user.home}/logs/xxl-job/itxinfei-logistics-dispatch}")

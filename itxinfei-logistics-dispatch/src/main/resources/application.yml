@@ -171,7 +171,9 @@ xxl:
     accessToken: ${XXL_JOB_ACCESS_TOKEN:itxinfei_logistics_job_token_2026}
     executor:
       appname: xinfei-dispatch
-      port: ${XXL_JOB_EXECUTOR_PORT:9999}
+      # 默认 9999 与呼叫中心 boot 实例（127.0.0.1:9999）冲突；19999 又被心飞养老 web 占用，
+      # 最终定 8999（2026-12-13，全 D:/MyCode 无引用且本机空闲）
+      port: ${XXL_JOB_EXECUTOR_PORT:8999}
       logpath: ${user.home}/logs/xxl-job/itxinfei-logistics-dispatch
       logretentiondays: 7
 
