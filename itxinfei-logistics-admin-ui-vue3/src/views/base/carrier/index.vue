@@ -401,10 +401,14 @@ const certRevealed = ref(false);
 
 async function handleRevealCert() {
   if (!detail.value?.carrier.id) return;
-  const res = await CarrierAPI.getDetailPlaintext(detail.value.carrier.id);
-  if (res) {
-    detail.value = res;
-    certRevealed.value = true;
+  try {
+    const res = await CarrierAPI.getDetailPlaintext(detail.value.carrier.id);
+    if (res) {
+      detail.value = res;
+      certRevealed.value = true;
+    }
+  } catch {
+    // 失败已由请求拦截器统一提示；保留脱敏详情，可重试
   }
 }
 const activeTab = ref("trucks");

@@ -361,20 +361,24 @@ function openCreate() {
 
 async function openEdit(row: TransportLineRecord) {
   // 编辑前拉详情：列表项只回填了机构名，外键 id 需从详情取
-  const detail = await TransportLineAPI.getDetail(row.id);
-  editingId.value = row.id;
-  Object.assign(form, createDefaultForm(), {
-    name: detail.name ?? "",
-    lineNumber: detail.lineNumber ?? "",
-    agencyId: toOrgNodeId(detail.agency?.id),
-    startOrgId: toOrgNodeId(detail.startAgency?.id),
-    endOrgId: toOrgNodeId(detail.endAgency?.id),
-    lineTypeId: detail.transportLineType?.id,
-    distance: detail.distance ?? undefined,
-    cost: detail.cost ?? undefined,
-    estimatedTime: detail.estimatedTime ?? undefined,
-  });
-  formVisible.value = true;
+  try {
+    const detail = await TransportLineAPI.getDetail(row.id);
+    editingId.value = row.id;
+    Object.assign(form, createDefaultForm(), {
+      name: detail.name ?? "",
+      lineNumber: detail.lineNumber ?? "",
+      agencyId: toOrgNodeId(detail.agency?.id),
+      startOrgId: toOrgNodeId(detail.startAgency?.id),
+      endOrgId: toOrgNodeId(detail.endAgency?.id),
+      lineTypeId: detail.transportLineType?.id,
+      distance: detail.distance ?? undefined,
+      cost: detail.cost ?? undefined,
+      estimatedTime: detail.estimatedTime ?? undefined,
+    });
+    formVisible.value = true;
+  } catch {
+    // 失败已由请求拦截器统一提示；不开弹窗，保留列表
+  }
 }
 
 /** 数值选填字段：undefined/null 提交 null（实体 FieldStrategy.ALWAYS 清空），否则原值 */

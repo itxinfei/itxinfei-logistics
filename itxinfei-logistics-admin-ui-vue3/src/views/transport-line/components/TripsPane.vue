@@ -364,15 +364,19 @@ function openCreate() {
 
 async function openEdit(row: TransportTripsRecord) {
   // 编辑前拉详情：列表项的线路名可能滞后，外键 id 以详情为准
-  const detail = await TransportTripsAPI.getDetail(row.id);
-  editingId.value = row.id;
-  Object.assign(form, createDefaultForm(), {
-    name: detail.name ?? "",
-    transportLineId: detail.transportLine?.id ?? "",
-    departureTime: detail.departureTime ?? undefined,
-    period: detail.period ?? undefined,
-  });
-  formVisible.value = true;
+  try {
+    const detail = await TransportTripsAPI.getDetail(row.id);
+    editingId.value = row.id;
+    Object.assign(form, createDefaultForm(), {
+      name: detail.name ?? "",
+      transportLineId: detail.transportLine?.id ?? "",
+      departureTime: detail.departureTime ?? undefined,
+      period: detail.period ?? undefined,
+    });
+    formVisible.value = true;
+  } catch {
+    // 失败已由请求拦截器统一提示；不开弹窗，保留列表
+  }
 }
 
 async function handleSubmit() {

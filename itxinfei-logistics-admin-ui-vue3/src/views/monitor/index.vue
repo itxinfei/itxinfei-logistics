@@ -346,7 +346,8 @@ async function loadReplay(item: LocationRecordItem) {
     drawReplay();
     renderReplayAt(0);
   } catch {
-    // 拦截器已统一提示
+    // 拦截器已统一提示；清空轨迹与车辆态，避免失败后仍显示上一辆车数据
+    clearReplayOverlays();
   } finally {
     replayLoading.value = false;
   }

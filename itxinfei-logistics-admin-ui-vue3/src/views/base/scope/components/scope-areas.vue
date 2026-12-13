@@ -266,7 +266,9 @@ function handleSave() {
       : ScopeAPI.saveCourierScope({ courier: { userId: props.subjectId }, ...payload });
   Promise.resolve(run)
     .then(() => ElMessage.success("业务范围已保存"))
-    .catch(() => ElMessage.error("保存失败，请稍后重试"))
+    .catch(() => {
+      // 失败已由请求拦截器统一提示；保留编辑内容供重试
+    })
     .finally(() => {
       saving.value = false;
     });
