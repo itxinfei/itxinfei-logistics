@@ -161,7 +161,10 @@ async function loadList() {
     list.value = res?.records ?? [];
     total.value = res?.total ?? 0;
   } catch {
+    // 加载失败由拦截器统一提示；清空旧数据并置错误态
     loadError.value = true;
+    list.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
@@ -197,6 +200,8 @@ async function handleExport() {
     }
     downloadCsv(rows);
     ElMessage.success(`已导出 ${rows.length} 条留痕`);
+  } catch {
+    // 失败已由请求拦截器统一提示，保留时间范围供重试
   } finally {
     exporting.value = false;
   }

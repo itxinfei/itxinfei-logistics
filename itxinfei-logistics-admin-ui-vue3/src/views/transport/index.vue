@@ -343,7 +343,10 @@ async function loadList() {
     list.value = res?.items ?? [];
     total.value = res?.counts ?? 0;
   } catch {
+    // 加载失败由拦截器统一提示；清空旧数据并置错误态
     loadError.value = true;
+    list.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
@@ -398,27 +401,34 @@ async function submitMerge() {
     mergeVisible.value = false;
     selectedRows.value = [];
     loadList();
+  } catch {
+    // 失败已由请求拦截器统一提示，保持弹窗供修正重试
   } finally {
     submitting.value = false;
   }
 }
 
 /** 拆单（解除合并组） */
-function openSplit(row: TransportOrderRecord) {
-  ElMessageBox.confirm(
-    `将解除运单 ${row.id} 的合并组，组内全部运单还原为普通运单。是否继续？`,
-    "运单拆单",
-    { type: "warning", confirmButtonText: "确定拆单", cancelButtonText: "取消" },
-  ).then(async () => {
-    submitting.value = true;
-    try {
-      await TransportOrderAPI.split(row.id);
-      ElMessage.success("拆单成功");
-      loadList();
-    } finally {
-      submitting.value = false;
-    }
-  });
+async function openSplit(row: TransportOrderRecord) {
+  try {
+    await ElMessageBox.confirm(
+      `将解除运单 ${row.id} 的合并组，组内全部运单还原为普通运单。是否继续？`,
+      "运单拆单",
+      { type: "warning", confirmButtonText: "确定拆单", cancelButtonText: "取消" },
+    );
+  } catch {
+    return;
+  }
+  submitting.value = true;
+  try {
+    await TransportOrderAPI.split(row.id);
+    ElMessage.success("拆单成功");
+    loadList();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留列表供刷新重试
+  } finally {
+    submitting.value = false;
+  }
 }
 
 /** 详情 */
