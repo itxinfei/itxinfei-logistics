@@ -14,13 +14,13 @@
 #     --build-arg APP_NAME=itxinfei-logistics-mobile-driver \
 #     -t xinfei/xf-driver-h5:<tag> .
 #
-# 为什么 Node 22 + pnpm 10：
+# 为什么 Node 24.16.0 + pnpm 10（Node 与 .nvmrc / 部署手册 §2.2 一致）：
 #   uni-app 3.0 基于 Vite 5，要求 Node 18+；pnpm 10 与开发机构建版本(10.28)对齐，
 #   避免 lockfile 主版本不兼容。
 # ============================================
 
 # ---------- 构建阶段 ----------
-FROM node:22-alpine AS builder
+FROM node:24.16.0-alpine AS builder
 
 RUN npm config set registry https://registry.npmmirror.com \
  && npm install -g pnpm@10 --registry=https://registry.npmmirror.com
@@ -67,7 +67,7 @@ RUN pnpm -F ${APP_NAME} run build:h5 \
  && test -f ${APP_SUBDIR}/dist/build/h5/index.html
 
 # ---------- 运行阶段 ----------
-FROM nginx:1.27-alpine
+FROM nginx:1.30.8-alpine
 
 # APP_SUBDIR 需在运行阶段重新声明（ARG 默认不跨阶段传递）
 ARG APP_SUBDIR=driver

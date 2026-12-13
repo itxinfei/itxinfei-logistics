@@ -9,9 +9,9 @@
 #   node-sass / vite / typescript 这些构建链有几百 MB，最终镜像只需要 dist 静态产物。
 #   分阶段后运行层只有 nginx + 产物，镜像约 60MB（老版单阶段连 node_modules 一起带，约 175MB）。
 #
-# 为什么 Node 22：
-#   itxinfei-logistics-admin-ui-vue3/package.json 的 engines 明确要求 node ^20.19.0 || >=22.12.0，
-#   且 CI 旧作业镜像固定 Node 14（为老 React 后台的 node-sass 4.x 兼容）。
+# 为什么 Node 24.16.0（与仓库 .nvmrc / 部署手册 §2.2 一致）：
+#   itxinfei-logistics-admin-ui-vue3/package.json 的 engines 要求 node ^20.19.0 || >=22.12.0，
+#   24.16.0 满足；CI 旧作业镜像固定 Node 14（为老 React 后台的 node-sass 4.x 兼容）。
 #   新版用的是 sass(dart-sass) + Vite 8，Node 14 跑不起来，必须换。
 #
 # pnpm：项目 preinstall 里是 npx only-allow pnpm，仓库根有 pnpm-lock.yaml，
@@ -19,7 +19,7 @@
 # ============================================
 
 # ---------- 构建阶段 ----------
-FROM node:22-alpine AS builder
+FROM node:24.16.0-alpine AS builder
 
 # pnpm 用国内镜像源：默认源在内网经常超时（实测 npm install 需重试三次才过）
 RUN npm config set registry https://registry.npmmirror.com \
@@ -58,7 +58,7 @@ RUN pnpm run build-only \
  || (echo "=== 构建失败，dist 内容如下 ===" && ls -la dist 2>/dev/null; echo "=== 源码目录 ==="; ls -la; exit 1)
 
 # ---------- 运行阶段 ----------
-FROM nginx:1.27-alpine
+FROM nginx:1.30.8-alpine
 
 # 复制构建产物（2026-10-10 修复：此前版本漏掉 COPY dist，新镜像只剩 nginx 默认欢迎页）
 COPY --from=builder /build/dist /usr/share/nginx/html/
