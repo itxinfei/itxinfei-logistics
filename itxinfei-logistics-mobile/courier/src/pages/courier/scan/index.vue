@@ -198,7 +198,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--s-4) var(--s-4);
+  /* 全屏相机页顶部避让刘海 / 状态栏 */
+  padding: calc(var(--s-4) + env(safe-area-inset-top)) var(--s-4) var(--s-4);
   background: var(--c-mask);
 }
 
@@ -280,7 +281,8 @@ onUnmounted(() => {
 .scan-bottom {
   position: relative;
   z-index: 2;
-  padding: var(--s-5) var(--s-5) var(--s-7);
+  /* 底部避让 Home Indicator */
+  padding: var(--s-5) var(--s-5) calc(var(--s-7) + env(safe-area-inset-bottom));
   background: var(--c-mask);
   display: flex;
   flex-direction: column;

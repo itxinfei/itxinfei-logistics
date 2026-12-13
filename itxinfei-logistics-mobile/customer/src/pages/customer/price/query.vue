@@ -35,7 +35,9 @@
           <view class="form-row">
             <text class="form-label">物品类型</text>
             <view class="picker-cell" @click="showGoodsPicker = true">
-              <text class="picker-value" :class="{ placeholder: !goodsTypeName }">{{ goodsTypeName || '选择物品类型' }}</text>
+              <text class="picker-value" :class="{ placeholder: !goodsTypeName && goodsLoadState !== 'loading' }">
+                {{ goodsLoadState === 'loading' ? '物品类型加载中…' : (goodsTypeName || '选择物品类型') }}
+              </text>
               <u-icon name="arrow-down" color="var(--c-text-3)" size="18" />
             </view>
           </view>

@@ -8,7 +8,8 @@
           <u-input v-model="form.name" placeholder="收件人/寄件人姓名" border="none" />
         </u-form-item>
         <u-form-item label="电话" prop="phoneNumber" borderBottom>
-          <u-input v-model="form.phoneNumber" placeholder="手机号或座机" border="none" type="number" :maxlength="11" />
+          <!-- 座机含区号与横线，不能用 type=number（会过滤横线）也不能限 11 位 -->
+          <u-input v-model="form.phoneNumber" placeholder="手机号或座机（如 027-88888888）" border="none" type="text" :maxlength="20" />
         </u-form-item>
         <u-form-item label="所在地区" prop="area" borderBottom>
           <view class="area-picker" @click="showAreaPicker = true">
@@ -73,9 +74,10 @@ const form = reactive({
 
 const rules = {
   name: [{ required: true, message: '请输入姓名', type: 'string' }],
+  // 手机号或座机（区号 3~4 位，可带横线）都受理，与输入框文案一致
   phoneNumber: [
     { required: true, message: '请输入电话', type: 'string' },
-    { pattern: /^1[3-9]\d{9}$/, message: '手机号格式不正确', type: 'string' },
+    { pattern: /^(1[3-9]\d{9}|0\d{2,3}-?\d{7,8})$/, message: '电话格式不正确（手机号或座机）', type: 'string' },
   ],
   address: [{ required: true, message: '请输入详细地址', type: 'string' }],
 };
@@ -225,7 +227,8 @@ const handleSave = async () => {
   try {
     await formRef.value.validate();
   } catch {
-    uni.showToast({ title: "地址保存失败，请稍后重试", icon: "none" })
+    // 校验未过不是保存失败，文案不能误导
+    uni.showToast({ title: '请检查标红的必填项', icon: 'none' });
     return;
   }
   if (!form.provinceId || !form.cityId || !form.countyId) {

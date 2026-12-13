@@ -89,17 +89,39 @@ async function onConfirm() {
 // 扫码入库：系统扫码一次 → 立即提交，结果追加到批次列表，可继续扫（无需退出本页）
 function onScan() {
   if (scanning.value) return
+  // #ifdef H5
+  // H5 端 uni.scanCode 不可用：降级为手动输入运单号，保持「扫一单入一单」的批次数
+  uni.showModal({
+    title: '输入运单号',
+    editable: true,
+    placeholderText: '请输入运单号',
+    success: (res) => {
+      const code = String(res.content || '').trim()
+      // submitOne 自带 try/catch 与结果入批次，这里不 await（回调非 async）
+      if (res.confirm && code) submitOne(code)
+    },
+  })
+  return
+  // #endif
+  // #ifndef H5
   scanning.value = true
   uni.scanCode({
     success: async (res) => {
       const code = (res.result || '').trim()
-      if (code) await submitOne(code)
+      if (code) {
+        await submitOne(code)
+      } else {
+        uni.showToast({ title: '未识别到运单号', icon: 'none' })
+      }
       scanning.value = false
     },
+    // 取消或调起失败都要有反馈，不能静默复位
     fail: () => {
       scanning.value = false
+      uni.showToast({ title: '已取消扫码', icon: 'none' })
     },
   })
+  // #endif
 }
 
 async function submitOne(code: string) {

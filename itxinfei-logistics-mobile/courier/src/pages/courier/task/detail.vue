@@ -229,7 +229,13 @@ function goRoute() {
 // 联系客户（展示脱敏，拨号用原值，《70》§3.3）
 function callPhone(phone?: string) {
   if (!phone) return
-  uni.makePhoneCall({ phoneNumber: String(phone), fail: () => {} })
+  // fail 必须给反馈：静默失败会让用户以为点了没反应（H5/无 SIM 环境必然走这里）
+  uni.makePhoneCall({
+    phoneNumber: String(phone),
+    fail: () => {
+      uni.showToast({ title: '拨号失败，请检查设备后重试', icon: 'none' })
+    },
+  })
 }
 
 // 地图导航（地址文本检索，任务侧无坐标契约）
@@ -354,11 +360,7 @@ onLoad((options: any) => {
   font-size: var(--f-tip);
   color: var(--c-text-3);
 }
-.action-bar {
-  display: flex;
-  gap: var(--s-2);
-  flex-wrap: wrap;
-}
+/* 底栏布局已统一到全局 .action-bar（单行横滑），此处不再重复定义 */
 .state-block {
   display: flex;
   flex-direction: column;

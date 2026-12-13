@@ -532,10 +532,7 @@ function goBackAfterDeliver() {
   gap: var(--s-3);
   margin-top: var(--s-3);
 }
-.action-bar {
-  display: flex;
-  gap: var(--s-3);
-}
+/* 底栏布局已统一到全局 .action-bar（单行横滑），此处不再重复定义 */
 .offscreen-canvas {
   position: fixed;
   left: -9999px;
