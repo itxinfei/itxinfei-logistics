@@ -56,6 +56,19 @@ public class GlobalExceptionHandler {
         return Result.error(e.getCode(), e.getMessage());
     }
 
+    /**
+     * 下游服务经 Feign 返回失败响应（{@code Result} 壳且 code != 0）：透传下游 code/msg。
+     *
+     * <p>与 {@link XfException} 同口径（HTTP 200 + 业务 code），让「下游校验失败」对用户可见，
+     * 而不是被兜底成本地 500「系统繁忙」或直接静默成 null。</p>
+     */
+    @ExceptionHandler(com.itxinfei.logistics.common.feign.FeignResultException.class)
+    public Result handleFeignResult(com.itxinfei.logistics.common.feign.FeignResultException e) {
+        log.warn("[远程调用失败] code={}, msg={}", e.getCode(), e.getMessage());
+        return Result.error(e.getCode() == null ? HttpStatus.INTERNAL_SERVER_ERROR.value() : e.getCode(),
+                e.getMessage());
+    }
+
     /** 参数校验失败（@Valid body / form binding）：400 + 首条字段错误 */
     @ExceptionHandler({MethodArgumentNotValidException.class, BindException.class})
     @ResponseStatus(HttpStatus.BAD_REQUEST)

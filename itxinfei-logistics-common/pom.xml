@@ -85,12 +85,8 @@
             <groupId>io.github.openfeign</groupId>
             <artifactId>feign-core</artifactId>
         </dependency>
-        <!-- Jackson：统一 Feign 结果解码器按 Result 壳拆包时使用（版本由 spring-boot-dependencies 管理） -->
-        <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-        </dependency>
-        <!-- openfeign：仅用其 SpringDecoder 做实际反序列化；optional，由各 BFF 模块的 starter 提供运行期实现 -->
+        <!-- openfeign：FeignResultConverterCustomizer 全局替换 JSON 转换器做 Result 壳拆包；
+             optional，由各 BFF 模块的 starter 提供运行期实现（gateway/auth 等无 Feign 的服务自动跳过装配） -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-openfeign-core</artifactId>

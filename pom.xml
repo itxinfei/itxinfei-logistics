@@ -30,6 +30,7 @@
         <module>itxinfei-logistics-netty</module>
         <module>itxinfei-logistics-gateway</module>
         <module>itxinfei-logistics-auth</module>
+        <!-- monolith 已停用（2026-12-13 用户定：拓扑只留微服务），保留代码仅作历史参考，生产不再部署 -->
         <module>itxinfei-logistics-monolith</module>
     </modules>
 
