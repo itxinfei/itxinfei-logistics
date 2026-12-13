@@ -200,7 +200,7 @@ async function handleSave() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--el-margin-small, 8px);
+  gap: var(--page-gap);
   color: var(--el-color-danger);
   font-size: var(--el-font-size-small);
 }

@@ -692,8 +692,8 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--el-margin-small, 8px);
-  padding: var(--el-padding-page, 20px) 0;
+  gap: var(--page-gap);
+  padding: var(--page-gap) 0;
   color: var(--el-text-color-secondary);
   font-size: var(--el-font-size-base);
 }
