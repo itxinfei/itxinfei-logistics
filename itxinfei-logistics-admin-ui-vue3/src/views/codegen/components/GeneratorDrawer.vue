@@ -348,7 +348,7 @@ async function open(tableName: string) {
       await doPreview(tableName);
     }
   } catch {
-    ElMessage.error("获取生成配置失败");
+    // 失败已由请求拦截器统一提示；关闭抽屉避免保留无效表上下文
     visible.value = false;
   } finally {
     loading.value = false;
@@ -367,6 +367,8 @@ async function handlePrev() {
       genConfigFormData.value = applyDefaults(
         await GeneratorAPI.getGenConfig(currentTableName.value)
       );
+    } catch {
+      // 失败已由请求拦截器统一提示，保留当前表单内容供重试
     } finally {
       loading.value = false;
     }
@@ -474,7 +476,7 @@ async function handleNext() {
       await doPreview(currentTableName.value);
       currentStep.value = STEP.PREVIEW;
     } catch {
-      ElMessage.error("代码生成失败");
+      // 失败已由请求拦截器统一提示，保留字段配置供修正重试
     } finally {
       loading.value = false;
       loadingText.value = "loading...";
@@ -484,7 +486,11 @@ async function handleNext() {
 
   if (currentStep.value === STEP.PREVIEW) {
     const pageType = genConfigFormData.value.pageType || "classic";
-    GeneratorAPI.download(currentTableName.value, pageType as "classic" | "crud", "ts");
+    void GeneratorAPI.download(currentTableName.value, pageType as "classic" | "crud", "ts").catch(
+      () => {
+        // 失败已由请求拦截器统一提示
+      }
+    );
   }
 }
 

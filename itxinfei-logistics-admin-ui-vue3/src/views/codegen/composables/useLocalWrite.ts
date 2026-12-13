@@ -71,8 +71,12 @@ export function useLocalWrite(genConfigFormData: Ref<GenConfigForm>) {
    * 确认写入本地
    */
   async function confirmWrite() {
-    await writeGeneratedCode();
-    writeDialog.visible = false;
+    try {
+      await writeGeneratedCode();
+      writeDialog.visible = false;
+    } catch {
+      // 本地写入流程异常兜底（writeGeneratedCode 内部已逐文件容错）；保留弹窗供重试
+    }
   }
 
   // ---- 内部工具函数 ----

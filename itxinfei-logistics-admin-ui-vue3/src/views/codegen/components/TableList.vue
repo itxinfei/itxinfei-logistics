@@ -121,9 +121,13 @@ async function handleResetConfig(tableName: string): Promise<void> {
     return;
   }
 
-  await GeneratorAPI.resetGenConfig(tableName);
-  ElMessage.success("重置成功");
-  handleQuery();
+  try {
+    await GeneratorAPI.resetGenConfig(tableName);
+    ElMessage.success("重置成功");
+    handleQuery();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留列表供刷新重试
+  }
 }
 
 onMounted(() => {

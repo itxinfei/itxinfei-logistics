@@ -226,7 +226,11 @@ const fileCount = computed(() => {
  */
 function handleDownload() {
   const pageType = props.genConfigFormData.pageType || "classic";
-  GeneratorAPI.download(props.tableName, pageType as "classic" | "crud", "ts");
+  void GeneratorAPI.download(props.tableName, pageType as "classic" | "crud", "ts").catch(
+    () => {
+      // 失败已由请求拦截器统一提示
+    }
+  );
 }
 
 /**
