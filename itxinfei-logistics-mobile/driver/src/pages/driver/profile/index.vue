@@ -8,6 +8,8 @@
       </view>
     </view>
 
+    <text v-if="errorMsg" class="profile-error t-aux" role="alert">{{ errorMsg }}</text>
+
     <view class="card">
       <view class="row">
         <text class="label">账号</text>
@@ -65,12 +67,14 @@ import { version as appVersion } from '../../../../package.json'
 const userStore = useUserStore()
 const userInfo = computed(() => userStore.userInfo)
 const profile = ref<any>({})
+const errorMsg = ref('')
 
 async function loadProfile() {
   try {
     profile.value = await userProfile()
+    errorMsg.value = ''
   } catch (e) {
-    uni.showToast({ title: "个人信息加载失败，请重试", icon: "none" })
+    errorMsg.value = '个人信息加载失败，请重试'
     profile.value = {}
   }
 }
@@ -85,7 +89,7 @@ async function goCarInfo() {
       profile.value = p || {}
       id = p?.truckId || ''
     } catch (e) {
-      uni.showToast({ title: "个人信息加载失败，请重试", icon: "none" })
+      errorMsg.value = '个人信息加载失败，请重试'
       id = ''
     }
   }
@@ -160,5 +164,11 @@ onShow(() => loadProfile())
   text-align: center;
   font-size: var(--f-tip);
   color: var(--c-text-3);
+}
+.profile-error {
+  display: block;
+  padding: var(--s-2) var(--s-4);
+  font-size: var(--f-tip);
+  color: var(--c-error);
 }
 </style>

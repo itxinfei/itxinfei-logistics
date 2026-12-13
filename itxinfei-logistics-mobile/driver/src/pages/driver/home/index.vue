@@ -152,7 +152,7 @@ async function loadLicense() {
     licenseList.value = []
     licenseError.value = e?.message ? `证照提醒加载失败：${e.message}` : '证照提醒暂不可用'
     licenseState.value = 'fail'
-    uni.showToast({ title: licenseError.value, icon: 'none' })
+    errorMsg.value = licenseError.value
   }
 }
 
@@ -318,7 +318,6 @@ async function goCar() {
       id = p?.truckId || ''
     } catch (e) {
       errorMsg.value = '车辆信息暂不可用，请稍后重试'
-      uni.showToast({ title: errorMsg.value, icon: 'none' })
     }
   }
   uni.navigateTo({ url: '/pages/driver/car/info' + (id ? '?id=' + id : '') })
@@ -338,7 +337,7 @@ async function loadCount() {
     countState.value = 'ok'
   } catch (e) {
     countState.value = 'fail'
-    uni.showToast({ title: '任务数暂不可用，点重试再试一次', icon: 'none' })
+    errorMsg.value = '任务数暂不可用，点重试再试一次'
   }
 }
 
