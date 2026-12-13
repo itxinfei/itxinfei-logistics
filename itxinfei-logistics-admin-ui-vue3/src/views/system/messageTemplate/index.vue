@@ -303,7 +303,7 @@ async function openForm(row?: MessageTemplateSummary) {
     Object.assign(form, detail, { id: row.id, status: detail?.status ?? 1 });
     handlePreview();
   } catch {
-    ElMessage.error("模板详情加载失败，请重试");
+    // 失败由请求拦截器统一提示，此处仅关闭弹窗，避免展示残缺表单
     formVisible.value = false;
   }
 }
@@ -329,21 +329,35 @@ async function handleSubmit() {
   saving.value = true;
   try {
     await MessageTemplateAPI.save({ ...form });
-    ElMessage.success("已保存，新文案立即生效");
-    formVisible.value = false;
-    loadList();
+  } catch {
+    // 失败由请求拦截器统一提示，保持弹窗与填写内容供重试
+    return;
   } finally {
     saving.value = false;
   }
+  ElMessage.success("已保存，新文案立即生效");
+  formVisible.value = false;
+  loadList();
 }
 
 async function handleDelete(row: MessageTemplateSummary) {
-  await ElMessageBox.confirm(
-    `确认删除模板「${row.tplName}（${row.tplCode}）」？删除后该类通知会回落内置文案，不会中断发送。`,
-    "删除确认",
-    { type: "warning" },
-  );
-  await MessageTemplateAPI.remove(row.id);
+  try {
+    await ElMessageBox.confirm(
+      `确认删除模板「${row.tplName}（${row.tplCode}）」？删除后该类通知会回落内置文案，不会中断发送。`,
+      "删除确认",
+      { type: "warning" },
+    );
+  } catch {
+    // 用户取消，静默返回
+    return;
+  }
+
+  try {
+    await MessageTemplateAPI.remove(row.id);
+  } catch {
+    // 失败由请求拦截器统一提示，此处静默返回
+    return;
+  }
   ElMessage.success("已删除");
   loadList();
 }

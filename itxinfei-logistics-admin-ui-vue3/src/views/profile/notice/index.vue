@@ -46,6 +46,13 @@
           class="page-table"
           highlight-current-row
         >
+          <!-- 三态空数据：加载失败给重试入口，成功无数据才提示暂无 -->
+          <template #empty>
+            <el-empty v-if="loadError" description="加载失败">
+              <el-button type="primary" @click="fetchData">重试</el-button>
+            </el-empty>
+            <el-empty v-else description="暂无通知" />
+          </template>
           <el-table-column type="index" label="序号" width="60" />
           <el-table-column label="通知标题" prop="title" min-width="200" />
           <el-table-column align="center" label="通知类型" width="150">
@@ -115,10 +122,8 @@ const NOTICE_READ = 1;
 const queryFormRef = ref();
 
 // 分页表格数据管理
-const { loading, list, total, params, fetchData, handleQuery, handleResetQuery } = usePageTable<
-  NoticeItem,
-  NoticeQueryParams
->({
+const { loading, error: loadError, list, total, params, fetchData, handleQuery, handleResetQuery } =
+  usePageTable<NoticeItem, NoticeQueryParams>({
   initialParams: {
     pageNum: 1,
     pageSize: 10,
@@ -138,11 +143,14 @@ async function handleReadAll(): Promise<void> {
   readAllLoading.value = true;
   try {
     await NoticeAPI.readAll();
-    ElMessage.success("已全部标记为已读");
-    fetchData();
+  } catch {
+    // 失败由请求拦截器统一提示，此处静默返回，不刷新列表
+    return;
   } finally {
     readAllLoading.value = false;
   }
+  ElMessage.success("已全部标记为已读");
+  fetchData();
 }
 
 /**
@@ -151,7 +159,13 @@ async function handleReadAll(): Promise<void> {
  * @param id 通知 ID
  */
 async function handleReadNotice(id: string): Promise<void> {
-  const data = await NoticeAPI.getDetail(id);
+  let data: NoticeDetail;
+  try {
+    data = await NoticeAPI.getDetail(id);
+  } catch {
+    // 失败由请求拦截器统一提示，此处静默返回，不打开空详情
+    return;
+  }
   noticeDetail.value = data;
   noticeDialogVisible.value = true;
 }

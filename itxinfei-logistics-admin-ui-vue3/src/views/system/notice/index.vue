@@ -497,10 +497,17 @@ function toggleDialogFullscreen(): void {
 async function openDialog(id?: string): Promise<void> {
   dialogState.fullscreen = false;
   // 先取数回填再开弹窗，避免空表单闪现或在 id 回填前误走新增
-  const [users, form] = await Promise.all([
-    UserAPI.getOptions(),
-    id ? NoticeAPI.getFormData(id) : Promise.resolve(undefined),
-  ]);
+  let users: OptionItem[];
+  let form: NoticeForm | undefined;
+  try {
+    [users, form] = await Promise.all([
+      UserAPI.getOptions(),
+      id ? NoticeAPI.getFormData(id) : Promise.resolve(undefined),
+    ]);
+  } catch {
+    // 失败由请求拦截器统一提示，此处静默返回，不打开残缺表单
+    return;
+  }
   userOptions.value = users;
 
   if (id && form) {
@@ -548,6 +555,8 @@ async function handleSubmit(): Promise<void> {
     }
     closeDialog();
     handleResetQuery();
+  } catch {
+    // 失败（含后端业务错误）已由请求拦截器统一提示，保持弹窗与填写内容供重试
   } finally {
     submitting.value = false;
   }
@@ -570,7 +579,12 @@ async function handlePublish(id: string): Promise<void> {
     return;
   }
 
-  await NoticeAPI.publish(id);
+  try {
+    await NoticeAPI.publish(id);
+  } catch {
+    // 失败由请求拦截器统一提示，此处静默返回
+    return;
+  }
   ElMessage.success("发布成功");
   fetchData();
 }
@@ -592,7 +606,12 @@ async function handleRevoke(id: string): Promise<void> {
     return;
   }
 
-  await NoticeAPI.revoke(id);
+  try {
+    await NoticeAPI.revoke(id);
+  } catch {
+    // 失败由请求拦截器统一提示，此处静默返回
+    return;
+  }
   ElMessage.success("撤回成功");
   fetchData();
 }
@@ -631,11 +650,14 @@ async function handleDelete(id?: string): Promise<void> {
   loading.value = true;
   try {
     await NoticeAPI.deleteByIds(deleteIds);
-    ElMessage.success("删除成功");
-    handleResetQuery();
+  } catch {
+    // 失败由请求拦截器统一提示，此处静默返回，不改查询条件
+    return;
   } finally {
     loading.value = false;
   }
+  ElMessage.success("删除成功");
+  handleResetQuery();
 }
 
 /**
@@ -644,7 +666,14 @@ async function handleDelete(id?: string): Promise<void> {
  * @param id 通知 ID
  */
 async function openDetailDialog(id: string): Promise<void> {
-  currentNotice.value = await NoticeAPI.getDetail(id);
+  let detail: NoticeDetail;
+  try {
+    detail = await NoticeAPI.getDetail(id);
+  } catch {
+    // 失败由请求拦截器统一提示，此处静默返回，不打开空详情
+    return;
+  }
+  currentNotice.value = detail;
   detailDialog.visible = true;
 }
 
