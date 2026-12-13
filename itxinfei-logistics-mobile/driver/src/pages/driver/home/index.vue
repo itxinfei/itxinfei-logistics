@@ -351,11 +351,29 @@ async function loadTruck() {
   }
 }
 
+// 静默补传：onShow 自动尝试，失败保留队列、不打扰（401 会话内只提示一次）
+// 与 courier/customer 对齐；司机端原为离线队列唯一闭环端，补齐自动触发
+let offlineAuthNotified = false
+async function silentFlush() {
+  if (!getOfflineQueue().length) return
+  const r = await flushQueue()
+  refreshQueue()
+  if (r.unauthorized > 0) {
+    if (!offlineAuthNotified) {
+      offlineAuthNotified = true
+      uni.showToast({ title: '登录已过期，请重新登录后补传', icon: 'none' })
+    }
+  } else if (r.ok > 0) {
+    uni.showToast({ title: `已补传 ${r.ok} 条`, icon: 'none' })
+  }
+}
+
 onShow(() => {
   loadCount()
   loadTruck()
   loadLicense()
   refreshQueue()
+  silentFlush()
 })
 onUnmounted(() => {
   if (timer) clearInterval(timer)
