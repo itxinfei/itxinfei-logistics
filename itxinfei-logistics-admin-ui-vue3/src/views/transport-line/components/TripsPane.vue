@@ -403,6 +403,8 @@ async function handleSubmit() {
       formVisible.value = false;
       loadList();
     }
+  } catch {
+    // 失败由拦截器统一提示；保持弹窗供修正重试
   } finally {
     saving.value = false;
   }
@@ -424,7 +426,11 @@ async function handleDelete(row: TransportTripsRecord) {
   } catch {
     return;
   }
-  await TransportTripsAPI.remove(row.id);
+  try {
+    await TransportTripsAPI.remove(row.id);
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
   ElMessage.success("删除成功");
   // 末页仅剩一条时回退一页，避免停在空页
   if (pagedList.value.length === 1 && query.page > 1) {
@@ -461,7 +467,13 @@ async function openBind(row: TransportTripsRecord) {
   bindRows.value = [];
   bindVisible.value = true;
   // 以详情为准回填既有绑定（列表项车辆/司机为弱关系拼装，可能缺失）
-  const detail = await TransportTripsAPI.getDetail(row.id);
+  let detail: Awaited<ReturnType<typeof TransportTripsAPI.getDetail>>;
+  try {
+    detail = await TransportTripsAPI.getDetail(row.id);
+  } catch {
+    bindVisible.value = false;
+    return; // 失败由拦截器统一提示，不开窗避免展示空绑定
+  }
   bindRows.value = (detail.truckDrivers ?? []).map((item: TripTruckDriver) => ({
     key: ++bindRowSeq,
     truckId: item.truck?.id,
@@ -485,6 +497,8 @@ async function handleBindSubmit() {
     ElMessage.success("保存成功，已覆盖原绑定");
     bindVisible.value = false;
     loadList();
+  } catch {
+    // 失败由拦截器统一提示；保持弹窗供修正重试
   } finally {
     bindSaving.value = false;
   }
@@ -525,15 +539,30 @@ function reloadDetail() {
 
 onMounted(() => {
   loadList();
-  TransportLineAPI.page({ page: 1, pageSize: 500 }).then((res) => {
-    lineOptions.value = res?.items ?? [];
-  });
-  TruckAPI.page({ page: 1, pageSize: 200 }).then((res) => {
-    truckOptions.value = res?.items ?? [];
-  });
-  DriverAPI.page({ page: 1, pageSize: 200 }).then((res) => {
-    driverOptions.value = res?.items ?? [];
-  });
+  TransportLineAPI.page({ page: 1, pageSize: 500 })
+    .then((res) => {
+      lineOptions.value = res?.items ?? [];
+    })
+    .catch(() => {
+      // 线路下拉失败由拦截器统一提示，静默降级为空选项
+      lineOptions.value = [];
+    });
+  TruckAPI.page({ page: 1, pageSize: 200 })
+    .then((res) => {
+      truckOptions.value = res?.items ?? [];
+    })
+    .catch(() => {
+      // 车辆下拉失败由拦截器统一提示，静默降级为空选项
+      truckOptions.value = [];
+    });
+  DriverAPI.page({ page: 1, pageSize: 200 })
+    .then((res) => {
+      driverOptions.value = res?.items ?? [];
+    })
+    .catch(() => {
+      // 司机下拉失败由拦截器统一提示，静默降级为空选项
+      driverOptions.value = [];
+    });
 });
 </script>
 

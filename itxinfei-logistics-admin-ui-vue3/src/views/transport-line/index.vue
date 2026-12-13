@@ -292,7 +292,10 @@ async function loadList() {
     list.value = res?.items ?? [];
     total.value = res?.counts ?? 0;
   } catch {
+    // 加载失败由拦截器统一提示；清空旧数据并置错误态，避免把过期列表当成当前结果
     loadError.value = true;
+    list.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
@@ -406,6 +409,8 @@ async function handleSubmit() {
     }
     formVisible.value = false;
     loadList();
+  } catch {
+    // 失败由拦截器统一提示；保持弹窗供修正重试
   } finally {
     saving.value = false;
   }
@@ -428,7 +433,11 @@ async function handleDelete(row: TransportLineRecord) {
   } catch {
     return;
   }
-  await TransportLineAPI.remove(row.id);
+  try {
+    await TransportLineAPI.remove(row.id);
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
   ElMessage.success("删除成功");
   // 末页仅剩一条时回退一页，避免停在空页
   if (list.value.length === 1 && query.value.page > 1) {
@@ -469,12 +478,22 @@ function reloadDetail() {
 
 onMounted(() => {
   loadList();
-  CommonSimpleAPI.transportLineTypeOptions().then((res) => {
-    lineTypeOptions.value = res ?? [];
-  });
-  OrgAPI.getTree().then((res) => {
-    orgTree.value = res ?? [];
-  });
+  CommonSimpleAPI.transportLineTypeOptions()
+    .then((res) => {
+      lineTypeOptions.value = res ?? [];
+    })
+    .catch(() => {
+      // 线路类型下拉失败由拦截器统一提示，静默降级为空选项
+      lineTypeOptions.value = [];
+    });
+  OrgAPI.getTree()
+    .then((res) => {
+      orgTree.value = res ?? [];
+    })
+    .catch(() => {
+      // 机构树失败由拦截器统一提示，静默降级为空树
+      orgTree.value = [];
+    });
 });
 </script>
 
