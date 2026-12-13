@@ -639,15 +639,20 @@ async function handleExports() {
   worksheet.columns = columns;
   if (exportsFormData.origin === ExportsOriginEnum.REMOTE) {
     if (props.contentConfig.exportsAction) {
-      props.contentConfig.exportsAction(lastFormData).then((data) => {
-        worksheet.addRows(data);
-        workbook.xlsx.writeBuffer().then(
-          (buffer) => {
-            saveXlsx(buffer, filename as string);
-          },
-          (error) => console.error(error)
-        );
-      });
+      props.contentConfig
+        .exportsAction(lastFormData)
+        .then((data) => {
+          worksheet.addRows(data);
+          workbook.xlsx.writeBuffer().then(
+            (buffer) => {
+              saveXlsx(buffer, filename as string);
+            },
+            (error) => console.error(error)
+          );
+        })
+        .catch(() => {
+          // 失败已由请求拦截器统一提示
+        });
     } else {
       ElMessage.error("未配置exportsAction");
     }

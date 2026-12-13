@@ -227,15 +227,20 @@ const handleSubmit = useThrottleFn(() => {
       handleClose();
       return;
     }
-    props.modalConfig.formAction(formData).then(() => {
-      if (props.modalConfig.component === "drawer") {
-        ElMessage.success(`${props.modalConfig.drawer?.title}成功`);
-      } else {
-        ElMessage.success(`${props.modalConfig.dialog?.title}成功`);
-      }
-      emit("submitClick");
-      handleClose();
-    });
+    props.modalConfig
+      .formAction(formData)
+      .then(() => {
+        if (props.modalConfig.component === "drawer") {
+          ElMessage.success(`${props.modalConfig.drawer?.title}成功`);
+        } else {
+          ElMessage.success(`${props.modalConfig.dialog?.title}成功`);
+        }
+        emit("submitClick");
+        handleClose();
+      })
+      .catch(() => {
+        // 失败已由请求拦截器统一提示；保留弹窗供重试
+      });
   });
 }, 3000);
 

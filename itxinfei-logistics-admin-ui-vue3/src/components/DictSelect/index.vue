@@ -120,8 +120,13 @@ watch(
       options.value = [];
       return;
     }
-    await dictStore.loadDictItems(code);
-    options.value = dictStore.getDictItems(code);
+    try {
+      await dictStore.loadDictItems(code);
+      options.value = dictStore.getDictItems(code);
+    } catch {
+      // 失败已由请求拦截器统一提示；置空避免展示脏选项
+      options.value = [];
+    }
   },
   { immediate: true }
 );
