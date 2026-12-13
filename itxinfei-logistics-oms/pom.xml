@@ -36,6 +36,12 @@
 			<artifactId>itxinfei-logistics-service-oms-domain</artifactId>
 			<version>1.0.0</version>
 		</dependency>
+		<!-- 状态机校验器（StateTransitionValidator）：唯一真源在 service-state 模块 -->
+		<dependency>
+			<groupId>com.itxinfei</groupId>
+			<artifactId>itxinfei-logistics-service-state</artifactId>
+			<version>1.0.0</version>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-web</artifactId>

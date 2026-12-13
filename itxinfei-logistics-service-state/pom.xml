@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.itxinfei</groupId>
+        <artifactId>itxinfei-logistics</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>itxinfei-logistics-service-state</artifactId>
+    <name>itxinfei-logistics-service-state</name>
+    <description>跨域状态流转校验器共享模块（oms/work 共用，禁新建第二套状态机）</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.itxinfei</groupId>
+            <artifactId>itxinfei-logistics-common</artifactId>
+            <version>1.0.0</version>
+        </dependency>
+        <!-- 校验器同时消费两个 domain 的状态枚举，故二者均为 compile 依赖 -->
+        <dependency>
+            <groupId>com.itxinfei</groupId>
+            <artifactId>itxinfei-logistics-service-oms-domain</artifactId>
+            <version>1.0.0</version>
+        </dependency>
+        <dependency>
+            <groupId>com.itxinfei</groupId>
+            <artifactId>itxinfei-logistics-service-work-domain</artifactId>
+            <version>1.0.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+</project>

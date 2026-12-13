@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.state;
 
 import com.itxinfei.logistics.enums.OrderStatus;
+import com.itxinfei.logistics.enums.exception.ExceptionClaimStatus;
 import com.itxinfei.logistics.enums.loadplan.LoadPlanStatus;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskStatus;
 import com.itxinfei.logistics.enums.transportorder.TransportOrderSchedulingStatus;
@@ -316,5 +317,80 @@ public class StateTransitionValidatorTest {
 
         Set<Integer> fromTerminal = validator.getAllowedNextLoadPlanStatuses(LoadPlanStatus.UNLOADED.getCode());
         assertEquals(0, fromTerminal.size());
+    }
+
+    // ==================== 异常理赔状态机（EXC-01 卡 B / 《07》§11.8） ====================
+
+    @Test
+    public void testExceptionClaimNormalFlow() {
+        Integer registered = ExceptionClaimStatus.REGISTERED.getCode();
+        Integer confirmed = ExceptionClaimStatus.RESPONSIBILITY_CONFIRMED.getCode();
+        Integer compensated = ExceptionClaimStatus.COMPENSATED.getCode();
+        Integer cancelled = ExceptionClaimStatus.CANCELLED.getCode();
+
+        // 登记 → 已定责 → 已赔付
+        assertTrue(validator.validateExceptionClaimTransition(registered, confirmed));
+        assertTrue(validator.validateExceptionClaimTransition(confirmed, compensated));
+        // 登记 → 已取消（未定责直接撤销）
+        assertTrue(validator.validateExceptionClaimTransition(registered, cancelled));
+    }
+
+    @Test
+    public void testExceptionClaimIllegalJumpRejected() {
+        Integer registered = ExceptionClaimStatus.REGISTERED.getCode();
+        Integer confirmed = ExceptionClaimStatus.RESPONSIBILITY_CONFIRMED.getCode();
+        Integer compensated = ExceptionClaimStatus.COMPENSATED.getCode();
+        Integer cancelled = ExceptionClaimStatus.CANCELLED.getCode();
+
+        // 登记 → 已赔付：跳变，跳过定责必须拦截
+        assertFalse(validator.validateExceptionClaimTransition(registered, compensated));
+        // 已定责 → 已取消：定责后只能赔付，不能撤单
+        assertFalse(validator.validateExceptionClaimTransition(confirmed, cancelled));
+        // 回退：已定责 → 登记
+        assertFalse(validator.validateExceptionClaimTransition(confirmed, registered));
+    }
+
+    @Test
+    public void testExceptionClaimTerminalStatesLocked() {
+        Integer registered = ExceptionClaimStatus.REGISTERED.getCode();
+        Integer confirmed = ExceptionClaimStatus.RESPONSIBILITY_CONFIRMED.getCode();
+
+        // 已赔付为终态，不可再改认定或恢复
+        assertFalse(validator.validateExceptionClaimTransition(
+            ExceptionClaimStatus.COMPENSATED.getCode(), registered));
+        assertFalse(validator.validateExceptionClaimTransition(
+            ExceptionClaimStatus.COMPENSATED.getCode(), confirmed));
+        // 已取消不可激活
+        assertFalse(validator.validateExceptionClaimTransition(
+            ExceptionClaimStatus.CANCELLED.getCode(), registered));
+    }
+
+    @Test
+    public void testExceptionClaimNullAndUnknownRejected() {
+        assertFalse(validator.validateExceptionClaimTransition(null,
+            ExceptionClaimStatus.RESPONSIBILITY_CONFIRMED.getCode()));
+        assertFalse(validator.validateExceptionClaimTransition(
+            ExceptionClaimStatus.REGISTERED.getCode(), null));
+        assertFalse(validator.validateExceptionClaimTransition(999999,
+            ExceptionClaimStatus.RESPONSIBILITY_CONFIRMED.getCode()));
+    }
+
+    @Test
+    public void testGetAllowedNextExceptionClaimStatuses() {
+        Set<Integer> fromRegistered = validator.getAllowedNextExceptionClaimStatuses(
+            ExceptionClaimStatus.REGISTERED.getCode());
+        assertEquals(2, fromRegistered.size());
+        assertTrue(fromRegistered.contains(ExceptionClaimStatus.RESPONSIBILITY_CONFIRMED.getCode()));
+        assertTrue(fromRegistered.contains(ExceptionClaimStatus.CANCELLED.getCode()));
+
+        Set<Integer> fromConfirmed = validator.getAllowedNextExceptionClaimStatuses(
+            ExceptionClaimStatus.RESPONSIBILITY_CONFIRMED.getCode());
+        assertEquals(1, fromConfirmed.size());
+        assertTrue(fromConfirmed.contains(ExceptionClaimStatus.COMPENSATED.getCode()));
+
+        // 终态与未知状态返回空集合而非异常
+        assertEquals(0, validator.getAllowedNextExceptionClaimStatuses(
+            ExceptionClaimStatus.COMPENSATED.getCode()).size());
+        assertEquals(0, validator.getAllowedNextExceptionClaimStatuses(999999).size());
     }
 }

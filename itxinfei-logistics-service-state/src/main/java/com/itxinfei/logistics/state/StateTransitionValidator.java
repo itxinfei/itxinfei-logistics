@@ -2,6 +2,7 @@ package com.itxinfei.logistics.state;
 
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.enums.OrderStatusTransitions;
+import com.itxinfei.logistics.enums.exception.ExceptionClaimStatus;
 import com.itxinfei.logistics.enums.loadplan.LoadPlanStatus;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskStatus;
 import com.itxinfei.logistics.enums.transportorder.TransportOrderSchedulingStatus;
@@ -13,15 +14,20 @@ import org.springframework.stereotype.Component;
 import java.util.*;
 
 /**
- * 状态流转校验器
+ * 状态流转校验器（全项目唯一状态机真源）
  *
- * 替代Spring Statemachine，实现轻量级状态管理
- * 优势：无额外依赖、性能好、易维护
+ * 替代 Spring Statemachine，实现轻量级状态管理。
+ * 优势：无额外依赖、性能好、易维护。
+ *
+ * <p><b>模块归属</b>：本模块由 itxinfei-logistics-work 下沉而来（2026-12-13，EXC-01 需要订单域复用），
+ * 单独成 {@code itxinfei-logistics-service-state}——因为校验图同时消费 oms-domain 与 work-domain 的状态枚举，
+ * 放在 common 或任一 domain 都会形成循环依赖。oms / work 均依赖本模块，禁止在任何业务模块另写状态判断。</p>
  *
  * 校验规则：
  * 1. 订单状态流转 —— 规则单源化至共享类 {@link OrderStatusTransitions}（itxinfei-logistics-oms 同源），本类仅负责校验与日志
  * 2. 运单状态流转（status / schedulingStatus 双维度）
  * 3. 运输任务状态流转
+ * 4. 取派件任务 / 配载方案 / 异常理赔（EXC_CLAIM）流转
  *
  * @author Claude Code
  * @since 2026-07-01
@@ -67,6 +73,15 @@ public class StateTransitionValidator {
      */
     private static final Map<Integer, Set<Integer>> LOAD_PLAN_TRANSITIONS = new HashMap<>();
 
+    /**
+     * 异常理赔状态流转图（EXC-01 卡 B，《07》§11.8）
+     *
+     * <p>REGISTERED(1) → RESPONSIBILITY_CONFIRMED(2) / CANCELLED(4)；
+     * RESPONSIBILITY_CONFIRMED(2) → COMPENSATED(3)；
+     * COMPENSATED(3) / CANCELLED(4) 为终态。倒退/跳变一律拒绝。</p>
+     */
+    private static final Map<Integer, Set<Integer>> EXCEPTION_CLAIM_TRANSITIONS = new HashMap<>();
+
     static {
         // 初始化运单状态流转规则（状态维度与调度状态维度分离，避免 code 冲突）
         initTransportOrderStatusTransitions();
@@ -80,6 +95,9 @@ public class StateTransitionValidator {
 
         // 初始化配载方案状态流转规则（C8《77》）
         initLoadPlanTransitions();
+
+        // 初始化异常理赔状态流转规则（EXC-01 卡 B）
+        initExceptionClaimTransitions();
     }
 
     /**
@@ -243,13 +261,33 @@ public class StateTransitionValidator {
         )));
 
         // 已发车 → 已卸车（到车核验完成）；发车后不可回退解封
-        LOAD_PLAN_TRANSITIONS.put(LoadPlanStatus.DEPARTED.getCode(), new HashSet<>(Arrays.asList(
+        LOAD_PLAN_TRANSITIONS.put(LoadPlanStatus.DEPARTED.getCode(), new HashSet<>(Collections.singletonList(
                 LoadPlanStatus.UNLOADED.getCode()
         )));
 
         // 已卸车、已取消 → 终态
         LOAD_PLAN_TRANSITIONS.put(LoadPlanStatus.UNLOADED.getCode(), Collections.emptySet());
         LOAD_PLAN_TRANSITIONS.put(LoadPlanStatus.CANCELLED.getCode(), Collections.emptySet());
+    }
+
+    /**
+     * 初始化异常理赔状态流转规则（EXC-01 卡 B）
+     */
+    private static void initExceptionClaimTransitions() {
+        // 登记 → 已定责 / 已取消
+        EXCEPTION_CLAIM_TRANSITIONS.put(ExceptionClaimStatus.REGISTERED.getCode(), new HashSet<>(Arrays.asList(
+                ExceptionClaimStatus.RESPONSIBILITY_CONFIRMED.getCode(),
+                ExceptionClaimStatus.CANCELLED.getCode()
+        )));
+
+        // 已定责 → 已赔付
+        EXCEPTION_CLAIM_TRANSITIONS.put(ExceptionClaimStatus.RESPONSIBILITY_CONFIRMED.getCode(), new HashSet<>(Collections.singletonList(
+                ExceptionClaimStatus.COMPENSATED.getCode()
+        )));
+
+        // 已赔付、已取消 → 终态（倒退/跳变禁写）
+        EXCEPTION_CLAIM_TRANSITIONS.put(ExceptionClaimStatus.COMPENSATED.getCode(), Collections.emptySet());
+        EXCEPTION_CLAIM_TRANSITIONS.put(ExceptionClaimStatus.CANCELLED.getCode(), Collections.emptySet());
     }
 
     /**
@@ -397,6 +435,35 @@ public class StateTransitionValidator {
     }
 
     /**
+     * 校验异常理赔状态流转是否合法（EXC-01 卡 B）
+     *
+     * @param currentStatus 当前状态（ExceptionClaimStatus.code）
+     * @param targetStatus  目标状态（ExceptionClaimStatus.code）
+     * @return 是否允许流转
+     */
+    public boolean validateExceptionClaimTransition(Integer currentStatus, Integer targetStatus) {
+        if (currentStatus == null || targetStatus == null) {
+            log.warn("异常理赔状态校验失败：状态值不能为空");
+            return false;
+        }
+
+        Set<Integer> allowedTransitions = EXCEPTION_CLAIM_TRANSITIONS.get(currentStatus);
+        if (allowedTransitions == null) {
+            log.warn("异常理赔状态校验失败：当前状态[{}]不存在或为终态", currentStatus);
+            return false;
+        }
+
+        boolean allowed = allowedTransitions.contains(targetStatus);
+        if (!allowed) {
+            log.warn("异常理赔状态流转非法：当前状态[{}]不能流转到目标状态[{}]",
+                    ExceptionClaimStatus.lookup(currentStatus),
+                    ExceptionClaimStatus.lookup(targetStatus));
+        }
+
+        return allowed;
+    }
+
+    /**
      * 获取订单允许的下一个状态
      *
      * @param currentStatus 当前状态
@@ -483,5 +550,15 @@ public class StateTransitionValidator {
      */
     public Set<Integer> getAllowedNextLoadPlanStatuses(Integer currentStatus) {
         return LOAD_PLAN_TRANSITIONS.getOrDefault(currentStatus, Collections.emptySet());
+    }
+
+    /**
+     * 获取异常理赔允许的下一个状态（EXC-01 卡 B）
+     *
+     * @param currentStatus 当前状态（ExceptionClaimStatus.code）
+     * @return 允许的下一个状态集合
+     */
+    public Set<Integer> getAllowedNextExceptionClaimStatuses(Integer currentStatus) {
+        return EXCEPTION_CLAIM_TRANSITIONS.getOrDefault(currentStatus, Collections.emptySet());
     }
 }
