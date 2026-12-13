@@ -107,7 +107,9 @@ public final class BinMerger {
                             candidate.getVehicle().getTruckId(), util.stripTrailingZeros().toPlainString(),
                             movedItems.size());
                 } else {
-                    // 回滚：把已挪走的 item 放回 candidate，并从目标车辆移除
+                    // 回滚：只把已挪入目标车的货物撤回。
+                    // candidate 的 orders 自始至终未被移除（挪动阶段只往目标车 add），
+                    // 这里若再 add 回去会造成候选车货物重复、plannedWeight 虚高。
                     for (LoadCargoItem item : movedItems) {
                         // 从目标车辆移除（最后一个加的通常是这个 item，从后往前找）
                         for (LoadPlanBin targetBin : bins) {
@@ -121,8 +123,6 @@ public final class BinMerger {
                                 break;
                             }
                         }
-                        // 放回 candidate
-                        candidate.getOrders().add(item);
                     }
                     candidate.recalculate(config);
                 }

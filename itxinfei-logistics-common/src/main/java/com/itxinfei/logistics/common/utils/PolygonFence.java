@@ -38,7 +38,7 @@ public final class PolygonFence {
      * 从 polygon 点集构造围栏。
      *
      * @param polygon 顶点列表，每个元素是 {lng, lat} 的 Map
-     * @throws IllegalArgumentException polygon 为 null 或点数不足时
+     * @throws IllegalArgumentException polygon 为 null、点数不足，或任一顶点坐标无法解析为数字时
      */
     public PolygonFence(List<Map> polygon) {
         if (polygon == null || polygon.size() < 3) {
@@ -105,9 +105,10 @@ public final class PolygonFence {
         try {
             return Double.parseDouble(v.toString());
         } catch (NumberFormatException nfe) {
-            // 兜底：按字符串字面量尝试跳过非法字符
-            log.warn("[PolygonFence] 解析坐标失败 key={}, value={}, 取 0 兜底", key, v);
-            return 0.0;
+            // 不取 0 兜底：脏坐标会把顶点拉到 (0,0)，bbox 与 Path2D 整体失真（结果不可信），
+            // 静默错判比抛异常更危险。由 EntCoordSyncJob.isInScope 捕获后保守返回 false。
+            throw new IllegalArgumentException(
+                    "多边形坐标解析失败 key=" + key + ", value=" + v, nfe);
         }
     }
 }

@@ -10,7 +10,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -80,8 +79,8 @@ class PolygonFenceTest {
     }
 
     @Test
-    @DisplayName("坐标为字符串或含杂质时按字面解析；不可解析兜底 0.0 不抛异常")
-    void testCoordinateParsingFallback() {
+    @DisplayName("坐标为字符串时按字面解析；任一顶点不可解析 → IllegalArgumentException（不再取 0 兜底）")
+    void testCoordinateParsingStrict() {
         List<Map> pts = new ArrayList<>();
         pts.add(Map.of("lng", "0", "lat", "0"));
         pts.add(Map.of("lng", "10", "lat", "0"));
@@ -89,12 +88,11 @@ class PolygonFenceTest {
         PolygonFence fence = new PolygonFence(pts);
         assertTrue(fence.contains(5, 5));
 
-        // 非法字符串 → 该顶点按 0.0 处理（不抛），围栏退化为退化形状也不得抛异常
+        // 非法字符串不得静默拉成 (0,0)：那会让 bbox/Path2D 整体失真、判定结果不可信
         List<Map> bad = new ArrayList<>();
         bad.add(Map.of("lng", "abc", "lat", "0"));
         bad.add(Map.of("lng", "5", "lat", "xyz"));
         bad.add(Map.of("lng", "5", "lat", "5"));
-        double min = assertDoesNotThrow(() -> new PolygonFence(bad).getMinLng());
-        assertEquals(0.0, min); // 非法坐标兜底为 0.0
+        assertThrows(IllegalArgumentException.class, () -> new PolygonFence(bad));
     }
 }

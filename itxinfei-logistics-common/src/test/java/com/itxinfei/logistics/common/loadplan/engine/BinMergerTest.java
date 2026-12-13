@@ -128,7 +128,7 @@ class BinMergerTest {
     }
 
     @Test
-    @DisplayName("部分挪动后失败：回滚把已挪货物退回（锁定当前实现：候选车侧未先移除，会重复追加）")
+    @DisplayName("部分挪动后失败：回滚撤回目标车货物，候选车保持原货物不重复")
     void testRollbackAfterPartialMove() {
         // A: 40kg/0.9m³ → 9% < 30%；体积升序 A1(0.3) 先挪成功，A2(0.6) 因剩余 0.5 失败
         LoadPlanBin a = bin(vehicle(1L, "1000", "10"), item("A1", "20", "0.3"), item("A2", "20", "0.6"));
@@ -137,11 +137,11 @@ class BinMergerTest {
 
         BinMerger.merge(bins, CFG);
 
-        // 现状：merge 只把 item 加到目标车、回滚时未从候选车移除又 add 回去，候选车出现重复。
-        // 本用例锁定现状，若后续修复回滚重复，需同步更新断言。
+        // 候选车 orders 全程未被移除，回滚只需撤回目标车；再 add 回去会造成重复与重量虚高。
         assertEquals(2, bins.size());
+        assertEquals(List.of("A1", "A2"), orderIds(bins.get(0)));
         assertEquals(List.of("B1"), orderIds(bins.get(1)));
-        assertEquals(3, bins.get(0).getOrders().size());
-        assertEquals(0, new BigDecimal("60").compareTo(bins.get(0).getPlannedWeight()));
+        assertEquals(0, new BigDecimal("40").compareTo(bins.get(0).getPlannedWeight()));
+        assertEquals(0, new BigDecimal("900").compareTo(bins.get(1).getPlannedWeight()));
     }
 }

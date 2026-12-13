@@ -46,14 +46,13 @@ class EntCoordSyncJobTest {
     }
 
     @Test
-    @DisplayName("含不可解析坐标元素 → PolygonFence 取 0 兜底（不抛异常），结果按兜底后的形状判定")
+    @DisplayName("含不可解析坐标元素 → 整片围栏失效，保守返回 false（不再静默兜底 0）")
     void testUnparseableCoordinate() {
         List<Map> polygon = squareAroundBeijing();
         List<Map> broken = new ArrayList<>(polygon);
         broken.set(0, Map.of("lng", "not-a-number", "lat", "39.8"));
-        // 现状锁定：PolygonFence.parseCoord 解析失败时 WARN 并取 0，不抛异常；
-        // 因此 isInScope 的 catch 防御不生效，围栏被兜底为 (0,39.8) 附近的扭曲形状，
-        // 本例目标点仍判 true。若后续要求"脏坐标即整片围栏失效"，需先改 PolygonFence。
-        assertTrue(EntCoordSyncJob.isInScope(broken, 116.4, 39.9));
+        // PolygonFence 解析失败抛 IllegalArgumentException，由本入口 catch 后返回 false，
+        // 避免脏坐标把顶点拉到 (0,0) 造成扭曲形状下的伪命中。
+        assertFalse(EntCoordSyncJob.isInScope(broken, 116.4, 39.9));
     }
 }
