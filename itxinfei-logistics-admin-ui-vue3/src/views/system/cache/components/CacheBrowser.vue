@@ -56,7 +56,7 @@
         </div>
         <div class="page-toolbar__right">
           <el-tooltip content="刷新" placement="top">
-            <el-button class="page-icon-btn" @click="handleRefresh">
+            <el-button class="page-icon-btn" :loading="loading" @click="handleRefresh">
               <el-icon><Refresh /></el-icon>
             </el-button>
           </el-tooltip>

@@ -347,7 +347,7 @@
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="loadCapacity">查询</el-button>
+          <el-button type="primary" :loading="capacityLoading" @click="loadCapacity">查询</el-button>
         </el-form-item>
       </el-form>
       <el-table v-loading="capacityLoading" :data="capacityList" border size="small">
@@ -358,6 +358,15 @@
         </el-table-column>
         <el-table-column prop="allowableLoad" label="准载(kg)" width="95" align="right" />
         <el-table-column prop="allowableVolume" label="准载(m³)" width="95" align="right" />
+        <template #empty>
+          <div class="carrier-capacity-empty">
+            <template v-if="capacityError">
+              <span>运力池加载失败，请检查网络后重试</span>
+              <el-button link type="primary" @click="loadCapacity">重试</el-button>
+            </template>
+            <span v-else>暂无符合条件的运力数据</span>
+          </div>
+        </template>
       </el-table>
     </el-drawer>
   </div>
@@ -423,6 +432,7 @@ const driverForm = reactive<Partial<CarrierDriverRecord>>({});
 
 const capacityVisible = ref(false);
 const capacityLoading = ref(false);
+const capacityError = ref(false);
 const capacityList = ref<Awaited<ReturnType<typeof CarrierAPI.capacity>>>([]);
 const capacityQuery = reactive<{ keyword: string; truckTypeId: number | string | undefined }>({
   keyword: "",
@@ -614,6 +624,7 @@ async function handleSaveDriver() {
 
 async function loadCapacity() {
   capacityLoading.value = true;
+  capacityError.value = false;
   try {
     const res = await CarrierAPI.capacity({
       keyword: capacityQuery.keyword || undefined,
@@ -621,8 +632,9 @@ async function loadCapacity() {
     });
     capacityList.value = res ?? [];
   } catch {
-    // 失败由拦截器统一提示；清空旧数据避免残留
+    // 失败由拦截器统一提示；清空旧数据避免残留，并置错误态给出重试入口
     capacityList.value = [];
+    capacityError.value = true;
   } finally {
     capacityLoading.value = false;
   }
@@ -673,6 +685,17 @@ onMounted(() => {
 }
 .tab-toolbar {
   margin-bottom: 8px;
+}
+
+/* 运力池抽屉空/错态：失败与真空分开表述，失败给重试 */
+.carrier-capacity-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--el-margin-small, 8px);
+  padding: var(--el-padding-page, 20px) 0;
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-base);
 }
 </style>
 

@@ -260,7 +260,12 @@ const driverOptions = ref<DriverRecord[]>([]);
 
 const truckLabel = (row: { licensePlate?: string; brand?: string }) =>
   [row.licensePlate, row.brand].filter(Boolean).join(" · ") || "-";
-const driverLabel = (row: DriverRecord) => [row.name, row.mobile].filter(Boolean).join("（");
+const driverLabel = (row: DriverRecord) => {
+  const parts = [row.name, row.mobile].filter(Boolean);
+  if (!parts.length) return "-";
+  // 姓名与电话成对展示，括号必须闭合，避免出现「张三(138…」这类半截文案
+  return parts.length === 1 ? parts[0] : `${parts[0]}（${parts.slice(1).join("、")}）`;
+};
 
 /** 车辆/司机摘要：一车一司机为一行，多组用分号连接 */
 function driverSummary(row: TransportTripsRecord) {

@@ -52,7 +52,7 @@
             <template #default="{ row }">
               <el-popconfirm
                 title="确认强制下线该会话？"
-                confirm-button-text="下线"
+                confirm-button-text="强制下线"
                 cancel-button-text="取消"
                 @confirm="handleKickout(row as OnlineItem)"
               >

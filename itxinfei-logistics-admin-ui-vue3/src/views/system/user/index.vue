@@ -83,7 +83,12 @@
               </el-button>
             </el-tooltip>
             <el-tooltip content="导出" placement="top">
-              <el-button v-hasPerm="'sys:user:export'" class="page-icon-btn" @click="handleExport">
+              <el-button
+                v-hasPerm="'sys:user:export'"
+                class="page-icon-btn"
+                :loading="exporting"
+                @click="handleExport"
+              >
                 <el-icon><Download /></el-icon>
               </el-button>
             </el-tooltip>
@@ -373,6 +378,8 @@ import UserImportDialog from "./components/UserImportDialog.vue";
 
 // 提交态：与列表 loading 分离，避免保存期间整表转圈、按钮无反馈
 const submitting = ref(false);
+// 导出中禁用重复点击
+const exporting = ref(false);
 
 defineOptions({
   name: "User",
@@ -681,14 +688,17 @@ async function handleDelete(id?: string): Promise<void> {
  * 导出当前查询条件下的用户列表
  */
 async function handleExport(): Promise<void> {
+  exporting.value = true;
   try {
     const response = await UserAPI.export(params);
     downloadFile(response);
+    ElMessage.success("导出成功");
   } catch {
     // 失败由请求拦截器统一提示，静默返回
     return;
+  } finally {
+    exporting.value = false;
   }
-  ElMessage.success("导出成功");
 }
 
 /**
