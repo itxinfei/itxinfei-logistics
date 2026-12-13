@@ -501,7 +501,7 @@ onMounted(loadBoard);
     height: 20px;
     font-size: 12px;
     font-weight: 600;
-    color: #fff;
+    color: var(--el-color-white);
     background: var(--el-color-primary);
     border-radius: 50%;
   }
