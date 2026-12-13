@@ -357,7 +357,10 @@ async function loadList() {
     list.value = res?.items ?? [];
     total.value = res?.counts ?? 0;
   } catch {
+    // 加载失败由拦截器统一提示；清空旧数据并置错误态，避免把过期列表当成当前结果
     loadError.value = true;
+    list.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
@@ -609,7 +612,11 @@ async function handleDelete(row: TruckRecord) {
   } catch {
     return;
   }
-  await TruckAPI.remove(row.id);
+  try {
+    await TruckAPI.remove(row.id);
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
   ElMessage.success("删除成功");
   // 末页仅剩一条时回退一页，避免停在空页
   if (list.value.length === 1 && query.value.page > 1) {
@@ -630,7 +637,12 @@ const licenseRevealed = ref(false);
 
 async function handleRevealLicense() {
   if (!detail.value?.id) return;
-  const plain = await TruckAPI.getLicensePlaintext(String(detail.value.id));
+  let plain: Awaited<ReturnType<typeof TruckAPI.getLicensePlaintext>>;
+  try {
+    plain = await TruckAPI.getLicensePlaintext(String(detail.value.id));
+  } catch {
+    return; // 失败由拦截器统一提示，保持脱敏态
+  }
   license.value = {
     ...(license.value ?? {}),
     engineNumber: plain.engineNumber,
@@ -670,12 +682,22 @@ function retryLoadDetail(): void {
 
 onMounted(() => {
   loadList();
-  CommonSimpleAPI.fleetOptions().then((res) => {
-    fleetOptions.value = res ?? [];
-  });
-  CommonSimpleAPI.truckTypeOptions().then((res) => {
-    truckTypeOptions.value = res ?? [];
-  });
+  CommonSimpleAPI.fleetOptions()
+    .then((res) => {
+      fleetOptions.value = res ?? [];
+    })
+    .catch(() => {
+      // 车队下拉失败由拦截器统一提示，静默降级为空选项
+      fleetOptions.value = [];
+    });
+  CommonSimpleAPI.truckTypeOptions()
+    .then((res) => {
+      truckTypeOptions.value = res ?? [];
+    })
+    .catch(() => {
+      // 车型下拉失败由拦截器统一提示，静默降级为空选项
+      truckTypeOptions.value = [];
+    });
 });
 </script>
 
