@@ -194,12 +194,16 @@ onMounted(async () => {
     ElMessage.error("缺少表单标识参数");
     return;
   }
-  // 先拉表单规则提取动态列，再查数据（表格列依赖字段元数据）
-  const renderData = await FormAPI.getRender(formKey.value);
-  formName.value = renderData.formName;
-  rule.value = JSON.parse(renderData.formJson);
-  fields.value = extractFields(rule.value);
-  fetchData();
+  try {
+    // 先拉表单规则提取动态列，再查数据（表格列依赖字段元数据）
+    const renderData = await FormAPI.getRender(formKey.value);
+    formName.value = renderData.formName;
+    rule.value = JSON.parse(renderData.formJson);
+    fields.value = extractFields(rule.value);
+    fetchData();
+  } catch {
+    // 失败已由请求拦截器统一提示；保留空表供刷新重试
+  }
 });
 
 // 行数据解析缓存（行 ID -> 字段值映射，避免模板重复解析 dataJson）
@@ -223,20 +227,24 @@ function getFieldValue(row: FormDataItem, field: string): unknown {
  * 打开详情抽屉只读回显（优先提交时版本快照，防止表单改版后历史数据漂移）
  */
 async function handleDetailClick(row: FormDataItem): Promise<void> {
-  const detail = await FormAPI.getFormDataDetail(formKey.value, row.id);
-  detailRow.value = detail;
-  detailData.value = detail.dataJson ? JSON.parse(detail.dataJson) : {};
-  // 独立 JSON.parse，与页面渲染规则隔离，可安全置为只读
-  detailRule.value = detail.formJson
-    ? JSON.parse(detail.formJson)
-    : JSON.parse(JSON.stringify(rule.value));
-  // 强制隐藏提交/重置按钮（快照配置可能开启）
-  const parsedOption: Options = detail.optionsJson ? JSON.parse(detail.optionsJson) : {};
-  detailOption.value = { ...parsedOption, submitBtn: false, resetBtn: false };
-  detailState.visible = true;
-  // form-create 挂载完成后再禁用
-  await nextTick();
-  detailApi.value?.disabled(true);
+  try {
+    const detail = await FormAPI.getFormDataDetail(formKey.value, row.id);
+    detailRow.value = detail;
+    detailData.value = detail.dataJson ? JSON.parse(detail.dataJson) : {};
+    // 独立 JSON.parse，与页面渲染规则隔离，可安全置为只读
+    detailRule.value = detail.formJson
+      ? JSON.parse(detail.formJson)
+      : JSON.parse(JSON.stringify(rule.value));
+    // 强制隐藏提交/重置按钮（快照配置可能开启）
+    const parsedOption: Options = detail.optionsJson ? JSON.parse(detail.optionsJson) : {};
+    detailOption.value = { ...parsedOption, submitBtn: false, resetBtn: false };
+    detailState.visible = true;
+    // form-create 挂载完成后再禁用
+    await nextTick();
+    detailApi.value?.disabled(true);
+  } catch {
+    // 失败已由请求拦截器统一提示，不打开抽屉避免出现无数据的空壳详情
+  }
 }
 
 /**
@@ -267,6 +275,8 @@ async function handleDelete(id?: string): Promise<void> {
     await FormAPI.deleteFormData(formKey.value, dataIds);
     ElMessage.success("删除成功");
     fetchData();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留勾选供重试
   } finally {
     loading.value = false;
   }
@@ -335,6 +345,8 @@ async function handleExport(): Promise<void> {
     const buffer = await workbook.xlsx.writeBuffer();
     downloadFile({ data: buffer }, `${formName.value || formKey.value}-数据.xlsx`);
     ElMessage.success(`成功导出 ${rows.length} 条数据`);
+  } catch {
+    // 失败已由请求拦截器统一提示，保留当前筛选供重试
   } finally {
     exporting.value = false;
   }

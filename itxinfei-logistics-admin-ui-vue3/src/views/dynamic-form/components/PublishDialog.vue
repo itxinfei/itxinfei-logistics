@@ -187,7 +187,11 @@ watch(visible, async (newVisible) => {
   if (!newVisible) return;
   // 已发布表单的"入口管理"：直达入口配置步骤；未发布走三步向导
   step.value = isPublished.value ? 1 : 0;
-  await loadWizardData();
+  try {
+    await loadWizardData();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留空配置供重试
+  }
 });
 
 /**
@@ -340,6 +344,8 @@ async function handleSaveEntry(): Promise<void> {
     }
     step.value = 2;
     emit("success");
+  } catch {
+    // 失败已由请求拦截器统一提示，保留当前配置与填写内容供修正重试
   } finally {
     saving.value = false;
   }
@@ -364,7 +370,11 @@ async function handleGoView(): Promise<void> {
     return;
   }
   const permissionStore = usePermissionStore();
-  await permissionStore.reloadRoutes();
+  try {
+    await permissionStore.reloadRoutes();
+  } catch {
+    // 失败已由请求拦截器统一提示；仍尝试跳转，失败时用户可刷新后从侧边栏进入
+  }
   visible.value = false;
   router.push(menuRoutePath.value);
 }

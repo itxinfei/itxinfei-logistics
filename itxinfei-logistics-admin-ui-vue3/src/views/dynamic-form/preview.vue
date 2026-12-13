@@ -55,7 +55,11 @@ onMounted(async () => {
     ElMessage.error("缺少表单ID参数");
     return;
   }
-  await load();
+  try {
+    await load();
+  } catch {
+    // 失败已由请求拦截器统一提示；保持空画布
+  }
 });
 
 /**

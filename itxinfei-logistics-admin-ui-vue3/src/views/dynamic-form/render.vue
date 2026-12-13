@@ -54,7 +54,11 @@ onMounted(async () => {
     ElMessage.error("缺少表单标识参数，请检查菜单路由参数配置");
     return;
   }
-  renderData.value = await load();
+  try {
+    renderData.value = await load();
+  } catch {
+    // 失败已由请求拦截器统一提示；保持空画布
+  }
 });
 
 /**
@@ -69,6 +73,8 @@ async function handleSubmit(data: Record<string, unknown>): Promise<void> {
     await FormAPI.submitFormData(formKey.value, data);
     ElMessage.success("提交成功");
     submitted.value = true;
+  } catch {
+    // 失败已由请求拦截器统一提示，停留填写态可重试
   } finally {
     submitting.value = false;
   }

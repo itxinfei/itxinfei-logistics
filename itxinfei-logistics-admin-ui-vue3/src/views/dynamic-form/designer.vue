@@ -87,18 +87,22 @@ onMounted(async () => {
     ElMessage.error("缺少表单ID参数");
     return;
   }
-  const data = await FormAPI.getFormData(formId.value);
-  formMeta.value = { formKey: data.formKey, formName: data.formName };
-  if (data.formJson) {
-    designerRef.value?.setRule(JSON.parse(data.formJson));
-  }
-  if (data.optionsJson || data.formName) {
-    const option = data.optionsJson ? JSON.parse(data.optionsJson) : {};
-    // 画布「表单名称」面板回显读 option.formName，而 getOption 保存产出的是面板字段原名
-    // formCreateFormName，键名不对称需转换；画布未填时用表单定义名称预填
-    option.formName = option.formName || option.formCreateFormName || data.formName || "";
-    delete option.formCreateFormName;
-    designerRef.value?.setOption(option);
+  try {
+    const data = await FormAPI.getFormData(formId.value);
+    formMeta.value = { formKey: data.formKey, formName: data.formName };
+    if (data.formJson) {
+      designerRef.value?.setRule(JSON.parse(data.formJson));
+    }
+    if (data.optionsJson || data.formName) {
+      const option = data.optionsJson ? JSON.parse(data.optionsJson) : {};
+      // 画布「表单名称」面板回显读 option.formName，而 getOption 保存产出的是面板字段原名
+      // formCreateFormName，键名不对称需转换；画布未填时用表单定义名称预填
+      option.formName = option.formName || option.formCreateFormName || data.formName || "";
+      delete option.formCreateFormName;
+      designerRef.value?.setOption(option);
+    }
+  } catch {
+    // 失败已由请求拦截器统一提示，保留空白画布避免崩溃
   }
 });
 
@@ -116,6 +120,8 @@ async function handleSave(): Promise<void> {
   try {
     await FormAPI.update(formId.value, { ...formMeta.value, formJson, optionsJson });
     ElMessage.success("保存成功");
+  } catch {
+    // 失败已由请求拦截器统一提示，保留画布内容供重试
   } finally {
     saving.value = false;
   }
@@ -137,7 +143,7 @@ async function handleAiGenerate(): Promise<void> {
     aiDialogVisible.value = false;
     ElMessage.success("生成完成，请核对后保存");
   } catch {
-    ElMessage.error("AI 生成失败，请确认已开启 AI 配置或调整描述");
+    // 失败已由请求拦截器统一提示（含 AI 未开启/额度不足）；保留描述供调整重试
   } finally {
     aiGenerating.value = false;
   }

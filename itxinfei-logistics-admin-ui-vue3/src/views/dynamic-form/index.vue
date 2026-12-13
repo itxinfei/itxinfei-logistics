@@ -417,9 +417,13 @@ async function handleEditClick(row: FormDefinitionItem): Promise<void> {
   resetForm();
   editingStatus.value = row.status;
   dialogState.title = "修改表单";
-  const data = await FormAPI.getFormData(row.id);
-  Object.assign(formData, data);
-  openDialog();
+  try {
+    const data = await FormAPI.getFormData(row.id);
+    Object.assign(formData, data);
+    openDialog();
+  } catch {
+    // 失败已由请求拦截器统一提示，不打开弹窗避免出现空壳表单
+  }
 }
 
 /**
@@ -447,6 +451,8 @@ async function handleSubmit(): Promise<void> {
     }
     closeDialog();
     handleQuery();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留填写内容供修正重试
   } finally {
     loading.value = false;
   }
@@ -531,9 +537,13 @@ async function handleDisable(id: string): Promise<void> {
     ElMessage.info("已取消停用");
     return;
   }
-  await FormAPI.disable(id);
-  ElMessage.success("已停用");
-  fetchData();
+  try {
+    await FormAPI.disable(id);
+    ElMessage.success("已停用");
+    fetchData();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留列表供刷新重试
+  }
 }
 
 /**
@@ -564,6 +574,8 @@ async function handleDelete(id?: string): Promise<void> {
     await FormAPI.deleteByIds(formIds);
     ElMessage.success("删除成功");
     handleResetQuery();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留勾选供重试
   } finally {
     loading.value = false;
   }
