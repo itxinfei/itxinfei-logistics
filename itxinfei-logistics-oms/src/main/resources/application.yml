@@ -135,3 +135,9 @@ pay:
     app-id: ${PAY_ALIPAY_APP_ID:}
     private-key: ${PAY_ALIPAY_PRIVATE_KEY:}
     public-key: ${PAY_ALIPAY_PUBLIC_KEY:}
+
+# ==================== 业务参数（EXC-01 异常理赔） ====================
+itxinfei-logistics:
+  exception-claim:
+    # 理赔结案时限（天）：登记起超过该天数未结即标记超期；禁硬编码，可用环境变量覆盖
+    deadline-days: ${EXC_CLAIM_DEADLINE_DAYS:30}
