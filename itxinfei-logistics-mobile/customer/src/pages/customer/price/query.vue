@@ -148,7 +148,7 @@ const loadGoodsTypes = () => {
     })
     .catch(() => {
       goodsLoadState.value = 'fail';
-      uni.showToast({ title: '物品类型加载失败，可点重试', icon: 'none' });
+      errorMsg.value = '物品类型加载失败，请重试';
     });
 };
 loadGoodsTypes();

@@ -68,7 +68,7 @@
         :customStyle="loginBtnStyle"
         @click="handleLogin"
       />
-      <view v-if="loginError" class="login-error t-aux" role="alert">{{ loginError }}</view>
+      <view v-if="errorMsg" class="login-error t-aux" role="alert">{{ errorMsg }}</view>
       <view v-if="!privacyAgreed" class="privacy-tip t-tip" @click="showPrivacy">
         需先同意《隐私政策》才能登录 · 点击重新阅读
       </view>
@@ -110,7 +110,7 @@ import { TENANT_CODE } from '../../../common/config';
 
 const userStore = useUserStore();
 const loading = ref(false);
-const loginError = ref('');
+const errorMsg = ref('');
 const privacyAgreed = ref(uni.getStorageSync('cst_privacy_agreed') === '1');
 const privacyVisible = ref(false);
 const PRIVACY_TEXT =
@@ -170,7 +170,7 @@ const acceptPrivacy = () => {
   uni.setStorageSync('cst_privacy_agreed', '1');
   privacyAgreed.value = true;
   privacyVisible.value = false;
-  loginError.value = '';
+  errorMsg.value = '';
 };
 
 // 「暂不使用」真实拦截：登录按钮保持禁用，文案与行为一致
@@ -203,13 +203,13 @@ const handleLogin = async () => {
     await formRef.value?.validate();
   } catch (err) {
     const first = firstValidateError(err);
-    loginError.value = first.message;
+    errorMsg.value = first.message;
     uni.showToast({ title: first.message, icon: 'none' });
     focusField(first.field);
     return;
   }
   if (loading.value) return; // 连点幂等守卫
-  loginError.value = '';
+  errorMsg.value = '';
   loading.value = true;
   try {
     const data = await login({
@@ -222,8 +222,7 @@ const handleLogin = async () => {
     // JWT 在 data.token（后端返回字符串；兼容历史两层写法）
     const jwt = (data && data.token && data.token.token) || (data && data.token);
     if (!jwt) {
-      loginError.value = '登录失败：服务未返回凭证，请稍后重试';
-      uni.showToast({ title: loginError.value, icon: 'none' });
+      errorMsg.value = '登录失败：服务未返回凭证，请稍后重试';
       refreshCaptcha();
       form.code = '';
       return;
@@ -239,12 +238,11 @@ const handleLogin = async () => {
     }, 500);
   } catch (err) {
     const msg = String((err && (err.message || err.msg)) || '');
-    loginError.value = /验证码|captcha/i.test(msg)
+    errorMsg.value = /验证码|captcha/i.test(msg)
       ? '验证码错误或已过期，请重新输入'
       : /网络|network|timeout|请求失败|请求超时/i.test(msg)
         ? '网络异常，请检查连接后重试'
         : '账号或密码不正确，请核对后重试';
-    uni.showToast({ title: loginError.value, icon: 'none' });
     refreshCaptcha();
     form.code = '';
   } finally {

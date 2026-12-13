@@ -171,8 +171,7 @@ const load = async ({ silent = false } = {}) => {
       latestMsg.value = '暂无轨迹数据';
     }
   } catch (e) {
-    errorMsg.value = silent ? "轨迹刷新失败，显示的是上次结果" : "轨迹加载失败，请稍后重试"
-    if (!silent) uni.showToast({ title: errorMsg.value, icon: "none" })
+    errorMsg.value = silent ? "轨迹刷新失败，显示的是上次结果" : "轨迹加载失败，请稍后重试";
     // 首次失败清空展示空态；轮询失败静默保留旧轨迹
     if (!silent) tracks.value = [];
   } finally {

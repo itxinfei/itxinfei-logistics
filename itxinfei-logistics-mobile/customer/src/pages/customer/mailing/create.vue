@@ -275,7 +275,7 @@ const loadPickupPoints = async (villageId) => {
     pickupPoints.value = Array.isArray(data) ? data : ((data && data.items) || []);
   } catch (e) {
     pickupPoints.value = [];
-    uni.showToast({ title: '自提点加载失败，请重试', icon: 'none' });
+    errorMsg.value = '自提点加载失败，请重试';
   } finally {
     pickupLoading.value = false;
   }
@@ -316,7 +316,7 @@ const calcPrice = async () => {
     if (seq !== priceSeq) return;
     priceState.value = 'fail';
     priceError.value = '运费暂无法计算，请检查网络后重试';
-    uni.showToast({ title: priceError.value, icon: 'none' });
+    errorMsg.value = priceError.value;
   }
 };
 const scheduleCalc = debounce(calcPrice, 300);
@@ -374,7 +374,7 @@ const loadAddrOptions = async () => {
   } catch (e) {
     addrOptions.value = [];
     addrError.value = '地址簿加载失败';
-    uni.showToast({ title: '地址簿加载失败，请点此重试', icon: 'none' });
+    errorMsg.value = '地址簿加载失败';
   } finally {
     addrLoading.value = false;
   }
@@ -416,7 +416,7 @@ const loadGoodsTypes = async () => {
   } catch (e) {
     goodsTypes.value = [];
     goodsError.value = '物品类型加载失败';
-    uni.showToast({ title: '物品类型加载失败，请点类型行重试', icon: 'none' });
+    errorMsg.value = '物品类型加载失败';
   }
 };
 
@@ -454,7 +454,6 @@ const handleSubmit = async () => {
     }, 600);
   } catch (e) {
     errorMsg.value = '下单失败，请核对信息后重试；重复提交不会产生第二单';
-    uni.showToast({ title: '下单失败，请稍后重试', icon: 'none' });
   } finally {
     submitting.value = false;
   }

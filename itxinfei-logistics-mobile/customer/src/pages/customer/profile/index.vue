@@ -14,6 +14,8 @@
       </view>
     </view>
 
+    <text v-if="errorMsg" class="profile-error t-aux" role="alert">{{ errorMsg }}</text>
+
     <!-- 功能入口：分组卡片（《70》§3.1） -->
     <view v-for="(group, gi) in menuGroups" :key="group.title" class="menu-group">
       <view class="group-title">{{ group.title }}</view>
@@ -50,6 +52,7 @@ import { maskPhone, maskName } from '../../../common/utils/mask.js';
 
 const userStore = useUserStore();
 const profile = ref(null);
+const errorMsg = ref('');
 
 const profileName = computed(() => {
   const name = profile.value && profile.value.name ? profile.value.name : (userStore.userInfo && userStore.userInfo.name);
@@ -63,8 +66,9 @@ const load = async () => {
   }
   try {
     profile.value = await userStore.fetchProfile();
+    errorMsg.value = '';
   } catch (e) {
-    uni.showToast({ title: "个人信息加载失败，请重试", icon: "none" })
+    errorMsg.value = '个人信息加载失败，请重试';
     profile.value = null;
   }
 };
@@ -199,4 +203,10 @@ onShow(() => {
 }
 .logout-wrap { margin: var(--s-8) var(--s-4); }
 .logout-btn { height: var(--s-13); }
+.profile-error {
+  display: block;
+  padding: var(--s-2) var(--s-4);
+  font-size: var(--f-tip);
+  color: var(--c-error);
+}
 </style>

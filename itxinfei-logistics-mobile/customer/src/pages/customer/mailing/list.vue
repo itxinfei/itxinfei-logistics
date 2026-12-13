@@ -113,7 +113,7 @@ const loadStatusTabs = async () => {
       statusTabs.value = data;
     }
   } catch (e) {
-    uni.showToast({ title: "筛选条件加载失败，已显示全部", icon: "none" })
+    errorMsg.value = "筛选条件加载失败，已显示全部";
     /* 保底全部档 */
   }
 };

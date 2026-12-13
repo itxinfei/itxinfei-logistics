@@ -41,6 +41,8 @@
       </view>
     </StatusBlock>
 
+    <text v-if="errorMsg" class="op-error t-aux" role="alert">{{ errorMsg }}</text>
+
     <!-- 底部新增 -->
     <ActionBar v-if="!selectMode">
       <u-button type="primary" shape="circle" text="新增地址" class="add-btn" @click="goEdit('')" />
@@ -67,6 +69,7 @@ const pageSize = 10;
 const total = ref(0);
 const loadStatus = ref('loadmore');
 const selectMode = ref(''); // '' 普通模式；'send'/'receipt' 选择回传
+const errorMsg = ref('');
 // 三态收敛为单一状态值，交给 StatusBlock 统一渲染
 const listState = computed(() =>
   loading.value && list.value.length === 0 ? 'loading'
@@ -103,6 +106,7 @@ const loadList = async (reset = false) => {
 
 const reload = () => {
   loadStatus.value = 'loadmore';
+  errorMsg.value = '';
   loadList(true);
 };
 const reloadDebounced = debounce(reload, 300);
@@ -131,7 +135,7 @@ const handleDelete = (item) => {
         uni.showToast({ title: '已删除', icon: 'success' });
         reload();
       } catch (e) {
-        uni.showToast({ title: "地址操作失败，请重试", icon: "none" })
+        errorMsg.value = '删除失败，请重试';
       }
     },
   });
@@ -210,4 +214,10 @@ onReachBottom(() => {
   color: var(--c-text-3);
 }
 .add-btn { height: var(--sz-88); }
+.op-error {
+  display: block;
+  padding: var(--s-2) var(--s-4);
+  font-size: var(--f-tip);
+  color: var(--c-error);
+}
 </style>

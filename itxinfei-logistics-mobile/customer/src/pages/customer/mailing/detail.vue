@@ -149,7 +149,7 @@ const loadRoute = async () => {
     const list = data || [];
     routeList.value = list.slice().sort((a, b) => (a.time > b.time ? 1 : -1));
   } catch (e) {
-    uni.showToast({ title: "物流信息加载失败，请重试", icon: "none" })
+    errorMsg.value = "物流信息加载失败，请重试";
     routeList.value = [];
   }
 };
@@ -166,7 +166,7 @@ const handlePay = async () => {
         loadDetail();
         loadRoute();
       } catch (e) {
-        uni.showToast({ title: "运单操作失败，请重试", icon: "none" })
+        errorMsg.value = "运单操作失败，请重试";
       }
     },
   });
@@ -184,7 +184,7 @@ const handleCancel = async () => {
         loadDetail();
         loadRoute();
       } catch (e) {
-        uni.showToast({ title: "运单操作失败，请重试", icon: "none" })
+        errorMsg.value = "运单操作失败，请重试";
       }
     },
   });
@@ -208,7 +208,7 @@ const handlePickup = () => {
         loadDetail();
         loadRoute();
       } catch (e) {
-        uni.showToast({ title: (e && e.msg) || '取件码不正确或核销失败', icon: 'none' })
+        errorMsg.value = (e && e.msg) || '取件码不正确或核销失败';
       }
     },
   });
