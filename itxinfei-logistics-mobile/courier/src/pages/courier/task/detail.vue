@@ -1,5 +1,7 @@
 <template>
   <view class="page">
+    <!-- 详情已加载后的操作级失败（如入自提点）：此时不走整页错误态，用内联错误条 -->
+    <ErrorBar v-if="detail && errorMsg" :message="errorMsg" />
     <template v-if="detail">
     <!-- 头部：运单号 + 状态 + 任务类型 -->
     <view class="card head-card">
@@ -97,6 +99,7 @@
 // 任务详情：接 id，调 taskDetail + taskRoute，展示收寄件人 / 货物 / 路由，按状态显示操作按钮
 import { ref, computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
+import ErrorBar from '@shared/ui/ErrorBar.vue'
 import { taskDetail, taskRoute, pickupArrive } from '@/common/api/courier'
 import { taskStatusView, taskTypeView } from '@/common/constants'
 import { maskName, maskPhone } from '@/common/utils/desensitive'
@@ -182,7 +185,7 @@ function handlePickupArrive() {
         uni.showToast({ title: '已入自提点', icon: 'success' })
         loadDetail()
       } catch (e) {
-        uni.showToast({ title: '操作失败，请重试', icon: 'none' })
+        errorMsg.value = '入自提点操作失败，请重试'
       }
     },
   })

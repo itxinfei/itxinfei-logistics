@@ -1,5 +1,6 @@
 <template>
   <view class="page home-page">
+    <ErrorBar :message="errorMsg" />
     <!-- 中性标题区：品牌 + 问候；不再用整屏红渐变承载白字（对比度 3.07:1） -->
     <view class="home-head">
       <text class="head-brand t-aux">心飞物流</text>
@@ -66,6 +67,7 @@
 
 <script setup>
 import { ref, computed } from 'vue';
+import ErrorBar from '@shared/ui/ErrorBar.vue';
 import { onShow } from '@dcloudio/uni-app';
 import { count } from '../../../common/api/mailing.js';
 import { getOfflineQueue } from '../../../common/utils/offline';
@@ -77,6 +79,8 @@ const waybillNo = ref('');
 const countNum = ref(0);
 const countLoading = ref(true);
 const countFailed = ref(false);
+// 请求层已统一提示，页面只承载内联失败文案（避免重复 toast）
+const errorMsg = ref('');
 
 // 主按钮高度用令牌，不写死 rpx；--s-13 = 96rpx，满足单手触控热区下限
 const ctaStyle = { height: 'var(--s-13)', fontSize: 'var(--f-sub)' };
@@ -144,12 +148,14 @@ const manualFlush = async () => {
 const loadCount = async () => {
   countLoading.value = true;
   countFailed.value = false;
+  errorMsg.value = '';
   try {
     const data = await count();
     countNum.value = data && data.count !== undefined ? Number(data.count) || 0 : 0;
   } catch (e) {
+    // 失败已由请求层统一提示；页面用 countFailed + errorMsg 渲染内联态与重试入口
     countFailed.value = true;
-    uni.showToast({ title: '订单数暂不可用', icon: 'none' });
+    errorMsg.value = '订单数暂不可用';
   } finally {
     countLoading.value = false;
   }
