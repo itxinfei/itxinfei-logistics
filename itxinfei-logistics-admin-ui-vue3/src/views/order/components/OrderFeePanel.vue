@@ -18,6 +18,13 @@
     </div>
 
     <el-table v-loading="loading" :data="items" border size="small" empty-text="暂无附加费明细">
+      <template #empty>
+        <div v-if="error" class="order-fee-panel__empty">
+          <span>费用明细加载失败</span>
+          <el-button size="small" :loading="loading" @click="loadList">重试</el-button>
+        </div>
+        <span v-else>暂无附加费明细</span>
+      </template>
       <el-table-column prop="feeName" label="费用项" min-width="110" />
       <el-table-column label="金额(元)" width="100" align="right">
         <template #default="scope">{{ formatNumber(scope.row.amount) }}</template>
@@ -91,17 +98,21 @@ const props = withDefaults(
 
 const loading = ref(false);
 const items = ref<OrderFeeRecord[]>([]);
+// 失败与空态分开，避免请求失败后只看到「暂无明细」误导
+const error = ref(false);
 const total = computed(() => items.value.reduce((sum, item) => sum + Number(item.amount ?? 0), 0));
 
 async function loadList() {
   if (!props.orderId) return;
   loading.value = true;
+  error.value = false;
   try {
     const res = await OrderFeeAPI.list(props.orderId);
     items.value = res?.items ?? [];
   } catch {
     // 静默：错误由请求拦截器统一提示；清空旧数据避免切换订单后残留
     items.value = [];
+    error.value = true;
   } finally {
     loading.value = false;
   }
@@ -183,6 +194,15 @@ async function handleSave() {
 .order-fee-panel__actions {
   display: flex;
   gap: 8px;
+}
+
+.order-fee-panel__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--el-margin-small, 8px);
+  color: var(--el-color-danger);
+  font-size: var(--el-font-size-small);
 }
 
 .order-fee-panel__total {
