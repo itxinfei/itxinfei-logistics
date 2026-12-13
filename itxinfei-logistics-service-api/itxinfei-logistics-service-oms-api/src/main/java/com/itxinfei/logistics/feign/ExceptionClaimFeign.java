@@ -33,6 +33,13 @@ public interface ExceptionClaimFeign {
                 @RequestParam(value = "exceptionType", required = false) String exceptionType,
                 @RequestParam(value = "overdue", required = false) Boolean overdue);
 
+    @GetMapping("/export")
+    Result export(@RequestParam(value = "orderId", required = false) Long orderId,
+                  @RequestParam(value = "status", required = false) Integer status,
+                  @RequestParam(value = "responsibleParty", required = false) String responsibleParty,
+                  @RequestParam(value = "exceptionType", required = false) String exceptionType,
+                  @RequestParam(value = "overdue", required = false) Boolean overdue);
+
     @PutMapping("/{id}/responsibility")
     Result confirmResponsibility(@PathVariable("id") Long id,
                                  @RequestBody ExceptionClaimConfirmDTO dto);

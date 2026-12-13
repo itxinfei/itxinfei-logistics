@@ -64,6 +64,9 @@
           </el-form>
         </div>
         <div class="page-toolbar__right">
+          <el-button v-hasPerm="'exc:claim:list'" :loading="exporting" @click="handleExport">
+            导出
+          </el-button>
           <el-button v-hasPerm="'exc:claim:register'" type="primary" @click="openRegister">
             登记理赔
           </el-button>
@@ -491,6 +494,7 @@ import ExceptionClaimAPI, {
   EXCEPTION_TYPE_OPTIONS,
   RESPONSIBILITY_REASON_OPTIONS,
   RESPONSIBLE_PARTY_OPTIONS,
+  type ExceptionClaimExportRow,
   type ExceptionClaimRecord,
   type ExceptionClaimType,
   type ResponsibleParty,
@@ -600,6 +604,75 @@ function handleSearch(): void {
 function handleReset(): void {
   query.value = { page: 1, pageSize: query.value.pageSize };
   loadList();
+}
+
+/* ---------- 导出（同当前筛选，不分页；后端上限 5000 行） ---------- */
+
+const exporting = ref(false);
+
+/** CSV 表头，列序与后端 exportRows 一致 */
+const EXPORT_HEADER = [
+  "理赔ID",
+  "订单ID",
+  "运单ID",
+  "异常类型",
+  "状态",
+  "责任方",
+  "定责理由",
+  "赔付金额",
+  "赔付方式",
+  "是否超期",
+  "结案时限",
+  "登记时间",
+  "登记人",
+  "定责时间",
+  "定责人",
+  "赔付时间",
+  "赔付人",
+  "取消时间",
+  "备注",
+];
+
+async function handleExport(): Promise<void> {
+  exporting.value = true;
+  try {
+    const rows = await ExceptionClaimAPI.export({
+      orderId: query.value.orderId ? Number(query.value.orderId) : undefined,
+      status: query.value.status,
+      responsibleParty: query.value.responsibleParty,
+      exceptionType: query.value.exceptionType,
+      overdue: query.value.overdue || undefined,
+    });
+    if (!rows || rows.length === 0) {
+      ElMessage.warning("所选条件下没有理赔记录");
+      return;
+    }
+    downloadCsv(rows);
+    ElMessage.success(`已导出 ${rows.length} 条留痕`);
+  } catch {
+    // 失败已由请求拦截器统一提示，保留筛选条件供重试
+  } finally {
+    exporting.value = false;
+  }
+}
+
+/** 行数组 → CSV（BOM 头保证 Excel 中文不乱码） */
+function downloadCsv(rows: ExceptionClaimExportRow[]): void {
+  const body = rows.map((row) =>
+    EXPORT_HEADER.map((key) => row[key] ?? "")
+      .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
+      .join(",")
+  );
+  // CSV 加 BOM，避免 Excel 直开中文乱码
+  const csv = `\uFEFF${[EXPORT_HEADER.join(","), ...body].join("\r\n")}`;
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "");
+  link.download = `理赔留痕_${stamp}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 async function loadList(): Promise<void> {

@@ -157,6 +157,18 @@ export interface ExceptionClaimCompensatePayload {
   remark: string;
 }
 
+/** 导出条件（与分页筛选一致，不分页） */
+export interface ExceptionClaimExportQuery {
+  orderId?: number;
+  status?: ExceptionClaimStatus;
+  responsibleParty?: ResponsibleParty;
+  exceptionType?: ExceptionClaimType;
+  overdue?: boolean;
+}
+
+/** 导出行（后端 exportRows 中文表头 Map，列序固定） */
+export type ExceptionClaimExportRow = Record<string, string | number | null | undefined>;
+
 const ExceptionClaimAPI = {
   /** 分页查询 */
   page(params: ExceptionClaimPageQuery) {
@@ -195,6 +207,14 @@ const ExceptionClaimAPI = {
     return request<unknown, unknown>({
       url: `${EXCEPTION_CLAIM_BASE_URL}/${id}/cancel`,
       method: "put",
+    });
+  },
+  /** 导出留痕（JSON 行数组，前端组 CSV 下载） */
+  export(params: ExceptionClaimExportQuery) {
+    return request<unknown, ExceptionClaimExportRow[]>({
+      url: `${EXCEPTION_CLAIM_BASE_URL}/export`,
+      method: "get",
+      params,
     });
   },
 };

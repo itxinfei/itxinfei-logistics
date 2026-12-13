@@ -88,6 +88,26 @@ public class ExceptionClaimController {
         return Result.ok().put("data", p);
     }
 
+    @Operation(summary = "导出理赔留痕（同分页筛选，上限 EXPORT_LIMIT 行）")
+    @GetMapping("/export")
+    public Result export(@RequestParam(value = "orderId", required = false) Long orderId,
+                         @RequestParam(value = "status", required = false) Integer status,
+                         @RequestParam(value = "responsibleParty", required = false) String responsibleParty,
+                         @RequestParam(value = "exceptionType", required = false) String exceptionType,
+                         @RequestParam(value = "overdue", required = false) Boolean overdue) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        ExceptionClaimQueryDTO query = new ExceptionClaimQueryDTO();
+        query.setOrderId(orderId);
+        query.setStatus(status);
+        query.setResponsibleParty(responsibleParty);
+        query.setExceptionType(exceptionType);
+        query.setOverdue(overdue);
+        return Result.ok().put("data", exceptionClaimService.exportRows(query));
+    }
+
     @Operation(summary = "定责（登记 → 已定责，留痕操作人+时间）")
     @PutMapping("/{id}/responsibility")
     public Result confirmResponsibility(@PathVariable("id") Long id,

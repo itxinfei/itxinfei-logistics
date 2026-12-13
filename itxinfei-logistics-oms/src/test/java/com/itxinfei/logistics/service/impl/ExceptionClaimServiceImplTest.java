@@ -22,6 +22,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -270,5 +272,37 @@ public class ExceptionClaimServiceImplTest {
         IPage<OmsExceptionClaim> result = service.page(new ExceptionClaimQueryDTO(), 1, 10);
         assertFalse(result.getRecords().get(0).getOverdue());
         assertEquals("已赔付", result.getRecords().get(0).getStatusName());
+    }
+
+    // ==================== 导出 ====================
+
+    @Test
+    @DisplayName("导出：走 selectList 非分页，中文表头与金额/超期口径正确")
+    @SuppressWarnings("unchecked")
+    public void testExportRows() {
+        OmsExceptionClaim e = claim(ExceptionClaimStatus.RESPONSIBILITY_CONFIRMED.getCode());
+        e.setTranOrderId(2002L);
+        e.setResponsibleParty("DRIVER");
+        e.setResponsibilityReason("DELAY");
+        e.setCompensateAmount(new BigDecimal("88.00"));
+        e.setCompensateType("FREIGHT_DEDUCTION");
+        e.setRegisterBy(77L);
+        when(mapper.selectList(any())).thenReturn(List.of(e));
+
+        List<Map<String, Object>> rows = service.exportRows(new ExceptionClaimQueryDTO());
+
+        assertEquals(1, rows.size());
+        Map<String, Object> row = rows.get(0);
+        assertEquals("9001", row.get("理赔ID"));
+        assertEquals("2002", row.get("运单ID"));
+        assertEquals("已定责", row.get("状态"));
+        assertEquals("司机", row.get("责任方"));
+        assertEquals("延误", row.get("定责理由"));
+        assertEquals("88.00", row.get("赔付金额"));
+        assertEquals("运费减免", row.get("赔付方式"));
+        assertEquals("否", row.get("是否超期"));
+        assertEquals("77", row.get("登记人"));
+        // 导出不分页：不得触碰 selectPage
+        verify(mapper, never()).selectPage(any(Page.class), any());
     }
 }
