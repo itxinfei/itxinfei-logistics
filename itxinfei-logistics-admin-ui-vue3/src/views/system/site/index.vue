@@ -255,6 +255,8 @@ async function handleSave(): Promise<void> {
     await SiteAPI.saveSettings(toProfile({ ...form }));
     siteStore.apply(toProfile({ ...form }));
     ElMessage.success("保存成功，已即时生效");
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
     saving.value = false;
   }

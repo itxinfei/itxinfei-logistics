@@ -245,6 +245,8 @@ async function loadList() {
     total.value = res?.total ?? 0;
   } catch {
     loadError.value = true;
+    list.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
@@ -380,7 +382,11 @@ function openForm(row?: FeeItemRecord) {
 }
 
 async function handleSave() {
-  await formRef.value?.validate().catch(() => Promise.reject(new Error("validate")));
+  const valid = await formRef.value?.validate().then(
+    () => true,
+    () => false
+  );
+  if (!valid) return;
   saving.value = true;
   try {
     await FeeItemAPI.save({ ...form });
@@ -388,33 +394,53 @@ async function handleSave() {
     formVisible.value = false;
     loadList();
     loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
     saving.value = false;
   }
 }
 
 async function handleDisable(row: FeeItemRecord) {
-  await ElMessageBox.confirm(`确认停用「${row.feeName}」？停用后自动生成与下拉选择不再包含该项。`, "停用确认", {
-    type: "warning",
-    confirmButtonText: "确认停用",
-    cancelButtonText: "取消",
-  });
-  await FeeItemAPI.disable(row.id);
-  ElMessage.success("已停用");
-  loadList();
-  loadStats();
+  try {
+    await ElMessageBox.confirm(`确认停用「${row.feeName}」？停用后自动生成与下拉选择不再包含该项。`, "停用确认", {
+      type: "warning",
+      confirmButtonText: "确认停用",
+      cancelButtonText: "取消",
+    });
+  } catch {
+    // 用户取消
+    return;
+  }
+  try {
+    await FeeItemAPI.disable(row.id);
+    ElMessage.success("已停用");
+    loadList();
+    loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
+  }
 }
 
 async function handleEnable(row: FeeItemRecord) {
-  await ElMessageBox.confirm(`确认启用「${row.feeName}」？启用后恢复自动生成与下拉选择。`, "启用确认", {
-    type: "info",
-    confirmButtonText: "确认启用",
-    cancelButtonText: "取消",
-  });
-  await FeeItemAPI.enable(row.id);
-  ElMessage.success("已启用");
-  loadList();
-  loadStats();
+  try {
+    await ElMessageBox.confirm(`确认启用「${row.feeName}」？启用后恢复自动生成与下拉选择。`, "启用确认", {
+      type: "info",
+      confirmButtonText: "确认启用",
+      cancelButtonText: "取消",
+    });
+  } catch {
+    // 用户取消
+    return;
+  }
+  try {
+    await FeeItemAPI.enable(row.id);
+    ElMessage.success("已启用");
+    loadList();
+    loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
+  }
 }
 
 onMounted(() => {

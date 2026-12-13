@@ -178,7 +178,11 @@ const queryParams = reactive({
 });
 
 async function loadOrgTree() {
-  orgTree.value = (await OrgAPI.getTree()) ?? [];
+  try {
+    orgTree.value = (await OrgAPI.getTree()) ?? [];
+  } catch {
+    // 失败提示由请求拦截器统一弹出，组织树保持空
+  }
 }
 
 async function loadPage() {
@@ -248,7 +252,11 @@ function resetForm() {
 }
 
 async function submitForm() {
-  await formRef.value?.validate();
+  const valid = await formRef.value?.validate().then(
+    () => true,
+    () => false
+  );
+  if (!valid) return;
   submitting.value = true;
   try {
     if (form.value.id) {
@@ -260,20 +268,31 @@ async function submitForm() {
     }
     dialog.value.visible = false;
     await loadPage();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
     submitting.value = false;
   }
 }
 
 async function handleDelete(row: Station) {
-  await ElMessageBox.confirm(`确定删除岗位「${row.name}」吗？`, "删除确认", {
-    type: "warning",
-    confirmButtonText: "删除",
-    cancelButtonText: "取消",
-  });
-  await StationAPI.remove(row.id);
-  ElMessage.success("删除成功");
-  await loadPage();
+  try {
+    await ElMessageBox.confirm(`确定删除岗位「${row.name}」吗？`, "删除确认", {
+      type: "warning",
+      confirmButtonText: "删除",
+      cancelButtonText: "取消",
+    });
+  } catch {
+    ElMessage.info("已取消删除");
+    return;
+  }
+  try {
+    await StationAPI.remove(row.id);
+    ElMessage.success("删除成功");
+    await loadPage();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
+  }
 }
 
 onMounted(async () => {

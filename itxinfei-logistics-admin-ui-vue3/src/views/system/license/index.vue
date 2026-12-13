@@ -170,8 +170,8 @@ async function handleActivate() {
     const data = await licenseStore.activate(key);
     licenseKey.value = "";
     ElMessage.success(`授权激活成功（${data.licensee ?? "未知授权对象"}）`);
-  } catch (err) {
-    ElMessage.error(extractError(err));
+  } catch {
+    // 失败提示由请求拦截器统一弹出，此处静默返回，仅复位 loading
   } finally {
     loading.value = false;
   }
@@ -187,8 +187,8 @@ async function handleClear() {
   try {
     await licenseStore.clear();
     ElMessage.success("已清除授权，回到试用态");
-  } catch (err) {
-    ElMessage.error(extractError(err));
+  } catch {
+    // 失败提示由请求拦截器统一弹出，此处静默返回，仅复位 loading
   } finally {
     loading.value = false;
   }
@@ -206,14 +206,6 @@ async function copyFingerprint() {
   } catch {
     ElMessage.warning("复制失败，请手动选择机器码复制");
   }
-}
-
-function extractError(err: unknown): string {
-  if (typeof err === "object" && err !== null) {
-    const e = err as { msg?: string; message?: string };
-    return e.msg || e.message || "操作失败";
-  }
-  return "操作失败";
 }
 
 function formatTs(ts?: number | null): string {
@@ -239,16 +231,16 @@ function formatTs(ts?: number | null): string {
 }
 
 .machine-box {
-  margin-bottom: 16px;
   padding: 12px 16px;
+  margin-bottom: 16px;
   background: var(--el-fill-color-light);
   border-radius: 6px;
 }
 
 .machine-label {
   display: flex;
-  align-items: center;
   gap: 4px;
+  align-items: center;
   margin-bottom: 8px;
   font-size: 13px;
   color: var(--el-text-color-secondary);
@@ -260,8 +252,8 @@ function formatTs(ts?: number | null): string {
 
 .machine-row {
   display: flex;
-  align-items: center;
   gap: 12px;
+  align-items: center;
 }
 
 .machine-code {

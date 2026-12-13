@@ -101,7 +101,12 @@ const { loading, error, list, total, params, fetchData, handleQuery, handleReset
   });
 
 const handleKickout = async (row: OnlineItem) => {
-  await OnlineAPI.kickout(row.token);
+  try {
+    await OnlineAPI.kickout(row.token);
+  } catch {
+    // 失败由请求拦截器统一提示，静默返回
+    return;
+  }
   ElMessage.success(`已强制下线：${row.account || row.userId}`);
   fetchData();
 };

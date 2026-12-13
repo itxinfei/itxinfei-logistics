@@ -305,6 +305,8 @@ async function loadList() {
     total.value = res?.total ?? 0;
   } catch {
     loadError.value = true;
+    list.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
@@ -464,18 +466,24 @@ function resetGenerate() {
 }
 
 async function handleGenerate() {
-  await generateFormRef.value?.validate().catch(() => Promise.reject(new Error("validate")));
+  const valid = await generateFormRef.value?.validate().then(
+    () => true,
+    () => false
+  );
+  if (!valid || !generateForm.period) return;
   generating.value = true;
   try {
     const bill = await FreightBillAPI.generate(
       generateForm.customerId.trim(),
-      generateForm.period![0],
-      generateForm.period![1]
+      generateForm.period[0],
+      generateForm.period[1]
     );
     ElMessage.success(`账单已生成：${(bill as FreightBillRecord | undefined)?.billNo ?? "成功"}`);
     generateVisible.value = false;
     loadList();
     loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
     generating.value = false;
   }
@@ -492,6 +500,8 @@ async function openReconcile(row: FreightBillRecord) {
   view.value = null;
   try {
     view.value = await FreightBillAPI.reconcile(row.id);
+  } catch {
+    // 失败提示由请求拦截器统一弹出，此处保留空态便于重试
   } finally {
     reconcileLoading.value = false;
   }
@@ -499,28 +509,46 @@ async function openReconcile(row: FreightBillRecord) {
 
 /** 确认（0→1） */
 async function handleConfirm(row: FreightBillRecord) {
-  await ElMessageBox.confirm(
-    `确认账单 ${row.billNo}？确认后其下 ${row.orderCount} 笔结算单将联动置为「已对账」。`,
-    "确认账单",
-    { type: "warning", confirmButtonText: "确认账单", cancelButtonText: "取消" }
-  );
-  await FreightBillAPI.confirm(row.id);
-  ElMessage.success("账单已确认");
-  loadList();
-  loadStats();
+  try {
+    await ElMessageBox.confirm(
+      `确认账单 ${row.billNo}？确认后其下 ${row.orderCount} 笔结算单将联动置为「已对账」。`,
+      "确认账单",
+      { type: "warning", confirmButtonText: "确认账单", cancelButtonText: "取消" }
+    );
+  } catch {
+    // 用户取消
+    return;
+  }
+  try {
+    await FreightBillAPI.confirm(row.id);
+    ElMessage.success("账单已确认");
+    loadList();
+    loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
+  }
 }
 
 /** 核销（1→2，不可逆） */
 async function handleWriteOff(row: FreightBillRecord) {
-  await ElMessageBox.confirm(
-    `核销账单 ${row.billNo}（应收 ¥${money(row.totalAmount)} 元）？核销后不可恢复，其下结算单将联动置为「已结算」。`,
-    "核销账单",
-    { type: "warning", confirmButtonText: "确认核销", cancelButtonText: "取消" }
-  );
-  await FreightBillAPI.writeOff(row.id);
-  ElMessage.success("账单已核销");
-  loadList();
-  loadStats();
+  try {
+    await ElMessageBox.confirm(
+      `核销账单 ${row.billNo}（应收 ¥${money(row.totalAmount)} 元）？核销后不可恢复，其下结算单将联动置为「已结算」。`,
+      "核销账单",
+      { type: "warning", confirmButtonText: "确认核销", cancelButtonText: "取消" }
+    );
+  } catch {
+    // 用户取消
+    return;
+  }
+  try {
+    await FreightBillAPI.writeOff(row.id);
+    ElMessage.success("账单已核销");
+    loadList();
+    loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
+  }
 }
 
 onMounted(() => {

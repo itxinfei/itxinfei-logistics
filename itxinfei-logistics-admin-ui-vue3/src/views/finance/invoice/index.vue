@@ -273,6 +273,8 @@ async function loadList() {
     total.value = res?.total ?? 0;
   } catch {
     loadError.value = true;
+    list.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
@@ -450,7 +452,11 @@ async function openApply() {
 }
 
 async function handleApply() {
-  await applyFormRef.value?.validate().catch(() => Promise.reject(new Error("validate")));
+  const valid = await applyFormRef.value?.validate().then(
+    () => true,
+    () => false
+  );
+  if (!valid) return;
   applying.value = true;
   try {
     await InvoiceAPI.apply({
@@ -463,6 +469,8 @@ async function handleApply() {
     applyVisible.value = false;
     loadList();
     loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
     applying.value = false;
   }
@@ -470,55 +478,93 @@ async function handleApply() {
 
 /** 提交申请（1待申请 → 2已申请） */
 async function handleSubmit(row: InvoiceRecord) {
-  await ElMessageBox.confirm("确认提交该开票申请？提交后状态变为「已申请」，可继续开具。", "提交申请", {
-    type: "info",
-    confirmButtonText: "确认提交",
-    cancelButtonText: "取消",
-  });
-  await InvoiceAPI.submit(row.id);
-  ElMessage.success("已提交申请");
-  loadList();
-  loadStats();
+  try {
+    await ElMessageBox.confirm("确认提交该开票申请？提交后状态变为「已申请」，可继续开具。", "提交申请", {
+      type: "info",
+      confirmButtonText: "确认提交",
+      cancelButtonText: "取消",
+    });
+  } catch {
+    // 用户取消
+    return;
+  }
+  try {
+    await InvoiceAPI.submit(row.id);
+    ElMessage.success("已提交申请");
+    loadList();
+    loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
+  }
 }
 
 /** 开具（待申请/已申请 → 已开具） */
 async function handleIssue(row: InvoiceRecord) {
-  await ElMessageBox.confirm(
-    `确认开具该发票（¥${money(row.amount)}）？测试环境将生成自编发票号（TEST- 前缀）。`,
-    "开具发票",
-    { type: "warning", confirmButtonText: "确认开具", cancelButtonText: "取消" },
-  );
-  await InvoiceAPI.issue(row.id);
-  ElMessage.success("发票已开具");
-  loadList();
-  loadStats();
+  try {
+    await ElMessageBox.confirm(
+      `确认开具该发票（¥${money(row.amount)}）？测试环境将生成自编发票号（TEST- 前缀）。`,
+      "开具发票",
+      { type: "warning", confirmButtonText: "确认开具", cancelButtonText: "取消" },
+    );
+  } catch {
+    // 用户取消
+    return;
+  }
+  try {
+    await InvoiceAPI.issue(row.id);
+    ElMessage.success("发票已开具");
+    loadList();
+    loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
+  }
 }
 
 /** 邮寄（已开具 → 已邮寄） */
 async function handleMail(row: InvoiceRecord) {
-  await ElMessageBox.confirm("确认标记该发票为已邮寄？", "邮寄发票", {
-    type: "info",
-    confirmButtonText: "确认邮寄",
-    cancelButtonText: "取消",
-  });
-  await InvoiceAPI.mail(row.id);
-  ElMessage.success("发票已标记邮寄");
-  loadList();
-  loadStats();
+  try {
+    await ElMessageBox.confirm("确认标记该发票为已邮寄？", "邮寄发票", {
+      type: "info",
+      confirmButtonText: "确认邮寄",
+      cancelButtonText: "取消",
+    });
+  } catch {
+    // 用户取消
+    return;
+  }
+  try {
+    await InvoiceAPI.mail(row.id);
+    ElMessage.success("发票已标记邮寄");
+    loadList();
+    loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
+  }
 }
 
 /** 作废（→5，原因必填，不可逆） */
 async function handleVoid(row: InvoiceRecord) {
-  const { value } = await ElMessageBox.prompt("作废原因（必填）", `作废发票 ${row.invoiceNo || row.id}`, {
-    type: "warning",
-    inputValidator: (v: string) => (v && v.trim() ? true : "作废原因不能为空"),
-    confirmButtonText: "确认作废",
-    cancelButtonText: "取消",
-  });
-  await InvoiceAPI.void(row.id, value.trim());
-  ElMessage.success("发票已作废");
-  loadList();
-  loadStats();
+  let value: string;
+  try {
+    const result = await ElMessageBox.prompt("作废原因（必填）", `作废发票 ${row.invoiceNo || row.id}`, {
+      type: "warning",
+      inputValidator: (v: string) => (v && v.trim() ? true : "作废原因不能为空"),
+      confirmButtonText: "确认作废",
+      cancelButtonText: "取消",
+    });
+    value = result.value.trim();
+  } catch {
+    // 用户取消
+    return;
+  }
+  try {
+    await InvoiceAPI.void(row.id, value);
+    ElMessage.success("发票已作废");
+    loadList();
+    loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
+  }
 }
 
 onMounted(() => {

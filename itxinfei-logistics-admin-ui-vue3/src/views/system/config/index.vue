@@ -333,7 +333,13 @@ async function openDialog(id?: string): Promise<void> {
   currentMasked.value = "";
   if (id) {
     dialogState.title = "修改参数配置";
-    const data = await ConfigAPI.detail(id);
+    let data: Awaited<ReturnType<typeof ConfigAPI.detail>>;
+    try {
+      data = await ConfigAPI.detail(id);
+    } catch {
+      // 失败提示由请求拦截器统一弹出，此处不开弹窗，避免展示残缺表单
+      return;
+    }
     // valueMasked 仅用于占位提示，不进表单提交体；敏感值不回显明文，置空由用户重新输入（留空=不改）
     const { valueMasked, ...editable } = data;
     Object.assign(formData, editable, {
@@ -354,6 +360,8 @@ async function handleReveal(): Promise<void> {
   revealing.value = true;
   try {
     formData.configValue = await ConfigAPI.plaintext(formData.id);
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
     revealing.value = false;
   }
@@ -379,6 +387,8 @@ async function handleSubmit(): Promise<void> {
     closeDialog();
     // 保留当前页码与搜索条件刷新
     fetchData();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
     loading.value = false;
   }
@@ -399,17 +409,24 @@ function closeDialog(): void {
  * 删除参数配置（物理删除）
  */
 async function handleDelete(id: string): Promise<void> {
-  await ElMessageBox.confirm("确认删除该项参数配置？删除后不可恢复", "警告", {
-    confirmButtonText: "删除",
-    cancelButtonText: "取消",
-    type: "warning",
-  });
+  try {
+    await ElMessageBox.confirm("确认删除该项参数配置？删除后不可恢复", "警告", {
+      confirmButtonText: "删除",
+      cancelButtonText: "取消",
+      type: "warning",
+    });
+  } catch {
+    ElMessage.info("已取消删除");
+    return;
+  }
   loading.value = true;
   try {
     await ConfigAPI.deleteById(id);
     ElMessage.success("删除成功");
     // 保留当前页码与搜索条件刷新
     fetchData();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
     loading.value = false;
   }

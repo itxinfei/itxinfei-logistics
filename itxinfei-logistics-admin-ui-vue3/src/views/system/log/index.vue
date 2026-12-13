@@ -223,6 +223,9 @@ const handleExport = async () => {
     link.download = `审计日志_${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "")}.xlsx`;
     link.click();
     URL.revokeObjectURL(url);
+  } catch {
+    // 失败由请求拦截器统一提示，静默返回
+    return;
   } finally {
     exporting.value = false;
   }

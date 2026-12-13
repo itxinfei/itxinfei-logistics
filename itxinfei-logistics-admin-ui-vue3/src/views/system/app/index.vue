@@ -358,7 +358,13 @@ function handleCreateClick(): void {
  */
 async function handleEditClick(id: string): Promise<void> {
   dialog.title = "修改应用";
-  const data = await AppAPI.getFormData(id);
+  let data: Awaited<ReturnType<typeof AppAPI.getFormData>>;
+  try {
+    data = await AppAPI.getFormData(id);
+  } catch {
+    // 失败提示由请求拦截器统一弹出，此处不开弹窗，避免展示残缺表单
+    return;
+  }
   Object.assign(formData, data);
   dialog.visible = true;
 }
@@ -414,6 +420,8 @@ async function handleSubmit(): Promise<void> {
     }
     closeDialog();
     handleResetQuery();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
     loading.value = false;
   }
@@ -446,12 +454,13 @@ async function handleDelete(id?: string): Promise<void> {
     ElMessage.info("已取消删除");
     return;
   }
-
   loading.value = true;
   try {
     await AppAPI.deleteByIds(ids);
     ElMessage.success("删除成功");
     handleResetQuery();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
     loading.value = false;
   }

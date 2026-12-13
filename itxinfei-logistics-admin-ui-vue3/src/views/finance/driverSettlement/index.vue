@@ -348,6 +348,8 @@ async function loadList() {
     total.value = res?.total ?? 0;
   } catch {
     loadError.value = true;
+    list.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
@@ -563,6 +565,8 @@ async function handleGenerate() {
     generateVisible.value = false;
     loadList();
     loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
     generating.value = false;
   }
@@ -579,6 +583,8 @@ async function openDetail(row: DriverSettlementRecord) {
   detail.value = null;
   try {
     detail.value = await DriverSettlementAPI.detail(row.id);
+  } catch {
+    // 失败提示由请求拦截器统一弹出，此处保留空态便于重试
   } finally {
     detailLoading.value = false;
   }
@@ -586,30 +592,47 @@ async function openDetail(row: DriverSettlementRecord) {
 
 /** 审核（0→1，备注选填） */
 async function handleAudit(row: DriverSettlementRecord) {
-  const { value } = await ElMessageBox.prompt("审核备注（选填）", `审核结算单 ${row.settleNo}`, {
+  const result = await ElMessageBox.prompt("审核备注（选填）", `审核结算单 ${row.settleNo}`, {
     type: "warning",
     inputPlaceholder: "选填",
     inputValue: "",
     confirmButtonText: "通过",
     cancelButtonText: "取消",
-  }).catch(() => Promise.reject(new Error("cancel")));
-  await DriverSettlementAPI.audit(row.id, value?.trim() || undefined);
-  ElMessage.success("已审核通过");
-  loadList();
-  loadStats();
+  }).catch(() => null);
+  if (!result) {
+    // 用户取消
+    return;
+  }
+  try {
+    await DriverSettlementAPI.audit(row.id, result.value?.trim() || undefined);
+    ElMessage.success("已审核通过");
+    loadList();
+    loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
+  }
 }
 
 /** 发放登记（1→2，线下打款后操作，不可回退） */
 async function handlePay(row: DriverSettlementRecord) {
-  await ElMessageBox.confirm(
-    `确认已线下打款并登记发放？应发 ¥${money(row.totalAmount)}，登记后不可回退。`,
-    `发放结算单 ${row.settleNo}`,
-    { type: "warning", confirmButtonText: "确认发放", cancelButtonText: "取消" },
-  );
-  await DriverSettlementAPI.pay(row.id);
-  ElMessage.success("已登记发放");
-  loadList();
-  loadStats();
+  try {
+    await ElMessageBox.confirm(
+      `确认已线下打款并登记发放？应发 ¥${money(row.totalAmount)}，登记后不可回退。`,
+      `发放结算单 ${row.settleNo}`,
+      { type: "warning", confirmButtonText: "确认发放", cancelButtonText: "取消" },
+    );
+  } catch {
+    // 用户取消
+    return;
+  }
+  try {
+    await DriverSettlementAPI.pay(row.id);
+    ElMessage.success("已登记发放");
+    loadList();
+    loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
+  }
 }
 
 onMounted(() => {

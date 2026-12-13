@@ -213,7 +213,8 @@ import AreaAPI from "@/api/area";
 import type { Area, AreaLevel } from "@/api/area";
 
 defineOptions({
-  name: "Area",
+  // "Area" 是 HTML 保留标签名，组件名避开以免 vue/no-reserved-component-names
+  name: "SystemArea",
   inheritAttrs: false,
 });
 
@@ -266,7 +267,6 @@ async function handleSearch() {
     results.value = [];
     searchError.value = true;
     searchMode.value = true;
-    ElMessage.error("加载失败");
   } finally {
     searching.value = false;
   }
@@ -335,6 +335,8 @@ async function reloadChildren() {
   childrenLoading.value = true;
   try {
     childrenList.value = (await AreaAPI.children(current.value.id)) ?? [];
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回，保留旧列表
   } finally {
     childrenLoading.value = false;
   }

@@ -243,7 +243,7 @@ async function openForm(row?: ChargeRuleSummary) {
     const detail = await ChargeRuleAPI.detail(row.id);
     Object.assign(form, detail, { id: row.id, status: detail?.status ?? ChargeRuleStatus.ENABLED });
   } catch {
-    ElMessage.error("规则详情加载失败，请重试");
+    // 失败提示由请求拦截器统一弹出，此处仅关闭弹窗，避免展示残缺表单
     formVisible.value = false;
   } finally {
     formLoading.value = false;
@@ -264,20 +264,31 @@ async function handleSubmit() {
       // 编译失败不回滚弹窗，保留用户输入便于就地修正
       ElMessage.warning(res?.message || "规则脚本编译失败，已回滚为上一版，请修正后重新保存");
     }
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
     saving.value = false;
   }
 }
 
 async function handleDelete(row: ChargeRuleSummary) {
-  await ElMessageBox.confirm(
-    `确认删除规则「${row.ruleKey} ${row.version}」？删除后会立即热重载，计费按剩余规则执行。`,
-    "删除确认",
-    { type: "warning" },
-  );
-  await ChargeRuleAPI.remove(row.id);
-  ElMessage.success("已删除并热重载");
-  loadList();
+  try {
+    await ElMessageBox.confirm(
+      `确认删除规则「${row.ruleKey} ${row.version}」？删除后会立即热重载，计费按剩余规则执行。`,
+      "删除确认",
+      { type: "warning" },
+    );
+  } catch {
+    // 用户取消
+    return;
+  }
+  try {
+    await ChargeRuleAPI.remove(row.id);
+    ElMessage.success("已删除并热重载");
+    loadList();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
+  }
 }
 
 async function handleReload() {
@@ -285,6 +296,8 @@ async function handleReload() {
   try {
     await ChargeRuleAPI.reload();
     ElMessage.success("规则已重新加载");
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
     reloading.value = false;
   }

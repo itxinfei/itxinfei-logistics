@@ -276,7 +276,13 @@ async function handleEditClick(id?: string): Promise<void> {
   if (!id) return;
   resetForm();
   dialogState.title = "修改字典";
-  const data = await DictAPI.getFormData(id);
+  let data: DictTypeForm | undefined;
+  try {
+    data = await DictAPI.getFormData(id);
+  } catch {
+    // 失败提示由请求拦截器统一弹出，此处不开弹窗，避免展示残缺表单
+    return;
+  }
   Object.assign(formData, data);
   openDialog();
 }
@@ -305,6 +311,8 @@ async function handleSubmit(): Promise<void> {
     }
     closeDialog();
     fetchTypes(submittedDictCode);
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
     loading.value = false;
   }
@@ -334,6 +342,8 @@ async function handleDelete(id?: string): Promise<void> {
     await DictAPI.deleteByIds(id);
     ElMessage.success("删除成功");
     fetchTypes();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
     loading.value = false;
   }
