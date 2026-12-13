@@ -987,7 +987,8 @@ function openCreate() {
         goodsTypeOptions.value = list ?? [];
       })
       .catch(() => {
-        ElMessage.error("货物类型加载失败，请稍后重试");
+        // 静默降级为空选项；错误由请求拦截器统一提示，避免同一失败弹两条消息
+        goodsTypeOptions.value = [];
       });
   }
 }
@@ -1114,7 +1115,7 @@ async function handleCreateSubmit() {
     createVisible.value = false;
     handleSearch();
   } catch {
-    ElMessage.error("订单创建请求失败，请稍后重试");
+    // 失败（含后端业务错误）已由请求拦截器统一提示，此处不重复弹错
   } finally {
     creating.value = false;
   }

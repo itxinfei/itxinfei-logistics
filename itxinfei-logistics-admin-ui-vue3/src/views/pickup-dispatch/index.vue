@@ -533,7 +533,7 @@ async function handleAssign() {
     assignVisible.value = false;
     loadList();
   } catch {
-    ElMessage.error("指派请求失败，请稍后重试");
+    // 失败已由请求拦截器统一提示，不重复弹错
   } finally {
     assigning.value = false;
   }
@@ -653,7 +653,7 @@ const villageCrudConfig: ICrudTableConfig = {
       });
       return { list: res?.items ?? [], total: res?.counts ?? 0 };
     } catch {
-      ElMessage.error("待派订单加载失败，请稍后重试");
+      // 失败由请求拦截器统一提示；此处返回空页避免表格残留旧数据
       return { list: [], total: 0 };
     }
   },
@@ -727,7 +727,7 @@ async function handleBatchAssign() {
     villageTableRef.value?.clearSelection();
     villageTableRef.value?.handleRefresh();
   } catch {
-    ElMessage.error("批量派单请求失败，请稍后重试");
+    // 失败已由请求拦截器统一提示，保留勾选态供重试
   } finally {
     assigningBatch.value = false;
   }

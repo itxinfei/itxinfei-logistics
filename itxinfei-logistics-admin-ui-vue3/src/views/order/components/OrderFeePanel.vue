@@ -99,6 +99,8 @@ async function loadList() {
   try {
     const res = await OrderFeeAPI.list(props.orderId);
     items.value = res?.items ?? [];
+  } catch {
+    // 静默：错误由请求拦截器统一提示，避免未捕获的 Promise rejection
   } finally {
     loading.value = false;
   }
@@ -144,7 +146,10 @@ function openForm() {
 }
 
 async function handleSave() {
-  await formRef.value?.validate().catch(() => Promise.reject(new Error("validate")));
+  const valid = await formRef.value?.validate().catch(() => false);
+  if (!valid) {
+    return;
+  }
   saving.value = true;
   try {
     await OrderFeeAPI.addManual({

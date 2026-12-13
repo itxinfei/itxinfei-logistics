@@ -336,7 +336,12 @@ async function handleRemove(row: OrderCargoRecord) {
   } catch {
     return;
   }
-  await CargoAPI.remove(String(row.id));
+  try {
+    await CargoAPI.remove(String(row.id));
+  } catch {
+    // 失败已由请求拦截器统一提示，保持列表不变并终止后续刷新
+    return;
+  }
   ElMessage.success("删除成功");
   await loadList();
   emit("change");

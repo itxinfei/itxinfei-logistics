@@ -248,23 +248,21 @@
             <el-tag v-if="loadPreview.feasible" type="success" size="small">可一车/多车装载</el-tag>
             <el-tag v-else type="danger" size="small">需人工处理</el-tag>
           </div>
+          <!-- 520px 弹窗正文可用宽 ≈480px：车辆(含司机/件数)130 + 载重120 + 容积120 + 利用率90 = 460，避免弹窗底部横向滚动条 -->
           <el-table :data="loadPreview.bins ?? []" border size="small" class="dispatch-board__preview-table">
-            <el-table-column label="车辆" min-width="140">
-              <template #default="{ row }">{{ row.licensePlate || row.truckId || "-" }}</template>
+            <el-table-column label="车辆" min-width="130">
+              <template #default="{ row }">
+                <div class="dispatch-board__preview-plate">{{ row.licensePlate || row.truckId || "-" }}</div>
+                <div class="dispatch-board__preview-sub">{{ row.driverName || "-" }} · {{ row.quantity ?? 0 }} 件</div>
+              </template>
             </el-table-column>
-            <el-table-column label="司机" width="90">
-              <template #default="{ row }">{{ row.driverName || "-" }}</template>
-            </el-table-column>
-            <el-table-column label="装载件数" width="90" align="right">
-              <template #default="{ row }">{{ row.quantity ?? 0 }}</template>
-            </el-table-column>
-            <el-table-column label="重量/准载" width="130" align="right">
+            <el-table-column label="重量/准载(kg)" width="120" align="right">
               <template #default="{ row }">{{ formatNum(row.weight) }} / {{ formatNum(row.allowableLoad) }}</template>
             </el-table-column>
-            <el-table-column label="体积/准容" width="130" align="right">
+            <el-table-column label="体积/准容(m³)" width="120" align="right">
               <template #default="{ row }">{{ formatNum(row.volume) }} / {{ formatNum(row.allowableVolume) }}</template>
             </el-table-column>
-            <el-table-column label="利用率" width="120" align="center">
+            <el-table-column label="利用率" width="90" align="center">
               <template #default="{ row }">
                 {{ percentText(row.weightUtilization) }} / {{ percentText(row.volumeUtilization) }}
               </template>
@@ -948,6 +946,9 @@ async function searchTrucks(keyword: string) {
       licensePlate: keyword?.trim() || undefined,
     });
     truckOptions.value = res?.items ?? [];
+  } catch {
+    // 搜索失败由拦截器统一提示，选项清空避免残留上次结果
+    truckOptions.value = [];
   } finally {
     truckLoading.value = false;
   }
@@ -1167,6 +1168,8 @@ async function doAssign() {
     await loadBoard();
     renderOrders();
     fitView();
+  } catch {
+    // 失败（如订单状态已变化/车辆不可用）由拦截器统一提示；保留弹窗与勾选态供用户重试
   } finally {
     assigning.value = false;
   }
@@ -1559,6 +1562,24 @@ onBeforeUnmount(() => {
 
     &-table {
       width: 100%;
+    }
+
+    // 车牌主行：单行省略，防长车牌撑破单元格
+    &-plate {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    // 副行「司机 · 件数」：弱化为辅信息，与原司机列/装载件数列同口径
+    &-sub {
+      margin-top: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
+      white-space: nowrap;
     }
 
     &-issue {
