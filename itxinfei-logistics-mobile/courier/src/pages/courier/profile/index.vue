@@ -9,7 +9,7 @@
       </view>
     </view>
 
-    <text v-if="errorMsg" class="profile-error t-aux" role="alert">{{ errorMsg }}</text>
+    <ErrorBar :message="errorMsg" />
 
     <view class="card">
       <view class="row"><text class="row-key">手机号</text><text class="row-val">{{ maskPhone(profile?.phoneNumber || profile?.phone) }}</text></view>
@@ -25,6 +25,7 @@
 <script setup lang="ts">
 // 个人中心：调 userProfile 展示资料，退出登录后 reLaunch 到登录页
 import { ref, computed } from 'vue'
+import ErrorBar from '@shared/ui/ErrorBar.vue'
 import { userProfile } from '@/common/api/courier'
 import { useUserStore } from '@/common/store/user'
 import { maskPhone } from '@/common/utils/desensitive'
@@ -94,11 +95,5 @@ onShow(() => loadProfile())
 .row-val {
   flex: 1;
   color: var(--c-text-2);
-}
-.profile-error {
-  display: block;
-  padding: var(--s-2) var(--s-4);
-  font-size: var(--f-tip);
-  color: var(--c-error);
 }
 </style>

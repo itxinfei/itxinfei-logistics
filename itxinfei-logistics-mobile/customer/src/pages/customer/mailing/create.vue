@@ -144,7 +144,7 @@
         @click="handleSubmit"
       />
     </ActionBar>
-    <view v-if="errorMsg" class="err-banner t-aux" role="alert">{{ errorMsg }}</view>
+    <ErrorBar :message="errorMsg" />
 
     <!-- 取件时间段 / 物品类型 -->
     <u-picker :show="showTimePicker" :columns="timeColumns" @confirm="onTimeConfirm" @cancel="showTimePicker = false" />
@@ -182,6 +182,7 @@
 <script setup>
 import { ref, reactive, computed, watch } from 'vue';
 import ActionBar from '../../../components/ActionBar.vue';
+import ErrorBar from '@shared/ui/ErrorBar.vue';
 import { onShow, onLoad, onUnload } from '@dcloudio/uni-app';
 import { totalPrice, createOrder } from '../../../common/api/mailing.js';
 import { goodsTypeAll, agencyPickups } from '../../../common/api/index.js';
@@ -551,13 +552,6 @@ onLoad((options) => {
 .price-left { display: flex; flex-direction: column; }
 .price-value { color: var(--c-primary); font-weight: var(--fw-semibold); margin-top: var(--s-1); }
 .price-error { color: var(--c-error); margin-top: var(--s-2); }
-.err-banner {
-  margin-top: var(--s-4);
-  padding: var(--s-3) var(--s-4);
-  background: var(--c-fill-1);
-  color: var(--c-error);
-  border-radius: var(--r-sm);
-}
 .picker-panel { padding: var(--s-6) var(--s-5) var(--s-8); }
 .picker-title { display: block; margin-bottom: var(--s-4); }
 .picker-state { padding: var(--s-9) 0; text-align: center; }

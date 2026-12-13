@@ -28,7 +28,7 @@
       </u-form>
     </view>
 
-    <text v-if="errorText" class="page-error">{{ errorText }}</text>
+    <ErrorBar :message="errorText" />
 
     <ActionBar>
       <u-button type="primary" shape="circle" :loading="saving" class="save-btn" @click="handleSave">
@@ -45,6 +45,7 @@
 <script setup>
 import { ref, reactive, computed } from 'vue';
 import ActionBar from '../../../components/ActionBar.vue';
+import ErrorBar from '@shared/ui/ErrorBar.vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { save, update, detail } from '../../../common/api/address.js';
 import { areaSimple } from '../../../common/api/index.js';
@@ -275,12 +276,6 @@ onLoad(async (options) => {
 .area-text {
   font-size: var(--f-body);
   color: var(--c-text-1);
-}
-.page-error {
-  display: block;
-  padding: 0 var(--s-4) var(--s-3);
-  font-size: var(--f-tip);
-  color: var(--c-error);
 }
 .save-btn { height: var(--sz-88); }
 </style>

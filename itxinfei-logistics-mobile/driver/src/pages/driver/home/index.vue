@@ -85,12 +85,13 @@
       <text class="sub-link t-body" @click="goHistory">历史任务</text>
     </view>
 
-    <view v-if="errorMsg" class="err-banner t-aux" role="alert">{{ errorMsg }}</view>
+    <ErrorBar :message="errorMsg" />
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onUnmounted } from 'vue'
+import ErrorBar from '@shared/ui/ErrorBar.vue'
 import { onShow } from '@dcloudio/uni-app'
 import {
   cargoWait,
@@ -236,7 +237,6 @@ async function pushOnce(manual = false) {
       ? '定位获取失败，请检查定位权限与 GPS 信号'
       : '上报失败，已加入离线队列，待网络恢复补传'
     reportStatus.value = locationFailed ? 'delay' : 'offline'
-    if (manual) uni.showToast({ title: errorMsg.value, icon: 'none' })
   } finally {
     pushing.value = false
     refreshQueue()
@@ -468,11 +468,4 @@ onUnmounted(() => {
   border-top: 1rpx solid var(--c-border);
 }
 .sub-link { color: var(--c-text-2); padding: var(--s-2) var(--s-4); }
-.err-banner {
-  margin-top: var(--s-4);
-  padding: var(--s-3) var(--s-4);
-  background: var(--c-error-light, var(--c-fill-1));
-  color: var(--c-error);
-  border-radius: var(--r-sm);
-}
 </style>

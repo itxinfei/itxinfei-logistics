@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <ErrorBar :message="errorMsg" />
     <!-- 单条确认：从任务详情进入时 -->
     <view v-if="tranOrderId" class="card">
       <text class="title">入库确认</text>
@@ -50,6 +51,7 @@
 // 入库：单条（带 tranOrderId 从任务详情进入）+ 连续扫码批量（无 param 时扫码逐条入库）
 // 后端仅单条 PUT /courier/warehousing/{id}，批量由前端循环调用实现，不新增后端契约。
 import { ref } from 'vue'
+import ErrorBar from '@shared/ui/ErrorBar.vue'
 import { warehousing } from '@/common/api/courier'
 import { onLoad } from '@dcloudio/uni-app'
 
@@ -57,6 +59,8 @@ const tranOrderId = ref('')
 const loading = ref(false)
 const scanning = ref(false)
 const doneCount = ref(0)
+// 请求层已统一提示，页面只承载内联失败文案（避免重复 toast）
+const errorMsg = ref('')
 const batch = ref<{ code: string; ok: boolean; msg: string }[]>([])
 
 onLoad((options: any) => {
@@ -73,9 +77,10 @@ async function onConfirm() {
   try {
     await warehousing(tranOrderId.value)
     uni.showToast({ title: '入库成功', icon: 'success' })
+    errorMsg.value = ''
     setTimeout(() => uni.navigateBack(), 600)
   } catch (e) {
-    uni.showToast({ title: "入库失败，请重试", icon: "none" })
+    errorMsg.value = '入库失败，请重试'
   } finally {
     loading.value = false
   }
@@ -109,7 +114,7 @@ async function submitOne(code: string) {
     pushBatch(code, true, '入库成功')
     uni.showToast({ title: '入库成功', icon: 'success' })
   } catch (e) {
-    uni.showToast({ title: "入库失败，请重试", icon: "none" })
+    errorMsg.value = '入库失败，请重试'
     pushBatch(code, false, '入库失败')
   }
 }

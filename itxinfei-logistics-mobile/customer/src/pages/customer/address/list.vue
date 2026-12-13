@@ -41,7 +41,7 @@
       </view>
     </StatusBlock>
 
-    <text v-if="errorMsg" class="op-error t-aux" role="alert">{{ errorMsg }}</text>
+    <ErrorBar :message="errorMsg" />
 
     <!-- 底部新增 -->
     <ActionBar v-if="!selectMode">
@@ -54,6 +54,7 @@
 <script setup>
 import { ref, computed } from 'vue';
 import ActionBar from '../../../components/ActionBar.vue';
+import ErrorBar from '@shared/ui/ErrorBar.vue';
 import { onShow, onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app';
 import StatusBlock from '../../../components/StatusBlock.vue';
 import { page, remove } from '../../../common/api/address.js';
@@ -214,10 +215,4 @@ onReachBottom(() => {
   color: var(--c-text-3);
 }
 .add-btn { height: var(--sz-88); }
-.op-error {
-  display: block;
-  padding: var(--s-2) var(--s-4);
-  font-size: var(--f-tip);
-  color: var(--c-error);
-}
 </style>

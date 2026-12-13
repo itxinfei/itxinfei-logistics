@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <ErrorBar :message="errorMsg" />
     <view class="card info-card">
       <text class="info-no">运单号：{{ orderNumber || tranOrderId }}</text>
     </view>
@@ -66,6 +67,7 @@
 // 照片与签名图上传前统一经离屏 canvas 烧录「时间+GPS」水印，提交 URL 凭证（B2）
 import { ref, computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
+import ErrorBar from '@shared/ui/ErrorBar.vue'
 import {
   attachmentUpload,
   delivered,
@@ -106,6 +108,8 @@ const gpsText = ref('')
 const submitting = ref(false)
 const savingSign = ref(false)
 const photoBusy = ref(false)
+// 请求层已统一提示，页面只承载内联失败文案（避免重复 toast）
+const errorMsg = ref('')
 
 // GCJ-02 坐标（与项目坐标口径一致）；定位失败不阻断，水印仅缺坐标行
 let lng: number | null = null
@@ -223,13 +227,13 @@ function onChoosePhoto() {
             const att = await attachmentUpload(stamped)
             if (att?.id) photos.value.push({ id: att.id, url: att.url })
           } catch (e) {
-            uni.showToast({ title: "照片处理失败，可补拍后再签收", icon: "none" })
+            errorMsg.value = '照片处理失败，可补拍后再签收'
             // 单张失败不影响其余，但计数并提示，避免快递员误以为照片已带上
             fail++
           }
         }
         if (fail > 0) {
-          uni.showToast({ title: `${fail} 张照片处理失败，可补拍后再签收`, icon: 'none' })
+          errorMsg.value = `${fail} 张照片处理失败，可补拍后再签收`
         }
       } finally {
         photoBusy.value = false
@@ -388,8 +392,9 @@ async function saveSign() {
     if (!att?.id) throw new Error('签名上传失败')
     signatureId.value = att.id
     uni.showToast({ title: '签名已保存', icon: 'success' })
+    errorMsg.value = ''
   } catch (e: any) {
-    uni.showToast({ title: e?.message || '签名保存失败', icon: 'none' })
+    errorMsg.value = e?.message || '签名保存失败'
   } finally {
     savingSign.value = false
   }
@@ -429,9 +434,10 @@ async function onDeliver(status: string) {
     })
     uni.showToast({ title: status === DELIVERED_SIGN ? '签收成功' : '已拒收', icon: 'success' })
     // 成功后保持按钮禁用（不复位 submitting），防返回延迟窗口内重复妥投/重复发 MQ
+    errorMsg.value = ''
     setTimeout(goBackAfterDeliver, 600)
   } catch (e) {
-    uni.showToast({ title: "签收操作失败，请重试", icon: "none" })
+    errorMsg.value = '签收操作失败，请重试'
     // request 封装已统一提示；仅失败时放行重试
     submitting.value = false
   }

@@ -8,7 +8,7 @@
       </view>
     </view>
 
-    <text v-if="errorMsg" class="profile-error t-aux" role="alert">{{ errorMsg }}</text>
+    <ErrorBar :message="errorMsg" />
 
     <view class="card">
       <view class="row">
@@ -57,6 +57,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import ErrorBar from '@shared/ui/ErrorBar.vue'
 import { userProfile } from '@/common/api/driver'
 import { useUserStore } from '@/common/store/user'
 import { LOGIN_PAGE } from '@/common/config'
@@ -164,11 +165,5 @@ onShow(() => loadProfile())
   text-align: center;
   font-size: var(--f-tip);
   color: var(--c-text-3);
-}
-.profile-error {
-  display: block;
-  padding: var(--s-2) var(--s-4);
-  font-size: var(--f-tip);
-  color: var(--c-error);
 }
 </style>

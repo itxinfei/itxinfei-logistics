@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <ErrorBar :message="errorMsg" />
     <view class="card">
       <u-form :model="form" ref="uForm">
         <u-form-item label="交接网点" borderBottom>
@@ -28,11 +29,14 @@
 // 交接：接 tranOrderId，选填交接网点/交接人，确认调 handover
 import { ref, reactive } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
+import ErrorBar from '@shared/ui/ErrorBar.vue'
 import { handover } from '@/common/api/courier'
 import { onLoad } from '@dcloudio/uni-app'
 
 const tranOrderId = ref('')
 const loading = ref(false)
+// 请求层已统一提示，页面只承载内联失败文案（避免重复 toast）
+const errorMsg = ref('')
 const form = reactive({ agency: '', person: '' })
 
 onLoad((options: any) => {
@@ -50,9 +54,10 @@ async function onConfirm() {
     // 交接网点为选填，前端仅透传备注，核心接口只认 tranOrderId
     await handover(tranOrderId.value)
     uni.showToast({ title: '交接成功', icon: 'success' })
+    errorMsg.value = ''
     setTimeout(() => uni.navigateBack(), 600)
   } catch (e) {
-    uni.showToast({ title: "交接提交失败，请重试", icon: "none" })
+    errorMsg.value = '交接提交失败，请重试'
   } finally {
     loading.value = false
   }

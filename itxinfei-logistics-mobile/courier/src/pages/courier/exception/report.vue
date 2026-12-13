@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <ErrorBar :message="errorMsg" />
     <!-- 自动带定位（《70》§3.3）：上报时附带当前位置 -->
     <view class="card loc-card">
       <view class="loc-row">
@@ -69,6 +70,7 @@
 // 异常类型用 COURIER_EXCEPTION_TYPES 三选一；附件至少 1 张；remark 必填；reporterId 由 token 取，前端不传
 import { ref, computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
+import ErrorBar from '@shared/ui/ErrorBar.vue'
 import { attachmentUpload, exceptionReport, COURIER_EXCEPTION_TYPES } from '@/common/api/courier'
 import { onLoad } from '@dcloudio/uni-app'
 import FormField from '@/components/FormField.vue'
@@ -86,6 +88,8 @@ const formRef = ref<any>(null)
 const formModel = computed(() => ({ remark: remark.value }))
 const formRules = { remark: [{ required: true, message: '请填写异常说明', trigger: 'blur' }] }
 const loading = ref(false)
+// 请求层已统一提示，页面只承载内联失败文案（避免重复 toast）
+const errorMsg = ref('')
 
 // 自动定位：wgs84（与后端存库口径一致），失败不阻塞上报
 const loc = ref<{ longitude?: number; latitude?: number }>({})
@@ -127,7 +131,7 @@ function onChoosePhoto() {
           const att = await attachmentUpload(filePath)
           photos.value.push({ url: filePath, id: att?.id })
         } catch (e) {
-          uni.showToast({ title: "照片上传失败，可重新拍照", icon: "none" })
+          errorMsg.value = '照片上传失败，可重新拍照'
           // 单张失败不影响其余
         }
       }
@@ -169,9 +173,10 @@ async function onSubmit() {
       // 修改点：reporterId / courier 由后端依据 token 解析，前端不传
     })
     uni.showToast({ title: '上报成功', icon: 'success' })
+    errorMsg.value = ''
     setTimeout(() => uni.navigateBack(), 600)
   } catch (e) {
-    uni.showToast({ title: "异常上报失败，请重试", icon: "none" })
+    errorMsg.value = '异常上报失败，请重试'
   } finally {
     loading.value = false
   }

@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <ErrorBar :message="errorMsg" />
     <view class="card">
       <view class="order-no">运单号：{{ orderNumber }}</view>
       <u-gap height="16"></u-gap>
@@ -39,6 +40,7 @@
 // 红线：禁止本地缓存或日志打印身份证号，故不输出、不存储原始身份证号
 import { ref, reactive } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
+import ErrorBar from '@shared/ui/ErrorBar.vue'
 import { verifyIdCard } from '@/common/api/courier'
 import { onLoad } from '@dcloudio/uni-app'
 
@@ -46,6 +48,8 @@ const orderNumber = ref('')
 const loading = ref(false)
 const verified = ref(false)
 const pass = ref(false)
+// 请求层已统一提示，页面只承载内联失败文案（避免重复 toast）
+const errorMsg = ref('')
 const form = reactive({ code: '' })
 
 onLoad((options: any) => {
@@ -64,8 +68,9 @@ async function onVerify() {
     // 仅根据返回判定通过与否，不记录身份证号原文
     pass.value = !!(res && (res.pass || res.success || res.verified))
     verified.value = true
+    errorMsg.value = ''
   } catch (e) {
-    uni.showToast({ title: "核验失败，请重新输入后再试", icon: "none" })
+    errorMsg.value = '核验失败，请重新输入后再试'
     // 接口报错也视为不通过，但保留用户重新输入
     pass.value = false
     verified.value = true

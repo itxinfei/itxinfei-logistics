@@ -14,7 +14,7 @@
       </view>
     </view>
 
-    <text v-if="errorMsg" class="profile-error t-aux" role="alert">{{ errorMsg }}</text>
+    <ErrorBar :message="errorMsg" />
 
     <!-- 功能入口：分组卡片（《70》§3.1） -->
     <view v-for="(group, gi) in menuGroups" :key="group.title" class="menu-group">
@@ -46,6 +46,7 @@
 
 <script setup>
 import { ref, computed } from 'vue';
+import ErrorBar from '@shared/ui/ErrorBar.vue';
 import { onShow } from '@dcloudio/uni-app';
 import { useUserStore } from '../../../stores/user.js';
 import { maskPhone, maskName } from '../../../common/utils/mask.js';
@@ -203,10 +204,4 @@ onShow(() => {
 }
 .logout-wrap { margin: var(--s-8) var(--s-4); }
 .logout-btn { height: var(--s-13); }
-.profile-error {
-  display: block;
-  padding: var(--s-2) var(--s-4);
-  font-size: var(--f-tip);
-  color: var(--c-error);
-}
 </style>
