@@ -949,7 +949,7 @@ const handleSubmit = async () => {
   submitting.value = true;
   try {
     if (dialogState.type === DialogType.ACCOUNT) {
-      const valid = await userProfileFormRef.value?.validate();
+      const valid = await userProfileFormRef.value?.validate().catch(() => false);
       if (!valid) return;
 
       await UserAPI.updateProfile(userProfileForm);
@@ -960,14 +960,14 @@ const handleSubmit = async () => {
       }
       await loadUserProfile();
     } else if (dialogState.type === DialogType.PASSWORD) {
-      const valid = await passwordChangeFormRef.value?.validate();
+      const valid = await passwordChangeFormRef.value?.validate().catch(() => false);
       if (!valid) return;
 
       await UserAPI.changePassword(passwordChangeForm);
       dialogState.visible = false;
       await userStore.redirectToLogin("password-changed");
     } else if (dialogState.type === DialogType.MOBILE) {
-      const valid = await mobileBindingFormRef.value?.validate();
+      const valid = await mobileBindingFormRef.value?.validate().catch(() => false);
       if (!valid) return;
 
       await UserAPI.bindOrChangeMobile(mobileUpdateForm);
@@ -975,7 +975,7 @@ const handleSubmit = async () => {
       dialogState.visible = false;
       await loadUserProfile();
     } else if (dialogState.type === DialogType.EMAIL) {
-      const valid = await emailBindingFormRef.value?.validate();
+      const valid = await emailBindingFormRef.value?.validate().catch(() => false);
       if (!valid) return;
 
       await UserAPI.bindOrChangeEmail(emailUpdateForm);
@@ -1020,7 +1020,8 @@ const handleDialogClosed = () => {
  */
 const revalidateConfirmPassword = () => {
   if (passwordChangeForm.confirmPassword) {
-    passwordChangeFormRef.value?.validateField("confirmPassword");
+    // validateField 校验不通过时会 reject，此处吞掉避免产生未捕获的 Promise rejection
+    passwordChangeFormRef.value?.validateField("confirmPassword").catch(() => undefined);
   }
 };
 
