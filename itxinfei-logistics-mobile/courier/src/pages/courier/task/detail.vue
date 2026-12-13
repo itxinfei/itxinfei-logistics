@@ -1,5 +1,6 @@
 <template>
-  <view class="page" v-if="detail">
+  <view class="page">
+    <template v-if="detail">
     <!-- 头部：运单号 + 状态 + 任务类型 -->
     <view class="card head-card">
       <view class="head-no">
@@ -66,6 +67,13 @@
       </view>
       <text v-else class="route-empty">暂无路由节点，可进地图查看实时位置</text>
     </view>
+    </template>
+
+    <!-- 加载失败/空态：请求层已统一提示，这里给内联文案与重试入口，避免白屏 -->
+    <view v-else class="state-block">
+      <text class="state-text">{{ errorMsg || '任务详情加载失败，请重试' }}</text>
+      <u-button type="primary" text="重新加载" shape="circle" @click="loadDetail"></u-button>
+    </view>
   </view>
 
   <!-- 操作按钮（按状态显示：未完成时可操作） -->
@@ -97,6 +105,7 @@ import { onLoad } from '@dcloudio/uni-app'
 const id = ref('')
 const detail = ref<any>(null)
 const routeList = ref<any[]>([])
+const errorMsg = ref('')
 
 const sender = computed(() => detail.value?.sender || null)
 const receiver = computed(() => detail.value?.receiver || null)
@@ -135,9 +144,12 @@ async function loadDetail() {
     const [d, r] = await Promise.all([taskDetail(id.value), taskRoute(id.value)])
     detail.value = d || null
     routeList.value = normalizeRoute(r)
+    errorMsg.value = ''
   } catch (e) {
-    uni.showToast({ title: "任务详情加载失败，请重试", icon: "none" })
+    // 失败已由请求层统一提示；清空详情与路线并置内联错误，避免旧数据残留/白屏
     detail.value = null
+    routeList.value = []
+    errorMsg.value = '任务详情加载失败，请重试'
   }
 }
 
@@ -334,5 +346,16 @@ onLoad((options: any) => {
   display: flex;
   gap: var(--s-2);
   flex-wrap: wrap;
+}
+.state-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-6) var(--s-4);
+}
+.state-text {
+  font-size: var(--f-body);
+  color: var(--c-text-3);
 }
 </style>

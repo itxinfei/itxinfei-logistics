@@ -28,6 +28,8 @@
       </u-form>
     </view>
 
+    <text v-if="errorText" class="page-error">{{ errorText }}</text>
+
     <ActionBar>
       <u-button type="primary" shape="circle" :loading="saving" class="save-btn" @click="handleSave">
         保存地址
@@ -46,12 +48,14 @@ import ActionBar from '../../../components/ActionBar.vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { save, update, detail } from '../../../common/api/address.js';
 import { areaSimple } from '../../../common/api/index.js';
+import { debounce } from '../../../common/request/safe.js';
 
 const id = ref('');
 const formRef = ref(null);
 const saving = ref(false);
 const showAreaPicker = ref(false);
 const areaLoading = ref(false);
+const errorText = ref('');
 
 const form = reactive({
   name: '',
@@ -109,14 +113,21 @@ const resetLevelsFrom = (fromCol) => {
 };
 
 // uview-plus u-picker 没有 columnchange，用 change 事件做下一级懒加载
-const onAreaChange = async (e) => {
+const onAreaChange = debounce(async (e) => {
   const col = e.columnIndex;
   if (col == null || col >= AREA_LEVELS.length - 1) return;
   const node = AREA_LEVELS[col].value[(e.indexs || [])[col]];
   if (!node) return;
   if (loadedParent[col] === String(node.id)) return;
   loadedParent[col] = String(node.id);
-  const children = await loadArea(node.id);
+  let children;
+  try {
+    children = await loadArea(node.id);
+  } catch {
+    // 失败已由请求层统一提示；保留当前级数据并展示内联错误供重试
+    errorText.value = '地区加载失败，请重试';
+    return;
+  }
   if (col === 0) {
     cities.value = children;
     resetLevelsFrom(1);
@@ -129,7 +140,7 @@ const onAreaChange = async (e) => {
   } else if (col === 3) {
     villages.value = children;
   }
-};
+}, 300);
 
 // 确认时按各列选中项回填：取不到的级别视为未选（清空其及其后级的残留值）
 const onAreaConfirm = (e) => {
@@ -203,16 +214,16 @@ const loadDetail = async (editId) => {
         }
       }
     }
-  } catch (e) {
-    uni.showToast({ title: "地址保存失败，请稍后重试", icon: "none" })
-    /* 错误已提示 */
+  } catch {
+    // 失败已由请求层统一提示；保留表单内容并展示内联错误供重试
+    errorText.value = '地址信息加载失败，请重试';
   }
 };
 
 const handleSave = async () => {
   try {
     await formRef.value.validate();
-  } catch (e) {
+  } catch {
     uni.showToast({ title: "地址保存失败，请稍后重试", icon: "none" })
     return;
   }
@@ -229,9 +240,9 @@ const handleSave = async () => {
     }
     uni.showToast({ title: '保存成功', icon: 'success' });
     setTimeout(() => uni.navigateBack({ delta: 1 }), 500);
-  } catch (e) {
-    uni.showToast({ title: "地址保存失败，请稍后重试", icon: "none" })
-    /* 错误已提示 */
+  } catch {
+    // 失败已由请求层统一提示；保留表单内容并展示内联错误供重试
+    errorText.value = '地址保存失败，请稍后重试';
   } finally {
     saving.value = false;
   }
@@ -245,9 +256,9 @@ onLoad(async (options) => {
     if (id.value) {
       await loadDetail(id.value);
     }
-  } catch (e) {
-    uni.showToast({ title: "地址保存失败，请稍后重试", icon: "none" })
-    /* 错误已提示 */
+  } catch {
+    // 失败已由请求层统一提示；地区列保持空态并展示内联错误供重试
+    errorText.value = '地区数据加载失败，请重试';
   } finally {
     areaLoading.value = false;
   }
@@ -264,6 +275,12 @@ onLoad(async (options) => {
 .area-text {
   font-size: var(--f-body);
   color: var(--c-text-1);
+}
+.page-error {
+  display: block;
+  padding: 0 var(--s-4) var(--s-3);
+  font-size: var(--f-tip);
+  color: var(--c-error);
 }
 .save-btn { height: var(--sz-88); }
 </style>
