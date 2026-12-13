@@ -814,7 +814,8 @@ async function handleUnbindMobile() {
   try {
     const result = await ElMessageBox.prompt("请输入当前密码以解绑手机号", "解绑手机号", {
       type: "warning",
-      confirmButtonText: "确定",
+      // 动作名与行内标签一致，不用泛化的「确定」
+      confirmButtonText: "解绑",
       cancelButtonText: "取消",
       inputType: "password",
       inputPlaceholder: "当前密码",
@@ -837,7 +838,7 @@ async function handleUnbindEmail() {
   try {
     const result = await ElMessageBox.prompt("请输入当前密码以解绑邮箱", "解绑邮箱", {
       type: "warning",
-      confirmButtonText: "确定",
+      confirmButtonText: "解绑",
       cancelButtonText: "取消",
       inputType: "password",
       inputPlaceholder: "当前密码",

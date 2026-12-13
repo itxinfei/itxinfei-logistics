@@ -115,8 +115,8 @@
                 </span>
                 <CopyButton
                   v-if="scope.row.type === MenuTypeEnum.EXTERNAL"
+                  class="menu-address-copy"
                   :text="scope.row.externalUrl || ''"
-                  :style="{ flex: 'none', padding: '0 2px' }"
                 />
               </div>
               <div class="page-text-sub menu-cell-ellipsis" :title="getMenuComponentPath(scope.row)">
@@ -1572,5 +1572,11 @@ onMounted(() => {
 
 .menu-param-row__action {
   cursor: pointer;
+}
+
+/* 外链复制按钮：不参与换行挤压（原内联 style 收口为类） */
+.menu-address-copy {
+  flex: none;
+  padding: 0;
 }
 </style>

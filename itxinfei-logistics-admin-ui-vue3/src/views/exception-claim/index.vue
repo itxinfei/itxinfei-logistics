@@ -913,7 +913,8 @@ async function onCancel(row: ExceptionClaimRecord): Promise<void> {
       "取消理赔",
       {
         type: "warning",
-        confirmButtonText: "确定",
+        // 危险二次确认的动作名直说后果动作，不用泛化的「确定」
+        confirmButtonText: "确认取消",
         cancelButtonText: "取消",
       }
     );

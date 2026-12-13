@@ -112,7 +112,8 @@
       append-to-body
       :close-on-click-modal="false"
     >
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="90px" @submit.prevent>
+      <!-- 编辑态先拉详情，加载期给出 loading，避免用户对着空表单误填 -->
+      <el-form ref="formRef" v-loading="formLoading" :model="form" :rules="rules" label-width="90px" @submit.prevent>
         <el-row :gutter="16">
           <el-col :span="8">
             <el-form-item label="规则标识" prop="ruleKey">
