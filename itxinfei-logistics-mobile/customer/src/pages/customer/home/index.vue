@@ -102,12 +102,17 @@ const flushing = ref(false);
 const refreshQueue = () => { queueCount.value = getOfflineQueue().length; };
 
 // 静默补传：onShow 自动尝试一次，失败不打扰（仅更新计数）
+// 401 时队列无法清完，会话内只提示一次，避免每次 onShow 重复弹
+let offlineAuthNotified = false;
 const silentFlush = async () => {
   if (!getOfflineQueue().length) return;
   const r = await flushQueue();
   refreshQueue();
   if (r.unauthorized > 0) {
-    uni.showToast({ title: '登录已过期，请重新登录后补传', icon: 'none' });
+    if (!offlineAuthNotified) {
+      offlineAuthNotified = true;
+      uni.showToast({ title: '登录已过期，请重新登录后补传', icon: 'none' });
+    }
   } else if (r.ok > 0) {
     uni.showToast({ title: `已补传 ${r.ok} 条`, icon: 'none' });
   }
