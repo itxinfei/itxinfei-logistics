@@ -7,8 +7,11 @@ import com.itxinfei.logistics.enums.OrderPaymentStatus;
 import com.itxinfei.logistics.pay.PayChannel;
 import com.itxinfei.logistics.service.IOrderService;
 import com.itxinfei.logistics.service.IPaymentOrderService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.env.Environment;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.lang.reflect.Field;
@@ -21,9 +24,15 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -166,6 +175,282 @@ public class PayServiceImplTest {
         when(paymentOrderService.getOne(any())).thenReturn(null);
 
         // 未知支付渠道 → 优雅返回 null（而非 NPE）
-        org.junit.jupiter.api.Assertions.assertNull(payService.createPayment("1"));
+        assertNull(payService.createPayment("1"));
+    }
+
+    /** 造一条未支付订单 */
+    private Order unpaidOrder() {
+        Order order = new Order();
+        order.setId(1L);
+        order.setAmount(new BigDecimal("23.50"));
+        order.setPaymentStatus(OrderPaymentStatus.UNPAID.getStatus());
+        return order;
+    }
+
+    /** 把环境设为指定 profile（驱动启动闸门） */
+    private void useProfile(String... profiles) {
+        Environment env = mock(Environment.class);
+        when(env.getActiveProfiles()).thenReturn(profiles);
+        ReflectionTestUtils.setField(payService, "environment", env);
+    }
+
+    // ==================== 启动闸门（T-SEC-09/A4 fail-fast） ====================
+
+    @Test
+    public void testProdBlankChannelRefusesToStart() throws Exception {
+        ReflectionTestUtils.setField(payService, "defaultChannel", "");
+        useProfile("prod");
+        assertThrows(IllegalStateException.class, payService::initPayChannelGuard);
+    }
+
+    @Test
+    public void testProdMockChannelRefusesToStart() throws Exception {
+        ReflectionTestUtils.setField(payService, "defaultChannel", PaymentOrder.CHANNEL_MOCK);
+        useProfile("prod");
+        assertThrows(IllegalStateException.class, payService::initPayChannelGuard);
+    }
+
+    @Test
+    public void testNonProdBlankFallsBackToMock() throws Exception {
+        ReflectionTestUtils.setField(payService, "defaultChannel", "  ");
+        useProfile("dev");
+        payService.initPayChannelGuard();
+        assertEquals(PaymentOrder.CHANNEL_MOCK,
+                ReflectionTestUtils.getField(payService, "defaultChannel"));
+    }
+
+    @Test
+    public void testProdRealChannelPasses() throws Exception {
+        ReflectionTestUtils.setField(payService, "defaultChannel", PaymentOrder.CHANNEL_WECHAT);
+        useProfile("prod");
+        payService.initPayChannelGuard();   // 不抛即通过
+    }
+
+    // ==================== createPayment 前置与幂等 ====================
+
+    @Test
+    public void testCreatePaymentIllegalOrderIdReturnsNull() throws Exception {
+        assertNull(payService.createPayment("not-a-number"));
+        verify(orderService, never()).getById(any());
+    }
+
+    @Test
+    public void testCreatePaymentOrderMissingReturnsNull() throws Exception {
+        when(orderService.getById(1L)).thenReturn(null);
+        assertNull(payService.createPayment("1"));
+    }
+
+    @Test
+    public void testCreatePaymentAlreadyPaidRejected() throws Exception {
+        Order paid = unpaidOrder();
+        paid.setPaymentStatus(OrderPaymentStatus.PAID.getStatus());
+        when(orderService.getById(1L)).thenReturn(paid);
+
+        assertNull(payService.createPayment("1"));
+        verify(paymentOrderService, never()).save(any());
+    }
+
+    @Test
+    public void testCreatePaymentReusesExistingPending() throws Exception {
+        when(orderService.getById(1L)).thenReturn(unpaidOrder());
+        PaymentOrder existing = pendingOrder();
+        when(paymentOrderService.getOne(any())).thenReturn(existing);
+
+        PaymentOrder result = payService.createPayment("1");
+        assertEquals("PAY-001", result.getPayNo(), "应复用已存在的待支付单");
+        verify(mockChannel, never()).createPayment(anyString(), anyString(), any());
+    }
+
+    @Test
+    public void testCreatePaymentChannelPrepayFailureReturnsNull() throws Exception {
+        when(orderService.getById(1L)).thenReturn(unpaidOrder());
+        when(paymentOrderService.getOne(any())).thenReturn(null);
+        when(mockChannel.createPayment(anyString(), anyString(), any()))
+                .thenThrow(new RuntimeException("channel down"));
+
+        assertNull(payService.createPayment("1"));
+        verify(paymentOrderService, never()).save(any());
+    }
+
+    @Test
+    public void testCreatePaymentDuplicateKeyReusesExisting() throws Exception {
+        when(orderService.getById(1L)).thenReturn(unpaidOrder());
+        PaymentOrder concurrent = pendingOrder();
+        when(paymentOrderService.getOne(any())).thenReturn(null, concurrent);
+        when(mockChannel.createPayment(anyString(), anyString(), any())).thenReturn("{}");
+        org.mockito.Mockito.doThrow(new DuplicateKeyException("uk_order_id"))
+                .when(paymentOrderService).save(any());
+
+        PaymentOrder result = payService.createPayment("1");
+        assertEquals("PAY-001", result.getPayNo(), "唯一索引拦截后应复用并发创建的支付单");
+    }
+
+    @Test
+    public void testMockChannelCallbackFailStillReturnsPending() throws Exception {
+        when(orderService.getById(1L)).thenReturn(unpaidOrder());
+        when(paymentOrderService.getOne(any())).thenReturn(null);
+        when(mockChannel.createPayment(anyString(), anyString(), any())).thenReturn("{}");
+        when(mockChannel.verifyCallback(any())).thenReturn(false);   // 模拟回调被拒
+
+        PaymentOrder result = payService.createPayment("1");
+        assertNotNull(result);
+        assertEquals(Integer.valueOf(PaymentOrder.STATUS_PENDING), result.getStatus());
+    }
+
+    // ==================== refund ====================
+
+    @Test
+    public void testRefundNoPaymentOrderReturnsFalse() throws Exception {
+        when(paymentOrderService.getOne(any())).thenReturn(null);
+        assertFalse(payService.refund("1"));
+    }
+
+    @Test
+    public void testRefundUnpaidRejected() throws Exception {
+        when(paymentOrderService.getOne(any())).thenReturn(pendingOrder());
+        assertFalse(payService.refund("1"));
+        verify(orderService, never()).updateById(any());
+    }
+
+    @Test
+    public void testRefundUnknownChannelReturnsFalse() throws Exception {
+        PaymentOrder paid = pendingOrder();
+        paid.setStatus(PaymentOrder.STATUS_PAID);
+        paid.setPayChannel("not-exist");
+        when(paymentOrderService.getOne(any())).thenReturn(paid);
+
+        assertFalse(payService.refund("1"));
+        verify(paymentOrderService, never()).updateById(any());
+    }
+
+    @Test
+    public void testRefundChannelFailureKeepsPaid() throws Exception {
+        PaymentOrder paid = pendingOrder();
+        paid.setStatus(PaymentOrder.STATUS_PAID);
+        when(paymentOrderService.getOne(any())).thenReturn(paid);
+        when(mockChannel.refund(anyString(), anyString(), any())).thenReturn(false);
+
+        assertFalse(payService.refund("1"));
+        verify(paymentOrderService, never()).updateById(any());
+    }
+
+    @Test
+    public void testRefundSuccessLinksOrderStatus() throws Exception {
+        PaymentOrder paid = pendingOrder();
+        paid.setStatus(PaymentOrder.STATUS_PAID);
+        when(paymentOrderService.getOne(any())).thenReturn(paid);
+        when(mockChannel.refund(anyString(), anyString(), any())).thenReturn(true);
+
+        assertTrue(payService.refund("1"));
+        // 支付单与订单两次状态联动
+        verify(paymentOrderService).updateById(any());
+        verify(orderService).updateById(any());
+    }
+
+    // ==================== 回调补强与租户桥 ====================
+
+    @Test
+    public void testCallbackUnknownChannelRejected() throws Exception {
+        Map<String, String> params = new HashMap<>();
+        params.put("payNo", "PAY-001");
+        assertFalse(payService.handleCallback("nope", params));
+    }
+
+    @Test
+    public void testCallbackVerifyFailRejected() throws Exception {
+        when(mockChannel.verifyCallback(any())).thenReturn(false);
+        Map<String, String> params = new HashMap<>();
+        params.put("payNo", "PAY-001");
+        assertFalse(payService.handleCallback(PaymentOrder.CHANNEL_MOCK, params));
+        verify(paymentOrderService, never()).updateById(any());
+    }
+
+    @Test
+    public void testCallbackMissingPayNoRejected() throws Exception {
+        when(mockChannel.parseTradeNo(any())).thenReturn(" ");
+        Map<String, String> params = new HashMap<>();
+        params.put("amount", "23.50");
+        assertFalse(payService.handleCallback(PaymentOrder.CHANNEL_MOCK, params));
+    }
+
+    @Test
+    public void testCallbackPaymentOrderMissingRejected() throws Exception {
+        when(paymentOrderService.getOne(any())).thenReturn(null);
+        Map<String, String> params = new HashMap<>();
+        params.put("payNo", "PAY-001");
+        assertFalse(payService.handleCallback(PaymentOrder.CHANNEL_MOCK, params));
+    }
+
+    @Test
+    public void testCallbackWithoutAmountStillConfirmed() throws Exception {
+        when(paymentOrderService.getOne(any())).thenReturn(pendingOrder());
+        Map<String, String> params = new HashMap<>();
+        params.put("payNo", "PAY-001");   // 不带 amount：不做金额比对，直接确认
+        assertTrue(payService.handleCallback(PaymentOrder.CHANNEL_MOCK, params));
+        verify(paymentOrderService).updateById(any());
+        verify(orderService).updateById(any());
+    }
+
+    @Test
+    public void testCallbackWithTenantHeaderSkipsLookup() throws Exception {
+        jakarta.servlet.http.HttpServletRequest request =
+                mock(jakarta.servlet.http.HttpServletRequest.class);
+        when(request.getHeader("tenantId")).thenReturn("5");
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(request));
+
+        when(paymentOrderService.getOne(any())).thenReturn(pendingOrder());
+        Map<String, String> params = new HashMap<>();
+        params.put("payNo", "PAY-001");
+        params.put("amount", "23.50");
+
+        assertTrue(payService.handleCallback(PaymentOrder.CHANNEL_MOCK, params));
+        com.itxinfei.logistics.mapper.PaymentOrderMapper mapper =
+                (com.itxinfei.logistics.mapper.PaymentOrderMapper)
+                        ReflectionTestUtils.getField(payService, "paymentOrderMapper");
+        verify(mapper, never()).selectTenantIdByPayNo(anyString());
+    }
+
+    @Test
+    public void testCallbackTenantLookupMissStillProcesses() throws Exception {
+        com.itxinfei.logistics.mapper.PaymentOrderMapper mapper =
+                (com.itxinfei.logistics.mapper.PaymentOrderMapper)
+                        ReflectionTestUtils.getField(payService, "paymentOrderMapper");
+        when(mapper.selectTenantIdByPayNo(anyString())).thenReturn(null);
+        when(paymentOrderService.getOne(any())).thenReturn(pendingOrder());
+
+        Map<String, String> params = new HashMap<>();
+        params.put("payNo", "PAY-001");
+        params.put("amount", "23.50");
+        assertTrue(payService.handleCallback(PaymentOrder.CHANNEL_MOCK, params));
+        assertNull(com.itxinfei.logistics.common.context.TenantContextHolder.getTenantId());
+    }
+
+    @Test
+    public void testCallbackRestoresTenantContext() throws Exception {
+        com.itxinfei.logistics.mapper.PaymentOrderMapper mapper =
+                (com.itxinfei.logistics.mapper.PaymentOrderMapper)
+                        ReflectionTestUtils.getField(payService, "paymentOrderMapper");
+        when(mapper.selectTenantIdByPayNo(anyString())).thenReturn(9L);
+        when(paymentOrderService.getOne(any())).thenReturn(pendingOrder());
+
+        Map<String, String> params = new HashMap<>();
+        params.put("payNo", "PAY-001");
+        params.put("amount", "23.50");
+        assertTrue(payService.handleCallback(PaymentOrder.CHANNEL_MOCK, params));
+        assertNull(com.itxinfei.logistics.common.context.TenantContextHolder.getTenantId(),
+                "回调结束必须清理临时租户上下文，防线程复用串租户");
+    }
+
+    @Test
+    public void testQueryPaymentIllegalOrderIdReturnsNull() throws Exception {
+        assertNull(payService.queryPayment("abc"));
+        verify(paymentOrderService, never()).getOne(any());
+    }
+
+    @AfterEach
+    public void tearDown() {
+        com.itxinfei.logistics.common.context.TenantContextHolder.clear();
+        org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
     }
 }

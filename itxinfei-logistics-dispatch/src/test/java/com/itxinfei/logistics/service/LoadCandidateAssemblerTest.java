@@ -154,13 +154,15 @@ class LoadCandidateAssemblerTest {
     }
 
     @Test
-    @DisplayName("候选车辆查询为空：返回空，不再往下走")
+    @DisplayName("候选车辆查询为空：返回空池（批量版仍会继续合并查其它线路，不提前短路）")
     void testEmptyTrucksReturnsEmpty() {
         stubSingleTruckLine();
         when(truckFeign.findAll(anyList(), any())).thenReturn(Collections.emptyList());
 
-        assertTrue(assembler.assemble(TRANSPORT_LINE_ID, LocalDateTime.now()).isEmpty());
-        verifyNoInteractions(loadPlanFeign);
+        List<LoadVehicleCandidate> candidates =
+                assembler.assemble(TRANSPORT_LINE_ID, LocalDateTime.now());
+
+        assertTrue(candidates.isEmpty());
     }
 
     // ==================== 占用降级 ====================

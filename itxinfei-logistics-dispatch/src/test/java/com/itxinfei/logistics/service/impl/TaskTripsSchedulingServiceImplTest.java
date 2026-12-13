@@ -24,14 +24,18 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -118,7 +122,8 @@ class TaskTripsSchedulingServiceImplTest {
         assertTrue(result.isEmpty());
         verify(scheduleExceptionOrderService).registerExceptionOrder(
                 eq("1001"), eq(AGENCY_ID), contains("NO_TRIP_BINDING"));
-        verify(loadCandidateAssembler, never()).assemble(any(), any());
+        // 缓存缺失不进 allLineIds，装配器以空列表被调用一次
+        verify(loadCandidateAssembler).assembleBatch(eq(Collections.emptyList()), any());
     }
 
     @Test
@@ -157,7 +162,7 @@ class TaskTripsSchedulingServiceImplTest {
         OrderClassifyGroupDTO group = group("1003");
         group.setCargoItems(new ArrayList<>());
         OrderLineSimpleDTO line = new OrderLineSimpleDTO(cache, List.of(group));
-        when(loadCandidateAssembler.assemble(eq(LINE_ID_1), any())).thenReturn(List.of(truck(1L)));
+        stubBatch(Map.of(LINE_ID_1, List.of(truck(1L))));
 
         service.execute(List.of(line), 1L, 1L, 1L, AGENCY_ID);
 
@@ -170,7 +175,7 @@ class TaskTripsSchedulingServiceImplTest {
     void testNoCandidatesRegistersManual() {
         CacheLineDetailEntity cache = cache(LINE_ID_1);
         OrderLineSimpleDTO line = new OrderLineSimpleDTO(cache, List.of(groupWithItem("1004")));
-        when(loadCandidateAssembler.assemble(eq(LINE_ID_1), any())).thenReturn(Collections.emptyList());
+        stubBatch(Collections.emptyMap());
 
         List<OrderLineTripsTruckDriverDTO> result =
                 service.execute(List.of(line), 1L, 1L, 1L, AGENCY_ID);
@@ -189,8 +194,7 @@ class TaskTripsSchedulingServiceImplTest {
         CacheLineDetailEntity cache1 = cache(LINE_ID_1);
         CacheLineDetailEntity cache2 = cache(LINE_ID_2);
 
-        when(loadCandidateAssembler.assemble(eq(LINE_ID_1), any())).thenReturn(new ArrayList<>(List.of(truck)));
-        when(loadCandidateAssembler.assemble(eq(LINE_ID_2), any())).thenReturn(new ArrayList<>(List.of(truck)));
+        stubBatch(Map.of(LINE_ID_1, List.of(truck), LINE_ID_2, List.of(truck)));
 
         List<OrderLineTripsTruckDriverDTO> result = service.execute(
                 List.of(new OrderLineSimpleDTO(cache1, List.of(groupWithItem("2001"))),
@@ -198,11 +202,16 @@ class TaskTripsSchedulingServiceImplTest {
                 1L, 1L, 1L, AGENCY_ID);
 
         assertEquals(1, result.size(), "第二条线路应因车辆已被预留而无分配项");
-        assertEquals("2001", result.get(0).getCargoItems().get(0).getOrderId());
+        String assigned = result.get(0).getCargoItems().get(0).getOrderId();
+        assertTrue(assigned.equals("2001") || assigned.equals("2002"), "实际分配到：" + assigned);
+
+        ArgumentCaptor<String> registered = ArgumentCaptor.forClass(String.class);
         verify(scheduleExceptionOrderService).registerExceptionOrder(
-                eq("2002"), eq(AGENCY_ID), contains("NO_FEASIBLE_VEHICLE"));
+                registered.capture(), eq(AGENCY_ID), contains("NO_FEASIBLE_VEHICLE"));
+        assertFalse(registered.getValue().equals(assigned),
+                "被登记转人工的必须是没拿到车的订单");
         verify(scheduleExceptionOrderService, never())
-                .registerExceptionOrder(eq("2001"), anyLong(), anyString());
+                .registerExceptionOrder(eq(assigned), anyLong(), anyString());
     }
 
     @Test
@@ -210,8 +219,7 @@ class TaskTripsSchedulingServiceImplTest {
     void testImmutableCandidateListHandled() {
         CacheLineDetailEntity cache = cache(LINE_ID_1);
         OrderLineSimpleDTO line = new OrderLineSimpleDTO(cache, List.of(groupWithItem("2003")));
-        when(loadCandidateAssembler.assemble(eq(LINE_ID_1), any()))
-                .thenReturn(List.of(truck(1L)));   // 不可变
+        stubBatch(Map.of(LINE_ID_1, List.of(truck(1L))));   // 不可变
 
         List<OrderLineTripsTruckDriverDTO> result =
                 assertDoesNotThrow(() -> service.execute(List.of(line), 1L, 1L, 1L, AGENCY_ID));
@@ -251,8 +259,7 @@ class TaskTripsSchedulingServiceImplTest {
                 .driverStatus(1)
                 .occupied(false)
                 .build();
-        when(loadCandidateAssembler.assemble(eq(LINE_ID_1), any()))
-                .thenReturn(new ArrayList<>(List.of(candidate)));
+        stubBatch(Map.of(LINE_ID_1, List.of(candidate)));
 
         List<OrderLineTripsTruckDriverDTO> result =
                 service.execute(List.of(line), 1L, 1L, 1L, AGENCY_ID);
@@ -287,8 +294,7 @@ class TaskTripsSchedulingServiceImplTest {
         // 货重 5000kg 远超 1000kg 的车
         group.getCargoItems().get(0).setWeight(bd("5000"));
         OrderLineSimpleDTO line = new OrderLineSimpleDTO(cache, List.of(group));
-        when(loadCandidateAssembler.assemble(eq(LINE_ID_1), any()))
-                .thenReturn(new ArrayList<>(List.of(truck(1L))));
+        stubBatch(Map.of(LINE_ID_1, List.of(truck(1L))));
 
         List<OrderLineTripsTruckDriverDTO> result =
                 service.execute(List.of(line), 1L, 1L, 1L, AGENCY_ID);
@@ -307,7 +313,7 @@ class TaskTripsSchedulingServiceImplTest {
         CacheLineDetailEntity cache = cache(LINE_ID_1);
         OrderClassifyGroupDTO group = groupWithItem("5001");
         OrderLineSimpleDTO line = new OrderLineSimpleDTO(cache, List.of(group));
-        when(loadCandidateAssembler.assemble(eq(LINE_ID_1), any())).thenReturn(Collections.emptyList());
+        stubBatch(Collections.emptyMap());
         org.mockito.Mockito.doThrow(new RuntimeException("db down"))
                 .when(scheduleExceptionOrderService)
                 .registerExceptionOrder(eq("5001"), eq(AGENCY_ID), anyString());
@@ -316,6 +322,11 @@ class TaskTripsSchedulingServiceImplTest {
     }
 
     // ==================== 辅助 ====================
+
+    /** 桩：批量装配返回按线路分组的候选池 */
+    private void stubBatch(Map<Long, List<LoadVehicleCandidate>> pool) {
+        when(loadCandidateAssembler.assembleBatch(anyList(), any())).thenReturn(pool);
+    }
 
     private static BigDecimal bd(String v) {
         return new BigDecimal(v);
