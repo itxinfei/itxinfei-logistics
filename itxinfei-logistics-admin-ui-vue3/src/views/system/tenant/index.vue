@@ -251,7 +251,7 @@
 
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="handleSubmit">保存</el-button>
+          <el-button type="primary" :loading="submitting" @click="handleSubmit">保存</el-button>
           <el-button @click="closeDialog">取消</el-button>
         </div>
       </template>
@@ -389,6 +389,9 @@ import { hasPerm } from "@/utils/auth";
 import { isBuiltinTenantId } from "@/utils/tenant";
 import { maskPhone } from "@/utils/sensitive";
 import { usePageTable, useTableSelection } from "@/composables";
+
+// 提交态：与列表 loading 分离，避免保存期间整表转圈、按钮无反馈
+const submitting = ref(false);
 
 defineOptions({
   name: "Tenant",
@@ -968,7 +971,7 @@ const handleSubmit = useDebounceFn(async (): Promise<void> => {
   );
   if (!valid) return;
 
-  loading.value = true;
+  submitting.value = true;
   try {
     const tenantId = formData.id;
     if (tenantId != null && String(tenantId) !== "") {
@@ -1010,7 +1013,7 @@ const handleSubmit = useDebounceFn(async (): Promise<void> => {
     // 失败由请求拦截器统一提示，保持弹窗与填写内容供重试
     return;
   } finally {
-    loading.value = false;
+    submitting.value = false;
   }
 }, 300);
 
