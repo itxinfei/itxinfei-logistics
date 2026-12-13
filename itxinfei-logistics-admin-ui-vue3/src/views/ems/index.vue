@@ -195,7 +195,16 @@
               <el-tag effect="light">交接单按线路汇总留痕，登记后运单交接状态自动回写</el-tag>
             </div>
           </div>
-          <el-empty description="交接记录在登记后于左侧列表查看（由 itxinfei-logistics-oms 留痕）" :image-size="80" />
+          <!-- 本页只做登记，无交接记录查询接口：如实说明去向，不给虚假空态 -->
+          <div class="handover-tip">
+            <el-alert
+              type="info"
+              :closable="false"
+              show-icon
+              title="交接记录不在本页留痕：登记后系统按线路汇总并回写运单交接状态，可在「收件清单」页的「交接」列查看"
+            />
+            <el-button link type="primary" @click="goIntake">前往收件清单查看交接状态</el-button>
+          </div>
         </el-tab-pane>
       </el-tabs>
     </el-card>
@@ -589,6 +598,12 @@ async function submitHandover() {
   }
 }
 
+/** 发运交接页无记录列表，跳回收件清单看「交接」列状态 */
+function goIntake() {
+  activeTab.value = "intake";
+  loadIntake();
+}
+
 /** ---------- Tab 懒加载 ---------- */
 function handleTabChange(name: string | number) {
   if (name === "sort" && ruleList.value.length === 0) {
@@ -631,5 +646,14 @@ onMounted(() => {
 .intake-form-actions {
   margin-top: var(--space-3);
   text-align: right;
+}
+
+/* 发运交接无记录列表：说明与跳转纵向排列 */
+.handover-tip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--page-gap);
+  margin-top: var(--page-gap);
 }
 </style>
