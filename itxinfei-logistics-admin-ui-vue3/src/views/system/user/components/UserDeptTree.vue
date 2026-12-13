@@ -18,7 +18,10 @@
       @node-click="handleNodeClick"
     >
       <template #empty>
-        <el-empty description="暂无组织" :image-size="60" />
+        <el-empty v-if="error" description="组织加载失败">
+          <el-button type="primary" :loading="loading" @click="loadDepts">重试</el-button>
+        </el-empty>
+        <el-empty v-else description="暂无组织" :image-size="60" />
       </template>
     </el-tree>
   </el-card>
@@ -43,6 +46,8 @@ const deptList = ref<OptionItem[]>();
 const deptTreeRef = ref();
 const deptName = ref("");
 const loading = ref(false);
+// 失败与空态分开，避免请求失败后显示「暂无组织」误导
+const error = ref(false);
 
 /**
  * 选中组织时上抛组织 ID（v-model 名 deptId 为跨端契约，承载 orgId）
@@ -78,19 +83,24 @@ function handleNodeClick(data: OptionItem): void {
   emits("node-click");
 }
 
-onBeforeMount(() => {
+function loadDepts(): void {
   loading.value = true;
+  error.value = false;
   OrgAPI.getOptions()
     .then((data) => {
       deptList.value = data;
     })
     .catch(() => {
+      // 业务异常已由请求拦截器统一提示；置错误态，与空态区分
       deptList.value = [];
+      error.value = true;
     })
     .finally(() => {
       loading.value = false;
     });
-});
+}
+
+onBeforeMount(loadDepts);
 </script>
 
 <style lang="scss" scoped>

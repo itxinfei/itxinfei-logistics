@@ -6,7 +6,11 @@
     destroy-on-close
   >
     <div v-loading="loading" class="cache-value">
-      <template v-if="detail">
+      <el-empty v-if="error" description="缓存值加载失败">
+        <el-button type="primary" :loading="loading" @click="fetchValue">重试</el-button>
+      </el-empty>
+
+      <template v-else-if="detail">
         <div class="cache-value__meta">
           <el-tag size="small" type="info">{{ detail.type }}</el-tag>
           <span class="cache-value__ttl">TTL：{{ formatTtl(detail.ttl) }}</span>
@@ -98,6 +102,8 @@ const visible = computed({
 
 const loading = ref(false);
 const detail = ref<CacheValue | null>(null);
+// 失败与空态分开，避免请求失败后显示「暂无数据」误导
+const error = ref(false);
 
 // string 截断按字节计数；容器截断按元素条数计数，提示文案分别说明
 const truncatedTip = computed(() => {
@@ -124,11 +130,13 @@ async function fetchValue(): Promise<void> {
   if (!props.cacheKey) return;
   loading.value = true;
   detail.value = null;
+  error.value = false;
   try {
     detail.value = await CacheAPI.getValue(props.cacheKey);
   } catch {
-    // 业务异常已由请求拦截器统一提示
+    // 业务异常已由请求拦截器统一提示；置错误态，与空态区分
     detail.value = null;
+    error.value = true;
   } finally {
     loading.value = false;
   }
