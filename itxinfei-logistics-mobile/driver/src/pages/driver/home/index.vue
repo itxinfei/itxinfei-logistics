@@ -35,15 +35,15 @@
     <!-- 计数三态：失败显示「—」与重试，不把失败伪装成 0 -->
     <view class="card stat-card">
       <view class="stat-item" @click="goWait">
-        <text class="stat-num">{{ countState === 'fail' ? '—' : waitCount }}</text>
+        <text class="stat-num">{{ countState !== 'ok' ? '—' : waitCount }}</text>
         <text class="stat-label t-tip">待提货</text>
       </view>
       <view class="stat-item" @click="goOnTheWay">
-        <text class="stat-num">{{ countState === 'fail' ? '—' : onTheWayCount }}</text>
+        <text class="stat-num">{{ countState !== 'ok' ? '—' : onTheWayCount }}</text>
         <text class="stat-label t-tip">在途任务</text>
       </view>
       <view class="stat-item" @click="goHistory">
-        <text class="stat-num">{{ countState === 'fail' ? '—' : doneCount }}</text>
+        <text class="stat-num">{{ countState !== 'ok' ? '—' : doneCount }}</text>
         <text class="stat-label t-tip">已完成</text>
       </view>
     </view>

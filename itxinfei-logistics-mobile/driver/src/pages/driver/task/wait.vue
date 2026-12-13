@@ -106,19 +106,11 @@ onReachBottom(() => {
 .list-wrap {
   margin-top: var(--s-3);
 }
-.state-wrap {
-  padding-top: var(--sz-120);
-}
-.retry-wrap {
-  display: flex;
-  justify-content: center;
-  padding: var(--s-4) 0;
-}
 .order-card {
   padding: var(--s-4);
 }
 .card-hover {
-  background-color: rgba(255, 0, 51, 0.04);
+  background-color: var(--c-primary-light);
 }
 .order-head {
   display: flex;

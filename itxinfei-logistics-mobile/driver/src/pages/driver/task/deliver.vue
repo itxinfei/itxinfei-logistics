@@ -19,6 +19,7 @@
         size="mini"
         :plain="locReady"
         :disabled="locReady"
+        :loading="locLoading"
         :text="locReady ? '定位已获取' : '获取定位'"
         @click="getLocation"
       ></u-button>
@@ -67,6 +68,8 @@ const picture = ref('')
 const lng = ref<number | null>(null)
 const lat = ref<number | null>(null)
 const locReady = ref(false)
+// 定位中禁止连点；成功/失败都会经 complete 收尾
+const locLoading = ref(false)
 const submitting = ref(false)
 // 任务运单号（扫码核对基准，《70》§3.2）
 const expectOrderNo = ref('')
@@ -91,6 +94,8 @@ function onVerifyScan() {
 
 // 修改点：经纬度必须来自定位，禁止手填
 function getLocation() {
+  if (locReady.value || locLoading.value) return
+  locLoading.value = true
   uni.getLocation({
     type: 'wgs84',
     success: (res) => {
@@ -101,6 +106,9 @@ function getLocation() {
     fail: () => {
       uni.showToast({ title: '定位失败，请重试', icon: 'none' })
       locReady.value = false
+    },
+    complete: () => {
+      locLoading.value = false
     },
   })
 }
@@ -219,6 +227,6 @@ onLoad((opt: any) => {
   color: var(--c-text-1);
 }
 .row-hover {
-  background-color: rgba(255, 0, 51, 0.04);
+  background-color: var(--c-primary-light);
 }
 </style>

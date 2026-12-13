@@ -9,6 +9,9 @@
     </view>
 
     <ErrorBar :message="errorMsg" />
+    <view v-if="errorMsg" class="profile-retry">
+      <u-button type="primary" plain size="mini" text="重试" shape="circle" @click="loadProfile"></u-button>
+    </view>
 
     <view class="card">
       <view class="row">
@@ -159,6 +162,11 @@ onShow(() => loadProfile())
 }
 .row-hover {
   background-color: var(--c-fill-1);
+}
+.profile-retry {
+  display: flex;
+  justify-content: center;
+  padding: var(--s-2) var(--s-4) 0;
 }
 .version {
   margin-top: var(--s-4);
