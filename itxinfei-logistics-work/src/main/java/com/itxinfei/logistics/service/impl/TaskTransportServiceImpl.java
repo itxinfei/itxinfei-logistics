@@ -31,6 +31,8 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -359,24 +361,41 @@ public class TaskTransportServiceImpl extends
         }
         log.info("运输任务[{}]交付确认结果: {}", id, result ? "成功" : "失败");
 
-        // 交付成功后触发运单/订单联动
+        // 交付成功后触发运单/订单联动：跨服务写操作移出本地事务，提交后再执行（避免长事务），失败仅告警（D8）
         if (result) {
-            try {
-                boolean synced = syncStatusOnComplete(id);
-                if (!synced) {
-                    // D8：同步未完全成功时明确告警，避免"任务已完成但运单/订单未联动"被静默吞掉
-                    log.error("运输任务[{}]交付后状态同步未完全成功，详见同步日志，需人工核查", id);
+            final Long taskIdToSync = id;
+            registerAfterCommit(() -> {
+                try {
+                    boolean synced = syncStatusOnComplete(taskIdToSync);
+                    if (!synced) {
+                        // D8：同步未完全成功时明确告警，避免“任务已完成但运单/订单未联动”被静默吞掉
+                        log.error("运输任务[{}]交付后状态同步未完全成功，详见同步日志，需人工核查", taskIdToSync);
+                    }
+                } catch (Exception e) {
+                    log.error("运输任务[{}]交付后状态同步失败", taskIdToSync, e);
                 }
-            } catch (Exception e) {
-                log.error("运输任务[{}]交付后状态同步失败", id, e);
-            }
+            });
         }
 
         return result;
     }
 
+    /** 注册事务提交后回调；无事务时立即执行 */
+    private void registerAfterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
+    }
+
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    // 跨服务联动在事务提交后调用，不再开本地事务（原注解因同类自调用本就不生效）
     public boolean syncStatusOnComplete(Long id) {
         if (id == null) {
             log.warn("状态同步失败：运输任务ID为空");

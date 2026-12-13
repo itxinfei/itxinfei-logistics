@@ -53,6 +53,8 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -337,21 +339,47 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
         }
         taskTransportMapper.update(null, update);
 
-        // 10) 运单调度状态 → 已调度（Feign 结果判空，失败回滚）
-        for (Long transportOrderId : transportOrderIds) {
-            TransportOrderDTO updateDto = new TransportOrderDTO();
-            updateDto.setId(transportOrderId);
-            updateDto.setSchedulingStatus(TransportOrderSchedulingStatus.SCHEDULED.getCode());
-            TransportOrderDTO updated = transportOrderFeign.updateById(transportOrderId, updateDto);
-            if (updated == null) {
-                throw new XfException("运单[" + transportOrderId + "]调度状态回写失败，配载确认已回滚");
-            }
-        }
-
         log.info("配载方案[{}]确认完成：任务[{}] 车辆[{}] 司机[{}] 货量 {}件/{}kg/{}m³",
                 plan.getPlanNo(), taskId, dto.getTruckId(), dto.getDriverId(),
                 plannedQty, plannedWeight, plannedVolume);
-        return detail(plan.getId());
+
+        LoadPlanDTO result = detail(plan.getId());
+
+        // 10) 运单调度状态 → 已调度：跨服务写操作移出本地事务，提交后执行（避免长事务占用连接，
+        //     以及「远程已改/本地回滚」双向不一致）；失败仅告警 + 人工核查（D8）。
+        final List<Long> orderIdsToSync = new ArrayList<>(transportOrderIds);
+        registerAfterCommit(() -> syncTransportOrderSchedule(orderIdsToSync));
+
+        return result;
+    }
+
+    /** 注册事务提交后回调；无事务时立即执行 */
+    private void registerAfterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
+    }
+
+    /** 事务提交后回写运单调度状态；单条失败不阻断其余，逐条告警待人工核查 */
+    private void syncTransportOrderSchedule(List<Long> transportOrderIds) {
+        for (Long transportOrderId : transportOrderIds) {
+            try {
+                TransportOrderDTO updateDto = new TransportOrderDTO();
+                updateDto.setId(transportOrderId);
+                updateDto.setSchedulingStatus(TransportOrderSchedulingStatus.SCHEDULED.getCode());
+                transportOrderFeign.updateById(transportOrderId, updateDto);
+            } catch (Exception e) {
+                log.error("[装载确认] 回写运单[{}]调度状态失败，需人工核查（本地配载已提交）: {}",
+                        transportOrderId, e.getMessage(), e);
+            }
+        }
     }
 
     // ==================== 查询 ====================

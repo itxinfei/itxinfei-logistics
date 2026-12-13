@@ -45,6 +45,10 @@ public class XfCompletableFuture {
      */
     public static final CompletableFuture<Map<Long, OrgDTO>> agencyMapFuture(OrgFeign api, Integer agencyType, Set<String> ids, Long countyId) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(ids)) {
+                return new HashMap<>();
+            }
             List<OrgDTO> result = api.list(agencyType, ids.stream().mapToLong(Long::valueOf).boxed().collect(Collectors.toList()), countyId, null, null);
             // 远程调用成功但结果可能为 null，增加判空避免 NPE
             if (result != null) {
@@ -84,6 +88,10 @@ public class XfCompletableFuture {
      */
     public static CompletableFuture<Map<String, TaskPickupDispatchDTO>> taskTranSportMapFuture(PickupDispatchTaskFeign api, Set<String> taskPickupDispatchSet, Integer taskType) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）：空 orderIds 会让下游 findAll 无 WHERE 条件全表扫描
+            if (CollectionUtils.isEmpty(taskPickupDispatchSet)) {
+                return new HashMap<>();
+            }
             TaskPickupDispatchDTO queryDTO = new TaskPickupDispatchDTO();
             queryDTO.setTaskType(taskType);
             // TaskPickupDispatchDTO.orderIds 已 Long 化（订单 ID），调用边界转换

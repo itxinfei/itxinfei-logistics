@@ -230,8 +230,14 @@ public class RabbitGpsTraceConsumer {
                 channel.basicAck(message.getMessageProperties().getDeliveryTag(), false);
                 return;
             }
-            // 租户随消息体透传：设置上下文后，本线程的轨迹落库及告警落库都归属该租户
-            TenantContextHolder.setTenantId(resolveTenant(location.getTenantId()));
+            // 安全边界（《69》A18 同族）：TCP 设备无身份认证，报文携带的 tenantId 不可信，
+            // 禁止据其设定多租户上下文，否则可跨租户写轨迹/告警。当前统一回落默认租户并告警；
+            // 精确归属待 itxinfei-logistics-base 提供「按车辆反查租户」能力后收口。
+            if (StringUtils.hasText(location.getTenantId())) {
+                log.warn("[GPS消费] 报文携带 tenantId={} 已忽略（TCP 入口不可信），回落默认租户 {}",
+                        location.getTenantId(), defaultTenantId);
+            }
+            TenantContextHolder.setTenantId(defaultTenantId);
             LocationRecord locationRecord = buildLocationRecord(location);
             if (locationRecord != null) {
                 locationRecordService.save(locationRecord);
@@ -249,23 +255,6 @@ public class RabbitGpsTraceConsumer {
             // 线程会被容器复用，必须清理避免串租户
             TenantContextHolder.clear();
         }
-    }
-
-    /**
-     * 解析消息携带的租户ID，空白或非法时回落默认租户
-     *
-     * @param tenantId 消息体中的租户ID
-     * @return 可用租户ID
-     */
-    private Long resolveTenant(String tenantId) {
-        if (tenantId != null && !tenantId.trim().isEmpty()) {
-            try {
-                return Long.parseLong(tenantId.trim());
-            } catch (NumberFormatException ignored) {
-                // 非法值落到默认租户
-            }
-        }
-        return defaultTenantId;
     }
 
     /**

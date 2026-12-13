@@ -55,6 +55,10 @@ public class XfCompletableFuture {
 
     public static CompletableFuture<Map<Long, OrgDTO>> businessHallMapFuture(OrgFeign feign, Set<Long> set) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(set)) {
+                return new HashMap<>();
+            }
             List<Long> list = new ArrayList<>(set);
             List<OrgDTO> orgs = feign.listByCountyIds(OrgType.BUSINESS_HALL.getType(), list);
             if (orgs == null) {
@@ -66,6 +70,10 @@ public class XfCompletableFuture {
 
     public static CompletableFuture<Map<String, String>> agencyScopeMapFuture(AgencyScopeFeign feign, Set<String> set) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(set)) {
+                return new HashMap<>();
+            }
             List<String> list = set.stream().collect(Collectors.toList());
             List<AgencyScopeDto> agencyScopeDtos = feign.findAllAgencyScope(null, null, null, list);
             return agencyScopeDtos.stream().collect(Collectors.toMap(AgencyScopeDto::getAreaId, value -> value.getAgencyId()));
@@ -74,6 +82,10 @@ public class XfCompletableFuture {
 
     public static CompletableFuture<Map<String, OrderCargoDto>> orderCargoMapFuture(CargoFeign feign, Set<String> set) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(set)) {
+                return new HashMap<>();
+            }
             List<String> list = set.stream().collect(Collectors.toList());
             List<OrderCargoDto> orderCargoDtos = feign.list(list);
             return orderCargoDtos.stream().collect(Collectors.toMap(OrderCargoDto::getOrderId, value -> value));
@@ -82,6 +94,10 @@ public class XfCompletableFuture {
 
     public static CompletableFuture<Map<String, TransportLineDto>> transportLineIdMapFuture(TransportLineFeign api, Set<String> transportLineIdSet) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(transportLineIdSet)) {
+                return new HashMap<>();
+            }
             List<String> list = transportLineIdSet.stream().collect(Collectors.toList());
             List<TransportLineDto> result = api.findAll(list, null, null);
             return result.stream().collect(Collectors.toMap(TransportLineDto::getId, item -> item));
@@ -90,6 +106,10 @@ public class XfCompletableFuture {
 
     public static CompletableFuture<Map<String, TransportTripsDto>> tripsMapFuture(TransportTripsFeign api, Set<String> tripsIdSet) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(tripsIdSet)) {
+                return new HashMap<>();
+            }
             List<String> list = tripsIdSet.stream().collect(Collectors.toList());
             List<TransportTripsDto> result = api.findAll(null, list);
             // 远程调用失败(fallback 返回 null)时返回空 Map，避免 NPE
@@ -102,6 +122,10 @@ public class XfCompletableFuture {
 
     public static CompletableFuture<Map<String, TruckDto>> truckMapFuture(TruckFeign api, Set<String> truckIdSet) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(truckIdSet)) {
+                return new HashMap<>();
+            }
             List<String> list = truckIdSet.stream().collect(Collectors.toList());
             List<TruckDto> result = api.findAll(list, null);
             return result.stream().collect(Collectors.toMap(TruckDto::getId, item -> item));
@@ -110,6 +134,10 @@ public class XfCompletableFuture {
 
     public static CompletableFuture<Map<Long, UserDTO>> driverMapFuture(UserFeign api, Set<Long> driverIdSet) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(driverIdSet)) {
+                return new HashMap<>();
+            }
             List<Long> list = new ArrayList<>(driverIdSet);
 
             List<UserDTO> result = api.list(list, null, null, null);

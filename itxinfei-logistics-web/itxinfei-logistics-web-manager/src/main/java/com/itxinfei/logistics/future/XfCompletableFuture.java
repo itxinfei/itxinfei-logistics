@@ -27,6 +27,7 @@ import com.itxinfei.logistics.vo.base.transforCenter.business.*;
 import com.itxinfei.logistics.vo.base.userCenter.SysUserVo;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
+import org.springframework.util.CollectionUtils;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -42,6 +43,10 @@ public class XfCompletableFuture {
      */
     public static final CompletableFuture<Map> userMapFuture(UserFeign userFeign, Set<String> userSet, Integer station, String name, String agencyId) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）：空集合打 Feign 会让下游 findAll/list 无 WHERE 条件全表扫描
+            if (CollectionUtils.isEmpty(userSet)) {
+                return new HashMap<>();
+            }
             //查询创建者信息列表
             Long stationId = null;
             if (station != null && station == Constant.UserStation.COURIER.getStation()) {
@@ -89,6 +94,10 @@ public class XfCompletableFuture {
      */
     public static final CompletableFuture<Map> agencyMapFuture(OrgFeign orgFeign, Set<Long> agencySet) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(agencySet)) {
+                return new HashMap<>();
+            }
             //查询所属机构信息列表
             List<OrgDTO> orgList = orgFeign.list(null, new ArrayList<>(agencySet), null, null, null);
             Map<String, AgencyVo> voMap = new HashMap<>();
@@ -115,6 +124,10 @@ public class XfCompletableFuture {
      */
     public static final CompletableFuture<Map> transportLineTypeMapFuture(TransportLineTypeFeign feign, Set<String> transportLineTypeSet) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(transportLineTypeSet)) {
+                return new HashMap<>();
+            }
             List<TransportLineTypeDto> transportLineTypeDtoList = feign.findAll(new ArrayList<>(transportLineTypeSet));
             return transportLineTypeDtoList.stream().map(dto -> {
                 TransportLineTypeVo vo = new TransportLineTypeVo();
@@ -133,6 +146,10 @@ public class XfCompletableFuture {
      */
     public static final CompletableFuture<Map> transportLineMapFuture(TransportLineFeign feign, Set<String> transportLineSet, String agencyId, List<String> agencyIds) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(transportLineSet)) {
+                return new HashMap<>();
+            }
             List<TransportLineDto> transportLineDtoList = feign.findAll(new ArrayList<>(transportLineSet), agencyId, agencyIds);
             return transportLineDtoList.stream().map(dto -> {
                 TransportLineVo vo = new TransportLineVo();
@@ -151,6 +168,10 @@ public class XfCompletableFuture {
      */
     public static final CompletableFuture<Map> fleetMapFuture(FleetFeign feign, Set<String> fleetSet, String agencyId) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(fleetSet)) {
+                return new HashMap<>();
+            }
             //查询所属机构信息列表
             List<FleetDto> fleetList = feign.findAll(new ArrayList<>(fleetSet), agencyId);
             return fleetList.stream().map(fleetDto -> {
@@ -170,6 +191,10 @@ public class XfCompletableFuture {
      */
     public static final CompletableFuture<Map> truckTypeMapFuture(TruckTypeFeign feign, Set<String> truckTypeSet) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(truckTypeSet)) {
+                return new HashMap<>();
+            }
             List<TruckTypeDto> truckTypeDtoList = feign.findAll(new ArrayList<>(truckTypeSet));
             return truckTypeDtoList.stream().map(truckTypeDto -> {
                 TruckTypeVo vo = new TruckTypeVo();
@@ -188,6 +213,10 @@ public class XfCompletableFuture {
      */
     public static final CompletableFuture<Map> truckMapFuture(TruckFeign feign, Set<String> truckSet, String fleetId) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(truckSet)) {
+                return new HashMap<>();
+            }
             List<TruckDto> truckDtoList = feign.findAll(new ArrayList<>(truckSet), fleetId);
             return truckDtoList.stream().map(dto -> {
                 TruckVo vo = new TruckVo();
@@ -206,6 +235,10 @@ public class XfCompletableFuture {
      */
     public static final CompletableFuture<Map> goodsTypeMapFuture(GoodsTypeFeign feign, Set<String> goodsTypeSet) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(goodsTypeSet)) {
+                return new HashMap<>();
+            }
             List<GoodsTypeDto> goodsTypeDtoList = feign.findAll(new ArrayList<>(goodsTypeSet));
             return goodsTypeDtoList.stream().map(goodsTypeDto -> {
                 GoodsTypeVo vo = new GoodsTypeVo();
@@ -264,6 +297,10 @@ public class XfCompletableFuture {
      */
     public static final CompletableFuture<List<OrgDTO>> agencyListFuture(OrgFeign orgFeign, Integer agencyType, List<Long> ids, Long countyId) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(ids)) {
+                return new ArrayList<>();
+            }
             List<OrgDTO> list = orgFeign.list(agencyType, ids, countyId, null, null);
             return list != null ? list : new ArrayList<>();
         });
@@ -277,7 +314,13 @@ public class XfCompletableFuture {
      * @return 执行结果
      */
     public static final CompletableFuture<List<TruckTypeDto>> truckTypeListFuture(TruckTypeFeign feign, List<String> ids) {
-        return AsyncRequestHeaders.supplyAsync(() -> feign.findAll(ids));
+        return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(ids)) {
+                return new ArrayList<>();
+            }
+            return feign.findAll(ids);
+        });
     }
 
     /**
@@ -288,7 +331,13 @@ public class XfCompletableFuture {
      * @return 执行结果
      */
     public static final CompletableFuture<List<GoodsTypeDto>> goodsTypeListFuture(GoodsTypeFeign feign, List<String> ids) {
-        return AsyncRequestHeaders.supplyAsync(() -> feign.findAll(ids));
+        return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(ids)) {
+                return new ArrayList<>();
+            }
+            return feign.findAll(ids);
+        });
     }
 
     /**

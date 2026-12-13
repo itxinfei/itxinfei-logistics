@@ -10,6 +10,7 @@ import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
 import com.itxinfei.logistics.util.Rx;
+import org.springframework.util.CollectionUtils;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -48,6 +49,10 @@ public class XfCompletableFuture {
      */
     public static final CompletableFuture<Map<Long, OrgDTO>> agencyMapFuture(OrgFeign api, Integer agencyType, Set<Long> ids, Long countyId) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(ids)) {
+                return new HashMap<>();
+            }
             // 修改点：Feign 裸返回可能为 null，统一通过 Rx 安全取值，避免 NPE
             List<OrgDTO> result = Rx.list(api.list(agencyType, new ArrayList<>(ids), countyId, null, null));
             return result.stream().collect(Collectors.toMap(OrgDTO::getId, org -> org));
@@ -63,6 +68,10 @@ public class XfCompletableFuture {
      */
     public static CompletableFuture<Map<String, OrderDTO>> orderMapFuture(OrderFeign api, Set<Long> orderSet) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(orderSet)) {
+                return new HashMap<>();
+            }
             // 修改点：Feign 直接返回 List 可能为 null，统一通过 Rx 安全取值；OrderFeign 仍为 String 契约，边界转换
             List<OrderDTO> result = Rx.list(api.findByIds(orderSet.stream().map(String::valueOf).collect(Collectors.toList())));
             return result.stream().collect(Collectors.toMap(OrderDTO::getId, item -> item));
@@ -78,6 +87,10 @@ public class XfCompletableFuture {
      */
     public static CompletableFuture<Map<Long, TransportOrderDTO>> tranOrderMapFuture(TransportOrderFeign api, Set<Long> orderSet) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(orderSet)) {
+                return new HashMap<>();
+            }
             // 修改点：Feign 直接返回 List 可能为 null，统一通过 Rx 安全取值
             List<TransportOrderDTO> result = Rx.list(api.findByOrderIds(new ArrayList<>(orderSet)));
             return result.stream().collect(Collectors.toMap(TransportOrderDTO::getOrderId, item -> item, (v1, v2) -> v1));

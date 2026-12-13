@@ -127,33 +127,16 @@ public class AttachmentController {
     }
 
     /**
-     * 删除附件。经网关 /api/file/attachment（登录态；网关白名单仅 /view/** 匿名，删除不在其列）。
-     * 入参兼容上传后返回的完整 view URL 与库内相对存储路径；
-     * 防穿越范式同 view()：normalize 后必须仍在 uploadRoot 内，并复核扩展名白名单。
+     * 删除附件（已停用）。经网关 /api/file/attachment（登录态；网关白名单仅 /view/** 匿名）。
+     *
+     * <p><b>安全收口（2026-12-13 P0）</b>：原实现只要登录态、知道路径即可删除任意附件，
+     * 无权限点、无归属校验（存储路径不含租户/业务归属），存在跨租户、跨用户越权删除风险。
+     * dev 阶段无调用方，先停用；待「附件归属元数据 + 管理端 BFF 代理删除」方案落地后再开放。
+     * {@link #resolveRelative} 暂留供重开时复用。</p>
      */
     @DeleteMapping("/attachment")
     public Map<String, Object> delete(@RequestParam("filePath") String filePath) {
-        String relative = resolveRelative(filePath);
-        if (relative == null || relative.isEmpty()) {
-            return body(1, "非法文件路径", null);
-        }
-        Path target = uploadRoot.resolve(relative).normalize();
-        if (!target.startsWith(uploadRoot)) {
-            return body(1, "非法文件路径", null);
-        }
-        String ext = extensionOf(target.getFileName().toString());
-        if (ext == null || !ALLOWED_EXT.contains(ext)) {
-            return body(1, "不允许删除该类型文件", null);
-        }
-        if (!Files.isRegularFile(target)) {
-            return body(1, "文件不存在", null);
-        }
-        try {
-            Files.deleteIfExists(target);
-            return body(0, "success", "");
-        } catch (IOException e) {
-            return body(1, "删除失败", null);
-        }
+        return body(1, "附件删除能力已停用，请走管理端业务入口", null);
     }
 
     /**

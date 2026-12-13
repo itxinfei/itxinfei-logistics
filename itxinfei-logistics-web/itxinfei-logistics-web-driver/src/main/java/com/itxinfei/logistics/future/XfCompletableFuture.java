@@ -18,6 +18,7 @@ import com.itxinfei.logistics.util.Rx;
 import com.itxinfei.logistics.vo.AreaSimpleVo;
 import com.itxinfei.logistics.vo.SysUserVo;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.util.CollectionUtils;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -37,6 +38,10 @@ public class XfCompletableFuture {
      */
     public static final CompletableFuture<Map> userMapFuture(UserFeign feign, Set<Long> userSet, Integer station, String name, String agencyId) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(userSet)) {
+                return new HashMap<>();
+            }
             //查询创建者信息列表
             Long stationId = null;
             if (station != null && station == Constant.UserStation.COURIER.getStation()) {
@@ -63,6 +68,10 @@ public class XfCompletableFuture {
      */
     public static final CompletableFuture<List<OrgDTO>> agencyListFuture(OrgFeign feign, Integer agencyType, Set<Long> ids, Long countyId) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(ids)) {
+                return new ArrayList<>();
+            }
             List<OrgDTO> result = feign.list(agencyType, new ArrayList<>(ids), countyId, null, null);
             // 远程调用失败(fallback 返回 null)按空列表降级
             return Rx.list(result);
@@ -81,6 +90,10 @@ public class XfCompletableFuture {
 
     public static CompletableFuture<Map> tripMapFuture(TransportTripsFeign feign, Set<String> tripSet) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(tripSet)) {
+                return new HashMap<>();
+            }
             List<TransportTripsDto> transportTripsDtoList = feign.findAll(null, new ArrayList<>(tripSet));
             return Rx.list(transportTripsDtoList).stream().collect(Collectors.toMap(TransportTripsDto::getId, TransportTripsDto::getName));
         });
@@ -88,6 +101,10 @@ public class XfCompletableFuture {
 
     public static CompletableFuture<Map<Long, TaskTransportDTO>> taskTramsportMapFuture(TransportTaskFeign feign, Set<Long> taskTransportSet) {
         return AsyncRequestHeaders.supplyAsync(() -> {
+            // D-02 空集守卫（《12》§8.1）
+            if (CollectionUtils.isEmpty(taskTransportSet)) {
+                return new HashMap<>();
+            }
             List<TaskTransportDTO> taskTransportDTOList = new ArrayList<>();
             for (Long s : taskTransportSet) {
                 TaskTransportDTO taskTransportDto = feign.findById(s);
