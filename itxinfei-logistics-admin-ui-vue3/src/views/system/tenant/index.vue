@@ -945,7 +945,8 @@ async function handleStatusChange(row: TenantItem): Promise<void> {
       status === CommonStatus.DISABLED ? "确认停用该租户？" : "确认启用该租户？",
       "提示",
       {
-        confirmButtonText: "确定",
+        // 危险确认的动作名跟随实际动作，不用泛化的「确定」
+        confirmButtonText: status === CommonStatus.DISABLED ? "停用" : "启用",
         cancelButtonText: "取消",
         type: "warning",
       }

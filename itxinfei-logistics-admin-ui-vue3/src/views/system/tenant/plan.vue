@@ -220,9 +220,10 @@
           <el-button
             v-hasPerm="['sys:tenant:plan-assign']"
             type="primary"
+            :loading="submitting"
             @click="handlePlanMenuSubmit"
           >
-            确定
+            保存
           </el-button>
           <el-button @click="planMenuDialogVisible = false">取消</el-button>
         </div>
@@ -538,7 +539,8 @@ async function handlePlanMenuSubmit(): Promise<void> {
     .map((node: TreeNodeData) => Number(node.value))
     .filter((value: number) => !Number.isNaN(value));
 
-  loading.value = true;
+  // 用 submitting 而非列表 loading：保存期间只按钮转圈，不把整张表置灰
+  submitting.value = true;
   try {
     await TenantPlanAPI.updatePlanMenus(planId, checkedMenuIds);
     ElMessage.success("菜单配置成功");
@@ -546,7 +548,7 @@ async function handlePlanMenuSubmit(): Promise<void> {
   } catch {
     // 失败已由请求拦截器统一提示，保留抽屉与勾选状态供重试
   } finally {
-    loading.value = false;
+    submitting.value = false;
   }
 }
 
