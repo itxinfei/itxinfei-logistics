@@ -805,7 +805,7 @@ onMounted(loadList);
   width: 160px;
   height: 80px;
   cursor: pointer;
-  background: #fff;
+  background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 4px;
 }

@@ -228,7 +228,7 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="handleSubmit">保存</el-button>
+          <el-button type="primary" :loading="submitting" @click="handleSubmit">保存</el-button>
           <el-button @click="closeDialog">取消</el-button>
         </div>
       </template>
@@ -267,6 +267,9 @@ const { loading, error, list, total, params, fetchData, handleQuery, handleReset
   });
 
 const dialogState = reactive({ title: "", visible: false });
+
+// 提交态：与列表 loading 分离，避免保存期间整表转圈、按钮无反馈
+const submitting = ref(false);
 
 // 敏感项编辑时的当前脱敏值（仅用于占位提示，不回显明文）
 const currentMasked = ref("");
@@ -374,7 +377,7 @@ async function handleSubmit(): Promise<void> {
   const valid = await dataFormRef.value?.validate().catch(() => false);
   if (!valid) return;
 
-  loading.value = true;
+  submitting.value = true;
   try {
     const id = formData.id;
     if (id) {
@@ -390,7 +393,7 @@ async function handleSubmit(): Promise<void> {
   } catch {
     // 失败提示由请求拦截器统一弹出，静默返回
   } finally {
-    loading.value = false;
+    submitting.value = false;
   }
 }
 
