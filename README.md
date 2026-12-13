@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <a href="https://gitee.com/itxinfei/logistics" target="_blank">Gitee</a> ·
+  <a href="https://gitee.com/itxinfei/itxinfei-logistics" target="_blank">Gitee</a> ·
   <a href="https://github.com/itxinfei/logistics" target="_blank">GitHub</a>
 </p>
 
@@ -256,7 +256,7 @@ java -jar itxinfei-logistics-monolith/target/itxinfei-logistics-monolith-1.0.0-S
 **方式二：微服务版**
 
 ```bash
-git clone https://gitee.com/itxinfei/logistics.git
+git clone https://gitee.com/itxinfei/itxinfei-logistics.git
 cd itxinfei-logistics
 docker-compose up -d          # MySQL / Redis / RabbitMQ / Nacos
 # 依次启动 itxinfei-logistics-auth → itxinfei-logistics-gateway → 业务微服务
