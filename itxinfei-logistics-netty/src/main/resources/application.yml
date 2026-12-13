@@ -6,6 +6,12 @@ server:
   port: 8192
   connection-timeout: 50000ms
 
+# Netty TCP 设备上报端口（NettyServer @Value("${netty.port}") 无默认值，必须由配置提供；
+# 与 deploy/apps/docker-compose.app.yml 的 8194 映射一致。2026-12-13 补：补发 Nacos 时
+# 曾以本地 yml 覆盖线上配置导致该键丢失，容器/非命令行启动会因解析不到 netty.port 失败）
+netty:
+  port: ${NETTY_PORT:8194}
+
 spring:
   application:
     name: itxinfei-logistics-netty

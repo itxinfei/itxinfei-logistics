@@ -14,7 +14,7 @@
 | 4 | itxinfei-logistics-web-driver | `/api/web-driver/**` | lb://itxinfei-logistics-web-driver (8162) | StripPrefix=2 | 司机端 BFF（前端 H5 经容器 nginx rewrite /prod-api/web-* → /api/web-*） |
 | 5 | itxinfei-logistics-web-courier | `/api/web-courier/**` | lb://itxinfei-logistics-web-courier (8163) | StripPrefix=2 | 快递员端 BFF |
 | 6 | itxinfei-logistics-web-customer | `/api/web-customer/**` | lb://itxinfei-logistics-web-customer (8164) | StripPrefix=2 | 客户端 BFF |
-| 7 | itxinfei-logistics-netty | `/api/netty-service/**` | lb://itxinfei-logistics-netty (18192) | StripPrefix=2 | 轨迹/定位服务（HTTP 18192；设备 TCP 接入 8899，不经网关） |
+| 7 | itxinfei-logistics-netty | `/api/netty-service/**` | lb://itxinfei-logistics-netty (8192) | StripPrefix=2 | 轨迹/定位服务（HTTP 8192；设备 TCP 接入 8194，不经网关） |
 | 8 | itxinfei-logistics-file-server | `/api/file/**` | lb://itxinfei-logistics-file-server (8195) | StripPrefix=2 | 文件服务；`/api/file/view/**` 匿名放行（img src 无法带 token，URL 末段随机 uuid 不可枚举） |
 
 ## 2. 网关防护基线（与路由配合）
@@ -39,4 +39,4 @@
 | 日期 | 变更 | 提交 |
 |---|---|---|
 | 2026-10-16 | 初版：核对 8 条路由与实际服务一致 | — |
-| 2026-12-13 | 修正端口标注：netty 8185→18192（8185 实为 base）、file-server 9999→8195；与实测监听逐一核对 | — |
+| 2026-12-13 | 修正端口标注：netty 8185→8192（8185 实为 base）、file-server 9999→8195；与实测监听逐一核对 | — |

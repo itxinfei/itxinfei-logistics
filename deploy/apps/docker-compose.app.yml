@@ -310,7 +310,9 @@ services:
     image: xinfei/itxinfei-logistics-base:${ITXINFEI_LOGISTICS_BASE_TAG:-${TAG:?TAG_not_set}}
     container_name: itxinfei-logistics-base
     restart: unless-stopped
-    ports: ["8185:8185"]
+    # 9998 = XXL-Job 执行器回调端口（xxl.job.executor.port，同 dispatch 的 8999）：
+    # admin 在独立 bridge 网，须发布宿主端口 + NACOS/XXL 地址指向宿主 IP 才能回调到执行器
+    ports: ["8185:8185", "9998:9998"]
     healthcheck:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8185; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
