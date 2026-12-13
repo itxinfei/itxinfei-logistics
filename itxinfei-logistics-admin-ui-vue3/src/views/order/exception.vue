@@ -215,7 +215,10 @@ async function loadList() {
     list.value = res?.records ?? [];
     total.value = res?.total ?? 0;
   } catch {
+    // 加载失败由拦截器统一提示；清空旧数据并置错误态
     loadError.value = true;
+    list.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
@@ -268,6 +271,8 @@ async function submitRegister() {
     ElMessage.success("异常登记成功");
     registerVisible.value = false;
     loadList();
+  } catch {
+    // 失败已由请求拦截器统一提示，保持弹窗供修正重试
   } finally {
     submitting.value = false;
   }
@@ -296,6 +301,8 @@ async function submitHandle() {
     ElMessage.success("处理完成");
     handleVisible.value = false;
     loadList();
+  } catch {
+    // 失败已由请求拦截器统一提示，保持弹窗供修正重试
   } finally {
     submitting.value = false;
   }

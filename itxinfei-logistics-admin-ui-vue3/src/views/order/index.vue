@@ -744,7 +744,10 @@ async function loadList() {
     list.value = res?.items ?? [];
     total.value = res?.counts ?? 0;
   } catch {
+    // 加载失败由拦截器统一提示；清空旧数据并置错误态
     loadError.value = true;
+    list.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
@@ -824,11 +827,12 @@ async function handleCancel(row: OrderRecord) {
 
     const warnings = res?.warnings ?? [];
     if (warnings.length > 0) {
-      ElMessageBox.alert(warnings.map((item) => `· ${item}`).join("\n"), "订单已取消，以下事项需人工处理", {
+      // 用户关闭提示弹窗时 Element Plus 会 reject，吞掉避免未处理的 Promise rejection
+      void ElMessageBox.alert(warnings.map((item) => `· ${item}`).join("\n"), "订单已取消，以下事项需人工处理", {
         type: "warning",
         confirmButtonText: "知道了",
         customStyle: { whiteSpace: "pre-line" },
-      });
+      }).catch(() => {});
     } else {
       ElMessage.success("订单已取消");
     }

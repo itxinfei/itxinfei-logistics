@@ -100,7 +100,8 @@ async function loadList() {
     const res = await OrderFeeAPI.list(props.orderId);
     items.value = res?.items ?? [];
   } catch {
-    // 静默：错误由请求拦截器统一提示，避免未捕获的 Promise rejection
+    // 静默：错误由请求拦截器统一提示；清空旧数据避免切换订单后残留
+    items.value = [];
   } finally {
     loading.value = false;
   }
@@ -122,6 +123,8 @@ async function handleCalculate() {
       ElMessage.info("没有可新生成的附加费（已存在或无启用的费用项配置）");
     }
     loadList();
+  } catch {
+    // 失败已由请求拦截器统一提示，按钮恢复可重试
   } finally {
     calculating.value = false;
   }
@@ -161,6 +164,8 @@ async function handleSave() {
     ElMessage.success("补录成功");
     formVisible.value = false;
     loadList();
+  } catch {
+    // 失败已由请求拦截器统一提示，保持弹窗供修正重试
   } finally {
     saving.value = false;
   }

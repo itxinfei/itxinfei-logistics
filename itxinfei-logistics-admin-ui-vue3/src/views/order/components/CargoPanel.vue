@@ -206,8 +206,9 @@ async function loadList() {
   try {
     list.value = await CargoAPI.list(props.orderId);
   } catch {
-    // 拦截器统一提示；标记错误态供列表渲染重试入口
+    // 拦截器统一提示；清空旧数据并标记错误态供列表渲染重试入口
     loadError.value = true;
+    list.value = [];
   } finally {
     loading.value = false;
   }
@@ -315,6 +316,8 @@ async function handleSubmit() {
     formVisible.value = false;
     await loadList();
     emit("change");
+  } catch {
+    // 失败已由请求拦截器统一提示，保持弹窗供修正重试
   } finally {
     saving.value = false;
   }
