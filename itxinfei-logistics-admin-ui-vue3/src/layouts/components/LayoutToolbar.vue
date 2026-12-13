@@ -145,11 +145,14 @@ function logout() {
     type: "warning",
     lockScroll: false,
   }).then(() => {
-    userStore.logout().then(() => {
-      const redirect = ["/404", "/401"].includes(route.path) ? "/" : route.fullPath;
-      router.push(`/login?redirect=${encodeURIComponent(redirect)}`);
-    });
-  });
+    // 取消/关闭确认框不产生未处理拒绝；注销请求失败由请求拦截器统一提示
+    userStore.logout()
+      .then(() => {
+        const redirect = ["/404", "/401"].includes(route.path) ? "/" : route.fullPath;
+        router.push(`/login?redirect=${encodeURIComponent(redirect)}`);
+      })
+      .catch(() => {});
+  }, () => {});
 }
 
 /**
