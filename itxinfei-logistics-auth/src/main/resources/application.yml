@@ -92,3 +92,15 @@ xinfei:
 auth:
   # 短信验证码开关（P0-7d）：true=经 itxinfei-logistics-dispatch 渠道路由发真实短信（需 SMS_ALIYUN_* 与已报备签名/模板）；false=dev 固定码
   sms-code-enabled: ${AUTH_SMS_CODE_ENABLED:false}
+
+# Actuator 端点收敛（T-SEC-02/A6）：仅暴露 health（compose 探针），其余全部关闭。
+# 本服务不使用 RabbitMQ，默认关闭其健康探测，避免回退 localhost:5672 误报 DOWN
+# （与 itxinfei-logistics-aggregation/file-server 口径一致，可用 MANAGEMENT_HEALTH_RABBIT_ENABLED 覆盖）。
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  health:
+    rabbit:
+      enabled: ${MANAGEMENT_HEALTH_RABBIT_ENABLED:false}

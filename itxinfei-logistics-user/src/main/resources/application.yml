@@ -108,3 +108,15 @@ mybatis-plus:
       # 逻辑删除口径 = 建表注释 '0未删 1已删'（docs/mysql/重构v2/*.sql）
       logic-delete-value: 1
       logic-not-delete-value: 0
+
+# Actuator 端点收敛（T-SEC-02/A6）：仅暴露 health（compose 探针），其余全部关闭。
+# 本服务不使用 RabbitMQ，默认关闭其健康探测，避免回退 localhost:5672 误报 DOWN
+# （与 itxinfei-logistics-aggregation/file-server 口径一致，可用 MANAGEMENT_HEALTH_RABBIT_ENABLED 覆盖）。
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  health:
+    rabbit:
+      enabled: ${MANAGEMENT_HEALTH_RABBIT_ENABLED:false}

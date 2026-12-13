@@ -97,6 +97,11 @@ management:
     web:
       exposure:
         include: health
+  # 本 BFF 不使用 RabbitMQ，默认关闭其健康探测，避免回退 localhost:5672 误报 DOWN
+  # （与 itxinfei-logistics-aggregation/file-server 口径一致，可用 MANAGEMENT_HEALTH_RABBIT_ENABLED 覆盖）
+  health:
+    rabbit:
+      enabled: ${MANAGEMENT_HEALTH_RABBIT_ENABLED:false}
 
 # Sa-Token（BFF 仅作出站 Same-Token 消费方，不注册入站登录拦截器，入站仍由网关负责）
 # 关键：token-name 必须与网关/itxinfei-logistics-auth 同为 token，Same-Token 的 Redis key 为 token:var:same-token；
