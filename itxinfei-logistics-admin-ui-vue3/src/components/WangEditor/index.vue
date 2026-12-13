@@ -77,8 +77,12 @@ const editorConfig: Partial<IEditorConfig> = {
   MENU_CONF: {
     uploadImage: {
       async customUpload(file: File, insertFn: InsertFnType) {
-        const data = await FileAPI.uploadFile(file);
-        insertFn(data.url, data.name, data.url);
+        try {
+          const data = await FileAPI.uploadFile(file);
+          insertFn(data.url, data.name, data.url);
+        } catch {
+          // 失败已由请求拦截器统一提示；不插入图片
+        }
       },
     } as any,
   },

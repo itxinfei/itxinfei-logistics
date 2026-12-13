@@ -217,9 +217,13 @@ const handleError = (_error: any) => {
  * 删除文件
  */
 function handleRemove(fileUrl: string) {
-  FileAPI.delete(fileUrl).then(() => {
-    modelValue.value = modelValue.value.filter((file) => file.url !== fileUrl);
-  });
+  FileAPI.delete(fileUrl)
+    .then(() => {
+      modelValue.value = modelValue.value.filter((file) => file.url !== fileUrl);
+    })
+    .catch(() => {
+      // 失败已由请求拦截器统一提示；保留原列表
+    });
 }
 
 /**
@@ -228,7 +232,9 @@ function handleRemove(fileUrl: string) {
 function handleDownload(file: UploadUserFile) {
   const { url, name } = file;
   if (url) {
-    FileAPI.download(url, name);
+    FileAPI.download(url, name).catch(() => {
+      // 失败已由请求拦截器统一提示
+    });
   }
 }
 

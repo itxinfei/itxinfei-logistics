@@ -55,12 +55,18 @@ const getLabelAndTagByValue = async (dictCode: string, value: string | number) =
  */
 const updateLabelAndTag = async () => {
   if (!props.code || props.modelValue === undefined) return;
-  const { label: newLabel, tagType: newTagType } = await getLabelAndTagByValue(
-    props.code,
-    props.modelValue
-  );
-  label.value = newLabel;
-  tagType.value = newTagType as typeof tagType.value;
+  try {
+    const { label: newLabel, tagType: newTagType } = await getLabelAndTagByValue(
+      props.code,
+      props.modelValue
+    );
+    label.value = newLabel;
+    tagType.value = newTagType as typeof tagType.value;
+  } catch {
+    // 失败已由请求拦截器统一提示；清空避免展示错误标签
+    label.value = "";
+    tagType.value = undefined;
+  }
 };
 
 // 初始化或 code 变化时更新标签和标签样式

@@ -278,6 +278,11 @@ function fetchPageData(isRestart = false) {
       total.value = data.total ?? 0;
       pageData.value = data.list ?? [];
     })
+    // 失败已由请求拦截器统一提示；清空列表避免残留旧数据
+    .catch(() => {
+      total.value = 0;
+      pageData.value = [];
+    })
     .finally(() => {
       loading.value = false;
     });

@@ -56,11 +56,15 @@ export function useNotice() {
       isRead: activeStatus.value,
       ...params,
     };
-    const page = await NoticeAPI.getMyNoticePage(query);
-    list.value = page.list || [];
-
-    if (query.isRead === 0) {
-      unreadTotal.value = page.total ?? 0;
+    try {
+      const page = await NoticeAPI.getMyNoticePage(query);
+      list.value = page.list || [];
+      if (query.isRead === 0) {
+        unreadTotal.value = page.total ?? 0;
+      }
+    } catch {
+      // 失败已由请求拦截器统一提示；清空避免残留旧数据
+      list.value = [];
     }
   }
 
@@ -68,12 +72,16 @@ export function useNotice() {
    * 仅查询未读通知总数（不更新列表），用于切换到已读 Tab 后刷新角标
    */
   async function fetchUnreadTotal() {
-    const page = await NoticeAPI.getMyNoticePage({
-      pageNum: 1,
-      pageSize: 1,
-      isRead: 0,
-    });
-    unreadTotal.value = page.total ?? 0;
+    try {
+      const page = await NoticeAPI.getMyNoticePage({
+        pageNum: 1,
+        pageSize: 1,
+        isRead: 0,
+      });
+      unreadTotal.value = page.total ?? 0;
+    } catch {
+      // 失败已由请求拦截器统一提示；保留原角标值
+    }
   }
 
   /**
@@ -103,7 +111,12 @@ export function useNotice() {
     const item = list.value.find((notice: NoticeItem) => notice.id === id);
     const wasUnread = item?.isRead !== 1;
 
-    detail.value = await NoticeAPI.getDetail(id);
+    try {
+      detail.value = await NoticeAPI.getDetail(id);
+    } catch {
+      // 失败已由请求拦截器统一提示；不打开详情、不动列表
+      return;
+    }
     dialogVisible.value = true;
 
     const idx = list.value.findIndex((item: NoticeItem) => item.id === id);
@@ -119,7 +132,12 @@ export function useNotice() {
   async function readAll() {
     if (unreadTotal.value <= 0) return;
 
-    await NoticeAPI.readAll();
+    try {
+      await NoticeAPI.readAll();
+    } catch {
+      // 失败已由请求拦截器统一提示；不改状态
+      return;
+    }
     unreadTotal.value = 0;
     if (activeStatus.value === 0) {
       list.value = [];
