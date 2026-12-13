@@ -197,7 +197,10 @@ async function loadList() {
     list.value = res?.items ?? [];
     total.value = res?.counts ?? 0;
   } catch {
+    // 加载失败由拦截器统一提示；清空旧数据并置错误态
     loadError.value = true;
+    list.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
@@ -292,8 +295,8 @@ async function handleSubmit() {
     }
     formVisible.value = false;
     loadList();
-  } catch (e) {
-    ElMessage.error(e instanceof Error ? e.message : "保存失败");
+  } catch {
+    // 失败由拦截器统一提示；保持弹窗供修正重试
   } finally {
     saving.value = false;
   }
@@ -323,8 +326,8 @@ async function handleDisable(row: MemberRecord) {
       query.value.page -= 1;
     }
     loadList();
-  } catch (e) {
-    ElMessage.error(e instanceof Error ? e.message : "禁用失败");
+  } catch {
+    // 失败由拦截器统一提示，列表保持原状
   }
 }
 
@@ -342,8 +345,8 @@ async function handleEnable(row: MemberRecord) {
     await MemberAPI.enable(row.id!);
     ElMessage.success("已启用");
     loadList();
-  } catch (e) {
-    ElMessage.error(e instanceof Error ? e.message : "启用失败");
+  } catch {
+    // 失败由拦截器统一提示，列表保持原状
   }
 }
 
@@ -365,8 +368,8 @@ async function handleDelete(row: MemberRecord) {
       query.value.page -= 1;
     }
     loadList();
-  } catch (e) {
-    ElMessage.error(e instanceof Error ? e.message : "删除失败");
+  } catch {
+    // 失败由拦截器统一提示，列表保持原状
   }
 }
 

@@ -237,8 +237,10 @@ async function loadList() {
       });
     }
   } catch {
-    // 错误提示由请求拦截器统一弹出；列表保留上次数据，空列表时展示"加载失败 + 重试"
+    // 错误提示由请求拦截器统一弹出；清空旧数据并置错误态
     loadError.value = true;
+    list.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
