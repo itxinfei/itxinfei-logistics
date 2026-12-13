@@ -1191,8 +1191,12 @@ onMounted(async () => {
 // keepAlive：激活恢复数据与轮询，失活停轮询（与在途监控同模式）
 onActivated(async () => {
   if (map.value) {
-    await loadTrucks();
-    renderTrucks();
+    try {
+      await loadTrucks();
+      renderTrucks();
+    } catch {
+      // 失败已由请求拦截器统一提示，保留旧数据
+    }
   }
   startPolling();
 });
