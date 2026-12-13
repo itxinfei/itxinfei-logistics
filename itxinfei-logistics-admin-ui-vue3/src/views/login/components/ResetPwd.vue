@@ -86,6 +86,8 @@ const submit = async () => {
       confirmButtonText: t("login.backToLogin"),
       type: "info",
     });
+  } catch {
+    // 用户通过 ×/ESC 关闭提示：仍由 finally 回到登录页，不产生未处理的 Promise rejection
   } finally {
     // 提示完回到登录页，避免停留在无后续动作的表单上
     toLogin();
@@ -113,8 +115,8 @@ const submit = async () => {
 }
 
 .reset-alert :deep(.el-alert__title) {
-  color: var(--el-text-color-regular);
   font-weight: 500;
+  color: var(--el-text-color-regular);
 }
 
 .reset-hint {
@@ -132,15 +134,15 @@ const submit = async () => {
 }
 
 .reset-back__btn {
-  appearance: none;
-  border: 0;
-  background: transparent;
   padding: var(--space-1) var(--space-2);
-  cursor: pointer;
   font-family: inherit;
   font-size: var(--font-body);
   line-height: 20px;
   color: var(--el-text-color-secondary);
+  appearance: none;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
   border-radius: var(--radius-sm);
   transition:
     color 0.15s ease,

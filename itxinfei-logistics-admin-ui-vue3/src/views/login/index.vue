@@ -273,7 +273,7 @@ async function handleLoginSubmit() {
  */
 function resolveSafeRedirect(raw: unknown): string {
   if (typeof raw !== "string" || !raw) return "/";
-  let path = raw;
+  let path: string;
   try {
     path = decodeURIComponent(raw);
   } catch {
@@ -309,10 +309,10 @@ onMounted(() => getCaptcha());
   /* 输入类控件圆角：按设计系统规范取 4px。
      只在本页局部生效，不动全站 --el-border-radius-base（那是 Element 控件基准）。 */
   --lp-radius-input: 4px;
-
-  min-height: 100vh;
   display: flex;
   flex-direction: column;
+
+  min-height: 100vh;
   background: var(--el-bg-color-page);
 }
 
@@ -323,14 +323,14 @@ onMounted(() => getCaptcha());
   right: var(--space-4);
   z-index: 10;
   display: flex;
-  align-items: center;
   gap: var(--space-3);
+  align-items: center;
 }
 
 .login-layout {
   position: relative;
-  flex: 1;
   display: flex;
+  flex: 1;
   align-items: stretch;
 }
 
@@ -339,11 +339,11 @@ onMounted(() => getCaptcha());
    ============================================================ */
 .lp-scene {
   position: relative;
-  flex: 0 0 54%;
   display: flex;
+  flex: 0 0 54%;
   flex-direction: column;
-  overflow: hidden;
   padding: var(--space-10);
+  overflow: hidden;
   /* 图片加载前/失败时的底色兜底，随明暗主题；右缘分隔线让满铺图与表单区边界干净 */
   background: var(--el-bg-color);
   border-right: 1px solid var(--el-border-color);
@@ -384,17 +384,17 @@ onMounted(() => getCaptcha());
 /* ---- 段 1 · 品牌锁定（桌面品牌锚点：logo 80 + 品牌名 32/700，层级高于主标题） ---- */
 .lp-scene__lockup {
   display: flex;
+  gap: var(--space-5);
   align-items: center;
   justify-content: center;
-  gap: var(--space-5);
   width: 100%;
   animation: lp-fade-up 0.5s var(--ease-out) both;
 }
 
 .lp-scene__mark {
-  height: var(--login-mark-size);
-  width: auto;
   display: block;
+  width: auto;
+  height: var(--login-mark-size);
   border-radius: var(--radius-md);
   box-shadow: var(--login-mark-shadow);
 }
@@ -407,21 +407,21 @@ onMounted(() => getCaptcha());
 
 .lp-scene__name {
   font-size: var(--login-brand-name-size);
-  line-height: 1.2;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  line-height: 1.2;
   color: var(--login-scene-title);
+  letter-spacing: 0.1em;
   text-shadow: var(--login-scene-text-shadow);
 }
 
 .lp-scene__en {
   font-size: var(--login-brand-en-size);
   line-height: 1.4;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
   color: var(--login-scene-en);
-  opacity: 0.9;
+  text-transform: uppercase;
+  letter-spacing: 0.32em;
   text-shadow: var(--login-scene-text-shadow);
+  opacity: 0.9;
 }
 
 /* ---- 段 2 · 产品定位 ---- */
@@ -435,10 +435,10 @@ onMounted(() => getCaptcha());
 .lp-scene__title {
   margin: 0;
   font-size: var(--font-display);
-  line-height: 1.25;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  line-height: 1.25;
   color: var(--login-scene-title);
+  letter-spacing: -0.01em;
   text-shadow: var(--login-scene-text-shadow);
 }
 
@@ -447,8 +447,8 @@ onMounted(() => getCaptcha());
   margin: var(--space-4) auto 0;
   font-size: var(--font-sub);
   line-height: 1.7;
-  text-wrap: balance;
   color: var(--login-scene-sub);
+  text-wrap: balance;
   text-shadow: var(--login-scene-text-shadow);
 }
 
@@ -459,8 +459,8 @@ onMounted(() => getCaptcha());
    ============================================================ */
 .login-form-zone {
   position: relative;
-  flex: 1;
   display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: center;
   /* 上下对称 padding，保证卡片 margin:auto 居中时中心与栏中心重合（§7.7） */
@@ -478,9 +478,9 @@ onMounted(() => getCaptcha());
 /* 版权贴底：桌面端脱离流绝对定位，不挤占卡片居中空间；移动端在媒体查询里回到正常流 */
 .login-form-zone__foot {
   position: absolute;
-  left: 0;
   right: 0;
   bottom: var(--space-8);
+  left: 0;
   width: 100%;
   max-width: 400px;
   margin: 0 auto;
@@ -512,8 +512,8 @@ onMounted(() => getCaptcha());
 .login-card__title {
   margin: 0 0 var(--space-6);
   font-size: var(--font-title);
-  line-height: 28px;
   font-weight: 600;
+  line-height: 28px;
   color: var(--el-text-color-primary);
   text-wrap: balance;
 }
@@ -525,8 +525,8 @@ onMounted(() => getCaptcha());
 
 .login-card :deep(.el-form-item .el-form-item__label) {
   height: auto;
-  margin-bottom: 0;
   padding-bottom: var(--space-2);
+  margin-bottom: 0;
   font-size: var(--font-body);
   line-height: 20px;
   color: var(--el-text-color-secondary);
@@ -559,16 +559,16 @@ onMounted(() => getCaptcha());
 }
 
 .login-card__captcha {
-  flex: 0 0 116px;
-  height: 44px;
-  border: 1px solid var(--el-border-color);
-  border-radius: var(--lp-radius-input);
-  background: var(--el-fill-color-light);
   display: flex;
+  flex: 0 0 116px;
   align-items: center;
   justify-content: center;
+  height: 44px;
   overflow: hidden;
   cursor: pointer;
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color);
+  border-radius: var(--lp-radius-input);
 }
 
 .login-card__captcha img {
@@ -592,15 +592,15 @@ onMounted(() => getCaptcha());
 
 /* 次级操作收敛为中性灰，唯一强调色留给登录按钮 */
 .login-card__forget {
-  appearance: none;
-  border: 0;
-  background: transparent;
   padding: 0;
-  cursor: pointer;
   font-family: inherit;
   font-size: var(--font-body);
   line-height: 20px;
   color: var(--el-text-color-secondary);
+  appearance: none;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
   transition: color 0.15s ease;
 }
 
@@ -778,14 +778,14 @@ onMounted(() => getCaptcha());
   }
 
   .lp-scene__inner {
-    margin: 0;
     align-items: flex-start;
+    margin: 0;
     text-align: left;
   }
 
   .lp-scene__lockup {
-    justify-content: flex-start;
     gap: var(--space-3);
+    justify-content: flex-start;
   }
 
   .lp-scene__mark {
@@ -813,10 +813,10 @@ onMounted(() => getCaptcha());
   }
 
   .lp-scene__desc {
-    margin-left: 0;
-    margin-right: 0;
-    font-size: var(--font-body);
     max-width: none;
+    margin-right: 0;
+    margin-left: 0;
+    font-size: var(--font-body);
   }
 
   .lp-scene__head {
@@ -839,8 +839,8 @@ onMounted(() => getCaptcha());
   /* 移动端版权回到正常流，避免 absolute 与滚动内容重叠；底部加大让位给 fixed 重置按钮 */
   .login-form-zone__foot {
     position: static;
-    margin-top: var(--space-6);
     padding-bottom: calc(var(--space-10) + var(--space-2));
+    margin-top: var(--space-6);
   }
 }
 </style>
