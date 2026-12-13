@@ -361,7 +361,10 @@ function resetForm() {
 }
 
 async function submitForm() {
-  await formRef.value?.validate();
+  const valid = await formRef.value?.validate().catch(() => false);
+  if (!valid) {
+    return;
+  }
   submitting.value = true;
   try {
     if (dialog.value.mode === "edit") {
@@ -373,18 +376,28 @@ async function submitForm() {
     }
     dialog.value.visible = false;
     await loadTree();
+  } catch {
+    // 失败由拦截器统一提示；保持弹窗打开供修正后重试
   } finally {
     submitting.value = false;
   }
 }
 
 async function handleDelete(row: OrgNode) {
-  await ElMessageBox.confirm(
-    `确定删除组织「${row.name}」吗？存在下级组织时将无法删除。`,
-    "删除确认",
-    { type: "warning", confirmButtonText: "删除", cancelButtonText: "取消" }
-  );
-  await OrgAPI.remove(row.id);
+  try {
+    await ElMessageBox.confirm(
+      `确定删除组织「${row.name}」吗？存在下级组织时将无法删除。`,
+      "删除确认",
+      { type: "warning", confirmButtonText: "删除", cancelButtonText: "取消" }
+    );
+  } catch {
+    return; // 用户取消
+  }
+  try {
+    await OrgAPI.remove(row.id);
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
   ElMessage.success("删除成功");
   await loadTree();
 }

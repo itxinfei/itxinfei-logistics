@@ -250,7 +250,10 @@ async function loadList() {
     list.value = res?.records ?? [];
     total.value = res?.total ?? 0;
   } catch {
+    // 失败由拦截器统一提示；清空旧数据并置错误态，避免残留上页结果
     loadError.value = true;
+    list.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
@@ -377,33 +380,25 @@ const saving = ref(false);
 const formRef = ref<FormInstance>();
 const form = reactive<Partial<PriceAgreementRecord>>({});
 
+/** 重量段非必填，但填了就必须下限 ≤ 上限；同时挂在两框上，改任一端都会重校 */
+function validateWeightRange(_rule: unknown, _value: unknown, callback: (error?: Error) => void): void {
+  const min = Number(form.weightMin);
+  const max = Number(form.weightMax);
+  if (form.weightMin != null && form.weightMax != null && Number.isFinite(min) && Number.isFinite(max) && min > max) {
+    callback(new Error("重量下限不能大于上限"));
+  } else {
+    callback();
+  }
+}
+
 const rules: FormRules = {
   memberId: [{ required: true, message: "客户ID不能为空", trigger: "blur" }],
   priceType: [{ required: true, message: "请选择计价方式", trigger: "change" }],
   price: [{ required: true, message: "单价不能为空", trigger: "blur" }],
   discount: [{ required: true, message: "折扣不能为空", trigger: "blur" }],
   effectiveFrom: [{ required: true, message: "生效日期不能为空", trigger: "change" }],
-  // 重量段非必填，但填了就必须下限 ≤ 上限（两框共用同一校验，任一改动都重校）
-  weightMin: [
-    {
-      validator: (_rule: unknown, _value: unknown, callback: (error?: Error) => void) => {
-        const min = Number(form.weightMin);
-        const max = Number(form.weightMax);
-        if (
-          form.weightMin != null &&
-          form.weightMax != null &&
-          Number.isFinite(min) &&
-          Number.isFinite(max) &&
-          min > max
-        ) {
-          callback(new Error("重量下限不能大于上限"));
-        } else {
-          callback();
-        }
-      },
-      trigger: "blur",
-    },
-  ],
+  weightMin: [{ validator: validateWeightRange, trigger: "blur" }],
+  weightMax: [{ validator: validateWeightRange, trigger: "blur" }],
 };
 
 function openForm(row?: PriceAgreementRecord) {
@@ -423,30 +418,48 @@ async function handleSave() {
     formVisible.value = false;
     loadList();
     loadStats();
+  } catch {
+    // 失败由拦截器统一提示；保持弹窗供修正重试
   } finally {
     saving.value = false;
   }
 }
 
 async function handleDisable(row: PriceAgreementRecord) {
-  await ElMessageBox.confirm(
-    `确认停用客户 ${row.memberId} 的价格协议？停用后计费回落默认规则。`,
-    "停用确认",
-    { type: "warning", confirmButtonText: "确认停用", cancelButtonText: "取消" },
-  );
-  await PriceAgreementAPI.disable(row.id);
+  try {
+    await ElMessageBox.confirm(
+      `确认停用客户 ${row.memberId} 的价格协议？停用后计费回落默认规则。`,
+      "停用确认",
+      { type: "warning", confirmButtonText: "确认停用", cancelButtonText: "取消" },
+    );
+  } catch {
+    return; // 用户取消
+  }
+  try {
+    await PriceAgreementAPI.disable(row.id);
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
   ElMessage.success("已停用");
   loadList();
   loadStats();
 }
 
 async function handleEnable(row: PriceAgreementRecord) {
-  await ElMessageBox.confirm(
-    `确认启用客户 ${row.memberId} 的价格协议？启用后计费将按协议价执行。`,
-    "启用确认",
-    { type: "warning", confirmButtonText: "确认启用", cancelButtonText: "取消" },
-  );
-  await PriceAgreementAPI.enable(row.id);
+  try {
+    await ElMessageBox.confirm(
+      `确认启用客户 ${row.memberId} 的价格协议？启用后计费将按协议价执行。`,
+      "启用确认",
+      { type: "warning", confirmButtonText: "确认启用", cancelButtonText: "取消" },
+    );
+  } catch {
+    return; // 用户取消
+  }
+  try {
+    await PriceAgreementAPI.enable(row.id);
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
   ElMessage.success("已启用");
   loadList();
   loadStats();

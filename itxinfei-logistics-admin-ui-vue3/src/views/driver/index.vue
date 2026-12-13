@@ -311,7 +311,10 @@ async function loadList() {
     list.value = res?.items ?? [];
     total.value = res?.counts ?? 0;
   } catch {
+    // 加载失败由拦截器统一提示；清空旧数据并置错误态，避免把过期列表当成当前结果
     loadError.value = true;
+    list.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
@@ -340,7 +343,12 @@ const licenseRevealed = ref(false);
 async function handleRevealLicense() {
   const userId = detail.value?.userId;
   if (!userId) return;
-  const plain = await DriverAPI.getLicensePlaintext(userId);
+  let plain: Awaited<ReturnType<typeof DriverAPI.getLicensePlaintext>>;
+  try {
+    plain = await DriverAPI.getLicensePlaintext(userId);
+  } catch {
+    return; // 失败由拦截器统一提示，保持脱敏态
+  }
   license.value = {
     ...(license.value ?? {}),
     licenseNumber: plain.licenseNumber,
@@ -380,9 +388,14 @@ function retryLoadDetail(): void {
 
 onMounted(() => {
   loadList();
-  CommonSimpleAPI.fleetOptions().then((res) => {
-    fleetOptions.value = res ?? [];
-  });
+  CommonSimpleAPI.fleetOptions()
+    .then((res) => {
+      fleetOptions.value = res ?? [];
+    })
+    .catch(() => {
+      // 车队下拉失败由拦截器统一提示，静默降级为空选项
+      fleetOptions.value = [];
+    });
 });
 
 /** 编辑司机档案（基本信息：年龄/车队；驾驶证：按 userId upsert） */
@@ -475,6 +488,8 @@ async function handleSaveEdit() {
     ElMessage.success("保存成功");
     editVisible.value = false;
     loadList();
+  } catch {
+    // 失败（档案/驾驶证任一端点失败）由拦截器统一提示，保持弹窗供修正重试
   } finally {
     editSubmitting.value = false;
   }
@@ -536,6 +551,8 @@ async function handleCreate() {
     // 司机列表按账号 id 倒序，新建的账号回第 1 页即可见
     query.value.page = 1;
     loadList();
+  } catch {
+    // 失败由拦截器统一提示，保持表单供修正重试
   } finally {
     createSubmitting.value = false;
   }
@@ -551,7 +568,11 @@ async function handleDelete(row: DriverRecord) {
   } catch {
     return; // 用户取消
   }
-  await DriverAPI.remove(row.userId);
+  try {
+    await DriverAPI.remove(row.userId);
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
   ElMessage.success("删除成功");
   // 删掉的是当前页最后一条时回到上一页，避免停在空白页
   if (list.value.length === 1 && query.value.page > 1) {

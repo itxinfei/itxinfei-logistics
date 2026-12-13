@@ -10,9 +10,9 @@
                 <el-form-item label="运单号">
                   <el-input
                     v-model="intakeQuery.waybillNo"
-                placeholder="精确匹配运单号"
-                clearable
-                class="filter-w200"
+                    placeholder="精确匹配运单号"
+                    clearable
+                    class="filter-w200"
                     @keyup.enter="handleIntakeSearch"
                   />
                 </el-form-item>
@@ -362,7 +362,10 @@ async function loadIntake() {
     intakeList.value = res?.items ?? [];
     intakeTotal.value = res?.total ?? 0;
   } catch {
+    // 失败由拦截器统一提示；清空旧数据并置错误态，避免残留上页结果
     intakeLoadError.value = true;
+    intakeList.value = [];
+    intakeTotal.value = 0;
   } finally {
     intakeLoading.value = false;
   }
@@ -450,7 +453,10 @@ async function loadRuleList() {
     ruleList.value = res?.items ?? [];
     ruleTotal.value = res?.total ?? 0;
   } catch {
+    // 失败由拦截器统一提示；清空旧数据并置错误态
     ruleLoadError.value = true;
+    ruleList.value = [];
+    ruleTotal.value = 0;
   } finally {
     ruleLoading.value = false;
   }
@@ -508,7 +514,11 @@ async function submitRule() {
 
 async function handleRuleToggle(row: SortRule) {
   const next = row.status === RuleStatus.ENABLED ? RuleStatus.DISABLED : RuleStatus.ENABLED;
-  await EmsAPI.toggleRuleStatus(row.id, next);
+  try {
+    await EmsAPI.toggleRuleStatus(row.id, next);
+  } catch {
+    return; // 失败由拦截器统一提示，列表保持原状
+  }
   ElMessage.success(`规则已${RULE_STATUS_LABELS[next]}`);
   loadRuleList();
 }
@@ -597,6 +607,23 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
+/* 筛选区控件宽度（原模板内联 style 收口为类，遵 UI 三铁律） */
+.filter-w200 {
+  width: 200px;
+}
+
+.filter-w180 {
+  width: 180px;
+}
+
+.filter-w140 {
+  width: 140px;
+}
+
+.filter-w120 {
+  width: 120px;
+}
+
 .intake-form-table {
   margin-top: var(--space-4);
 }
