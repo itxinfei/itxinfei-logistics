@@ -428,7 +428,11 @@ async function handleSeal(row: LoadPlan) {
   if (!sealNo) {
     return;
   }
-  await LoadPlanAPI.seal(row.id, { sealNo: sealNo.value || undefined });
+  try {
+    await LoadPlanAPI.seal(row.id, { sealNo: sealNo.value || undefined });
+  } catch {
+    return; // 失败由拦截器统一提示，保持列表与抽屉状态供重试
+  }
   ElMessage.success("封签成功");
   await loadList();
   if (detail.value?.id === row.id) {
@@ -454,7 +458,11 @@ async function handleUnseal(row: LoadPlan) {
   if (!remark) {
     return;
   }
-  await LoadPlanAPI.unseal(row.id, remark.value || undefined);
+  try {
+    await LoadPlanAPI.unseal(row.id, remark.value || undefined);
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
   ElMessage.success("解封成功");
   await loadList();
   if (detail.value?.id === row.id) {
@@ -473,7 +481,11 @@ async function handleDeparture(row: LoadPlan) {
   } catch {
     return;
   }
-  await LoadPlanAPI.departure(row.id);
+  try {
+    await LoadPlanAPI.departure(row.id);
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
   ElMessage.success("发车成功，方案转已发车");
   await loadList();
   if (detail.value?.id === row.id) {
@@ -492,7 +504,11 @@ async function handleArrival(row: LoadPlan) {
   } catch {
     return;
   }
-  await LoadPlanAPI.arrival(row.id);
+  try {
+    await LoadPlanAPI.arrival(row.id);
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
   ElMessage.success("到车成功，方案转已卸车");
   await loadList();
   if (detail.value?.id === row.id) {
@@ -510,7 +526,11 @@ async function handleCancel(row: LoadPlan) {
   if (!reason) {
     return;
   }
-  await LoadPlanAPI.cancel(row.id, reason.value || undefined);
+  try {
+    await LoadPlanAPI.cancel(row.id, reason.value || undefined);
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
   ElMessage.success("方案已取消");
   await loadList();
 }
@@ -533,11 +553,15 @@ async function handleExempt(order: { transportOrderId?: string; loadStatus?: num
   if (!remark) {
     return;
   }
-  await LoadPlanAPI.manualConfirm(detail.value.id, {
-    transportOrderId: order.transportOrderId,
-    exceptionCode: "MANUAL_EXEMPT",
-    exceptionRemark: remark.value || undefined,
-  });
+  try {
+    await LoadPlanAPI.manualConfirm(detail.value.id, {
+      transportOrderId: order.transportOrderId,
+      exceptionCode: "MANUAL_EXEMPT",
+      exceptionRemark: remark.value || undefined,
+    });
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
   ElMessage.success("已人工豁免");
   await openDetail(detail.value);
   await loadList();

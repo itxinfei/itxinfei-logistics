@@ -342,6 +342,11 @@ async function loadDrill() {
       taskRows.value = [];
       drillTotal.value = res?.counts ?? 0;
     }
+  } catch {
+    // 失败由拦截器统一提示；清空旧数据避免残留上一阶段结果被误读为当前结果
+    taskRows.value = [];
+    orderRows.value = [];
+    drillTotal.value = 0;
   } finally {
     drillLoading.value = false;
   }
@@ -417,8 +422,17 @@ async function openOrderDetail(row: TransportOrderRecord) {
 }
 
 /** 按上次打开的记录重试加载详情 */
-function retryLoadDetail(): void {
-  lastDetailLoader.value?.();
+async function retryLoadDetail(): Promise<void> {
+  if (!lastDetailLoader.value) return;
+  detailLoading.value = true;
+  detailError.value = false;
+  try {
+    await lastDetailLoader.value();
+  } catch {
+    detailError.value = true;
+  } finally {
+    detailLoading.value = false;
+  }
 }
 
 onMounted(loadBoard);
