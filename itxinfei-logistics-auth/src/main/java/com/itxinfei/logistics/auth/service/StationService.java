@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.itxinfei.logistics.auth.common.BizException;
 import com.itxinfei.logistics.auth.entity.CoreStation;
 import com.itxinfei.logistics.auth.mapper.CoreStationMapper;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -26,7 +27,7 @@ public class StationService {
      * 分页查询，可按岗位名称模糊、所属组织过滤
      */
     public IPage<CoreStation> page(long pageNo, long size, String name, Long orgId) {
-        return stationMapper.selectPage(new Page<>(pageNo, size), Wrappers.<CoreStation>lambdaQuery()
+        return stationMapper.selectPage(new Page<>(PageQuery.normalizePage(pageNo, size), PageQuery.normalizeSize(pageNo, size)), Wrappers.<CoreStation>lambdaQuery()
                 .like(StringUtils.hasText(name), CoreStation::getName, name)
                 .eq(orgId != null, CoreStation::getOrgId, orgId)
                 .orderByDesc(CoreStation::getId));

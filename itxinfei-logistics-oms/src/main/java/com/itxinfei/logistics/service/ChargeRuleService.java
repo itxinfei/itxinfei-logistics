@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.itxinfei.logistics.entity.ChargeRule;
 import com.itxinfei.logistics.mapper.ChargeRuleMapper;
 import com.itxinfei.logistics.service.impl.ReloadDroolsRulesService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,7 +55,7 @@ public class ChargeRuleService {
             wrapper.and(w -> w.like("rule_key", kw).or().like("version", kw));
         }
         wrapper.orderByDesc("update_time").orderByDesc("id");
-        Page<ChargeRule> p = chargeRuleMapper.selectPage(new Page<>(current, size), wrapper);
+        Page<ChargeRule> p = chargeRuleMapper.selectPage(new Page<>(PageQuery.normalizePage(current, size), PageQuery.normalizeSize(current, size)), wrapper);
 
         List<Map<String, Object>> rows = p.getRecords().stream().map(this::toSummary).toList();
         Page<Map<String, Object>> out = new Page<>(p.getCurrent(), p.getSize(), p.getTotal());

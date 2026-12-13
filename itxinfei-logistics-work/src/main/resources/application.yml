@@ -20,6 +20,13 @@ spring:
     import:
       - optional:nacos:itxinfei-logistics-work.yml
   cloud:
+    # 2026-12-13 全栈 Feign 超时收口（《12》§8.5）：此前无 client.config，读超时走 Feign 默认 60s
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 3000
+            read-timeout: 5000
     nacos:
       # 服务注册
       discovery:

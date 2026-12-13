@@ -11,6 +11,7 @@ import com.itxinfei.logistics.mapper.DriverJobMapper;
 import com.itxinfei.logistics.mapper.DriverSettlementDetailMapper;
 import com.itxinfei.logistics.mapper.DriverSettlementMapper;
 import com.itxinfei.logistics.service.IDriverSettlementService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -148,8 +149,8 @@ public class DriverSettlementServiceImpl extends ServiceImpl<DriverSettlementMap
     @Override
     public Page<DriverSettlement> page(Integer page, Integer pageSize, String settleNo, Long driverId, Integer status,
                                        LocalDate periodStart, LocalDate periodEnd) {
-        Page<DriverSettlement> p = new Page<>(page == null || page < 1 ? 1 : page,
-                pageSize == null || pageSize < 1 ? 10 : pageSize);
+        Page<DriverSettlement> p = new Page<>(PageQuery.normalizePage(page, pageSize),
+                PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<DriverSettlement> wrapper = new LambdaQueryWrapper<>();
         wrapper.like(settleNo != null && !settleNo.isBlank(), DriverSettlement::getSettleNo, settleNo)
                 .eq(driverId != null, DriverSettlement::getDriverId, driverId)

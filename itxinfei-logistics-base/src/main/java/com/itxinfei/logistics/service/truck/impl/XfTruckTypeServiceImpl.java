@@ -10,6 +10,7 @@ import com.itxinfei.logistics.entity.truck.XfTruckTypeGoodsType;
 import com.itxinfei.logistics.mapper.truck.XfTruckTypeMapper;
 import com.itxinfei.logistics.service.truck.IPdTruckTypeGoodsTypeService;
 import com.itxinfei.logistics.service.truck.IPdTruckTypeService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,7 +40,7 @@ public class XfTruckTypeServiceImpl extends ServiceImpl<XfTruckTypeMapper, XfTru
     @Override
     public IPage<XfTruckType> findByPage(Integer page, Integer pageSize, String name, BigDecimal allowableLoad,
                                          BigDecimal allowableVolume, Integer status) {
-        Page<XfTruckType> iPage = new Page<>(page, pageSize);
+        Page<XfTruckType> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<XfTruckType> wrapper = new LambdaQueryWrapper<>();
         if (name != null && !name.isEmpty()) {
             wrapper.like(XfTruckType::getName, name);

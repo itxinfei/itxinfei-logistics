@@ -10,6 +10,7 @@ import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskStatus;
 import com.itxinfei.logistics.mapper.TaskPickupDispatchMapper;
 import com.itxinfei.logistics.service.ITaskPickupDispatchService;
 import com.itxinfei.logistics.state.StateTransitionValidator;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -78,7 +79,7 @@ public class TaskPickupDispatchServiceImpl
     @Override
     public IPage<TaskPickupDispatch> findByPage(Integer page, Integer pageSize,
                                                 TaskPickupDispatch dispatch) {
-        Page<TaskPickupDispatch> iPage = new Page<>(page, pageSize);
+        Page<TaskPickupDispatch> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<TaskPickupDispatch> wrapper = new LambdaQueryWrapper<>();
         if (dispatch.getCourierId() != null) {
             wrapper.eq(TaskPickupDispatch::getCourierId, dispatch.getCourierId());

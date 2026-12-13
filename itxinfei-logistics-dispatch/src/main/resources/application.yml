@@ -35,6 +35,13 @@ spring:
       circuitbreaker:
         # Feign 熔断降级总开关（实现为 Resilience4j；各 XxxFeignFallback 由此生效）
         enabled: true
+      # 2026-12-13 全栈 Feign 超时收口（《12》§8.5）：此前无任何 client.config，读超时走 Feign 默认 60s，
+      # 下游抖动会长时间占用业务线程；此处给全局默认值，个别慢接口可按 client 名细粒度覆盖。
+      client:
+        config:
+          default:
+            connect-timeout: 3000
+            read-timeout: 5000
     # 关闭 Resilience4j 执行层的线程切换，保证系统态调度租户透传。
     # 现象：XXL 系统态调度线程已把租户写入 TenantContextHolder（普通 ThreadLocal），但 Feign 真实调用
     # （含出站 RequestInterceptor）被 submit 到隔离线程池执行，ThreadLocal 不传播，

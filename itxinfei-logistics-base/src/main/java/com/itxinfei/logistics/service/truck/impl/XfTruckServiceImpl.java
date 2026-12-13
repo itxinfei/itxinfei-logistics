@@ -8,6 +8,7 @@ import com.itxinfei.logistics.common.utils.Constant;
 import com.itxinfei.logistics.entity.truck.XfTruck;
 import com.itxinfei.logistics.mapper.truck.XfTruckMapper;
 import com.itxinfei.logistics.service.truck.IPdTruckService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
@@ -29,7 +30,7 @@ public class XfTruckServiceImpl extends ServiceImpl<XfTruckMapper, XfTruck> impl
     @Override
     public IPage<XfTruck> findByPage(Integer page, Integer pageSize, Long truckTypeId, String licensePlate,
                                      Long fleetId) {
-        Page<XfTruck> iPage = new Page<>(page, pageSize);
+        Page<XfTruck> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<XfTruck> wrapper = new LambdaQueryWrapper<>();
         if (StringUtils.isNotEmpty(licensePlate)) {
             wrapper.like(XfTruck::getLicensePlate, licensePlate);
@@ -48,7 +49,7 @@ public class XfTruckServiceImpl extends ServiceImpl<XfTruckMapper, XfTruck> impl
     @Override
     public IPage<XfTruck> findByPageByFleetIds(Integer page, Integer pageSize, Long truckTypeId, String licensePlate,
                                                List<Long> fleetIds) {
-        Page<XfTruck> iPage = new Page<>(page, pageSize);
+        Page<XfTruck> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         // 车队ID列表为空（名称未匹配到任何车队）时直接返回空页
         if (fleetIds == null || fleetIds.isEmpty()) {
             return iPage;

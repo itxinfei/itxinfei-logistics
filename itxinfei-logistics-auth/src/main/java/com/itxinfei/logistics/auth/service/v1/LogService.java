@@ -10,6 +10,7 @@ import com.itxinfei.logistics.auth.common.v1.VisitTrendDetail;
 import com.itxinfei.logistics.auth.entity.SysOperationLog;
 import com.itxinfei.logistics.auth.mapper.SysOperationLogMapper;
 import com.itxinfei.logistics.common.utils.SensitiveMasker;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -57,7 +58,7 @@ public class LogService {
 
     public PageResult<LogVO> page(long pageNum, long pageSize, String keywords,
                                   String startTime, String endTime, String logType) {
-        IPage<SysOperationLog> res = logMapper.selectPage(new Page<>(pageNum, pageSize),
+        IPage<SysOperationLog> res = logMapper.selectPage(new Page<>(PageQuery.normalizePage(pageNum, pageSize), PageQuery.normalizeSize(pageNum, pageSize)),
                 Wrappers.<SysOperationLog>lambdaQuery()
                         .and(StringUtils.hasText(keywords), w -> w
                                 .like(SysOperationLog::getIp, keywords)

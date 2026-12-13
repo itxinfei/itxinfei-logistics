@@ -8,6 +8,7 @@ import com.itxinfei.logistics.entity.DriverJob;
 import com.itxinfei.logistics.enums.driverjob.DriverJobStatus;
 import com.itxinfei.logistics.mapper.DriverJobMapper;
 import com.itxinfei.logistics.service.IDriverJobService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -29,7 +30,7 @@ public class DriverJobServiceImpl extends
     @Override
     public IPage<DriverJob> findByPage(Integer page, Integer pageSize, Long id, Long driverId,
                                        Integer status, Long taskTransportId) {
-        Page<DriverJob> iPage = new Page<>(page, pageSize);
+        Page<DriverJob> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<DriverJob> wrapper = new LambdaQueryWrapper<>();
         if (id != null) {
             wrapper.eq(DriverJob::getId, id);

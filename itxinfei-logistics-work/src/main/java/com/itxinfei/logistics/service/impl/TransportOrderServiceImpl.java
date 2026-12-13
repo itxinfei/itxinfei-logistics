@@ -10,6 +10,7 @@ import com.itxinfei.logistics.enums.transportorder.TransportOrderStatus;
 import com.itxinfei.logistics.mapper.TransportOrderMapper;
 import com.itxinfei.logistics.service.ITransportOrderService;
 import com.itxinfei.logistics.state.StateTransitionValidator;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -89,7 +90,7 @@ public class TransportOrderServiceImpl extends
     @Override
     public IPage<TransportOrder> findByPage(Integer page, Integer pageSize, Long orderId,
                                             Integer status, Integer schedulingStatus) {
-        Page<TransportOrder> iPage = new Page<>(page, pageSize);
+        Page<TransportOrder> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<TransportOrder> wrapper = new LambdaQueryWrapper<>();
         if (orderId != null) {
             wrapper.eq(TransportOrder::getOrderId, orderId);

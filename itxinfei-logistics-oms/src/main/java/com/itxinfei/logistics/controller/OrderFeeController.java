@@ -7,6 +7,7 @@ import com.itxinfei.logistics.common.utils.IdConverter;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.entity.OrderFee;
 import com.itxinfei.logistics.service.IOrderFeeService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -76,8 +77,8 @@ public class OrderFeeController {
         if (deny != null) {
             return deny;
         }
-        Page<OrderFee> p = new Page<>(page == null || page < 1 ? 1 : page,
-                pageSize == null || pageSize < 1 ? 10 : Math.min(pageSize, 500));
+        Page<OrderFee> p = new Page<>(PageQuery.normalizePage(page, pageSize),
+                PageQuery.normalizeSize(page, pageSize));
         orderFeeService.page(p, new LambdaQueryWrapper<OrderFee>()
                 .eq(OrderFee::getOrderId, orderId)
                 .orderByAsc(OrderFee::getCreateTime));

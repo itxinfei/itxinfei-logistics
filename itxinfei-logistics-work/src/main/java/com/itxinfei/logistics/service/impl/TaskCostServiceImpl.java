@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.entity.TaskCost;
 import com.itxinfei.logistics.mapper.TaskCostMapper;
 import com.itxinfei.logistics.service.ITaskCostService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,8 +69,8 @@ public class TaskCostServiceImpl extends ServiceImpl<TaskCostMapper, TaskCost>
 
     @Override
     public Page<TaskCost> page(Integer page, Integer pageSize, Long taskTransportId, Long truckId, String costType) {
-        Page<TaskCost> p = new Page<>(page == null || page < 1 ? 1 : page,
-                pageSize == null || pageSize < 1 ? 10 : pageSize);
+        Page<TaskCost> p = new Page<>(PageQuery.normalizePage(page, pageSize),
+                PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<TaskCost> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(taskTransportId != null, TaskCost::getTaskTransportId, taskTransportId)
                 .eq(truckId != null, TaskCost::getTruckId, truckId)

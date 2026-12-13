@@ -47,6 +47,7 @@ import com.itxinfei.logistics.service.ITransportOrderService;
 import com.itxinfei.logistics.service.ITransportOrderTaskService;
 import com.itxinfei.logistics.service.loadplan.ILoadPlanService;
 import com.itxinfei.logistics.state.StateTransitionValidator;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
@@ -400,7 +401,7 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
     public Page<WorkLoadPlan> page(Integer page, Integer pageSize, LoadPlanQueryDTO query) {
         int p = page == null || page < 1 ? 1 : page;
         int ps = pageSize == null || pageSize < 1 ? 10 : pageSize;
-        Page<WorkLoadPlan> iPage = new Page<>(p, ps);
+        Page<WorkLoadPlan> iPage = new Page<>(PageQuery.normalizePage(p, ps), PageQuery.normalizeSize(p, ps));
         LambdaQueryWrapper<WorkLoadPlan> wrapper = new LambdaQueryWrapper<>();
         if (query != null) {
             if (query.getStatus() != null) {

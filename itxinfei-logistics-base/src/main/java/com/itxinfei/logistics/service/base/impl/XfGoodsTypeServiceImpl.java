@@ -9,6 +9,7 @@ import com.itxinfei.logistics.common.utils.Constant;
 import com.itxinfei.logistics.entity.base.XfGoodsType;
 import com.itxinfei.logistics.mapper.base.XfGoodsTypeMapper;
 import com.itxinfei.logistics.service.base.IPdGoodsTypeService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -36,7 +37,7 @@ public class XfGoodsTypeServiceImpl extends ServiceImpl<XfGoodsTypeMapper, XfGoo
     @Override
     public IPage<XfGoodsType> findByPage(Integer page, Integer pageSize, String name, Long truckTypeId,
                                          String truckTypeName, Integer status) {
-        Page<XfGoodsType> xfPage = new Page<>(page, pageSize);
+        Page<XfGoodsType> xfPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         xfPage.addOrder(OrderItem.asc("id"));
         xfPage.setRecords(baseMapper.findByPage(xfPage, name, truckTypeId, truckTypeName, status));
         return xfPage;

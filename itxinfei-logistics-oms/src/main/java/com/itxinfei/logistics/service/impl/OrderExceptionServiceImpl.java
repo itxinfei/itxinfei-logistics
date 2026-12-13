@@ -9,6 +9,7 @@ import com.itxinfei.logistics.entity.OrderException;
 import com.itxinfei.logistics.mapper.OrderExceptionMapper;
 import com.itxinfei.logistics.service.IOrderExceptionService;
 import com.itxinfei.logistics.service.IOrderService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -105,7 +106,8 @@ public class OrderExceptionServiceImpl extends ServiceImpl<OrderExceptionMapper,
     @Override
     public IPage<OrderException> findByPage(Integer page, Integer pageSize, Long orderId,
                                             Integer exceptionType, Integer handleStatus) {
-        Page<OrderException> iPage = new Page<>(page == null ? 1 : page, pageSize == null ? 10 : pageSize);
+        Page<OrderException> iPage = new Page<>(PageQuery.normalizePage(page, pageSize),
+                PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<OrderException> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(orderId != null, OrderException::getOrderId, orderId);
         wrapper.eq(exceptionType != null, OrderException::getExceptionType, exceptionType);

@@ -8,6 +8,7 @@ import com.itxinfei.logistics.auth.common.BizException;
 import com.itxinfei.logistics.auth.entity.SysConfig;
 import com.itxinfei.logistics.auth.mapper.SysConfigMapper;
 import com.itxinfei.logistics.common.config.dynamic.ConfigCrypto;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -42,7 +43,7 @@ public class SysConfigService {
                         .or().like(SysConfig::getConfigKey, keywords))
                 .eq(status != null, SysConfig::getStatus, status)
                 .orderByAsc(SysConfig::getConfigKey);
-        return configMapper.selectPage(new Page<>(pageNo, size), query);
+        return configMapper.selectPage(new Page<>(PageQuery.normalizePage(pageNo, size), PageQuery.normalizeSize(pageNo, size)), query);
     }
 
     /**

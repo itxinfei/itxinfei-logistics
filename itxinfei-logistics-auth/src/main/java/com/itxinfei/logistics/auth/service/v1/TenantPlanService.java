@@ -14,6 +14,7 @@ import com.itxinfei.logistics.auth.entity.SysTenantPlanMenu;
 import com.itxinfei.logistics.auth.mapper.AuthTenantMapper;
 import com.itxinfei.logistics.auth.mapper.SysTenantPlanMapper;
 import com.itxinfei.logistics.auth.mapper.SysTenantPlanMenuMapper;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,7 +41,7 @@ public class TenantPlanService {
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     public PageResult<TenantPlanVO> page(long pageNum, long pageSize, String keywords, Integer status) {
-        IPage<SysTenantPlan> res = planMapper.selectPage(new Page<>(pageNum, pageSize),
+        IPage<SysTenantPlan> res = planMapper.selectPage(new Page<>(PageQuery.normalizePage(pageNum, pageSize), PageQuery.normalizeSize(pageNum, pageSize)),
                 Wrappers.<SysTenantPlan>lambdaQuery()
                         .and(StringUtils.hasText(keywords), w -> w
                                 .like(SysTenantPlan::getName, keywords)

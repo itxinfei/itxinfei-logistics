@@ -23,6 +23,7 @@ import com.itxinfei.logistics.auth.mapper.AuthUserRoleMapper;
 import com.itxinfei.logistics.auth.mapper.CoreOrgMapper;
 import com.itxinfei.logistics.auth.mapper.CoreStationMapper;
 import com.itxinfei.logistics.auth.mapper.RoleMapper;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -83,7 +84,7 @@ public class UserService {
 
     public PageResult<UserVO> page(long pageNum, long pageSize, String keywords,
                                    Integer status, Long deptId) {
-        IPage<AuthUser> result = userMapper.selectPage(new Page<>(pageNum, pageSize),
+        IPage<AuthUser> result = userMapper.selectPage(new Page<>(PageQuery.normalizePage(pageNum, pageSize), PageQuery.normalizeSize(pageNum, pageSize)),
                 Wrappers.<AuthUser>lambdaQuery()
                         .eq(status != null, AuthUser::getStatus, status)
                         .eq(deptId != null, AuthUser::getOrgId, deptId)

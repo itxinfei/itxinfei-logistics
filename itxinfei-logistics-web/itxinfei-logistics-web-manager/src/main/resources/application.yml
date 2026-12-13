@@ -38,6 +38,12 @@ spring:
     openfeign:
       circuitbreaker:
         enabled: true
+      # 2026-12-13 全栈 Feign 超时收口（《12》§8.5）：此前无 client.config，读超时走 Feign 默认 60s
+      client:
+        config:
+          default:
+            connect-timeout: 3000
+            read-timeout: 5000
     # 大屏 dashboard 与车型/车辆/线路等档案异步富化：Feign 真实调用被 Resilience4j 默认
     # cachedThreadPool 二次 submit 切到池化线程（pool-N），RequestContextHolder 与
     # AsyncRequestHeaders 异步快照双重丢失→下游回落 tenant=0→面板空、关联名 null。

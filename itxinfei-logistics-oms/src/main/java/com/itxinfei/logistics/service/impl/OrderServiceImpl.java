@@ -21,6 +21,7 @@ import com.itxinfei.logistics.enums.OrderStatusTransitions;
 import com.itxinfei.logistics.mapper.OrderMapper;
 import com.itxinfei.logistics.service.IOrderService;
 import com.itxinfei.logistics.service.SettlementService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import org.kie.api.runtime.KieContainer;
 import org.kie.api.runtime.KieSession;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -252,7 +253,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
 
     @Override
     public IPage<Order> findByPage(Integer page, Integer pageSize, Order order) {
-        Page<Order> iPage = new Page<>(page, pageSize);
+        Page<Order> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<Order> lambdaQueryWrapper = new LambdaQueryWrapper<>();
         if (order.getId() != null) {
             lambdaQueryWrapper.eq(Order::getId, order.getId());
@@ -340,7 +341,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         Integer page = orderSearchDTO.getPage();
         Integer pageSize = orderSearchDTO.getPageSize();
 
-        IPage<Order> ipage = new Page<>(page, pageSize);
+        IPage<Order> ipage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
 
         LambdaQueryWrapper<Order> orderQueryWrapper = new LambdaQueryWrapper<>();
         Long searchId = IdConverter.toLong(orderSearchDTO.getId());

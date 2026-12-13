@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.entity.TransportOrderTask;
 import com.itxinfei.logistics.mapper.TransportOrderTaskMapper;
 import com.itxinfei.logistics.service.ITransportOrderTaskService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -28,7 +29,7 @@ public class TransportOrderTaskServiceImpl extends
     @Override
     public IPage<TransportOrderTask> findByPage(Integer page, Integer pageSize,
                                                 Long transportOrderId, Long taskId) {
-        Page<TransportOrderTask> iPage = new Page<>(page, pageSize);
+        Page<TransportOrderTask> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<TransportOrderTask> wrapper = new LambdaQueryWrapper<>();
         if (transportOrderId != null) {
             wrapper.eq(TransportOrderTask::getTransportOrderId, transportOrderId);

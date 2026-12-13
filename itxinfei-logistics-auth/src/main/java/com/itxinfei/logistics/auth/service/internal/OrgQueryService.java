@@ -10,6 +10,7 @@ import com.itxinfei.logistics.auth.mapper.CoreOrgMapper;
 import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.DTO.OrgTreeDTO;
 import com.itxinfei.logistics.common.utils.PageResponse;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.cache.annotation.Cacheable;
@@ -110,7 +111,7 @@ public class OrgQueryService {
                                          Long cityId, String latitude, String longitude) {
         long pageNo = page == null ? 1 : page;
         long size = pageSize == null ? 10 : pageSize;
-        IPage<CoreOrg> result = orgMapper.pageLike(new Page<>(pageNo, size),
+        IPage<CoreOrg> result = orgMapper.pageLike(new Page<>(PageQuery.normalizePage(pageNo, size), PageQuery.normalizeSize(pageNo, size)),
                 cityId, keyword, latitude, longitude);
         List<OrgDTO> items = result.getRecords().stream()
                 .map(this::toSimpleDTO).collect(Collectors.toList());

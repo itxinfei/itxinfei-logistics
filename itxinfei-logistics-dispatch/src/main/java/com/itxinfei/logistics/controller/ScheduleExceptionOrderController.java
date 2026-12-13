@@ -9,6 +9,7 @@ import com.itxinfei.logistics.entity.ScheduleExceptionOrder;
 import com.itxinfei.logistics.service.IScheduleExceptionOrderService;
 import com.itxinfei.logistics.service.IScheduleJobService;
 import com.itxinfei.logistics.utils.IdConvert;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -61,7 +62,7 @@ public class ScheduleExceptionOrderController {
         wrapper.eq(orderIdLong != null, ScheduleExceptionOrder::getOrderId, orderIdLong);
         wrapper.orderByAsc(ScheduleExceptionOrder::getStatus).orderByDesc(ScheduleExceptionOrder::getCreateTime);
 
-        IPage<ScheduleExceptionOrder> result = scheduleExceptionOrderService.page(new Page<>(page, pageSize), wrapper);
+        IPage<ScheduleExceptionOrder> result = scheduleExceptionOrderService.page(new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize)), wrapper);
         return Result.ok().put("data", result);
     }
 

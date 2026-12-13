@@ -8,6 +8,7 @@ import com.itxinfei.logistics.common.utils.Constant;
 import com.itxinfei.logistics.entity.transportline.XfTransportLine;
 import com.itxinfei.logistics.mapper.transportline.XfTransportLineMapper;
 import com.itxinfei.logistics.service.transportline.IPdTransportLineService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
@@ -29,7 +30,7 @@ public class XfTransportLineServiceImpl extends ServiceImpl<XfTransportLineMappe
     @Override
     public IPage<XfTransportLine> findByPage(Integer page, Integer pageSize, String lineNumber, String name,
                                              Long transportLineTypeId) {
-        Page<XfTransportLine> iPage = new Page<>(page, pageSize);
+        Page<XfTransportLine> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<XfTransportLine> wrapper = new LambdaQueryWrapper<>();
         if (StringUtils.isNotEmpty(name)) {
             wrapper.like(XfTransportLine::getName, name);

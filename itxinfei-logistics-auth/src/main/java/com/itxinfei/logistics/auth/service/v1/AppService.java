@@ -10,6 +10,7 @@ import com.itxinfei.logistics.auth.common.v1.PageResult;
 import com.itxinfei.logistics.auth.entity.SysApp;
 import com.itxinfei.logistics.auth.mapper.SysAppMapper;
 import com.itxinfei.logistics.common.config.dynamic.ConfigCrypto;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,7 +37,7 @@ public class AppService {
 
     public PageResult<AppVO> page(long pageNum, long pageSize, String keywords,
                                   Integer status, String platform) {
-        IPage<SysApp> res = appMapper.selectPage(new Page<>(pageNum, pageSize),
+        IPage<SysApp> res = appMapper.selectPage(new Page<>(PageQuery.normalizePage(pageNum, pageSize), PageQuery.normalizeSize(pageNum, pageSize)),
                 Wrappers.<SysApp>lambdaQuery()
                         .and(StringUtils.hasText(keywords), w -> w
                                 .like(SysApp::getAppName, keywords)

@@ -10,6 +10,7 @@ import com.itxinfei.logistics.enums.BusinessType;
 import com.itxinfei.logistics.enums.CoordSystem;
 import com.itxinfei.logistics.service.ILocationRecordService;
 import com.itxinfei.logistics.utils.CoordTransform;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -212,7 +213,7 @@ public class GpsTraceController {
         }
         wrapper.orderByDesc(LocationRecord::getCreateTime);
 
-        IPage<LocationRecord> page = locationRecordService.page(new Page<>(pageNum, pageSize), wrapper);
+        IPage<LocationRecord> page = locationRecordService.page(new Page<>(PageQuery.normalizePage(pageNum, pageSize), PageQuery.normalizeSize(pageNum, pageSize)), wrapper);
         // 出口归一与 replay/latest/latestAll/byTasks 同口径：lng/lat 恒 WGS84、bd09Lng/bd09Lat 恒 BD09
         fillDisplayCoords(page.getRecords());
         Map<String, Object> data = new HashMap<>();

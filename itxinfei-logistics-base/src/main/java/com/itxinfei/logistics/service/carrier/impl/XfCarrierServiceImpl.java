@@ -9,6 +9,7 @@ import com.itxinfei.logistics.entity.carrier.XfCarrierTruck;
 import com.itxinfei.logistics.mapper.carrier.XfCarrierMapper;
 import com.itxinfei.logistics.service.carrier.IPdCarrierService;
 import com.itxinfei.logistics.service.carrier.IPdCarrierTruckService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,7 +79,7 @@ public class XfCarrierServiceImpl extends ServiceImpl<XfCarrierMapper, XfCarrier
                 .like(StringUtils.isNotBlank(name), XfCarrier::getName, name)
                 .eq(status != null, XfCarrier::getStatus, status)
                 .orderByDesc(XfCarrier::getCreateTime);
-        return page(new Page<>(p, ps), wrapper);
+        return page(new Page<>(PageQuery.normalizePage(p, ps), PageQuery.normalizeSize(p, ps)), wrapper);
     }
 
     @Override

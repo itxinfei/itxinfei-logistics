@@ -6,6 +6,7 @@ import com.itxinfei.logistics.DTO.OrderDTO;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.entity.MessageTemplate;
 import com.itxinfei.logistics.mapper.MessageTemplateMapper;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,7 +71,7 @@ public class MessageTemplateService {
             wrapper.and(w -> w.like("tpl_code", kw).or().like("tpl_name", kw).or().like("content", kw));
         }
         wrapper.orderByAsc("tpl_scene").orderByAsc("tpl_code");
-        Page<MessageTemplate> p = messageTemplateMapper.selectPage(new Page<>(current, size), wrapper);
+        Page<MessageTemplate> p = messageTemplateMapper.selectPage(new Page<>(PageQuery.normalizePage(current, size), PageQuery.normalizeSize(current, size)), wrapper);
 
         List<Map<String, Object>> rows = p.getRecords().stream().map(this::toSummary).toList();
         Page<Map<String, Object>> out = new Page<>(p.getCurrent(), p.getSize(), p.getTotal());

@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.entity.PriceAgreement;
 import com.itxinfei.logistics.mapper.PriceAgreementMapper;
 import com.itxinfei.logistics.service.IPriceAgreementService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -113,7 +114,7 @@ public class PriceAgreementServiceImpl extends ServiceImpl<PriceAgreementMapper,
             wrapper.eq(PriceAgreement::getStatus, status);
         }
         wrapper.orderByDesc(PriceAgreement::getId);
-        return this.page(new Page<>(p, ps), wrapper);
+        return this.page(new Page<>(PageQuery.normalizePage(p, ps), PageQuery.normalizeSize(p, ps)), wrapper);
     }
 
     @Override

@@ -7,6 +7,7 @@ import com.itxinfei.logistics.common.CustomIdGenerator;
 import com.itxinfei.logistics.entity.DecisionLog;
 import com.itxinfei.logistics.mapper.DecisionLogMapper;
 import com.itxinfei.logistics.service.IDecisionLogService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -75,8 +76,8 @@ public class DecisionLogServiceImpl extends ServiceImpl<DecisionLogMapper, Decis
 
     @Override
     public Page<DecisionLog> page(Integer page, Integer pageSize, String businessType, Long businessId) {
-        Page<DecisionLog> p = new Page<>(page == null || page < 1 ? 1 : page,
-                pageSize == null || pageSize < 1 ? 10 : pageSize);
+        Page<DecisionLog> p = new Page<>(PageQuery.normalizePage(page, pageSize),
+                PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<DecisionLog> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(StringUtils.isNotBlank(businessType), DecisionLog::getBusinessType, businessType)
                 .eq(businessId != null, DecisionLog::getBusinessId, businessId)

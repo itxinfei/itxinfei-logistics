@@ -8,6 +8,7 @@ import com.itxinfei.logistics.controller.support.IdConverter;
 import com.itxinfei.logistics.converter.AddressBookConverter;
 import com.itxinfei.logistics.entity.AddressBook;
 import com.itxinfei.logistics.service.IAddressBookService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.log4j.Log4j2;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -92,7 +93,7 @@ public class AddressBookInternalController {
                                              @RequestParam("pageSize") Integer pageSize,
                                              @RequestParam("memberId") String memberId,
                                              @RequestParam(value = "keyword", required = false) String keyword) {
-        Page<AddressBook> iPage = new Page<>(page, pageSize);
+        Page<AddressBook> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         Page<AddressBook> pageResult = addressBookService.lambdaQuery()
                 .eq(StringUtils.isNotEmpty(memberId), AddressBook::getMemberId, IdConverter.toLong(memberId))
                 .and(StringUtils.isNotEmpty(keyword), wrapper ->

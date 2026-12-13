@@ -19,6 +19,7 @@ import com.itxinfei.logistics.auth.mapper.AuthTenantMapper;
 import com.itxinfei.logistics.auth.mapper.AuthUserMapper;
 import com.itxinfei.logistics.auth.mapper.AuthUserRoleMapper;
 import com.itxinfei.logistics.auth.mapper.TenantMenuMapper;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -57,7 +58,7 @@ public class TenantService {
     private static final Set<Long> BUILTIN_TENANT_IDS = Set.of(0L, 1L);
 
     public PageResult<TenantVO> page(long pageNum, long pageSize, String keywords, Integer status) {
-        IPage<AuthTenant> res = tenantMapper.selectPage(new Page<>(pageNum, pageSize),
+        IPage<AuthTenant> res = tenantMapper.selectPage(new Page<>(PageQuery.normalizePage(pageNum, pageSize), PageQuery.normalizeSize(pageNum, pageSize)),
                 Wrappers.<AuthTenant>lambdaQuery()
                         .and(StringUtils.hasText(keywords), w -> w
                                 .like(AuthTenant::getName, keywords)

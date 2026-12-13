@@ -12,6 +12,7 @@ import com.itxinfei.logistics.entity.AlarmRecord;
 import com.itxinfei.logistics.enums.AlarmTypeEnum;
 import com.itxinfei.logistics.enums.ExceptionType;
 import com.itxinfei.logistics.service.IAlarmRecordService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -113,7 +114,7 @@ public class AlarmController {
         }
         wrapper.orderByDesc(AlarmRecord::getAlarmTime);
 
-        IPage<AlarmRecord> result = alarmRecordService.page(new Page<>(page, pageSize), wrapper);
+        IPage<AlarmRecord> result = alarmRecordService.page(new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize)), wrapper);
         // 展示富化（display-only，fail-open）：逐行按 truckId 查车牌，
         // itxinfei-logistics-base 不可用/查不到时保持 null，前端回落显示 truckId，不阻断主流程
         for (AlarmRecord record : result.getRecords()) {

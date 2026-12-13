@@ -25,6 +25,7 @@ import com.itxinfei.logistics.service.ITaskTransportService;
 import com.itxinfei.logistics.service.ITransportOrderTaskService;
 import com.itxinfei.logistics.service.state.IStatusTransitionHistoryService;
 import com.itxinfei.logistics.state.StateTransitionValidator;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
@@ -214,7 +215,7 @@ public class TaskTransportServiceImpl extends
 
     @Override
     public IPage<TaskTransport> findByPage(Integer page, Integer pageSize, Long id, Integer status) {
-        Page<TaskTransport> iPage = new Page<>(page, pageSize);
+        Page<TaskTransport> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<TaskTransport> wrapper = new LambdaQueryWrapper<>();
         if (id != null) {
             wrapper.eq(TaskTransport::getId, id);

@@ -15,6 +15,7 @@ import com.itxinfei.logistics.auth.entity.RoleMenu;
 import com.itxinfei.logistics.auth.mapper.AuthUserRoleMapper;
 import com.itxinfei.logistics.auth.mapper.RoleMapper;
 import com.itxinfei.logistics.auth.mapper.RoleMenuMapper;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +38,7 @@ public class RoleService {
     private final AuthUserRoleMapper userRoleMapper;
 
     public PageResult<RoleVO> page(long pageNum, long pageSize, String keywords) {
-        IPage<Role> result = roleMapper.selectPage(new Page<>(pageNum, pageSize),
+        IPage<Role> result = roleMapper.selectPage(new Page<>(PageQuery.normalizePage(pageNum, pageSize), PageQuery.normalizeSize(pageNum, pageSize)),
                 Wrappers.<Role>lambdaQuery()
                         .and(StringUtils.hasText(keywords), w -> w
                                 .like(Role::getName, keywords)

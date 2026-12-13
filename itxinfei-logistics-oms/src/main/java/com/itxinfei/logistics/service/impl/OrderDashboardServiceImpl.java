@@ -12,6 +12,7 @@ import com.itxinfei.logistics.entity.Order;
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.mapper.OrderMapper;
 import com.itxinfei.logistics.service.IOrderDashboardService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -131,7 +132,7 @@ public class OrderDashboardServiceImpl extends ServiceImpl<OrderMapper, Order> i
                         Order::getStatus, Order::getCreateTime)
                 .in(Order::getStatus, codes(PENDING_BUCKET))
                 .orderByDesc(Order::getId);
-        IPage<Order> page = this.page(new Page<>(1, size), wrapper);
+        IPage<Order> page = this.page(new Page<>(PageQuery.normalizePage(1, size), PageQuery.normalizeSize(1, size)), wrapper);
 
         return page.getRecords().stream().map(o -> {
             PendingOrderDTO dto = new PendingOrderDTO();

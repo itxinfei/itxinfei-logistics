@@ -22,6 +22,7 @@ import com.itxinfei.logistics.enums.transporttask.TransportTaskStatus;
 import com.itxinfei.logistics.mapper.WebManagerMapper;
 import com.itxinfei.logistics.service.WebManagerService;
 import com.itxinfei.logistics.support.PageResponses;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -40,7 +41,7 @@ public class WebManagerServiceImpl implements WebManagerService {
     public PageResponse<DriverJobDTO> findDriverJobByPage(DriverJobQueryDTO dto) {
         int page = PageResponses.page(dto.getPage());
         int pageSize = PageResponses.pageSize(dto.getPageSize());
-        IPage<DriverJobDTO> iPage = new Page<>(page, pageSize);
+        IPage<DriverJobDTO> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         webManagerMapper.findDriverJobByPage(iPage, dto);
         return PageResponses.of(iPage, page, pageSize);
     }
@@ -49,7 +50,7 @@ public class WebManagerServiceImpl implements WebManagerService {
     public PageResponse<TaskPickupDispatchDTO> findTaskPickupDispatchJobByPage(TaskPickupDispatchQueryDTO dto) {
         int page = PageResponses.page(dto.getPage());
         int pageSize = PageResponses.pageSize(dto.getPageSize());
-        IPage<TaskPickupDispatchDTO> iPage = new Page<>(page, pageSize);
+        IPage<TaskPickupDispatchDTO> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         webManagerMapper.findTaskPickupDispatchJobByPage(iPage, dto);
         return PageResponses.of(iPage, page, pageSize);
     }
@@ -58,7 +59,7 @@ public class WebManagerServiceImpl implements WebManagerService {
     public PageResponse<TransportOrderDTO> findTransportOrderByPage(TransportOrderQueryDTO dto) {
         int page = PageResponses.page(dto.getPage());
         int pageSize = PageResponses.pageSize(dto.getPageSize());
-        IPage<TransportOrderDTO> iPage = new Page<>(page, pageSize);
+        IPage<TransportOrderDTO> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         webManagerMapper.findTransportOrderByPage(iPage, dto);
         return PageResponses.of(iPage, page, pageSize);
     }
@@ -67,7 +68,7 @@ public class WebManagerServiceImpl implements WebManagerService {
     public PageResponse<TaskTransportDTO> findTaskTransportByPage(TaskTransportQueryDTO dto) {
         int page = PageResponses.page(dto.getPage());
         int pageSize = PageResponses.pageSize(dto.getPageSize());
-        IPage<TaskTransportDTO> iPage = new Page<>(page, pageSize);
+        IPage<TaskTransportDTO> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         webManagerMapper.findTaskTransportByPage(iPage, dto);
         return PageResponses.of(iPage, page, pageSize);
     }

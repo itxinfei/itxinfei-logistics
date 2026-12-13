@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.entity.FeeItem;
 import com.itxinfei.logistics.mapper.FeeItemMapper;
 import com.itxinfei.logistics.service.IFeeItemService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -102,6 +103,6 @@ public class FeeItemServiceImpl extends ServiceImpl<FeeItemMapper, FeeItem> impl
             wrapper.eq(FeeItem::getStatus, status);
         }
         wrapper.orderByDesc(FeeItem::getId);
-        return this.page(new Page<>(p, ps), wrapper);
+        return this.page(new Page<>(PageQuery.normalizePage(p, ps), PageQuery.normalizeSize(p, ps)), wrapper);
     }
 }

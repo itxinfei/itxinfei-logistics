@@ -13,6 +13,7 @@ import com.itxinfei.logistics.auth.entity.SysNotice;
 import com.itxinfei.logistics.auth.entity.SysNoticeRead;
 import com.itxinfei.logistics.auth.mapper.NoticeReadMapper;
 import com.itxinfei.logistics.auth.mapper.SysNoticeMapper;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,7 +44,7 @@ public class NoticeService {
 
     public PageResult<NoticeItemVO> page(long pageNum, long pageSize, String title,
                                          Integer publishStatus) {
-        IPage<SysNotice> res = noticeMapper.selectPage(new Page<>(pageNum, pageSize),
+        IPage<SysNotice> res = noticeMapper.selectPage(new Page<>(PageQuery.normalizePage(pageNum, pageSize), PageQuery.normalizeSize(pageNum, pageSize)),
                 Wrappers.<SysNotice>lambdaQuery()
                         .like(StringUtils.hasText(title), SysNotice::getTitle, title)
                         .eq(publishStatus != null, SysNotice::getStatus, publishStatus)

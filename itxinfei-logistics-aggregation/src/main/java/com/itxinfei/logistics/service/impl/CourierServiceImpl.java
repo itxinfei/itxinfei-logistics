@@ -7,6 +7,7 @@ import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.mapper.CourierMapper;
 import com.itxinfei.logistics.service.CourierService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -21,7 +22,7 @@ public class CourierServiceImpl implements CourierService {
 
     @Override
     public PageResponse<TaskPickupDispatchDTO> findByPage(AppCourierQueryDTO dto) {
-        Page<TaskPickupDispatchDTO> page = new Page<>(dto.getPage(), dto.getPageSize());
+        Page<TaskPickupDispatchDTO> page = new Page<>(PageQuery.normalizePage(dto.getPage(), dto.getPageSize()), PageQuery.normalizeSize(dto.getPage(), dto.getPageSize()));
         IPage<TaskPickupDispatchDTO> iPage = courierMapper.findByPage(page, dto);
         return PageResponse.<TaskPickupDispatchDTO>builder()
                 .counts(iPage.getTotal())

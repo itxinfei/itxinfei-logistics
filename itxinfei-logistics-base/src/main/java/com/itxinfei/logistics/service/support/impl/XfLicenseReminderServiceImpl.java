@@ -16,6 +16,7 @@ import com.itxinfei.logistics.mapper.truck.XfTruckLicenseMapper;
 import com.itxinfei.logistics.mapper.truck.XfTruckMapper;
 import com.itxinfei.logistics.mapper.user.XfTruckDriverLicenseMapper;
 import com.itxinfei.logistics.service.support.IPdLicenseReminderService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -65,7 +66,7 @@ public class XfLicenseReminderServiceImpl extends ServiceImpl<XfLicenseReminderM
                 .eq(status != null, XfLicenseReminder::getStatus, status)
                 .eq(ownerId != null, XfLicenseReminder::getOwnerId, ownerId)
                 .orderByDesc(XfLicenseReminder::getDueDate);
-        return page(new Page<>(page, pageSize), wrapper);
+        return page(new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize)), wrapper);
     }
 
     @Override

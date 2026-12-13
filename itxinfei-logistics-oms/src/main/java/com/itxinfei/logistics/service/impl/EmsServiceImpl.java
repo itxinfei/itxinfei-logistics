@@ -27,6 +27,7 @@ import com.itxinfei.logistics.mapper.EmsSortRuleMapper;
 import com.itxinfei.logistics.service.IEmsService;
 import com.itxinfei.logistics.service.IOrderCargoService;
 import com.itxinfei.logistics.service.IOrderService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -161,7 +162,7 @@ public class EmsServiceImpl implements IEmsService {
             wrapper.eq(EmsIntakeRecord::getSortStatus, sortStatus);
         }
         wrapper.orderByDesc(EmsIntakeRecord::getCreateTime);
-        return intakeMapper.selectPage(new Page<>(page, pageSize), wrapper);
+        return intakeMapper.selectPage(new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize)), wrapper);
     }
 
     /** ---------- EMS-02 分拣路由规则 ---------- */
@@ -176,7 +177,7 @@ public class EmsServiceImpl implements IEmsService {
             wrapper.eq(EmsSortRule::getStatus, status);
         }
         wrapper.orderByAsc(EmsSortRule::getPriority).orderByDesc(EmsSortRule::getUpdateTime);
-        return ruleMapper.selectPage(new Page<>(page, pageSize), wrapper);
+        return ruleMapper.selectPage(new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize)), wrapper);
     }
 
     @Override
@@ -312,7 +313,7 @@ public class EmsServiceImpl implements IEmsService {
             wrapper.eq(EmsSortResult::getLineId, lineId);
         }
         wrapper.orderByAsc(EmsSortResult::getLineId).orderByAsc(EmsSortResult::getLoadNo);
-        return resultMapper.selectPage(new Page<>(page, pageSize), wrapper);
+        return resultMapper.selectPage(new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize)), wrapper);
     }
 
     /** ---------- EMS-03 发运交接 ---------- */

@@ -15,6 +15,7 @@ import com.itxinfei.logistics.auth.entity.DictItem;
 import com.itxinfei.logistics.auth.entity.DictType;
 import com.itxinfei.logistics.auth.mapper.DictItemMapper;
 import com.itxinfei.logistics.auth.mapper.DictTypeMapper;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,7 +46,7 @@ public class DictService {
     // ------------------------------------------------------------------ 字典类型
 
     public PageResult<DictTypeVO> page(long pageNum, long pageSize, String keywords, Integer status) {
-        IPage<DictType> result = dictTypeMapper.selectPage(new Page<>(pageNum, pageSize),
+        IPage<DictType> result = dictTypeMapper.selectPage(new Page<>(PageQuery.normalizePage(pageNum, pageSize), PageQuery.normalizeSize(pageNum, pageSize)),
                 Wrappers.<DictType>lambdaQuery()
                         .eq(status != null, DictType::getStatus, status)
                         .and(StringUtils.hasText(keywords), w -> w
@@ -131,7 +132,7 @@ public class DictService {
     /** 字典项分页（管理页，含停用项） */
     public PageResult<DictItemVO> itemPage(String dictCode, long pageNum, long pageSize, String keywords) {
         DictType type = mustGetTypeByCode(dictCode);
-        IPage<DictItem> result = dictItemMapper.selectPage(new Page<>(pageNum, pageSize),
+        IPage<DictItem> result = dictItemMapper.selectPage(new Page<>(PageQuery.normalizePage(pageNum, pageSize), PageQuery.normalizeSize(pageNum, pageSize)),
                 Wrappers.<DictItem>lambdaQuery()
                         .eq(DictItem::getDictTypeId, type.getId())
                         .and(StringUtils.hasText(keywords), w -> w

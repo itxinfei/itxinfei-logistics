@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.entity.user.XfTruckDriver;
 import com.itxinfei.logistics.mapper.user.XfTruckDriverMapper;
 import com.itxinfei.logistics.service.user.IPdTruckDriverService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
@@ -68,7 +69,7 @@ public class XfTruckDriverServiceImpl extends ServiceImpl<XfTruckDriverMapper, X
 
     @Override
     public IPage<XfTruckDriver> findByPage(Integer page, Integer pageSize, Long fleetId) {
-        Page<XfTruckDriver> iPage = new Page<>(page, pageSize);
+        Page<XfTruckDriver> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<XfTruckDriver> wrapper = new LambdaQueryWrapper<>();
         if (fleetId != null) {
             wrapper.eq(XfTruckDriver::getFleetId, fleetId);

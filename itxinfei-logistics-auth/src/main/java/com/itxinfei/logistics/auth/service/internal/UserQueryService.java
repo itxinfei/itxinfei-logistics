@@ -7,6 +7,7 @@ import com.itxinfei.logistics.auth.entity.AuthUser;
 import com.itxinfei.logistics.auth.mapper.AuthUserMapper;
 import com.itxinfei.logistics.DTO.UserDTO;
 import com.itxinfei.logistics.common.utils.PageResponse;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
@@ -50,7 +51,7 @@ public class UserQueryService {
      */
     public PageResponse<UserDTO> page(long page, long size, Long orgId, Long stationId,
                                       String name, String account, String mobile) {
-        IPage<AuthUser> result = userMapper.selectPage(new Page<>(page, size),
+        IPage<AuthUser> result = userMapper.selectPage(new Page<>(PageQuery.normalizePage(page, size), PageQuery.normalizeSize(page, size)),
                 Wrappers.<AuthUser>lambdaQuery()
                         .eq(orgId != null, AuthUser::getOrgId, orgId)
                         .eq(stationId != null, AuthUser::getStationId, stationId)

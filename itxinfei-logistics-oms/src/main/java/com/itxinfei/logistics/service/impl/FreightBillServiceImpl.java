@@ -10,6 +10,7 @@ import com.itxinfei.logistics.entity.SettlementOrder;
 import com.itxinfei.logistics.mapper.FreightBillMapper;
 import com.itxinfei.logistics.service.IFreightBillService;
 import com.itxinfei.logistics.service.ISettlementOrderService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -207,6 +208,7 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
                 .eq(StringUtils.isNotBlank(customerId), FreightBill::getCustomerId, customerId)
                 .eq(status != null, FreightBill::getStatus, status)
                 .orderByDesc(FreightBill::getCreateTime)
-                .page(new Page<>(page == null || page < 1 ? 1 : page, pageSize == null || pageSize < 1 ? 10 : pageSize));
+                .page(new Page<>(PageQuery.normalizePage(page, pageSize),
+                        PageQuery.normalizeSize(page, pageSize)));
     }
 }

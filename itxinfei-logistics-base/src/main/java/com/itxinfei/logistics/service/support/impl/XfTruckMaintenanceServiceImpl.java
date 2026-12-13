@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.entity.support.XfTruckMaintenance;
 import com.itxinfei.logistics.mapper.support.XfTruckMaintenanceMapper;
 import com.itxinfei.logistics.service.support.IPdTruckMaintenanceService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -32,7 +33,7 @@ public class XfTruckMaintenanceServiceImpl
                 .le(endDate != null, XfTruckMaintenance::getRecordDate, endDate)
                 .orderByDesc(XfTruckMaintenance::getRecordDate)
                 .orderByDesc(XfTruckMaintenance::getId);
-        return page(new Page<>(page, pageSize), wrapper);
+        return page(new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize)), wrapper);
     }
 
     @Override

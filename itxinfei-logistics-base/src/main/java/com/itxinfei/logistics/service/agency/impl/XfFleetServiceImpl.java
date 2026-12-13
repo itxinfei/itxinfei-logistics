@@ -8,6 +8,7 @@ import com.itxinfei.logistics.common.utils.Constant;
 import com.itxinfei.logistics.entity.agency.XfFleet;
 import com.itxinfei.logistics.mapper.agency.XfFleetMapper;
 import com.itxinfei.logistics.service.agency.IPdFleetService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
@@ -28,7 +29,7 @@ public class XfFleetServiceImpl extends ServiceImpl<XfFleetMapper, XfFleet> impl
     @Override
     public IPage<XfFleet> findByPage(Integer page, Integer pageSize, String name, String fleetNumber, String manager,
                                      Integer status) {
-        Page<XfFleet> iPage = new Page<>(page, pageSize);
+        Page<XfFleet> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<XfFleet> wrapper = new LambdaQueryWrapper<>();
         if (StringUtils.isNotEmpty(name)) {
             wrapper.like(XfFleet::getName, name);

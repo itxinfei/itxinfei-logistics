@@ -9,6 +9,7 @@ import com.itxinfei.logistics.entity.Invoice;
 import com.itxinfei.logistics.mapper.InvoiceMapper;
 import com.itxinfei.logistics.service.IFreightBillService;
 import com.itxinfei.logistics.service.IInvoiceService;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -166,8 +167,8 @@ public class InvoiceServiceImpl extends ServiceImpl<InvoiceMapper, Invoice>
 
     @Override
     public Page<Invoice> page(Integer page, Integer pageSize, String customerId, Integer status) {
-        Page<Invoice> p = new Page<>(page == null || page < 1 ? 1 : page,
-                pageSize == null || pageSize < 1 ? 10 : pageSize);
+        Page<Invoice> p = new Page<>(PageQuery.normalizePage(page, pageSize),
+                PageQuery.normalizeSize(page, pageSize));
         LambdaQueryWrapper<Invoice> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(StringUtils.isNotBlank(customerId), Invoice::getCustomerId, customerId)
                 .eq(status != null, Invoice::getStatus, status)
