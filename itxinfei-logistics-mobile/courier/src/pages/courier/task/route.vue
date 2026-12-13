@@ -181,7 +181,7 @@ onUnload(() => {
   border-radius: var(--r-md);
 }
 .map-demo {
-  height: 200px;
+  height: var(--sz-200);
   display: flex;
   flex-direction: column;
   align-items: center;

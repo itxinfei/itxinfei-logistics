@@ -1,6 +1,6 @@
 <template>
   <view class="page">
-    <u-navbar :title="'运单详情'" :back="true" :borderBottom="false" bgColor="var(--c-surface)" title-color="var(--c-text-1)" left-icon-color="var(--c-text-1)" placeholder />
+    <u-navbar :title="'运单详情'" :auto-back="true" :borderBottom="false" bgColor="var(--c-surface)" title-color="var(--c-text-1)" left-icon-color="var(--c-text-1)" placeholder />
 
     <!-- 三态统一：加载中 / 失败（带诊断文案与重试）/ 不存在 / 正常 -->
     <StatusBlock

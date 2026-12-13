@@ -10,6 +10,9 @@
     </view>
 
     <ErrorBar :message="errorMsg" />
+    <view v-if="errorMsg" class="profile-retry">
+      <u-button type="primary" plain size="mini" text="重试" shape="circle" @click="loadProfile"></u-button>
+    </view>
 
     <view class="card">
       <view class="row"><text class="row-key">手机号</text><text class="row-val">{{ maskPhone(profile?.phoneNumber || profile?.phone) }}</text></view>
@@ -95,5 +98,10 @@ onShow(() => loadProfile())
 .row-val {
   flex: 1;
   color: var(--c-text-2);
+}
+.profile-retry {
+  display: flex;
+  justify-content: center;
+  padding: var(--s-2) var(--s-4) 0;
 }
 </style>

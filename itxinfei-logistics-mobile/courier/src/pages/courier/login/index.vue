@@ -298,7 +298,7 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
   width: var(--sz-140);
   height: var(--sz-140);
   border-radius: var(--r-lg);
-  box-shadow: 0 var(--s-5) var(--s-10) rgba(204, 0, 41, 0.24);
+  box-shadow: var(--shadow-float);
   animation: mark-in var(--dur-slow, 420ms) var(--ease-spring, cubic-bezier(.34,1.4,.5,1)) both;
 }
 @keyframes mark-in {

@@ -75,7 +75,7 @@ import {
   DELIVERED_REJECT,
 } from '@/common/api/courier'
 import { wgs84ToGcj02 } from '@/common/utils/coord'
-import { CANVAS_INK, CANVAS_SURFACE } from '@/common/theme.js'
+import { CANVAS_INK, CANVAS_SURFACE, CANVAS_MASK } from '@/common/theme.js'
 import FormField from '@/components/FormField.vue'
 import { firstValidateError, focusField } from '@/common/ui-form.js'
 import { onLoad, onReady, onUnload } from '@dcloudio/uni-app'
@@ -319,7 +319,7 @@ function drawWatermark(ctx: any, w: number, h: number) {
   const lines = watermarkLines()
   const barH = lineH * lines.length + Math.round(fontSize * 0.5)
   const top = h - barH
-  ctx.fillStyle = 'rgba(0,0,0,0.45)'
+  ctx.fillStyle = CANVAS_MASK
   ctx.fillRect(0, top, w, barH)
   ctx.fillStyle = CANVAS_SURFACE
   ctx.font = `${fontSize}px sans-serif`
