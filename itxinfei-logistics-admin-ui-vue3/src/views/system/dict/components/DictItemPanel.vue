@@ -299,9 +299,13 @@ async function handleEditClick(row: DictItem): Promise<void> {
   if (!row.id) return;
   resetForm();
   dialogState.title = "编辑字典值";
-  const data = await DictAPI.getDictItemFormData(props.dictCode, row.id);
-  Object.assign(formData, data);
-  openDialog();
+  try {
+    const data = await DictAPI.getDictItemFormData(props.dictCode, row.id);
+    Object.assign(formData, data);
+    openDialog();
+  } catch {
+    // 失败已由请求拦截器统一提示，不打开弹窗避免出现空壳表单
+  }
 }
 
 /**
@@ -336,6 +340,8 @@ async function handleSubmit(): Promise<void> {
     closeDialog();
     invalidateDictCache();
     handleQuery();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留填写内容供修正重试
   } finally {
     loading.value = false;
   }
@@ -370,6 +376,8 @@ async function handleDelete(id?: string): Promise<void> {
     ElMessage.success("删除成功");
     invalidateDictCache();
     handleResetQuery();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留勾选供重试
   } finally {
     loading.value = false;
   }

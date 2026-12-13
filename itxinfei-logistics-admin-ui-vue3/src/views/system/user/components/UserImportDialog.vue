@@ -152,9 +152,13 @@ function handleFileExceed(): void {
  * 下载导入模板
  */
 function downloadTemplate(): void {
-  UserAPI.downloadTemplate().then((response) => {
-    downloadFile(response);
-  });
+  UserAPI.downloadTemplate()
+    .then((response) => {
+      downloadFile(response);
+    })
+    .catch(() => {
+      // 失败已由请求拦截器统一提示
+    });
 }
 
 /**
@@ -180,6 +184,8 @@ async function handleUpload(): Promise<void> {
       invalidCount.value = result.invalidCount;
       validCount.value = result.validCount;
     }
+  } catch {
+    // 失败已由请求拦截器统一提示，保留所选文件供重试
   } finally {
     importing.value = false;
   }

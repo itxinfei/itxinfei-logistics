@@ -93,8 +93,10 @@ const fetchData = async () => {
     list.value = items;
     overview.value = ov;
   } catch {
-    // 拦截器统一提示；标记错误态供表格渲染重试入口
+    // 拦截器统一提示；清空旧数据并置错误态，避免残留实例掩盖失败
     loadError.value = true;
+    list.value = [];
+    overview.value = { total: 0, upCount: 0, downCount: 0 };
   } finally {
     loading.value = false;
   }

@@ -362,15 +362,19 @@ function handleCreateClick(): void {
 async function handleEditClick(planId?: number): Promise<void> {
   if (!planId) return;
   dialogState.title = "修改套餐";
-  const data = await TenantPlanAPI.getFormData(String(planId));
-  Object.assign(formData, data);
-  if (formData.status == null) {
-    formData.status = CommonStatus.ENABLED;
+  try {
+    const data = await TenantPlanAPI.getFormData(String(planId));
+    Object.assign(formData, data);
+    if (formData.status == null) {
+      formData.status = CommonStatus.ENABLED;
+    }
+    if (formData.sort == null) {
+      formData.sort = 1;
+    }
+    openDialog();
+  } catch {
+    // 失败已由请求拦截器统一提示，不打开弹窗避免出现空壳表单
   }
-  if (formData.sort == null) {
-    formData.sort = 1;
-  }
-  openDialog();
 }
 
 // 校验并提交套餐表单
@@ -392,6 +396,8 @@ const handleSubmit = useDebounceFn(async (): Promise<void> => {
     }
     closeDialog();
     handleResetQuery();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留填写内容供修正重试
   } finally {
     loading.value = false;
   }
@@ -420,6 +426,8 @@ async function handleDelete(planId?: number): Promise<void> {
     await TenantPlanAPI.deleteByIds(String(planId));
     ElMessage.success("删除成功");
     handleResetQuery();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留列表供刷新重试
   } finally {
     loading.value = false;
   }
@@ -532,6 +540,8 @@ async function handlePlanMenuSubmit(): Promise<void> {
     await TenantPlanAPI.updatePlanMenus(planId, checkedMenuIds);
     ElMessage.success("菜单配置成功");
     planMenuDialogVisible.value = false;
+  } catch {
+    // 失败已由请求拦截器统一提示，保留抽屉与勾选状态供重试
   } finally {
     loading.value = false;
   }

@@ -287,14 +287,18 @@ async function handleDelete(row: CacheKeyItem): Promise<void> {
     return;
   }
 
-  const deleted = await CacheAPI.deleteKeys([row.key]);
-  if (deleted > 0) {
-    ElMessage.success("已删除");
-  } else {
-    ElMessage.warning("键可能已过期，实际未删除");
+  try {
+    const deleted = await CacheAPI.deleteKeys([row.key]);
+    if (deleted > 0) {
+      ElMessage.success("已删除");
+    } else {
+      ElMessage.warning("键可能已过期，实际未删除");
+    }
+    dataTableRef.value?.clearSelection();
+    handleRefresh();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留列表供刷新重试
   }
-  dataTableRef.value?.clearSelection();
-  handleRefresh();
 }
 
 /**
@@ -325,10 +329,14 @@ async function handleBatchDelete(): Promise<void> {
     return;
   }
 
-  const deleted = await CacheAPI.deleteKeys(keys);
-  ElMessage.success(`已删除 ${deleted} 个键`);
-  dataTableRef.value?.clearSelection();
-  handleRefresh();
+  try {
+    const deleted = await CacheAPI.deleteKeys(keys);
+    ElMessage.success(`已删除 ${deleted} 个键`);
+    dataTableRef.value?.clearSelection();
+    handleRefresh();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留列表与勾选供重试
+  }
 }
 
 /**
@@ -363,16 +371,20 @@ async function handleClearNamespace(): Promise<void> {
     return;
   }
 
-  const result = await CacheAPI.clearNamespace(ns.prefix);
-  dataTableRef.value?.clearSelection();
-  handleRefresh();
-  if (result.capped) {
-    // 达到单次删除上限时 HTTP 仍成功，但前缀下仍有残留键，需用户缩小范围继续清理
-    ElMessage.warning(
-      `已删除 ${result.deleted} 个，达到单次上限，仍有剩余，请缩小前缀范围`
-    );
-  } else {
-    ElMessage.success(`前缀已清空，共删除 ${result.deleted} 个键`);
+  try {
+    const result = await CacheAPI.clearNamespace(ns.prefix);
+    dataTableRef.value?.clearSelection();
+    handleRefresh();
+    if (result.capped) {
+      // 达到单次删除上限时 HTTP 仍成功，但前缀下仍有残留键，需用户缩小范围继续清理
+      ElMessage.warning(
+        `已删除 ${result.deleted} 个，达到单次上限，仍有剩余，请缩小前缀范围`
+      );
+    } else {
+      ElMessage.success(`前缀已清空，共删除 ${result.deleted} 个键`);
+    }
+  } catch {
+    // 失败已由请求拦截器统一提示，保留当前命名空间选择供重试
   }
 }
 
