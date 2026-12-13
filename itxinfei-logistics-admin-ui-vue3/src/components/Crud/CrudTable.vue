@@ -702,13 +702,17 @@ function handleDownloadTemplate() {
   if (typeof importTemplate === "string") {
     window.open(importTemplate);
   } else if (typeof importTemplate === "function") {
-    importTemplate().then((response) => {
-      const fileData = response.data;
-      const fileName = decodeURI(
-        response.headers["content-disposition"].split(";")[1].split("=")[1]
-      );
-      saveXlsx(fileData, fileName);
-    });
+    importTemplate()
+      .then((response) => {
+        const fileData = response.data;
+        const fileName = decodeURI(
+          response.headers["content-disposition"].split(";")[1].split("=")[1]
+        );
+        saveXlsx(fileData, fileName);
+      })
+      .catch(() => {
+        // 失败已由请求拦截器统一提示
+      });
   } else {
     ElMessage.error("未配置importTemplate");
   }
@@ -745,11 +749,15 @@ function handleImport() {
     ElMessage.error("未配置importAction");
     return;
   }
-  importAction(importFormData.files[0].raw as File).then(() => {
-    ElMessage.success("导入数据成功");
-    handleCloseImportModal();
-    handleRefresh(true);
-  });
+  importAction(importFormData.files[0].raw as File)
+    .then(() => {
+      ElMessage.success("导入数据成功");
+      handleCloseImportModal();
+      handleRefresh(true);
+    })
+    .catch(() => {
+      // 失败已由请求拦截器统一提示
+    });
 }
 /**
  * 导入
@@ -801,11 +809,15 @@ async function handleImports() {
             ElMessage.error("未解析到数据");
             return;
           }
-          importsAction(data).then(() => {
-            ElMessage.success("导入数据成功");
-            handleCloseImportModal();
-            handleRefresh(true);
-          });
+          importsAction(data)
+            .then(() => {
+              ElMessage.success("导入数据成功");
+              handleCloseImportModal();
+              handleRefresh(true);
+            })
+            .catch(() => {
+              // 失败已由请求拦截器统一提示
+            });
         },
         (error) => console.error(error)
       );
@@ -960,6 +972,11 @@ function fetchPageData(formData: IObject = {}, isRestart = false) {
         pageData.value = Array.isArray(data) ? data : (data?.list ?? (data as any)?.data ?? []);
       }
     })
+    // 失败已由请求拦截器统一提示；清空列表避免残留旧数据
+    .catch(() => {
+      pageData.value = [];
+      if (showPagination) pagination.total = 0;
+    })
     .finally(() => {
       loading.value = false;
     });
@@ -971,13 +988,18 @@ fetchPageData();
  */
 function exportPageData(formData: IObject = {}) {
   if (props.contentConfig.exportAction) {
-    props.contentConfig.exportAction(formData).then((response) => {
-      const fileData = response.data;
-      const fileName = decodeURI(
-        response.headers["content-disposition"].split(";")[1].split("=")[1]
-      );
-      saveXlsx(fileData, fileName);
-    });
+    props.contentConfig
+      .exportAction(formData)
+      .then((response) => {
+        const fileData = response.data;
+        const fileName = decodeURI(
+          response.headers["content-disposition"].split(";")[1].split("=")[1]
+        );
+        saveXlsx(fileData, fileName);
+      })
+      .catch(() => {
+        // 失败已由请求拦截器统一提示
+      });
   } else {
     ElMessage.error("未配置exportAction");
   }
