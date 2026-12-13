@@ -136,7 +136,7 @@ onLoad((opt: any) => {
   color: var(--c-success);
 }
 .is-fail {
-  color: var(--c-danger);
+  color: var(--c-error);
 }
 .scan-count {
   margin-top: var(--s-3);
@@ -151,6 +151,6 @@ onLoad((opt: any) => {
 .scan-error {
   margin-top: var(--s-3);
   font-size: var(--f-aux);
-  color: var(--c-danger);
+  color: var(--c-error);
 }
 </style>

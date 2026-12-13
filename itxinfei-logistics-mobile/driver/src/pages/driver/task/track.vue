@@ -180,14 +180,14 @@ onUnmounted(() => {
   height: 100%;
 }
 .map-demo {
-  height: 200px;
+  height: var(--sz-200);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--s-2);
   background: var(--c-fill-1);
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: 1rpx solid var(--c-border);
 }
 .map-demo-t {
   font-size: var(--f-sub);

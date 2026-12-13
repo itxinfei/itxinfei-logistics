@@ -6,6 +6,7 @@
     <view
       v-if="isObject && single"
       class="card order-card"
+      hover-class="card-hover"
       @click="goDetail(single.id)"
     >
       <view class="order-head">
@@ -106,16 +107,11 @@ onShow(() => loadData())
 </script>
 
 <style lang="scss" scoped>
-.state-wrap {
-  padding-top: var(--sz-120);
-}
-.retry-wrap {
-  display: flex;
-  justify-content: center;
-  padding: var(--s-4) 0;
-}
 .order-card {
   padding: var(--s-4);
+}
+.card-hover {
+  background-color: var(--c-primary-light);
 }
 .order-head {
   display: flex;

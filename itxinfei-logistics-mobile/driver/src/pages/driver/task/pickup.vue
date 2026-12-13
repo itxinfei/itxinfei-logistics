@@ -186,7 +186,7 @@ onLoad((opt: any) => {
   background: var(--c-primary-light);
   border-radius: var(--r-md);
   font-size: var(--f-aux);
-  color: var(--c-danger);
+  color: var(--c-error);
   margin-bottom: var(--s-3);
 }
 .upload-card {
@@ -206,6 +206,6 @@ onLoad((opt: any) => {
   color: var(--c-text-1);
 }
 .row-hover {
-  background-color: rgba(255, 0, 51, 0.04);
+  background-color: var(--c-primary-light);
 }
 </style>

@@ -568,7 +568,7 @@ onLoad((opt: any) => {
   background: var(--c-primary-light);
   border-radius: var(--r-md);
   font-size: var(--f-aux);
-  color: var(--c-danger);
+  color: var(--c-error);
   margin-bottom: var(--s-3);
 }
 </style>
