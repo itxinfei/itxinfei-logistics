@@ -482,7 +482,10 @@ async function loadList() {
     list.value = res.records ?? [];
     total.value = res.total ?? 0;
   } catch {
+    // 加载失败由拦截器统一提示；清空旧数据并置错误态
     loadError.value = true;
+    list.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
@@ -507,20 +510,31 @@ function openForm(row?: CarrierRecord) {
 }
 
 async function handleSave() {
-  await formRef.value?.validate();
+  const valid = await formRef.value?.validate().catch(() => false);
+  if (!valid) return;
   saving.value = true;
   try {
     await CarrierAPI.save({ ...form });
     ElMessage.success("保存成功");
     formVisible.value = false;
     loadList();
+  } catch {
+    // 失败由拦截器统一提示；保持弹窗供修正重试
   } finally {
     saving.value = false;
   }
 }
 
 async function openDetail(row: CarrierRecord) {
-  const res = await CarrierAPI.detail(row.id);
+  let res: Awaited<ReturnType<typeof CarrierAPI.detail>>;
+  try {
+    res = await CarrierAPI.detail(row.id);
+  } catch {
+    // 失败由拦截器统一提示；不打开空抽屉
+    detail.value = null;
+    detailVisible.value = false;
+    return;
+  }
   detail.value = res ?? null;
   certRevealed.value = false;
   activeTab.value = "trucks";
@@ -529,8 +543,16 @@ async function openDetail(row: CarrierRecord) {
 
 async function handleChangeStatus(row: CarrierRecord, status: CarrierStatus) {
   const action = status === CarrierStatus.ACTIVE ? "恢复合作" : status === CarrierStatus.SUSPENDED ? "暂停合作" : "拉黑";
-  await ElMessageBox.confirm(`确认对承运商「${row.name}」执行「${action}」？`, "状态变更", { type: "warning" });
-  await CarrierAPI.changeStatus(row.id, status);
+  try {
+    await ElMessageBox.confirm(`确认对承运商「${row.name}」执行「${action}」？`, "状态变更", { type: "warning" });
+  } catch {
+    return; // 用户取消
+  }
+  try {
+    await CarrierAPI.changeStatus(row.id, status);
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
   ElMessage.success(`${action}成功`);
   loadList();
   if (detail.value?.carrier.id === row.id) {
@@ -544,7 +566,8 @@ function openTruckForm(row?: CarrierTruckRecord) {
 }
 
 async function handleSaveTruck() {
-  await truckFormRef.value?.validate();
+  const valid = await truckFormRef.value?.validate().catch(() => false);
+  if (!valid) return;
   saving.value = true;
   try {
     await CarrierAPI.saveTruck({ ...truckForm, carrierId: detail.value?.carrier.id });
@@ -554,6 +577,8 @@ async function handleSaveTruck() {
       const res = await CarrierAPI.detail(detail.value.carrier.id);
       detail.value = res ?? detail.value;
     }
+  } catch {
+    // 失败由拦截器统一提示；保持弹窗供修正重试
   } finally {
     saving.value = false;
   }
@@ -565,7 +590,8 @@ function openDriverForm(row?: CarrierDriverRecord) {
 }
 
 async function handleSaveDriver() {
-  await driverFormRef.value?.validate();
+  const valid = await driverFormRef.value?.validate().catch(() => false);
+  if (!valid) return;
   saving.value = true;
   try {
     await CarrierAPI.saveDriver({ ...driverForm, carrierId: detail.value?.carrier.id });
@@ -575,6 +601,8 @@ async function handleSaveDriver() {
       const res = await CarrierAPI.detail(detail.value.carrier.id);
       detail.value = res ?? detail.value;
     }
+  } catch {
+    // 失败由拦截器统一提示；保持弹窗供修正重试
   } finally {
     saving.value = false;
   }
@@ -588,6 +616,9 @@ async function loadCapacity() {
       truckTypeId: capacityQuery.truckTypeId,
     });
     capacityList.value = res ?? [];
+  } catch {
+    // 失败由拦截器统一提示；清空旧数据避免残留
+    capacityList.value = [];
   } finally {
     capacityLoading.value = false;
   }
