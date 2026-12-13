@@ -11,7 +11,7 @@
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="fetchData">探测</el-button>
+          <el-button type="primary" :loading="loading" @click="fetchData">探测</el-button>
         </el-form-item>
       </el-form>
     </el-card>
