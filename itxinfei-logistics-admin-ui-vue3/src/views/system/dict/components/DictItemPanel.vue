@@ -165,7 +165,7 @@
 
     <template #footer>
       <div class="dialog-footer">
-        <el-button type="primary" @click="handleSubmit">保存</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleSubmit">保存</el-button>
         <el-button @click="closeDialog">取消</el-button>
       </div>
     </template>
@@ -181,6 +181,9 @@ import type { DictItem, DictItemForm, DictItemQueryParams } from "@/api/system/d
 import { usePageTable, useTableSelection } from "@/composables";
 import { CommonStatus } from "@/enums";
 import { useDictStoreHook } from "@/stores/dict";
+
+// 提交态：与列表 loading 分离，避免保存期间整表转圈、按钮无反馈
+const submitting = ref(false);
 
 defineOptions({
   name: "DictItemPanel",
@@ -328,7 +331,7 @@ async function handleSubmit(): Promise<void> {
   formData.dictCode = props.dictCode;
   const id = formData.id;
 
-  loading.value = true;
+  submitting.value = true;
   try {
     if (id) {
       await DictAPI.updateDictItem(props.dictCode, id, formData);
@@ -343,7 +346,7 @@ async function handleSubmit(): Promise<void> {
   } catch {
     // 失败已由请求拦截器统一提示，保留填写内容供修正重试
   } finally {
-    loading.value = false;
+    submitting.value = false;
   }
 }
 
