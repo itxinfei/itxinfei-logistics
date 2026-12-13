@@ -23,6 +23,8 @@
         <module>itxinfei-logistics-user</module>
         <module>itxinfei-logistics-file-server</module>
         <module>itxinfei-logistics-service-api</module>
+        <!-- 状态机唯一真源：被 oms / work 复用；依赖两个 domain，故不能放进 common 或任一 domain -->
+        <module>itxinfei-logistics-service-state</module>
         <module>itxinfei-logistics-web</module>
         <module>itxinfei-logistics-dispatch</module>
         <module>itxinfei-logistics-optimizer</module>
