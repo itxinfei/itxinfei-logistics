@@ -109,6 +109,9 @@ async function open(instanceId: string): Promise<void> {
       WorkflowAPI.instance.getDetail(instanceId),
       WorkflowAPI.instance.getDiagram(instanceId),
     ]);
+  } catch {
+    // 详情加载失败：拦截器统一提示；关闭抽屉避免空白壳
+    visible.value = false;
   } finally {
     loading.value = false;
     diagramLoading.value = false;

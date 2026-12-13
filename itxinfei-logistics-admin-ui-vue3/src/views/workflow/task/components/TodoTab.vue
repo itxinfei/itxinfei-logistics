@@ -277,6 +277,9 @@ async function openApprove(taskId: string): Promise<void> {
   try {
     detail.value = await WorkflowAPI.task.getDetail(taskId);
     approveState.title = `【${detail.value.taskName}】审批办理`;
+  } catch {
+    // 详情加载失败：拦截器统一提示；关闭弹窗避免出现无任务的空壳审批态
+    approveState.visible = false;
   } finally {
     approveState.loading = false;
   }
@@ -293,7 +296,7 @@ async function handleAiSummary(): Promise<void> {
   try {
     aiSummary.value = await WorkflowAPI.task.aiSummary(detail.value.taskId);
   } catch {
-    ElMessage.error("AI 摘要生成失败，请确认已开启 AI 配置");
+    // 失败已由请求拦截器统一提示；摘要留空可重试
   } finally {
     aiLoading.value = false;
   }
@@ -303,7 +306,12 @@ async function handleAiSummary(): Promise<void> {
  * 切入驳回模式并加载可驳回的历史节点
  */
 async function handleRejectClick(): Promise<void> {
-  rejectTargets.value = await WorkflowAPI.task.listRejectTargets(detail.value!.taskId);
+  try {
+    rejectTargets.value = await WorkflowAPI.task.listRejectTargets(detail.value!.taskId);
+  } catch {
+    // 失败已由请求拦截器统一提示，不进入驳回模式
+    return;
+  }
   if (rejectTargets.value.length === 0) {
     ElMessage.warning("当前任务无可驳回的历史节点");
     return;
@@ -331,6 +339,8 @@ async function handleComplete(): Promise<void> {
     ElMessage.success("审批通过");
     approveState.visible = false;
     fetchData();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留弹窗与审批意见供重试
   } finally {
     submitting.value = false;
   }
@@ -349,6 +359,8 @@ async function handleReject(): Promise<void> {
     ElMessage.success("驳回成功");
     approveState.visible = false;
     fetchData();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留弹窗与驳回目标选择供重试
   } finally {
     submitting.value = false;
   }

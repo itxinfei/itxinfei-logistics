@@ -202,9 +202,13 @@ async function handleCancel(instanceId: string): Promise<void> {
     ElMessage.info("已取消撤销");
     return;
   }
-  await WorkflowAPI.instance.cancel(instanceId);
-  ElMessage.success("撤销成功");
-  fetchData();
+  try {
+    await WorkflowAPI.instance.cancel(instanceId);
+    ElMessage.success("撤销成功");
+    fetchData();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留列表供刷新重试
+  }
 }
 
 /**
@@ -227,9 +231,13 @@ async function handleTerminate(instanceId: string): Promise<void> {
     ElMessage.info("已取消终止");
     return;
   }
-  await WorkflowAPI.instance.terminate(instanceId, reason);
-  ElMessage.success("终止成功");
-  fetchData();
+  try {
+    await WorkflowAPI.instance.terminate(instanceId, reason);
+    ElMessage.success("终止成功");
+    fetchData();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留列表供刷新重试
+  }
 }
 
 onMounted(() => {

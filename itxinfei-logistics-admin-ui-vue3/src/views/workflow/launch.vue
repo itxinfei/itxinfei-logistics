@@ -175,7 +175,12 @@ const { rule, option, loading, submitted, load, refill } = useFormRenderer(() =>
 const starting = ref(false);
 
 onMounted(async () => {
-  processList.value = await WorkflowAPI.definition.listStartable();
+  try {
+    processList.value = await WorkflowAPI.definition.listStartable();
+  } catch {
+    // 失败已由请求拦截器统一提示；列表置空，用户可刷新页面重试
+    processList.value = [];
+  }
 });
 
 /**
@@ -186,9 +191,16 @@ async function handleProcessChange(): Promise<void> {
   submitted.value = false;
   applyAutoName();
   if (selectedProcess.value?.formKey) {
-    load();
+    void load().catch(() => {
+      // 表单规则加载失败已由拦截器统一提示，不阻断流程走向展示
+    });
   }
-  stages.value = selectedId.value ? await WorkflowAPI.definition.listStages(selectedId.value) : [];
+  try {
+    stages.value = selectedId.value ? await WorkflowAPI.definition.listStages(selectedId.value) : [];
+  } catch {
+    // 走向加载失败已由拦截器统一提示；留空避免残留上个流程的节点
+    stages.value = [];
+  }
 }
 
 /**
@@ -197,12 +209,16 @@ async function handleProcessChange(): Promise<void> {
  * @param data 表单数据（field -> value 映射）
  */
 async function handleSubmit(data: Record<string, unknown>): Promise<void> {
-  await WorkflowAPI.instance.start({
-    processDefinitionId: selectedId.value,
-    name: processName.value,
-    formData: data,
-  });
-  submitted.value = true;
+  try {
+    await WorkflowAPI.instance.start({
+      processDefinitionId: selectedId.value,
+      name: processName.value,
+      formData: data,
+    });
+    submitted.value = true;
+  } catch {
+    // 失败已由请求拦截器统一提示，保留填写态供修正重发
+  }
 }
 
 /**
@@ -217,6 +233,8 @@ async function handleDirectStart(): Promise<void> {
     });
     ElMessage.success("流程发起成功");
     goMyTasks();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留当前页供重试
   } finally {
     starting.value = false;
   }

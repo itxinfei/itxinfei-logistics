@@ -376,6 +376,8 @@ async function handleSubmit(): Promise<void> {
     }
     closeDialog();
     handleQuery();
+  } catch {
+    // 失败已由请求拦截器统一提示，保持弹窗供修正重试
   } finally {
     loading.value = false;
   }
@@ -397,9 +399,13 @@ async function handleDeploy(modelId: string): Promise<void> {
     ElMessage.info("已取消发布");
     return;
   }
-  await WorkflowAPI.model.deploy(modelId);
-  ElMessage.success("发布成功");
-  fetchData();
+  try {
+    await WorkflowAPI.model.deploy(modelId);
+    ElMessage.success("发布成功");
+    fetchData();
+  } catch {
+    // 失败已由请求拦截器统一提示
+  }
 }
 
 /**
@@ -415,6 +421,8 @@ async function handleToggleState(row: WorkflowModelItem): Promise<void> {
     await WorkflowAPI.definition.updateState(row.definitionId, suspend);
     ElMessage.success(suspend ? "已关闭，不可发起" : "已开启，可发起");
     fetchData();
+  } catch {
+    // 失败已由请求拦截器统一提示，开关状态保持不变
   } finally {
     switchingId.value = null;
   }
@@ -437,6 +445,8 @@ async function openDiagram(row: WorkflowModelItem): Promise<void> {
   try {
     const data = await WorkflowAPI.definition.getXml(row.definitionId);
     diagramState.xml = data.xml ?? "";
+  } catch {
+    // 失败已由请求拦截器统一提示；XML 留空由查看器展示空态
   } finally {
     diagramState.loading = false;
   }
@@ -461,6 +471,8 @@ async function handleResetDemo(): Promise<void> {
     await WorkflowAPI.model.resetDemo();
     ElMessage.success("已重置为初始演示版本");
     fetchData();
+  } catch {
+    // 失败已由请求拦截器统一提示，按钮恢复可重试
   } finally {
     resetting.value = false;
   }
@@ -509,6 +521,8 @@ async function handleDelete(id?: string): Promise<void> {
     await WorkflowAPI.model.deleteByIds(modelIds);
     ElMessage.success("删除成功");
     handleResetQuery();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留勾选态供重试
   } finally {
     loading.value = false;
   }

@@ -75,6 +75,8 @@ async function loadXml(): Promise<void> {
   try {
     const data = await WorkflowAPI.model.getXml(modelId.value);
     xml.value = data.xml ?? "";
+  } catch {
+    // 失败已由请求拦截器统一提示；画布保持空白，用户可返回重进
   } finally {
     loading.value = false;
   }
@@ -95,6 +97,8 @@ async function handleSave(xml: string): Promise<void> {
     await WorkflowAPI.model.saveXml(modelId.value, xml);
     designerRef.value?.markSaved();
     ElMessage.success("保存成功");
+  } catch {
+    // 失败已由请求拦截器统一提示，保留画布与未保存标记供重试
   } finally {
     saving.value = false;
   }

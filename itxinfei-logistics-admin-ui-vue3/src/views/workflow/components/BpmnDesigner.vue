@@ -279,14 +279,24 @@ function updateCandidateGroups(codes: string[]): void {
  * 加载角色编码选项（候选组下拉数据源）
  */
 async function loadRoleCodeOptions(): Promise<void> {
-  roleCodeOptions.value = await RoleAPI.getCodeOptions();
+  try {
+    roleCodeOptions.value = await RoleAPI.getCodeOptions();
+  } catch {
+    // 失败已由请求拦截器统一提示；选项置空不影响画布建模
+    roleCodeOptions.value = [];
+  }
 }
 
 /**
  * 加载发起表单选项（formKey 下拉数据源）
  */
 async function loadWorkflowFormOptions(): Promise<void> {
-  workflowFormOptions.value = await FormAPI.getWorkflowOptions();
+  try {
+    workflowFormOptions.value = await FormAPI.getWorkflowOptions();
+  } catch {
+    // 失败已由请求拦截器统一提示；选项置空不影响画布建模
+    workflowFormOptions.value = [];
+  }
 }
 
 /**
