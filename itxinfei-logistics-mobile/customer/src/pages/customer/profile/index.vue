@@ -1,6 +1,7 @@
 <template>
   <view class="page">
-    <u-navbar :title="'我的'" :back="false" :borderBottom="false" bgColor="var(--c-surface)" title-color="var(--c-text-1)" left-icon-color="var(--c-text-1)" placeholder />
+    <!-- tabBar 根页：不显示返回图标（uview-plus 3.8.130 无 back prop） -->
+    <u-navbar :title="'我的'" left-icon="" :borderBottom="false" bgColor="var(--c-surface)" title-color="var(--c-text-1)" placeholder />
 
     <!-- 用户信息 -->
     <view class="profile-hero">
@@ -15,6 +16,9 @@
     </view>
 
     <ErrorBar :message="errorMsg" />
+    <view v-if="errorMsg" class="profile-retry">
+      <u-button type="primary" plain size="mini" text="重试" shape="circle" @click="load"></u-button>
+    </view>
 
     <!-- 功能入口：分组卡片（《70》§3.1） -->
     <view v-for="(group, gi) in menuGroups" :key="group.title" class="menu-group">
@@ -204,4 +208,9 @@ onShow(() => {
 }
 .logout-wrap { margin: var(--s-8) var(--s-4); }
 .logout-btn { height: var(--s-13); }
+.profile-retry {
+  display: flex;
+  justify-content: center;
+  padding: var(--s-2) var(--s-4) 0;
+}
 </style>

@@ -72,6 +72,10 @@
     </template>
 
     <!-- 加载失败/空态：请求层已统一提示，这里给内联文案与重试入口，避免白屏 -->
+    <view v-else-if="loading" class="state-block">
+      <text class="state-text">任务详情加载中…</text>
+    </view>
+
     <view v-else class="state-block">
       <text class="state-text">{{ errorMsg || '任务详情加载失败，请重试' }}</text>
       <u-button type="primary" text="重新加载" shape="circle" @click="loadDetail"></u-button>
@@ -109,6 +113,8 @@ const id = ref('')
 const detail = ref<any>(null)
 const routeList = ref<any[]>([])
 const errorMsg = ref('')
+// 首屏加载态：仅 catch 才置错误，避免加载中显示失败
+const loading = ref(false)
 
 const sender = computed(() => detail.value?.sender || null)
 const receiver = computed(() => detail.value?.receiver || null)
@@ -143,6 +149,7 @@ function normalizeRoute(r: any): any[] {
 }
 
 async function loadDetail() {
+  loading.value = true
   try {
     const [d, r] = await Promise.all([taskDetail(id.value), taskRoute(id.value)])
     detail.value = d || null
@@ -153,6 +160,8 @@ async function loadDetail() {
     detail.value = null
     routeList.value = []
     errorMsg.value = '任务详情加载失败，请重试'
+  } finally {
+    loading.value = false
   }
 }
 
@@ -296,7 +305,7 @@ onLoad((options: any) => {
   color: var(--c-primary);
 }
 .row-hover {
-  background-color: rgba(255, 0, 51, 0.04);
+  background-color: var(--c-primary-light);
 }
 .addr-val.amount {
   color: var(--c-error);

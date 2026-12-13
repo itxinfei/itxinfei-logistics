@@ -262,7 +262,7 @@ onPullDownRefresh(() => loadData())
   padding: var(--s-4);
 }
 .task-card.picked {
-  background-color: rgba(255, 0, 51, 0.04);
+  background-color: var(--c-primary-light);
   border-color: var(--c-primary);
 }
 .task-no-wrap {
@@ -290,7 +290,7 @@ onPullDownRefresh(() => loadData())
   flex: 1;
 }
 .card-hover {
-  background-color: rgba(255, 0, 51, 0.04);
+  background-color: var(--c-primary-light);
 }
 .task-head {
   display: flex;

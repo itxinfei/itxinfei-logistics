@@ -1,6 +1,7 @@
 <template>
   <view class="page">
-    <u-navbar :title="'我的运单'" :back="false" :borderBottom="false" bgColor="var(--c-surface)" title-color="var(--c-text-1)" left-icon-color="var(--c-text-1)" placeholder />
+    <!-- tabBar 根页：不显示返回图标（uview-plus 3.8.130 无 back prop，false 会残留一个点了没反应的箭头） -->
+    <u-navbar :title="'我的运单'" left-icon="" :borderBottom="false" bgColor="var(--c-surface)" title-color="var(--c-text-1)" placeholder />
 
     <!-- 筛选 -->
     <view class="filter-bar">

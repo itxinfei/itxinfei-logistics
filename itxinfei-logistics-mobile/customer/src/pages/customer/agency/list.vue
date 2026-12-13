@@ -1,6 +1,6 @@
 <template>
   <view class="page">
-    <u-navbar :title="'网点查询'" :back="true" :borderBottom="false" bgColor="var(--c-surface)" title-color="var(--c-text-1)" left-icon-color="var(--c-text-1)" placeholder />
+    <u-navbar :title="'网点查询'" :auto-back="true" :borderBottom="false" bgColor="var(--c-surface)" title-color="var(--c-text-1)" left-icon-color="var(--c-text-1)" placeholder />
 
     <view class="filter-bar">
       <u-search v-model="keyword" placeholder="搜索网点名称/地址" :showAction="false" bgColor="var(--c-surface)" @change="reloadDebounced" @clear="reload" />
@@ -236,7 +236,7 @@ onReachBottom(() => {
 }
 .agency-card { padding: var(--s-6); }
 .card-hover {
-  background-color: rgba(255, 0, 51, 0.04);
+  background-color: var(--c-primary-light);
 }
 .agency-foot {
   display: flex;
@@ -248,7 +248,7 @@ onReachBottom(() => {
   border-top: 1rpx solid var(--c-border);
 }
 .nav-hover {
-  background-color: rgba(255, 0, 51, 0.04);
+  background-color: var(--c-primary-light);
 }
 .nav-text {
   font-size: var(--f-tip);

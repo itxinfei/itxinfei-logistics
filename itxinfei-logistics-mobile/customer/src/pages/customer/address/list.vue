@@ -1,6 +1,6 @@
 <template>
   <view class="page">
-    <u-navbar :title="'地址簿'" :back="true" :borderBottom="false" bgColor="var(--c-surface)" title-color="var(--c-text-1)" left-icon-color="var(--c-text-1)" placeholder />
+    <u-navbar :title="'地址簿'" :auto-back="true" :borderBottom="false" bgColor="var(--c-surface)" title-color="var(--c-text-1)" left-icon-color="var(--c-text-1)" placeholder />
 
     <!-- 搜索 -->
     <view class="filter-bar">
@@ -174,11 +174,11 @@ onReachBottom(() => {
 }
 .addr-card { padding: var(--s-6); }
 .addr-default {
-  background-color: rgba(255, 0, 51, 0.04);
-  border-color: rgba(255, 0, 51, 0.16);
+  background-color: var(--c-primary-light);
+  border-color: var(--c-primary);
 }
 .card-hover {
-  background-color: rgba(255, 0, 51, 0.04);
+  background-color: var(--c-primary-light);
 }
 .addr-head {
   display: flex;

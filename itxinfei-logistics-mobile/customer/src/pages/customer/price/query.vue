@@ -1,6 +1,6 @@
 <template>
   <view class="page">
-    <u-navbar title="运费查询" :back="true" :borderBottom="false" bgColor="var(--c-primary)" placeholder />
+    <u-navbar title="运费查询" :auto-back="true" :borderBottom="false" bgColor="var(--c-primary)" placeholder />
 
     <u-form ref="formRef" :model="form" :rules="formRules" errorType="none">
       <!-- 地址信息：复用地址簿选择回传（与寄件页同一交互） -->

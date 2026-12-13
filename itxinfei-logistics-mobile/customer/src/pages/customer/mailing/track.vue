@@ -2,7 +2,7 @@
   <view class="page track-page">
     <u-navbar
       :title="'实时轨迹'"
-      :back="true"
+      :auto-back="true"
       :borderBottom="false"
       bgColor="var(--c-surface)"
       title-color="var(--c-text-1)"

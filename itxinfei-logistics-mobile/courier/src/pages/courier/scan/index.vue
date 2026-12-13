@@ -199,7 +199,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: var(--s-4) var(--s-4);
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--c-mask);
 }
 
 .scan-title {
@@ -211,7 +211,7 @@ onUnmounted(() => {
 .scan-close {
   padding: var(--s-2) var(--s-4);
   border-radius: var(--r-round);
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--c-reverse-16);
 }
 
 .scan-close text {
@@ -234,7 +234,7 @@ onUnmounted(() => {
   max-width: var(--sz-620);
   height: var(--sz-240);
   border-radius: var(--r-md);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--c-reverse-06);
 }
 
 .corner {
@@ -281,7 +281,7 @@ onUnmounted(() => {
   position: relative;
   z-index: 2;
   padding: var(--s-5) var(--s-5) var(--s-7);
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--c-mask);
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
@@ -297,7 +297,7 @@ onUnmounted(() => {
 .scan-retry {
   align-self: center;
   padding: var(--s-2) var(--s-4);
-  border: 1px solid rgba(255, 255, 255, 0.4);
+  border: 1rpx solid var(--c-reverse-40);
   border-radius: var(--r-round);
 }
 
@@ -307,7 +307,7 @@ onUnmounted(() => {
 }
 
 .scan-note {
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--c-reverse-70);
   font-size: var(--f-tip);
   line-height: 1.6;
   text-align: center;

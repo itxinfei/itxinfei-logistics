@@ -2,7 +2,7 @@
   <view class="page">
     <u-navbar
       title="我要寄件"
-      :back="true"
+      :auto-back="true"
       :borderBottom="false"
       bgColor="var(--c-surface)"
       title-color="var(--c-text-1)"

@@ -6,7 +6,7 @@
       <u-gap height="16"></u-gap>
       <u-form :model="form" ref="uForm">
         <u-form-item label="身份证号" borderBottom>
-          <u--input v-model="form.code" placeholder="请输入收件人身份证号" clearable />
+          <u--input v-model="form.code" placeholder="请输入收件人身份证号" maxlength="18" clearable />
         </u-form-item>
       </u-form>
     </view>
@@ -70,10 +70,9 @@ async function onVerify() {
     verified.value = true
     errorMsg.value = ''
   } catch (e) {
-    errorMsg.value = '核验失败，请重新输入后再试'
-    // 接口报错也视为不通过，但保留用户重新输入
-    pass.value = false
-    verified.value = true
+    // 服务错误不得伪装成「核验不通过」业务结论；仅给内联错误，由 ErrorBar 承载
+    errorMsg.value = '核验服务异常，请稍后重试'
+    verified.value = false
   } finally {
     loading.value = false
   }

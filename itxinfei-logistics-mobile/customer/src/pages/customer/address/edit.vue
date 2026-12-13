@@ -1,6 +1,6 @@
 <template>
   <view class="page">
-    <u-navbar :title="id ? '编辑地址' : '新增地址'" :back="true" :borderBottom="false" bgColor="var(--c-surface)" title-color="var(--c-text-1)" left-icon-color="var(--c-text-1)" placeholder />
+    <u-navbar :title="id ? '编辑地址' : '新增地址'" :auto-back="true" :borderBottom="false" bgColor="var(--c-surface)" title-color="var(--c-text-1)" left-icon-color="var(--c-text-1)" placeholder />
 
     <view class="card">
       <u-form :model="form" :rules="rules" ref="formRef">
