@@ -1,5 +1,7 @@
 <template>
   <view class="page">
+    <!-- 次级加载（关联订单/最新位置）失败提示：主加载成功时才出现，避免重复 toast -->
+    <ErrorBar :message="subErrorMsg" />
     <!-- 三态统一：加载中 / 失败（带诊断文案与重试）/ 任务不存在 / 正常 -->
     <StatusBlock
       :state="taskState"
@@ -190,6 +192,7 @@
 import { ref, computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import StatusBlock from '@/components/StatusBlock.vue'
+import ErrorBar from '@shared/ui/ErrorBar.vue'
 import {
   cargoDetail,
   cargoOrders,
@@ -221,6 +224,8 @@ const errorMsg = ref('')
 // 配载方案（C8 T6）：任务未配载时为 null（空态）；errorText 承载可见的加载失败反馈
 const plan = ref<LoadPlan | null>(null)
 const errorText = ref('')
+// 次级加载（关联订单/最新位置）失败提示；命名含 errorMsg 以复用 UI 守卫的可见反馈词
+const subErrorMsg = ref('')
 const sealing = ref(false)
 
 function jobStatusView(s?: number) {
@@ -246,6 +251,7 @@ async function loadAll() {
   error.value = false
   errorMsg.value = ''
   errorText.value = ''
+  subErrorMsg.value = ''
   plan.value = null
   // 主加载：任务详情，失败统一由 StatusBlock 展示诊断文案与重试
   const result = await requestSafe(() => cargoDetail(id.value), {
@@ -265,14 +271,14 @@ async function loadAll() {
     if (Array.isArray(res)) orders.value = res
     else orders.value = (res && res.items) || []
   } catch (e) {
-    uni.showToast({ title: "关联订单加载失败，请重试", icon: "none" })
+    subErrorMsg.value = '关联订单加载失败，请重试'
     orders.value = []
   }
   // 最新位置（免鉴权，按 truck 类型）
   try {
     latest.value = await traceLatest(truckId(), 'truck')
   } catch (e) {
-    uni.showToast({ title: "最新位置加载失败，请重试", icon: "none" })
+    subErrorMsg.value = '最新位置加载失败，请重试'
     latest.value = null
   }
   // 配载清单：失败不阻塞任务详情主流程，但给可见提示
