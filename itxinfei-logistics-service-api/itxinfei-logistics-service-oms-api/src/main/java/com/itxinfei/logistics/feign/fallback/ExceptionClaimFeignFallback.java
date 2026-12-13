@@ -30,6 +30,13 @@ public class ExceptionClaimFeignFallback implements ExceptionClaimFeign {
     }
 
     @Override
+    public Result export(Long orderId, Integer status, String responsibleParty,
+                        String exceptionType, Boolean overdue) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: export(orderId={})", orderId);
+        return Result.error("服务降级，理赔导出失败");
+    }
+
+    @Override
     public Result confirmResponsibility(Long id, ExceptionClaimConfirmDTO dto) {
         log.warn("远程调用 itxinfei-logistics-oms 失败: confirmResponsibility(id={})", id);
         return Result.error("服务降级，理赔定责失败");

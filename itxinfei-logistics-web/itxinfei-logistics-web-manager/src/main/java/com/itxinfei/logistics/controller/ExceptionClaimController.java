@@ -45,6 +45,17 @@ public class ExceptionClaimController {
         return exceptionClaimFeign.page(page, pageSize, orderId, status, responsibleParty, exceptionType, overdue);
     }
 
+    @Operation(summary = "导出理赔留痕")
+    @GetMapping("/export")
+    @SaCheckPermission("exc:claim:list")
+    public Result export(@RequestParam(value = "orderId", required = false) Long orderId,
+                         @RequestParam(value = "status", required = false) Integer status,
+                         @RequestParam(value = "responsibleParty", required = false) String responsibleParty,
+                         @RequestParam(value = "exceptionType", required = false) String exceptionType,
+                         @RequestParam(value = "overdue", required = false) Boolean overdue) {
+        return exceptionClaimFeign.export(orderId, status, responsibleParty, exceptionType, overdue);
+    }
+
     @Operation(summary = "登记理赔")
     @PostMapping("")
     @SaCheckPermission("exc:claim:register")

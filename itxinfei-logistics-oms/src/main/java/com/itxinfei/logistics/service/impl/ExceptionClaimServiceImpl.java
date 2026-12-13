@@ -29,7 +29,10 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 异常理赔服务实现（EXC-01）。
@@ -48,6 +51,11 @@ public class ExceptionClaimServiceImpl extends ServiceImpl<OmsExceptionClaimMapp
     private static final List<Integer> OPEN_STATUSES = List.of(
             ExceptionClaimStatus.REGISTERED.getCode(),
             ExceptionClaimStatus.RESPONSIBILITY_CONFIRMED.getCode());
+
+    /**
+     * 导出单次行数上限，防一次性拉全表打爆内存/响应
+     */
+    public static final int EXPORT_LIMIT = 5000;
 
     @Value("${itxinfei-logistics.exception-claim.deadline-days:30}")
     private int deadlineDays;
@@ -100,6 +108,15 @@ public class ExceptionClaimServiceImpl extends ServiceImpl<OmsExceptionClaimMapp
     public IPage<OmsExceptionClaim> page(ExceptionClaimQueryDTO query, Integer page, Integer pageSize) {
         Page<OmsExceptionClaim> iPage = new Page<>(PageQuery.normalizePage(page, pageSize),
                 PageQuery.normalizeSize(page, pageSize));
+        IPage<OmsExceptionClaim> result = page(iPage, buildQueryWrapper(query));
+        result.getRecords().forEach(this::fillDisplayNames);
+        return result;
+    }
+
+    /**
+     * 列表/导出共用的筛选条件构造（口径唯一，禁止两处各写一份）
+     */
+    private LambdaQueryWrapper<OmsExceptionClaim> buildQueryWrapper(ExceptionClaimQueryDTO query) {
         LambdaQueryWrapper<OmsExceptionClaim> wrapper = new LambdaQueryWrapper<>();
         if (query != null) {
             wrapper.eq(query.getOrderId() != null, OmsExceptionClaim::getOrderId, query.getOrderId());
@@ -119,9 +136,37 @@ public class ExceptionClaimServiceImpl extends ServiceImpl<OmsExceptionClaimMapp
             }
         }
         wrapper.orderByDesc(OmsExceptionClaim::getCreateTime);
-        IPage<OmsExceptionClaim> result = page(iPage, wrapper);
-        result.getRecords().forEach(this::fillDisplayNames);
-        return result;
+        return wrapper;
+    }
+
+    @Override
+    public List<Map<String, Object>> exportRows(ExceptionClaimQueryDTO query) {
+        LambdaQueryWrapper<OmsExceptionClaim> wrapper = buildQueryWrapper(query);
+        wrapper.last("LIMIT " + EXPORT_LIMIT);
+        return list(wrapper).stream().map(entity -> {
+            fillDisplayNames(entity);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("理赔ID", String.valueOf(entity.getId()));
+            row.put("订单ID", String.valueOf(entity.getOrderId()));
+            row.put("运单ID", entity.getTranOrderId() == null ? "" : String.valueOf(entity.getTranOrderId()));
+            row.put("异常类型", entity.getExceptionType());
+            row.put("状态", entity.getStatusName());
+            row.put("责任方", entity.getResponsiblePartyName() == null ? "" : entity.getResponsiblePartyName());
+            row.put("定责理由", entity.getResponsibilityReasonName() == null ? "" : entity.getResponsibilityReasonName());
+            row.put("赔付金额", entity.getCompensateAmount() == null ? "" : entity.getCompensateAmount().toPlainString());
+            row.put("赔付方式", entity.getCompensateTypeName() == null ? "" : entity.getCompensateTypeName());
+            row.put("是否超期", Boolean.TRUE.equals(entity.getOverdue()) ? "是" : "否");
+            row.put("结案时限", entity.getDeadline() == null ? "" : entity.getDeadline().toString());
+            row.put("登记时间", entity.getRegisterTime() == null ? "" : entity.getRegisterTime().toString());
+            row.put("登记人", entity.getRegisterBy() == null ? "" : String.valueOf(entity.getRegisterBy()));
+            row.put("定责时间", entity.getConfirmTime() == null ? "" : entity.getConfirmTime().toString());
+            row.put("定责人", entity.getConfirmBy() == null ? "" : String.valueOf(entity.getConfirmBy()));
+            row.put("赔付时间", entity.getCompensateTime() == null ? "" : entity.getCompensateTime().toString());
+            row.put("赔付人", entity.getCompensateBy() == null ? "" : String.valueOf(entity.getCompensateBy()));
+            row.put("取消时间", entity.getCancelTime() == null ? "" : entity.getCancelTime().toString());
+            row.put("备注", entity.getRemark() == null ? "" : entity.getRemark());
+            return row;
+        }).collect(Collectors.toList());
     }
 
     @Override

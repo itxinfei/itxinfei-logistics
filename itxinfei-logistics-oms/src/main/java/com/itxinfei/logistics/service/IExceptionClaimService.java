@@ -8,6 +8,9 @@ import com.itxinfei.logistics.DTO.ExceptionClaimQueryDTO;
 import com.itxinfei.logistics.DTO.ExceptionClaimRegisterDTO;
 import com.itxinfei.logistics.entity.OmsExceptionClaim;
 
+import java.util.List;
+import java.util.Map;
+
 /**
  * 异常理赔服务（EXC-01 三段式：登记 → 定责 → 赔付）。
  *
@@ -27,6 +30,13 @@ public interface IExceptionClaimService extends IService<OmsExceptionClaim> {
      * 分页查询（支持订单/状态/责任方/异常类型/仅超期过滤）
      */
     IPage<OmsExceptionClaim> page(ExceptionClaimQueryDTO query, Integer page, Integer pageSize);
+
+    /**
+     * 导出留痕行（与 page 同筛选条件，不分页；单次上限 5000 行）
+     *
+     * <p>供管理端「全流程留痕可导出」DoD；返回中文表头 Map 行，前端组 CSV。</p>
+     */
+    List<Map<String, Object>> exportRows(ExceptionClaimQueryDTO query);
 
     /**
      * 定责（REGISTERED → RESPONSIBILITY_CONFIRMED）
