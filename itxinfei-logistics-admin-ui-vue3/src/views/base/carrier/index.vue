@@ -691,11 +691,11 @@ onMounted(() => {
 .carrier-capacity-empty {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: var(--page-gap);
+  align-items: center;
   padding: var(--page-gap) 0;
-  color: var(--el-text-color-secondary);
   font-size: var(--el-font-size-base);
+  color: var(--el-text-color-secondary);
 }
 </style>
 

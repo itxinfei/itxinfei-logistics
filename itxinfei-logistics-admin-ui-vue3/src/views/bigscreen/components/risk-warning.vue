@@ -83,16 +83,16 @@ const topItems = computed(() => props.items.slice(0, 5));
 
   &__summary {
     display: flex;
-    align-items: center;
     gap: var(--bs-s4);
+    align-items: center;
     margin-bottom: var(--bs-s4);
   }
 
   /* 等级用一个小圆点表达，不给整块描彩边：三块彩框并排会盖过下面的清单 */
   &__chip {
     display: flex;
-    align-items: center;
     gap: var(--bs-s3);
+    align-items: center;
     padding: var(--bs-s2) var(--bs-s5) var(--bs-s2) var(--bs-s4);
     background: var(--bs-tint-6);
     border-radius: var(--bs-radius-sm);
@@ -103,18 +103,18 @@ const topItems = computed(() => props.items.slice(0, 5));
   }
 
   &__level {
+    flex: none;
     width: 6px;
     height: 6px;
-    flex: none;
-    border-radius: 50%;
     background: var(--risk-c);
+    border-radius: 50%;
   }
 
   &__chip-num {
     font-family: var(--bs-font-num);
-    font-variant-numeric: tabular-nums;
     font-size: var(--bs-fs-17);
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     line-height: 1.2;
     color: var(--bs-text);
   }
@@ -131,21 +131,21 @@ const topItems = computed(() => props.items.slice(0, 5));
 
     b {
       margin: 0 var(--bs-s1);
-      color: var(--bs-text);
       font-family: var(--bs-font-num);
-      font-variant-numeric: tabular-nums;
       font-size: var(--bs-fs-15);
       font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--bs-text);
     }
   }
 
   &__empty {
     display: flex;
+    flex: 1;
     align-items: center;
     justify-content: center;
-    flex: 1;
-    color: var(--bs-text-dim);
     font-size: var(--bs-fs-13);
+    color: var(--bs-text-dim);
     letter-spacing: 0.08em;
   }
 
@@ -158,13 +158,13 @@ const topItems = computed(() => props.items.slice(0, 5));
   &__item {
     display: grid;
     grid-template-columns: 6px 78px minmax(0, 1fr) minmax(0, 1.25fr) 68px;
-    align-items: center;
     gap: var(--bs-s5);
+    align-items: center;
     height: 30px;
     padding: 0 var(--bs-s3);
-    border-radius: var(--bs-radius-sm);
-    border-bottom: 1px solid var(--bs-hairline);
     font-size: var(--bs-fs-13);
+    border-bottom: 1px solid var(--bs-hairline);
+    border-radius: var(--bs-radius-sm);
 
     &:last-child { border-bottom: 0; }
 
@@ -176,8 +176,8 @@ const topItems = computed(() => props.items.slice(0, 5));
   &__dot {
     width: 6px;
     height: 6px;
-    border-radius: 50%;
     background: var(--risk-low);
+    border-radius: 50%;
   }
 
   &__item--high &__dot { background: var(--risk-high); }
@@ -185,38 +185,38 @@ const topItems = computed(() => props.items.slice(0, 5));
 
   &__tag {
     padding: var(--bs-s1) var(--bs-s3);
-    font-size: var(--bs-fs-11);
-    line-height: 1.5;
-    text-align: center;
-    color: var(--bs-text-chip);
-    background: var(--bs-tint-10);
-    border-radius: var(--bs-radius-sm);
-    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    font-size: var(--bs-fs-11);
+    line-height: 1.5;
+    color: var(--bs-text-chip);
+    text-align: center;
+    white-space: nowrap;
+    background: var(--bs-tint-10);
+    border-radius: var(--bs-radius-sm);
   }
 
   &__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-family: var(--bs-font-num);
     font-variant-numeric: tabular-nums;
     color: var(--bs-text);
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   &__detail {
-    color: var(--bs-text-dim);
-    font-size: var(--bs-fs-12);
-    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    font-size: var(--bs-fs-12);
+    color: var(--bs-text-dim);
+    white-space: nowrap;
   }
 
   &__time {
     font-family: var(--bs-font-num);
-    font-variant-numeric: tabular-nums;
     font-size: var(--bs-fs-12);
+    font-variant-numeric: tabular-nums;
     color: var(--bs-text-mute);
     text-align: right;
     white-space: nowrap;

@@ -652,8 +652,8 @@ onMounted(() => {
 .handover-tip {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: var(--page-gap);
+  align-items: flex-start;
   margin-top: var(--page-gap);
 }
 </style>

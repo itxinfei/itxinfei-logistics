@@ -35,5 +35,5 @@ const emit = defineEmits<{ retry: []; click: [] }>();
 </script>
 
 <style lang="scss">
-@use "./dashboard-card.scss";
+@use "./dashboard-card";
 </style>

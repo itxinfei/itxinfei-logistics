@@ -175,8 +175,8 @@ watch(
   font-family: var(--el-font-family-monospace, monospace);
   font-size: 13px;
   line-height: 1.6;
-  white-space: pre-wrap;
   word-break: break-all;
+  white-space: pre-wrap;
   background: var(--el-fill-color-light);
   border-radius: var(--el-border-radius-base);
 }

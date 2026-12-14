@@ -270,9 +270,9 @@ onBeforeUnmount(stop);
 
   &__bar {
     display: flex;
+    gap: var(--bs-s4);
     align-items: center;
     justify-content: flex-end;
-    gap: var(--bs-s4);
     margin-bottom: var(--bs-s3);
   }
 
@@ -281,10 +281,10 @@ onBeforeUnmount(stop);
     padding: var(--bs-s2) var(--bs-s7);
     font-size: var(--bs-fs-12);
     color: var(--bs-cyan);
+    cursor: pointer;
     background: var(--bs-cyan-10);
     border: 1px solid var(--bs-cyan-28);
     border-radius: var(--bs-radius-sm);
-    cursor: pointer;
     transition: background 0.2s, border-color 0.2s;
 
     &:hover:not(:disabled) {
@@ -293,15 +293,15 @@ onBeforeUnmount(stop);
     }
 
     &:disabled {
-      opacity: 0.4;
       cursor: not-allowed;
+      opacity: 0.4;
     }
   }
 
   &__legend {
     display: flex;
-    align-items: center;
     gap: var(--bs-s6);
+    align-items: center;
     margin-right: auto;
     font-size: var(--bs-fs-11);
     color: var(--bs-text-mute);
@@ -309,8 +309,8 @@ onBeforeUnmount(stop);
 
   &__lg-item {
     display: flex;
-    align-items: center;
     gap: var(--bs-s3);
+    align-items: center;
   }
 
   &__lg {
@@ -319,13 +319,13 @@ onBeforeUnmount(stop);
     border-top-width: 2px;
 
     &--plan {
-      border-top-style: dashed;
       border-top-color: rgba(140, 190, 245, 0.7);
+      border-top-style: dashed;
     }
 
     &--done {
-      border-top-style: solid;
       border-top-color: var(--bs-cyan);
+      border-top-style: solid;
     }
   }
 
@@ -338,14 +338,14 @@ onBeforeUnmount(stop);
     flex: none;
     padding: var(--bs-s2) var(--bs-s4);
     font-family: var(--bs-font-num);
-    font-variant-numeric: tabular-nums;
     font-size: var(--bs-fs-12);
+    font-variant-numeric: tabular-nums;
     line-height: 1.4;
     color: var(--bs-text-dim);
+    cursor: pointer;
     background: transparent;
     border: 1px solid var(--bs-panel-border);
     border-radius: var(--bs-radius-sm);
-    cursor: pointer;
     transition: color 0.2s, background 0.2s, border-color 0.2s;
 
     &:hover:not(:disabled) {
@@ -355,15 +355,15 @@ onBeforeUnmount(stop);
 
     /* 选中态用实底 + 深色字，是唯一允许的强对比按钮 */
     &.is-active {
+      font-weight: 600;
       color: var(--bs-on-accent);
       background: var(--bs-cyan);
       border-color: var(--bs-cyan);
-      font-weight: 600;
     }
 
     &:disabled {
-      opacity: 0.4;
       cursor: not-allowed;
+      opacity: 0.4;
     }
   }
 
@@ -372,10 +372,10 @@ onBeforeUnmount(stop);
     padding: var(--bs-s2) var(--bs-s5);
     font-size: var(--bs-fs-12);
     color: var(--bs-text-dim);
+    cursor: pointer;
     background: transparent;
     border: 1px solid var(--bs-panel-border);
     border-radius: var(--bs-radius-sm);
-    cursor: pointer;
     transition: color 0.2s, border-color 0.2s;
 
     &:hover:not(:disabled) {
@@ -384,8 +384,8 @@ onBeforeUnmount(stop);
     }
 
     &:disabled {
-      opacity: 0.4;
       cursor: not-allowed;
+      opacity: 0.4;
     }
   }
 
@@ -396,8 +396,8 @@ onBeforeUnmount(stop);
 
   &__ctrl {
     display: flex;
-    align-items: center;
     gap: var(--bs-s4);
+    align-items: center;
     margin-top: var(--bs-s2);
   }
 
@@ -410,8 +410,8 @@ onBeforeUnmount(stop);
 
   &__range {
     flex: 1;
-    accent-color: var(--bs-cyan);
     height: 4px;
+    accent-color: var(--bs-cyan);
   }
 
   &__idx {

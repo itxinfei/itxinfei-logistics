@@ -193,5 +193,5 @@ function alarmTagType(type?: number): "danger" | "warning" | "info" {
 </script>
 
 <style lang="scss">
-@use "./dashboard-card.scss";
+@use "./dashboard-card";
 </style>

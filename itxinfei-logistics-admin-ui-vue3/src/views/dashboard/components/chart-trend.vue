@@ -55,5 +55,5 @@ function onChartClick(params: unknown) {
 </script>
 
 <style lang="scss">
-@use "./dashboard-card.scss";
+@use "./dashboard-card";
 </style>

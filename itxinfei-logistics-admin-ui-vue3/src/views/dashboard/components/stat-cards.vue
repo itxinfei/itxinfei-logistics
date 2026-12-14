@@ -115,5 +115,5 @@ function sparkPath(values: number[]): { line: string; area: string } | null {
 </script>
 
 <style lang="scss">
-@use "./dashboard-card.scss";
+@use "./dashboard-card";
 </style>

@@ -77,44 +77,44 @@ onBeforeUnmount(() => {
   background: linear-gradient(180deg, var(--bs-header-top) 0%, var(--bs-header-bottom) 78%, transparent 100%);
 
   &::after {
-    content: "";
     position: absolute;
-    left: 30px;
     right: 30px;
     bottom: 0;
+    left: 30px;
     height: 1px;
+    content: "";
     background: linear-gradient(90deg, transparent, var(--bs-tint-22) 20%, var(--bs-tint-22) 80%, transparent);
   }
 
   &__side {
-    flex: 1 1 0;
-    min-width: 0;
     display: flex;
+    flex: 1 1 0;
     flex-direction: column;
-    justify-content: center;
     gap: var(--bs-s1);
+    justify-content: center;
+    min-width: 0;
 
     &--right {
       flex-direction: row;
+      gap: var(--bs-s10);
       align-items: center;
       justify-content: flex-end;
-      gap: var(--bs-s10);
     }
   }
 
   &__date {
     font-family: var(--bs-font-num);
-    font-variant-numeric: tabular-nums;
     font-size: var(--bs-fs-21);
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     color: var(--bs-text);
     letter-spacing: 0.01em;
   }
 
   &__week {
     display: flex;
-    align-items: center;
     gap: var(--bs-s4);
+    align-items: center;
     font-size: var(--bs-fs-13);
     color: var(--bs-text-dim);
     letter-spacing: 0.04em;
@@ -122,9 +122,9 @@ onBeforeUnmount(() => {
 
   &__ampm {
     padding: var(--bs-s1) var(--bs-s3);
-    font-style: normal;
     font-family: var(--bs-font-num);
     font-size: var(--bs-fs-11);
+    font-style: normal;
     line-height: 1.5;
     color: var(--bs-cyan);
     background: var(--bs-cyan-dim);
@@ -133,8 +133,8 @@ onBeforeUnmount(() => {
 
   &__weather {
     display: flex;
-    align-items: center;
     gap: var(--bs-s4);
+    align-items: center;
     color: var(--bs-cyan);
   }
 
@@ -152,9 +152,9 @@ onBeforeUnmount(() => {
 
   &__wtemp {
     font-family: var(--bs-font-num);
-    font-variant-numeric: tabular-nums;
     font-size: var(--bs-fs-17);
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     color: var(--bs-text);
     text-align: right;
   }
@@ -162,34 +162,34 @@ onBeforeUnmount(() => {
   &__wdesc {
     font-size: var(--bs-fs-11);
     color: var(--bs-text-mute);
-    letter-spacing: 0.08em;
     text-align: right;
+    letter-spacing: 0.08em;
   }
 
   &__time {
     font-family: var(--bs-font-num);
-    font-variant-numeric: tabular-nums;
     font-size: var(--bs-fs-30);
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     color: var(--bs-text);
     letter-spacing: 0.02em;
   }
 
   &__title {
     position: absolute;
-    left: 50%;
     top: 50%;
-    transform: translate(-50%, -50%);
+    left: 50%;
     margin: 0;
     font-family: "PingFang SC", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
     font-size: var(--bs-fs-30);
     font-weight: 600;
-    // 大字号收紧字距，否则字与字之间散架（Apple 字号-字距对应原则）
-    letter-spacing: 0.18em;
+    color: var(--bs-text-num);
     // letter-spacing 会在末字后补一格空白，补一个同宽右缩进让标题视觉居中
     text-indent: 0.18em;
-    color: var(--bs-text-num);
+    // 大字号收紧字距，否则字与字之间散架（Apple 字号-字距对应原则）
+    letter-spacing: 0.18em;
     white-space: nowrap;
+    transform: translate(-50%, -50%);
   }
 
   &__exit {
@@ -197,15 +197,15 @@ onBeforeUnmount(() => {
     font-size: var(--bs-fs-12);
     color: var(--bs-text-dim);
     text-decoration: none;
+    cursor: pointer;
     border: 1px solid var(--bs-panel-border);
     border-radius: var(--bs-radius-md);
-    cursor: pointer;
     transition: color 0.2s, border-color 0.2s, background 0.2s;
 
     &:hover {
       color: var(--bs-text);
-      border-color: var(--bs-panel-border-strong);
       background: var(--bs-tint-8);
+      border-color: var(--bs-panel-border-strong);
     }
   }
 }
