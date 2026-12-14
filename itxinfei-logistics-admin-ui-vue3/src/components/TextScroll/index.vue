@@ -182,9 +182,9 @@ watch(
   width: 100%;
   padding-right: 16px;
   overflow: hidden;
-  background-color: var(--el-color-primary-light-9) !important;
+  background-color: var(--el-color-primary-light-9);
   border: 1px solid var(--main-color);
-  border-radius: calc(var(--custom-radius) / 2 + 2px) !important;
+  border-radius: calc(var(--custom-radius) / 2 + 2px);
 
   .left-icon,
   .right-icon {
@@ -198,7 +198,7 @@ watch(
     width: 40px;
     height: 100%;
     text-align: center;
-    background-color: var(--el-color-primary-light-9) !important;
+    background-color: var(--el-color-primary-light-9);
   }
 
   .left-icon {
@@ -208,7 +208,7 @@ watch(
   .right-icon {
     right: 0;
     cursor: pointer;
-    background-color: transparent !important;
+    background-color: transparent;
   }
 
   .scroll-wrapper {
@@ -232,8 +232,7 @@ watch(
       min-width: 100%;
       padding: 0 10px;
       font-size: 14px;
-      color: var(--el-color-primary-light-2) !important;
-      text-align: left;
+      color: var(--el-color-primary-light-2);
       text-align: center;
 
       :deep(a) {
@@ -259,25 +258,25 @@ watch(
 
   // 添加类型样式
   &.text-scroll--default {
-    background-color: var(--el-color-primary-light-9) !important;
+    background-color: var(--el-color-primary-light-9);
     border-color: var(--el-color-primary);
 
     .right-icon,
     .left-icon i {
-      color: var(--el-color-primary) !important;
+      color: var(--el-color-primary);
     }
 
     .scroll-item {
-      color: var(--el-color-primary) !important;
+      color: var(--el-color-primary);
     }
   }
 
   &.text-scroll--success {
-    background-color: var(--el-color-success-light-9) !important;
+    background-color: var(--el-color-success-light-9);
     border-color: var(--el-color-success);
 
     .left-icon {
-      background-color: var(--el-color-success-light-9) !important;
+      background-color: var(--el-color-success-light-9);
 
       i {
         color: var(--el-color-success);
@@ -285,16 +284,16 @@ watch(
     }
 
     .scroll-item {
-      color: var(--el-color-success) !important;
+      color: var(--el-color-success);
     }
   }
 
   &.text-scroll--warning {
-    background-color: var(--el-color-warning-light-9) !important;
+    background-color: var(--el-color-warning-light-9);
     border-color: var(--el-color-warning);
 
     .left-icon {
-      background-color: var(--el-color-warning-light-9) !important;
+      background-color: var(--el-color-warning-light-9);
 
       i {
         color: var(--el-color-warning);
@@ -302,16 +301,16 @@ watch(
     }
 
     .scroll-item {
-      color: var(--el-color-warning) !important;
+      color: var(--el-color-warning);
     }
   }
 
   &.text-scroll--danger {
-    background-color: var(--el-color-danger-light-9) !important;
+    background-color: var(--el-color-danger-light-9);
     border-color: var(--el-color-danger);
 
     .left-icon {
-      background-color: var(--el-color-danger-light-9) !important;
+      background-color: var(--el-color-danger-light-9);
 
       i {
         color: var(--el-color-danger);
@@ -319,16 +318,16 @@ watch(
     }
 
     .scroll-item {
-      color: var(--el-color-danger) !important;
+      color: var(--el-color-danger);
     }
   }
 
   &.text-scroll--info {
-    background-color: var(--el-color-info-light-9) !important;
+    background-color: var(--el-color-info-light-9);
     border-color: var(--el-color-info);
 
     .left-icon {
-      background-color: var(--el-color-info-light-9) !important;
+      background-color: var(--el-color-info-light-9);
 
       i {
         color: var(--el-color-info);
@@ -336,7 +335,7 @@ watch(
     }
 
     .scroll-item {
-      color: var(--el-color-info) !important;
+      color: var(--el-color-info);
     }
   }
 }
