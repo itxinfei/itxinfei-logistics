@@ -93,19 +93,19 @@ onBeforeUnmount(() => {
 
   // 已办节点：绿色描边，表示已走过的路径
   .bpmn-viewer__executed:not(.djs-connection) .djs-visual > :nth-child(1) {
-    fill: var(--el-color-success-light-9) !important;
-    stroke: var(--el-color-success) !important;
+    fill: var(--el-color-success-light-9);
+    stroke: var(--el-color-success);
   }
 
   .bpmn-viewer__executed.djs-connection .djs-visual > :nth-child(1) {
-    stroke: var(--el-color-success) !important;
+    stroke: var(--el-color-success);
   }
 
   // 进行中节点：橙色加粗描边，表示当前待办节点
   .bpmn-viewer__active:not(.djs-connection) .djs-visual > :nth-child(1) {
-    fill: var(--el-color-warning-light-9) !important;
-    stroke: var(--el-color-warning) !important;
-    stroke-width: 2.5px !important;
+    fill: var(--el-color-warning-light-9);
+    stroke: var(--el-color-warning);
+    stroke-width: 2.5px;
   }
 }
 </style>
