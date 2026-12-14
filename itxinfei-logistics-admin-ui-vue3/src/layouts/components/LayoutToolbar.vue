@@ -203,7 +203,7 @@ function handleSettingsClick() {
       justify-content: center;
       width: 100%;
       height: 32px;
-      color: inherit !important;
+      color: inherit;
     }
 
     :deep(.el-tooltip__trigger),
@@ -228,12 +228,12 @@ function handleSettingsClick() {
 
       font-size: 16px;
       line-height: 1;
-      color: currentColor !important;
+      color: currentColor;
       transition: color 0.16s;
     }
 
     :deep([class*="i-svg:"]) {
-      background-color: currentColor !important;
+      background-color: currentColor;
     }
 
     &:hover {
@@ -343,10 +343,10 @@ function handleSettingsClick() {
 
 ::v-deep(.el-dropdown-menu) {
   [class*="i-svg:"] {
-    color: var(--el-text-color-regular) !important;
+    color: var(--el-text-color-regular);
 
     &:hover {
-      color: var(--el-color-primary) !important;
+      color: var(--el-color-primary);
     }
   }
 }

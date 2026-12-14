@@ -851,16 +851,19 @@ useContextMenuManager();
     }
   }
 
-  &__divider {
+  // & &__divider 提高选择器权重（.layout-tabs-menu .layout-tabs-menu__divider），
+  // 压过上方 `.layout-tabs-menu li` 基础规则，从而不再需要 !important。
+  & &__divider {
     height: 1px;
-    padding: 0 !important;
-    margin: 5px 8px !important;
+    padding: 0;
+    margin-block: 5px;
+    margin-inline: 8px;
     pointer-events: none;
-    cursor: default !important;
+    cursor: default;
     background-color: var(--el-border-color-lighter);
 
     &:hover {
-      background-color: var(--el-border-color-lighter) !important;
+      background-color: var(--el-border-color-lighter);
     }
   }
 }
