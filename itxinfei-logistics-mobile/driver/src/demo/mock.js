@@ -1,7 +1,7 @@
 /**
  * 作者：心飞为你飞
  * 主页：https://gitee.com/itxinfei
- * 仓库：https://github.com/itxinfei/logistics
+ * 仓库：https://github.com/itxinfei/itxinfei-logistics
  * 描述：司机端演示假数据层——按接口路径返回本地数据，不发任何后端请求
  */
 

@@ -38,7 +38,10 @@
 
     <view class="card">
       <view class="card-title">当前位置</view>
-      <text class="loc-text" v-if="latest">{{ latest.address || (latest.lng + ',' + latest.lat) }}</text>
+      <!-- 轨迹接口实际返回 longitude/latitude，与 pickLngLat 兼容口径一致；都缺时保持等待态 -->
+      <text class="loc-text" v-if="latest && (latest.address || latest.longitude)"> {{
+        latest.address || (latest.longitude + ',' + latest.latitude)
+      }}</text>
       <text class="loc-text" v-else>等待定位…</text>
     </view>
   </view>

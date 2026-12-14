@@ -31,14 +31,24 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       proxy: {
-        // H5 开发态：相对 /api 反代到网关，避免跨域
-        '/api': {
-          target: 'http://192.168.20.88:8760',
+        // H5 开发态：相对 /api 反代到本地后端，避免跨域。
+        // 本端 BFF 独立进程（monolith 单 jar 内同 FQN 控制器冲突会吞掉 BFF 侧），端口固定 8162。
+        '/prod-api/web-driver': {
+          target: 'http://127.0.0.1:8162',
+          changeOrigin: true,
+          rewrite: (p) => p.replace(/^\/prod-api/, '/api'),
+        },
+        '/api/web-driver': {
+          target: 'http://127.0.0.1:8162',
           changeOrigin: true,
         },
         // config.ts 条件编译后 H5 走 /prod-api，开发态同样代理并改写前缀
+        '/api': {
+          target: process.env.VITE_PROXY_TARGET || 'http://127.0.0.1:8080',
+          changeOrigin: true,
+        },
         '/prod-api': {
-          target: 'http://192.168.20.88:8760',
+          target: process.env.VITE_PROXY_TARGET || 'http://127.0.0.1:8080',
           changeOrigin: true,
           rewrite: (p) => p.replace(/^\/prod-api/, '/api'),
         },
