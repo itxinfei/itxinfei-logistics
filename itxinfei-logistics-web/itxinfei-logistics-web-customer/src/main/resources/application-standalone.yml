@@ -1,0 +1,35 @@
+# 本地独立运行 profile（双进程开发模式）。见 StandaloneModeConfig 说明。
+server:
+  port: 8164
+spring:
+  cloud:
+    service-registry:
+      auto-registration:
+        enabled: false
+    nacos:
+      discovery:
+        enabled: false
+    discovery:
+      client:
+        simple:
+          instances:
+            itxinfei-logistics-base:
+              - uri: http://127.0.0.1:8080
+            itxinfei-logistics-oms:
+              - uri: http://127.0.0.1:8080
+            itxinfei-logistics-work:
+              - uri: http://127.0.0.1:8080
+            itxinfei-logistics-user:
+              - uri: http://127.0.0.1:8080
+            itxinfei-logistics-auth:
+              - uri: http://127.0.0.1:8080
+            itxinfei-logistics-dispatch:
+              - uri: http://127.0.0.1:8080
+            itxinfei-logistics-netty:
+              - uri: http://127.0.0.1:8080
+            itxinfei-logistics-aggregation:
+              - uri: http://127.0.0.1:8080
+            itxinfei-logistics-file-server:
+              - uri: http://127.0.0.1:8080
+standalone:
+  bff-prefixes: /api/web-customer
