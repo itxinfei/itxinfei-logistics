@@ -195,12 +195,14 @@ const useMenuColors = computed(
         }
 
         &.is-active {
-          color: color-mix(
+          // EP 横向菜单激活色走其自身 !important 规则 + --el-menu-active-color；
+          // 在激活项上直接覆写该变量即可拿到混色，无需本文件用 !important 抢 color
+          --el-menu-active-color: color-mix(
             in srgb,
             var(--el-color-primary) 92%,
             var(--el-text-color-primary)
-          ) !important;
-          background-color: transparent !important;
+          );
+          background-color: transparent;
         }
 
         &.is-active::after {
@@ -303,8 +305,9 @@ const useMenuColors = computed(
         }
 
         &.is-active {
-          color: color-mix(in srgb, var(--el-color-primary) 42%, var(--el-color-white)) !important;
-          background-color: transparent !important;
+          // 同浅色：在激活项上覆写 EP 的 --el-menu-active-color（深色下用 42% 混白）
+          --el-menu-active-color: color-mix(in srgb, var(--el-color-primary) 42%, var(--el-color-white));
+          background-color: transparent;
         }
       }
     }
