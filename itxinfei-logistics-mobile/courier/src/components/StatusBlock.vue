@@ -7,9 +7,16 @@
       <text class="sb-msg t-body" role="alert">{{ message || '数据暂不可用' }}</text>
       <u-button size="mini" :plain="true" text="重试" @click="emit('retry')" />
     </view>
+    <!-- 空态只给插画 + 文案；"重试"是失败态语义，空数据不挂（DESIGN.md §11 五态） -->
     <view v-else-if="state === 'empty'" class="sb-col">
-      <u-empty mode="data" :text="emptyText || '暂无数据'" />
-      <u-button v-if="retryable" size="mini" :plain="true" text="重试" @click="emit('retry')" />
+      <u-empty
+        icon="/static/brand/empty.png"
+        :width="240"
+        :height="240"
+        :text="emptyText || '暂无数据'"
+        text-color="var(--c-text-3)"
+        text-size="24"
+      />
     </view>
     <view v-else-if="state === 'nomore'" class="sb-row">
       <text class="t-tip">没有更多了</text>
@@ -26,7 +33,6 @@ defineProps({
   message: { type: String, default: '' },
   loadingText: { type: String, default: '加载中…' },
   emptyText: { type: String, default: '暂无数据' },
-  retryable: { type: Boolean, default: true },
 })
 const emit = defineEmits(['retry'])
 </script>

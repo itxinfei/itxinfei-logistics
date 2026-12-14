@@ -7,10 +7,10 @@
     <view class="profile-hero">
       <view class="avatar">
         <image v-if="profile && profile.avatar" :src="profile.avatar" mode="aspectFill" class="avatar-img" />
-        <view v-else class="avatar-default">{{ profileName }}</view>
+        <view v-else class="avatar-default">{{ avatarText }}</view>
       </view>
       <view class="profile-info">
-        <view class="profile-name">{{ profile ? (profile.name || '心飞用户') : '心飞用户' }}</view>
+        <view class="profile-name">{{ profile ? (maskName(profile.name) || '心飞用户') : '心飞用户' }}</view>
         <view class="profile-phone">{{ profile ? maskPhone(profile.phone) : '加载中...' }}</view>
       </view>
     </view>
@@ -59,10 +59,9 @@ const userStore = useUserStore();
 const profile = ref(null);
 const errorMsg = ref('');
 
-const profileName = computed(() => {
-  const name = profile.value && profile.value.name ? profile.value.name : (userStore.userInfo && userStore.userInfo.name);
-  return name ? maskName(name) : '客';
-});
+// 三端同一口径：头像取红底 + 姓名首字；姓名统一走 maskName
+const displayName = computed(() => (profile.value && profile.value.name) || (userStore.userInfo && userStore.userInfo.name) || '');
+const avatarText = computed(() => displayName.value.slice(0, 1) || '客');
 
 const load = async () => {
   if (!userStore.isLogin) {
@@ -134,23 +133,25 @@ onShow(() => {
   align-items: center;
 }
 .avatar {
-  width: var(--s-13);
-  height: var(--s-13);
-  border-radius: 50%;
+  width: var(--sz-72);
+  height: var(--sz-72);
+  border-radius: var(--r-round);
   overflow: hidden;
-  margin-right: var(--s-6);
+  margin-right: var(--s-4);
   background: var(--c-fill-1);
   flex-shrink: 0;
 }
 .avatar-img { width: 100%; height: 100%; }
+/* 无头像时品牌红圆 + 白首字，与 driver/courier 同尺寸同底色（DESIGN.md §2.1） */
 .avatar-default {
   width: 100%;
   height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--c-text-2);
-  font-size: var(--f-title);
+  background: var(--c-primary);
+  color: var(--c-primary-on);
+  font-size: var(--f-sub);
   font-weight: var(--fw-semibold);
 }
 .profile-name {

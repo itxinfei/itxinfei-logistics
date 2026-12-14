@@ -7,7 +7,6 @@
       :state="taskState"
       :message="errorMsg"
       empty-text="未获取到任务"
-      :retryable="taskState === 'fail'"
       @retry="loadAll"
     >
       <!-- 任务信息 -->
