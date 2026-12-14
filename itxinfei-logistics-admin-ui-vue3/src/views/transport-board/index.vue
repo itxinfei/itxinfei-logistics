@@ -88,7 +88,7 @@
             </template>
           </el-table-column>
           <el-table-column prop="planDepartureTime" label="计划发车" width="165" />
-          <el-table-column label="操作" fixed="right" width="80" align="center">
+          <el-table-column label="操作" width="80" align="center">
             <template #default="{ row }">
               <el-button type="primary" link size="small" @click="openTaskDetail(row as TaskTransportRecord)">详情</el-button>
             </template>
@@ -118,7 +118,7 @@
             </template>
           </el-table-column>
           <el-table-column prop="createTime" label="创建时间" width="170" />
-          <el-table-column label="操作" fixed="right" width="80" align="center">
+          <el-table-column label="操作" width="80" align="center">
             <template #default="{ row }">
               <el-button type="primary" link size="small" @click="openOrderDetail(row as TransportOrderRecord)">详情</el-button>
             </template>

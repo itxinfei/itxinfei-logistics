@@ -63,7 +63,7 @@
               {{ (scope.row as DoneTaskItem).comment || "-" }}
             </template>
           </el-table-column>
-          <el-table-column fixed="right" label="操作" align="center" width="90">
+          <el-table-column label="操作" align="center" width="90">
             <template #default="scope">
               <el-button
                 type="primary"

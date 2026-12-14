@@ -65,7 +65,7 @@
             <template #default="scope">{{ scope.row.transportLine?.name || scope.row.truckTransportLine?.name || "-" }}</template>
           </el-table-column>
           <el-table-column prop="age" label="年龄" min-width="80" align="center" />
-          <el-table-column label="操作" fixed="right" width="200" align="center">
+          <el-table-column label="操作" width="200" align="center">
             <template #default="scope">
               <div class="table-actions">
                 <el-button type="primary" link size="small" @click="openDetail(scope.row as DriverRecord)">详情</el-button>

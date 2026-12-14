@@ -58,7 +58,7 @@
             show-overflow-tooltip
           />
           <el-table-column label="创建时间" prop="createTime" width="170" align="center" />
-          <el-table-column fixed="right" label="操作" align="center" width="100">
+          <el-table-column label="操作" align="center" width="100">
             <template #default="scope">
               <el-button
                 type="primary"

@@ -113,7 +113,7 @@
           <el-table-column prop="registerTime" label="登记时间" width="160">
             <template #default="scope">{{ scope.row.registerTime || "-" }}</template>
           </el-table-column>
-          <el-table-column label="操作" fixed="right" width="230" align="center">
+          <el-table-column label="操作" width="230" align="center">
             <template #default="scope">
               <div class="table-actions">
                 <el-button type="primary" link size="small" @click="openDetail(scope.row)">

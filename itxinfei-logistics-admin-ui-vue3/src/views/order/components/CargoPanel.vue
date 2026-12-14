@@ -62,7 +62,7 @@
       <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip>
         <template #default="scope">{{ scope.row.remark || "-" }}</template>
       </el-table-column>
-      <el-table-column v-if="editable" label="操作" fixed="right" width="110" align="center">
+      <el-table-column v-if="editable" label="操作" width="110" align="center">
         <template #default="scope">
           <el-button
             v-hasPerm="'cargo:update'"

@@ -57,7 +57,7 @@
             <template #default="scope">{{ scope.row.handleTime || "-" }}</template>
           </el-table-column>
           <el-table-column prop="createTime" label="登记时间" width="170" />
-          <el-table-column label="操作" fixed="right" width="150" align="center">
+          <el-table-column label="操作" width="150" align="center">
             <template #default="scope">
               <el-button
                 v-if="scope.row.handleStatus === HandleStatus.PENDING"

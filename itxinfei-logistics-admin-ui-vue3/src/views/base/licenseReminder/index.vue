@@ -88,7 +88,7 @@
           <el-table-column prop="remindTime" label="最近提醒时间" width="170" align="center">
             <template #default="scope">{{ scope.row.remindTime || "-" }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="100" fixed="right" align="center">
+          <el-table-column label="操作" width="100" align="center">
             <template #default="scope">
               <el-button
                 v-hasPerm="'base:license-reminder:deal'"
