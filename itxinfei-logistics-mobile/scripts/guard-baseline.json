@@ -1,33 +1,35 @@
 {
-  "generatedAt": "2026-11-08T09:10:41.246Z",
-  "total": 3,
+  "generatedAt": "2026-12-14T02:17:02.540Z",
+  "total": 0,
   "byRule": {
-    "R1": 1,
+    "R1": 0,
     "R2": 0,
     "R3": 0,
     "R4": 0,
-    "R5": 1,
+    "R5": 0,
     "R6": 0,
     "R7": 0,
     "R8": 0,
     "R9": 0,
     "R10": 0,
     "R11": 0,
-    "R12": 1,
-    "R13": 0
+    "R12": 0,
+    "R13": 0,
+    "R14": 0,
+    "R17": 0
   },
   "stats": {
-    "filesScanned": 61,
-    "vuePages": 37,
-    "catchTotal": 71,
-    "hex6All": 16,
+    "filesScanned": 65,
+    "vuePages": 41,
+    "catchTotal": 81,
+    "hex6All": 15,
     "hex3All": 0,
-    "rpxAll": 49,
-    "hex6Pages": 1,
-    "rpxPages": 40,
-    "reLaunchCustomerPages": 5,
-    "ariaHits": 39,
-    "styleWithoutScopedPages": 1,
-    "pagesWithoutStates": 16
+    "rpxAll": 64,
+    "hex6Pages": 0,
+    "rpxPages": 55,
+    "reLaunchCustomerPages": 4,
+    "ariaHits": 86,
+    "styleWithoutScopedPages": 0,
+    "pagesWithoutStates": 18
   }
 }

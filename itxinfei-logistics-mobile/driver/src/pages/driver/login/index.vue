@@ -356,7 +356,7 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
 .field:focus-within {
   background: var(--c-surface);
   border-color: var(--c-primary);
-  box-shadow: 0 0 0 4rpx var(--c-primary-light);
+  box-shadow: 0 0 0 var(--s-1) var(--c-primary-light);
 }
 .field-captcha {
   padding-right: var(--s-3);
