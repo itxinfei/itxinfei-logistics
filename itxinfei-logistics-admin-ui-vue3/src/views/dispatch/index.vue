@@ -1504,7 +1504,9 @@ onBeforeUnmount(() => {
   }
 
   &__title {
+    flex-shrink: 0;
     font-weight: 600;
+    white-space: nowrap;
   }
 
   &__legend {

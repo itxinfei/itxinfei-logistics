@@ -29,7 +29,7 @@
               <el-input
                 v-model="query.memberId"
                 class="filter-field--member"
-                placeholder="客户 id（月结/企业客户）"
+                placeholder="客户 ID（月结/企业客户）"
                 clearable
                 @keyup.enter="handleSearch"
               />
@@ -145,7 +145,7 @@
       <div class="gen-section-title">① 客户与计价</div>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="90px" @submit.prevent>
         <el-form-item label="客户ID" prop="memberId">
-          <el-input v-model="form.memberId" placeholder="月结/企业客户 id（散客不适用协议价）" />
+          <el-input v-model="form.memberId" placeholder="月结/企业客户 ID（散客不适用协议价）" />
         </el-form-item>
         <el-form-item label="计价方式" prop="priceType">
           <el-select v-model="form.priceType" class="w-full">

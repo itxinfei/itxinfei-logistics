@@ -61,6 +61,8 @@ export interface InvoiceRecord {
   billId: number | string;
   /** 客户id（对齐 settle_object_id，散客=GUEST） */
   customerId: string;
+  /** 客户名（BFF 经会员接口回填的昵称；GUEST 或回填失败时缺省） */
+  customerName?: string;
   /** 开票金额（=账单应收总额） */
   amount: number;
   /** 票种：1普票 2专票 */

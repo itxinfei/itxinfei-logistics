@@ -417,6 +417,9 @@ function renderTrend(points: OrderTrendPoint[]) {
 
   // 30 天口径点数密集：斜排 + 隔点显示，防止标签重叠
   const dense = points.length > 15;
+  // 整条系列全 0（如新环境近 7 天无单）时每点标 "0" 是纯噪音，隐藏数值标签
+  const orderAllZero = points.every((p) => !Number(p.orderCount));
+  const doneAllZero = points.every((p) => !Number(p.completedCount));
   trendChartOptions.value = {
     tooltip: {
       trigger: "axis",
@@ -466,7 +469,7 @@ function renderTrend(points: OrderTrendPoint[]) {
         symbolSize: 6,
         showSymbol: true,
         // 7 天点数少：直接标注数值；颜色跟系列色 + 半粗体，归属一眼可辨
-        label: dense
+        label: dense || orderAllZero
           ? { show: false }
           : { show: true, position: "top", distance: 6, fontSize: 12, fontWeight: 600, color: primary, formatter: "{c}" },
         lineStyle: { color: primary, width: 2.4 },
@@ -480,7 +483,7 @@ function renderTrend(points: OrderTrendPoint[]) {
         symbol: "circle",
         symbolSize: 6,
         showSymbol: true,
-        label: dense ? { show: false } : { show: true, position: "bottom", distance: 6, fontSize: 12, color: textSecondary, formatter: "{c}" },
+        label: dense || doneAllZero ? { show: false } : { show: true, position: "bottom", distance: 6, fontSize: 12, color: textSecondary, formatter: "{c}" },
         lineStyle: { color: success, width: 1.5, opacity: 0.85 },
         itemStyle: { color: success, borderColor: "#fff", borderWidth: 1.5 },
       },

@@ -89,12 +89,12 @@
   --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   --font-num: ui-monospace, "SF Mono", Consolas, monospace;
 
-  /* 登录左栏满铺主视觉（亮色主题：品牌文字块居中，故中段保持高遮盖保证可读，下部渐透露出实景；仅登录页使用，token 定义文件允许字面量） */
+  /* 登录左栏满铺主视觉（亮色主题：顶部降遮罩让实景透出，文字带保持高遮盖保证可读；仅登录页使用，token 定义文件允许字面量） */
   --login-scene-overlay: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(255, 255, 255, 0.88) 18%,
-    rgba(255, 255, 255, 0.84) 32%,
+    rgba(255, 255, 255, 0.8) 0%,
+    rgba(255, 255, 255, 0.74) 18%,
+    rgba(255, 255, 255, 0.8) 32%,
     rgba(255, 255, 255, 0.82) 45%,
     rgba(255, 255, 255, 0.78) 60%,
     rgba(255, 255, 255, 0.56) 72%,
@@ -104,8 +104,6 @@
   --login-scene-title: #1d2129;
   --login-scene-sub: #4e5969;
   --login-scene-en: #626e7e;
-  /* 亮色下深色文字在复杂实景上的柔和白晕，保证可读 */
-  --login-scene-text-shadow: 0 1px 12px rgba(255, 255, 255, 0.9);
   /* 左栏品牌 logo 尺寸档位（桌面 / 中窄桌面 / 移动端）与品牌名字号 */
   --login-mark-size: 80px;
   --login-mark-size-md: 60px;
@@ -113,7 +111,20 @@
   --login-brand-name-size: 32px;
   --login-brand-name-size-md: 26px;
   --login-brand-en-size: 14px;
-  --login-mark-shadow: 0 12px 26px rgba(204, 0, 41, 0.28);
+}
+
+/* 移动端品牌条矮，文字一直排到遮罩下段，整体提亮保证可读（桌面版保持上段透气的渐变） */
+@media (max-width: 640px) {
+  :root {
+    --login-scene-overlay: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(255, 255, 255, 0.76) 45%,
+      rgba(255, 255, 255, 0.72) 70%,
+      rgba(255, 255, 255, 0.66) 90%,
+      rgba(255, 255, 255, 0.6) 100%
+    );
+  }
 }
 
 /* 暗色主题：深遮罩 + 白字 + 半透明白卡，与右侧暗色表单统一 */
@@ -128,6 +139,4 @@ html.dark {
   --login-scene-title: #ffffff;
   --login-scene-sub: rgba(255, 255, 255, 0.82);
   --login-scene-en: rgba(255, 255, 255, 0.78);
-  --login-scene-text-shadow: none;
-  --login-mark-shadow: 0 10px 28px rgba(2, 6, 16, 0.35);
 }

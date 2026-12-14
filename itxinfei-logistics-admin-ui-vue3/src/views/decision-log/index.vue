@@ -47,7 +47,7 @@
             <template #default="scope">{{ scope.row.reasonDetail || "-" }}</template>
           </el-table-column>
           <el-table-column prop="operator" label="操作人" width="180" show-overflow-tooltip>
-            <template #default="scope">{{ scope.row.operator || "-" }}</template>
+            <template #default="scope">{{ operatorName(scope.row.operator) }}</template>
           </el-table-column>
           <el-table-column prop="operateTime" label="操作时间" width="170" />
           <template #empty>
@@ -111,6 +111,7 @@ import DecisionLogAPI, {
   type DecisionLogRecord,
   type DecisionType,
 } from "@/api/decision-log";
+import CommonSimpleAPI from "@/api/common-simple";
 
 defineOptions({ name: "DecisionLog" });
 
@@ -130,6 +131,29 @@ function reasonLabel(businessType: string, reasonEnum: string): string {
   const label = REASON_ENUMS[businessType as DecisionType]?.[reasonEnum];
   return label ? `${reasonEnum}（${label}）` : reasonEnum;
 }
+
+/** 操作人名称映射（后端只存 userId，前端经用户下拉接口翻译；失败降级显示 ID） */
+const userNameMap = ref<Record<string, string>>({});
+let userLoaded = false;
+
+async function loadUserNames(): Promise<void> {
+  if (userLoaded) return;
+  userLoaded = true;
+  try {
+    const users = await CommonSimpleAPI.userOptions();
+    userNameMap.value = Object.fromEntries(
+      (users ?? []).map((u) => [String(u.userId), u.name || u.username || String(u.userId)])
+    );
+  } catch {
+    // 用户字典不可用不影响主流程，操作人降级显示 ID
+  }
+}
+
+const operatorName = (userId?: string | number | null) => {
+  if (userId == null || userId === "") return "-";
+  const key = String(userId);
+  return userNameMap.value[key] || key;
+};
 
 /** 查询与列表状态 */
 const query = ref<{ page: number; pageSize: number; businessType?: DecisionType; businessId?: string }>({
@@ -217,7 +241,7 @@ function downloadCsv(rows: { operateTime: string; businessType: string; business
       row.businessId,
       reasonLabel(row.businessType, row.reasonEnum),
       row.reasonDetail ?? "",
-      row.operator ?? "",
+      operatorName(row.operator),
     ]
       .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
       .join(","),
@@ -234,7 +258,10 @@ function downloadCsv(rows: { operateTime: string; businessType: string; business
   URL.revokeObjectURL(url);
 }
 
-onMounted(loadList);
+onMounted(() => {
+  loadList();
+  loadUserNames();
+});
 </script>
 
 <style scoped lang="scss">
