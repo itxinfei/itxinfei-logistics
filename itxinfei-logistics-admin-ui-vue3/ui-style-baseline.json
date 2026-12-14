@@ -1,16 +1,16 @@
 {
   "note": "样式存量基线（7.7）。基线内放行，新增即失败；清一页下调一次，不要用它洗新违规。",
   "fingerprint": "文件|规则|该行声明文本",
-  "generatedAt": "2026-12-10T14:28:06.316Z",
-  "total": 1074,
+  "generatedAt": "2026-12-14T02:46:06.079Z",
+  "total": 1064,
   "metrics": {
     "inlineStyle": {
-      "files": 67,
-      "occurrences": 207
+      "files": 28,
+      "occurrences": 52
     },
     "tableTags": {
-      "files": 66,
-      "occurrences": 84
+      "files": 69,
+      "occurrences": 90
     }
   },
   "counts": {
@@ -433,7 +433,7 @@
     "src/views/dispatch/index.vue|scale-unlimited/declaration-strict-value|background: #909399;": 1,
     "src/views/dispatch/index.vue|scale-unlimited/declaration-strict-value|background: #e6a23c;": 1,
     "src/views/dispatch/index.vue|scale-unlimited/declaration-strict-value|border-radius: 6px;": 6,
-    "src/views/dispatch/index.vue|scale-unlimited/declaration-strict-value|font-size: 12px;": 12,
+    "src/views/dispatch/index.vue|scale-unlimited/declaration-strict-value|font-size: 12px;": 11,
     "src/views/dispatch/index.vue|scale-unlimited/declaration-strict-value|font-size: 13px;": 2,
     "src/views/dispatch/index.vue|scale-unlimited/declaration-strict-value|gap: 12px;": 2,
     "src/views/dispatch/index.vue|scale-unlimited/declaration-strict-value|gap: 2px;": 1,
@@ -450,7 +450,6 @@
     "src/views/dispatch/index.vue|scale-unlimited/declaration-strict-value|margin-top: 8px;": 3,
     "src/views/dispatch/index.vue|scale-unlimited/declaration-strict-value|padding: 6px 8px;": 2,
     "src/views/dispatch/index.vue|scale-unlimited/declaration-strict-value|padding: 8px;": 2,
-    "src/views/driver-job/index.vue|scale-unlimited/declaration-strict-value|<div class=\"page-text-sub\" style=\" margin-top: 4px;line-height: 1.5\">": 1,
     "src/views/driver-job/index.vue|scale-unlimited/declaration-strict-value|margin-top: 16px;": 1,
     "src/views/driver/index.vue|scale-unlimited/declaration-strict-value|font-size:14px;": 1,
     "src/views/driver/index.vue|scale-unlimited/declaration-strict-value|margin-left: 6px;": 1,
@@ -582,7 +581,6 @@
     "src/views/finance/freightBill/index.vue|scale-unlimited/declaration-strict-value|margin: 16px 0 8px;": 1,
     "src/views/finance/freightBill/index.vue|scale-unlimited/declaration-strict-value|padding: 12px 16px;": 2,
     "src/views/finance/freightBill/index.vue|scale-unlimited/declaration-strict-value|padding: 4px 16px;": 1,
-    "src/views/finance/freightBill/index.vue|scale-unlimited/declaration-strict-value|style=\"margin-bottom: 12px\"": 2,
     "src/views/finance/invoice/index.vue|scale-unlimited/declaration-strict-value|font-size: 12px;": 2,
     "src/views/finance/invoice/index.vue|scale-unlimited/declaration-strict-value|font-size: 13px;": 4,
     "src/views/finance/invoice/index.vue|scale-unlimited/declaration-strict-value|font-size: 14px;": 1,
@@ -621,7 +619,6 @@
     "src/views/order/components/OrderFeePanel.vue|scale-unlimited/declaration-strict-value|margin-bottom: 12px;": 1,
     "src/views/order/components/OrderFeePanel.vue|scale-unlimited/declaration-strict-value|margin-top: 8px;": 1,
     "src/views/order/exception.vue|scale-unlimited/declaration-strict-value|margin-bottom: 16px;": 1,
-    "src/views/order/index.vue|scale-unlimited/declaration-strict-value|background: #fff;": 1,
     "src/views/order/index.vue|scale-unlimited/declaration-strict-value|border-radius: 4px;": 2,
     "src/views/order/index.vue|scale-unlimited/declaration-strict-value|font-size: 13px;": 1,
     "src/views/order/index.vue|scale-unlimited/declaration-strict-value|font-size: 14px;": 2,
@@ -635,8 +632,6 @@
     "src/views/order/index.vue|scale-unlimited/declaration-strict-value|margin: 16px 0 12px;": 1,
     "src/views/order/index.vue|scale-unlimited/declaration-strict-value|padding-bottom: 8px;": 1,
     "src/views/order/index.vue|scale-unlimited/declaration-strict-value|padding-left: 4px;": 1,
-    "src/views/order/index.vue|scale-unlimited/declaration-strict-value|style=\"margin-bottom: 16px\"": 1,
-    "src/views/pickup-dispatch/index.vue|scale-unlimited/declaration-strict-value|background: #fff;": 1,
     "src/views/pickup-dispatch/index.vue|scale-unlimited/declaration-strict-value|border-radius: 4px;": 2,
     "src/views/pickup-dispatch/index.vue|scale-unlimited/declaration-strict-value|font-size: 13px;": 1,
     "src/views/pickup-dispatch/index.vue|scale-unlimited/declaration-strict-value|font-size: 14px;": 1,
@@ -706,7 +701,6 @@
     "src/views/system/dict/index.vue|scale-unlimited/declaration-strict-value|margin-left: 4px;": 2,
     "src/views/system/dict/index.vue|scale-unlimited/declaration-strict-value|padding: 12px;": 1,
     "src/views/system/dict/index.vue|scale-unlimited/declaration-strict-value|padding: 8px;": 1,
-    "src/views/system/health/index.vue|scale-unlimited/declaration-strict-value|<div class=\"page-toolbar\" style=\"display: flex; align-items: center; gap: 16px\">": 1,
     "src/views/system/license/index.vue|scale-unlimited/declaration-strict-value|border-radius: 6px;": 1,
     "src/views/system/license/index.vue|scale-unlimited/declaration-strict-value|font-size: 13px;": 1,
     "src/views/system/license/index.vue|scale-unlimited/declaration-strict-value|font-size: 14px;": 1,
@@ -715,7 +709,6 @@
     "src/views/system/license/index.vue|scale-unlimited/declaration-strict-value|margin-bottom: 16px;": 3,
     "src/views/system/license/index.vue|scale-unlimited/declaration-strict-value|margin-bottom: 8px;": 1,
     "src/views/system/license/index.vue|scale-unlimited/declaration-strict-value|padding: 12px 16px;": 1,
-    "src/views/system/log/index.vue|scale-unlimited/declaration-strict-value|<el-icon style=\"margin-right: 4px\"><Download /></el-icon>": 1,
     "src/views/system/menu/index.vue|scale-unlimited/declaration-strict-value|border-radius: 8px;": 1,
     "src/views/system/menu/index.vue|scale-unlimited/declaration-strict-value|font-size: 12px;": 2,
     "src/views/system/menu/index.vue|scale-unlimited/declaration-strict-value|font-size: 14px;": 2,
@@ -747,7 +740,6 @@
     "src/views/task/index.vue|scale-unlimited/declaration-strict-value|margin-top: 12px;": 1,
     "src/views/task/index.vue|scale-unlimited/declaration-strict-value|margin-top: 16px;": 1,
     "src/views/task/index.vue|scale-unlimited/declaration-strict-value|margin: 16px 0 12px;": 1,
-    "src/views/transport-board/index.vue|scale-unlimited/declaration-strict-value|color: #fff;": 1,
     "src/views/transport-board/index.vue|scale-unlimited/declaration-strict-value|font-size: 12px;": 3,
     "src/views/transport-board/index.vue|scale-unlimited/declaration-strict-value|font-size: 14px;": 2,
     "src/views/transport-board/index.vue|scale-unlimited/declaration-strict-value|font-size: 18px;": 1,
