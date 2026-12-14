@@ -56,7 +56,7 @@ const logoMarkSrc = computed(() => siteStore.brand.logoMark || logoMark);
 .layout-root.layout--top,
 .layout-root.layout--mix {
   .layout-logo {
-    background-color: transparent !important;
+    background-color: transparent;
   }
 }
 
