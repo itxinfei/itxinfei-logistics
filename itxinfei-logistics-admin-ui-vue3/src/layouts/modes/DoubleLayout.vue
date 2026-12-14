@@ -334,8 +334,10 @@ $double-sidebar-width: $sidebar-primary-width + $sidebar-secondary-width;
     }
   }
 
-  &.is-fullscreen {
-    margin-left: 0 !important;
+  // 全屏时抵消所有折叠态 margin：用 `.layout-double +` 前缀提权，
+  // 压过上方 `.layout-main.is-secondary-collapsed.is-collapsed`，从而去掉 !important
+  .layout-double + &.is-fullscreen {
+    margin-left: 0;
   }
 }
 
