@@ -241,8 +241,9 @@ onShow(() => {
   margin: var(--s-2) var(--s-3) 0 0;
   flex-shrink: 0;
 }
-.route-dot.send { background: var(--c-success); }
-.route-dot.recv { background: var(--c-primary); }
+/* 全站同一口径：寄件=品牌红、收件=成功绿（DESIGN.md §2，price/query 同） */
+.route-dot.send { background: var(--c-primary); }
+.route-dot.recv { background: var(--c-success); }
 .route-text {
   font-size: var(--f-aux);
   color: var(--c-text-2);
@@ -271,7 +272,7 @@ onShow(() => {
 .foot-route {
   max-width: var(--sz-320);
   font-size: var(--f-tip);
-  color: var(--c-primary);
+  color: var(--c-text-3);
   text-align: right;
   overflow: hidden;
   text-overflow: ellipsis;

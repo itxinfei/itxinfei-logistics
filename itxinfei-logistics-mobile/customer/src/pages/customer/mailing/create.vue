@@ -528,8 +528,9 @@ onLoad((options) => {
   margin-right: var(--s-4);
   flex-shrink: 0;
 }
-.addr-icon.send { background: var(--c-success); }
-.addr-icon.recv { background: var(--c-primary); }
+/* 全站同一口径：寄件=品牌红、收件=成功绿（DESIGN.md §2，price/query 同） */
+.addr-icon.send { background: var(--c-primary); }
+.addr-icon.recv { background: var(--c-success); }
 .addr-body { flex: 1; min-width: 0; }
 .addr-contact { margin-top: var(--s-1); }
 .again-hint { margin-top: var(--s-3); color: var(--c-text-3); }
@@ -541,7 +542,7 @@ onLoad((options) => {
   padding: var(--s-4) 0;
   border-bottom: 1rpx solid var(--c-border);
 }
-.form-label { width: var(--s-13); color: var(--c-text-2); flex-shrink: 0; }
+.form-label { width: var(--sz-160); color: var(--c-text-2); flex-shrink: 0; }
 .time-picker { flex: 1; display: flex; align-items: center; justify-content: space-between; color: var(--c-text-1); }
 .price-row {
   display: flex;

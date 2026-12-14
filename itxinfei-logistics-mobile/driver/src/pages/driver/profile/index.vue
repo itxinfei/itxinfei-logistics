@@ -1,9 +1,9 @@
 <template>
   <view class="page">
     <view class="hero">
-      <u-avatar :text="maskName(userInfo?.name) || '司'" fontSize="36"></u-avatar>
+      <view class="profile-avatar">{{ avatarText }}</view>
       <view class="hero-info">
-        <text class="hero-name">{{ maskName(userInfo?.name) || '司机' }}</text>
+        <text class="hero-name">{{ maskName(displayName) || '司机' }}</text>
         <text class="hero-phone">{{ maskPhone(userInfo?.phone) }}</text>
       </view>
     </view>
@@ -72,6 +72,9 @@ const userStore = useUserStore()
 const userInfo = computed(() => userStore.userInfo)
 const profile = ref<any>({})
 const errorMsg = ref('')
+// 三端同一口径：头像取红底 + 姓名首字；姓名统一走 maskName（含兜底字）
+const displayName = computed(() => profile.value?.name || userInfo.value?.name || '')
+const avatarText = computed(() => displayName.value.slice(0, 1) || '司')
 
 async function loadProfile() {
   try {
@@ -126,6 +129,20 @@ onShow(() => loadProfile())
   padding: var(--s-6) var(--s-5);
   display: flex;
   align-items: center;
+}
+/* 头像三端同尺寸同底色（DESIGN.md §2.1）：品牌红圆 + 白首字 */
+.profile-avatar {
+  width: var(--sz-72);
+  height: var(--sz-72);
+  flex-shrink: 0;
+  border-radius: var(--r-round);
+  background: var(--c-primary);
+  color: var(--c-primary-on);
+  font-size: var(--f-sub);
+  font-weight: var(--fw-semibold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .hero-info {
   margin-left: var(--s-4);

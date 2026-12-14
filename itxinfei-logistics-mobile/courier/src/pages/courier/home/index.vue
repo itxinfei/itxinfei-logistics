@@ -52,11 +52,11 @@
         <text class="entry-text">我的任务</text>
       </view>
       <view class="entry" @click="goStats">
-        <view class="entry-icon"><u-icon name="rmb" size="24" color="var(--c-primary)"></u-icon></view>
+        <view class="entry-icon"><u-icon name="star" size="24" color="var(--c-primary)"></u-icon></view>
         <text class="entry-text">绩效统计</text>
       </view>
       <view class="entry" @click="goWarehousing">
-        <view class="entry-icon"><u-icon name="box" size="24" color="var(--c-primary)"></u-icon></view>
+        <view class="entry-icon"><u-icon name="grid" size="24" color="var(--c-primary)"></u-icon></view>
         <text class="entry-text">批量入库</text>
       </view>
     </view>

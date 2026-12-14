@@ -7,7 +7,6 @@
       :state="detailState"
       :message="errorMsg"
       empty-text="运单不存在"
-      :retryable="detailState === 'empty' ? false : true"
       @retry="loadDetail"
     >
       <!-- 状态条 -->

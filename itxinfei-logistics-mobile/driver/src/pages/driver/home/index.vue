@@ -414,7 +414,6 @@ onUnmounted(() => {
   align-items: center;
   background: var(--c-surface);
   border: 1rpx solid var(--c-border);
-  border-left: var(--s-1) solid var(--c-primary);
   border-radius: var(--r-md);
   padding: var(--s-4);
   margin-bottom: var(--s-3);

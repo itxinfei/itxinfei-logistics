@@ -2,9 +2,9 @@
   <view class="page">
     <!-- 个人信息 -->
     <view class="card profile-card">
-      <u-avatar :text="(profile?.name || '快').slice(0, 1)" bgColor="var(--c-primary)"></u-avatar>
+      <view class="profile-avatar">{{ avatarText }}</view>
       <view class="profile-info">
-        <text class="profile-name">{{ profile?.name || '—' }}</text>
+        <text class="profile-name">{{ maskName(profile?.name) || '快递员' }}</text>
         <text class="profile-role">{{ roleText }}</text>
       </view>
     </view>
@@ -21,7 +21,8 @@
     </view>
 
     <u-gap height="20"></u-gap>
-    <u-button type="error" text="退出登录" shape="circle" @click="onLogout"></u-button>
+    <u-button type="error" plain text="退出登录" shape="circle" @click="onLogout"></u-button>
+    <view class="version">心飞物流 v{{ appVersion }}</view>
   </view>
 </template>
 
@@ -31,13 +32,16 @@ import { ref, computed } from 'vue'
 import ErrorBar from '@shared/ui/ErrorBar.vue'
 import { userProfile } from '@/common/api/courier'
 import { useUserStore } from '@/common/store/user'
-import { maskPhone } from '@/common/utils/desensitive'
+import { maskPhone, maskName } from '@/common/utils/desensitive'
 import { LOGIN_PAGE } from '@/common/config'
 import { onShow } from '@dcloudio/uni-app'
+import { version as appVersion } from '../../../../package.json'
 
 const profile = ref<any>(null)
 const userStore = useUserStore()
 const roleText = computed(() => '快递员')
+// 头像三端同一口径：红底 + 姓名首字
+const avatarText = computed(() => (profile.value?.name || '').slice(0, 1) || '递')
 const errorMsg = ref('')
 
 async function loadProfile() {
@@ -71,6 +75,20 @@ onShow(() => loadProfile())
   display: flex;
   align-items: center;
 }
+/* 头像三端同尺寸同底色（DESIGN.md §2.1） */
+.profile-avatar {
+  width: var(--sz-72);
+  height: var(--sz-72);
+  flex-shrink: 0;
+  border-radius: var(--r-round);
+  background: var(--c-primary);
+  color: var(--c-primary-on);
+  font-size: var(--f-sub);
+  font-weight: var(--fw-semibold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .profile-info {
   margin-left: var(--s-4);
   display: flex;
@@ -103,5 +121,11 @@ onShow(() => loadProfile())
   display: flex;
   justify-content: center;
   padding: var(--s-2) var(--s-4) 0;
+}
+.version {
+  margin-top: var(--s-4);
+  text-align: center;
+  font-size: var(--f-tip);
+  color: var(--c-text-3);
 }
 </style>

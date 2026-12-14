@@ -18,7 +18,9 @@
           <text class="photo-add-text">拍照</text>
         </view>
       </view>
-      <text class="wm-hint">照片将自动叠加拍摄时间与定位水印{{ gpsText ? '：' + gpsText : '（定位中/失败时仅叠加时间）' }}</text>
+      <!-- 拆两行：固定说明 + 定位状态，避免长句折行出现孤字（DESIGN.md §11 超长文本） -->
+      <text class="wm-hint">照片将自动叠加拍摄时间与定位水印</text>
+      <text class="wm-hint wm-hint--sub">{{ gpsText || '定位中/失败时仅叠加时间' }}</text>
     </view>
 
     <!-- 手写签名（签收必签；导出图片烧录水印） -->
@@ -51,9 +53,9 @@
       </FormField>
     </u-form>
 
-    <!-- 底部操作：拒收 / 签收 -->
+    <!-- 底部操作：确认签收为唯一主操作（实心）；拒收降为描边次级，不与主操作争视觉（DESIGN.md §1） -->
     <ActionBar>
-      <u-button type="error" text="拒收" shape="circle" :loading="submitting" @click="onDeliver(DELIVERED_REJECT)"></u-button>
+      <u-button type="error" plain text="拒收" shape="circle" :loading="submitting" @click="onDeliver(DELIVERED_REJECT)"></u-button>
       <u-button type="primary" text="确认签收" shape="circle" :loading="submitting" @click="onDeliver(DELIVERED_SIGN)"></u-button>
     </ActionBar>
 
@@ -476,6 +478,7 @@ function goBackAfterDeliver() {
   font-size: var(--f-tip);
   color: var(--c-text-3);
 }
+.wm-hint--sub { margin-top: 0; }
 .photo-list {
   display: flex;
   flex-wrap: wrap;

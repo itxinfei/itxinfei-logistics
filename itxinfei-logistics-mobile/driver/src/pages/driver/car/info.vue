@@ -5,7 +5,6 @@
       :state="carState"
       :message="errorMsg"
       :empty-text="noBind ? '当前无在途任务，暂无关联车辆' : '未获取到车辆信息'"
-      :retryable="carState === 'fail'"
       @retry="loadInfo"
     >
       <view class="card">
