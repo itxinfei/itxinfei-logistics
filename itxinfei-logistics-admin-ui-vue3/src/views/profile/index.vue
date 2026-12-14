@@ -1033,7 +1033,7 @@ const handleLogout = async () => {
   try {
     await ElMessageBox.confirm("确定注销并退出系统吗？", "提示", {
       type: "warning",
-      confirmButtonText: "确定",
+      confirmButtonText: "退出",
       cancelButtonText: "取消",
     });
   } catch {

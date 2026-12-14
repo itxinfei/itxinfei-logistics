@@ -422,7 +422,7 @@ async function handleSeal(row: LoadPlan) {
   }
   const sealNo = await ElMessageBox.prompt("请输入封签号（留空由系统生成）", "封签", {
     inputValue: "",
-    confirmButtonText: "确定",
+    confirmButtonText: "封签",
     cancelButtonText: "取消",
   }).catch(() => null);
   if (!sealNo) {
@@ -452,7 +452,7 @@ async function handleUnseal(row: LoadPlan) {
   }
   const remark = await ElMessageBox.prompt("请输入解封原因", "解封", {
     inputValue: "",
-    confirmButtonText: "确定",
+    confirmButtonText: "解封",
     cancelButtonText: "取消",
   }).catch(() => null);
   if (!remark) {

@@ -194,7 +194,7 @@ function openDetail(instanceId: string): void {
 async function handleCancel(instanceId: string): Promise<void> {
   try {
     await ElMessageBox.confirm("撤销后流程终止且不可恢复，确定撤销?", "警告", {
-      confirmButtonText: "确定",
+      confirmButtonText: "撤销",
       cancelButtonText: "取消",
       type: "warning",
     });
@@ -220,7 +220,7 @@ async function handleTerminate(instanceId: string): Promise<void> {
   let reason: string;
   try {
     const { value } = await ElMessageBox.prompt("请输入终止原因", "警告", {
-      confirmButtonText: "确定",
+      confirmButtonText: "终止",
       cancelButtonText: "取消",
       inputPlaceholder: "终止原因将记录在流程历史中",
       inputValidator: (input: string) => !!input?.trim() || "请输入终止原因",

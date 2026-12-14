@@ -391,7 +391,7 @@ async function handleSubmit(): Promise<void> {
 async function handleDeploy(modelId: string): Promise<void> {
   try {
     await ElMessageBox.confirm("发布后即可发起流程，历史版本不受影响，确定发布?", "提示", {
-      confirmButtonText: "确定",
+      confirmButtonText: "发布",
       cancelButtonText: "取消",
       type: "info",
     });
