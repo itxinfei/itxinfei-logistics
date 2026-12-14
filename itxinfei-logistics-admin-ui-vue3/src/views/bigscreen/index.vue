@@ -360,18 +360,18 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: var(--bs-s6);
   padding: var(--bs-s6) var(--bs-s9) var(--bs-s8);
-  transform-origin: center center;
+  margin-top: -540px;
   /* 居中由 translate 配合 scale 完成（-50% 基于自身尺寸，缩放后仍居中） */
   margin-left: -960px;
-  margin-top: -540px;
+  transform-origin: center center;
 }
 
 .bs-main {
-  flex: 1;
-  min-height: 0;
   display: grid;
+  flex: 1;
   grid-template-columns: 460px 1fr 460px;
   gap: var(--bs-s6);
+  min-height: 0;
 }
 
 .bs-col {
@@ -437,31 +437,31 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: var(--bs-text-dim);
   font-size: var(--bs-fs-13);
+  color: var(--bs-text-dim);
   letter-spacing: 2px;
 }
 
 .bs-track-select {
-  margin-left: auto;
   max-width: 168px;
   padding: var(--bs-s2) var(--bs-s4);
-  font-size: var(--bs-fs-12);
+  margin-left: auto;
   font-family: var(--bs-font-num);
+  font-size: var(--bs-fs-12);
   color: var(--bs-text);
+  cursor: pointer;
+  outline: none;
   background: var(--bs-tint-10);
   border: 1px solid var(--bs-panel-border);
   border-radius: var(--bs-radius-sm);
-  outline: none;
-  cursor: pointer;
 
   &:hover:not(:disabled) {
     border-color: var(--bs-panel-border-strong);
   }
 
   &:disabled {
-    opacity: 0.4;
     cursor: not-allowed;
+    opacity: 0.4;
   }
 }
 </style>

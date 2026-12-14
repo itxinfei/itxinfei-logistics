@@ -40,8 +40,8 @@ defineProps<{
 
   &__header {
     display: flex;
-    align-items: center;
     gap: var(--bs-s5);
+    align-items: center;
     margin-bottom: var(--bs-s5);
   }
 
@@ -50,8 +50,8 @@ defineProps<{
     margin: 0;
     font-size: var(--bs-fs-15);
     font-weight: 600;
-    letter-spacing: 0.04em;
     color: var(--bs-panel-title);
+    letter-spacing: 0.04em;
     white-space: nowrap;
   }
 

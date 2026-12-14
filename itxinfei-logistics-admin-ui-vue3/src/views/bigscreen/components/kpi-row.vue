@@ -136,10 +136,10 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
   &__item {
     position: relative;
     display: flex;
-    align-items: center;
     gap: var(--bs-s6);
-    padding: var(--bs-s4) var(--bs-s6);
+    align-items: center;
     min-height: 56px;
+    padding: var(--bs-s4) var(--bs-s6);
     background: var(--bs-card-bg);
     border: 1px solid var(--bs-panel-border);
     border-radius: var(--bs-radius-md);
@@ -157,14 +157,14 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
     position: relative;
     z-index: 1;
     display: flex;
+    flex: none;
     align-items: center;
     justify-content: center;
     width: 30px;
     height: 30px;
-    flex: none;
-    border-radius: var(--bs-radius-md);
     color: var(--c);
     background: color-mix(in srgb, var(--c) 14%, transparent);
+    border-radius: var(--bs-radius-md);
 
     svg {
       width: 17px;
@@ -175,36 +175,36 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
   &__main {
     position: relative;
     z-index: 1;
-    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: var(--bs-s1);
+    min-width: 0;
   }
 
   &__label {
-    font-size: var(--bs-fs-11);
-    letter-spacing: 0.08em;
-    color: var(--bs-text-dim);
-    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    font-size: var(--bs-fs-11);
+    color: var(--bs-text-dim);
+    letter-spacing: 0.08em;
+    white-space: nowrap;
   }
 
   &__value {
     display: flex;
-    align-items: baseline;
     gap: var(--bs-s1);
+    align-items: baseline;
     white-space: nowrap;
   }
 
   &__num {
     font-family: var(--bs-font-num);
-    font-variant-numeric: tabular-nums;
     font-size: var(--bs-fs-25);
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     line-height: 1.05;
-    letter-spacing: 0.01em;
     color: var(--bs-text-num);
+    letter-spacing: 0.01em;
   }
 
   &__unit {

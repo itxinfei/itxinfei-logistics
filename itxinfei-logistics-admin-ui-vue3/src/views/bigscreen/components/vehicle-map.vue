@@ -299,27 +299,27 @@ const option = computed<EChartsOption>(() => ({
     position: absolute;
     top: 50%;
     left: 50%;
-    transform: translate(-50%, -50%);
-    color: var(--bs-text-dim);
     font-size: var(--bs-fs-14);
+    color: var(--bs-text-dim);
     letter-spacing: 0.06em;
     pointer-events: none;
+    transform: translate(-50%, -50%);
   }
 
   &__legend {
     position: absolute;
-    left: 4px;
     bottom: 2px;
+    left: 4px;
     display: flex;
-    align-items: center;
     gap: var(--bs-s8);
+    align-items: center;
     pointer-events: none;
   }
 
   &__lg {
     display: flex;
-    align-items: center;
     gap: var(--bs-s3);
+    align-items: center;
     font-size: var(--bs-fs-11);
     color: var(--bs-text-mute);
     white-space: nowrap;

@@ -59,8 +59,8 @@ const statusTone = (text: string) => {
     align-items: center;
     justify-content: center;
     height: 100%;
-    color: var(--bs-text-dim);
     font-size: var(--bs-fs-13);
+    color: var(--bs-text-dim);
     letter-spacing: 0.08em;
   }
 
@@ -71,8 +71,8 @@ const statusTone = (text: string) => {
     gap: var(--bs-s4);
     padding: 0 var(--bs-s3) var(--bs-s3);
     font-size: var(--bs-fs-11);
-    letter-spacing: 0.08em;
     color: var(--bs-text-mute);
+    letter-spacing: 0.08em;
     border-bottom: 1px solid var(--bs-hairline);
 
     > :last-child { text-align: right; }
@@ -97,31 +97,31 @@ const statusTone = (text: string) => {
   &__item {
     display: grid;
     grid-template-columns: 1.4fr 1fr 0.9fr 0.9fr;
-    align-items: center;
     gap: var(--bs-s4);
+    align-items: center;
     height: 33px;
     padding: 0 var(--bs-s3);
+    font-size: var(--bs-fs-13);
     border-bottom: 1px solid var(--bs-hairline);
     border-radius: var(--bs-radius-sm);
-    font-size: var(--bs-fs-13);
 
     &:hover { background: var(--bs-tint-6); }
   }
 
   &__no {
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-family: var(--bs-font-num);
     font-variant-numeric: tabular-nums;
     color: var(--bs-text);
-    overflow: hidden;
     white-space: nowrap;
-    text-overflow: ellipsis;
   }
 
   &__sender {
-    color: var(--bs-text-body);
     overflow: hidden;
-    white-space: nowrap;
     text-overflow: ellipsis;
+    color: var(--bs-text-body);
+    white-space: nowrap;
   }
 
   &__status {
@@ -129,10 +129,10 @@ const statusTone = (text: string) => {
     padding: var(--bs-s1) var(--bs-s4);
     font-size: var(--bs-fs-11);
     line-height: 18px;
-    white-space: nowrap;
-    border-radius: var(--bs-radius-sm);
     color: var(--bs-text-warn);
+    white-space: nowrap;
     background: var(--bs-warn-13);
+    border-radius: var(--bs-radius-sm);
 
     &--run {
       color: var(--bs-text-run);
@@ -152,8 +152,8 @@ const statusTone = (text: string) => {
 
   &__time {
     font-family: var(--bs-font-num);
-    font-variant-numeric: tabular-nums;
     font-size: var(--bs-fs-12);
+    font-variant-numeric: tabular-nums;
     color: var(--bs-text-mute);
     text-align: right;
   }

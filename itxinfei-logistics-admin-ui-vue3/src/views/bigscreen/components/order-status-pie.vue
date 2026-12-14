@@ -86,17 +86,17 @@ const option = computed<EChartsOption>(() => ({
     position: absolute;
     top: 50%;
     left: 30%;
-    transform: translate(-50%, -50%);
     width: 96px;
     text-align: center;
     pointer-events: none;
+    transform: translate(-50%, -50%);
   }
 
   &__total {
     font-family: var(--bs-font-num);
-    font-variant-numeric: tabular-nums;
     font-size: var(--bs-fs-25);
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     line-height: 1.1;
     color: var(--bs-text-num);
   }

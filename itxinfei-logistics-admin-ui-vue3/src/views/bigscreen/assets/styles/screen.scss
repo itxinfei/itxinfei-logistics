@@ -116,14 +116,14 @@
 /** 数字一律等宽，刷新跳动时不抖列 */
 .bs-num {
   font-family: var(--bs-font-num);
-  font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
 }
 
 /** 大屏细滚动条（告警列表用） */
 .bs-scroll {
-  scrollbar-width: thin;
   scrollbar-color: var(--bs-cyan-30) transparent;
+  scrollbar-width: thin;
 
   &::-webkit-scrollbar { width: var(--bs-s2); }
   &::-webkit-scrollbar-thumb {
@@ -144,10 +144,10 @@
  * 网格只在中心可见，向四周淡出，作用是把视线收到地图区，不构成纹理噪音。
  */
 .bs-screen::before {
-  content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
+  content: "";
   background-image:
     linear-gradient(rgba(110, 170, 255, 0.035) 1px, transparent 1px),
     linear-gradient(90deg, rgba(110, 170, 255, 0.035) 1px, transparent 1px);

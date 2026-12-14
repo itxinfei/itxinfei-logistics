@@ -199,10 +199,10 @@ async function handleSave() {
 .order-fee-panel__empty {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: var(--page-gap);
-  color: var(--el-color-danger);
+  align-items: center;
   font-size: var(--el-font-size-small);
+  color: var(--el-color-danger);
 }
 
 .order-fee-panel__total {

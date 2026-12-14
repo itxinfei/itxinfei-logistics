@@ -153,8 +153,8 @@ onMounted(fetchInfo);
 
 .cache-monitor__bar-label {
   flex: none;
-  width: 72px;
   justify-content: center;
+  width: 72px;
 }
 
 .cache-monitor__bar {

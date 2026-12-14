@@ -37,19 +37,19 @@ defineProps<{
   position: absolute;
   top: 50%;
   right: 4px;
-  transform: translateY(-50%);
-  margin: 0;
-  padding: 0;
-  list-style: none;
   display: flex;
   flex-direction: column;
   gap: var(--bs-s7);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  transform: translateY(-50%);
 
   &__row {
     display: grid;
     grid-template-columns: 6px 62px 54px 46px;
-    align-items: center;
     gap: var(--bs-s4);
+    align-items: center;
   }
 
   &__dot {
@@ -72,17 +72,17 @@ defineProps<{
 
   &__value {
     font-family: var(--bs-font-num);
-    font-variant-numeric: tabular-nums;
     font-size: var(--bs-fs-15);
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     color: var(--bs-text);
     text-align: right;
     white-space: nowrap;
 
     em {
       margin-left: var(--bs-s1);
-      font-style: normal;
       font-size: var(--bs-fs-11);
+      font-style: normal;
       font-weight: 400;
       color: var(--bs-text-mute);
     }
@@ -90,8 +90,8 @@ defineProps<{
 
   &__pct {
     font-family: var(--bs-font-num);
-    font-variant-numeric: tabular-nums;
     font-size: var(--bs-fs-12);
+    font-variant-numeric: tabular-nums;
     color: var(--bs-text-mute);
     text-align: right;
   }
