@@ -101,7 +101,7 @@ const isLogoCollapsed = computed(() => width.value < 768);
         position: relative;
         height: $navbar-height;
         line-height: $navbar-height;
-        border-bottom: none !important;
+        border-bottom: none;
 
         &::after {
           position: absolute;
@@ -120,13 +120,13 @@ const isLogoCollapsed = computed(() => width.value < 768);
         }
 
         &:hover {
-          color: var(--el-color-primary) !important;
-          background-color: transparent !important;
+          color: var(--el-color-primary);
+          background-color: transparent;
         }
 
         &.is-active {
-          color: var(--el-color-primary) !important;
-          background-color: transparent !important;
+          color: var(--el-color-primary);
+          background-color: transparent;
         }
 
         &.is-active::after {
@@ -144,12 +144,12 @@ const isLogoCollapsed = computed(() => width.value < 768);
         &.has-active-child {
           .el-sub-menu__title {
             position: relative;
-            color: var(--el-color-primary) !important;
-            background-color: transparent !important;
-            border-bottom: none !important;
+            color: var(--el-color-primary);
+            background-color: transparent;
+            border-bottom: none;
 
             .menu-icon {
-              color: var(--el-color-primary) !important;
+              color: var(--el-color-primary);
             }
 
             &::after {

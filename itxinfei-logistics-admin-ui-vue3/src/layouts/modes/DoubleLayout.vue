@@ -194,11 +194,11 @@ $double-sidebar-width: $sidebar-primary-width + $sidebar-secondary-width;
       background-color 0.18s;
 
     :deep(.layout-menu-icon) {
-      width: 20px !important;
-      min-width: 20px !important;
-      height: 20px !important;
-      font-size: 20px !important;
-      color: currentcolor !important;
+      width: 20px;
+      min-width: 20px;
+      height: 20px;
+      font-size: var(--font-title);
+      color: currentColor;
     }
 
     span {
@@ -271,14 +271,14 @@ $double-sidebar-width: $sidebar-primary-width + $sidebar-secondary-width;
 
     :deep(.el-menu-item span),
     :deep(.el-sub-menu__title span) {
-      visibility: visible !important;
-      width: auto !important;
-      height: auto !important;
-      overflow: visible !important;
+      visibility: visible;
+      width: auto;
+      height: auto;
+      overflow: visible;
     }
 
     :deep(.el-sub-menu__icon-arrow) {
-      display: inline-flex !important;
+      display: inline-flex;
     }
 
     &.is-collapsed {
@@ -287,11 +287,11 @@ $double-sidebar-width: $sidebar-primary-width + $sidebar-secondary-width;
       :deep(.el-menu--collapse) {
         .el-menu-item span,
         .el-sub-menu__title span {
-          display: none !important;
+          display: none;
         }
 
         .el-sub-menu__icon-arrow {
-          display: none !important;
+          display: none;
         }
       }
     }
@@ -360,7 +360,7 @@ $double-sidebar-width: $sidebar-primary-width + $sidebar-secondary-width;
   }
 
   .layout-main {
-    margin-left: 0 !important;
+    margin-left: 0;
   }
 }
 </style>
