@@ -82,8 +82,10 @@ export interface MapProvider {
   /** 设置缩放级别 */
   setZoom(map: any, zoom: number): void;
 
-  /** 平移中心点 */
+  /** 平移中心点（带动画；无动画的瞬时定位用 centerAndZoom） */
   panTo(map: any, lngLat: LngLat): void;
+  /** 瞬时设置中心与级别（无动画依赖，弹窗等初始化场景用；panTo 动画在容器刚就绪/后台渲染时可能不推进） */
+  centerAndZoom(map: any, lngLat: LngLat, zoom?: number): void;
   /** 批量视野自适应（无有效点不动作） */
   fitViewport(map: any, points: LngLat[]): void;
 

@@ -62,6 +62,10 @@ export class BaiduMapProvider implements MapProvider {
     map.panTo(this.point(lngLat));
   }
 
+  centerAndZoom(map: any, lngLat: LngLat, zoom?: number): void {
+    map.centerAndZoom(this.point(lngLat), zoom ?? map.getZoom());
+  }
+
   fitViewport(map: any, points: LngLat[]): void {
     fitViewport(map, points);
   }

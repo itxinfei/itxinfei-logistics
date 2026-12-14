@@ -267,6 +267,11 @@ function openLocation(row: AlarmRecord) {
   locDialogVisible.value = true;
 }
 
+/** 从 CSS 变量取实际色值（覆盖物为 DOM 渲染，内联 var() 不生效，与在途监控同口径） */
+function getCssVar(name: string, fallback: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name)?.trim() || fallback;
+}
+
 /** 弹窗地图就绪：按车牌标注告警点并放大到街道级；无缓存地址时顺带补一次逆编码 */
 function onLocMapReady({ provider, map }: { provider: MapProvider; map: any }) {
   const row = currentRow.value;
@@ -274,9 +279,11 @@ function onLocMapReady({ provider, map }: { provider: MapProvider; map: any }) {
     return;
   }
   const point = provider.toVendorCoord(Number(row.longitude), Number(row.latitude));
-  provider.createLabeledMarker(map, point, row.truckPlate || "告警位置", { background: "var(--brand)" });
-  provider.panTo(map, point);
-  provider.setZoom(map, 15);
+  provider.createLabeledMarker(map, point, row.truckPlate || "告警位置", {
+    background: getCssVar("--brand", "#CC0029"),
+  });
+  // panTo 为动画平移，弹窗容器刚就绪时可能不推进导致标注落在视口外，用无动画瞬时定位
+  provider.centerAndZoom(map, point, 15);
   if (!locAddress.value) {
     resolveAddressWith(provider, row).then((address) => {
       locAddress.value = address;
