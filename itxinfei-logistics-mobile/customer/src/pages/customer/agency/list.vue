@@ -195,12 +195,12 @@ onReachBottom(() => {
 
 <style lang="scss" scoped>
 .filter-bar {
-  padding: var(--s-4) var(--s-6) 0;
+  padding: var(--s-4) 0 0;
 }
 .tab-bar {
   display: flex;
   gap: var(--s-2);
-  padding: var(--s-3) var(--s-6) 0;
+  padding: var(--s-3) 0 0;
 }
 .tab-item {
   padding: var(--s-1) var(--s-4);
@@ -218,7 +218,7 @@ onReachBottom(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--s-3) var(--s-6) 0;
+  padding: var(--s-3) 0 0;
 }
 .loc-text {
   font-size: var(--f-tip);
@@ -230,11 +230,11 @@ onReachBottom(() => {
 }
 .state-wrap { padding-top: var(--sz-120); }
 .retry-wrap { display: flex; justify-content: center; padding: var(--s-8) 0; }
-.sk { padding: var(--s-4) var(--s-6); }
+.sk { padding: var(--s-4) 0; }
 .agency-list {
-  padding: var(--s-4) var(--s-6);
+  padding: 0;
 }
-.agency-card { padding: var(--s-6); }
+.agency-card { padding: var(--s-4); }
 .card-hover {
   background-color: var(--c-primary-light);
 }

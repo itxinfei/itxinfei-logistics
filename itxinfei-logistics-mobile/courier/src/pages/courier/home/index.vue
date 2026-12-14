@@ -199,7 +199,7 @@ onShow(() => {
 .head-brand { letter-spacing: var(--s-1); }
 .head-greeting { margin-top: var(--s-3); }
 .head-sub { margin-top: var(--s-2); }
-.scan-cta { padding: var(--s-5); }
+.scan-cta { padding: var(--s-4); }
 .scan-label { display: block; margin-bottom: var(--s-4); }
 .scan-hint { display: block; text-align: center; margin-top: var(--s-3); }
 .stat-card { display: flex; align-items: center; }

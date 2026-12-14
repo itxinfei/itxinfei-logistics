@@ -32,8 +32,10 @@ const emit = defineEmits(['retry'])
 </script>
 
 <style lang="scss" scoped>
-.status-block { padding: var(--s-8) var(--s-4); }
-.sb-row { display: flex; justify-content: center; align-items: center; }
-.sb-col { display: flex; flex-direction: column; align-items: center; gap: var(--s-4); }
+/* 正常态（default slot 放列表/卡片）不再被内缩：padding 只给状态提示，
+   否则卡片会被 .page 的 16rpx + 这里的 16rpx 叠成 32rpx，与全站卡片边距不一致 */
+.status-block { padding: 0; }
+.sb-row { display: flex; justify-content: center; align-items: center; padding: var(--s-8) var(--s-4); }
+.sb-col { display: flex; flex-direction: column; align-items: center; gap: var(--s-4); padding: var(--s-8) var(--s-4); }
 .sb-msg { color: var(--c-text-3); }
 </style>
