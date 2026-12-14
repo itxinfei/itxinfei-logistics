@@ -163,7 +163,7 @@ const useMenuColors = computed(
         height: 100%;
         padding: 0 14px;
         line-height: $navbar-height;
-        border-bottom: none !important;
+        border-bottom: none;
         border-radius: 0;
         transition:
           color 0.16s ease,
@@ -190,8 +190,8 @@ const useMenuColors = computed(
             in srgb,
             var(--el-color-primary) 88%,
             var(--el-text-color-primary)
-          ) !important;
-          background-color: transparent !important;
+          );
+          background-color: transparent;
         }
 
         &.is-active {
@@ -235,7 +235,7 @@ const useMenuColors = computed(
   transition: width 0.28s;
 
   &.is-collapsed {
-    width: $sidebar-width-collapsed !important;
+    width: $sidebar-width-collapsed;
     min-width: 0; // 覆盖 flex 子元素默认 min-width: auto，防止 .el-menu--collapse 64px 推挤容器
     overflow: hidden; // 裁剪 .el-menu--collapse 溢出，防止其可见溢出推挤 .layout-container 宽度
   }
@@ -244,7 +244,7 @@ const useMenuColors = computed(
     @include sidebar-scroll-height-with-toggle;
 
     .el-scrollbar__wrap {
-      overflow-x: hidden !important;
+      overflow-x: hidden;
     }
 
     .el-scrollbar__bar.is-horizontal {
@@ -298,8 +298,8 @@ const useMenuColors = computed(
     :deep(.el-menu--horizontal) {
       .el-menu-item {
         &:hover {
-          color: color-mix(in srgb, var(--el-color-primary) 28%, var(--el-color-white)) !important;
-          background-color: transparent !important;
+          color: color-mix(in srgb, var(--el-color-primary) 28%, var(--el-color-white));
+          background-color: transparent;
         }
 
         &.is-active {
