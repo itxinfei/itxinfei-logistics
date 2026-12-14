@@ -27,7 +27,7 @@
 
 <p align="center">
   <a href="https://gitee.com/itxinfei/itxinfei-logistics" target="_blank">Gitee</a> ·
-  <a href="https://github.com/itxinfei/logistics" target="_blank">GitHub</a>
+  <a href="https://github.com/itxinfei/itxinfei-logistics" target="_blank">GitHub</a>
 </p>
 
 <p align="center">
