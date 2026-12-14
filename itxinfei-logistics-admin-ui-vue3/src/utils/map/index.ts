@@ -99,6 +99,12 @@ export interface MapProvider {
   /** 打开信息窗（html 为内容片段） */
   openInfoWindow(map: any, lngLat: LngLat, html: string, opts?: { width?: number }): void;
 
+  /**
+   * 逆地理编码（可选能力）：WGS84 → 人类可读短地址。
+   * 厂商未实现时调用方降级显示经纬度；拒绝即视为转换失败，不阻断列表主流程。
+   */
+  reverseGeocode?(lngLat: LngLat): Promise<string>;
+
   /** 画折线并加入地图，返回覆盖物句柄 */
   drawPolyline(map: any, points: LngLat[], style?: PolylineStyle): any;
   /** 更新已画折线的路径（回放分段刷新用，避免每帧重建覆盖物） */

@@ -156,4 +156,26 @@ export class BaiduMapProvider implements MapProvider {
       map.removeOverlay(overlay);
     }
   }
+
+  /**
+   * 逆地理编码：GL 版回调结构为 { point, address, addressComponents, surroundingPois }，
+   * 没有 status/result 字段（与 3.0 版不同），成功与否只看 address 是否非空。
+   */
+  reverseGeocode(lngLat: LngLat): Promise<string> {
+    const bd = this.toVendorCoord(lngLat.lng, lngLat.lat);
+    const geocoder = new this.ns.Geocoder();
+    return new Promise((resolve, reject) => {
+      // 网络异常时 getLocation 可能不回调，永挂的 promise 会让列表回填串行卡死，加超时兜底
+      const timer = setTimeout(() => reject(new Error("逆地理编码超时")), 10000);
+      geocoder.getLocation(this.point(bd), (rs: any) => {
+        clearTimeout(timer);
+        const address: string = rs?.address || rs?.result?.formatted_address || "";
+        if (address) {
+          resolve(address);
+        } else {
+          reject(new Error("逆地理编码无结果"));
+        }
+      });
+    });
+  }
 }

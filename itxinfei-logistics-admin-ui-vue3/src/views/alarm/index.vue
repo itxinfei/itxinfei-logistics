@@ -69,8 +69,17 @@
           <el-table-column prop="alarmContent" label="告警内容" min-width="150" show-overflow-tooltip>
             <template #default="scope">{{ scope.row.alarmContent || "-" }}</template>
           </el-table-column>
-          <el-table-column label="告警位置" min-width="115" show-overflow-tooltip>
-            <template #default="scope">{{ formatLocation(scope.row as AlarmRecord) }}</template>
+          <el-table-column label="告警位置" min-width="150" show-overflow-tooltip>
+            <template #default="scope">
+              <span
+                v-if="hasLocation(scope.row as AlarmRecord)"
+                class="alarm-page__loc"
+                :title="locationText(scope.row as AlarmRecord)"
+                @click="openLocation(scope.row as AlarmRecord)"
+                >{{ locationText(scope.row as AlarmRecord) }}</span
+              >
+              <span v-else>-</span>
+            </template>
           </el-table-column>
           <el-table-column label="告警时间" width="168">
             <template #default="scope">
@@ -116,13 +125,27 @@
         />
       </div>
     </el-card>
+
+    <!-- 告警位置弹窗：destroy-on-close 保证每次打开都是干净的地图实例与标注 -->
+    <el-dialog v-model="locDialogVisible" title="告警位置" width="720px" append-to-body destroy-on-close>
+      <MapContainer class="alarm-page__map" @ready="onLocMapReady" />
+      <div class="alarm-page__loc-meta">
+        <div class="alarm-page__loc-address">
+          {{ locAddress || (locAddressLoading ? "定位解析中…" : "未能解析出地址，请参考经纬度") }}
+        </div>
+        <div class="page-text-sub alarm-page__loc-coords">{{ locCoordsText }}</div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, reactive, onMounted } from "vue";
 import AlarmAPI from "@/api/alarm";
 import TruckAPI from "@/api/truck";
+import MapContainer from "@/components/MapContainer/index.vue";
+import MapConfigAPI from "@/api/map-config";
+import { createMapProvider, type MapProvider } from "@/utils/map";
 import {
   AlarmHandleStatus,
   AlarmTypeKey,
@@ -149,9 +172,16 @@ function alarmTagType(code: number): "danger" | "warning" | "info" {
   return isGpsAlarm(code) ? "warning" : "info";
 }
 
-/** 经纬度均为空时显示 -；去尾零避免 "114.400000" 式展示（告警行未标坐标系，不外链地图防偏移） */
+/** 告警坐标为 GPS 设备上报的 WGS84（与档案/轨迹口径一致），展示与逆编码均按此处理 */
+function hasLocation(row: AlarmRecord): boolean {
+  const lng = Number(row.longitude);
+  const lat = Number(row.latitude);
+  return Number.isFinite(lng) && Number.isFinite(lat) && (lng !== 0 || lat !== 0);
+}
+
+/** 经纬度均为空时显示 -；去尾零避免 "114.400000" 式展示 */
 function formatLocation(row: AlarmRecord): string {
-  if (!row.longitude && !row.latitude) {
+  if (!hasLocation(row)) {
     return "-";
   }
   const trim = (v?: string | number | null) => {
@@ -160,6 +190,99 @@ function formatLocation(row: AlarmRecord): string {
     return Number.isFinite(num) ? String(num) : String(v);
   };
   return `${trim(row.longitude)}, ${trim(row.latitude)}`;
+}
+
+/** 逆编码地址缓存：key 为规整坐标（跨页/翻页复用）；空串表示已尝试且失败，不再重试 */
+const addressByCoord = reactive<Record<string, string>>({});
+
+function coordKey(row: AlarmRecord): string {
+  if (!hasLocation(row)) {
+    return "";
+  }
+  return `${Number(row.longitude)},${Number(row.latitude)}`;
+}
+
+/** 位置列展示：逆编码地址优先，未解析/失败回落经纬度 */
+function locationText(row: AlarmRecord): string {
+  return addressByCoord[coordKey(row)] || formatLocation(row);
+}
+
+/** 列表回填用 provider（SDK 全局单例，与 MapContainer 的加载互不冲突）；AK 未配置等失败返回 null 降级 */
+let geoProvider: MapProvider | null = null;
+async function ensureGeoProvider(): Promise<MapProvider | null> {
+  if (geoProvider) {
+    return geoProvider;
+  }
+  try {
+    const { ak, vendor } = await MapConfigAPI.get();
+    const provider = createMapProvider(vendor);
+    await provider.load(ak);
+    geoProvider = provider;
+  } catch {
+    geoProvider = null;
+  }
+  return geoProvider;
+}
+
+async function resolveAddressWith(provider: MapProvider, row: AlarmRecord): Promise<string> {
+  const key = coordKey(row);
+  if (!key || !provider.reverseGeocode) {
+    return "";
+  }
+  try {
+    const address = await provider.reverseGeocode({ lng: Number(row.longitude), lat: Number(row.latitude) });
+    addressByCoord[key] = address;
+    return address;
+  } catch {
+    addressByCoord[key] = "";
+    return "";
+  }
+}
+
+/** 当前页有坐标的行逐条逆编码回填（异步不阻塞列表），一页 ≤100 条串行请求无 QPS 压力 */
+async function reverseGeocodeRows(rows: AlarmRecord[]) {
+  const provider = await ensureGeoProvider();
+  if (!provider?.reverseGeocode) {
+    return;
+  }
+  for (const row of rows) {
+    if (hasLocation(row) && !addressByCoord[coordKey(row)]) {
+      await resolveAddressWith(provider, row);
+    }
+  }
+}
+
+// ===== 告警位置弹窗 =====
+const locDialogVisible = ref(false);
+const currentRow = ref<AlarmRecord | null>(null);
+const locAddress = ref("");
+const locAddressLoading = ref(false);
+const locCoordsText = ref("-");
+
+function openLocation(row: AlarmRecord) {
+  currentRow.value = row;
+  locAddress.value = addressByCoord[coordKey(row)] || "";
+  locAddressLoading.value = !locAddress.value;
+  locCoordsText.value = formatLocation(row);
+  locDialogVisible.value = true;
+}
+
+/** 弹窗地图就绪：按车牌标注告警点并放大到街道级；无缓存地址时顺带补一次逆编码 */
+function onLocMapReady({ provider, map }: { provider: MapProvider; map: any }) {
+  const row = currentRow.value;
+  if (!row || !hasLocation(row)) {
+    return;
+  }
+  const point = provider.toVendorCoord(Number(row.longitude), Number(row.latitude));
+  provider.createLabeledMarker(map, point, row.truckPlate || "告警位置", { background: "var(--brand)" });
+  provider.panTo(map, point);
+  provider.setZoom(map, 15);
+  if (!locAddress.value) {
+    resolveAddressWith(provider, row).then((address) => {
+      locAddress.value = address;
+      locAddressLoading.value = false;
+    });
+  }
 }
 
 /**
@@ -241,6 +364,8 @@ async function loadList() {
         }
       });
     }
+    // 地址回填异步进行：列表先按经纬度渲染，解析完成原位更新
+    reverseGeocodeRows(list.value);
   } catch {
     // 错误提示由请求拦截器统一弹出；清空旧数据并置错误态
     loadError.value = true;
@@ -326,5 +451,35 @@ onMounted(() => {
 
 .alarm-page__done {
   color: var(--el-text-color-placeholder);
+}
+
+/* 位置列链接态：普通 span 模拟链接（el-link 的 flex 结构会破坏单元格省略号截断） */
+.alarm-page__loc {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--el-color-primary);
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    opacity: 0.8;
+  }
+}
+
+.alarm-page__map {
+  height: 420px;
+}
+
+.alarm-page__loc-meta {
+  margin-top: var(--space-3);
+}
+
+.alarm-page__loc-address {
+  font-weight: 600;
+}
+
+.alarm-page__loc-coords {
+  margin-top: var(--space-1);
 }
 </style>
