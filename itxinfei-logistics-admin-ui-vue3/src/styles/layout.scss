@@ -10,22 +10,22 @@
       flex-shrink: 0;
       align-items: center;
       justify-content: center;
-      width: 18px !important;
-      min-width: 18px !important;
-      height: 18px !important;
-      margin-right: 0 !important;
+      width: 18px;
+      min-width: 18px;
+      height: 18px;
+      margin-right: 0;
       font-size: 18px;
       line-height: 18px;
-      color: currentcolor !important;
+      color: currentcolor;
     }
 
     .layout-menu-icon--element {
-      background-color: transparent !important;
+      background-color: transparent;
     }
 
     .layout-menu-icon--svg {
-      color: currentcolor !important;
-      background-color: currentcolor !important;
+      color: currentcolor;
+      background-color: currentcolor;
     }
   }
 
@@ -33,15 +33,15 @@
   // 选中态仅由具体菜单项（.el-menu-item.is-active）表达；但父组下有激活子项时
   // 将标题图标染主色，作为"当前处于该分组"的轻量提示（不动背景与文字，避免此前过重的观感）
   .el-sub-menu.has-active-child > .el-sub-menu__title {
-    color: var(--menu-text) !important;
-    background-color: transparent !important;
+    color: var(--menu-text);
+    background-color: transparent;
 
     .layout-menu-icon {
-      color: var(--el-color-primary) !important;
+      color: var(--el-color-primary);
     }
 
     .menu-icon {
-      color: currentcolor !important;
+      color: currentcolor;
     }
   }
 }
@@ -50,17 +50,17 @@
   &.layout--mix .layout-sidebar .el-menu {
     .el-menu-item:hover,
     .el-sub-menu__title:hover {
-      background-color: var(--el-fill-color-light) !important;
+      background-color: var(--el-fill-color-light);
     }
   }
 
   &.layout--top .layout-header__left .el-menu--horizontal,
   &.layout--mix .layout-header__menu .el-menu--horizontal {
     display: flex;
-    flex: 1 1 0% !important;
+    flex: 1 1 0%;
     align-items: center;
-    width: 100% !important;
-    min-width: 0 !important;
+    width: 100%;
+    min-width: 0;
     overflow: hidden;
   }
 
@@ -70,10 +70,10 @@
     .el-menu-item,
     .el-sub-menu > .el-sub-menu__title {
       .layout-menu-icon {
-        width: 18px !important;
-        min-width: 18px !important;
-        height: 18px !important;
-        font-size: 18px !important;
+        width: 18px;
+        min-width: 18px;
+        height: 18px;
+        font-size: 18px;
       }
 
       > span:not(.layout-menu-icon):not(.el-icon) {
@@ -88,10 +88,10 @@
 
   &.is-sidebar-collapsed {
     .layout-menu-icon {
-      width: 18px !important;
-      min-width: 18px !important;
-      height: 18px !important;
-      font-size: 18px !important;
+      width: 18px;
+      min-width: 18px;
+      height: 18px;
+      font-size: 18px;
     }
 
     .submenu-title-noDropdown {
@@ -124,7 +124,7 @@
       .el-sub-menu__title {
         .menu-title,
         span:not(.layout-menu-icon):not(.el-icon) {
-          display: none !important;
+          display: none;
         }
       }
     }
@@ -135,17 +135,17 @@
    不渲染空 el-sub-menu；仅后端 sys_menu 配置的真实目录分组才渲染 el-sub-menu（正常可折叠）。 */
 .layout-root .layout-sidebar .el-menu {
   // 消除菜单顶部默认空白
-  padding-top: 0 !important;
+  padding-top: 0;
 
   // 菜单项包裹的 div 零边距
   > div {
-    padding: 0 !important;
-    margin: 0 !important;
+    padding: 0;
+    margin: 0;
   }
 
   // scrollbar 内容区零边距
   .el-scrollbar__view {
-    padding-top: 0 !important;
+    padding-top: 0;
   }
 
   // 菜单项包裹层（AppLink → router-link/a）：块级占满、零边距
@@ -153,35 +153,35 @@
     display: block;
     width: 100%;
     height: 100%;
-    padding: 0 !important;
-    margin: 0 !important;
+    padding: 0;
+    margin: 0;
   }
 
   // 一级目录标题与二级菜单项统一骨架：高度、内边距由层级样式再分别覆盖
   .el-menu-item,
   .el-sub-menu__title {
-    height: 40px !important;
-    padding: 0 16px !important;
-    margin: 0 !important;
-    line-height: 40px !important;
+    height: 40px;
+    padding: 0 16px;
+    margin: 0;
+    line-height: 40px;
   }
 
   // 菜单图标大小统一
   .layout-menu-icon {
-    width: 18px !important;
-    height: 18px !important;
-    margin-right: 8px !important;
-    font-size: 18px !important;
+    width: 18px;
+    height: 18px;
+    margin-right: 8px;
+    font-size: 18px;
   }
 
   // 二级叶子项：14px 常规字重（默认主题下比一级标题小且轻，形成层级）
   .el-menu-item span {
-    font-size: 14px !important;
+    font-size: 14px;
   }
 
   // 一级目录标题：15px 加粗 + 更深文字色，与二级项一眼可分
   > .el-sub-menu > .el-sub-menu__title span {
-    font-size: 15px !important;
+    font-size: 15px;
     font-weight: 600;
     color: var(--el-text-color-primary);
   }
@@ -190,7 +190,7 @@
   // 分组条目之间留 4px 呼吸间距（组内 0），用空间而非线条承载分组
   > .el-menu-item,
   > .el-sub-menu {
-    margin-bottom: 4px !important;
+    margin-bottom: 4px;
   }
 
   // 选中菜单项：左侧 3px 主色竖条（仅侧边栏，对齐联云 TMS 的选中强调）
@@ -229,16 +229,16 @@
   }
 
   .el-sub-menu .el-menu .el-menu-item {
-    height: 38px !important;
-    padding-left: 40px !important;
-    line-height: 38px !important;
+    height: 38px;
+    padding-left: 40px;
+    line-height: 38px;
 
     .layout-menu-icon {
-      width: 16px !important;
-      min-width: 16px !important;
-      height: 16px !important;
-      margin-right: 6px !important;
-      font-size: 16px !important;
+      width: 16px;
+      min-width: 16px;
+      height: 16px;
+      margin-right: 6px;
+      font-size: 16px;
     }
   }
 }
@@ -251,7 +251,7 @@ html.dark .layout-root .layout-sidebar > .el-sub-menu > .el-sub-menu__title span
 
 /* 隐藏侧边栏 el-scrollbar 的水平滚动条（el-scrollbar 的 wrap 宽度因滚动条 gutter 比内容少 1px，导致 .el-menu--collapse 始终溢出） */
 .layout-sidebar .el-scrollbar__bar.is-horizontal {
-  display: none !important;
+  display: none;
 }
 
 html.sidebar-color-blue .layout-root,
@@ -259,16 +259,16 @@ html.dark .el-menu--popup,
 html.sidebar-color-blue .el-menu--popup {
   .el-menu-item:hover,
   .el-sub-menu__title:hover {
-    background-color: var(--menu-hover) !important;
+    background-color: var(--menu-hover);
   }
 
   .el-sub-menu.has-active-child > .el-sub-menu__title {
-    color: var(--menu-text) !important;
-    background-color: transparent !important;
+    color: var(--menu-text);
+    background-color: transparent;
 
     .layout-menu-icon,
     .menu-icon {
-      color: var(--el-color-primary) !important;
+      color: var(--el-color-primary);
     }
   }
 }
@@ -277,23 +277,23 @@ html.dark .layout-root.layout--mix .layout-sidebar .el-menu,
 html.sidebar-color-blue .layout-root.layout--mix .layout-sidebar .el-menu {
   .el-menu-item:hover,
   .el-sub-menu__title:hover {
-    background-color: var(--menu-hover) !important;
+    background-color: var(--menu-hover);
   }
 
   // 具体菜单项选中保持高亮；子菜单标题与侧边栏规则一致：无背景、普通文字色
   .el-menu-item.is-active {
-    color: var(--menu-active-text) !important;
-    background-color: var(--menu-active-bg) !important;
+    color: var(--menu-active-text);
+    background-color: var(--menu-active-bg);
   }
 
   .el-sub-menu.is-active > .el-sub-menu__title,
   .el-sub-menu.has-active-child > .el-sub-menu__title {
-    color: var(--menu-text) !important;
-    background-color: transparent !important;
+    color: var(--menu-text);
+    background-color: transparent;
 
     .layout-menu-icon,
     .menu-icon {
-      color: var(--el-color-primary) !important;
+      color: var(--el-color-primary);
     }
   }
 }
