@@ -89,13 +89,13 @@ const appStore = useAppStore();
   }
 
   &.is-fullscreen {
-    margin-left: 0 !important;
+    margin-left: 0;
   }
 }
 
 .is-mobile {
   .layout-sidebar {
-    width: $sidebar-width !important;
+    width: $sidebar-width;
     transition:
       transform 0.28s,
       width 0s;
@@ -114,7 +114,7 @@ const appStore = useAppStore();
   }
 
   .layout-main {
-    margin-left: 0 !important;
+    margin-left: 0;
   }
 }
 </style>
