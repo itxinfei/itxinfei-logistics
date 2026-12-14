@@ -42,6 +42,11 @@ import org.springframework.context.annotation.FilterType;
                         classes = {
                                 com.itxinfei.logistics.auth.config.SaTokenConfigure.class,
                                 com.itxinfei.logistics.config.SaTokenConfigure.class,
+                                // web-manager 的统一响应壳（@RestControllerAdvice(basePackages=com.itxinfei.logistics)）
+                                // 只应在 manager BFF 进程内生效；单体内被全量扫描后会对 oms/work/base 等所有模块
+                                // 的裸 List/DTO 响应包成 {code,msg,data}，BFF/服务间 Feign 按裸类型解码即失败走 fallback
+                                // （实测 cargoFeign.findAll 恒 fallback「货物信息不存在」）。单体口径须与各微服务一致，故排除。
+                                com.itxinfei.logistics.config.GlobalResponseAdvice.class,
                                 // 该 advice 为 HIGHEST_PRECEDENCE 全局兜底，微服务里只作用于 netty 进程，
                                 // 单体里会跨模块抢先把参数校验等异常收口成 500，故不加载，
                                 // 由 MonolithExceptionHandler 以前缀/异常口径统一复刻。

@@ -130,3 +130,9 @@ mybatis-plus:
 # itxinfei-logistics-netty 内置 TCP 服务（GPS 接入），与微服务版同端口
 netty:
   port: ${NETTY_PORT:8192}
+
+# 各端「null -> ''」JSON 契约只在自己的进程内生效；单体里若沿用会让全部模块响应变成空串，
+# 与生产微服务口径不一致，并导致 BFF/服务间 Feign 解码空串转对象失败（Jackson 3 coercion）。
+xinfei:
+  json:
+    empty-null-contract: false
