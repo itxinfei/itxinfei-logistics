@@ -59,13 +59,16 @@
       <view class="card">
         <view class="card-title">关联订单（{{ orders.length }}）</view>
         <u-empty v-if="orders.length === 0" mode="list" text="暂无关联订单"></u-empty>
+        <!-- 后端 business/cargo/orders 返回订单 id 字符串数组（PageResponse.items: List<String>），
+             不是对象；无 status 字段，故只展示订单号，缺状态时不出标签，避免恒「未知」 -->
         <view
           v-for="o in orders"
-          :key="o.id"
+          :key="o.id || o"
           class="order-item"
         >
-          <text class="order-no">{{ o.orderNumber || o.id }}</text>
+          <text class="order-no">{{ o.orderNumber || o }}</text>
           <u-tag
+            v-if="o.status != null"
             :text="orderStatusView(o.status).text"
             :type="orderStatusView(o.status).type"
             size="mini"
@@ -151,7 +154,10 @@
       <!-- 最新位置 -->
       <view class="card">
         <view class="card-title">最新位置</view>
-        <text class="loc-text" v-if="latest">{{ latest.address || (latest.lng + ',' + latest.lat) }}</text>
+        <!-- 轨迹接口实际返回 longitude/latitude，原写法误用 lng/lat 导致显示 undefined；都缺时走空态 -->
+        <text class="loc-text" v-if="latest && (latest.address || latest.longitude)"> {{
+          latest.address || (latest.longitude + ',' + latest.latitude)
+        }}</text>
         <u-empty v-else mode="address" text="暂无可追踪位置"></u-empty>
       </view>
       <!-- 操作按钮 -->

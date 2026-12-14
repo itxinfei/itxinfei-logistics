@@ -1,7 +1,7 @@
 /**
  * 作者：心飞为你飞
  * 主页：https://gitee.com/itxinfei
- * 仓库：https://github.com/itxinfei/logistics
+ * 仓库：https://github.com/itxinfei/itxinfei-logistics
  * 描述：司机端演示数据的本机持久化层——访客各自一台浏览器一个沙箱，刷新不丢
  */
 

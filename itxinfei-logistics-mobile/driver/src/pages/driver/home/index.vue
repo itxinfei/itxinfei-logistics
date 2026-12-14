@@ -160,6 +160,8 @@ async function loadLicense() {
 // ============ 定位上报：状态条 + 离线队列 ============
 const reporting = ref(false)
 const pushing = ref(false)
+// 补传互斥锁：silentFlush（onShow 自动）与 flushAndReport（手动）共用，避免并发重复发送同 id
+const flushing = ref(false)
 const reportStatus = ref<'idle' | 'ok' | 'delay' | 'offline'>('idle')
 const offlineCount = ref(0)
 const lastPushAt = ref('')
@@ -245,6 +247,16 @@ async function pushOnce(manual = false) {
 
 // 先补传离线队列，再上报当前位置；逐条移除成功项
 async function flushAndReport() {
+  if (flushing.value) return
+  flushing.value = true
+  try {
+    await flushAndReportLocked()
+  } finally {
+    flushing.value = false
+  }
+}
+
+async function flushAndReportLocked() {
   const queued = getOfflineQueue()
   if (!queued.length) {
     await pushOnce(true)
@@ -357,7 +369,13 @@ async function silentFlush() {
   // 与立即上报/手动补传共用 flushing 锁，避免并发导致同 id 重复发送
   if (flushing.value) return
   if (!getOfflineQueue().length) return
-  const r = await flushQueue()
+  flushing.value = true
+  let r
+  try {
+    r = await flushQueue()
+  } finally {
+    flushing.value = false
+  }
   refreshQueue()
   if (r.unauthorized > 0) {
     if (!offlineAuthNotified) {
