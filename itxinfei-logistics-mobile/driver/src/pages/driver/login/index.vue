@@ -319,11 +319,12 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
 .login-card {
   position: relative;
   z-index: 1;
-  margin: var(--s-8) var(--s-5) 0;
+  // 对齐 DESIGN.md §4.1：页面内边距 16 / 卡片间距（与品牌区）20 / 卡片内边距 16
+  margin: var(--s-5) var(--s-4) 0;
   background: var(--c-surface);
   border: 1rpx solid var(--c-border);
   border-radius: var(--r-lg);
-  padding: var(--s-8) var(--s-6) var(--s-6);
+  padding: var(--s-4);
   box-shadow: var(--shadow-card);
   animation: card-up var(--dur-med, 280ms) var(--ease-out, cubic-bezier(.16,1,.3,1)) both;
 }
@@ -358,9 +359,7 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
   border-color: var(--c-primary);
   box-shadow: 0 0 0 var(--s-1) var(--c-primary-light);
 }
-.field-captcha {
-  padding-right: var(--s-3);
-}
+/* 三个输入行左右内边距统一走 .field，验证码图片不再单独收窄右侧，避免同一列出现两种边距 */
 .captcha-input {
   flex: 1;
   min-width: 0;
