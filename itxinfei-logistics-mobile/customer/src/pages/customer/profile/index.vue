@@ -167,13 +167,15 @@ onShow(() => {
   margin-top: var(--s-2);
 }
 .group-title {
-  margin: 0 var(--s-8) var(--s-3);
+  margin: 0 0 var(--s-3);
   font-size: var(--f-tip);
   color: var(--c-text-3);
 }
+/* 菜单卡与页面其他卡片同边距（页面内边距 16）、同内边距（16）；
+   原左右各 24rpx 缩进使三张卡比上方用户卡明显靠内，属同屏边距不一致 */
 .menu-card {
-  margin: 0 var(--s-6) var(--s-5);
-  padding: var(--s-2) var(--s-6);
+  margin: 0 0 var(--s-5);
+  padding: var(--s-2) var(--s-4);
 }
 .menu-card-first {
   margin-top: calc(var(--s-6) * -1);

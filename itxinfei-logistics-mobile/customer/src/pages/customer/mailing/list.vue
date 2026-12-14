@@ -201,7 +201,7 @@ onShow(() => {
 
 <style lang="scss" scoped>
 .filter-bar {
-  padding: var(--s-4) var(--s-6) 0;
+  padding: var(--s-4) 0 0;
 }
 /* 分段控件独占一行；状态 chips 由 AppTabBar 自带样式，两者形态与灰度明确区分 */
 .type-segment {
@@ -211,10 +211,10 @@ onShow(() => {
   background-color: var(--c-primary-light);
 }
 .order-list {
-  padding: var(--s-4) var(--s-6);
+  padding: 0;
 }
 .order-card {
-  padding: var(--s-5);
+  padding: var(--s-4);
 }
 .order-head {
   display: flex;

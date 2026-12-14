@@ -164,15 +164,15 @@ onReachBottom(() => {
 
 <style lang="scss" scoped>
 .filter-bar {
-  padding: var(--s-4) var(--s-6) 0;
+  padding: var(--s-4) 0 0;
 }
 .state-wrap { padding-top: var(--sz-120); }
 .retry-wrap { display: flex; justify-content: center; padding: var(--s-8) 0; }
-.sk { padding: var(--s-4) var(--s-6); }
+.sk { padding: var(--s-4) 0; }
 .addr-list {
-  padding: var(--s-4) var(--s-6);
+  padding: 0;
 }
-.addr-card { padding: var(--s-6); }
+.addr-card { padding: var(--s-4); }
 .addr-default {
   background-color: var(--c-primary-light);
   border-color: var(--c-primary);
