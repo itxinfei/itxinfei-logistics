@@ -23,6 +23,21 @@
   --custom-radius: 8px;
   --page-padding: 10px;
   --page-gap: 10px;
+
+  // 通用间距标尺：4px 步进。存量代码已引用 var(--space-N) 共 71 处（dispatch/ems/
+  // chargeRule/login/site/task/load-plan/base/dashboard/messageTemplate），
+  // 但此前从未定义，这些 margin/padding/gap 全部回退成初始值 = 等于没写。
+  // 按 4pt 网格补齐使其一次性生效；口径与移动端 $s-* 对齐。
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-9: 36px;
+  --space-10: 40px;
 }
 
 // 深蓝色侧边栏
