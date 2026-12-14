@@ -24,6 +24,7 @@ import com.itxinfei.logistics.common.json.BigDecimalSerializer;
 import com.itxinfei.logistics.common.json.NullValueSerializerModifier;
 import com.itxinfei.logistics.common.utils.DatePatterns;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -55,6 +56,15 @@ import static tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROP
 @Configuration
 @lombok.RequiredArgsConstructor
 public class ConfigurationSupport implements WebMvcConfigurer {
+
+    /**
+     * 「null 一律输出为空串」契约开关，本服务默认 true。
+     * 单体版置 false：该契约是各端自己的输出约定，混入单体会让所有模块的响应都变成 "" 空串，
+     * 与生产微服务（oms/work/base 等无此定制）口径不一致，并导致其他端 Feign 解码时空串无法转对象
+     * （Jackson 3 拒绝 empty String -> POJO coercion，直接走 fallback）。
+     */
+    @Value("${xinfei.json.empty-null-contract:true}")
+    private boolean emptyNullContract;
 
     private final com.itxinfei.logistics.interceptor.OperLogInterceptor operLogInterceptor;
 
@@ -143,6 +153,10 @@ public class ConfigurationSupport implements WebMvcConfigurer {
      */
     @Override
     public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
+        if (!emptyNullContract) {
+            // 单体模式：不替换全局 Jackson 转换器，保持与各微服务生产口径一致（null -> null）
+            return;
+        }
         log.info("初始化jackson配置( null -> ''、枚举类型、时间格式 )");
         // Boot4 迁移：不再继承 WebMvcConfigurationSupport（其 configureMessageConverters /
         // addDefaultHttpMessageConverters 已 @Deprecated(forRemoval=true)，Spring Framework 7 将移除）。
