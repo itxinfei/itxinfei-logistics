@@ -51,7 +51,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" fixed="right" width="120" align="center">
+          <el-table-column label="操作" width="120" align="center">
             <template #default="scope">
               <el-button v-hasPerm="'goodsType:update'" type="primary" link size="small" @click="openEdit(scope.row as GoodsTypeRecord)">编辑</el-button>
               <el-button

@@ -235,7 +235,7 @@
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column label="操作" width="80" fixed="right" align="center">
+              <el-table-column label="操作" width="80" align="center">
                 <template #default="scope">
                   <el-button v-hasPerm="'base:carrier:save'" link type="primary" @click="openTruckForm(scope.row as CarrierTruckRecord)">
                     编辑
@@ -269,7 +269,7 @@
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column label="操作" width="80" fixed="right" align="center">
+              <el-table-column label="操作" width="80" align="center">
                 <template #default="scope">
                   <el-button v-hasPerm="'base:carrier:save'" link type="primary" @click="openDriverForm(scope.row as CarrierDriverRecord)">
                     编辑

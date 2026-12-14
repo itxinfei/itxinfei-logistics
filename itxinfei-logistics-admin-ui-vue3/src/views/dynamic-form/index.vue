@@ -109,7 +109,7 @@
           </el-table-column>
           <el-table-column label="版本" prop="version" width="70" align="center" />
           <el-table-column label="创建时间" prop="createTime" width="170" align="center" />
-          <el-table-column fixed="right" label="操作" align="center" width="330">
+          <el-table-column label="操作" align="center" width="330">
             <template #default="scope">
               <el-button
                 v-hasPerm="['form:definition:update']"

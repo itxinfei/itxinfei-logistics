@@ -62,7 +62,7 @@
           </el-table-column>
           <el-table-column label="版本" prop="formVersion" width="70" align="center" />
           <el-table-column label="提交时间" prop="createTime" width="170" align="center" />
-          <el-table-column fixed="right" label="操作" align="center" width="140">
+          <el-table-column label="操作" align="center" width="140">
             <template #default="scope">
               <el-button
                 type="primary"

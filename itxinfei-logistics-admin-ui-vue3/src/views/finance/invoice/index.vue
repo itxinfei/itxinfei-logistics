@@ -95,7 +95,7 @@
           <el-table-column prop="invoiceTime" label="开具时间" width="170" align="center">
             <template #default="scope">{{ (scope.row as InvoiceRecord).invoiceTime ?? "-" }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="190" fixed="right" align="center">
+          <el-table-column label="操作" width="190" align="center">
             <template #default="scope">
               <el-button
                 v-if="scope.row.status === InvoiceStatus.APPLIED"

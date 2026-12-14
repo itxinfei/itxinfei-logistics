@@ -177,7 +177,7 @@
             <el-table-column prop="cityCode" label="城市编码" width="100" />
             <el-table-column prop="zipCode" label="邮编" width="80" />
             <el-table-column prop="pinyin" label="拼音" min-width="100" show-overflow-tooltip />
-            <el-table-column label="操作" width="90" align="center" fixed="right">
+            <el-table-column label="操作" width="90" align="center">
               <template #default="scope">
                 <el-button
                   v-if="scope.row.level < 4"

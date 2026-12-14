@@ -79,7 +79,7 @@
               <el-tag v-else type="info">未读</el-tag>
             </template>
           </el-table-column>
-          <el-table-column align="center" fixed="right" label="操作" width="80">
+          <el-table-column align="center" label="操作" width="80">
             <template #default="scope">
               <el-button type="primary" size="small" link @click="handleReadNotice(scope.row.id)">
                 查看

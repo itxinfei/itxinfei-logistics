@@ -97,7 +97,7 @@
               {{ formatTtl((row as CacheKeyItem).ttl) }}
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="150" align="center" fixed="right">
+          <el-table-column label="操作" width="150" align="center">
             <template #default="{ row }">
               <el-button type="primary" link size="small" @click="handleView(row as CacheKeyItem)">
                 查看值

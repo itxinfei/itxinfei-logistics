@@ -96,7 +96,7 @@
 
           <el-table-column prop="sort" label="排序" width="100" align="right" />
 
-          <el-table-column label="操作" fixed="right" align="center" width="200">
+          <el-table-column label="操作" align="center" width="200">
             <template #default="scope">
               <el-button
                 v-hasPerm="['sys:dept:create']"

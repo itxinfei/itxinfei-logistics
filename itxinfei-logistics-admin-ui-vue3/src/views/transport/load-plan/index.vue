@@ -85,7 +85,7 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" fixed="right" width="200" align="center">
+          <el-table-column label="操作" width="200" align="center">
             <template #default="{ row }">
               <el-button type="primary" link size="small" @click="openDetail(row as LoadPlan)">详情</el-button>
               <el-button

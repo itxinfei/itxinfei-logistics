@@ -30,7 +30,7 @@
         <el-table-column label="围栏点数" min-width="90" align="center">
           <template #default="scope">{{ pointCount(scope.row) }}</template>
         </el-table-column>
-        <el-table-column label="操作" fixed="right" width="140" align="center">
+        <el-table-column label="操作" width="140" align="center">
           <template #default="scope">
             <el-button v-hasPerm="savePerm" type="primary" link size="small" @click="openEdit(scope.row)">编辑围栏</el-button>
             <el-button v-hasPerm="savePerm" type="danger" link size="small" @click="handleRemove(scope.row)">移除</el-button>
