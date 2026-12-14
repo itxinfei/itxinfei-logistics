@@ -63,6 +63,9 @@ public class TaskTransportServiceImpl extends
     @Autowired
     private IStatusTransitionHistoryService statusTransitionHistoryService;
 
+    @Autowired
+    private com.itxinfei.logistics.service.statesync.StateSyncService stateSyncService;
+
     /**
      * 岗位ID常量（网关透传 stationid）
      */
@@ -429,60 +432,14 @@ public class TaskTransportServiceImpl extends
                     .map(TransportOrderTask::getTransportOrderId)
                     .collect(Collectors.toList());
             log.info("运输任务[{}]关联{}个运单，开始同步状态", id, transportOrderIds.size());
-            // ① 运单状态 → 到达终端网点(4)、调度状态 → 已调度(3)
-            // D8：与下方订单侧 successCount/failCount 同口径收集失败明细，避免整段吞异常后无从核查
-            List<Long> failedTransportOrderIds = new ArrayList<>();
-            for (Long transportOrderId : transportOrderIds) {
-                TransportOrderDTO orderDTO = new TransportOrderDTO();
-                orderDTO.setStatus(TransportOrderStatus.ARRIVED_END.getCode());
-                orderDTO.setSchedulingStatus(TransportOrderSchedulingStatus.SCHEDULED.getCode());
-                try {
-                    transportOrderFeign.updateById(transportOrderId, orderDTO);
-                    log.info("更新运单[{}]状态为: 到达终端网点({})",
-                        transportOrderId, TransportOrderStatus.ARRIVED_END.getCode());
-                } catch (Exception e) {
-                    failedTransportOrderIds.add(transportOrderId);
-                    log.warn("更新运单[{}]状态为到达终端网点失败（状态流转或远程调用异常）", transportOrderId, e);
-                }
-            }
 
-            // ② 订单状态 → 网点出库(7)。itxinfei-logistics-oms 尚未切库，OrderFeign/OrderDTO 仍是 String id 契约，
-            //    故此处把 Long 订单ID转成 String 再调用；最终签收/拒收由快递员妥投确认。
-            int successCount = 0;
-            int failCount = 0;
-            for (Long transportOrderId : transportOrderIds) {
-                TransportOrderDTO transportOrder = transportOrderFeign.findById(transportOrderId);
-                if (transportOrder != null && transportOrder.getOrderId() != null) {
-                    try {
-                        String omsOrderId = String.valueOf(transportOrder.getOrderId());
-                        OrderDTO orderDTO = new OrderDTO();
-                        orderDTO.setId(omsOrderId);
-                        orderDTO.setStatus(OrderStatus.OUTLETS_EX_WAREHOUSE.getCode());
-                        OrderDTO updated = orderFeign.updateById(omsOrderId, orderDTO);
-                        if (updated != null) {
-                            log.info("更新订单[{}]状态为网点出库({}), 关联运单[{}]",
-                                omsOrderId, OrderStatus.OUTLETS_EX_WAREHOUSE.getCode(), transportOrderId);
-                            successCount++;
-                        } else {
-                            log.warn("更新订单[{}]状态为网点出库失败（可能状态流转不合法），关联运单[{}]",
-                                omsOrderId, transportOrderId);
-                            failCount++;
-                        }
-                    } catch (Exception e) {
-                        log.error("更新订单[{}]状态失败，关联运单[{}]", transportOrder.getOrderId(), transportOrderId, e);
-                        failCount++;
-                    }
-                } else {
-                    log.warn("运单[{}]未关联有效订单，跳过订单状态更新", transportOrderId);
-                    failCount++;
-                }
-            }
-            log.info("运输任务[{}]订单状态同步完成，成功:{}, 失败:{}", id, successCount, failCount);
-            // D8：任一联动失败即返回 false，由调用方落 error 告警（dev 阶段先走日志告警，
-            // 后续如需接 iot_alarm_record 人工上报通道再增强，不在此静默）
-            if (!failedTransportOrderIds.isEmpty() || failCount > 0) {
-                log.error("运输任务[{}]交付后状态同步存在失败：运单失败{}条{}，订单失败{}条，需人工核查",
-                    id, failedTransportOrderIds.size(), failedTransportOrderIds, failCount);
+            // 委托 StateSyncService 统一执行：运单→ARRIVED_END(4)+SCHEDULED(3)、Order→OUTLETS_EX_WAREHOUSE(7)
+            com.itxinfei.logistics.service.statesync.StateSyncResult result =
+                    stateSyncService.onTransportTaskComplete(transportOrderIds);
+
+            // D8：任一联动失败即返回 false，由调用方落 error 告警
+            if (result.hasFailures()) {
+                log.error("运输任务[{}]交付后状态同步存在失败：{}，需人工核查", id, result);
                 return false;
             }
             return true;
