@@ -21,8 +21,10 @@
       </el-form>
 
       <div class="page-toolbar">
-        <el-button v-hasPerm="'base:carrier:save'" type="primary" @click="openForm()">新增承运商</el-button>
-        <el-button v-hasPerm="'base:carrier:capacity'" @click="capacityVisible = true">运力池查询</el-button>
+        <div class="page-toolbar__right">
+          <el-button v-hasPerm="'base:carrier:save'" type="primary" @click="openForm()">新增承运商</el-button>
+          <el-button v-hasPerm="'base:carrier:capacity'" @click="capacityVisible = true">运力池查询</el-button>
+        </div>
       </div>
 
       <div class="page-table-wrapper">

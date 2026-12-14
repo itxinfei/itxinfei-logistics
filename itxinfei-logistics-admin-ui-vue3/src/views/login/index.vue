@@ -396,7 +396,6 @@ onMounted(() => getCaptcha());
   width: auto;
   height: var(--login-mark-size);
   border-radius: var(--radius-md);
-  box-shadow: var(--login-mark-shadow);
 }
 
 .lp-scene__names {
@@ -411,7 +410,6 @@ onMounted(() => getCaptcha());
   line-height: 1.2;
   color: var(--login-scene-title);
   letter-spacing: 0.1em;
-  text-shadow: var(--login-scene-text-shadow);
 }
 
 .lp-scene__en {
@@ -420,7 +418,6 @@ onMounted(() => getCaptcha());
   color: var(--login-scene-en);
   text-transform: uppercase;
   letter-spacing: 0.32em;
-  text-shadow: var(--login-scene-text-shadow);
   opacity: 0.9;
 }
 
@@ -439,7 +436,6 @@ onMounted(() => getCaptcha());
   line-height: 1.25;
   color: var(--login-scene-title);
   letter-spacing: -0.01em;
-  text-shadow: var(--login-scene-text-shadow);
 }
 
 .lp-scene__desc {
@@ -449,7 +445,6 @@ onMounted(() => getCaptcha());
   line-height: 1.7;
   color: var(--login-scene-sub);
   text-wrap: balance;
-  text-shadow: var(--login-scene-text-shadow);
 }
 
 /* ---- 段 3 · 核心能力（已按需求移除，保留占位注释便于回溯） ---- */

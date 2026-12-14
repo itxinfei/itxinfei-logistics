@@ -47,6 +47,14 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
       port: +env.VITE_APP_PORT,
       open: true,
       proxy: {
+        // 管理端 BFF 独立进程（本地双进程开发模式，见 web-manager application-standalone.yml）：
+        // monolith 单 fat jar 内 oms 与 web-manager 同 FQN 控制器冲突，BFF 侧缺失会致列表页全 404。
+        // 该规则必须先于通用 /dev-api 注册，命中后直连 8161；可用 VITE_PROXY_MANAGER_TARGET 覆盖。
+        [`${env.VITE_API_BASE}/api/manager`]: {
+          changeOrigin: true,
+          target: env.VITE_PROXY_MANAGER_TARGET || "http://127.0.0.1:8161",
+          rewrite: (path: string) => path.replace(new RegExp(`^${env.VITE_API_BASE}`), ""),
+        },
         [env.VITE_API_BASE]: {
           changeOrigin: true,
           target: env.VITE_PROXY_TARGET,

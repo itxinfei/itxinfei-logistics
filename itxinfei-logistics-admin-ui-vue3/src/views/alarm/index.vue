@@ -149,12 +149,17 @@ function alarmTagType(code: number): "danger" | "warning" | "info" {
   return isGpsAlarm(code) ? "warning" : "info";
 }
 
-/** 经纬度均为空时显示 -，后端 BigDecimal 序列化为字符串 */
+/** 经纬度均为空时显示 -；去尾零避免 "114.400000" 式展示（告警行未标坐标系，不外链地图防偏移） */
 function formatLocation(row: AlarmRecord): string {
   if (!row.longitude && !row.latitude) {
     return "-";
   }
-  return `${row.longitude ?? "-"}, ${row.latitude ?? "-"}`;
+  const trim = (v?: string | number | null) => {
+    if (v == null || v === "") return "-";
+    const num = Number(v);
+    return Number.isFinite(num) ? String(num) : String(v);
+  };
+  return `${trim(row.longitude)}, ${trim(row.latitude)}`;
 }
 
 /**

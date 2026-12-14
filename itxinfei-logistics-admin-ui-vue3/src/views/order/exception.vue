@@ -28,6 +28,12 @@
         </el-form-item>
       </el-form>
 
+      <div class="page-toolbar">
+        <div class="page-toolbar__right">
+          <el-button v-hasPerm="['order:exception']" type="primary" @click="openRegister()">登记异常</el-button>
+        </div>
+      </div>
+
       <div class="page-table-wrapper">
         <el-table v-loading="loading" :data="list" class="page-table" border>
           <el-table-column prop="id" label="异常ID" min-width="170" show-overflow-tooltip />
@@ -90,10 +96,6 @@
           @size-change="handleSizeChange"
           @current-change="loadList"
         />
-      </div>
-
-      <div class="page-toolbar">
-        <el-button v-hasPerm="['order:exception']" type="primary" @click="openRegister()">登记异常</el-button>
       </div>
     </el-card>
 
