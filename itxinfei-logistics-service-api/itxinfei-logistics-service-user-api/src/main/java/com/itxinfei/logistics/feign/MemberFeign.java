@@ -8,6 +8,8 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.*;
 import io.swagger.v3.oas.annotations.Hidden;
 
+import java.util.List;
+
 // 不要在接口上加类级 @RequestMapping；路径前缀下沉到方法，避免被 MVC 注册与本地 Controller 冲突。
 @FeignClient(name = "itxinfei-logistics-user")
 @Hidden
@@ -99,4 +101,13 @@ public interface MemberFeign {
      */
     @PostMapping("/member/internal/get-or-create")
     MemberDTO getOrCreate(@RequestBody MemberAutoCreateDTO dto);
+
+    /**
+     * 内部端点：按ID集合批量查会员（管理端发票/账单列表客户名回填用）。
+     * 不存在/已删除的 id 不出现在结果里；入参空或超 200 个返回空列表。
+     *
+     * @param ids 会员ID集合
+     */
+    @GetMapping("/member/internal/ids")
+    List<MemberDTO> listByIds(@RequestParam("ids") List<Long> ids);
 }

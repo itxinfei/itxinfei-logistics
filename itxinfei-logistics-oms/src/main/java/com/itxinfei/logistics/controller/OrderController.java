@@ -221,11 +221,14 @@ public class OrderController {
         }
         Long orderId = IdConverter.toLong(id);
         orderDTO.setId(id);
-        // FR-75 决策留痕：先落痕（调价属于合规须回溯决策，枚举理由缺省按成本修正落痕）
+        // FR-75 决策留痕：先落痕（调价属于合规须回溯决策，枚举理由缺省按成本修正落痕）；
+        // 距离可能缺省（客户端未传），文案兜底避免 "nullkm" 落进决策留痕列表
+        BigDecimal distance = orderDTO.getDistance();
+        String supplement = distance == null ? "调价重算" : "调价至 " + distance.stripTrailingZeros().toPlainString() + "km 口径重算";
         try {
             decisionLogService.apply(DecisionLog.TYPE_REPRICE, orderId,
                     StringUtils.defaultIfBlank(reasonEnum, "COST_CORRECTION"),
-                    "调价至 " + orderDTO.getDistance() + "km 口径重算", IdConverter.toLong(RequestContext.getUserId()));
+                    supplement, IdConverter.toLong(RequestContext.getUserId()));
         } catch (IllegalArgumentException e) {
             return Result.error(400, e.getMessage());
         }

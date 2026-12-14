@@ -31,6 +31,18 @@ public class PickupDispatchDetailDTO implements Serializable {
     private String tranOrderId;
 
     /**
+     * 任务状态（取自取派件任务，供快递员端详情头部标签展示；缺失时前端会显示「未知」）
+     */
+    @Schema(description = "任务状态")
+    private Integer status;
+
+    /**
+     * 任务类型（1 揽收 / 2 派送）
+     */
+    @Schema(description = "任务类型")
+    private Integer taskType;
+
+    /**
      * 物品类型
      */
     @Schema(description = "物品类型")
@@ -120,6 +132,8 @@ public class PickupDispatchDetailDTO implements Serializable {
     public static PickupDispatchDetailDTO of(TaskPickupDispatchDTO pickupDispatchTaskDTO, OrderDTO orderInfoDTO, OrderCargoDto orderCargoDto, GoodsTypeDto goodsType, Map<Long, AreaDTO> areaMap, TransportOrderDTO transportOrder, MemberDTO member) {
         PickupDispatchDetailDTO dto = new PickupDispatchDetailDTO();
         dto.id = String.valueOf(pickupDispatchTaskDTO.getId());
+        dto.status = pickupDispatchTaskDTO.getStatus();
+        dto.taskType = pickupDispatchTaskDTO.getTaskType();
         dto.amount = orderInfoDTO.getAmount() == null ? "0.00" : orderInfoDTO.getAmount().toString();
         dto.orderNumber = String.valueOf(pickupDispatchTaskDTO.getOrderId());
         dto.tranOrderId = transportOrder == null ? "" : String.valueOf(transportOrder.getId());
