@@ -8,12 +8,17 @@ import com.itxinfei.logistics.service.IMemberService;
 import lombok.extern.log4j.Log4j2;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.util.CollectionUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 会员内部端点：仅供微服务间 Feign 调用（客户 BFF 解析会员身份）。
@@ -25,6 +30,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("member/internal")
 public class MemberInternalController {
+
+    /** 单次批量查会员的上限 */
+    private static final int MAX_IDS_QUERY_SIZE = 200;
 
     @Autowired
     private IMemberService memberService;
@@ -41,6 +49,24 @@ public class MemberInternalController {
             return null;
         }
         return memberConverter.toDto(memberService.getByPhone(phone.trim()));
+    }
+
+    /**
+     * 按ID集合批量查会员（管理端发票/账单列表客户名回填用）。
+     * 不存在或已删除的 id 不会出现在结果里；租户隔离由 TenantLineInnerInterceptor 处理。
+     */
+    @GetMapping("/ids")
+    public List<MemberDTO> listByIds(@RequestParam("ids") List<Long> ids) {
+        if (CollectionUtils.isEmpty(ids)) {
+            return Collections.emptyList();
+        }
+        if (ids.size() > MAX_IDS_QUERY_SIZE) {
+            log.warn("[会员内部端点] listByIds 入参超上限被拒: size={}", ids.size());
+            return Collections.emptyList();
+        }
+        return memberService.listByIds(ids).stream()
+                .map(memberConverter::toDto)
+                .collect(Collectors.toList());
     }
 
     /**
