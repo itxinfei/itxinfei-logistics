@@ -309,18 +309,18 @@
 
   .el-menu-item,
   .el-sub-menu__title {
-    color: var(--menu-text) !important;
+    color: var(--menu-text);
   }
 
   .el-menu-item:hover,
   .el-sub-menu__title:hover {
-    color: var(--menu-active-text) !important;
-    background-color: var(--menu-hover) !important;
+    color: var(--menu-active-text);
+    background-color: var(--menu-hover);
   }
 
   .el-menu-item.is-active {
-    color: var(--menu-active-text) !important;
-    background-color: var(--menu-hover) !important;
+    color: var(--menu-active-text);
+    background-color: var(--menu-hover);
   }
 }
 
