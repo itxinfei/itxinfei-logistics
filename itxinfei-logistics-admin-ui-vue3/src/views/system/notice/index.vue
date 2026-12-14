@@ -570,7 +570,7 @@ async function handleSubmit(): Promise<void> {
 async function handlePublish(id: string): Promise<void> {
   try {
     await ElMessageBox.confirm("确认发布该通知吗？发布后目标用户即可见。", "发布确认", {
-      confirmButtonText: "确定",
+      confirmButtonText: "发布",
       cancelButtonText: "取消",
       type: "warning",
     });
@@ -597,7 +597,7 @@ async function handlePublish(id: string): Promise<void> {
 async function handleRevoke(id: string): Promise<void> {
   try {
     await ElMessageBox.confirm("确认撤回该通知吗？撤回后目标用户不可见。", "撤回确认", {
-      confirmButtonText: "确定",
+      confirmButtonText: "撤回",
       cancelButtonText: "取消",
       type: "warning",
     });

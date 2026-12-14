@@ -178,7 +178,7 @@ const handleOperateClick = (data: IObject) => {
     });
   } else if (data.name === "reset_pwd") {
     ElMessageBox.prompt("请输入用户名" + data.row.username + "」的新密码", "重置密码", {
-      confirmButtonText: "确定",
+      confirmButtonText: "重置",
       cancelButtonText: "取消",
     }).then(
       (result: any) => {

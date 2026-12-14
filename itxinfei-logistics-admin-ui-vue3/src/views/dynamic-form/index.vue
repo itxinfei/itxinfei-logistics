@@ -529,7 +529,7 @@ function openDataPage(row: FormDefinitionItem): void {
 async function handleDisable(id: string): Promise<void> {
   try {
     await ElMessageBox.confirm("停用后表单立即不可访问，已提交数据保留，确定停用?", "警告", {
-      confirmButtonText: "确定",
+      confirmButtonText: "停用",
       cancelButtonText: "取消",
       type: "warning",
     });

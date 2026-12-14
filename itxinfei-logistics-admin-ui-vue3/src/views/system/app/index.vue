@@ -384,7 +384,7 @@ async function handleStatusChange(row: AppItem): Promise<void> {
       status === CommonStatus.DISABLED ? "确认停用该应用吗？" : "确认启用该应用吗？",
       "提示",
       {
-        confirmButtonText: "确定",
+        confirmButtonText: status === CommonStatus.DISABLED ? "停用" : "启用",
         cancelButtonText: "取消",
         type: "warning",
       }

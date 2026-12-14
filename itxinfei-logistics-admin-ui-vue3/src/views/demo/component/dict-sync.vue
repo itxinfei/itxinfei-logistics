@@ -39,8 +39,8 @@
                   <el-form-item label="标记颜色">
                     <el-select
                       v-model="dictForm.tagType"
+                      class="dict-sync-tag-type"
                       placeholder="选择标签类型"
-                      style="width: 100%"
                     >
                       <el-option value="success" label="success">
                         <el-tag type="success">success</el-tag>
@@ -309,5 +309,10 @@ pre {
 
 .border-top {
   border-top: 1px solid var(--el-border-color-light);
+}
+
+/* 表单内下拉撑满整行（原模板内联 style 收口为类） */
+.dict-sync-tag-type {
+  width: 100%;
 }
 </style>
