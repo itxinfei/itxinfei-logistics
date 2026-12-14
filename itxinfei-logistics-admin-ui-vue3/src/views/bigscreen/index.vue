@@ -336,8 +336,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss">
-@use "./assets/fonts/font.scss";
-@use "./assets/styles/screen.scss";
+@use "./assets/fonts/font";
+@use "./assets/styles/screen";
 </style>
 
 <style scoped lang="scss">

@@ -1326,7 +1326,7 @@ onBeforeUnmount(() => {
     margin-top: 4px;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 12px;
+    font-size: var(--el-font-size-extra-small);
     color: var(--el-text-color-secondary);
     white-space: nowrap;
   }
@@ -1578,10 +1578,10 @@ onBeforeUnmount(() => {
 
     // 副行「司机 · 件数」：弱化为辅信息，与原司机列/装载件数列同口径
     &-sub {
-      margin-top: 2px;
+      // 原 margin-top:2px 无对应 token，删除后由行高自然分隔
       overflow: hidden;
       text-overflow: ellipsis;
-      font-size: 12px;
+      font-size: var(--el-font-size-extra-small);
       color: var(--el-text-color-secondary);
       white-space: nowrap;
     }
