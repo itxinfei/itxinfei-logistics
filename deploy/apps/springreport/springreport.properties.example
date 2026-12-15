@@ -52,7 +52,15 @@ merchantmode=2
 # ---------- 与心飞物流主站对接：iframe + 一次性票据 ----------
 # 前端 iframe 地址：http://192.168.20.88/report/?token=<票据>&thirdPartyType=xinfei
 thirdParty.type=xinfei
-# 校验入口由 auth 服务提供（网关白名单 /api/auth/anno/** 下，免登录）
+# 校验入口由 auth 服务提供（网关白名单 /api/auth/anno/** 下，免登录）。
+# 这是「引擎 → 主站」的服务间调用（不是浏览器请求），所以取值看 auth 跑在哪：
+#   1) 88 全栈（默认）：http://itxinfei-logistics-gateway:8760/api/auth/anno/report/sso/verify
+#      走 docker 网络服务名；禁止写 192.168.20.88:8760 —— 宿主防火墙拦「容器 → 宿主 LAN IP」。
+#   2) 微服务在本机 IDEA 跑、88 只跑引擎：
+#      http://<笔记本局域网 IP>:8760/api/auth/anno/report/sso/verify（例 192.168.20.180）
+#      前置条件：笔记本放行 8760 入站（管理员执行 netsh advfirewall firewall add rule ...）；
+#      代价：笔记本关机或换 IP，报表就打不开/验票失败，需同步改这一行。
+# 该值只在 report-api 启动时读一次，改完必须重启容器。
 thirdParty.tokencheck.url=http://itxinfei-logistics-gateway:8760/api/auth/anno/report/sso/verify
 thirdParty.token.expire=3600
 

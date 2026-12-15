@@ -101,7 +101,12 @@ xinfei:
   report:
     # 总开关：引擎未部署时置 false，签票接口直接拒绝，前端不会拿到死链
     enabled: ${XINFEI_REPORT_ENABLED:true}
-    # 报表前端地址（结尾带 /）；对外经宿主 nginx 反代到 8085 时改成 http://192.168.20.88/report/
+    # 报表前端地址（结尾必须带 /，签票时直接在其后拼 ?token=...）。
+    # 这是浏览器侧地址，不是服务间调用地址——iframe 由用户浏览器打开，所以写局域网 IP 而不是容器名。
+    # 三种拓扑对应三种取值：
+    #   1) 默认（88 全栈）：http://192.168.20.88:18085/report/  —— report-ui 容器直接暴露的 18085
+    #   2) 打通宿主 nginx :80 统一入口后：http://192.168.20.88/report/
+    #   3) 本机 IDEA 起微服务、88 只跑引擎：不用改这里（引擎地址不变），改的是引擎侧回调地址
     ui-base-url: ${XINFEI_REPORT_UI_BASE_URL:http://192.168.20.88:18085/report/}
     # 必须与报表引擎 application.properties 的 thirdParty.type 一致
     third-party-type: ${XINFEI_REPORT_THIRD_PARTY_TYPE:xinfei}
