@@ -51,12 +51,13 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
             throw new IllegalArgumentException("账期起止不合法（结束早于开始）");
         }
 
-        // ① 幂等：同客户同账期已有未核销账单则拒绝（不重复归集）
+        // ① 幂等：同客户同账期已有未核销/未作废账单则拒绝（不重复归集）
+        //    已作废(3)不算占用：作废时结算单已释放，允许重新生成；争议中(4)仍占用，避免同一批单重复出账
         Long existCount = baseMapper.selectCount(new LambdaQueryWrapper<FreightBill>()
                 .eq(FreightBill::getCustomerId, customerId)
                 .eq(FreightBill::getPeriodStart, periodStart)
                 .eq(FreightBill::getPeriodEnd, periodEnd)
-                .ne(FreightBill::getStatus, FreightBill.STATUS_WRITTEN_OFF));
+                .notIn(FreightBill::getStatus, FreightBill.STATUS_WRITTEN_OFF, FreightBill.STATUS_VOIDED));
         if (existCount != null && existCount > 0) {
             log.warn("[账单] 同客户同账期已存在未核销账单，拒绝重复生成: customerId={}, period={}~{}",
                     customerId, periodStart, periodEnd);
@@ -190,6 +191,100 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
                 .set(SettlementOrder::getUpdateTime, now)
                 .update();
         log.info("[账单] 核销成功: billId={} (1→2，结算单联动 1→2)", billId);
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean voidBill(Long billId, Long operatorId, String reason) {
+        if (StringUtils.isBlank(reason)) {
+            log.warn("[账单] 作废失败：作废原因必填: billId={}", billId);
+            return false;
+        }
+        FreightBill bill = baseMapper.selectById(billId);
+        if (bill == null || bill.getStatus() == null) {
+            log.warn("[账单] 作废失败：账单不存在: billId={}", billId);
+            return false;
+        }
+        int status = bill.getStatus();
+        if (status != FreightBill.STATUS_PENDING && status != FreightBill.STATUS_CONFIRMED) {
+            log.warn("[账单] 作废失败：仅待确认/已确认可作废: billId={}, status={}", billId, status);
+            return false;
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        FreightBill upd = new FreightBill();
+        upd.setId(billId);
+        upd.setStatus(FreightBill.STATUS_VOIDED);
+        upd.setVoidBy(operatorId);
+        upd.setVoidTime(now);
+        upd.setVoidReason(StringUtils.left(reason, 200));
+        upd.setUpdateBy(operatorId);
+        upd.setUpdateTime(now);
+        baseMapper.updateById(upd);
+
+        // 释放其下结算单：bill_id 置空 + 状态回待对账，否则这批单永远挂在作废账单下无法重新归集
+        boolean released = settlementOrderService.lambdaUpdate()
+                .eq(SettlementOrder::getBillId, billId)
+                .in(SettlementOrder::getStatus, SettlementOrder.STATUS_PENDING, SettlementOrder.STATUS_RECONCILED)
+                .set(SettlementOrder::getBillId, null)
+                .set(SettlementOrder::getStatus, SettlementOrder.STATUS_PENDING)
+                .set(SettlementOrder::getUpdateTime, now)
+                .update();
+        log.info("[账单] 作废成功: billNo={}, operator={}, reason={}, 释放结算单={}",
+                bill.getBillNo(), operatorId, reason, released);
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean dispute(Long billId, Long operatorId, String reason) {
+        if (StringUtils.isBlank(reason)) {
+            log.warn("[账单] 转争议失败：争议原因必填: billId={}", billId);
+            return false;
+        }
+        FreightBill bill = baseMapper.selectById(billId);
+        if (bill == null || bill.getStatus() == null) {
+            log.warn("[账单] 转争议失败：账单不存在: billId={}", billId);
+            return false;
+        }
+        int status = bill.getStatus();
+        if (status != FreightBill.STATUS_PENDING && status != FreightBill.STATUS_CONFIRMED) {
+            log.warn("[账单] 转争议失败：仅待确认/已确认可转争议: billId={}, status={}", billId, status);
+            return false;
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        FreightBill upd = new FreightBill();
+        upd.setId(billId);
+        upd.setStatus(FreightBill.STATUS_DISPUTED);
+        upd.setDisputeReason(StringUtils.left(reason, 200));
+        upd.setUpdateBy(operatorId);
+        upd.setUpdateTime(now);
+        baseMapper.updateById(upd);
+        log.info("[账单] 转争议成功: billNo={}, operator={}, reason={}", bill.getBillNo(), operatorId, reason);
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean resolveDispute(Long billId, Long operatorId) {
+        FreightBill bill = baseMapper.selectById(billId);
+        if (bill == null || bill.getStatus() == null || bill.getStatus() != FreightBill.STATUS_DISPUTED) {
+            log.warn("[账单] 解除争议失败：账单不存在或非争议中: billId={}, status={}",
+                    billId, bill == null ? null : bill.getStatus());
+            return false;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        FreightBill upd = new FreightBill();
+        upd.setId(billId);
+        // 回到已确认（可继续核销），清空争议原因
+        upd.setStatus(FreightBill.STATUS_CONFIRMED);
+        upd.setDisputeReason(null);
+        upd.setUpdateBy(operatorId);
+        upd.setUpdateTime(now);
+        baseMapper.updateById(upd);
+        log.info("[账单] 解除争议成功: billNo={}, operator={} (4→1)", bill.getBillNo(), operatorId);
         return true;
     }
 

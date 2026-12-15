@@ -12,8 +12,11 @@ const BASE_URL = "/api/manager/freight-bill";
  * - GET  /freight-bill/{id}           对账视图（账单头+结算单列表+差异标记）
  * - POST /freight-bill/{id}/confirm   确认（0→1，结算单联动）
  * - POST /freight-bill/{id}/write-off 核销（1→2，结算单联动）
+ * - POST /freight-bill/{id}/void      作废（→3，需财务主管权限，原因必填，释放其下结算单）
+ * - POST /freight-bill/{id}/dispute   转争议（→4，原因必填，不进核销统计）
+ * - POST /freight-bill/{id}/resolve-dispute 解除争议（4→1）
  *
- * 权限码：finance:freight-bill:page|detail|generate|confirm|write-off
+ * 权限码：finance:freight-bill:page|detail|generate|confirm|write-off|void|dispute
  */
 
 /** 账单状态（后端 FreightBill 常量口径，禁硬编码扩展） */
@@ -24,12 +27,18 @@ export enum FreightBillStatus {
   CONFIRMED = 1,
   /** 已核销 */
   WRITTEN_OFF = 2,
+  /** 已作废（终态，不进应收统计） */
+  VOIDED = 3,
+  /** 争议中（暂停流转，不进核销统计） */
+  DISPUTED = 4,
 }
 
 export const FREIGHT_BILL_STATUS_LABELS: Record<number, string> = {
   [FreightBillStatus.PENDING]: "待确认",
   [FreightBillStatus.CONFIRMED]: "已确认",
   [FreightBillStatus.WRITTEN_OFF]: "已核销",
+  [FreightBillStatus.VOIDED]: "已作废",
+  [FreightBillStatus.DISPUTED]: "争议中",
 };
 
 /** 结算单状态（后端 SettlementOrder 常量口径） */
@@ -53,6 +62,12 @@ export interface FreightBillRecord {
   totalAmount: number;
   status: FreightBillStatus;
   remark?: string;
+  /** 作废操作人id / 时间 / 原因（status=3 时必填项） */
+  voidBy?: string;
+  voidTime?: string;
+  voidReason?: string;
+  /** 争议原因（status=4 时必填项） */
+  disputeReason?: string;
   createTime?: string;
 }
 
@@ -125,6 +140,32 @@ const FreightBillAPI = {
   writeOff(id: string) {
     return request<unknown, unknown>({
       url: `${BASE_URL}/${id}/write-off`,
+      method: "post",
+    });
+  },
+
+  /** 作废账单（→3，原因必填；需财务主管权限） */
+  voidBill(id: string, reason: string) {
+    return request<unknown, unknown>({
+      url: `${BASE_URL}/${id}/void`,
+      method: "post",
+      params: { reason },
+    });
+  },
+
+  /** 转争议（→4，原因必填） */
+  dispute(id: string, reason: string) {
+    return request<unknown, unknown>({
+      url: `${BASE_URL}/${id}/dispute`,
+      method: "post",
+      params: { reason },
+    });
+  },
+
+  /** 解除争议（4→1） */
+  resolveDispute(id: string) {
+    return request<unknown, unknown>({
+      url: `${BASE_URL}/${id}/resolve-dispute`,
       method: "post",
     });
   },

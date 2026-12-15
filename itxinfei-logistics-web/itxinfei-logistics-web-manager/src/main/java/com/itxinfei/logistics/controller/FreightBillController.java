@@ -17,9 +17,9 @@ import org.springframework.web.bind.annotation.RestController;
  * 管理端运费账单（对账）—— 薄转发至 itxinfei-logistics-oms，网关前缀 /api/manager/freight-bill。
  *
  * <p>P0-6b 应收对账闭环的网关暴露层（内部服务 itxinfei-logistics-oms 网关无路由，须由此聚合）。
- * 权限码 {@code finance:freight-bill:page|detail|generate|confirm|write-off}
- * （据《21》§1.5 前端收口定稿 2026-10-19；禁用通配符——Sa-Token 通配仅对持通配权限用户生效，
- * 持具体码的普通角色会被误拦 403）。</p>
+ * 权限码 {@code finance:freight-bill:page|detail|generate|confirm|write-off|void|dispute}
+ * （据《21》§1.5 前端收口定稿 2026-10-19，void/dispute 为《79》卡 D ③ 新增；
+ * 禁用通配符——Sa-Token 通配仅对持通配权限用户生效，持具体码的普通角色会被误拦 403）。</p>
  */
 @RestController
 @RequestMapping("freight-bill")
@@ -68,5 +68,34 @@ public class FreightBillController {
     @SaCheckPermission("finance:freight-bill:write-off")
     public Result writeOff(@PathVariable("id") Long id) {
         return freightBillFeign.writeOff(id);
+    }
+
+    /**
+     * 作废账单：仅待确认/已确认可作废，原因必填；作废后其下结算单被释放回待对账。
+     * 权限码单独一枚（finance:freight-bill:void），按《79》卡 D ③ 只授财务主管，
+     * 普通核销经办不给，从权限层面落实"作废需主管确认"。
+     */
+    @Operation(summary = "作废账单（→3，需财务主管权限，原因必填）")
+    @PostMapping("/{id}/void")
+    @SaCheckPermission("finance:freight-bill:void")
+    public Result voidBill(@PathVariable("id") Long id,
+                           @RequestParam("reason") String reason) {
+        return freightBillFeign.voidBill(id, reason);
+    }
+
+    /** 转争议：仅待确认/已确认可转，原因必填；争议单不参与核销统计。 */
+    @Operation(summary = "标记争议（→4，原因必填）")
+    @PostMapping("/{id}/dispute")
+    @SaCheckPermission("finance:freight-bill:dispute")
+    public Result dispute(@PathVariable("id") Long id,
+                          @RequestParam("reason") String reason) {
+        return freightBillFeign.dispute(id, reason);
+    }
+
+    @Operation(summary = "解除争议（4→1）")
+    @PostMapping("/{id}/resolve-dispute")
+    @SaCheckPermission("finance:freight-bill:dispute")
+    public Result resolveDispute(@PathVariable("id") Long id) {
+        return freightBillFeign.resolveDispute(id);
     }
 }

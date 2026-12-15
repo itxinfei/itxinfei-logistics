@@ -116,4 +116,45 @@ public class FreightBillController {
         boolean ok = freightBillService.writeOff(id, currentOperator());
         return ok ? Result.ok() : Result.error(400, "核销失败：账单不存在或状态非已确认");
     }
+
+    @Operation(summary = "作废账单（→3，原因必填，释放其下结算单）")
+    @PostMapping("/{id}/void")
+    public Result voidBill(@PathVariable("id") Long id,
+                           @RequestParam(value = "reason", required = false) String reason) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        if (StringUtils.isBlank(reason)) {
+            return Result.error(400, "作废原因必填");
+        }
+        boolean ok = freightBillService.voidBill(id, currentOperator(), reason);
+        return ok ? Result.ok() : Result.error(400, "作废失败：账单不存在或状态非待确认/已确认");
+    }
+
+    @Operation(summary = "标记争议（→4，原因必填，不进核销统计）")
+    @PostMapping("/{id}/dispute")
+    public Result dispute(@PathVariable("id") Long id,
+                          @RequestParam(value = "reason", required = false) String reason) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        if (StringUtils.isBlank(reason)) {
+            return Result.error(400, "争议原因必填");
+        }
+        boolean ok = freightBillService.dispute(id, currentOperator(), reason);
+        return ok ? Result.ok() : Result.error(400, "转争议失败：账单不存在或状态非待确认/已确认");
+    }
+
+    @Operation(summary = "解除争议（4→1）")
+    @PostMapping("/{id}/resolve-dispute")
+    public Result resolveDispute(@PathVariable("id") Long id) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        boolean ok = freightBillService.resolveDispute(id, currentOperator());
+        return ok ? Result.ok() : Result.error(400, "解除争议失败：账单不存在或状态非争议中");
+    }
 }

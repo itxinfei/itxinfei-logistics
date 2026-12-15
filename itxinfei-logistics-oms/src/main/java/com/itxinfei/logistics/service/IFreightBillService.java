@@ -58,6 +58,41 @@ public interface IFreightBillService extends IService<FreightBill> {
     boolean writeOff(Long billId, Long operatorId);
 
     /**
+     * 作废账单（3，终态；《79》卡 D ③）。
+     *
+     * <p>仅 0待确认 / 1已确认 可作废；作废后必须释放其下结算单
+     * （bill_id 置空、状态回 0待对账），否则这些结算单将永远挂在作废账单下无法再归集。</p>
+     *
+     * @param billId     账单id
+     * @param operatorId 操作人id（需财务主管权限，由 web-manager 权限码 finance:freight-bill:void 把关）
+     * @param reason     作废原因（必填，落 void_reason 留痕）
+     * @return 是否成功（含状态合法性、原因非空校验）
+     */
+    boolean voidBill(Long billId, Long operatorId, String reason);
+
+    /**
+     * 标记争议（4争议中；《79》卡 D ③）。
+     *
+     * <p>仅 0待确认 / 1已确认 可转入争议；争议期间账单不参与核销统计，
+     * 结算单状态不变（仍挂在账单下，便于解除后继续流转）。</p>
+     *
+     * @param billId     账单id
+     * @param operatorId 操作人id
+     * @param reason     争议原因（必填，落 dispute_reason）
+     * @return 是否成功
+     */
+    boolean dispute(Long billId, Long operatorId, String reason);
+
+    /**
+     * 解除争议：4争议中 → 1已确认（恢复到可核销状态，dispute_reason 清空）。
+     *
+     * @param billId     账单id
+     * @param operatorId 操作人id
+     * @return 是否成功
+     */
+    boolean resolveDispute(Long billId, Long operatorId);
+
+    /**
      * 查询账单关联的结算单列表。
      */
     List<SettlementOrder> listSettlements(Long billId);
