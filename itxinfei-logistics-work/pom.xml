@@ -80,6 +80,12 @@
 			<artifactId>itxinfei-logistics-service-oms-api</artifactId>
 			<version>1.0.0</version>
 		</dependency>
+		<!-- 站内信投递（《79》卡 C / MSG-03：派单/改派给司机发调度指令，司机端确认回执） -->
+		<dependency>
+			<groupId>com.itxinfei</groupId>
+			<artifactId>itxinfei-logistics-service-auth-api</artifactId>
+			<version>1.0.0</version>
+		</dependency>
 		<!-- MyBatis-Plus（Spring Boot 4 starter；版本由根 pom 统一托管） -->
 		<dependency>
 			<groupId>com.baomidou</groupId>

@@ -73,6 +73,45 @@ const NotifyAPI = {
   ack(id: string) {
     return request({ url: `${NOTIFY_BASE_URL}/${id}/ack`, method: "put" });
   },
+
+  /**
+   * 业务对象的通知状态（调度工作台任务卡显示"已送达/未读"，MSG-03）
+   * 只返回回执状态、不含正文，调度不需要看消息内容。
+   */
+  businessStatus(params: { businessType: string; businessId: string; node?: string }) {
+    return request<unknown, NotifyStatusRow[]>({
+      url: `${NOTIFY_BASE_URL}/business-status`,
+      method: "get",
+      params,
+      silent: true,
+    });
+  },
+
+  /** 批量版：列表页一次查一页的回执状态，避免逐行 N+1 */
+  businessStatusBatch(data: { businessType: string; businessIds: string[]; node?: string }) {
+    return request<unknown, NotifyStatusRow[]>({
+      url: `${NOTIFY_BASE_URL}/business-status-batch`,
+      method: "post",
+      data,
+      silent: true,
+    });
+  },
 };
+
+/** 回执状态行：checked 由前端派生，见 NotifyStatusRow 注释 */
+export interface NotifyStatusRow {
+  id: string;
+  /** 业务主键（如司机作业 ID），批量查询时用它回填到行 */
+  businessId: string;
+  receiverType: 1 | 2;
+  receiverId: string;
+  node: string;
+  readFlag: 0 | 1;
+  readTime?: string;
+  ackRequired: 0 | 1;
+  ackedFlag: 0 | 1;
+  ackTime?: string;
+  createTime: string;
+}
 
 export default NotifyAPI;

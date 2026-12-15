@@ -273,6 +273,38 @@ public class NotifyService {
         return rec;
     }
 
+    /**
+     * 按业务对象查投递与回执状态（《79》卡 C / MSG-03：调度工作台显示"已送达/未读"）。
+     *
+     * <p>返回整条记录但调用方只该展示状态字段；正文可能含手机号等敏感信息，接口层负责裁剪。</p>
+     *
+     * @param businessType 业务类型（如 DRIVER_JOB）
+     * @param businessId   业务主键
+     * @param node         节点（可空，空则不过滤）
+     */
+    public List<SysNotifyRecord> listByBusiness(String businessType, Long businessId, String node) {
+        if (!StringUtils.hasText(businessType) || businessId == null) {
+            return List.of();
+        }
+        return notifyMapper.selectList(Wrappers.<SysNotifyRecord>lambdaQuery()
+                .eq(SysNotifyRecord::getBusinessType, businessType)
+                .eq(SysNotifyRecord::getBusinessId, businessId)
+                .eq(StringUtils.hasText(node), SysNotifyRecord::getNode, node)
+                .orderByAsc(SysNotifyRecord::getCreateTime));
+    }
+
+    /** 批量版：一页列表只打一次库（避免逐行查回执状态造成 N+1） */
+    public List<SysNotifyRecord> listByBusinesses(String businessType, List<Long> businessIds, String node) {
+        if (!StringUtils.hasText(businessType) || businessIds == null || businessIds.isEmpty()) {
+            return List.of();
+        }
+        return notifyMapper.selectList(Wrappers.<SysNotifyRecord>lambdaQuery()
+                .eq(SysNotifyRecord::getBusinessType, businessType)
+                .in(SysNotifyRecord::getBusinessId, businessIds)
+                .eq(StringUtils.hasText(node), SysNotifyRecord::getNode, node)
+                .orderByAsc(SysNotifyRecord::getCreateTime));
+    }
+
     /** 内部端点传入的接收人不能为空，空即参数错误（防"投给 0 号用户"这类脏写入） */
     private Long requireReceiver(Long receiverId) {
         if (receiverId == null) {

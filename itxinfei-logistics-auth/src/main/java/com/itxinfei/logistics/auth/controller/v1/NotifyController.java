@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -65,6 +66,57 @@ public class NotifyController {
     public ApiResult<Void> ack(@PathVariable Long id) {
         notifyService.ack(id);
         return ApiResult.success();
+    }
+
+    /**
+     * 业务对象的通知状态（调度工作台任务卡用，MSG-03）。
+     *
+     * <p>只返回回执状态，不返回正文——正文可能含手机号等敏感信息，调度只需知道"送没送到、读没读"。</p>
+     *
+     * @param businessType 业务类型，如 DRIVER_JOB
+     * @param businessId   业务主键，如司机作业 ID
+     * @param node         节点，可空
+     */
+    @GetMapping("/business-status")
+    public ApiResult<List<Map<String, Object>>> businessStatus(
+            @RequestParam("businessType") String businessType,
+            @RequestParam("businessId") Long businessId,
+            @RequestParam(value = "node", required = false) String node) {
+        return ApiResult.success(notifyService.listByBusiness(businessType, businessId, node)
+                .stream().map(this::toStatusRow).toList());
+    }
+
+    /**
+     * 批量版业务通知状态（列表页一次查一页，避免逐行 N+1）。
+     * body: {businessType, businessIds:[], node?}
+     */
+    @PostMapping("/business-status-batch")
+    public ApiResult<List<Map<String, Object>>> businessStatusBatch(@RequestBody Map<String, Object> body) {
+        String businessType = body.get("businessType") == null ? "" : String.valueOf(body.get("businessType"));
+        String node = body.get("node") == null ? null : String.valueOf(body.get("node"));
+        if (!(body.get("businessIds") instanceof List<?> raw) || raw.isEmpty()) {
+            return ApiResult.success(List.of());
+        }
+        List<Long> ids = raw.stream().map(String::valueOf).map(Long::valueOf).toList();
+        return ApiResult.success(notifyService.listByBusinesses(businessType, ids, node)
+                .stream().map(this::toStatusRow).toList());
+    }
+
+    /** 回执状态行：只暴露状态字段，不带正文（正文可能含手机号等敏感信息） */
+    private Map<String, Object> toStatusRow(SysNotifyRecord r) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("id", r.getId());
+        row.put("businessId", r.getBusinessId());
+        row.put("receiverType", r.getReceiverType());
+        row.put("receiverId", r.getUserId());
+        row.put("node", r.getNode());
+        row.put("readFlag", r.getReadFlag());
+        row.put("readTime", r.getReadTime());
+        row.put("ackRequired", r.getAckRequired());
+        row.put("ackedFlag", r.getAckedFlag());
+        row.put("ackTime", r.getAckTime());
+        row.put("createTime", r.getCreateTime());
+        return row;
     }
 
     /**
