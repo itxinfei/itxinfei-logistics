@@ -4,7 +4,9 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.itxinfei.logistics.auth.entity.AuthUser;
+import com.itxinfei.logistics.auth.entity.AuthUserRole;
 import com.itxinfei.logistics.auth.mapper.AuthUserMapper;
+import com.itxinfei.logistics.auth.mapper.AuthUserRoleMapper;
 import com.itxinfei.logistics.DTO.UserDTO;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.PageQuery;
@@ -24,6 +26,7 @@ import java.util.stream.Collectors;
 public class UserQueryService {
 
     private final AuthUserMapper userMapper;
+    private final AuthUserRoleMapper userRoleMapper;
 
     /**
      * 按ID查询
@@ -67,6 +70,37 @@ public class UserQueryService {
                 .pages(result.getPages())
                 .items(items)
                 .build();
+    }
+
+    /**
+     * 按角色查启用账号的 ID 列表（《79》卡 B ②：理赔超期升级提醒按角色分发，如财务 7）。
+     *
+     * <p>只返回 status=1 的账号：给停用账号发站内信等于发进黑洞，
+     * 既查不到也提醒不到人，会让「升级提醒已发」变成假象。</p>
+     *
+     * <p>租户边界由调用方决定：本方法在多租户插件下行内过滤，
+     * 后台任务调用时须先绑定目标租户（TenantContextHolder）。</p>
+     */
+    public List<Long> idsByRole(Long roleId) {
+        if (roleId == null) {
+            return List.of();
+        }
+        List<Long> userIds = userRoleMapper.selectList(Wrappers.<AuthUserRole>lambdaQuery()
+                        .eq(AuthUserRole::getRoleId, roleId))
+                .stream()
+                .map(AuthUserRole::getUserId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (userIds.isEmpty()) {
+            return List.of();
+        }
+        return userMapper.selectList(Wrappers.<AuthUser>lambdaQuery()
+                        .in(AuthUser::getId, userIds)
+                        .eq(AuthUser::getStatus, 1))
+                .stream()
+                .map(AuthUser::getId)
+                .collect(Collectors.toList());
     }
 
     private UserDTO toDTO(AuthUser user) {

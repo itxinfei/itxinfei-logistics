@@ -44,6 +44,15 @@ public class UserFeignFallback implements UserFeign {
     }
 
     /**
+     * 按角色查账号：降级返回空列表，调用方据此跳过本次分发（不能因此中断后台任务）
+     */
+    @Override
+    public List<Long> idsByRole(Long roleId) {
+        log.warn("远程调用 itxinfei-logistics-auth 失败: UserFeign.idsByRole({}), 返回空列表", roleId);
+        return Collections.emptyList();
+    }
+
+    /**
      * 建号是写操作：熔断降级时不允许静默“成功”，直接抛错让上游提示失败
      */
     @Override

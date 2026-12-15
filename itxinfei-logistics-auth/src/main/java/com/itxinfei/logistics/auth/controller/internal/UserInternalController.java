@@ -55,6 +55,16 @@ public class UserInternalController {
     }
 
     /**
+     * 按角色查启用账号 ID（《79》卡 B ②：理赔超期升级提醒按角色分发）。
+     *
+     * <p>只返回启用账号；调用方（后台任务）须先绑定目标租户，否则多租户插件下查不到数据。</p>
+     */
+    @GetMapping("/ids-by-role")
+    public List<Long> idsByRole(@RequestParam("roleId") Long roleId) {
+        return userQueryService.idsByRole(roleId);
+    }
+
+    /**
      * 新建账号（供司机/快递员档案页一键建号）。
      *
      * <p>仅内网 Feign 可达（/internal/** 不注册网关路由、Sa-Token 已放行）；

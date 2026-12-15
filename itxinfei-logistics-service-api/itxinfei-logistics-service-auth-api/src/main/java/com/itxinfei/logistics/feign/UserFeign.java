@@ -53,6 +53,12 @@ public interface UserFeign {
                                @RequestParam(value = "mobile", required = false) String mobile);
 
     /**
+     * 按角色查启用账号 ID 列表（《79》卡 B ②：理赔超期升级提醒按角色分发）
+     */
+    @GetMapping("/internal/user/ids-by-role")
+    List<Long> idsByRole(@RequestParam("roleId") Long roleId);
+
+    /**
      * 新建账号（内部端点，初始密码由 auth 侧统一默认）
      *
      * @return 新用户ID
