@@ -206,11 +206,11 @@ const goBack = () => {
   color: var(--c-text-2);
 }
 .agreement-card {
+  /* DESIGN.md §5：描边与阴影二选一，文档卡按 .card 口径留描边、不叠阴影 */
   background: var(--c-surface);
   border: 1rpx solid var(--c-border);
   border-radius: var(--r-lg);
   padding: var(--s-6) var(--s-5);
-  box-shadow: var(--shadow-card);
 }
 .agreement-doc__head {
   display: flex;

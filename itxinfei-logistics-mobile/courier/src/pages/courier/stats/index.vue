@@ -152,7 +152,8 @@ onShow(() => {
   loadList()
 })
 onReachBottom(() => {
-  if (list.value.length < total.value) {
+  // loading 守卫：连触底时不再并发请求，避免页码连跳
+  if (!loading.value && list.value.length < total.value) {
     page.value += 1
     loadList(false)
   }

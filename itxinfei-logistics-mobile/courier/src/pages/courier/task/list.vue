@@ -170,7 +170,8 @@ function onScan() {
 
 // 上拉加载更多：注册 onReachBottom 页面生命周期
 onReachBottom(() => {
-  if (list.value.length < total.value) {
+  // loading 守卫：连触底时不再并发请求，避免页码连跳
+  if (!loading.value && list.value.length < total.value) {
     page.value += 1
     loadData(false)
   }
