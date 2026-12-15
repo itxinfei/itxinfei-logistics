@@ -1,0 +1,110 @@
+# ============================================
+# 心飞物流TMS 主站最小集（演示/验收用）：网关 + 认证 + 后台 BFF
+# 只起链路必经的三个后端，业务微服务暂不上（报表引擎独立部署，走 SSO 票据）
+# 中间件复用宿主机已有的 mysql/redis/nacos/rabbitmq（middleware 网络，容器名直连）
+#
+# 用法（宿主 192.168.20.88）：
+#   docker compose -f docker-compose.min.yml up -d
+#   docker logs -f itxinfei-logistics-auth
+# ============================================
+name: xinfei-min
+
+x-jvm-core: &jvm-core
+  JAVA_OPTS: "-Xms96m -Xmx192m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:MaxMetaspaceSize=192m -XX:MaxDirectMemorySize=128m -Xss512k -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp -Dmybatis-plus.mapper-locations=classpath*:/mapper/**/*.xml -Dmybatis-plus.typeAliasesPackage=com.itxinfei.logistics.entity -Dmybatis-plus.configuration.map-underscore-to-camel-case=true -Dmybatis-plus.configuration.cache-enabled=true -Dmybatis-plus.configuration.call-setters-on-nulls=false -Dmybatis-plus.configuration.jdbc-type-for-null=NULL -Dmybatis-plus.global-config.db-config.id-type=ASSIGN_ID -Dmybatis-plus.global-config.banner=false"
+  JAVA_TOOL_OPTIONS: "-Dspring.datasource.druid.stat-view-servlet.enabled=false -Dspring.datasource.druid.web-stat-filter.enabled=false -Dspring.servlet.multipart.enabled=true -Dspring.servlet.multipart.max-file-size=100MB -Dspring.servlet.multipart.max-request-size=1000MB -Dspring.jackson.time-zone=GMT+8 -Dmybatis-plus.configuration.map-underscore-to-camel-case=true -Dmybatis-plus.configuration.cache-enabled=true -Dmybatis-plus.configuration.call-setters-on-nulls=false -Dmybatis-plus.configuration.jdbc-type-for-null=NULL -Dmybatis-plus.global-config.db-config.id-type=ASSIGN_ID -Dmybatis-plus.global-config.banner=false -Dmybatis-plus.mapper-locations=classpath*:/mapper/**/*.xml -Dmybatis-plus.typeAliasesPackage=com.itxinfei.logistics.entity -Dspring.datasource.druid.type=com.alibaba.druid.pool.DruidDataSource -Dspring.datasource.druid.driver-class-name=com.mysql.cj.jdbc.Driver -Dspring.datasource.druid.initial-size=5 -Dspring.datasource.druid.min-idle=5 -Dspring.datasource.druid.max-active=20 -Dspring.datasource.druid.max-wait=60000 -Dspring.datasource.druid.pool-prepared-statements=false -Dspring.datasource.druid.max-pool-prepared-statement-per-connection-size=20 -Dspring.datasource.druid.time-between-eviction-runs-millis=60000 -Dspring.datasource.druid.min-evictable-idle-time-millis=300000 -Dspring.datasource.druid.test-while-idle=true -Dspring.datasource.druid.test-on-borrow=false -Dspring.datasource.druid.test-on-return=false -Dspring.datasource.druid.filter.stat.log-slow-sql=true -Dspring.datasource.druid.filter.stat.slow-sql-millis=5000 -Dspring.datasource.druid.filter.stat.merge-sql=true"
+  SPRING_JACKSON_DATE_FORMAT: "yyyy-MM-dd HH:mm:ss"
+  SPRING_JACKSON_TIME_ZONE: "GMT+8"
+  SPRING_DATASOURCE_DRUID_TYPE: "com.alibaba.druid.pool.DruidDataSource"
+  SPRING_DATASOURCE_DRUID_DRIVER_CLASS_NAME: "com.mysql.cj.jdbc.Driver"
+  SPRING_DATASOURCE_DRUID_STAT_VIEW_SERVLET_ENABLED: "false"
+  SPRING_DATASOURCE_DRUID_WEB_STAT_FILTER_ENABLED: "false"
+  MYBATIS_PLUS_MAPPER_LOCATIONS: "classpath*:/mapper/**/*.xml"
+  MYBATIS_PLUS_TYPE_ALIASES_PACKAGE: "com.itxinfei.logistics.entity"
+  MYBATIS_PLUS_GLOBAL_CONFIG_DB_CONFIG_LOGIC_DELETE_VALUE: "1"
+  MYBATIS_PLUS_GLOBAL_CONFIG_DB_CONFIG_LOGIC_NOT_DELETE_VALUE: "0"
+  MANAGEMENT_HEALTH_RABBIT_ENABLED: "false"
+
+x-nacos: &nacos-env
+  NACOS_ADDR: "nacos:8848"
+  NACOS_SERVER_ADDR: "nacos:8848"
+  NACOS_USERNAME: "nacos"
+  NACOS_PASSWORD: "123456"
+  SPRING_CLOUD_NACOS_DISCOVERY_IP: "192.168.20.88"
+  NACOS_ID: "1cb93ce4-dc0e-4730-b759-d35fd7ed93c3"
+
+x-db: &db-env
+  MYSQL_HOST: "mysql"
+  MYSQL_PORT: "3306"
+  MYSQL_USERNAME: "root"
+  MYSQL_PASSWORD: "123456"
+  MYSQL_DATABASE: "xinfei_tms"
+
+x-redis: &redis-env
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
+  REDIS_DATABASE: "0"
+  REDIS_PASSWORD: "123456"
+  SPRING_REDIS_HOST: "redis"
+  SPRING_REDIS_PORT: "6379"
+  SPRING_REDIS_PASSWORD: "123456"
+
+networks:
+  middleware:
+    external: true
+
+services:
+  itxinfei-logistics-auth:
+    image: xinfei/itxinfei-logistics-auth:dev
+    container_name: itxinfei-logistics-auth
+    restart: unless-stopped
+    ports: ["19000:19000"]
+    networks: [middleware]
+    environment:
+      <<: [*jvm-core, *nacos-env, *db-env, *redis-env]
+      SPRING_PROFILES_ACTIVE: "dev"
+      SERVER_PORT: "19000"
+      # 报表中心：引擎前端地址 + 票据开关（引擎已部署，保持 true）
+      XINFEI_REPORT_ENABLED: "true"
+      XINFEI_REPORT_UI_BASE_URL: "http://192.168.20.88:18085/report/"
+      XINFEI_REPORT_THIRD_PARTY_TYPE: "xinfei"
+      XINFEI_REPORT_TICKET_TTL: "300"
+      # License 落盘目录（试用期按机器指纹计）
+      XINFEI_LICENSE_DIR: "/data/xinfei-license"
+    volumes:
+      - /home/itxinfei/xinfei-apps/license:/data/xinfei-license
+      - /etc/machine-id:/data/host/machine-id:ro
+
+  itxinfei-logistics-web-manager:
+    image: xinfei/itxinfei-logistics-web-manager:dev
+    container_name: itxinfei-logistics-web-manager
+    restart: unless-stopped
+    ports: ["8161:8161"]
+    networks: [middleware]
+    environment:
+      <<: [*jvm-core, *nacos-env, *db-env, *redis-env]
+      SPRING_PROFILES_ACTIVE: "dev"
+
+  itxinfei-logistics-gateway:
+    image: xinfei/itxinfei-logistics-gateway:dev
+    container_name: itxinfei-logistics-gateway
+    restart: unless-stopped
+    ports: ["8760:8760"]
+    networks: [middleware]
+    environment:
+      <<: [*jvm-core, *nacos-env, *redis-env]
+      SPRING_PROFILES_ACTIVE: "dev"
+      JAVA_OPTS: "-Xms96m -Xmx192m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:MaxMetaspaceSize=192m -XX:MaxDirectMemorySize=128m -Xss512k -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp -Dcors.allowed.origins=http://192.168.20.88,http://192.168.20.88:8080,http://192.168.20.88:8081,http://192.168.20.88:18085,http://localhost:8080,http://localhost:3000,http://localhost:5173"
+      JAVA_TOOL_OPTIONS: "-Dspring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration -Dspring.servlet.multipart.enabled=true -Dspring.servlet.multipart.max-file-size=100MB -Dspring.servlet.multipart.max-request-size=1000MB -Dspring.jackson.time-zone=GMT+8"
+
+  itxinfei-logistics-admin-h5:
+    image: nginx:1.27-alpine
+    container_name: itxinfei-logistics-admin-h5
+    restart: unless-stopped
+    ports: ["8081:80"]
+    networks: [middleware]
+    environment:
+      NGINX_HOST: "192.168.20.88"
+      DOCKER_REQUEST_DOMAIN_PREFIX: "http://itxinfei-logistics-gateway:8760"
+    volumes:
+      - /home/itxinfei/xinfei-apps/admin-dist:/usr/share/nginx/html:ro
+      - /home/itxinfei/xinfei-apps/admin-conf:/etc/nginx/templates:ro

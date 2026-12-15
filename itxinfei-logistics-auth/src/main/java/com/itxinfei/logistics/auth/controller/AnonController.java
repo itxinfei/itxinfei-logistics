@@ -8,6 +8,7 @@ import com.itxinfei.logistics.auth.dto.LoginParamDTO;
 import com.itxinfei.logistics.auth.entity.SysOperationLog;
 import com.itxinfei.logistics.auth.service.AuthLoginService;
 import com.itxinfei.logistics.auth.service.CaptchaService;
+import com.itxinfei.logistics.auth.service.report.ReportSsoService;
 import com.itxinfei.logistics.auth.service.v1.LogService;
 import com.itxinfei.logistics.auth.service.v1.SiteSettingService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,10 +20,12 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -38,6 +41,34 @@ public class AnonController {
     private final AuthLoginService loginService;
     private final LogService logService;
     private final SiteSettingService siteSettingService;
+    private final ReportSsoService reportSsoService;
+
+    /**
+     * 报表引擎（SpringReport）票据校验回调。
+     *
+     * <p>契约由报表引擎源码固定，改不得：GET；token 既可能放在查询参数，也可能放在
+     * {@code Authorization} 请求头（两处都会带）；响应必须是 JSON，成功给
+     * {@code {"success":true}}，失败以 {@code errCode=50001} 开头即被判定为失败。
+     * 报表引擎拿到 success 后会自行缓存到它 Redis 的 {@code THIRDPARTYTOKEN+token} 键。</p>
+     *
+     * <p>本接口在 {@code /anno} 下：网关白名单免登录放行，但仍校验 Same-Token，
+     * 因此只能由网关转发到达，外部直连服务端口无效。</p>
+     */
+    @GetMapping("/report/sso/verify")
+    public Map<String, Object> reportSsoVerify(
+            @RequestParam(required = false) String token,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        String ticket = StringUtils.hasText(token) ? token : authorization;
+        Map<String, Object> body = new LinkedHashMap<>();
+        if (reportSsoService.verify(ticket)) {
+            body.put("success", true);
+            body.put("thirdPartyType", reportSsoService.thirdPartyType());
+            return body;
+        }
+        body.put("errCode", "50001");
+        body.put("message", "票据无效或已过期");
+        return body;
+    }
 
     /**
      * 站点品牌配置（匿名）：登录页在未登录状态也要显示系统名与 logo。
