@@ -45,4 +45,12 @@ public interface CarrierFeign {
     Result capacity(@RequestParam(value = "keyword", required = false) String keyword,
                     @RequestParam(value = "truckTypeId", required = false) Long truckTypeId,
                     @RequestParam(value = "minLoad", required = false) BigDecimal minLoad);
+
+    /**
+     * 按车牌号反查承运商 id（《79》卡 D ① 承运商应付归集）。
+     *
+     * @return 承运商 id；车牌未挂靠外协承运商（自有车队）返回 null
+     */
+    @GetMapping("/by-plate/{licensePlate}")
+    Long carrierIdByPlate(@PathVariable("licensePlate") String licensePlate);
 }

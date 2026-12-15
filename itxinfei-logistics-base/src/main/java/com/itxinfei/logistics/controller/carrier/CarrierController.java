@@ -153,6 +153,18 @@ public class CarrierController {
         }
     }
 
+    /**
+     * 按车牌号反查承运商（《79》卡 D ① 承运商应付归集）。
+     *
+     * <p>内部端点：返回裸 Long（自有车队返回 null），供 work 侧 Feign 直接反序列化；
+     * 网关不注册 /carrier 路由，只有内网可调。不做身份校验——运输任务交付可能由系统触发。</p>
+     */
+    @Operation(summary = "按车牌号反查承运商id（内部）")
+    @GetMapping("/by-plate/{licensePlate}")
+    public Long carrierIdByPlate(@PathVariable("licensePlate") String licensePlate) {
+        return carrierTruckService.findCarrierIdByPlate(licensePlate);
+    }
+
     @Operation(summary = "运力池查询（合作中承运商的正常车辆）")
     @GetMapping("/capacity")
     public Result capacity(@RequestParam(value = "keyword", required = false) String keyword,
