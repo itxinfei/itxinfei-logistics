@@ -55,9 +55,12 @@ public class ScheduleExceptionOrderController {
     public Result page(@RequestParam(name = "page", defaultValue = "1") Integer page,
                        @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize,
                        @RequestParam(name = "status", required = false) Integer status,
+                       @RequestParam(name = "orgId", required = false) Long orgId,
                        @RequestParam(name = "orderId", required = false) String orderId) {
         LambdaQueryWrapper<ScheduleExceptionOrder> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(status != null, ScheduleExceptionOrder::getStatus, status);
+        // 机构维度过滤（《79》卡 H-1：调度执行页按机构看「哪些订单被排除了」）
+        wrapper.eq(orgId != null, ScheduleExceptionOrder::getOrgId, orgId);
         Long orderIdLong = IdConvert.toLong(orderId);
         wrapper.eq(orderIdLong != null, ScheduleExceptionOrder::getOrderId, orderIdLong);
         wrapper.orderByAsc(ScheduleExceptionOrder::getStatus).orderByDesc(ScheduleExceptionOrder::getCreateTime);

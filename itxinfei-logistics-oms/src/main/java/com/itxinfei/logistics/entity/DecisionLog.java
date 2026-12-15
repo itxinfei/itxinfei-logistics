@@ -28,6 +28,13 @@ public class DecisionLog implements Serializable {
     public static final String TYPE_CANCEL = "CANCEL";
     /** 决策类型：改派（G2 落地时接入） */
     public static final String TYPE_REASSIGN = "REASSIGN";
+    /**
+     * 决策类型：调度人工干预（《79》卡 H-1）。
+     *
+     * <p>businessId 落 <b>disp_schedule_job.id</b>（不是订单ID）：干预的对象是「某机构的调度任务」，
+     * 一次重跑会影响该机构下所有待调度订单，挂到单个订单上会误导复盘与监管导出。</p>
+     */
+    public static final String TYPE_DISPATCH_INTERVENE = "DISPATCH_INTERVENE";
 
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
