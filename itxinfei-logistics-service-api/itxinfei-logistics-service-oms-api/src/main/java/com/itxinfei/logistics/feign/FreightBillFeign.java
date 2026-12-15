@@ -62,4 +62,20 @@ public interface FreightBillFeign {
     Result markDiffReason(@PathVariable("id") Long id,
                           @RequestParam("reason") String reason,
                           @RequestParam(value = "note", required = false) String note);
+
+    /**
+     * RPT-04 账期回款：按客户统计应收账龄四桶 + 回款率（《79》卡 E ②）。
+     *
+     * @param endDate 统计基准日 yyyy-MM-dd，可空（空取今天）
+     */
+    @GetMapping("/receivable-aging")
+    Result receivableAging(@RequestParam(value = "endDate", required = false) String endDate);
+
+    /**
+     * RPT-05 坏账账龄：超 90 天未核销的坏账风险（《79》卡 E ③）。
+     *
+     * @param endDate 统计基准日 yyyy-MM-dd，可空（空取今天）
+     */
+    @GetMapping("/bad-debt")
+    Result badDebt(@RequestParam(value = "endDate", required = false) String endDate);
 }

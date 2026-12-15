@@ -411,4 +411,180 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
                 .page(new Page<>(PageQuery.normalizePage(page, pageSize),
                         PageQuery.normalizeSize(page, pageSize)));
     }
+
+    // ==================================================================
+    // RPT-04 / RPT-05 账龄类报表（《79》卡 E ②③）
+    // ==================================================================
+
+    /** 坏账账龄门槛：账龄 &gt; 90 天视为坏账风险 */
+    private static final int BAD_DEBT_DAYS = 90;
+
+    @Override
+    public Map<String, Object> receivableAging(LocalDate endDate) {
+        LocalDate base = endDate == null ? LocalDate.now() : endDate;
+        // 应收池：截止基准日已出账、且未作废的账单（作废带金额是垃圾数据，直接排除）
+        List<FreightBill> bills = lambdaQuery()
+                .ne(FreightBill::getStatus, FreightBill.STATUS_VOIDED)
+                .le(FreightBill::getPeriodEnd, base)
+                .orderByAsc(FreightBill::getCustomerId)
+                .list();
+
+        Map<String, Map<String, Object>> byCustomer = new java.util.LinkedHashMap<>();
+        BigDecimal totalReceivable = BigDecimal.ZERO;
+        BigDecimal totalSettled = BigDecimal.ZERO;
+        BigDecimal[] totalBucket = {BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO};
+
+        for (FreightBill bill : bills) {
+            String customerId = bill.getCustomerId();
+            Map<String, Object> row = byCustomer.computeIfAbsent(customerId, k -> {
+                Map<String, Object> m = new HashMap<>();
+                m.put("customerId", k);
+                m.put("billCount", 0);
+                m.put("receivable", BigDecimal.ZERO);
+                m.put("settled", BigDecimal.ZERO);
+                m.put("outstanding", BigDecimal.ZERO);
+                m.put("bucket0To30", BigDecimal.ZERO);
+                m.put("bucket31To60", BigDecimal.ZERO);
+                m.put("bucket61To90", BigDecimal.ZERO);
+                m.put("bucketOver90", BigDecimal.ZERO);
+                return m;
+            });
+
+            BigDecimal amount = nullToZero(bill.getTotalAmount());
+            boolean settled = bill.getStatus() != null && bill.getStatus() == FreightBill.STATUS_WRITTEN_OFF;
+
+            totalReceivable = totalReceivable.add(amount);
+            addAmount(row, "receivable", amount);
+            increment(row, "billCount");
+            if (settled) {
+                totalSettled = totalSettled.add(amount);
+                addAmount(row, "settled", amount);
+                continue;
+            }
+            // 未核销才产生账龄：按 period_end 到基准日的天数落桶
+            addAmount(row, "outstanding", amount);
+            int agingDays = Math.max(0, (int) java.time.temporal.ChronoUnit.DAYS.between(bill.getPeriodEnd(), base));
+            int bucket = bucketIndex(agingDays);
+            addAmount(row, BUCKET_KEYS[bucket], amount);
+            totalBucket[bucket] = totalBucket[bucket].add(amount);
+        }
+
+        List<Map<String, Object>> rows = new java.util.ArrayList<>(byCustomer.values());
+        for (Map<String, Object> row : rows) {
+            row.put("repaymentRate", rate((BigDecimal) row.get("settled"), (BigDecimal) row.get("receivable")));
+        }
+        // 未核销金额大的客户排前面：催收优先级
+        rows.sort((a, b) -> ((BigDecimal) b.get("outstanding")).compareTo((BigDecimal) a.get("outstanding")));
+
+        Map<String, Object> total = new HashMap<>();
+        total.put("billCount", bills.size());
+        total.put("receivable", totalReceivable);
+        total.put("settled", totalSettled);
+        total.put("outstanding", totalReceivable.subtract(totalSettled));
+        total.put("bucket0To30", totalBucket[0]);
+        total.put("bucket31To60", totalBucket[1]);
+        total.put("bucket61To90", totalBucket[2]);
+        total.put("bucketOver90", totalBucket[3]);
+        total.put("repaymentRate", rate(totalSettled, totalReceivable));
+
+        Map<String, Object> vo = new HashMap<>();
+        vo.put("rows", rows);
+        vo.put("total", total);
+        vo.put("endDate", base.toString());
+        vo.put("collected", !bills.isEmpty());
+        vo.put("scopeNote", "账龄基准=账单账期结束日 period_end；只有未核销金额参与账龄分桶；作废账单不计入应收。");
+        return vo;
+    }
+
+    @Override
+    public Map<String, Object> badDebt(LocalDate endDate) {
+        LocalDate base = endDate == null ? LocalDate.now() : endDate;
+        List<FreightBill> bills = lambdaQuery()
+                .ne(FreightBill::getStatus, FreightBill.STATUS_VOIDED)
+                .le(FreightBill::getPeriodEnd, base)
+                .orderByAsc(FreightBill::getPeriodEnd)
+                .list();
+
+        BigDecimal totalReceivable = BigDecimal.ZERO;
+        BigDecimal riskAmount = BigDecimal.ZERO;
+        List<Map<String, Object>> rows = new java.util.ArrayList<>();
+
+        for (FreightBill bill : bills) {
+            BigDecimal amount = nullToZero(bill.getTotalAmount());
+            totalReceivable = totalReceivable.add(amount);
+            // 已核销的没有坏账风险；只有"还挂着"的账单才可能坏账
+            Integer status = bill.getStatus();
+            if (status == null || status == FreightBill.STATUS_WRITTEN_OFF) {
+                continue;
+            }
+            int agingDays = (int) java.time.temporal.ChronoUnit.DAYS.between(bill.getPeriodEnd(), base);
+            if (agingDays <= BAD_DEBT_DAYS) {
+                continue;
+            }
+            riskAmount = riskAmount.add(amount);
+            Map<String, Object> row = new HashMap<>();
+            row.put("billId", bill.getId());
+            row.put("billNo", bill.getBillNo());
+            row.put("customerId", bill.getCustomerId());
+            row.put("periodStart", bill.getPeriodStart() == null ? null : bill.getPeriodStart().toString());
+            row.put("periodEnd", bill.getPeriodEnd() == null ? null : bill.getPeriodEnd().toString());
+            row.put("agingDays", agingDays);
+            row.put("amount", amount);
+            row.put("status", status);
+            // 已在争议中的账单说明处置动作已做过，前端不再给"标记争议"按钮
+            row.put("disputed", status == FreightBill.STATUS_DISPUTED);
+            rows.add(row);
+        }
+        // 账龄长的排前面
+        rows.sort((a, b) -> Integer.compare((Integer) b.get("agingDays"), (Integer) a.get("agingDays")));
+
+        Map<String, Object> vo = new HashMap<>();
+        vo.put("rows", rows);
+        vo.put("riskAmount", riskAmount);
+        vo.put("totalReceivable", totalReceivable);
+        vo.put("riskRate", rate(riskAmount, totalReceivable));
+        vo.put("badDebtDays", BAD_DEBT_DAYS);
+        vo.put("endDate", base.toString());
+        vo.put("collected", !bills.isEmpty());
+        vo.put("scopeNote", "坏账风险=账龄超过 " + BAD_DEBT_DAYS + " 天仍未核销的账单金额；"
+                + "处置动作只有「标记争议」，是否实际计提坏账属财务政策，系统不做。");
+        return vo;
+    }
+
+    /** 四桶键，索引与 {@link #bucketIndex(int)} 对应 */
+    private static final String[] BUCKET_KEYS = {"bucket0To30", "bucket31To60", "bucket61To90", "bucketOver90"};
+
+    /** 账龄天数 → 桶序号：0-30 / 31-60 / 61-90 / 90+ */
+    private int bucketIndex(int agingDays) {
+        if (agingDays <= 30) {
+            return 0;
+        }
+        if (agingDays <= 60) {
+            return 1;
+        }
+        if (agingDays <= 90) {
+            return 2;
+        }
+        return 3;
+    }
+
+    /** 比率，分母为 0 返回 null（页面显示"未采集/无应收"，不用 0 冒充） */
+    private BigDecimal rate(BigDecimal numerator, BigDecimal denominator) {
+        if (denominator == null || denominator.signum() == 0) {
+            return null;
+        }
+        return nullToZero(numerator).divide(denominator, 4, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal nullToZero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private void addAmount(Map<String, Object> row, String key, BigDecimal delta) {
+        row.put(key, ((BigDecimal) row.get(key)).add(delta));
+    }
+
+    private void increment(Map<String, Object> row, String key) {
+        row.put(key, (Integer) row.get(key) + 1);
+    }
 }

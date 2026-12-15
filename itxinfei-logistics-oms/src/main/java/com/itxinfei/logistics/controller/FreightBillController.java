@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -183,5 +184,29 @@ public class FreightBillController {
         }
         boolean ok = freightBillService.markDiffReason(id, reason, note, currentOperator());
         return ok ? Result.ok() : Result.error(400, "标记失败：账单不存在或差异原因不在枚举白名单内");
+    }
+
+    /**
+     * RPT-04 账期回款：按客户统计应收账龄四桶（0-30/31-60/61-90/90+）与回款率。
+     *
+     * @param endDate 统计基准日 yyyy-MM-dd，可空（空取今天）
+     */
+    @Operation(summary = "账期回款报表（账龄四桶+回款率）")
+    @GetMapping("/receivable-aging")
+    public Result receivableAging(
+            @RequestParam(value = "endDate", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate endDate) {
+        return Result.ok(freightBillService.receivableAging(endDate));
+    }
+
+    /**
+     * RPT-05 坏账账龄：超 90 天未核销账单挂坏账风险，附坏账率与争议处置入口。
+     *
+     * @param endDate 统计基准日 yyyy-MM-dd，可空（空取今天）
+     */
+    @Operation(summary = "坏账账龄报表（>90天未核销）")
+    @GetMapping("/bad-debt")
+    public Result badDebt(
+            @RequestParam(value = "endDate", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate endDate) {
+        return Result.ok(freightBillService.badDebt(endDate));
     }
 }

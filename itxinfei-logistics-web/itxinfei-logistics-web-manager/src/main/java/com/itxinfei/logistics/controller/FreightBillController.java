@@ -118,4 +118,28 @@ public class FreightBillController {
                                  @RequestParam(value = "note", required = false) String note) {
         return freightBillFeign.markDiffReason(id, reason, note);
     }
+
+    /**
+     * RPT-04 账期回款报表：按客户统计应收账龄四桶 + 回款率（《79》卡 E ②）。
+     *
+     * @param endDate 统计基准日 yyyy-MM-dd，可空（空取今天）
+     */
+    @Operation(summary = "账期回款报表（账龄四桶+回款率）")
+    @GetMapping("/receivable-aging")
+    @SaCheckPermission("report:receivable:page")
+    public Result receivableAging(@RequestParam(value = "endDate", required = false) String endDate) {
+        return freightBillFeign.receivableAging(endDate);
+    }
+
+    /**
+     * RPT-05 坏账账龄报表：超 90 天未核销挂坏账风险（《79》卡 E ③）。
+     *
+     * @param endDate 统计基准日 yyyy-MM-dd，可空（空取今天）
+     */
+    @Operation(summary = "坏账账龄报表（>90天未核销）")
+    @GetMapping("/bad-debt")
+    @SaCheckPermission("report:receivable:page")
+    public Result badDebt(@RequestParam(value = "endDate", required = false) String endDate) {
+        return freightBillFeign.badDebt(endDate);
+    }
 }

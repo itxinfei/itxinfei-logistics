@@ -139,4 +139,27 @@ public interface IFreightBillService extends IService<FreightBill> {
      * @return 分页结果，createTime 倒序
      */
     IPage<FreightBill> page(Integer page, Integer pageSize, String billNo, String customerId, Integer status);
+
+    /**
+     * RPT-04 账期回款：按客户统计应收账龄四桶与回款率（《79》卡 E ②）。
+     *
+     * <p>口径：账龄基准日取账单 {@code period_end}（账期结束才开始计账龄），
+     * 账龄天数 = endDate − periodEnd；四桶为 0-30 / 31-60 / 61-90 / 90+，只统计<b>未核销</b>金额；
+     * 回款率 = 已核销金额 / 应收总额（状态 3 作废不计入应收）。</p>
+     *
+     * @param endDate 统计基准日（含当天）；为空取今天
+     * @return { rows:[客户行], total:{四桶+回款率}, endDate, collected }
+     */
+    Map<String, Object> receivableAging(LocalDate endDate);
+
+    /**
+     * RPT-05 坏账账龄：超 90 天未核销挂"坏账风险"（《79》卡 E ③）。
+     *
+     * <p>风险判定：状态 ∈ {0 待对账, 1 已确认, 4 争议中} 且账龄（endDate − periodEnd）&gt; 90 天；
+     * 坏账率 = 风险金额 / 总应收。处置动作沿用卡 D 的"标记争议"（{@link #dispute}）。</p>
+     *
+     * @param endDate 统计基准日（含当天）；为空取今天
+     * @return { rows:[风险账单], riskAmount, totalReceivable, riskRate, endDate, collected }
+     */
+    Map<String, Object> badDebt(LocalDate endDate);
 }
