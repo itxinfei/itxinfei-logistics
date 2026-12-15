@@ -18,7 +18,17 @@ import java.time.LocalDateTime;
  * {@link SettlementOrder}（应收、status∈{待对账,已对账}）生成；
  * <b>不建明细表</b>——明细即 oms_settlement_order 归集，避免双写。</p>
  *
- * <p>状态枚举（新，建表时已回写《07》§11.3）：0待确认 / 1已确认 / 2已核销。</p>
+ * <p>状态枚举（建表时已回写《07》§11.3）：
+ * 0待确认 / 1已确认 / 2已核销 / 3已作废 / 4争议中。</p>
+ *
+ * <p>状态流转约束（《79》卡 D ③）：
+ * <ul>
+ *   <li>0待确认 → 1已确认 → 2已核销，为正常主链；</li>
+ *   <li>0/1 可 → 3已作废（需财务主管权限 + 原因留痕，作废时释放其下结算单）；</li>
+ *   <li>0/1 可 → 4争议中（原因必填，争议单不参与核销统计），争议解除回 1已确认；</li>
+ *   <li>2已核销 与 3已作废 为终态，不可再流转。</li>
+ * </ul>
+ * </p>
  */
 @Data
 @TableName("oms_freight_bill")
@@ -32,6 +42,10 @@ public class FreightBill implements Serializable {
     public static final int STATUS_CONFIRMED = 1;
     /** 状态：已核销（write-off，结算单联动 1→2） */
     public static final int STATUS_WRITTEN_OFF = 2;
+    /** 状态：已作废（财务主管确认后作废，释放其下结算单，终态） */
+    public static final int STATUS_VOIDED = 3;
+    /** 状态：争议中（客户对金额有异议，暂停流转，不进核销统计） */
+    public static final int STATUS_DISPUTED = 4;
 
     /**
      * ID
@@ -70,9 +84,21 @@ public class FreightBill implements Serializable {
     private BigDecimal totalAmount;
 
     /**
-     * 状态：0待确认 1已确认 2已核销
+     * 状态：0待确认 1已确认 2已核销 3已作废 4争议中
      */
     private Integer status;
+
+    /** 作废操作人id（作废接口的登录人，需财务主管权限） */
+    private Long voidBy;
+
+    /** 作废时间 */
+    private LocalDateTime voidTime;
+
+    /** 作废原因（必填，审核留痕，对外可查） */
+    private String voidReason;
+
+    /** 争议原因（争议期间账单不参与核销统计） */
+    private String disputeReason;
 
     /**
      * 备注

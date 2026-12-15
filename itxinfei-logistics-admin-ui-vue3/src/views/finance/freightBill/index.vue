@@ -96,7 +96,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="150" align="center">
+          <el-table-column label="操作" width="190" align="center">
             <template #default="scope">
               <el-button
                 v-hasPerm="'finance:freight-bill:detail'"
@@ -124,6 +124,40 @@
               >
                 核销
               </el-button>
+              <!-- 低频操作收进「更多」，避免操作列撑破列宽预算（作废/争议/解除争议） -->
+              <el-dropdown
+                v-if="hasMoreActions(scope.row as FreightBillRecord)"
+                trigger="click"
+                class="op-more"
+                @command="(cmd: string) => onMoreCommand(cmd, scope.row as FreightBillRecord)"
+              >
+                <el-button link type="primary">更多</el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item
+                      v-if="isVoidable(scope.row as FreightBillRecord)"
+                      v-hasPerm="'finance:freight-bill:void'"
+                      command="void"
+                    >
+                      作废账单
+                    </el-dropdown-item>
+                    <el-dropdown-item
+                      v-if="isDisputable(scope.row as FreightBillRecord)"
+                      v-hasPerm="'finance:freight-bill:dispute'"
+                      command="dispute"
+                    >
+                      标记争议
+                    </el-dropdown-item>
+                    <el-dropdown-item
+                      v-if="scope.row.status === FreightBillStatus.DISPUTED"
+                      v-hasPerm="'finance:freight-bill:dispute'"
+                      command="resolve-dispute"
+                    >
+                      解除争议
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
             </template>
           </el-table-column>
         </el-table>
@@ -174,6 +208,63 @@
         <div class="dialog-footer">
           <el-button @click="generateVisible = false">取消</el-button>
           <el-button type="primary" :loading="generating" @click="handleGenerate">生成</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 作废/争议原因弹窗（原因必填，落库留痕；两种动作共用一套表单） -->
+    <el-dialog
+      v-model="reasonVisible"
+      :title="reasonMode === 'void' ? '作废账单' : '标记争议'"
+      width="480px"
+      append-to-body
+    >
+      <el-alert
+        v-if="reasonMode === 'void'"
+        type="error"
+        :closable="false"
+        show-icon
+        class="reason-alert"
+        title="作废不可恢复"
+        description="作废后账单为终态；其下结算单会被释放回「待对账」，可重新归集到新账单。此项需财务主管权限。"
+      />
+      <el-alert
+        v-else
+        type="warning"
+        :closable="false"
+        show-icon
+        class="reason-alert"
+        title="争议期间暂停流转"
+        description="争议账单不参与核销统计，结算单仍挂在本账单下；协商一致后可「解除争议」回到已确认。"
+      />
+      <el-form label-width="80px" @submit.prevent>
+        <el-form-item label="账单号">
+          <span>{{ reasonTarget?.billNo ?? "-" }}</span>
+        </el-form-item>
+        <el-form-item label="应收金额">
+          <span class="amount-strong">{{ money(reasonTarget?.totalAmount) }} 元</span>
+        </el-form-item>
+        <el-form-item :label="reasonMode === 'void' ? '作废原因' : '争议原因'" required>
+          <el-input
+            v-model="reasonForm.reason"
+            type="textarea"
+            :rows="3"
+            maxlength="200"
+            show-word-limit
+            :placeholder="reasonMode === 'void' ? '例：客户重复开票，账单号与 FBxxxx 重复' : '例：客户对超重费单价有异议，待商务确认'"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="reasonVisible = false">取消</el-button>
+          <el-button
+            :type="reasonMode === 'void' ? 'danger' : 'warning'"
+            :loading="reasonSubmitting"
+            @click="handleReasonSubmit"
+          >
+            {{ reasonMode === "void" ? "确认作废" : "确认标记" }}
+          </el-button>
         </div>
       </template>
     </el-dialog>
@@ -332,9 +423,10 @@ function periodRange(row: FreightBillRecord): string {
   return `${row.periodStart ?? "?"} ~ ${row.periodEnd ?? "?"}`;
 }
 
-function statusTagType(status: number): "warning" | "success" | "info" {
+function statusTagType(status: number): "warning" | "success" | "info" | "danger" {
   if (status === FreightBillStatus.PENDING) return "warning";
   if (status === FreightBillStatus.CONFIRMED) return "success";
+  if (status === FreightBillStatus.DISPUTED) return "danger";
   return "info";
 }
 
@@ -357,7 +449,8 @@ async function loadStats() {
     // 累计字段必须显式归零：{...stats} 会带入上次快照，否则搜索/翻页/重置时在上次结果上叠加翻倍
     const acc = {
       ...stats,
-      total: rows.length,
+      // total 在循环内按「非作废」累加，这里必须显式归零
+      total: 0,
       totalAmount: 0,
       pendingCount: 0,
       pendingAmount: 0,
@@ -367,7 +460,12 @@ async function loadStats() {
       writtenOffAmount: 0,
     };
     for (const r of rows) {
+      // 已作废不计入任何统计（作废单不是应收，也不该占"共 N 张账单"）
+      if (r.status === FreightBillStatus.VOIDED) {
+        continue;
+      }
       const amount = Number(r.totalAmount ?? 0);
+      acc.total += 1;
       acc.totalAmount += amount;
       if (r.status === FreightBillStatus.PENDING) {
         acc.pendingCount += 1;
@@ -551,6 +649,92 @@ async function handleWriteOff(row: FreightBillRecord) {
   }
 }
 
+/** ---------- 作废 / 争议（《79》卡 D ③） ---------- */
+/** 作废仅待确认/已确认可做；已核销与已作废为终态 */
+function isVoidable(row: FreightBillRecord): boolean {
+  return row.status === FreightBillStatus.PENDING || row.status === FreightBillStatus.CONFIRMED;
+}
+
+/** 争议同理：争议中的单只能「解除争议」，不能重复标记 */
+function isDisputable(row: FreightBillRecord): boolean {
+  return row.status === FreightBillStatus.PENDING || row.status === FreightBillStatus.CONFIRMED;
+}
+
+/** 有无下拉可选项（无权限时下拉里会是空的，先按业务状态判断，避免出现空菜单） */
+function hasMoreActions(row: FreightBillRecord): boolean {
+  return isVoidable(row) || row.status === FreightBillStatus.DISPUTED;
+}
+
+const reasonVisible = ref(false);
+const reasonSubmitting = ref(false);
+const reasonMode = ref<"void" | "dispute">("void");
+const reasonTarget = ref<FreightBillRecord | null>(null);
+const reasonForm = reactive<{ reason: string }>({ reason: "" });
+
+function onMoreCommand(cmd: string, row: FreightBillRecord) {
+  if (cmd === "void") {
+    openReason("void", row);
+  } else if (cmd === "dispute") {
+    openReason("dispute", row);
+  } else if (cmd === "resolve-dispute") {
+    handleResolveDispute(row);
+  }
+}
+
+function openReason(mode: "void" | "dispute", row: FreightBillRecord) {
+  reasonMode.value = mode;
+  reasonTarget.value = row;
+  reasonForm.reason = "";
+  reasonVisible.value = true;
+}
+
+async function handleReasonSubmit() {
+  const row = reasonTarget.value;
+  if (!row) return;
+  const reason = reasonForm.reason.trim();
+  if (!reason) {
+    ElMessage.warning("请填写原因");
+    return;
+  }
+  reasonSubmitting.value = true;
+  try {
+    if (reasonMode.value === "void") {
+      await FreightBillAPI.voidBill(row.id, reason);
+      ElMessage.success("账单已作废，其下结算单已释放回「待对账」");
+    } else {
+      await FreightBillAPI.dispute(row.id, reason);
+      ElMessage.success("已标记争议");
+    }
+    reasonVisible.value = false;
+    loadList();
+    loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，弹窗保留便于重试
+  } finally {
+    reasonSubmitting.value = false;
+  }
+}
+
+async function handleResolveDispute(row: FreightBillRecord) {
+  try {
+    await ElMessageBox.confirm(
+      `解除账单 ${row.billNo} 的争议？解除后状态回到「已确认」，可继续核销。`,
+      "解除争议",
+      { type: "info", confirmButtonText: "解除", cancelButtonText: "取消" }
+    );
+  } catch {
+    return;
+  }
+  try {
+    await FreightBillAPI.resolveDispute(row.id);
+    ElMessage.success("已解除争议");
+    loadList();
+    loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
+  }
+}
+
 onMounted(() => {
   loadList();
   loadStats();
@@ -567,12 +751,20 @@ onMounted(() => {
   width: 180px;
 }
 
+/* 作废/争议弹窗顶部说明与操作列「更多」下拉的间距 */
+.reason-alert {
+  margin-bottom: var(--space-3);
+}
+
+.op-more {
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}
+
 /* ---------- 统计卡（参照 transport-board stage-card 范式） ---------- */
 .stat-row {
   flex-shrink: 0;
-}
-
-.stat-card {
+}.stat-card {
   padding: 12px 16px;
   background: var(--content-bg);
   border: 1px solid var(--card-border);

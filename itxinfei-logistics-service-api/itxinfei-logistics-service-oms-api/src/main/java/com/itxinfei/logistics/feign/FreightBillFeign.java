@@ -38,4 +38,18 @@ public interface FreightBillFeign {
 
     @PostMapping("/{id}/write-off")
     Result writeOff(@PathVariable("id") Long id);
+
+    /** 作废（→3已作废，原因必填，其下结算单被释放回待对账） */
+    @PostMapping("/{id}/void")
+    Result voidBill(@PathVariable("id") Long id,
+                    @RequestParam("reason") String reason);
+
+    /** 转争议（→4争议中，原因必填） */
+    @PostMapping("/{id}/dispute")
+    Result dispute(@PathVariable("id") Long id,
+                   @RequestParam("reason") String reason);
+
+    /** 解除争议（4→1） */
+    @PostMapping("/{id}/resolve-dispute")
+    Result resolveDispute(@PathVariable("id") Long id);
 }
