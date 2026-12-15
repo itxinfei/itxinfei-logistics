@@ -72,4 +72,16 @@ public class FreightBillFeignFallback implements FreightBillFeign {
         log.warn("远程调用 itxinfei-logistics-oms 失败: markDiffReason(id={}, reason={})", id, reason);
         return Result.error("服务降级，差异原因标记失败");
     }
+
+    @Override
+    public Result receivableAging(String endDate) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: receivableAging(endDate={})", endDate);
+        return Result.error("服务降级，账期回款报表获取失败");
+    }
+
+    @Override
+    public Result badDebt(String endDate) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: badDebt(endDate={})", endDate);
+        return Result.error("服务降级，坏账账龄报表获取失败");
+    }
 }
