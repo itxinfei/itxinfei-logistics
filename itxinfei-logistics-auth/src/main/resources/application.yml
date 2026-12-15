@@ -96,6 +96,17 @@ xinfei:
     grace-days: 7
     # 应急码有效期上限（天），后端二次兜底（签发器同样限制）
     emergency-max-days: 14
+  # 报表中心（SpringReport 引擎独立部署，Boot 2.7/JDK17，不并入主仓进程）
+  # 免登录路径：主站签发一次性票据 → iframe 带 token → 引擎回调 /anno/report/sso/verify 校验
+  report:
+    # 总开关：引擎未部署时置 false，签票接口直接拒绝，前端不会拿到死链
+    enabled: ${XINFEI_REPORT_ENABLED:true}
+    # 报表前端地址（结尾带 /）；对外经宿主 nginx 反代到 8085 时改成 http://192.168.20.88/report/
+    ui-base-url: ${XINFEI_REPORT_UI_BASE_URL:http://192.168.20.88:18085/report/}
+    # 必须与报表引擎 application.properties 的 thirdParty.type 一致
+    third-party-type: ${XINFEI_REPORT_THIRD_PARTY_TYPE:xinfei}
+    # 票据有效期（秒）；只用于引擎首次校验，引擎验过后自缓存一小时
+    ticket-ttl-seconds: ${XINFEI_REPORT_TICKET_TTL:300}
 auth:
   # 短信验证码开关（P0-7d）：true=经 itxinfei-logistics-dispatch 渠道路由发真实短信（需 SMS_ALIYUN_* 与已报备签名/模板）；false=dev 固定码
   sms-code-enabled: ${AUTH_SMS_CODE_ENABLED:false}
@@ -111,3 +122,4 @@ management:
   health:
     rabbit:
       enabled: ${MANAGEMENT_HEALTH_RABBIT_ENABLED:false}
+

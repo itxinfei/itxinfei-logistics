@@ -1,0 +1,58 @@
+# SpringReport 外部配置模板
+#
+# 部署位置：/data/springreport/conf/application.properties（chmod 600，含口令，禁止入库）
+# 生效方式：镜像 ENTRYPOINT 带 --spring.config.additional-location=file:/app/conf/，
+#           外部文件优先级高于 jar 内 application-dev.properties，无需重新打包。
+#
+# 关键点（已按 2.3.6 源码核对）：
+#   - merchantmode：1=多商户(租户)模式，2=关闭（YesNoEnum.NO 的 code 是 2，不是 0）
+#     我们由主站 BFF 做租户过滤，这里必须关闭，否则登录链路要求 merchantNo。
+#   - thirdParty.type / thirdParty.tokencheck.url / thirdParty.token.expire
+#     由 MessageUtil 走 Environment 读取，外部配置可覆盖。
+#   - 票据校验是 GET，参数 token，请求头也带 Authorization；返回体只要 "success":true 即放行，
+#     以 {"errCode":"50001" 开头则判失败；成功后按 expire 秒缓存在 Redis 键 THIRDPARTYTOKEN+token。
+#
+# 网络口径（2026-12-15 实测）：
+#   - 88 主机防火墙拦「容器 → 宿主 LAN IP(192.168.20.88)」，因此库/Redis/网关一律写容器服务名，
+#     不写 192.168.20.88；report-api 必须同时接入 middleware（mysql/redis）与主站应用网络（gateway）。
+#   - 浏览器侧仍走 192.168.20.88（file.url.prefix / iframe 地址），那是宿主入口，不受上面限制。
+
+server.port=9099
+server.servlet.session.timeout=86400
+management.server.port=9016
+
+# ---------- 业务库（独立库 springreport，绝不与 xinfei_tms 混用） ----------
+spring.datasource.url=jdbc:mysql://mysql:3306/springreport?useUnicode=true&characterEncoding=utf8&serverTimezone=GMT%2B8&useSSL=false&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true
+spring.datasource.username=rpt_app
+spring.datasource.password=__DB_PASSWORD__
+
+# Quartz 用独立数据源（QRTZ_* 表已随全量脚本建好）
+org.quartz.dataSource.myDS.URL=jdbc:mysql://mysql:3306/springreport?useUnicode=true&characterEncoding=utf8&serverTimezone=GMT%2B8&useSSL=false&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true
+org.quartz.dataSource.myDS.user=rpt_app
+org.quartz.dataSource.myDS.password=__DB_PASSWORD__
+
+# ---------- Redis（SpringReport 强依赖；独占 database=2，避免与主站 key 冲突） ----------
+spring.redis.host=redis
+spring.redis.port=6379
+spring.redis.database=2
+spring.redis.password=__REDIS_PASSWORD__
+spring.redis.timeout=6000
+
+# ---------- 文件目录（容器内路径，对应宿主 /data/springreport/data） ----------
+file.path=/app/data/images/
+# 报表里的图片地址前缀：浏览器请求 /images/** -> 宿主 nginx -> report-ui -> report-api
+file.url.prefix=http://192.168.20.88/images/
+word.file.path=/app/data/word/
+zip.file.check.path=/app/data/zipcheck/
+logging.path=/app/logs
+
+# ---------- 多商户开关：2=关闭（见文件头说明） ----------
+merchantmode=2
+
+# ---------- 与心飞物流主站对接：iframe + 一次性票据 ----------
+# 前端 iframe 地址：http://192.168.20.88/report/?token=<票据>&thirdPartyType=xinfei
+thirdParty.type=xinfei
+# 校验入口由 auth 服务提供（网关白名单 /api/auth/anno/** 下，免登录）
+thirdParty.tokencheck.url=http://itxinfei-logistics-gateway:8760/api/auth/anno/report/sso/verify
+thirdParty.token.expire=3600
+
