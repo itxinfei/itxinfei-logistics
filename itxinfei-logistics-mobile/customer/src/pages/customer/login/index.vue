@@ -81,8 +81,6 @@
       </view>
     </view>
 
-    <view class="login-footer">心飞物流</view>
-
     <!-- 隐私政策：品牌化底部弹层，替代 uni.showModal 的系统样式（正文可滚动、可跳全文） -->
     <view v-if="privacyVisible" class="privacy-mask">
       <view class="privacy-sheet" role="dialog" aria-modal="true" aria-label="隐私政策提示">
@@ -434,17 +432,6 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
 .login-agree__link {
   color: var(--c-primary);
 }
-.login-footer {
-  position: relative;
-  z-index: 1;
-  margin-top: auto;
-  padding-top: var(--s-9);
-  padding-bottom: calc(var(--s-10) + env(safe-area-inset-bottom));
-  text-align: center;
-  color: var(--c-text-3);
-  font-size: var(--f-tip);
-}
-
 /* ---- 隐私政策弹层：底部品牌化弹窗，正文可滚动 ---- */
 .privacy-mask {
   position: fixed;
