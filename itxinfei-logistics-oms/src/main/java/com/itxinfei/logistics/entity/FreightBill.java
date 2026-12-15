@@ -100,6 +100,12 @@ public class FreightBill implements Serializable {
     /** 争议原因（争议期间账单不参与核销统计） */
     private String disputeReason;
 
+    /** 账期毛利差异原因（{@link FreightBillDiffReason} 枚举名，白名单校验） */
+    private String diffReason;
+
+    /** 差异补充说明（人工填写，最多 200 字） */
+    private String diffNote;
+
     /**
      * 备注
      */

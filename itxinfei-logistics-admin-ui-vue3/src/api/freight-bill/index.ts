@@ -101,6 +101,41 @@ export interface FreightBillQuery {
   status?: number;
 }
 
+/** 差异原因枚举（后端 FreightBillDiffReason，白名单，禁自由文本） */
+export const DIFF_REASON_LABELS: Record<string, string> = {
+  PAYABLE_MISSING: "应付未归集",
+  PAYABLE_UNCONFIRMED: "应付未确认",
+  CLAIM_OPEN: "理赔未结案",
+  PRICE_DIFF: "单价口径差异",
+  OTHER: "其他",
+};
+
+/**
+ * 账期毛利口径对账（《79》卡 D ②，2026-12-15 拍板口径）
+ *
+ * 注意 payable / compensation 是**账期全租户口径**（应付只挂承运商与运输任务，没有客户字段），
+ * grossProfit 是账期经营指标，不是"客户账单 vs 结算单"的对账差异（那是 ReconcileView.diff）。
+ */
+export interface FreightBillDiffView {
+  bill: FreightBillRecord;
+  receivable: number;
+  payable: number;
+  /** 应付中尚未确认的部分（暂估成本） */
+  payableUnconfirmed: number;
+  payableCount: number;
+  compensation: number;
+  compensationCount: number;
+  grossProfit: number;
+  /** 差额率 = grossProfit / receivable（小数，0.02 = 2%） */
+  ratio: number;
+  threshold: number;
+  overThreshold: boolean;
+  diffReason?: string;
+  diffNote?: string;
+  /** 后端下发的口径声明，前端原样展示，避免被读成对账差异 */
+  scopeNote: string;
+}
+
 const FreightBillAPI = {
   /** 分页查询 */
   page(params: FreightBillQuery) {
@@ -167,6 +202,23 @@ const FreightBillAPI = {
     return request<unknown, unknown>({
       url: `${BASE_URL}/${id}/resolve-dispute`,
       method: "post",
+    });
+  },
+
+  /** 账期毛利口径对账（应收−应付−赔付） */
+  diff(id: string) {
+    return request<unknown, FreightBillDiffView>({
+      url: `${BASE_URL}/${id}/diff`,
+      method: "get",
+    });
+  },
+
+  /** 标记差异原因（枚举白名单 + 说明） */
+  markDiffReason(id: string, reason: string, note?: string) {
+    return request<unknown, unknown>({
+      url: `${BASE_URL}/${id}/diff-reason`,
+      method: "post",
+      params: { reason, note },
     });
   },
 };

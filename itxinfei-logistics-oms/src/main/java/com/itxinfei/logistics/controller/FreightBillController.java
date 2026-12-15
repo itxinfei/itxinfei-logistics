@@ -157,4 +157,31 @@ public class FreightBillController {
         boolean ok = freightBillService.resolveDispute(id, currentOperator());
         return ok ? Result.ok() : Result.error(400, "解除争议失败：账单不存在或状态非争议中");
     }
+
+    @Operation(summary = "账期毛利口径对账（应收−应付−赔付）")
+    @GetMapping("/{id}/diff")
+    public Result diff(@PathVariable("id") Long id) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        Map<String, Object> vo = freightBillService.diffDetail(id);
+        if (vo == null) {
+            return Result.error(404, "账单不存在");
+        }
+        return Result.ok().put("data", vo);
+    }
+
+    @Operation(summary = "标记差异原因（枚举白名单 + 说明）")
+    @PostMapping("/{id}/diff-reason")
+    public Result markDiffReason(@PathVariable("id") Long id,
+                                 @RequestParam("reason") String reason,
+                                 @RequestParam(value = "note", required = false) String note) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        boolean ok = freightBillService.markDiffReason(id, reason, note, currentOperator());
+        return ok ? Result.ok() : Result.error(400, "标记失败：账单不存在或差异原因不在枚举白名单内");
+    }
 }

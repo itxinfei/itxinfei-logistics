@@ -150,3 +150,7 @@ finance:
     # 费率卡落地后改为按卡计算（price_source=RATE_CARD），本项废弃。
     # 置 0 或不配 = 不生成应付（避免 0 元单污染对账页）。
     fixed-amount: ${CARRIER_PAYABLE_FIXED_AMOUNT:200.00}
+  reconcile:
+    # 账期毛利口径对账的差额率告警阈值（小数，0.02 = 2%）。
+    # 差额率 = (应收−应付−赔付)/应收；|差额率| 超阈值即在前端标红并要求登记差异原因。
+    diff-threshold: ${RECONCILE_DIFF_THRESHOLD:0.02}

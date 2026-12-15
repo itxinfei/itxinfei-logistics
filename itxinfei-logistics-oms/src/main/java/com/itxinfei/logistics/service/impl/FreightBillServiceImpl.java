@@ -5,19 +5,26 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.common.CustomIdGenerator;
+import com.itxinfei.logistics.entity.CarrierPayable;
 import com.itxinfei.logistics.entity.FreightBill;
+import com.itxinfei.logistics.entity.FreightBillDiffReason;
+import com.itxinfei.logistics.entity.OmsExceptionClaim;
 import com.itxinfei.logistics.entity.SettlementOrder;
 import com.itxinfei.logistics.mapper.FreightBillMapper;
+import com.itxinfei.logistics.service.ICarrierPayableService;
+import com.itxinfei.logistics.service.IExceptionClaimService;
 import com.itxinfei.logistics.service.IFreightBillService;
 import com.itxinfei.logistics.service.ISettlementOrderService;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -39,7 +46,20 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
     private ISettlementOrderService settlementOrderService;
 
     @Autowired
+    private ICarrierPayableService carrierPayableService;
+
+    @Autowired
+    private IExceptionClaimService exceptionClaimService;
+
+    @Autowired
     private CustomIdGenerator idGenerator;
+
+    /** 毛利差额率告警阈值（默认 2%，可用 finance.reconcile.diff-threshold 覆盖） */
+    @Value("${finance.reconcile.diff-threshold:0.02}")
+    private BigDecimal diffThreshold;
+
+    /** 理赔"已赔付"状态（真源在 StateTransitionValidator#validateExceptionClaimTransition） */
+    private static final int CLAIM_STATUS_COMPENSATED = 3;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -294,6 +314,91 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
                 .eq(SettlementOrder::getBillId, billId)
                 .orderByDesc(SettlementOrder::getCreateTime)
                 .list();
+    }
+
+    @Override
+    public Map<String, Object> diffDetail(Long billId) {
+        FreightBill bill = baseMapper.selectById(billId);
+        if (bill == null) {
+            return null;
+        }
+        BigDecimal receivable = bill.getTotalAmount() == null ? BigDecimal.ZERO : bill.getTotalAmount();
+        LocalDateTime from = bill.getPeriodStart() == null ? null : bill.getPeriodStart().atStartOfDay();
+        LocalDateTime to = bill.getPeriodEnd() == null ? null : bill.getPeriodEnd().plusDays(1).atStartOfDay();
+
+        // ① 应付：账期内生成的承运商应付（全租户，不按客户拆分——应付实体没有客户字段）
+        List<CarrierPayable> payables = (from == null || to == null) ? List.of()
+                : carrierPayableService.lambdaQuery()
+                        .ge(CarrierPayable::getCreateTime, from)
+                        .lt(CarrierPayable::getCreateTime, to)
+                        .list();
+        BigDecimal payable = payables.stream()
+                .map(p -> p.getAmount() == null ? BigDecimal.ZERO : p.getAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // 其中尚未确认的部分是暂估成本，单独给出，避免把暂估当实数看
+        BigDecimal payableUnconfirmed = payables.stream()
+                .filter(p -> p.getStatus() != null && p.getStatus() == CarrierPayable.STATUS_PENDING)
+                .map(p -> p.getAmount() == null ? BigDecimal.ZERO : p.getAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        // ② 赔付：账期内已赔付的理赔金额（全租户）
+        List<OmsExceptionClaim> claims = (from == null || to == null) ? List.of()
+                : exceptionClaimService.lambdaQuery()
+                        .eq(OmsExceptionClaim::getStatus, CLAIM_STATUS_COMPENSATED)
+                        .ge(OmsExceptionClaim::getCompensateTime, from)
+                        .lt(OmsExceptionClaim::getCompensateTime, to)
+                        .list();
+        BigDecimal compensation = claims.stream()
+                .map(c -> c.getCompensateAmount() == null ? BigDecimal.ZERO : c.getCompensateAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        // ③ 毛利 = 应收 − 应付 − 赔付；差额率以应收为分母
+        BigDecimal grossProfit = receivable.subtract(payable).subtract(compensation);
+        BigDecimal ratio = receivable.signum() == 0
+                ? BigDecimal.ZERO
+                : grossProfit.divide(receivable, 4, RoundingMode.HALF_UP);
+        BigDecimal threshold = diffThreshold == null ? new BigDecimal("0.02") : diffThreshold;
+
+        Map<String, Object> vo = new HashMap<>();
+        vo.put("bill", bill);
+        vo.put("receivable", receivable);
+        vo.put("payable", payable);
+        vo.put("payableUnconfirmed", payableUnconfirmed);
+        vo.put("payableCount", payables.size());
+        vo.put("compensation", compensation);
+        vo.put("compensationCount", claims.size());
+        vo.put("grossProfit", grossProfit);
+        vo.put("ratio", ratio);
+        vo.put("threshold", threshold);
+        vo.put("overThreshold", ratio.abs().compareTo(threshold) > 0);
+        vo.put("diffReason", bill.getDiffReason());
+        vo.put("diffNote", bill.getDiffNote());
+        // 口径声明随数据下发，防止前端或报表把"账期经营毛利"读成"客户对账差异"
+        vo.put("scopeNote", "应付与赔付为账期全租户口径（应付只挂承运商与运输任务，没有客户字段），"
+                + "本差额是账期经营毛利，不是客户账单与结算单之间的对账差异");
+        return vo;
+    }
+
+    @Override
+    public boolean markDiffReason(Long billId, String reason, String note, Long operatorId) {
+        FreightBill bill = baseMapper.selectById(billId);
+        if (bill == null) {
+            log.warn("[账单] 标记差异原因失败：账单不存在: billId={}", billId);
+            return false;
+        }
+        if (FreightBillDiffReason.parse(reason) == null) {
+            log.warn("[账单] 标记差异原因失败：枚举非法: billId={}, reason={}", billId, reason);
+            return false;
+        }
+        FreightBill upd = new FreightBill();
+        upd.setId(billId);
+        upd.setDiffReason(reason);
+        upd.setDiffNote(StringUtils.isBlank(note) ? null : StringUtils.left(note, 200));
+        upd.setUpdateBy(operatorId);
+        upd.setUpdateTime(LocalDateTime.now());
+        baseMapper.updateById(upd);
+        log.info("[账单] 差异原因已标记: billNo={}, reason={}, operator={}", bill.getBillNo(), reason, operatorId);
+        return true;
     }
 
     @Override

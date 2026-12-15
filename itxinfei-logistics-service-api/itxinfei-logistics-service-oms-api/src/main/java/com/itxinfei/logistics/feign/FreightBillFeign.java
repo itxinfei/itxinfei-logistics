@@ -52,4 +52,14 @@ public interface FreightBillFeign {
     /** 解除争议（4→1） */
     @PostMapping("/{id}/resolve-dispute")
     Result resolveDispute(@PathVariable("id") Long id);
+
+    /** 账期毛利口径对账（应收−应付−赔付；应付/赔付为账期全租户口径） */
+    @GetMapping("/{id}/diff")
+    Result diff(@PathVariable("id") Long id);
+
+    /** 标记差异原因（枚举白名单） */
+    @PostMapping("/{id}/diff-reason")
+    Result markDiffReason(@PathVariable("id") Long id,
+                          @RequestParam("reason") String reason,
+                          @RequestParam(value = "note", required = false) String note);
 }

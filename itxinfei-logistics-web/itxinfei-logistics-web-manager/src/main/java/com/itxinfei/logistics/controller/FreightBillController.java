@@ -98,4 +98,24 @@ public class FreightBillController {
     public Result resolveDispute(@PathVariable("id") Long id) {
         return freightBillFeign.resolveDispute(id);
     }
+
+    /**
+     * 账期毛利口径对账（应收−应付−赔付）。
+     * 卡上写的是 PUT，实现用 GET：这是纯读接口，PUT 会让前端误以为是写操作，且不利于缓存与重试。
+     */
+    @Operation(summary = "账期毛利口径对账（应收−应付−赔付）")
+    @GetMapping("/{id}/diff")
+    @SaCheckPermission("finance:freight-bill:detail")
+    public Result diff(@PathVariable("id") Long id) {
+        return freightBillFeign.diff(id);
+    }
+
+    @Operation(summary = "标记差异原因（枚举白名单）")
+    @PostMapping("/{id}/diff-reason")
+    @SaCheckPermission("finance:freight-bill:detail")
+    public Result markDiffReason(@PathVariable("id") Long id,
+                                 @RequestParam("reason") String reason,
+                                 @RequestParam(value = "note", required = false) String note) {
+        return freightBillFeign.markDiffReason(id, reason, note);
+    }
 }

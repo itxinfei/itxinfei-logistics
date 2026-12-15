@@ -93,6 +93,37 @@ public interface IFreightBillService extends IService<FreightBill> {
     boolean resolveDispute(Long billId, Long operatorId);
 
     /**
+     * 账期毛利口径对账（《79》卡 D ②，2026-12-15 用户拍板走"应收−应付−赔付"）。
+     *
+     * <p><b>口径与边界（务必照此理解，否则数字会被误读）</b>：
+     * <ul>
+     *   <li>receivable：本账单应收（客户维度，= 生成时 Σ结算单应收）；</li>
+     *   <li>payable：账单账期内全部承运商应付合计（<b>全租户口径，不按客户拆分</b>——
+     *       应付只挂承运商与运输任务，没有客户字段）；</li>
+     *   <li>compensation：账期内"已赔付"理赔金额合计（同样为全租户口径）；</li>
+     *   <li>grossProfit = receivable − payable − compensation，是<b>账期经营指标</b>，
+     *       不是"客户账单与结算单之间的对账差异"（后者仍由 reconcile 的 diff 表达）；</li>
+     *   <li>ratio = grossProfit / receivable；|ratio| 超阈值即 overThreshold=true。</li>
+     * </ul>
+     * </p>
+     *
+     * @param billId 账单id
+     * @return 视图；账单不存在返回 null
+     */
+    Map<String, Object> diffDetail(Long billId);
+
+    /**
+     * 标记差异原因（枚举白名单 + 补充说明），用于毛利差额超阈值时的人工解释留痕。
+     *
+     * @param billId     账单id
+     * @param reason     枚举名（{@link com.itxinfei.logistics.entity.FreightBillDiffReason}）
+     * @param note       补充说明，可空，最多 200 字
+     * @param operatorId 操作人id
+     * @return 是否成功（账单不存在/枚举非法返回 false）
+     */
+    boolean markDiffReason(Long billId, String reason, String note, Long operatorId);
+
+    /**
      * 查询账单关联的结算单列表。
      */
     List<SettlementOrder> listSettlements(Long billId);

@@ -40,6 +40,9 @@
           </el-form>
         </div>
         <div class="page-toolbar__right">
+          <el-button v-hasPerm="'finance:freight-bill:page'" link type="primary" @click="goFreightBill">
+            ← 客户应收
+          </el-button>
           <el-button v-hasPerm="'finance:payable:page'" :icon="Calendar" @click="openMonthly">
             月结对账
           </el-button>
@@ -257,6 +260,7 @@
 
 <script setup lang="ts">
 import { reactive, ref } from "vue";
+import { useRouter } from "vue-router";
 import { Calendar } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import PayableAPI, {
@@ -268,6 +272,12 @@ import PayableAPI, {
 } from "@/api/payable";
 
 const loading = ref(false);
+const router = useRouter();
+
+/** 跳邻近页：客户应收账单（菜单 250），与承运商应付同属财务结算簇 */
+function goFreightBill() {
+  router.push({ path: "/freight-bill" });
+}
 const loadError = ref(false);
 const list = ref<CarrierPayableRecord[]>([]);
 const total = ref(0);
