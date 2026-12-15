@@ -45,8 +45,15 @@
               {{ scope.row.startAgency?.name || "-" }} → {{ scope.row.endAgency?.name || "-" }}
             </template>
           </el-table-column>
-          <el-table-column label="运输任务" min-width="140" show-overflow-tooltip>
+          <el-table-column label="运输任务" min-width="110" show-overflow-tooltip>
             <template #default="scope">{{ scope.row.taskTransport?.id || "-" }}</template>
+          </el-table-column>
+          <el-table-column label="调度指令" width="100" align="center">
+            <template #default="scope">
+              <el-tag :type="dispatchStatusOf(scope.row as DriverJobRecord).type" size="small">
+                {{ dispatchStatusOf(scope.row as DriverJobRecord).label }}
+              </el-tag>
+            </template>
           </el-table-column>
           <el-table-column prop="status" label="状态" width="90" align="center">
             <template #default="scope">
@@ -163,6 +170,7 @@ import { overlayDict } from "@/utils/dict-overlay";
 import { maskPhone } from "@/utils/sensitive";
 import { FormInstance, ElMessage } from "element-plus";
 import DriverJobAPI from "@/api/driver-job";
+import NotifyAPI, { type NotifyStatusRow } from "@/api/notify";
 import { DriverJobStatus, type DriverJobRecord, type DriverJobPageQuery } from "@/api/driver-job";
 
 type TagType = "primary" | "success" | "info" | "warning" | "danger";
@@ -210,6 +218,49 @@ const loadError = ref(false);
 const list = ref<DriverJobRecord[]>([]);
 const total = ref(0);
 
+/**
+ * 调度指令回执状态（MSG-03）：jobId → 状态行。
+ * 调度关心的是"指令送到没有、司机确认没有"，与作业状态是两件事，所以单独一列。
+ * 按页批量拉一次（避免逐行 N+1）；接口异常时整列显示"未投递"，不影响列表本身。
+ */
+const dispatchStatusMap = ref<Record<string, NotifyStatusRow>>({});
+
+async function loadDispatchStatus(rows: DriverJobRecord[]) {
+  if (!rows.length) {
+    dispatchStatusMap.value = {};
+    return;
+  }
+  try {
+    const res = await NotifyAPI.businessStatusBatch({
+      businessType: "DRIVER_JOB",
+      businessIds: rows.map((r) => String(r.id)),
+      node: "DISPATCH",
+    });
+    const map: Record<string, NotifyStatusRow> = {};
+    for (const row of res ?? []) {
+      map[String(row.businessId)] = row;
+    }
+    dispatchStatusMap.value = map;
+  } catch {
+    dispatchStatusMap.value = {};
+  }
+}
+
+/** 回执状态标签：未投递 / 未读 / 已读未确认 / 已确认 */
+function dispatchStatusOf(row: DriverJobRecord): { label: string; type: "info" | "danger" | "warning" | "success" } {
+  const hit = dispatchStatusMap.value[String(row.id)];
+  if (!hit) {
+    return { label: "未投递", type: "info" };
+  }
+  if (hit.ackedFlag === 1) {
+    return { label: "已确认", type: "success" };
+  }
+  if (hit.readFlag === 1) {
+    return { label: "已读未确认", type: "warning" };
+  }
+  return { label: "未读", type: "danger" };
+}
+
 /** 切换每页条数后回到第一页再查询，避免停留在越界页 */
 function handleSizeChange(): void {
   query.value.page = 1;
@@ -223,6 +274,8 @@ async function loadList() {
     const res = await DriverJobAPI.page(buildPayload());
     list.value = res?.items ?? [];
     total.value = res?.counts ?? 0;
+    // 回执状态单独拉，失败不影响作业列表
+    loadDispatchStatus(list.value);
   } catch {
     // 加载失败由拦截器统一提示；清空旧数据并置错误态
     loadError.value = true;
