@@ -113,12 +113,14 @@ onShow(() => loadData())
 .card-hover {
   background-color: var(--c-primary-light);
 }
-.order-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
+.order-head .u-tag { flex-shrink: 0; }
+/* 单号可超长，占主宽并省略，不挤压状态标签（与 wait 页同口径） */
 .order-no {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--f-body);
   color: var(--c-text-1);
   font-weight: var(--fw-semibold);

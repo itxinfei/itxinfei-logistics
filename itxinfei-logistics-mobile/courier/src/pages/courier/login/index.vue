@@ -321,10 +321,10 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
   // 对齐 DESIGN.md §4.1：页面内边距 16 / 卡片间距（与品牌区）20 / 卡片内边距 16
   margin: var(--s-5) var(--s-4) 0;
   background: var(--c-surface);
-  border: 1rpx solid var(--c-border);
+  /* DESIGN.md §5：登录卡属“浮层”材质，只用 --shadow-float 一层，不叠描边 */
   border-radius: var(--r-lg);
   padding: var(--s-4);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-float);
   animation: card-up var(--dur-med, 280ms) var(--ease-out, cubic-bezier(.16,1,.3,1)) both;
 }
 @keyframes card-up {
@@ -392,6 +392,11 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
   text-align: center;
 }
 .privacy-tip {
+  /* 整行提示可点：撑到 88rpx 满足触控下限，版面位置不变 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--sz-88);
   margin-top: var(--s-3);
   color: var(--c-warning);
   text-align: center;
@@ -437,6 +442,10 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
   font-size: var(--f-tip);
 }
 .login-agree__link {
+  /* 行内协议链接热区补足：inline-block + 内边距撑高，负外边距抵消版面位移 */
+  display: inline-block;
+  padding: var(--s-2) var(--s-3);
+  margin: calc(-1 * var(--s-2)) calc(-1 * var(--s-3));
   color: var(--c-primary);
 }
 /* ---- 隐私政策弹层：底部品牌化弹窗，正文可滚动 ---- */

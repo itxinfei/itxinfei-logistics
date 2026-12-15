@@ -583,4 +583,13 @@ onLoad((options) => {
   border-bottom: 1rpx solid var(--c-border);
 }
 .picker-foot { display: flex; justify-content: space-between; margin-top: var(--s-5); }
+/* 底部两个文字操作（管理地址簿 / 取消）热区撑到 88rpx，靠 padding 而非拉高整行 */
+.picker-foot .t-aux {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sz-88);
+  padding: 0 var(--s-3);
+  margin-left: calc(-1 * var(--s-3));
+}
+.picker-foot .t-aux:last-child { margin-left: 0; margin-right: calc(-1 * var(--s-3)); }
 </style>
