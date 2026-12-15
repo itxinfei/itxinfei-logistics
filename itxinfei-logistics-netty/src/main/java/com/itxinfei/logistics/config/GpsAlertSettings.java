@@ -38,6 +38,10 @@ public class GpsAlertSettings {
     public static final String KEY_GLOBAL_DEDUPE_WINDOW_MINUTES = "gps.alert.global-dedupe-window-minutes";
     /** 轨迹数据保留天数（<=0 表示不清理） */
     public static final String KEY_TRACE_RETENTION_DAYS = "gps.trace.retention-days";
+    /** 连续几次超出到场半径才判偏航（《79》卡 H-3） */
+    public static final String KEY_FENCE_DEVIATE_TIMES = "gps.alert.fence-deviate-times";
+    /** 到场自动打卡半径（米，《79》卡 H-3） */
+    public static final String KEY_ARRIVE_RADIUS_METERS = "gps.alert.arrive-radius-meters";
 
     private final DynamicConfigService config;
 
@@ -79,5 +83,22 @@ public class GpsAlertSettings {
 
     public int traceRetentionDays() {
         return config.getInt(KEY_TRACE_RETENTION_DAYS, 30);
+    }
+
+    /**
+     * 连续超出到场半径的判定次数（默认 3）：单点越界多半是 GPS 漂移，
+     * 连续 N 个点都在圈外才判"偏航"，避免隧道口、高架下层误报。
+     */
+    public int fenceDeviateTimes() {
+        int times = config.getInt(KEY_FENCE_DEVIATE_TIMES, 3);
+        return times < 1 ? 1 : times;
+    }
+
+    /**
+     * 到场自动打卡半径（米，默认 500）。卡集指定 500m；改大更容易误打卡，改小会漏打。
+     */
+    public double arriveRadiusMeters() {
+        double meters = config.getDouble(KEY_ARRIVE_RADIUS_METERS, 500d);
+        return meters <= 0 ? 500d : meters;
     }
 }

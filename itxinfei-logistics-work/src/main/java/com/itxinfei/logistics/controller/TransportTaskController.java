@@ -3,6 +3,7 @@ package com.itxinfei.logistics.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.itxinfei.logistics.DTO.TaskTransportDTO;
 import com.itxinfei.logistics.common.utils.PageResponse;
+import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.entity.TaskTransport;
 import com.itxinfei.logistics.entity.TransportOrderTask;
 import com.itxinfei.logistics.service.ITaskTransportService;
@@ -14,7 +15,9 @@ import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -145,8 +148,7 @@ public class TransportTaskController {
      * @param id 运输任务id
      * @return 运输任务信息
      */
-    @GetMapping("/{id}")
-    public TaskTransportDTO findById(@PathVariable(name = "id") Long id) {
+    @GetMapping("/{id}")    public TaskTransportDTO findById(@PathVariable(name = "id") Long id) {
         TaskTransportDTO dto = new TaskTransportDTO();
         TaskTransport taskTransport = taskTransportService.getById(id);
         if (taskTransport != null) {
@@ -160,5 +162,37 @@ public class TransportTaskController {
             dto = null;
         }
         return dto;
+    }
+
+    /**
+     * GPS 到场判定目标（《79》卡 H-3 / TRK-04，itxinfei-logistics-netty 专用）
+     *
+     * <p>给轨迹消费端拿"这张任务的终点在哪、是否已经打过卡"，用于 500m 半径判定。
+     * 只回坐标与到达时间，不回订单/客户等业务字段——消费端不需要，也不该拿到。</p>
+     */
+    @GetMapping("/{id}/internal/arrival-target")
+    public Result arrivalTarget(@PathVariable(name = "id") Long id) {
+        TaskTransport taskTransport = taskTransportService.getById(id);
+        if (taskTransport == null) {
+            return Result.error(400, "运输任务不存在");
+        }
+        Map<String, Object> data = new HashMap<>(4);
+        data.put("taskId", taskTransport.getId());
+        data.put("deliverLongitude", taskTransport.getDeliverLongitude());
+        data.put("deliverLatitude", taskTransport.getDeliverLatitude());
+        data.put("actualArrivalTime", taskTransport.getActualArrivalTime());
+        return Result.ok().put("data", data);
+    }
+
+    /**
+     * GPS 到场自动打卡（《79》卡 H-3 / TRK-04；不替代 POD）
+     *
+     * <p>幂等：已有到达时间直接返回 false，不覆盖人工到达确认写入的时间。
+     * 幂等键是 {@code actual_arrival_time IS NULL} 的条件更新，并发下只有一次生效。</p>
+     */
+    @PostMapping("/{id}/internal/arrive")
+    public Result internalArrive(@PathVariable(name = "id") Long id) {
+        boolean stamped = taskTransportService.markGpsArrival(id);
+        return Result.ok().put("data", stamped);
     }
 }
