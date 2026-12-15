@@ -55,7 +55,7 @@ class SaTokenPermissionAutoConfigurationTest {
         when(registration.addPathPatterns(anyString())).thenReturn(registration);
         when(registration.excludePathPatterns(any(String[].class))).thenReturn(registration);
 
-        configuration.requiredRoleInterceptorConfigurer(" DRIVER , ADMIN ,, ")
+        configuration.requiredRoleInterceptorConfigurer(" DRIVER , ADMIN ,, ", null)
                 .addInterceptors(registry);
 
         // 捕获实际注册的拦截器，读私有 roles 字段验证解析结果
@@ -67,7 +67,25 @@ class SaTokenPermissionAutoConfigurationTest {
         assertArrayEquals(new String[]{"DRIVER", "ADMIN"}, (String[]) rolesField.get(captor.getValue()));
 
         verify(registration).addPathPatterns("/**");
-        verify(registration).excludePathPatterns("/actuator/**", "/favicon.ico");
+        // 匿名入口必须放行：否则 BFF（剥前缀后的 /auth/anno/**）与网关直达 auth（/api/auth/anno/**）的登录页都拿不到验证码
+        verify(registration).excludePathPatterns("/actuator/**", "/favicon.ico",
+                "/auth/anno/**", "/api/auth/anno/**");
+    }
+
+    @Test
+    @DisplayName("anonymous-paths 自定义生效且去空白、过滤空串")
+    void anonymousPathsOverride() {
+        InterceptorRegistry registry = mock(InterceptorRegistry.class);
+        InterceptorRegistration registration = mock(InterceptorRegistration.class);
+        when(registry.addInterceptor(any(HandlerInterceptor.class))).thenReturn(registration);
+        when(registration.addPathPatterns(anyString())).thenReturn(registration);
+        when(registration.excludePathPatterns(any(String[].class))).thenReturn(registration);
+
+        configuration.requiredRoleInterceptorConfigurer("ADMIN", " /a/anon/** , ,/b/anon/** ")
+                .addInterceptors(registry);
+
+        verify(registration).excludePathPatterns("/actuator/**", "/favicon.ico",
+                "/a/anon/**", "/b/anon/**");
     }
 
     @Test
@@ -78,7 +96,7 @@ class SaTokenPermissionAutoConfigurationTest {
     }
 
     private org.springframework.web.servlet.config.annotation.WebMvcConfigurer configure(String roles) {
-        return configuration.requiredRoleInterceptorConfigurer(roles);
+        return configuration.requiredRoleInterceptorConfigurer(roles, null);
     }
 
     private int rolesOf(org.springframework.web.servlet.config.annotation.WebMvcConfigurer configurer) {

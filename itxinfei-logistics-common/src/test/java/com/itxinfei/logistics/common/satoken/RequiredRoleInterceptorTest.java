@@ -57,7 +57,7 @@ class RequiredRoleInterceptorTest {
     }
 
     @Test
-    @DisplayName("registerIfConfigured：有效属性注册 /**，排除 actuator/favicon")
+    @DisplayName("registerIfConfigured：有效属性注册 /**，排除 actuator/favicon + 默认匿名入口")
     void testRegisterWithPaths() {
         InterceptorRegistry registry = mock(InterceptorRegistry.class);
         InterceptorRegistration registration = mock(InterceptorRegistration.class);
@@ -69,6 +69,33 @@ class RequiredRoleInterceptorTest {
 
         verify(registry).addInterceptor(any(HandlerInterceptor.class));
         verify(registration).addPathPatterns("/**");
-        verify(registration).excludePathPatterns("/actuator/**", "/favicon.ico");
+        verify(registration).excludePathPatterns(
+                "/actuator/**", "/favicon.ico",
+                "/auth/anno/**", "/api/auth/anno/**");
+    }
+
+    @Test
+    @DisplayName("registerIfConfigured：显式匿名清单覆盖默认，空白回落默认")
+    void testRegisterAnonymousPathsOverride() {
+        InterceptorRegistry registry = mock(InterceptorRegistry.class);
+        InterceptorRegistration registration = mock(InterceptorRegistration.class);
+        when(registry.addInterceptor(any(HandlerInterceptor.class))).thenReturn(registration);
+        when(registration.addPathPatterns(any(String[].class))).thenReturn(registration);
+        when(registration.excludePathPatterns(any(String[].class))).thenReturn(registration);
+
+        RequiredRoleInterceptor.registerIfConfigured(registry, "ADMIN", " /foo/anon/** , ,/bar/anon/** ");
+        verify(registration).excludePathPatterns(
+                "/actuator/**", "/favicon.ico", "/foo/anon/**", "/bar/anon/**");
+
+        // 空白（null / 全空白）回落内置默认，不产生空串
+        InterceptorRegistry second = mock(InterceptorRegistry.class);
+        InterceptorRegistration secondReg = mock(InterceptorRegistration.class);
+        when(second.addInterceptor(any(HandlerInterceptor.class))).thenReturn(secondReg);
+        when(secondReg.addPathPatterns(any(String[].class))).thenReturn(secondReg);
+        when(secondReg.excludePathPatterns(any(String[].class))).thenReturn(secondReg);
+        RequiredRoleInterceptor.registerIfConfigured(second, "ADMIN", "   ");
+        verify(secondReg).excludePathPatterns(
+                "/actuator/**", "/favicon.ico",
+                "/auth/anno/**", "/api/auth/anno/**");
     }
 }

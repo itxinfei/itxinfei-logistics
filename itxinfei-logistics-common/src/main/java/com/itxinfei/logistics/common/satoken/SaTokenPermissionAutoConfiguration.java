@@ -40,8 +40,13 @@ public class SaTokenPermissionAutoConfiguration {
      * 端级角色绑定（X-01 下沉落点）：仅当服务显式配置 {@code xinfei.auth.required-roles}
      * 时注册，多角色逗号分隔、OR 关系（通常写"本端角色,ADMIN"）。
      *
-     * <p>拦截 /**（登录态已由网关校验，此处只做角色）， actuator 探针必须排除——
-     * 不放行会被 HTTP 探针 401 打成 unhealthy，触发 auto-deploy 全量回滚（两次教训）。</p>
+     * <p>拦截 /**（登录态已由网关校验，此处只做角色）， actuator 探针与认证匿名入口必须排除——
+     * actuator 不放行会被 HTTP 探针 401 打成 unhealthy，触发 auto-deploy 全量回滚（两次教训）；
+     * 认证匿名入口不放行则登录页拿不到验证码/无法登录（{@code /auth/anno/**} 是 BFF 剥前缀后的 URI，
+     * {@code /api/auth/anno/**} 是网关直达 auth 的 URI，清单见
+     * {@link RequiredRoleInterceptor#DEFAULT_ANONYMOUS_PATHS}）。</p>
+     *
+     * <p>匿名放行清单可由 {@code xinfei.auth.anonymous-paths} 覆盖（逗号分隔，空白则用内置默认）。</p>
      *
      * <p>{@link SaTokenExceptionHandler} 走类级条件组件扫描注册（见其类注释），
      * 此处不再用 @Bean 注册以免 BFF 内重复 Bean 定义。</p>
@@ -49,7 +54,8 @@ public class SaTokenPermissionAutoConfiguration {
     @Bean
     @ConditionalOnProperty(name = "xinfei.auth.required-roles")
     public WebMvcConfigurer requiredRoleInterceptorConfigurer(
-            @Value("${xinfei.auth.required-roles}") String requiredRoles) {
+            @Value("${xinfei.auth.required-roles}") String requiredRoles,
+            @Value("${xinfei.auth.anonymous-paths:}") String anonymousPaths) {
         String[] roles = Arrays.stream(requiredRoles.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
@@ -59,7 +65,7 @@ public class SaTokenPermissionAutoConfiguration {
             public void addInterceptors(InterceptorRegistry registry) {
                 registry.addInterceptor(new RequiredRoleInterceptor(roles))
                         .addPathPatterns("/**")
-                        .excludePathPatterns("/actuator/**", "/favicon.ico");
+                        .excludePathPatterns(RequiredRoleInterceptor.resolveExcludes(anonymousPaths));
             }
         };
     }
