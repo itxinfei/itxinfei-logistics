@@ -113,7 +113,14 @@ xinfei:
     # 票据有效期（秒）；只用于引擎首次校验，引擎验过后自缓存一小时
     ticket-ttl-seconds: ${XINFEI_REPORT_TICKET_TTL:300}
 auth:
-  # 短信验证码开关（P0-7d）：true=经 itxinfei-logistics-dispatch 渠道路由发真实短信（需 SMS_ALIYUN_* 与已报备签名/模板）；false=dev 固定码
+  # 短信通道模式（2026-12-15 用户拍板：外部通道一律模拟，不接短信厂商）：
+  #   log ——【默认】不连任何网关：随机 6 位码写 Redis，整条短信文案打印到 auth 服务日志，
+  #          联调时在日志里搜「[模拟短信]」取码；校验仍走 Redis，与真实通道行为一致。
+  #   fixed —— 固定码 123456、不写 Redis，自动化测试/演示最省事（任何人拿固定码即可过，勿对公网开）。
+  #   channel —— 真实短信，经 itxinfei-logistics-dispatch 路由（需 SMS_ALIYUN_* 与已报备签名/模板）。
+  # 留空时回退下面的旧开关：auth.sms-code-enabled=true 等价 channel。
+  sms-mode: ${AUTH_SMS_MODE:}
+  # 旧开关（P0-7d），仅在 auth.sms-mode 为空时生效；新环境请只配 sms-mode
   sms-code-enabled: ${AUTH_SMS_CODE_ENABLED:false}
 
 # Actuator 端点收敛（T-SEC-02/A6）：仅暴露 health（compose 探针），其余全部关闭。
