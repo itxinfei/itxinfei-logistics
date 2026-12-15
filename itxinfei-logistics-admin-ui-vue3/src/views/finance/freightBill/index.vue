@@ -406,12 +406,22 @@
             <el-empty v-else-if="!diffLoading" description="毛利数据加载失败" :image-size="70" />
           </div>
 
-          <div class="detail-section-title">归集的应收结算单（{{ view.settlements.length }} 笔）</div>
+          <div class="detail-section-title">
+            归集的应收结算单（{{ view.settlements.length }} 笔）<template v-if="claimDeductTotal > 0">
+              · 赔付抵扣 ¥{{ money(claimDeductTotal) }}</template>
+          </div>
           <el-table :data="view.settlements" border size="small" max-height="420">
             <el-table-column prop="settlementNo" label="结算单号" min-width="170" show-overflow-tooltip />
             <el-table-column prop="orderId" label="订单ID" min-width="120" show-overflow-tooltip />
             <el-table-column label="应收金额(元)" width="120" align="right">
               <template #default="scope">{{ money(scope.row.receivableAmount) }}</template>
+            </el-table-column>
+            <el-table-column label="赔付抵扣(元)" width="120" align="right">
+              <template #default="scope">
+                <span :class="{ 'text-danger': claimDeductOf(scope.row.orderId) > 0 }">
+                  {{ claimDeductOf(scope.row.orderId) > 0 ? money(claimDeductOf(scope.row.orderId)) : "-" }}
+                </span>
+              </template>
             </el-table-column>
             <el-table-column label="状态" width="90" align="center">
               <template #default="scope">
@@ -422,6 +432,9 @@
               <template #default="scope">{{ scope.row.createTime ?? "-" }}</template>
             </el-table-column>
           </el-table>
+          <p class="detail-footnote">
+            赔付抵扣为只读展示：已赔付理赔按订单归集，不冲减应收金额、不参与上方差异计算（金额调整口径随 C4 批次另定）。
+          </p>
         </template>
       </div>
     </el-drawer>
@@ -682,6 +695,24 @@ async function handleGenerate() {
 const reconcileVisible = ref(false);
 const reconcileLoading = ref(false);
 const view = ref<ReconcileView | null>(null);
+
+/** ---------- 赔付抵扣（卡 B ⑤，只读展示，不冲减应收） ---------- */
+/** 本账单已赔付合计，供明细表标题提示；后端口径按订单归集 */
+const claimDeductTotal = computed(() => Number(view.value?.claimDeductTotal ?? 0));
+
+/**
+ * 取某订单的赔付抵扣金额。
+ *
+ * <p>后端 claimDeductByOrder 的键是订单ID字符串（订单ID 是雪花 Long，前端 settlement.orderId
+ * 为 number，直接下标会因精度/类型不一致取不到，故统一转字符串再查）；缺失按 0 处理。</p>
+ */
+function claimDeductOf(orderId: number | string | null | undefined): number {
+  if (orderId === null || orderId === undefined) {
+    return 0;
+  }
+  const map = view.value?.claimDeductByOrder;
+  return Number(map?.[String(orderId)] ?? 0);
+}
 
 /** ---------- 账期毛利口径（卡 D ②，2026-12-15 拍板：应收−应付−赔付） ---------- */
 const diff = ref<FreightBillDiffView | null>(null);
@@ -1099,6 +1130,13 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 600;
   color: var(--el-text-color-primary);
+}
+
+.detail-footnote {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
 }
 
 .amount-strong {

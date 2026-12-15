@@ -91,6 +91,13 @@ export interface ReconcileView {
   sumReceivable: number;
   /** 差异 = 账单总额 - Σ应收（0 为平） */
   diff: number;
+  /**
+   * 赔付抵扣（《79》卡 B ⑤，只读展示）：按订单ID归集的已赔付金额，键是订单ID字符串。
+   * 不参与结算金额与 diff 计算，仅在对账明细里提示"这笔客户还有赔付在走"。
+   */
+  claimDeductByOrder?: Record<string, number>;
+  /** 本账单赔付抵扣合计（与 claimDeductByOrder 同源） */
+  claimDeductTotal?: number;
 }
 
 export interface FreightBillQuery {

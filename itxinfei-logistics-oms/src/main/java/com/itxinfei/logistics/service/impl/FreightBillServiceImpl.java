@@ -28,8 +28,12 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 客户运费账单 Service 实现（P0-6b 应收对账闭环，据《21》§1.5）
@@ -157,6 +161,30 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         vo.put("settlements", settlements);
         vo.put("sumReceivable", sum);
         vo.put("diff", diff);
+
+        // 卡 B ⑤（《79》EXC-01 与结算勾稽）：赔付抵扣列——**只读展示**。
+        // 口径：本账单归集的结算单对应订单里，已赔付(COMPENSATED)理赔的赔付金额按订单累加；
+        // 不参与结算单金额、不参与上方 diff（账单 vs Σ结算单）计算，金额调整口径随 C4 批次另定。
+        Map<String, BigDecimal> claimDeductByOrder = new HashMap<>();
+        BigDecimal claimDeductTotal = BigDecimal.ZERO;
+        Set<Long> orderIds = settlements.stream()
+                .map(SettlementOrder::getOrderId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (!orderIds.isEmpty()) {
+            List<OmsExceptionClaim> claims = exceptionClaimService.lambdaQuery()
+                    .eq(OmsExceptionClaim::getStatus, CLAIM_STATUS_COMPENSATED)
+                    .in(OmsExceptionClaim::getOrderId, orderIds)
+                    .list();
+            for (OmsExceptionClaim claim : claims) {
+                BigDecimal amount = claim.getCompensateAmount() == null
+                        ? BigDecimal.ZERO : claim.getCompensateAmount();
+                claimDeductByOrder.merge(String.valueOf(claim.getOrderId()), amount, BigDecimal::add);
+                claimDeductTotal = claimDeductTotal.add(amount);
+            }
+        }
+        vo.put("claimDeductByOrder", claimDeductByOrder);
+        vo.put("claimDeductTotal", claimDeductTotal);
         return vo;
     }
 
