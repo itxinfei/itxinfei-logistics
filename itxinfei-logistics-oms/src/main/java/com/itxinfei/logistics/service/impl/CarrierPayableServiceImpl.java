@@ -7,7 +7,9 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.common.CustomIdGenerator;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.entity.CarrierPayable;
+import com.itxinfei.logistics.entity.ExportLog;
 import com.itxinfei.logistics.mapper.CarrierPayableMapper;
+import com.itxinfei.logistics.mapper.ExportLogMapper;
 import com.itxinfei.logistics.service.ICarrierPayableService;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -20,6 +22,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 承运商应付实现（《79》卡 D ①）
@@ -38,6 +47,9 @@ public class CarrierPayableServiceImpl extends ServiceImpl<CarrierPayableMapper,
 
     @Autowired
     private CustomIdGenerator idGenerator;
+
+    @Autowired
+    private ExportLogMapper exportLogMapper;
 
     /** 过渡口径：外协承运商每趟固定应付（元）。费率卡（POD-06）建好后废弃此项 */
     @Value("${finance.carrier-payable.fixed-amount:200.00}")
@@ -165,5 +177,122 @@ public class CarrierPayableServiceImpl extends ServiceImpl<CarrierPayableMapper,
         return list(wrapper).stream()
                 .map(p -> p.getAmount() == null ? BigDecimal.ZERO : p.getAmount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** 导出列白名单（顺序即 CSV 列序；新增列必须同步这里，禁止由前端自由拼列） */
+    private static final List<String> EXPORT_COLUMNS = List.of(
+            "应付单号", "运输任务", "车辆", "金额(元)", "计价口径", "状态", "确认时间", "核销时间", "备注");
+
+    @Override
+    public Map<String, Object> monthlySummary(Long carrierId, String month) {
+        if (carrierId == null) {
+            throw new IllegalArgumentException("承运商id不能为空");
+        }
+        YearMonth ym = parseMonth(month);
+        LocalDateTime from = ym.atDay(1).atStartOfDay();
+        LocalDateTime to = ym.plusMonths(1).atDay(1).atStartOfDay();
+
+        // 按生成时间归月：应付在运输任务交付时落库，交付月即成本发生月
+        List<CarrierPayable> items = lambdaQuery()
+                .eq(CarrierPayable::getCarrierId, carrierId)
+                .ge(CarrierPayable::getCreateTime, from)
+                .lt(CarrierPayable::getCreateTime, to)
+                .orderByAsc(CarrierPayable::getCreateTime)
+                .list();
+
+        int pendingCount = 0, confirmedCount = 0, writtenOffCount = 0;
+        BigDecimal total = BigDecimal.ZERO, pendingAmount = BigDecimal.ZERO,
+                confirmedAmount = BigDecimal.ZERO, writtenOffAmount = BigDecimal.ZERO;
+        for (CarrierPayable p : items) {
+            BigDecimal amount = p.getAmount() == null ? BigDecimal.ZERO : p.getAmount();
+            total = total.add(amount);
+            Integer status = p.getStatus();
+            if (status != null && status == CarrierPayable.STATUS_PENDING) {
+                pendingCount++;
+                pendingAmount = pendingAmount.add(amount);
+            } else if (status != null && status == CarrierPayable.STATUS_CONFIRMED) {
+                confirmedCount++;
+                confirmedAmount = confirmedAmount.add(amount);
+            } else if (status != null && status == CarrierPayable.STATUS_WRITTEN_OFF) {
+                writtenOffCount++;
+                writtenOffAmount = writtenOffAmount.add(amount);
+            }
+        }
+
+        Map<String, Object> vo = new HashMap<>();
+        vo.put("carrierId", carrierId);
+        vo.put("month", ym.toString());
+        vo.put("payableCount", items.size());
+        vo.put("totalAmount", total);
+        vo.put("pendingCount", pendingCount);
+        vo.put("pendingAmount", pendingAmount);
+        vo.put("confirmedCount", confirmedCount);
+        vo.put("confirmedAmount", confirmedAmount);
+        vo.put("writtenOffCount", writtenOffCount);
+        vo.put("writtenOffAmount", writtenOffAmount);
+        // 未确认金额 = 待确认金额，是与承运商对账时必须先谈拢的部分
+        vo.put("unconfirmedAmount", pendingAmount);
+        vo.put("items", items);
+        return vo;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public List<Map<String, Object>> exportRows(Long carrierId, String month, Long operatorId) {
+        Map<String, Object> summary = monthlySummary(carrierId, month);
+        @SuppressWarnings("unchecked")
+        List<CarrierPayable> items = (List<CarrierPayable>) summary.get("items");
+
+        List<Map<String, Object>> rows = new ArrayList<>(items.size());
+        for (CarrierPayable p : items) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("应付单号", p.getPayableNo());
+            row.put("运输任务", p.getTranOrderId() == null ? "" : String.valueOf(p.getTranOrderId()));
+            row.put("车辆", p.getTruckId() == null ? "" : String.valueOf(p.getTruckId()));
+            row.put("金额(元)", p.getAmount() == null ? "0.00" : p.getAmount().toPlainString());
+            row.put("计价口径", CarrierPayable.PRICE_SOURCE_RATE_CARD.equals(p.getPriceSource()) ? "费率卡" : "固定价");
+            row.put("状态", STATUS_LABELS.getOrDefault(p.getStatus(), String.valueOf(p.getStatus())));
+            row.put("确认时间", p.getConfirmTime() == null ? "" : p.getConfirmTime().toString());
+            row.put("核销时间", p.getWriteOffTime() == null ? "" : p.getWriteOffTime().toString());
+            row.put("备注", p.getRemark() == null ? "" : p.getRemark());
+            rows.add(row);
+        }
+
+        // 导出留痕：谁、何时、什么条件、哪几列、多少行
+        Long logId = idGenerator.nextId(new ExportLog());
+        ExportLog exportLog = new ExportLog();
+        exportLog.setId(logId);
+        exportLog.setExportNo("EX" + logId);
+        exportLog.setBizType(ExportLog.BIZ_CARRIER_PAYABLE_MONTHLY);
+        exportLog.setQueryParams(StringUtils.left(
+                "carrierId=" + carrierId + "&month=" + summary.get("month"), 500));
+        exportLog.setColumnWhitelist(StringUtils.left(String.join(",", EXPORT_COLUMNS), 500));
+        exportLog.setRowCount(rows.size());
+        exportLog.setOperatorId(operatorId);
+        exportLog.setCreateTime(LocalDateTime.now());
+        exportLogMapper.insert(exportLog);
+        log.info("[承运商应付] 月结导出: carrierId={}, month={}, 行数={}, 留痕号={}",
+                carrierId, summary.get("month"), rows.size(), exportLog.getExportNo());
+        return rows;
+    }
+
+    /** 状态文案（对外导出用，与前端标签一致） */
+    private static final Map<Integer, String> STATUS_LABELS = Map.of(
+            CarrierPayable.STATUS_PENDING, "待确认",
+            CarrierPayable.STATUS_CONFIRMED, "已确认",
+            CarrierPayable.STATUS_WRITTEN_OFF, "已核销");
+
+    /**
+     * 解析月份：空 = 当前月；非 yyyy-MM 格式直接拒绝（避免静默按当月出账）。
+     */
+    private YearMonth parseMonth(String month) {
+        if (StringUtils.isBlank(month)) {
+            return YearMonth.now();
+        }
+        try {
+            return YearMonth.parse(month.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("月份格式应为 yyyy-MM，例如 2026-12");
+        }
     }
 }

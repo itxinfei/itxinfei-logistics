@@ -39,6 +39,11 @@
             </el-form-item>
           </el-form>
         </div>
+        <div class="page-toolbar__right">
+          <el-button v-hasPerm="'finance:payable:page'" :icon="Calendar" @click="openMonthly">
+            月结对账
+          </el-button>
+        </div>
       </div>
 
       <!-- 口径说明：固定价属过渡态，接费率卡后此提示可撤 -->
@@ -127,6 +132,99 @@
       </div>
     </el-card>
 
+    <!-- 月结对账单抽屉：条件 → 汇总 → 明细 → 导出（导出走后端白名单并写留痕） -->
+    <el-drawer v-model="monthlyVisible" size="min(860px, 92%)" append-to-body>
+      <template #header>
+        <div class="drawer-header">
+          <span>承运商月结对账单</span>
+          <el-tag v-if="monthly" size="small" type="info" effect="plain">{{ monthly.month }}</el-tag>
+        </div>
+      </template>
+
+      <el-form :model="monthlyForm" inline class="monthly-form" @submit.prevent>
+        <el-form-item label="承运商ID" required>
+          <el-input v-model="monthlyForm.carrierId" placeholder="承运商 id" clearable class="field-w180" />
+        </el-form-item>
+        <el-form-item label="月份" required>
+          <el-date-picker
+            v-model="monthlyForm.month"
+            type="month"
+            value-format="YYYY-MM"
+            placeholder="选择月份"
+            class="field-w150"
+          />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" :loading="monthlyLoading" @click="loadMonthly">生成对账单</el-button>
+          <el-button
+            v-hasPerm="'finance:payable:export'"
+            :loading="exporting"
+            :disabled="!monthly || monthly.payableCount === 0"
+            @click="handleExport"
+          >
+            导出 CSV
+          </el-button>
+        </el-form-item>
+      </el-form>
+
+      <div v-loading="monthlyLoading">
+        <template v-if="monthly">
+          <el-row :gutter="12" class="monthly-cards">
+            <el-col :xs="12" :sm="6">
+              <div class="monthly-card">
+                <div class="monthly-card__label">本月应付</div>
+                <div class="monthly-card__value">{{ money(monthly.totalAmount) }}</div>
+                <div class="monthly-card__hint">{{ monthly.payableCount }} 趟</div>
+              </div>
+            </el-col>
+            <el-col :xs="12" :sm="6">
+              <div class="monthly-card">
+                <div class="monthly-card__label">待确认</div>
+                <div class="monthly-card__value monthly-card__value--warn">{{ money(monthly.pendingAmount) }}</div>
+                <div class="monthly-card__hint">{{ monthly.pendingCount }} 趟 · 需与承运商核对</div>
+              </div>
+            </el-col>
+            <el-col :xs="12" :sm="6">
+              <div class="monthly-card">
+                <div class="monthly-card__label">已确认待核销</div>
+                <div class="monthly-card__value">{{ money(monthly.confirmedAmount) }}</div>
+                <div class="monthly-card__hint">{{ monthly.confirmedCount }} 趟</div>
+              </div>
+            </el-col>
+            <el-col :xs="12" :sm="6">
+              <div class="monthly-card">
+                <div class="monthly-card__label">已核销</div>
+                <div class="monthly-card__value monthly-card__value--ok">{{ money(monthly.writtenOffAmount) }}</div>
+                <div class="monthly-card__hint">{{ monthly.writtenOffCount }} 趟</div>
+              </div>
+            </el-col>
+          </el-row>
+
+          <el-table :data="monthly.items" border size="small" max-height="420">
+            <template #empty>
+              <el-empty description="该承运商本月无应付" />
+            </template>
+            <el-table-column prop="payableNo" label="应付单号" min-width="160" show-overflow-tooltip />
+            <el-table-column prop="tranOrderId" label="运输任务" min-width="150" show-overflow-tooltip />
+            <el-table-column label="金额(元)" width="110" align="right">
+              <template #default="scope">{{ money(scope.row.amount) }}</template>
+            </el-table-column>
+            <el-table-column label="状态" width="90" align="center">
+              <template #default="scope">
+                <el-tag :type="statusTagType(scope.row.status)" effect="plain" size="small">
+                  {{ PAYABLE_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="生成时间" min-width="150" show-overflow-tooltip>
+              <template #default="scope">{{ scope.row.createTime ?? "-" }}</template>
+            </el-table-column>
+          </el-table>
+        </template>
+        <el-empty v-else description="填承运商与月份后生成对账单" />
+      </div>
+    </el-drawer>
+
     <!-- 确认弹窗：差异说明可选填，落了就进 remark 留痕 -->
     <el-dialog v-model="confirmVisible" title="确认承运商应付" width="440px">
       <el-form :model="confirmForm" label-width="90px">
@@ -159,11 +257,13 @@
 
 <script setup lang="ts">
 import { reactive, ref } from "vue";
+import { Calendar } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import PayableAPI, {
   PayableStatus,
   PAYABLE_STATUS_LABELS,
   type CarrierPayableRecord,
+  type PayableMonthlySummary,
   type PayablePageQuery,
 } from "@/api/payable";
 
@@ -272,6 +372,86 @@ async function handleWriteOff(row: CarrierPayableRecord) {
 }
 
 loadList();
+
+/** ---------- 月结对账单（卡 D ④） ---------- */
+/** 默认月份取本地当月：与后端 YearMonth.now() 口径一致（同一时区） */
+function currentMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+const monthlyVisible = ref(false);
+const monthlyLoading = ref(false);
+const exporting = ref(false);
+const monthly = ref<PayableMonthlySummary | null>(null);
+const monthlyForm = reactive<{ carrierId: string; month: string }>({
+  carrierId: "",
+  month: currentMonth(),
+});
+
+function openMonthly() {
+  // 列表已按承运商筛选时直接带入，省一次输入
+  monthlyForm.carrierId = query.value.carrierId?.trim() || "";
+  monthlyForm.month = currentMonth();
+  monthly.value = null;
+  monthlyVisible.value = true;
+}
+
+async function loadMonthly() {
+  const carrierId = monthlyForm.carrierId.trim();
+  if (!carrierId) {
+    ElMessage.warning("请填写承运商ID");
+    return;
+  }
+  if (!monthlyForm.month) {
+    ElMessage.warning("请选择月份");
+    return;
+  }
+  monthlyLoading.value = true;
+  try {
+    monthly.value = await PayableAPI.monthlySummary(carrierId, monthlyForm.month);
+  } catch {
+    // 失败提示由请求拦截器统一弹出，保留上次结果便于对照
+  } finally {
+    monthlyLoading.value = false;
+  }
+}
+
+async function handleExport() {
+  const carrierId = monthlyForm.carrierId.trim();
+  if (!carrierId || !monthlyForm.month) return;
+  exporting.value = true;
+  try {
+    const rows = await PayableAPI.monthlyExport(carrierId, monthlyForm.month);
+    if (!rows || rows.length === 0) {
+      ElMessage.warning("该月无可导出的应付");
+      return;
+    }
+    downloadCsv(rows, carrierId, monthlyForm.month);
+    ElMessage.success(`已导出 ${rows.length} 行（已记录导出留痕）`);
+  } catch {
+    // 失败提示由请求拦截器统一弹出
+  } finally {
+    exporting.value = false;
+  }
+}
+
+/** 行数据 → CSV：列序由后端白名单固定，前端不再增删列 */
+function downloadCsv(rows: Record<string, string>[], carrierId: string, month: string) {
+  const header = Object.keys(rows[0] ?? {});
+  const body = rows.map((row) =>
+    header.map((key) => `"${String(row[key] ?? "").replace(/"/g, '""')}"`).join(",")
+  );
+  // BOM 头避免 Excel 直开中文乱码
+  const csv = `\uFEFF${[header.join(","), ...body].join("\r\n")}`;
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `承运商对账单_${carrierId}_${month}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 </script>
 
 <style lang="scss" scoped>
@@ -284,5 +464,59 @@ loadList();
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--el-color-danger);
+}
+
+/* ---------- 月结对账单抽屉 ---------- */
+.field-w150 {
+  width: 150px;
+}
+
+.drawer-header {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-weight: 600;
+}
+
+.monthly-form {
+  margin-bottom: var(--space-3);
+}
+
+.monthly-cards {
+  margin-bottom: var(--space-4);
+}
+
+.monthly-card {
+  padding: var(--space-3) var(--space-4);
+  background: var(--content-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+}
+
+.monthly-card__label {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.monthly-card__value {
+  margin-top: var(--space-1);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-primary);
+}
+
+.monthly-card__value--warn {
+  color: var(--el-color-warning);
+}
+
+.monthly-card__value--ok {
+  color: var(--el-color-success);
+}
+
+.monthly-card__hint {
+  margin-top: var(--space-1);
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 </style>

@@ -92,4 +92,34 @@ public class CarrierPayableController {
         boolean ok = carrierPayableService.writeOff(id, currentOperator());
         return ok ? Result.ok() : Result.error(400, "核销失败：应付不存在或状态非已确认");
     }
+
+    @Operation(summary = "承运商月结对账单（按承运商+自然月实时汇总）")
+    @GetMapping("/monthly-summary")
+    public Result monthlySummary(@RequestParam("carrierId") Long carrierId,
+                                 @RequestParam(value = "month", required = false) String month) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        try {
+            return Result.ok().put("data", carrierPayableService.monthlySummary(carrierId, month));
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        }
+    }
+
+    @Operation(summary = "承运商月结对账单导出（字段白名单 + 导出留痕）")
+    @GetMapping("/monthly-export")
+    public Result monthlyExport(@RequestParam("carrierId") Long carrierId,
+                                @RequestParam(value = "month", required = false) String month) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        try {
+            return Result.ok().put("data", carrierPayableService.exportRows(carrierId, month, currentOperator()));
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        }
+    }
 }

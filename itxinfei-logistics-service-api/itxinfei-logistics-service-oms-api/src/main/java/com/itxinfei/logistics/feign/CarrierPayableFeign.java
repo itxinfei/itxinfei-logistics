@@ -47,4 +47,14 @@ public interface CarrierPayableFeign {
     /** 核销应付（1→2） */
     @PostMapping("/{id}/write-off")
     Result writeOff(@PathVariable("id") Long id);
+
+    /** 承运商月结对账单（按承运商+自然月 yyyy-MM 实时汇总） */
+    @GetMapping("/monthly-summary")
+    Result monthlySummary(@RequestParam("carrierId") Long carrierId,
+                          @RequestParam(value = "month", required = false) String month);
+
+    /** 承运商月结对账单导出（白名单列 + 导出留痕） */
+    @GetMapping("/monthly-export")
+    Result monthlyExport(@RequestParam("carrierId") Long carrierId,
+                         @RequestParam(value = "month", required = false) String month);
 }

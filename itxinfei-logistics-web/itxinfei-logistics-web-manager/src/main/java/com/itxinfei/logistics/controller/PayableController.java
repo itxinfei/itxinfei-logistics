@@ -55,4 +55,25 @@ public class PayableController {
     public Result writeOff(@PathVariable("id") Long id) {
         return carrierPayableFeign.writeOff(id);
     }
+
+    /** 承运商月结对账单：按承运商 + 自然月实时汇总（不落账单头，避免与明细状态漂移）。 */
+    @Operation(summary = "承运商月结对账单汇总")
+    @GetMapping("/monthly-summary")
+    @SaCheckPermission("finance:payable:page")
+    public Result monthlySummary(@RequestParam("carrierId") Long carrierId,
+                                 @RequestParam(value = "month", required = false) String month) {
+        return carrierPayableFeign.monthlySummary(carrierId, month);
+    }
+
+    /**
+     * 承运商月结对账单导出：列由后端白名单决定，每次导出写 oms_export_log 留痕。
+     * 独立权限码 finance:payable:export —— 导出等于把成本明细带走，权限要单独收。
+     */
+    @Operation(summary = "承运商月结对账单导出（白名单 + 留痕）")
+    @GetMapping("/monthly-export")
+    @SaCheckPermission("finance:payable:export")
+    public Result monthlyExport(@RequestParam("carrierId") Long carrierId,
+                                @RequestParam(value = "month", required = false) String month) {
+        return carrierPayableFeign.monthlyExport(carrierId, month);
+    }
 }
