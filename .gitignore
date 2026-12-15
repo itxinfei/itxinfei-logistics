@@ -341,3 +341,6 @@ _shots/
 *.tmp/
 shots/
 dist-demo/
+
+# 部署目录下的数据库导出不入库（2026-12-15 开源脱敏）
+deploy/*.sql
