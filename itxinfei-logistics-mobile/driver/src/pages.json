@@ -97,6 +97,12 @@
 			}
 		},
 		{
+			"path": "pages/driver/kpi/index",
+			"style": {
+				"navigationBarTitleText": "我的绩效"
+			}
+		},
+		{
 			"path": "pages/driver/exception/report",
 			"style": {
 				"navigationBarTitleText": "异常上报"

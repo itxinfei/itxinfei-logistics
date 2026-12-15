@@ -45,6 +45,13 @@
           <u-icon name="arrow-right" color="var(--c-text-4)" size="16" />
         </view>
       </view>
+      <u-line></u-line>
+      <view class="row menu-row" hover-class="row-hover" @click="goKpi">
+        <text class="label">我的绩效</text>
+        <view class="menu-right">
+          <u-icon name="arrow-right" color="var(--c-text-4)" size="16" />
+        </view>
+      </view>
     </view>
 
     <view class="gap-sm"></view>
@@ -112,6 +119,11 @@ async function goCarInfo() {
     }
   }
   uni.navigateTo({ url: '/pages/driver/car/info' + (id ? '?id=' + id : '') })
+}
+
+// 我的绩效（《79》卡 F ④）：只读本人月度记分卡，不带任何参数，后端按登录态取人
+function goKpi() {
+  uni.navigateTo({ url: '/pages/driver/kpi/index' })
 }
 
 function onLogout() {

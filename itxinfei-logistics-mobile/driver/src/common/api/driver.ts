@@ -228,3 +228,30 @@ export function locationPush(data: any) {
 export function areaSimple(parentId: number) {
   return get(BASE_URL + '/common/area/simple', { parentId })
 }
+
+// ============ 我的绩效（《79》卡 F ④，只读本人月度快照）============
+// 不传 driverId：后端一律按登录态取本人，参数里给了也不认
+export interface MyKpi {
+  month: string | null
+  driverId: number | string
+  collected: boolean
+  scorecard: {
+    statMonth: string
+    driverName?: string | null
+    jobCount: number
+    completedCount: number
+    onTimeCount: number
+    lateCount: number
+    onTimeRate: number | null
+    avgDelayMinutes: number | null
+    exceptionCount: number
+    claimAmount: number
+    complaintCount?: number
+    sigmaFlag: number
+    sigmaZ: number | null
+  } | null
+  scopeNote: string
+}
+export function myKpi(month?: string): Promise<MyKpi> {
+  return get(BASE_URL + '/kpi/my', month ? { month } : {})
+}
