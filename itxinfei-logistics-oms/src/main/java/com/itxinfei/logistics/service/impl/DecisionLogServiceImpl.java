@@ -33,11 +33,17 @@ import java.util.Set;
 public class DecisionLogServiceImpl extends ServiceImpl<DecisionLogMapper, DecisionLog>
         implements IDecisionLogService {
 
-    /** 枚举理由白名单：按决策类型限定（新增理由须先扩此表并同步前端下拉） */
+    /**
+     * 枚举理由白名单：按决策类型限定（新增理由须先扩此表并同步前端下拉）
+     *
+     * <p>DISPATCH_INTERVENE 的五项与 dispatch 侧 {@code DispatchInterveneReason} 严格一一对应，
+     * 改任一侧都要同步另一侧，否则干预会因「枚举理由非法」被拒。</p>
+     */
     private static final Map<String, Set<String>> REASON_ENUMS = Map.of(
             DecisionLog.TYPE_REPRICE, Set.of("COST_CORRECTION", "QUOTATION_ERROR", "CUSTOMER_DISCOUNT"),
             DecisionLog.TYPE_CANCEL, Set.of("CUSTOMER_CANCEL", "CARGO_DAMAGE", "ADDRESS_ERROR", "OTHER"),
-            DecisionLog.TYPE_REASSIGN, Set.of("DRIVER_OFFLINE", "VEHICLE_FAULT", "CUSTOMER_REQUEST", "SCHEDULE_CONFLICT"));
+            DecisionLog.TYPE_REASSIGN, Set.of("DRIVER_OFFLINE", "VEHICLE_FAULT", "CUSTOMER_REQUEST", "SCHEDULE_CONFLICT"),
+            DecisionLog.TYPE_DISPATCH_INTERVENE, Set.of("NO_DRIVER", "VEHICLE_FAULT", "URGENT_PRIORITY", "MANUAL_REPLAN", "DATA_CORRECTION"));
 
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 

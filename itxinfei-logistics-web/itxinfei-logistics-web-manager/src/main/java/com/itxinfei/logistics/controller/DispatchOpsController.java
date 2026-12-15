@@ -1,0 +1,93 @@
+package com.itxinfei.logistics.controller;
+
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.feign.DispatchOpsFeign;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+/**
+ * 管理端调度执行与人工干预（《79》卡 H-1）—— 薄转发至 itxinfei-logistics-dispatch，
+ * 网关前缀 {@code /api/manager/dispatch-ops}。
+ *
+ * <p>解决的问题：调度一直是黑盒——定时任务在 xxl-job 控制台跑，运营既看不到「这次为什么这么配」，
+ * 也没有带留痕的手动重跑入口（原来只能靠 {@code /schedule/run/{id}} 裸调）。
+ * 本控制器把执行记录、阶段结果（分组/线路/车次车辆司机）、被排除订单、人工干预收在一页里。</p>
+ *
+ * <p>权限码两枚（禁用通配，普通角色会被误拦 403）：
+ * <ul>
+ *   <li>{@code dispatch:ops:view}：看执行记录与阶段结果（运维/车队/调度）</li>
+ *   <li>{@code dispatch:ops:rerun}：人工干预重跑（会改调度结论 + 落合规留痕，收窄到调度与管理）</li>
+ * </ul></p>
+ */
+@RestController
+@RequestMapping("dispatch-ops")
+@RequiredArgsConstructor
+@Tag(name = "调度执行与干预")
+public class DispatchOpsController {
+
+    private final DispatchOpsFeign dispatchOpsFeign;
+
+    @Operation(summary = "执行记录分页（按机构）")
+    @GetMapping("/page")
+    @SaCheckPermission("dispatch:ops:view")
+    public Result page(@RequestParam(value = "page", required = false) Integer page,
+                       @RequestParam(value = "pageSize", required = false) Integer pageSize,
+                       @RequestParam(value = "orgId", required = false) Long orgId,
+                       @RequestParam(value = "jobId", required = false) Long jobId) {
+        return Result.ok().put("data", dispatchOpsFeign.logPage(page, pageSize, orgId, jobId));
+    }
+
+    @Operation(summary = "单次执行详情（分组/线路/车次车辆司机）")
+    @GetMapping("/log/{id}")
+    @SaCheckPermission("dispatch:ops:view")
+    public Result logDetail(@PathVariable("id") Long id) {
+        Map<String, Object> detail = dispatchOpsFeign.logDetail(id);
+        if (detail == null || detail.isEmpty()) {
+            return Result.error(404, "执行记录不存在");
+        }
+        return Result.ok().put("data", detail);
+    }
+
+    @Operation(summary = "异常调度单分页（被排除的订单及原因）")
+    @GetMapping("/exception/page")
+    @SaCheckPermission("dispatch:ops:view")
+    public Result exceptionPage(@RequestParam(value = "page", required = false) Integer page,
+                                @RequestParam(value = "pageSize", required = false) Integer pageSize,
+                                @RequestParam(value = "status", required = false) Integer status,
+                                @RequestParam(value = "orgId", required = false) Long orgId) {
+        return dispatchOpsFeign.exceptionPage(page, pageSize, status, orgId);
+    }
+
+    @Operation(summary = "干预理由枚举（白名单）")
+    @GetMapping("/reasons")
+    @SaCheckPermission("dispatch:ops:view")
+    public Result reasons() {
+        return dispatchOpsFeign.interveneReasons();
+    }
+
+    @Operation(summary = "人工干预并重跑（先留痕后重跑）")
+    @PostMapping("/rerun")
+    @SaCheckPermission("dispatch:ops:rerun")
+    public Result rerun(@RequestBody Map<String, Object> form) {
+        return dispatchOpsFeign.interveneRerun(form);
+    }
+
+    @Operation(summary = "该机构干预留痕")
+    @GetMapping("/records")
+    @SaCheckPermission("dispatch:ops:view")
+    public Result records(@RequestParam("orgId") Long orgId,
+                          @RequestParam(value = "limit", required = false) Integer limit) {
+        return dispatchOpsFeign.interveneRecords(orgId, limit);
+    }
+}

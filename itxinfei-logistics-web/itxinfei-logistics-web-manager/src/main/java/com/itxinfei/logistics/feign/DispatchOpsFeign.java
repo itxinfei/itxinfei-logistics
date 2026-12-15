@@ -1,0 +1,70 @@
+package com.itxinfei.logistics.feign;
+
+import com.itxinfei.logistics.common.utils.Result;
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.Map;
+
+/**
+ * 调度执行与人工干预内部 Feign（《79》卡 H-1）
+ *
+ * <p>itxinfei-logistics-dispatch 没有独立的 *-api 模块（调度能力只对管理端聚合暴露，
+ * 业务服务之间不直接调调度），所以按本仓既有做法（同 {@code MessageTemplateFeign}）在
+ * web-manager 内声明本地 Feign 接口，路径与 dispatch 控制器逐一对应。</p>
+ *
+ * <p>接口分组：</p>
+ * <ul>
+ *   <li>执行记录与阶段结果：{@code /scheduleLog/page}、{@code /scheduleLog/{id}}（分组/线路/车次/车辆/司机）</li>
+ *   <li>被排除订单：{@code /scheduleExceptionOrder/page}</li>
+ *   <li>人工干预：{@code /dispatch-intervene/reasons|rerun|records}</li>
+ * </ul>
+ */
+@FeignClient(name = "itxinfei-logistics-dispatch")
+public interface DispatchOpsFeign {
+
+    /**
+     * 执行记录分页（按机构查；不传 jobId 时 dispatch 侧按 orgId 反查任务）
+     *
+     * <p>dispatch 侧返回 {@code PageResponse}（page/pagesize/pages/counts/items）而不是 {@code Result}，
+     * 这里用 Map 接住，由控制器统一包成 {@code Result.ok().put("data", ...)}——
+     * 否则前端 request 拦截器读不到 {@code code} 字段，会把正常响应当失败。</p>
+     */
+    @GetMapping("/scheduleLog/page")
+    Map<String, Object> logPage(@RequestParam(value = "page", required = false) Integer page,
+                                @RequestParam(value = "pageSize", required = false) Integer pageSize,
+                                @RequestParam(value = "orgId", required = false) Long orgId,
+                                @RequestParam(value = "jobId", required = false) Long jobId);
+
+    /**
+     * 单次执行详情：订单分组 + 采用的线路 + 车次/车辆/司机。
+     *
+     * <p>同样返回裸 DTO（{@code ScheduleJobLogDTO}），用 Map 接住后由控制器统一包装。</p>
+     */
+    @GetMapping("/scheduleLog/{id}")
+    Map<String, Object> logDetail(@PathVariable("id") Long id);
+
+    /** 异常调度单分页（被排除的订单及原因） */
+    @GetMapping("/scheduleExceptionOrder/page")
+    Result exceptionPage(@RequestParam(value = "page", required = false) Integer page,
+                         @RequestParam(value = "pageSize", required = false) Integer pageSize,
+                         @RequestParam(value = "status", required = false) Integer status,
+                         @RequestParam(value = "orgId", required = false) Long orgId);
+
+    /** 干预理由枚举 */
+    @GetMapping("/dispatch-intervene/reasons")
+    Result interveneReasons();
+
+    /** 人工干预并重跑 */
+    @PostMapping("/dispatch-intervene/rerun")
+    Result interveneRerun(@RequestBody Map<String, Object> form);
+
+    /** 干预留痕 */
+    @GetMapping("/dispatch-intervene/records")
+    Result interveneRecords(@RequestParam("orgId") Long orgId,
+                            @RequestParam(value = "limit", required = false) Integer limit);
+}

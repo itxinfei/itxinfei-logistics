@@ -1,6 +1,6 @@
 package com.itxinfei.logistics.service.impl;
 
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.entity.FreightApproval;
 import com.itxinfei.logistics.entity.FreightApprovalRejectReason;
 import com.itxinfei.logistics.entity.FreightBill;

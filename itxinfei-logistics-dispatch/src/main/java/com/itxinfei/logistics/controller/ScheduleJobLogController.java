@@ -22,6 +22,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -184,9 +185,20 @@ public class ScheduleJobLogController {
         Map<String, TruckDto> truckMap = truckMapFuture.get();
         Map<Long, UserDTO> driverMap = driverMapFuture.get();
         for (OrderClassifyAttachEntity orderClassifyAttach : orderClassifyAttachs) {
-            tripsSet.add(tripsMap.get(IdConvert.toStr(orderClassifyAttach.getTripsId())).getName());
-            truckSet.add(truckMap.get(IdConvert.toStr(orderClassifyAttach.getTruckId())).getLicensePlate());
-            driverSet.add(driverMap.get(orderClassifyAttach.getDriverId()).getName());
+            // 空值兜底（卡 H-1）：车次/车辆/司机任一被删或跨租户查不到时原实现直接 NPE，
+            // 会把整次执行详情打成 500，管理端「阶段结果」整块白屏。这里改为跳过缺失项。
+            TransportTripsDto trips = tripsMap.get(IdConvert.toStr(orderClassifyAttach.getTripsId()));
+            if (trips != null && StringUtils.isNotBlank(trips.getName())) {
+                tripsSet.add(trips.getName());
+            }
+            TruckDto truck = truckMap.get(IdConvert.toStr(orderClassifyAttach.getTruckId()));
+            if (truck != null && StringUtils.isNotBlank(truck.getLicensePlate())) {
+                truckSet.add(truck.getLicensePlate());
+            }
+            UserDTO driver = driverMap.get(orderClassifyAttach.getDriverId());
+            if (driver != null && StringUtils.isNotBlank(driver.getName())) {
+                driverSet.add(driver.getName());
+            }
         }
         orderClassifyLogDTO.setTripsSet(tripsSet);
         orderClassifyLogDTO.setTruckSet(truckSet);
@@ -224,16 +236,26 @@ public class ScheduleJobLogController {
             cacheLineDetailEntities.forEach(cacheLineDetailEntity -> {
                 CacheLineDetailDTO cacheLineDetailDTO = new CacheLineDetailDTO();
                 BeanUtils.copyProperties(cacheLineDetailEntity, cacheLineDetailDTO);
-                if (cacheLineDetailDTO.getStartOrgId() != null) {
-                    cacheLineDetailDTO.setStartAgency(agency.get(cacheLineDetailDTO.getStartOrgId()).getName());
+                // 空值兜底（卡 H-1）：机构/线路被删或跨租户查不到时原实现直接 NPE，整次详情 500
+                OrgDTO startAgency = cacheLineDetailDTO.getStartOrgId() == null ? null : agency.get(cacheLineDetailDTO.getStartOrgId());
+                if (startAgency != null) {
+                    cacheLineDetailDTO.setStartAgency(startAgency.getName());
                 }
-                if (cacheLineDetailDTO.getEndOrgId() != null) {
-                    cacheLineDetailDTO.setEndAgency(agency.get(cacheLineDetailDTO.getEndOrgId()).getName());
+                OrgDTO endAgency = cacheLineDetailDTO.getEndOrgId() == null ? null : agency.get(cacheLineDetailDTO.getEndOrgId());
+                if (endAgency != null) {
+                    cacheLineDetailDTO.setEndAgency(endAgency.getName());
                 }
-                transportLineSet.add(transportLineMap.get(IdConvert.toStr(cacheLineDetailDTO.getTransportLineId())).getName());
+                TransportLineDto transportLine = transportLineMap.get(IdConvert.toStr(cacheLineDetailDTO.getTransportLineId()));
+                if (transportLine != null && StringUtils.isNotBlank(transportLine.getName())) {
+                    transportLineSet.add(transportLine.getName());
+                }
 
-                lineSet.add(cacheLineDetailDTO.getStartAgency());
-                lineSet.add(cacheLineDetailDTO.getEndAgency());
+                if (StringUtils.isNotBlank(cacheLineDetailDTO.getStartAgency())) {
+                    lineSet.add(cacheLineDetailDTO.getStartAgency());
+                }
+                if (StringUtils.isNotBlank(cacheLineDetailDTO.getEndAgency())) {
+                    lineSet.add(cacheLineDetailDTO.getEndAgency());
+                }
 
             });
 
