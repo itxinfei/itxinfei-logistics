@@ -83,7 +83,7 @@ async function onVerify() {
 .order-no {
   font-size: var(--f-body);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
 }
 .result-card {
   display: flex;
@@ -94,7 +94,7 @@ async function onVerify() {
 .result-text {
   font-size: var(--f-sub);
   margin-top: var(--s-2);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
 }
 .result-text.pass {
   color: var(--c-success);

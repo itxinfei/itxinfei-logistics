@@ -231,10 +231,16 @@ onShow(() => {
   align-items: center;
 }
 .order-no {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--f-sub);
   color: var(--c-text-1);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
+.order-head .u-tag { flex-shrink: 0; }
 .order-route {
   margin-top: var(--s-4);
 }
@@ -246,7 +252,7 @@ onShow(() => {
 .route-dot {
   width: var(--s-3);
   height: var(--s-3);
-  border-radius: 50%;
+  border-radius: var(--r-round);
   margin: var(--s-2) var(--s-3) 0 0;
   flex-shrink: 0;
 }
@@ -256,7 +262,7 @@ onShow(() => {
 .route-text {
   font-size: var(--f-aux);
   color: var(--c-text-2);
-  line-height: 1.5;
+  line-height: var(--lh-body);
 }
 .order-foot {
   margin-top: var(--s-4);
@@ -267,13 +273,14 @@ onShow(() => {
   align-items: center;
 }
 .foot-left {
+  min-width: 0;
   font-size: var(--f-tip);
   color: var(--c-text-3);
 }
 .amount {
   font-size: var(--f-sub);
   color: var(--c-text-1);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   margin-right: var(--s-3);
   font-variant-numeric: tabular-nums;
 }

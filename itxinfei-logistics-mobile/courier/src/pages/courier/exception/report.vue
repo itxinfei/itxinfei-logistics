@@ -34,7 +34,14 @@
       <view class="photo-list">
         <view class="photo-item" v-for="(p, idx) in photos" :key="idx">
           <image :src="p.url" class="photo-img" mode="aspectFill"></image>
-          <u-icon name="close-circle" class="photo-del" aria-label="删除照片" @click="removePhoto(idx)"></u-icon>
+          <u-icon
+            name="close-circle"
+            class="photo-del"
+            size="24"
+            color="var(--c-error)"
+            aria-label="删除照片"
+            @click="removePhoto(idx)"
+          ></u-icon>
         </view>
         <view class="photo-add" @click="onChoosePhoto">
           <u-icon name="camera" size="44" color="var(--c-text-3)"></u-icon>
@@ -192,13 +199,13 @@ async function onSubmit() {
 .order-no {
   font-size: var(--f-body);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
 }
 .label {
   display: block;
   font-size: var(--f-sub);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
   margin-bottom: var(--s-3);
 }
 .photo-list {
@@ -216,10 +223,16 @@ async function onSubmit() {
   height: var(--sz-160);
   border-radius: var(--r-sm);
 }
+/* 删除是危险操作：命中区撑到 44px，白底圆片同步放大、图标居中 */
 .photo-del {
   position: absolute;
-  top: calc(var(--s-2) * -1);
-  right: calc(var(--s-2) * -1);
+  top: 0;
+  right: 0;
+  width: var(--sz-88);
+  height: var(--sz-88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: var(--c-surface);
   border-radius: var(--r-round);
 }

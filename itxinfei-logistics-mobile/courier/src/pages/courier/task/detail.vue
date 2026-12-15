@@ -286,9 +286,11 @@ onShow(() => {
   color: var(--c-text-3);
 }
 .head-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--f-sub);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
   margin-top: var(--s-1);
 }
 .head-tags {
@@ -299,14 +301,17 @@ onShow(() => {
   display: block;
   font-size: var(--f-sub);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
   margin-bottom: var(--s-2);
 }
 .addr-title--flat {
   margin-bottom: 0;
 }
+/* 电话/地址行可点，命中区不得只有文字行高（原约 21px） */
 .addr-row {
   display: flex;
+  align-items: center;
+  min-height: var(--sz-88);
   font-size: var(--f-aux);
   margin-top: var(--s-1);
 }
@@ -315,7 +320,9 @@ onShow(() => {
   color: var(--c-text-3);
 }
 .addr-val {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--c-text-2);
 }
 .addr-link {
@@ -326,7 +333,7 @@ onShow(() => {
 }
 .addr-val.amount {
   color: var(--c-error);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
 }
 .route-head {
   display: flex;
@@ -335,6 +342,10 @@ onShow(() => {
   margin-bottom: var(--s-2);
 }
 .route-entry {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sz-88);
+  padding: 0 var(--s-2);
   font-size: var(--f-aux);
   color: var(--c-primary);
 }
@@ -358,7 +369,7 @@ onShow(() => {
 .tl-dot {
   width: var(--s-3);
   height: var(--s-3);
-  border-radius: 50%;
+  border-radius: var(--r-round);
   background: var(--c-primary);
   margin: var(--s-2) var(--s-3) 0 0;
   flex-shrink: 0;

@@ -30,8 +30,8 @@
             <u-tag v-if="item.isDefault === 1" text="默认" type="success" :plain="true" size="mini" />
           </view>
           <view v-if="!selectMode" class="addr-ops">
-            <u-icon name="edit-pen" color="var(--c-primary)" size="20" aria-label="编辑地址" @click.stop="goEdit(item.id)" />
-            <u-icon name="trash" color="var(--c-error)" size="20" aria-label="删除地址" @click.stop="handleDelete(item)" />
+            <u-icon name="edit-pen" class="op-hit" color="var(--c-primary)" size="24" aria-label="编辑地址" @click.stop="goEdit(item.id)" />
+            <u-icon name="trash" class="op-hit" color="var(--c-error)" size="24" aria-label="删除地址" @click.stop="handleDelete(item)" />
           </view>
         </view>
         <view class="addr-detail">{{ item.fullAddress || item.address || '-' }}</view>
@@ -192,7 +192,7 @@ onReachBottom(() => {
 }
 .addr-name {
   font-size: var(--f-sub);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--c-text-1);
 }
 .addr-phone {
@@ -201,13 +201,21 @@ onReachBottom(() => {
 }
 .addr-ops {
   display: flex;
-  gap: var(--s-6);
+  gap: var(--s-4);
+}
+/* 图标按钮命中区统一 44px；删除/编辑属高频或危险操作，尤其不能只留 20px */
+.op-hit {
+  width: var(--sz-88);
+  height: var(--sz-88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .addr-detail {
   margin-top: var(--s-3);
   font-size: var(--f-body);
   color: var(--c-text-2);
-  line-height: 1.5;
+  line-height: var(--lh-body);
 }
 .addr-company {
   margin-top: var(--s-1);

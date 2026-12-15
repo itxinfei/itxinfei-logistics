@@ -131,7 +131,7 @@ onLoad((opt: any) => {
 .card-title {
   font-size: var(--f-sub);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
   margin-bottom: var(--s-3);
 }
 .row {

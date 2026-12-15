@@ -196,8 +196,10 @@ onShow(() => {
 </script>
 
 <style lang="scss" scoped>
+/* 首页是 tabBar 根页：.page 默认只留 fixed-bottom-h(160rpx)，不够避开原生 tabBar(100rpx)+安全区，
+   末尾三宫格会被压住且滚不出来，这里补足 */
 .home-page {
-  padding: 0 var(--s-4) var(--s-10);
+  padding: 0 var(--s-4) calc(var(--tabbar-h) + var(--s-6) + env(safe-area-inset-bottom));
 }
 .home-head {
   display: flex;

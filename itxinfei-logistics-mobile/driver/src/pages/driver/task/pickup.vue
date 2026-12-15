@@ -159,7 +159,7 @@ onLoad((opt: any) => {
 .card-title {
   font-size: var(--f-sub);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
   margin-bottom: var(--s-3);
 }
 .row {
@@ -192,12 +192,14 @@ onLoad((opt: any) => {
 .upload-card {
   padding: var(--s-4);
 }
+/* 扫码是核心入口，命中区不得只有文字行高 */
 .scan-row {
   display: flex;
   align-items: center;
   gap: var(--s-2);
+  min-height: var(--sz-88);
   margin-top: var(--s-3);
-  padding-top: var(--s-3);
+  padding-block: var(--s-2);
   border-top: 1rpx solid var(--c-border);
 }
 .scan-text {

@@ -294,12 +294,19 @@ onLoad(async (options) => {
 
 <style lang="scss" scoped>
 .area-picker {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
+/* 省市区拼接可超长，单行省略，避免把右侧箭头挤出 */
 .area-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--f-body);
   color: var(--c-text-1);
 }

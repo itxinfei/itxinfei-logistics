@@ -215,7 +215,8 @@ async function ackItem(item: NotifyItem) {
     uni.showToast({ title: '已确认收到', icon: 'success' })
     await loadNotify()
   } catch {
-    // 失败提示交给请求层，保持列表原样供重试
+    // 列表保持原样供重试；请求层只保证网络/鉴权类失败有提示，这里补一条明确反馈，避免点了没反应
+    uni.showToast({ title: '确认失败，请重试', icon: 'none' })
   } finally {
     ackingId.value = ''
   }
@@ -585,5 +586,12 @@ onUnmounted(() => {
   padding: var(--s-4) 0;
   border-top: 1rpx solid var(--c-border);
 }
-.sub-link { color: var(--c-text-2); padding: var(--s-2) var(--s-4); }
+/* 次要入口是 text 元素，用 inline-flex 才能撑出 44px 命中区 */
+.sub-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sz-88);
+  padding: 0 var(--s-4);
+  color: var(--c-text-2);
+}
 </style>

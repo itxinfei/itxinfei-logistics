@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.DTO;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -119,6 +120,7 @@ public class LoadPlanDTO implements Serializable {
     private String sealNo;
 
     @Schema(description = "计划发车时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime planDepartureTime;
 
     @Schema(description = "待人工/异常原因码")
@@ -131,15 +133,18 @@ public class LoadPlanDTO implements Serializable {
     private Long confirmedBy;
 
     @Schema(description = "确认时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime confirmTime;
 
     @Schema(description = "封签人")
     private Long sealedBy;
 
     @Schema(description = "封签时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime sealedTime;
 
     @Schema(description = "卸车完成时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime unloadedTime;
 
     @Schema(description = "取消原因")
@@ -149,6 +154,7 @@ public class LoadPlanDTO implements Serializable {
     private String remark;
 
     @Schema(description = "创建时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;
 
     @Schema(description = "装车清单")

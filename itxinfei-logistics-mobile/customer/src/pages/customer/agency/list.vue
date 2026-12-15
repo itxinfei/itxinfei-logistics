@@ -203,6 +203,11 @@ onReachBottom(() => {
   padding: var(--s-3) 0 0;
 }
 .tab-item {
+  /* 命中区 44px：切换是高频操作，原内边距+字号只有约 24px */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--sz-88);
   padding: var(--s-1) var(--s-4);
   font-size: var(--f-sub);
   color: var(--c-text-2);
@@ -211,7 +216,7 @@ onReachBottom(() => {
 }
 .tab-item--active {
   color: var(--c-primary);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   background-color: var(--c-primary-light);
 }
 .loc-bar {
@@ -225,6 +230,10 @@ onReachBottom(() => {
   color: var(--c-text-3);
 }
 .loc-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sz-88);
+  padding: 0 var(--s-3);
   font-size: var(--f-tip);
   color: var(--c-primary);
 }
@@ -243,6 +252,7 @@ onReachBottom(() => {
   align-items: center;
   justify-content: flex-end;
   gap: var(--s-1);
+  min-height: var(--sz-88);
   margin-top: var(--s-4);
   padding-top: var(--s-3);
   border-top: 1rpx solid var(--c-border);
@@ -262,7 +272,7 @@ onReachBottom(() => {
 }
 .agency-name {
   font-size: var(--f-sub);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--c-text-1);
 }
 .agency-row {

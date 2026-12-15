@@ -302,7 +302,7 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
   margin-top: var(--s-4);
   color: var(--c-text-1);
   font-size: var(--f-title);
-  font-weight: 700;
+  font-weight: var(--fw-semibold);
   letter-spacing: 1rpx;
 }
 .login-slogan {
@@ -329,7 +329,7 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
 .login-title {
   margin: 0;
   font-size: var(--f-title);
-  font-weight: 700;
+  font-weight: var(--fw-semibold);
   color: var(--c-text-1);
 }
 .login-sub {
@@ -402,7 +402,7 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
 .remember-box {
   width: var(--sz-44);
   height: var(--sz-44);
-  border-radius: 50%;
+  border-radius: var(--r-round);
   border: 2rpx solid var(--c-text-4);
   display: flex;
   align-items: center;
@@ -438,7 +438,7 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
 .privacy-mask {
   position: fixed;
   inset: 0;
-  z-index: 10050;
+  z-index: var(--z-modal);
   display: flex;
   align-items: flex-end;
   background: var(--c-mask);
@@ -457,7 +457,7 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
 .privacy-sheet__title {
   text-align: center;
   font-size: var(--f-sub);
-  font-weight: 700;
+  font-weight: var(--fw-semibold);
   color: var(--c-text-1);
 }
 .privacy-sheet__body {
@@ -467,7 +467,7 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
 .privacy-sheet__text {
   display: block;
   font-size: var(--f-aux);
-  line-height: 1.65;
+  line-height: var(--lh-body);
   color: var(--c-text-2);
 }
 .privacy-sheet__link {
@@ -496,6 +496,6 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
   background: var(--c-primary);
   border-color: var(--c-primary);
   color: var(--c-primary-on);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 </style>

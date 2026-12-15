@@ -99,6 +99,7 @@ public class LoadPlanPreviewService {
     @Autowired
     private OrgFeign orgFeign;
     @Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("jackson2ObjectMapper")
     private ObjectMapper objectMapper;
     @Autowired
     private DynamicConfigService dynamicConfigService;

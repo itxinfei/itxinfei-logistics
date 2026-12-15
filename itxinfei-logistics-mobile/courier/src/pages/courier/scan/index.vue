@@ -221,11 +221,16 @@ onUnmounted(() => {
 .scan-title {
   color: var(--c-primary-on);
   font-size: var(--f-sub);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
+/* 关闭/重开都是高频操作，命中区统一 44px */
 .scan-close {
-  padding: var(--s-2) var(--s-4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--sz-88);
+  min-height: var(--sz-88);
   border-radius: var(--r-round);
   background: var(--c-reverse-16);
 }
@@ -313,13 +318,17 @@ onUnmounted(() => {
 .scan-hint {
   color: var(--c-primary-on);
   font-size: var(--f-tip);
-  line-height: 1.6;
+  line-height: var(--lh-body);
   text-align: center;
 }
 
 .scan-retry {
   align-self: center;
-  padding: var(--s-2) var(--s-4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--sz-88);
+  padding: 0 var(--s-5);
   border: 1rpx solid var(--c-reverse-40);
   border-radius: var(--r-round);
 }
@@ -332,7 +341,7 @@ onUnmounted(() => {
 .scan-note {
   color: var(--c-reverse-70);
   font-size: var(--f-tip);
-  line-height: 1.6;
+  line-height: var(--lh-body);
   text-align: center;
 }
 </style>

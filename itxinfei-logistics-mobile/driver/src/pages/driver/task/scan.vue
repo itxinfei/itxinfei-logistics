@@ -16,7 +16,7 @@
           :loading="scanning"
           @click="onScan"
         ></u-button>
-        <u-gap height="20"></u-gap>
+        <view class="gap-sm"></view>
         <view v-if="lastResult" class="scan-result" aria-live="polite">
           <text class="sr-label">最近一次扫码</text>
           <text class="sr-value">{{ lastResult.scanCode }}</text>
@@ -92,7 +92,7 @@ onLoad((opt: any) => {
 .card-title {
   font-size: var(--f-sub);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
   margin-bottom: var(--s-3);
 }
 .mode-row {

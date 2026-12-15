@@ -18,11 +18,11 @@
 
 <p align="center">
   <b>Cloudflare</b>　
-  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/"><b>🌐 官网</b></a> ·
-  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/admin/"><b>🖥 后台演示</b></a> ·
-  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/app/customer/"><b>📱 客户端 H5</b></a> ·
-  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/app/courier/"><b>📦 快递员端</b></a> ·
-  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/app/driver/"><b>🚚 司机端</b></a>
+  <a href="https://itxinfei-logistics.pages.dev/"><b>🌐 官网</b></a> ·
+  <a href="https://itxinfei-logistics.pages.dev/demo/admin/"><b>🖥 后台演示</b></a> ·
+  <a href="https://itxinfei-logistics.pages.dev/demo/app/customer/"><b>📱 客户端 H5</b></a> ·
+  <a href="https://itxinfei-logistics.pages.dev/demo/app/courier/"><b>📦 快递员端</b></a> ·
+  <a href="https://itxinfei-logistics.pages.dev/demo/app/driver/"><b>🚚 司机端</b></a>
 </p>
 
 <p align="center">
