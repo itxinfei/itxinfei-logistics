@@ -36,6 +36,13 @@
 			<artifactId>itxinfei-logistics-service-oms-domain</artifactId>
 			<version>1.0.0</version>
 		</dependency>
+		<!-- 站内信 + 按角色查用户（《79》卡 B ②：理赔超期升级提醒要投递到「登记人 + 财务角色」，
+		     这两项能力都在 auth，走 auth-api 的 Feign；本模块此前无跨服务调用，故同时补 @EnableFeignClients） -->
+		<dependency>
+			<groupId>com.itxinfei</groupId>
+			<artifactId>itxinfei-logistics-service-auth-api</artifactId>
+			<version>1.0.0</version>
+		</dependency>
 		<!-- 状态机校验器（StateTransitionValidator）：唯一真源在 service-state 模块 -->
 		<dependency>
 			<groupId>com.itxinfei</groupId>
