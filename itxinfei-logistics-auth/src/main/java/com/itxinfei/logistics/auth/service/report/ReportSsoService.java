@@ -94,12 +94,25 @@ public class ReportSsoService {
         }
     }
 
-    /** 拼 iframe 地址：<base>?token=xxx&thirdPartyType=xinfei */
-    public String buildIframeUrl(String ticket) {
+    /**
+     * 拼 iframe 地址：<base>?token=xxx&thirdPartyType=xinfei&userName=xxx
+     *
+     * <p>userName 是给报表前端「右上角用户名」用的：引擎前端只是在 setup 里
+     * {@code ref(localStorage.getItem('userName'))} 读一次，而它的登录流程会先把
+     * 这个键写成字符串 "undefined" 再写真实值，React 式的响应式 refresh 不会发生，
+     * 于是页头永远停在 undefined。把主站账号放进 URL，由报表前端 index.html 的
+     * 注入脚本在 app 启动前落进 localStorage，页头就能显示主站账号（admin / 姓名）。</p>
+     */
+    public String buildIframeUrl(String ticket, String displayName) {
         String base = uiBaseUrl == null ? "" : uiBaseUrl.trim();
         String sep = base.contains("?") ? "&" : "?";
-        return base + sep + "token=" + URLEncoder.encode(ticket, StandardCharsets.UTF_8)
-                + "&thirdPartyType=" + URLEncoder.encode(thirdPartyType, StandardCharsets.UTF_8);
+        StringBuilder sb = new StringBuilder(base).append(sep)
+                .append("token=").append(URLEncoder.encode(ticket, StandardCharsets.UTF_8))
+                .append("&thirdPartyType=").append(URLEncoder.encode(thirdPartyType, StandardCharsets.UTF_8));
+        if (displayName != null && !displayName.isBlank()) {
+            sb.append("&userName=").append(URLEncoder.encode(displayName, StandardCharsets.UTF_8));
+        }
+        return sb.toString();
     }
 }
 

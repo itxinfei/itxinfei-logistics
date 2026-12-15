@@ -59,8 +59,10 @@ public class ReportSsoController {
                 name == null ? null : String.valueOf(name));
 
         Map<String, Object> data = new LinkedHashMap<>();
+        String displayName = name != null ? String.valueOf(name)
+                : (account == null ? null : String.valueOf(account));
         data.put("ticket", ticket);
-        data.put("url", reportSsoService.buildIframeUrl(ticket));
+        data.put("url", reportSsoService.buildIframeUrl(ticket, displayName));
         data.put("thirdPartyType", reportSsoService.thirdPartyType());
         data.put("expireSeconds", reportSsoService.ttlSeconds());
         log.info("报表中心打开: userId={}", userId);
