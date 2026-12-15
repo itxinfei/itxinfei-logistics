@@ -28,7 +28,7 @@
       </view>
     </StatusBlock>
 
-    <u-gap height="12"></u-gap>
+    <view class="gap-xs"></view>
     <text class="tip">每 10 秒刷新快递员实时位置</text>
   </view>
 </template>
@@ -201,7 +201,7 @@ onUnload(() => {
   display: block;
   font-size: var(--f-sub);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
   margin-bottom: var(--s-2);
 }
 .node {

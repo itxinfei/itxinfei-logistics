@@ -497,7 +497,7 @@ onLoad((opt: any) => {
 .card-title {
   font-size: var(--f-sub);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
   margin-bottom: var(--s-3);
 }
 .row {
@@ -507,10 +507,19 @@ onLoad((opt: any) => {
   padding: var(--s-2) 0;
 }
 .label {
+  flex: 0 0 auto;
+  margin-right: var(--s-2);
   font-size: var(--f-body);
   color: var(--c-text-3);
 }
+/* 值字段允许收缩并省略，长单号/地址/车牌不撑破整行 */
 .value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
   font-size: var(--f-body);
   color: var(--c-text-1);
 }
@@ -518,6 +527,7 @@ onLoad((opt: any) => {
   display: flex;
   align-items: center;
   gap: var(--s-1);
+  min-height: var(--sz-88);
 }
 .order-item {
   display: flex;
@@ -542,11 +552,17 @@ onLoad((opt: any) => {
   padding: var(--s-2) 0;
   border-top: 1rpx solid var(--c-border);
 }
+/* 配载清单左侧允许收缩，长单号省略；右侧数量/标签固定不挤压 */
 .order-main {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
 .order-no {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--f-aux);
   color: var(--c-text-2);
 }
@@ -556,6 +572,7 @@ onLoad((opt: any) => {
   margin-top: var(--s-1);
 }
 .order-side {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: var(--s-1);

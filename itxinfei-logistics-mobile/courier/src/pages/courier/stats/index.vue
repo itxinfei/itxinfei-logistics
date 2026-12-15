@@ -11,20 +11,24 @@
       </picker>
     </view>
 
-    <!-- 完成量统计：取件 / 派件 / 合计 -->
+    <!-- 完成量统计：取件 / 派件 / 合计；失败给「—」与重试，不把失败伪装成 0（对齐首页口径） -->
     <view class="card stat-card">
       <view class="stat-item">
-        <text class="stat-num">{{ pickupCount }}</text>
+        <text class="stat-num">{{ statFailed ? '—' : pickupCount }}</text>
         <text class="stat-label">取件完成</text>
       </view>
       <view class="stat-item">
-        <text class="stat-num">{{ dispatchCount }}</text>
+        <text class="stat-num">{{ statFailed ? '—' : dispatchCount }}</text>
         <text class="stat-label">派件完成</text>
       </view>
       <view class="stat-item">
-        <text class="stat-num">{{ totalCount }}</text>
+        <text class="stat-num">{{ statFailed ? '—' : totalCount }}</text>
         <text class="stat-label">合计</text>
       </view>
+    </view>
+    <view v-if="statFailed" class="stat-error">
+      <text class="t-tip">完成量暂不可用</text>
+      <u-button type="primary" plain size="mini" text="重试" @click="loadStats" />
     </view>
 
     <!-- 当日已完成任务明细 -->
@@ -72,6 +76,8 @@ const today = fmtDate(new Date())
 const date = ref(today)
 const pickupCount = ref(0)
 const dispatchCount = ref(0)
+// 计数失败可见：两个请求都失败才算失败，避免单侧抖动就整块显示 —
+const statFailed = ref(false)
 const list = ref<any[]>([])
 const loading = ref(false)
 const error = ref(false)
@@ -98,6 +104,8 @@ async function loadStats() {
     courierCount({ ...params, taskType: TASK_TYPE_PICKUP }).catch(() => null),
     courierCount({ ...params, taskType: TASK_TYPE_DISPATCH }).catch(() => null),
   ])
+  // 两个计数都拿不到才算失败；否则按各自结果显示，失败侧归零
+  statFailed.value = !pickupRes && !dispatchRes
   pickupCount.value = (pickupRes && pickupRes.count) || 0
   dispatchCount.value = (dispatchRes && dispatchRes.count) || 0
 }
@@ -188,7 +196,7 @@ onReachBottom(() => {
 }
 .stat-num {
   font-size: var(--f-hero);
-  font-weight: 700;
+  font-weight: var(--fw-semibold);
   color: var(--c-primary);
 }
 .stat-label {
@@ -196,10 +204,18 @@ onReachBottom(() => {
   font-size: var(--f-tip);
   color: var(--c-text-3);
 }
+.stat-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-error);
+  margin-bottom: var(--s-4);
+}
+.stat-error .u-button { margin-left: var(--s-3); }
 .section-title {
   margin: var(--s-4) var(--s-4) 0;
   font-size: var(--f-sub);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--c-text-1);
 }
 .list-wrap {
@@ -224,7 +240,7 @@ onReachBottom(() => {
 .task-no {
   font-size: var(--f-body);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
 }
 .task-body {
   margin-top: var(--s-2);

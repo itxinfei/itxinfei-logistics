@@ -183,8 +183,10 @@ onPullDownRefresh(() => loadData())
 <style lang="scss" scoped>
 .list-wrap {
   margin-top: var(--s-3);
-  /* .page 只预留 fixed-bottom-h，本页操作条还抬在原生 tabBar 之上，需再补 tabbar-h，否则滚到底仍被压住 */
-  padding-bottom: calc(var(--s-8) * 2.5 + var(--tabbar-h));
+  /* 避让量要算准：.page 已留 184rpx(fixed-bottom-h + s-6)，而操作条抬在 tabBar(100rpx) 之上、
+     栏高 112rpx(=s-3*2 + 88)，合计需 212rpx，故此处只补差值 28rpx + 安全区。
+     原来两套占位直接相加会多出约 160rpx 空洞 */
+  padding-bottom: calc(var(--s-7) + env(safe-area-inset-bottom));
 }
 .state-wrap {
   padding-top: var(--sz-120);
@@ -223,6 +225,7 @@ onPullDownRefresh(() => loadData())
   display: flex;
   align-items: center;
   gap: var(--s-2);
+  min-width: 0;
 }
 .bar-btn {
   flex: 1;
@@ -232,10 +235,16 @@ onPullDownRefresh(() => loadData())
   justify-content: space-between;
   align-items: center;
 }
+/* 单号占主宽并省略，长单号不挤压右侧标签 */
 .task-no {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--f-body);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
 }
 .task-type {
   margin-top: var(--s-2);

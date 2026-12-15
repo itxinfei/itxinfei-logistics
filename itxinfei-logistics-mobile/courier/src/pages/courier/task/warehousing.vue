@@ -152,7 +152,7 @@ function pushBatch(code: string, ok: boolean, msg: string) {
   display: block;
   font-size: var(--f-sub);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
 }
 .desc {
   display: block;
@@ -165,7 +165,7 @@ function pushBatch(code: string, ok: boolean, msg: string) {
   font-size: var(--f-body);
   color: var(--c-text-1);
   margin-top: var(--s-3);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
 }
 .scan-head {
   display: flex;
@@ -179,7 +179,7 @@ function pushBatch(code: string, ok: boolean, msg: string) {
 .count-num {
   font-size: var(--f-sub);
   color: var(--c-primary);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
 }
 .batch-list {
   margin-top: var(--s-3);

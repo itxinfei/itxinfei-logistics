@@ -22,7 +22,7 @@
       <view class="row"><text class="row-key">账号</text><text class="row-val">{{ profile?.account || '—' }}</text></view>
     </view>
 
-    <u-gap height="20"></u-gap>
+    <view class="gap-sm"></view>
     <u-button type="error" plain text="退出登录" shape="circle" @click="onLogout"></u-button>
     <view class="version">心飞物流 v{{ appVersion }}</view>
   </view>
@@ -108,7 +108,7 @@ onShow(() => loadProfile())
 .profile-name {
   font-size: var(--f-sub);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
 }
 .profile-role {
   font-size: var(--f-aux);

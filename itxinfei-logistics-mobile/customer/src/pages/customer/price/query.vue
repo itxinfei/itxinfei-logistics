@@ -1,6 +1,15 @@
 <template>
   <view class="page">
-    <u-navbar title="运费查询" :auto-back="true" :borderBottom="false" bgColor="var(--c-primary)" placeholder />
+    <!-- 红底导航必须显式给浅色前景，否则 uview 回退深灰 #1D2129 压 #CC0029，对比度不足 -->
+    <u-navbar
+      title="运费查询"
+      :auto-back="true"
+      :borderBottom="false"
+      bgColor="var(--c-primary)"
+      title-color="var(--c-primary-on)"
+      left-icon-color="var(--c-primary-on)"
+      placeholder
+    />
 
     <u-form ref="formRef" :model="form" :rules="formRules" errorType="none">
       <!-- 地址信息：复用地址簿选择回传（与寄件页同一交互） -->
@@ -212,7 +221,7 @@ onUnmounted(() => {
 <style lang="scss" scoped>
 .card-title {
   font-size: var(--f-sub);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--c-text-1);
   margin-bottom: var(--s-3);
 }
@@ -224,7 +233,7 @@ onUnmounted(() => {
 .addr-icon {
   width: var(--s-11);
   height: var(--s-11);
-  border-radius: 50%;
+  border-radius: var(--r-round);
   color: var(--c-primary-on);
   font-size: var(--f-body);
   display: flex;
@@ -262,12 +271,17 @@ onUnmounted(() => {
   color: var(--c-text-2);
 }
 .picker-cell {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 .picker-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--f-body);
   color: var(--c-text-1);
 }
@@ -289,7 +303,7 @@ onUnmounted(() => {
 }
 .price-value {
   font-size: var(--f-display);
-  font-weight: 700;
+  font-weight: var(--fw-semibold);
   color: var(--c-primary);
 }
 .price-tip {

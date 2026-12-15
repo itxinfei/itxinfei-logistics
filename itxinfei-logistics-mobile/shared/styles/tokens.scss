@@ -240,6 +240,8 @@ $tabbar-h: 100rpx;
     box-sizing: border-box;
   }
 
+  /* 卡片：描边与阴影二选一，这里定稿用描边（DESIGN.md §5 首句）。
+     移动端卡面小，叠 1px 描边 + 阴影会出脏边；确需浮起的场景再单独用 --shadow-float。 */
   .card {
     background: var(--c-surface);
     border: 1rpx solid var(--c-border);
@@ -247,8 +249,11 @@ $tabbar-h: 100rpx;
     padding: var(--s-4);
     margin-bottom: var(--s-3);
     box-sizing: border-box;
-    box-shadow: var(--shadow-card);
   }
+
+  /* 块间留白：替代 <u-gap> 的字面高度属性，走间距标尺 */
+  .gap-xs { height: var(--s-3); }
+  .gap-sm { height: var(--s-5); }
 
   // 次级入口卡：浅灰底、无描边无阴影（DESIGN.md §5）
   .card-fill {
@@ -285,11 +290,30 @@ $tabbar-h: 100rpx;
     padding-bottom: calc(var(--s-3) + env(safe-area-inset-bottom));
     background: var(--c-surface);
     border-top: 1rpx solid var(--c-border);
+    /* 底部操作条用浮层阴影（DESIGN.md §5），与页面内容拉开层次 */
+    box-shadow: var(--shadow-float);
     box-sizing: border-box;
   }
 
   .action-bar > * {
     flex: 0 0 auto;
+  }
+
+  /* 底栏按钮触控热区收口：uview normal=40px / mini=22px，均低于自定 44px 下限。
+     单个主按钮撑满整栏；多按钮时保持内容宽、随 .action-bar 横向滑动，不换行。 */
+  .action-bar > .u-button {
+    min-height: var(--sz-88);
+  }
+  .action-bar > .u-button:only-child {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* 内联/救援小按钮（原 size="mini"，22px 高，失败态唯一入口点不中）统一撑到 44px */
+  .u-button--mini {
+    min-height: var(--sz-88);
+    padding-left: var(--s-5);
+    padding-right: var(--s-5);
   }
 
   // tab 页专用：固定在原生 tabBar 之上，避免被遮挡或点穿

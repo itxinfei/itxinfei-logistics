@@ -70,6 +70,6 @@ async function onConfirm() {
   font-size: var(--f-body);
   color: var(--c-text-1);
   margin-top: var(--s-3);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
 }
 </style>

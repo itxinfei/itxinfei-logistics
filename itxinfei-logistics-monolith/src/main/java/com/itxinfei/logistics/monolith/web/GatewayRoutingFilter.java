@@ -57,7 +57,9 @@ public class GatewayRoutingFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/api/");
+        String uri = request.getRequestURI();
+        // 处理 /api/*（前端网关入口）+ /__svc/* /__bff/*（Feign 回环/内部路径）
+        return !(uri.startsWith("/api/") || uri.startsWith("/__svc/") || uri.startsWith("/__bff/"));
     }
 
     @Override
@@ -72,24 +74,26 @@ public class GatewayRoutingFilter extends OncePerRequestFilter {
                 ? uri.substring(contextPath.length())
                 : uri;
 
+        String targetPath = path;
+        boolean needRewrite = false;
+
         String[] segments = path.split("/");
-        if (segments.length < 3) {
-            filterChain.doFilter(request, response);
-            return;
-        }
-        String externalPrefix = "/" + segments[1] + "/" + segments[2];
-        String modulePrefix = ROUTES.get(externalPrefix);
-        if (modulePrefix == null) {
-            filterChain.doFilter(request, response);
-            return;
+        if (segments.length >= 3) {
+            String externalPrefix = "/" + segments[1] + "/" + segments[2];
+            String modulePrefix = ROUTES.get(externalPrefix);
+            if (modulePrefix != null) {
+                // 前端网关路径改写：/api/<bff|svc>/* → /__bff/* 或 /__svc/*
+                StringBuilder target = new StringBuilder(modulePrefix);
+                for (int i = 3; i < segments.length; i++) {
+                    target.append('/').append(segments[i]);
+                }
+                targetPath = target.toString();
+                needRewrite = true;
+            }
         }
 
-        StringBuilder target = new StringBuilder(modulePrefix);
-        for (int i = 3; i < segments.length; i++) {
-            target.append('/').append(segments[i]);
-        }
-        String targetPath = target.toString();
-
+        // 不管有没有路径改写，都生成 Same-Token 并按 token 解析身份头。
+        // 前端网关路径需要；Feign 回环的 /__svc/* /__bff/* 路径同样需要（monolith 内部 SameTokenAuthInterceptor 校验）。
         String sameToken;
         try {
             sameToken = SaSameUtil.getToken();
@@ -98,9 +102,6 @@ public class GatewayRoutingFilter extends OncePerRequestFilter {
             sameToken = null;
         }
 
-        // 复刻网关 ForwardSameTokenFilter：按 token 解析登录用户ID与租户ID并注入下游头。
-        // 内部服务（如 base CarrierController）依赖 userid 头做身份校验，
-        // 多租户插件依赖 tenantId 头，缺失会回落租户 0 导致 401/查询恒空。
         String tokenValue = request.getHeader("token");
         String userId = null;
         String tenantId = null;
@@ -122,11 +123,14 @@ public class GatewayRoutingFilter extends OncePerRequestFilter {
             } catch (Exception ignore) {
                 // 会话异常不阻断
             }
+            if (needRewrite || uri.startsWith("/__svc/") || uri.startsWith("/__bff/")) {
+                System.err.println("[MONO-ROUTE] uri=" + uri + " → target=" + targetPath
+                        + " userId=" + userId + " tenantId=" + tenantId);
+            }
         }
 
         RewrittenRequest rewritten = new RewrittenRequest(request, targetPath,
                 sameToken, userId, tenantId);
-        // 基于改写后的 servletPath 重新解析并缓存路径，确保后续 handler 与拦截器使用新路径
         org.springframework.web.util.ServletRequestPathUtils.parseAndCache(rewritten);
         filterChain.doFilter(rewritten, response);
     }

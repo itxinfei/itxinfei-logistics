@@ -121,7 +121,7 @@ onShow(() => loadData())
 .order-no {
   font-size: var(--f-body);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
 }
 .order-body {
   margin-top: var(--s-2);

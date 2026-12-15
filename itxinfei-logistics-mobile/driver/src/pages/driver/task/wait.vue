@@ -125,10 +125,17 @@ onReachBottom(() => {
   justify-content: space-between;
   align-items: center;
 }
+.order-head .u-tag { flex-shrink: 0; }
+/* 单号可超长，占主宽并省略，不挤压状态标签 */
 .order-no {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--f-body);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
 }
 .order-body {
   margin-top: var(--s-2);

@@ -197,7 +197,7 @@ const goBack = () => {
 }
 .agreement-banner__title {
   font-size: var(--f-aux);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--c-primary);
 }
 .agreement-banner__desc {
@@ -221,7 +221,7 @@ const goBack = () => {
 }
 .agreement-doc__title {
   font-size: var(--f-sub);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   line-height: var(--lh-tight);
   color: var(--c-text-1);
 }
@@ -237,7 +237,7 @@ const goBack = () => {
 }
 .agreement-section__h {
   font-size: var(--f-body);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--c-text-1);
 }
 .agreement-section__p {

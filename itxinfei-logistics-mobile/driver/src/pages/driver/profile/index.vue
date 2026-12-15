@@ -37,7 +37,7 @@
       </view>
     </view>
 
-    <u-gap height="20"></u-gap>
+    <view class="gap-sm"></view>
     <view class="card">
       <view class="row menu-row" hover-class="row-hover" @click="goCarInfo">
         <text class="label">我的车辆</text>
@@ -47,7 +47,7 @@
       </view>
     </view>
 
-    <u-gap height="20"></u-gap>
+    <view class="gap-sm"></view>
     <u-button
       type="error"
       text="退出登录"
@@ -170,17 +170,28 @@ onShow(() => loadProfile())
   font-size: var(--f-aux);
   margin-top: var(--s-1);
 }
+/* 个人中心行（含登出等可点项）命中区统一 44px */
 .row {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  min-height: var(--sz-88);
   padding: var(--s-3) 0;
 }
 .label {
+  flex: 0 0 auto;
+  margin-right: var(--s-2);
   font-size: var(--f-body);
   color: var(--c-text-3);
 }
+/* 值字段允许收缩并省略，长手机号/姓名不撑破整行 */
 .value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
   font-size: var(--f-body);
   color: var(--c-text-1);
 }

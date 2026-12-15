@@ -42,7 +42,14 @@
       <view class="photo-list">
         <view class="photo-item" v-for="(p, idx) in photos" :key="idx">
           <image :src="p.url" class="photo-img" mode="aspectFill"></image>
-          <u-icon name="close-circle" class="photo-del" aria-label="删除照片" @click="removePhoto(idx)"></u-icon>
+          <u-icon
+            name="close-circle"
+            class="photo-del"
+            size="24"
+            color="var(--c-error)"
+            aria-label="删除照片"
+            @click="removePhoto(idx)"
+          ></u-icon>
         </view>
         <view class="photo-add" @click="onChoosePhoto">
           <u-icon name="camera" size="44" color="var(--c-text-3)"></u-icon>
@@ -187,14 +194,19 @@ onLoad((opt: any) => {
   font-size: var(--f-aux);
   color: var(--c-text-2);
 }
+/* 纯文字链也要满足 44px 触控热区 */
 .loc-retry {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sz-88);
+  padding: 0 var(--s-3);
   font-size: var(--f-tip);
   color: var(--c-primary);
 }
 .card-title {
   font-size: var(--f-sub);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
   margin-bottom: var(--s-3);
 }
 .photo-list {
@@ -212,10 +224,16 @@ onLoad((opt: any) => {
   height: var(--sz-160);
   border-radius: var(--r-sm);
 }
+/* 删除是危险操作：命中区撑到 44px，白底圆片同步放大、图标居中 */
 .photo-del {
   position: absolute;
-  top: calc(var(--s-2) * -1);
-  right: calc(var(--s-2) * -1);
+  top: 0;
+  right: 0;
+  width: var(--sz-88);
+  height: var(--sz-88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: var(--c-surface);
   border-radius: var(--r-round);
 }

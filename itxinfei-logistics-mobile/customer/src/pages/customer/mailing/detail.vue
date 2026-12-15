@@ -283,7 +283,7 @@ onLoad((options) => {
 }
 .card-title {
   font-size: var(--f-sub);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--c-text-1);
   margin-bottom: var(--s-4);
 }
@@ -297,7 +297,7 @@ onLoad((options) => {
 .info-value { color: var(--c-text-1); }
 .pickup-code {
   font-size: var(--f-sub);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
   color: var(--c-primary);
 }
 .info-copy {
@@ -344,7 +344,7 @@ onLoad((options) => {
 .node-dot {
   width: var(--s-4);
   height: var(--s-4);
-  border-radius: 50%;
+  border-radius: var(--r-round);
   background: var(--c-primary);
   margin-top: var(--s-2);
   flex-shrink: 0;
@@ -366,11 +366,12 @@ onLoad((options) => {
   font-size: var(--f-tip);
   color: var(--c-text-3);
 }
-.detail-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-4);
-  padding-bottom: var(--s-6);
+/* 底栏保持全局口径：单行不换行、安全区占位由 .action-bar 统一承载；
+   按钮多时横向滑动（真源「宁可滑也不换行」），不换行顶破 .page 固定预留 */
+.detail-actions { gap: var(--s-4); }
+.action-btn {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
 }
-.action-btn { flex: 1; }
 </style>

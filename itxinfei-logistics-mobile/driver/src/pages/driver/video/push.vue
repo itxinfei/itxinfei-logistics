@@ -85,7 +85,7 @@ onUnmounted(stop);
 .ph-title {
   font-size: var(--f-title);
   color: var(--c-text-1);
-  font-weight: bold;
+  font-weight: var(--fw-semibold);
   margin-top: var(--s-4);
 }
 .ph-desc {
