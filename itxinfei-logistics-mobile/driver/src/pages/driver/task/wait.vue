@@ -80,11 +80,19 @@ async function loadData(refresh = true) {
     loadStatus.value = list.value.length >= total.value ? 'nomore' : 'loadmore'
   } catch (e) {
     // 首屏失败进入错态（保留已加载数据，避免整页清空）
-    if (list.value.length === 0) error.value = true
+    if (list.value.length === 0) {
+      error.value = true
+      return false
+    }
+    // 续页失败：页码回滚并明确提示，不静默丢一页
+    page.value -= 1
+    uni.showToast({ title: '加载更多失败，请重试', icon: 'none' })
+    return false
   } finally {
     loading.value = false
     uni.stopPullDownRefresh()
   }
+  return true
 }
 
 function goDetail(id: string) {
@@ -95,7 +103,7 @@ function goDetail(id: string) {
 onShow(() => loadData())
 onPullDownRefresh(() => loadData())
 onReachBottom(() => {
-  if (list.value.length < total.value) {
+  if (!loading.value && list.value.length < total.value) {
     page.value += 1
     loadData(false)
   }

@@ -66,6 +66,7 @@ import { useUserStore } from '@/common/store/user'
 import { LOGIN_PAGE } from '@/common/config'
 import { maskName, maskPhone } from '@/common/utils/desensitive'
 import { onShow } from '@dcloudio/uni-app'
+import { safeReLaunch } from '@/common/nav.js'
 import { version as appVersion } from '../../../../package.json'
 
 const userStore = useUserStore()
@@ -109,9 +110,9 @@ function onLogout() {
     content: '确认退出登录？',
     success: (res) => {
       if (res.confirm) {
-        // 修改点：清除登录态后跳登录页
+        // 清除登录态后跳登录页
         userStore.logout()
-        uni.reLaunch({ url: LOGIN_PAGE })
+        safeReLaunch(LOGIN_PAGE)
       }
     },
   })

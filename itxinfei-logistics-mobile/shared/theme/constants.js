@@ -23,7 +23,7 @@ export const MAP_LINE = '#CC0029'
 
 /** 静态路线示意图（内联 SVG 占位图）专用色，与 tokens.scss 中性色一一对应 */
 export const SVG_FILL = '#F2F3F5'
-export const SVG_TRACK = '#DCDFE4'
+export const SVG_TRACK = '#E5E6EB'
 export const SVG_DOT = '#8A93A0'
 export const SVG_INK = '#1D2129'
 export const SVG_SUB = '#626E7E'

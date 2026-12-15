@@ -107,7 +107,7 @@ import ErrorBar from '@shared/ui/ErrorBar.vue'
 import { taskDetail, taskRoute, pickupArrive } from '@/common/api/courier'
 import { taskStatusView, taskTypeView } from '@/common/constants'
 import { maskName, maskPhone } from '@/common/utils/desensitive'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 
 const id = ref('')
 const detail = ref<any>(null)
@@ -257,6 +257,17 @@ function navTo(address?: string) {
 onLoad((options: any) => {
   id.value = options?.id || ''
   loadDetail()
+})
+
+// 签收/拒收/入库/交接等操作页返回后任务状态会变：onShow 重新拉详情，避免按钮与状态陈旧可重复提交。
+// 首屏跳过一次，避免与 onLoad 的首次 loadDetail 重复请求。
+let firstShow = true
+onShow(() => {
+  if (firstShow) {
+    firstShow = false
+    return
+  }
+  if (id.value) loadDetail()
 })
 </script>
 

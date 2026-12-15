@@ -109,7 +109,9 @@ import { TENANT_CODE } from '../../../common/config';
 const userStore = useUserStore();
 const loading = ref(false);
 const errorMsg = ref('');
-const privacyAgreed = ref(uni.getStorageSync('cst_privacy_agreed') === '1');
+// 与司机/快递员端同规则带端后缀，避免三端共用一键值互相串状态
+const PRIVACY_KEY = 'cst_privacy_agreed_customer';
+const privacyAgreed = ref(uni.getStorageSync(PRIVACY_KEY) === '1');
 const privacyVisible = ref(false);
 const PRIVACY_TEXT =
   '为向您提供寄件、查件、轨迹等服务，我们需要收集您的手机号、地址、订单及位置信息（最小必要）。完整政策见《隐私政策》。拒绝授权将无法登录。';
@@ -165,7 +167,7 @@ const showPrivacy = () => {
 };
 
 const acceptPrivacy = () => {
-  uni.setStorageSync('cst_privacy_agreed', '1');
+  uni.setStorageSync(PRIVACY_KEY, '1');
   privacyAgreed.value = true;
   privacyVisible.value = false;
   errorMsg.value = '';
@@ -321,7 +323,7 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
   animation: card-up var(--dur-med, 280ms) var(--ease-out, cubic-bezier(.16,1,.3,1)) both;
 }
 @keyframes card-up {
-  from { opacity: 0; transform: translateY(20px); }
+  from { opacity: 0; transform: translateY(var(--s-9)); }
   to   { opacity: 1; transform: none; }
 }
 .login-title {
@@ -449,7 +451,7 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
   animation: sheet-up var(--dur-med, 280ms) var(--ease-out, cubic-bezier(.16, 1, .3, 1)) both;
 }
 @keyframes sheet-up {
-  from { transform: translateY(24px); opacity: 0; }
+  from { transform: translateY(var(--s-10)); opacity: 0; }
   to   { transform: none; opacity: 1; }
 }
 .privacy-sheet__title {

@@ -75,7 +75,7 @@
 		{
 			"path": "pages/driver/task/scan",
 			"style": {
-				"navigationBarTitleText": "扫码接单"
+				"navigationBarTitleText": "装卸车扫码"
 			}
 		},
 		{

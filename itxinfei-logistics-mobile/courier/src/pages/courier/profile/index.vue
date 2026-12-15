@@ -35,6 +35,7 @@ import { useUserStore } from '@/common/store/user'
 import { maskPhone, maskName } from '@/common/utils/desensitive'
 import { LOGIN_PAGE } from '@/common/config'
 import { onShow } from '@dcloudio/uni-app'
+import { safeReLaunch } from '@/common/nav.js'
 import { version as appVersion } from '../../../../package.json'
 
 const profile = ref<any>(null)
@@ -61,7 +62,7 @@ function onLogout() {
     success: (res) => {
       if (res.confirm) {
         userStore.logout()
-        uni.reLaunch({ url: LOGIN_PAGE })
+        safeReLaunch(LOGIN_PAGE)
       }
     },
   })

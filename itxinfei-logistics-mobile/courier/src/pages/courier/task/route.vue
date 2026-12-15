@@ -187,7 +187,7 @@ onUnload(() => {
   align-items: center;
   justify-content: center;
   gap: var(--s-2);
-  background: var(--c-bg-2);
+  background: var(--c-fill-1);
 }
 .map-demo-t {
   font-size: var(--f-sub);

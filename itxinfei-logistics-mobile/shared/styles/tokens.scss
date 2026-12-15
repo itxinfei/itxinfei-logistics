@@ -95,6 +95,9 @@ $border-thick: 6rpx;
 $ease-out:    cubic-bezier(0.16, 1, 0.3, 1);
 $ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
 $tap-scale:   0.97;
+// 常用时长档：中等过渡 200ms、慢档（入场/弹层）280ms，落在 DESIGN.md §6.1 区间
+$dur-med:  200ms;
+$dur-slow: 280ms;
 
 // 阴影分层：卡片一层、浮层一层，禁叠加（DESIGN.md §5）
 $shadow-card: 0 1rpx 2rpx rgba(29, 33, 41, 0.04), 0 8rpx 32rpx rgba(29, 33, 41, 0.06);
@@ -117,6 +120,8 @@ $sz-480: 480rpx; $sz-620: 620rpx; $sz-840: 840rpx;
 
 // 语义化层级：固定层一档、tabBar 一档、弹层一档
 $z-fixed: 10; $z-tabbar: 20; $z-modal: 100;
+// uni-app 原生 tabBar 高度（默认 50px = 100rpx）；自定义操作条在 tab 页需抬到它上方
+$tabbar-h: 100rpx;
 
 /* --------------------------------------------------------------------------
  * 2. 运行时 CSS 变量 + 全局 class：只在 App.vue 调用一次
@@ -133,6 +138,11 @@ $z-fixed: 10; $z-tabbar: 20; $z-modal: 100;
     --c-warning: #{$c-warning};
     --c-error: #{$c-error};
     --c-error-press: #{$c-error-press};
+    // 语义浅色底（标签/提示底）：页面与 ErrorBar 共用，避免各页自造浅红/浅灰
+    --c-success-light: #{$c-success-light};
+    --c-warning-light: #{$c-warning-light};
+    --c-error-light: #{$c-error-light};
+    --c-info-light: #{$c-info-light};
     --c-text-1: #{$c-text-1};
     --c-text-2: #{$c-text-2};
     --c-text-3: #{$c-text-3};
@@ -200,6 +210,8 @@ $z-fixed: 10; $z-tabbar: 20; $z-modal: 100;
     --ease-out: #{$ease-out};
     --ease-spring: #{$ease-spring};
     --tap-scale: #{$tap-scale};
+    --dur-med: #{$dur-med};
+    --dur-slow: #{$dur-slow};
     --shadow-card: #{$shadow-card};
     --shadow-float: #{$shadow-float};
 
@@ -212,6 +224,7 @@ $z-fixed: 10; $z-tabbar: 20; $z-modal: 100;
 
     --fixed-bottom-h: #{$fixed-bottom-h};
     --z-fixed: #{$z-fixed}; --z-tabbar: #{$z-tabbar}; --z-modal: #{$z-modal};
+    --tabbar-h: #{$tabbar-h};
 
     background: var(--c-bg);
     color: var(--c-text-2);
@@ -277,6 +290,20 @@ $z-fixed: 10; $z-tabbar: 20; $z-modal: 100;
 
   .action-bar > * {
     flex: 0 0 auto;
+  }
+
+  // tab 页专用：固定在原生 tabBar 之上，避免被遮挡或点穿
+  .action-bar--above-tabbar {
+    bottom: var(--tabbar-h);
+  }
+
+  /* 离屏画布：签名等需要挂 DOM 但不可见的画布，固定尺寸属画布类例外 */
+  .offscreen-canvas {
+    position: fixed;
+    left: -9999px;
+    top: 0;
+    width: 10px;
+    height: 10px;
   }
 
   .text-1 { color: var(--c-text-1); }

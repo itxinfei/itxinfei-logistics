@@ -30,6 +30,10 @@
     </view>
 
     <ErrorBar :message="errorText" />
+    <!-- 详情加载失败给显式重试，不让用户退出重进 -->
+    <view v-if="detailError" class="retry-line">
+      <u-button type="primary" plain size="mini" text="重新加载" @click="reloadDetail"></u-button>
+    </view>
 
     <ActionBar>
       <u-button type="primary" shape="circle" :loading="saving" class="save-btn" @click="handleSave">
@@ -58,6 +62,8 @@ const saving = ref(false);
 const showAreaPicker = ref(false);
 const areaLoading = ref(false);
 const errorText = ref('');
+// 仅「地址详情加载失败」可重试；地区级联失败靠重开选择器
+const detailError = ref(false);
 
 const form = reactive({
   name: '',
@@ -129,6 +135,7 @@ const onAreaChange = debounce(async (e) => {
   } catch {
     // 失败已由请求层统一提示；保留当前级数据并展示内联错误供重试
     errorText.value = '地区加载失败，请重试';
+    detailError.value = false;
     return;
   }
   if (col === 0) {
@@ -170,6 +177,8 @@ const onAreaConfirm = (e) => {
 };
 
 const loadDetail = async (editId) => {
+  detailError.value = false;
+  errorText.value = '';
   try {
     const data = await detail(editId);
     form.name = data.name || '';
@@ -220,7 +229,15 @@ const loadDetail = async (editId) => {
   } catch {
     // 失败已由请求层统一提示；保留表单内容并展示内联错误供重试
     errorText.value = '地址信息加载失败，请重试';
+    detailError.value = true;
   }
+};
+
+// 重试走完整初始化：既要重拉地区列，也要按 id 回填详情（无 id 时只拉地区）
+const reloadDetail = () => {
+  detailError.value = false;
+  errorText.value = '';
+  initArea();
 };
 
 const handleSave = async () => {
@@ -252,8 +269,8 @@ const handleSave = async () => {
   }
 };
 
-onLoad(async (options) => {
-  id.value = options.id || '';
+// 初始地区列 + （有 id 时）详情回显；新增地址只拉地区列
+const initArea = async () => {
   areaLoading.value = true;
   try {
     provinces.value = await loadArea(0);
@@ -263,9 +280,15 @@ onLoad(async (options) => {
   } catch {
     // 失败已由请求层统一提示；地区列保持空态并展示内联错误供重试
     errorText.value = '地区数据加载失败，请重试';
+    detailError.value = true;
   } finally {
     areaLoading.value = false;
   }
+};
+
+onLoad(async (options) => {
+  id.value = options.id || '';
+  await initArea();
 });
 </script>
 
@@ -281,4 +304,9 @@ onLoad(async (options) => {
   color: var(--c-text-1);
 }
 .save-btn { height: var(--sz-88); }
+.retry-line {
+  display: flex;
+  justify-content: center;
+  padding: var(--s-2) 0;
+}
 </style>

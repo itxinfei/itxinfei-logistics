@@ -1,10 +1,12 @@
 <script>
 // 启动守卫：无 token 跳登录页
+import { safeReLaunch } from './common/nav.js'
 export default {
   onLaunch: function () {
     const token = uni.getStorageSync('xfwl_token')
     if (!token) {
-      uni.reLaunch({ url: '/pages/courier/login/index' })
+      // 首屏与路由初始化并发跳转时 reLaunch 会被取消并 reject，交给 safeReLaunch 静默处理
+      safeReLaunch('/pages/courier/login/index')
     }
   },
   onShow: function () {},
