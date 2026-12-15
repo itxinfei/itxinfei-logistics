@@ -8,6 +8,7 @@ import com.itxinfei.logistics.event.DomainEvent;
 import com.itxinfei.logistics.event.OrderConfirmedEvent;
 import com.itxinfei.logistics.event.OrderDeliveredEvent;
 import com.itxinfei.logistics.event.PickupCompletedEvent;
+import com.itxinfei.logistics.feign.NotifyFeign;
 import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
 import com.itxinfei.logistics.config.rabbitmq.RabbitMQConfig;
@@ -58,6 +59,10 @@ public class OrderEventMQListener {
 
     @Autowired
     private MessageTemplateService messageTemplateService;
+
+    /** 站内信投递（《79》卡 C / MSG-02）：失败只降级告警，不阻断事件处理 */
+    @Autowired
+    private NotifyFeign notifyFeign;
 
     /**
      * 监听订单确认事件
@@ -128,6 +133,13 @@ public class OrderEventMQListener {
                 // 5. 发送揽收完成短信通知（文案取后台模板 order.picked）
                 sendOrderSms(event.getOrderId(), "order.picked", "您的快件已被快递员揽收，正在运送途中。");
 
+                // 6. 站内信（MSG-02）：揽收节点投寄件人收件箱
+                pushCustomerNotify(event.getOrderId(), "PICKED", "快件已揽收",
+                        "您的快件已被快递员揽收" +
+                                (org.apache.commons.lang3.StringUtils.isNotBlank(event.getTransportOrderId())
+                                        ? "，运单号 " + event.getTransportOrderId() : "") +
+                                "，正在运往目的地。");
+
                 log.info("[事件处理] 揽收完成事件处理完成: orderId={}", event.getOrderId());
             });
 
@@ -193,6 +205,15 @@ public class OrderEventMQListener {
                     sendOrderSms(event.getOrderId(), "order.rejected", "您的快件因未能送达，如有疑问请联系客服。");
                 }
 
+                // 7. 站内信（MSG-02）：签收/拒收节点投寄件人收件箱
+                if (event.isSigned()) {
+                    pushCustomerNotify(event.getOrderId(), "DELIVERED", "快件已签收",
+                            "您的快件已完成签收，感谢使用心飞物流。");
+                } else {
+                    pushCustomerNotify(event.getOrderId(), "REJECTED", "快件派送未成功",
+                            "您的快件未完成派送，客服将与您联系确认后续处理。");
+                }
+
                 log.info("[事件处理] 订单交付事件处理完成: orderId={}", event.getOrderId());
             });
 
@@ -221,6 +242,49 @@ public class OrderEventMQListener {
             if (systemContext) {
                 TenantContextHolder.clear();
             }
+        }
+    }
+
+    /**
+     * 投客户站内信（《79》卡 C / MSG-02）。
+     *
+     * <p>客户端登录身份是 member_info 的雪花 ID，与 sys_user 不同域，故 receiverType=2；
+     * 会员 ID 不在事件体里，需反查订单（OrderDTO.memberId）。订单无会员（后台代下单/散客）时静默跳过，
+     * 这类单据只有短信通道。</p>
+     *
+     * <p>站内信属辅助通道：任何异常只告警，不抛给 MQ 消费线程，避免因通知失败让业务消息进死信队列重试。</p>
+     *
+     * @param orderId 订单ID
+     * @param node    节点标识（PICKED/DELIVERED/REJECTED），与订单号一起构成幂等键
+     * @param title   消息标题
+     * @param content 消息正文
+     */
+    private void pushCustomerNotify(String orderId, String node, String title, String content) {
+        try {
+            if (org.apache.commons.lang3.StringUtils.isBlank(orderId)) {
+                return;
+            }
+            com.itxinfei.logistics.DTO.OrderDTO orderDTO = orderFeign.findById(orderId);
+            if (orderDTO == null
+                    || org.apache.commons.lang3.StringUtils.isBlank(orderDTO.getMemberId())) {
+                log.debug("[站内信] 订单[{}]无下单会员，跳过客户站内信: node={}", orderId, node);
+                return;
+            }
+            Long memberId;
+            Long bizId;
+            try {
+                memberId = Long.valueOf(orderDTO.getMemberId().trim());
+                bizId = Long.valueOf(orderId.trim());
+            } catch (NumberFormatException nfe) {
+                log.warn("[站内信] 订单[{}]的 memberId/orderId 非数字，跳过客户站内信: memberId={}",
+                        orderId, orderDTO.getMemberId());
+                return;
+            }
+            Boolean delivered = notifyFeign.push(2, memberId, 1, "ORDER", bizId, node, title, content, false);
+            log.info("[站内信] 客户通知投递: orderId={}, memberId={}, node={}, 新投递={}",
+                    orderId, memberId, node, delivered);
+        } catch (Exception e) {
+            log.error("[站内信] 订单[{}]客户站内信投递异常（不影响主流程）: node={}", orderId, node, e);
         }
     }
 

@@ -26,7 +26,10 @@ public class SysNotifyRecord {
     /** 租户ID（多租户插件自动处理） */
     private Long tenantId;
 
-    /** 接收人 sys_user.id */
+    /** 接收人类型 1=用户(sys_user) 2=会员(member_info)；两套账号 id 空间不同，必须靠本字段区分 */
+    private Integer receiverType;
+
+    /** 接收人 id：receiverType=1 为 sys_user.id，=2 为 member_info.id */
     private Long userId;
 
     /** 消息类别 1订单节点 2调度指令 3系统 */

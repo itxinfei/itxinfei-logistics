@@ -39,6 +39,11 @@ public class NotifyService {
 
     private final SysNotifyRecordMapper notifyMapper;
 
+    /** 接收人类型：用户（sys_user） */
+    public static final int RT_USER = 1;
+    /** 接收人类型：会员（member_info，客户 H5 的登录身份） */
+    public static final int RT_MEMBER = 2;
+
     /** 消息类别：订单节点 */
     public static final int TYPE_ORDER_NODE = 1;
     /** 消息类别：调度指令 */
@@ -46,13 +51,25 @@ public class NotifyService {
     /** 消息类别：系统 */
     public static final int TYPE_SYSTEM = 3;
 
-    /** 我的消息分页（readFlag 不传=全部；type 不传=全部类别） */
+    /** 我的消息分页（readFlag 不传=全部；type 不传=全部类别）。仅限 sys_user 域 */
     public PageResult<SysNotifyRecord> page(long pageNum, long pageSize, Integer readFlag, Integer type) {
         Long me = me();
+        return doPage(me, RT_USER, pageNum, pageSize, readFlag, type);
+    }
+
+    /** 会员消息分页（客户 H5 通过内部端点调用，identity 由 BFF 解析后传入） */
+    public PageResult<SysNotifyRecord> memberPage(Long memberId, long pageNum, long pageSize,
+                                                  Integer readFlag, Integer type) {
+        return doPage(requireReceiver(memberId), RT_MEMBER, pageNum, pageSize, readFlag, type);
+    }
+
+    private PageResult<SysNotifyRecord> doPage(Long receiverId, int receiverType, long pageNum, long pageSize,
+                                               Integer readFlag, Integer type) {
         IPage<SysNotifyRecord> res = notifyMapper.selectPage(
                 new Page<>(PageQuery.normalizePage(pageNum, pageSize), PageQuery.normalizeSize(pageNum, pageSize)),
                 Wrappers.<SysNotifyRecord>lambdaQuery()
-                        .eq(SysNotifyRecord::getUserId, me)
+                        .eq(SysNotifyRecord::getReceiverType, receiverType)
+                        .eq(SysNotifyRecord::getUserId, receiverId)
                         .eq(readFlag != null, SysNotifyRecord::getReadFlag, readFlag)
                         .eq(type != null, SysNotifyRecord::getType, type)
                         .orderByDesc(SysNotifyRecord::getCreateTime));
@@ -61,9 +78,18 @@ public class NotifyService {
 
     /** 未读数（顶栏铃铛红点，前端默认 60s 轮询） */
     public long unreadCount() {
-        Long me = me();
+        return doUnreadCount(me(), RT_USER);
+    }
+
+    /** 会员未读数（客户 H5） */
+    public long memberUnreadCount(Long memberId) {
+        return doUnreadCount(requireReceiver(memberId), RT_MEMBER);
+    }
+
+    private long doUnreadCount(Long receiverId, int receiverType) {
         Long c = notifyMapper.selectCount(Wrappers.<SysNotifyRecord>lambdaQuery()
-                .eq(SysNotifyRecord::getUserId, me)
+                .eq(SysNotifyRecord::getReceiverType, receiverType)
+                .eq(SysNotifyRecord::getUserId, receiverId)
                 .eq(SysNotifyRecord::getReadFlag, 0));
         return c == null ? 0L : c;
     }
@@ -71,7 +97,17 @@ public class NotifyService {
     /** 单条已读：只能操作本人的消息，重复已读幂等返回 */
     @Transactional(rollbackFor = Exception.class)
     public void read(Long id) {
-        SysNotifyRecord rec = mustGetMine(id);
+        doRead(id, me(), RT_USER);
+    }
+
+    /** 会员单条已读（客户 H5） */
+    @Transactional(rollbackFor = Exception.class)
+    public void memberRead(Long id, Long memberId) {
+        doRead(id, requireReceiver(memberId), RT_MEMBER);
+    }
+
+    private void doRead(Long id, Long receiverId, int receiverType) {
+        SysNotifyRecord rec = mustGetMine(id, receiverId, receiverType);
         if (rec.getReadFlag() != null && rec.getReadFlag() == 1) {
             return;
         }
@@ -85,9 +121,19 @@ public class NotifyService {
     /** 全部已读，返回影响条数（前端提示"已全部标记为已读"用） */
     @Transactional(rollbackFor = Exception.class)
     public int readAll() {
-        Long me = me();
+        return doReadAll(me(), RT_USER);
+    }
+
+    /** 会员全部已读（客户 H5） */
+    @Transactional(rollbackFor = Exception.class)
+    public int memberReadAll(Long memberId) {
+        return doReadAll(requireReceiver(memberId), RT_MEMBER);
+    }
+
+    private int doReadAll(Long receiverId, int receiverType) {
         List<SysNotifyRecord> unread = notifyMapper.selectList(Wrappers.<SysNotifyRecord>lambdaQuery()
-                .eq(SysNotifyRecord::getUserId, me)
+                .eq(SysNotifyRecord::getReceiverType, receiverType)
+                .eq(SysNotifyRecord::getUserId, receiverId)
                 .eq(SysNotifyRecord::getReadFlag, 0));
         if (unread.isEmpty()) {
             return 0;
@@ -106,7 +152,17 @@ public class NotifyService {
     /** 调度指令回执（MSG-03）：只有"需要回执"的消息可确认，重复确认幂等 */
     @Transactional(rollbackFor = Exception.class)
     public void ack(Long id) {
-        SysNotifyRecord rec = mustGetMine(id);
+        doAck(id, me(), RT_USER);
+    }
+
+    /** 会员回执（客户 H5，用于"确认收到派送通知"类场景） */
+    @Transactional(rollbackFor = Exception.class)
+    public void memberAck(Long id, Long memberId) {
+        doAck(id, requireReceiver(memberId), RT_MEMBER);
+    }
+
+    private void doAck(Long id, Long receiverId, int receiverType) {
+        SysNotifyRecord rec = mustGetMine(id, receiverId, receiverType);
         if (rec.getAckRequired() == null || rec.getAckRequired() != 1) {
             throw BizException.validFail("该消息不需要回执");
         }
@@ -125,20 +181,33 @@ public class NotifyService {
     }
 
     /**
-     * 投递一条站内信（供业务侧/系统调用）。
+     * 投递一条站内信（供业务侧/系统调用，默认投给 sys_user）。
      *
      * @return true=新投递；false=幂等命中已投递过（或参数不全被跳过），调用方不需要报错
      */
     public boolean push(Long userId, int type, String businessType, Long businessId,
                         String node, String title, String content, boolean ackRequired) {
-        if (userId == null || !StringUtils.hasText(businessType) || !StringUtils.hasText(title)) {
-            log.warn("[站内信] 参数不全已跳过: userId={}, businessType={}, title={}", userId, businessType, title);
+        return push(RT_USER, userId, type, businessType, businessId, node, title, content, ackRequired);
+    }
+
+    /**
+     * 投递一条站内信（显式指定接收人域）。
+     *
+     * @param receiverType {@link #RT_USER} 用户 / {@link #RT_MEMBER} 会员
+     * @param receiverId   对应域的主键（sys_user.id 或 member_info.id）
+     */
+    public boolean push(int receiverType, Long receiverId, int type, String businessType, Long businessId,
+                        String node, String title, String content, boolean ackRequired) {
+        if (receiverId == null || !StringUtils.hasText(businessType) || !StringUtils.hasText(title)) {
+            log.warn("[站内信] 参数不全已跳过: receiverType={}, receiverId={}, businessType={}, title={}",
+                    receiverType, receiverId, businessType, title);
             return false;
         }
         String safeNode = node == null ? "" : node;
         long bizId = businessId == null ? 0L : businessId;
         Long exists = notifyMapper.selectCount(Wrappers.<SysNotifyRecord>lambdaQuery()
-                .eq(SysNotifyRecord::getUserId, userId)
+                .eq(SysNotifyRecord::getReceiverType, receiverType)
+                .eq(SysNotifyRecord::getUserId, receiverId)
                 .eq(SysNotifyRecord::getBusinessType, businessType)
                 .eq(SysNotifyRecord::getBusinessId, bizId)
                 .eq(SysNotifyRecord::getNode, safeNode));
@@ -146,7 +215,8 @@ public class NotifyService {
             return false;
         }
         SysNotifyRecord rec = new SysNotifyRecord();
-        rec.setUserId(userId);
+        rec.setReceiverType(receiverType);
+        rec.setUserId(receiverId);
         rec.setType(type);
         rec.setBusinessType(businessType);
         rec.setBusinessId(bizId);
@@ -192,12 +262,22 @@ public class NotifyService {
     }
 
     /** 取本人的消息：不存在或不属于当前登录人一律按"消息不存在"处理，不泄露他人消息是否存在 */
-    private SysNotifyRecord mustGetMine(Long id) {
-        Long me = me();
+    private SysNotifyRecord mustGetMine(Long id, Long receiverId, int receiverType) {
         SysNotifyRecord rec = notifyMapper.selectById(id);
-        if (rec == null || !me.equals(rec.getUserId())) {
+        boolean mine = rec != null
+                && rec.getUserId() != null && rec.getUserId().equals(receiverId)
+                && rec.getReceiverType() != null && rec.getReceiverType() == receiverType;
+        if (!mine) {
             throw BizException.validFail("消息不存在");
         }
         return rec;
+    }
+
+    /** 内部端点传入的接收人不能为空，空即参数错误（防"投给 0 号用户"这类脏写入） */
+    private Long requireReceiver(Long receiverId) {
+        if (receiverId == null) {
+            throw BizException.validFail("接收人不能为空");
+        }
+        return receiverId;
     }
 }
