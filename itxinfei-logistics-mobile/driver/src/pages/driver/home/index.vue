@@ -65,6 +65,30 @@
       <u-button size="mini" :plain="true" text="重试" @click="loadLicense" />
     </view>
 
+    <!-- 调度指令（MSG-03）：未读才占版面；「确认收到」写回执，调度工作台可见送达状态 -->
+    <view v-if="notifyState === 'ok' && notifyList.length > 0" class="card notify-card">
+      <view class="notify-head">
+        <text class="notify-title t-sub">新的调度指令</text>
+        <text class="t-aux">{{ notifyCount }} 条未读</text>
+      </view>
+      <view v-for="item in notifyList" :key="item.id" class="notify-row">
+        <view class="notify-body">
+          <text class="notify-name t-body">{{ item.title }}</text>
+          <text class="notify-desc t-aux">{{ item.content }}</text>
+          <text class="notify-time t-tip">{{ item.createTime }}</text>
+        </view>
+        <u-button
+          size="mini"
+          type="primary"
+          :plain="item.ackedFlag !== 1"
+          :text="item.ackedFlag === 1 ? '已确认' : '确认收到'"
+          :disabled="item.ackedFlag === 1 || ackingId === item.id"
+          :loading="ackingId === item.id"
+          @click="ackItem(item)"
+        />
+      </view>
+    </view>
+
     <!-- 单手主操作：屏幕下 1/3，热区不小于主按钮标尺，与 courier/customer 结构不同 -->
     <view class="main-cta-wrap">
       <text class="cta-hint t-aux">当前最优先</text>
@@ -103,6 +127,7 @@ import {
   type LicenseReminderItem,
 } from '@/common/api/driver'
 import { getOfflineQueue } from '@/common/utils/offline'
+import { notifyUnreadCount, notifyPage, notifyAck, type NotifyItem } from '@/common/api/notify'
 import { flushQueue } from '@/common/utils/flushQueue'
 import { useUserStore } from '@/common/store/user'
 import { maskName } from '@/common/utils/desensitive'
@@ -155,6 +180,44 @@ async function loadLicense() {
     licenseError.value = e?.message ? `证照提醒加载失败：${e.message}` : '证照提醒暂不可用'
     licenseState.value = 'fail'
     errorMsg.value = licenseError.value
+  }
+}
+
+// ============ 调度指令（MSG-03）：未读数 + 未读指令 + 确认回执 ============
+const notifyState = ref<'loading' | 'ok' | 'fail'>('loading')
+const notifyCount = ref(0)
+const notifyList = ref<NotifyItem[]>([])
+const ackingId = ref('')
+
+async function loadNotify() {
+  notifyState.value = 'loading'
+  try {
+    // 只取未读的调度指令（type=2）：首页不承担完整消息中心职责，够用即可
+    const [count, page] = await Promise.all([
+      notifyUnreadCount(),
+      notifyPage({ pageNum: 1, pageSize: 5, readFlag: 0, type: 2 }),
+    ])
+    notifyCount.value = Number(count) || 0
+    notifyList.value = page?.list || []
+    notifyState.value = 'ok'
+  } catch {
+    // 消息是辅助通道：失败不占版面、不报错打扰，下次 onShow 再试
+    notifyList.value = []
+    notifyState.value = 'fail'
+  }
+}
+
+async function ackItem(item: NotifyItem) {
+  if (item.ackedFlag === 1 || ackingId.value) return
+  ackingId.value = String(item.id)
+  try {
+    await notifyAck(item.id)
+    uni.showToast({ title: '已确认收到', icon: 'success' })
+    await loadNotify()
+  } catch {
+    // 失败提示交给请求层，保持列表原样供重试
+  } finally {
+    ackingId.value = ''
   }
 }
 
@@ -398,6 +461,7 @@ onShow(() => {
   loadCount()
   loadTruck()
   loadLicense()
+  loadNotify()
   refreshQueue()
   silentFlush()
 })
@@ -465,6 +529,36 @@ onUnmounted(() => {
   flex-direction: column;
 }
 .warn-title { font-weight: var(--fw-semibold); color: var(--c-text-1); }
+/* 调度指令卡（MSG-03）：与证照卡同构，标题左侧强调、右侧给回执按钮 */
+.notify-card {
+  display: flex;
+  flex-direction: column;
+}
+.notify-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-3);
+}
+.notify-title { font-weight: var(--fw-semibold); color: var(--c-text-1); }
+.notify-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 1rpx solid var(--c-border);
+}
+.notify-body {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+.notify-name { color: var(--c-text-1); }
+.notify-desc { line-height: var(--lh-body); }
 .warn-row {
   display: flex;
   justify-content: space-between;
