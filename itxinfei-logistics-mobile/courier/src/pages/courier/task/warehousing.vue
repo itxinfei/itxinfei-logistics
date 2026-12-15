@@ -1,19 +1,11 @@
 <template>
   <view class="page">
     <ErrorBar :message="errorMsg" />
-    <!-- 单条确认：从任务详情进入时 -->
+    <!-- 单条确认：从任务详情进入时（提交按钮统一走底部 ActionBar） -->
     <view v-if="tranOrderId" class="card">
-      <text class="title">入库确认</text>
+      <text class="title">运单信息</text>
       <text class="desc">确认后将运单标记为已入库，请核对运单信息无误。</text>
       <view class="order-no">运单号：{{ tranOrderId }}</view>
-      <u-button
-        type="primary"
-        text="确认入库"
-        shape="circle"
-        :loading="loading"
-        customStyle="margin-top: var(--s-6);"
-        @click="onConfirm"
-      ></u-button>
     </view>
 
     <!-- 连续扫码批量入库（《70》§3.3）：无需退出本页，逐条成功提示 + 批次计数 -->
@@ -23,14 +15,6 @@
         <text class="count">已入库 <text class="count-num">{{ doneCount }}</text> 件</text>
       </view>
       <text class="desc">连续扫码逐条入库，扫完自动记录，无需退出本页。</text>
-      <u-button
-        type="primary"
-        :text="batch.length ? '继续扫码入库' : '扫码入库'"
-        shape="circle"
-        :loading="scanning"
-        customStyle="margin-top: var(--s-6);"
-        @click="onScan"
-      ></u-button>
 
       <view v-if="batch.length" class="batch-list">
         <view v-for="(it, i) in batch" :key="i" class="batch-row">
@@ -44,6 +28,25 @@
         </view>
       </view>
     </view>
+
+    <!-- 唯一底部固定层：单条场景「入库」为主、「扫码入库」为辅；仅批量场景时扫码按钮独占整行 -->
+    <ActionBar>
+      <u-button
+        v-if="tranOrderId"
+        type="primary"
+        text="入库"
+        shape="circle"
+        :loading="loading"
+        @click="onConfirm"
+      ></u-button>
+      <u-button
+        plain
+        :text="batch.length ? '继续扫码入库' : '扫码入库'"
+        shape="circle"
+        :loading="scanning"
+        @click="onScan"
+      ></u-button>
+    </ActionBar>
   </view>
 </template>
 
@@ -52,6 +55,7 @@
 // 后端仅单条 PUT /courier/warehousing/{id}，批量由前端循环调用实现，不新增后端契约。
 import { ref } from 'vue'
 import ErrorBar from '@shared/ui/ErrorBar.vue'
+import ActionBar from '@/components/ActionBar.vue'
 import { warehousing } from '@/common/api/courier'
 import { onLoad } from '@dcloudio/uni-app'
 

@@ -61,7 +61,8 @@ import StatusBlock from '@/components/StatusBlock.vue'
 
 const id = ref('')
 const car = ref<any>(null)
-const loading = ref(false)
+// 初值 true：进入页面首帧即加载态，避免先闪一帧“未获取到车辆信息”空态
+const loading = ref(true)
 const error = ref(false)
 const errorMsg = ref('')
 // 入口未传车辆 id：司机当前无在途任务（车辆随运输任务关联，非常驻绑定）
@@ -121,6 +122,7 @@ onLoad((opt: any) => {
   id.value = opt.id || opt.carId || ''
   if (!id.value) {
     noBind.value = true
+    loading.value = false
     return
   }
   loadInfo()
