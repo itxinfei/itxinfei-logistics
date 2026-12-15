@@ -6,6 +6,8 @@ import com.itxinfei.logistics.entity.CarrierPayable;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 承运商应付服务（《79》卡 D ①）
@@ -35,4 +37,29 @@ public interface ICarrierPayableService extends IService<CarrierPayable> {
 
     /** 按承运商+账期汇总应付金额（月结对账单用） */
     BigDecimal sumAmount(Long carrierId, LocalDate start, LocalDate end, Integer status);
+
+    /**
+     * 承运商月结对账单（《79》卡 D ④）：按承运商 + 自然月实时汇总其应付。
+     *
+     * <p>不落"对账单"表：应付明细（oms_carrier_payable）本身可追溯，再存一份账单头
+     * 只会与明细状态漂移（明细核销后账单头金额就失真）；对账单以导出件为准，
+     * 每次导出写 oms_export_log 留痕。</p>
+     *
+     * @param carrierId 承运商 id（必填）
+     * @param month     月份，yyyy-MM；空则取当前月
+     * @return { carrierId, month, payableCount, totalAmount, pendingCount, pendingAmount,
+     *           confirmedCount, confirmedAmount, writtenOffCount, writtenOffAmount,
+     *           unconfirmedAmount（未确认=待确认金额，对账重点核这块）, items }
+     */
+    Map<String, Object> monthlySummary(Long carrierId, String month);
+
+    /**
+     * 承运商月结对账单导出（字段白名单，行数据不落库但要写导出留痕）。
+     *
+     * @param carrierId  承运商 id
+     * @param month      月份 yyyy-MM
+     * @param operatorId 操作人 id（写 oms_export_log.operator_id）
+     * @return 行数据，key 为中文列名，顺序由白名单决定
+     */
+    List<Map<String, Object>> exportRows(Long carrierId, String month, Long operatorId);
 }

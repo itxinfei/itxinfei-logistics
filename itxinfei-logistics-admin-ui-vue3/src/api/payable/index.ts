@@ -50,6 +50,24 @@ export interface PayablePageQuery {
   status?: number;
 }
 
+/** 承运商月结对账单汇总（《79》卡 D ④，后端实时聚合，不落账单头） */
+export interface PayableMonthlySummary {
+  carrierId: string;
+  /** yyyy-MM */
+  month: string;
+  payableCount: number;
+  totalAmount: number;
+  pendingCount: number;
+  pendingAmount: number;
+  confirmedCount: number;
+  confirmedAmount: number;
+  writtenOffCount: number;
+  writtenOffAmount: number;
+  /** 未确认金额 = 待确认金额，与承运商谈判的第一块 */
+  unconfirmedAmount: number;
+  items: CarrierPayableRecord[];
+}
+
 const PayableAPI = {
   /** 应付分页 */
   page(params: PayablePageQuery) {
@@ -68,6 +86,24 @@ const PayableAPI = {
   /** 核销（1→2） */
   writeOff(id: string) {
     return request({ url: `${PAYABLE_BASE_URL}/${id}/write-off`, method: "post" });
+  },
+
+  /** 承运商月结对账单汇总（carrierId 必填，month 为 yyyy-MM，空取当月） */
+  monthlySummary(carrierId: string, month?: string) {
+    return request<unknown, PayableMonthlySummary>({
+      url: `${PAYABLE_BASE_URL}/monthly-summary`,
+      method: "get",
+      params: { carrierId, month },
+    });
+  },
+
+  /** 月结对账单导出：列由后端白名单决定，后端同步写导出留痕 */
+  monthlyExport(carrierId: string, month?: string) {
+    return request<unknown, Record<string, string>[]>({
+      url: `${PAYABLE_BASE_URL}/monthly-export`,
+      method: "get",
+      params: { carrierId, month },
+    });
   },
 };
 

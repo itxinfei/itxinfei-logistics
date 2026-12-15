@@ -40,4 +40,17 @@ public class CarrierPayableFeignFallback implements CarrierPayableFeign {
         log.warn("[承运商应付降级] oms 不可用，writeOff(id={})", id);
         return Result.error("服务降级，承运商应付核销失败");
     }
+
+    @Override
+    public Result monthlySummary(Long carrierId, String month) {
+        log.warn("[承运商应付降级] oms 不可用，monthlySummary(carrierId={}, month={})", carrierId, month);
+        return Result.error("服务降级，承运商月结对账单获取失败");
+    }
+
+    @Override
+    public Result monthlyExport(Long carrierId, String month) {
+        log.warn("[承运商应付降级] oms 不可用，monthlyExport(carrierId={}, month={})", carrierId, month);
+        // 导出没留痕就别给数据：宁可让用户重试，也不要出现"导了但查不到谁导的"
+        return Result.error("服务降级，承运商对账单导出失败（未生成留痕，请稍后重试）");
+    }
 }
