@@ -61,6 +61,14 @@ public class XfTruck {
     /** 在线状态 1在线 0离线（itxinfei-logistics-netty 心跳维护，VEHICLE_OFFLINE 告警依赖） */
     private Integer onlineStatus;
 
+    /**
+     * 任务态 1任务中 0空闲（《79》卡 H-6 / CAP-02：work 域任务离场/完成联动回写）
+     *
+     * <p>与 {@link #onlineStatus} 是两个维度，不可合并：在线=设备有心跳，任务中=车被派了活。
+     * 车可能在线但空闲，也可能在跑任务但设备掉线（此时应告警，而不是把任务态抹掉）。</p>
+     */
+    private Integer taskStatus;
+
     /** 最后心跳时间 */
     private LocalDateTime lastHeartbeatTime;
 

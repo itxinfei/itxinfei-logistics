@@ -313,6 +313,10 @@ public class TaskTransportServiceImpl extends
             );
         }
         log.info("运输任务[{}]发车确认结果: {}", id, result ? "成功" : "失败");
+        if (result) {
+            // 任务态联动（《79》卡 H-6 / CAP-02）：车已发车 → 任务中，调度端据此不再派它
+            syncTruckTaskStatus(taskTransport.getTruckId(), 1, id);
+        }
         return result;
     }
 
@@ -453,7 +457,10 @@ public class TaskTransportServiceImpl extends
         // 交付成功后触发运单/订单联动：跨服务写操作移出本地事务，提交后再执行（避免长事务），失败仅告警（D8）
         if (result) {
             final Long taskIdToSync = id;
+            final Long truckIdToFree = taskTransport.getTruckId();
             registerAfterCommit(() -> {
+                // 任务态联动（《79》卡 H-6 / CAP-02）：车已交付完 → 空闲，可再被派单
+                syncTruckTaskStatus(truckIdToFree, 0, taskIdToSync);
                 try {
                     boolean synced = syncStatusOnComplete(taskIdToSync);
                     if (!synced) {
@@ -469,6 +476,33 @@ public class TaskTransportServiceImpl extends
         }
 
         return result;
+    }
+
+    /**
+     * 同步车辆任务态到 base 域（《79》卡 H-6 / CAP-02 状态联动）
+     *
+     * <p>口径：任务离场 → {@code task_status=1}（任务中）；任务交付完成 → {@code task_status=0}（空闲）。
+     * 到达待确认阶段仍算"任务中"（车还在途/还没卸完），所以 arrive 不改状态。</p>
+     *
+     * <p><b>为什么吞异常只 warn</b>：任务态是"辅助标记"，用于调度端提示"这车在忙"。
+     * 它失败不能让发车/交付这类主业务动作回滚——那才是真正的损失；
+     * 下一次任务流转或人工改车况会自然纠正，属于可容忍的最终一致。</p>
+     *
+     * @param truckId    车辆 id（任务未派车时为 null，直接跳过）
+     * @param taskStatus 1 任务中 / 0 空闲
+     * @param taskId     运输任务 id（仅用于日志定位）
+     */
+    private void syncTruckTaskStatus(Long truckId, int taskStatus, Long taskId) {
+        if (truckId == null) {
+            // 未派车（如调度中/自提任务）没有车况可同步
+            return;
+        }
+        try {
+            truckFeign.updateTaskStatus(truckId, taskStatus);
+            log.info("运输任务[{}]联动车辆[{}]任务态为{}", taskId, truckId, taskStatus == 1 ? "任务中" : "空闲");
+        } catch (Exception e) {
+            log.warn("运输任务[{}]联动车辆[{}]任务态失败（已降级，不影响主流程）", taskId, truckId, e);
+        }
     }
 
     /**

@@ -59,4 +59,23 @@ public interface XfTruckMapper extends BaseMapper<XfTruck> {
     @InterceptorIgnore(tenantLine = "true")
     @Select("SELECT id, tenant_id, license_plate FROM base_truck WHERE deleted = 0")
     List<XfTruck> selectIdAndPlateAll();
+
+    /**
+     * 更新车辆<b>任务态</b>（《79》卡 H-6 / CAP-02）。
+     *
+     * <p><b>为什么另开 task_status 而不是复用 online_status</b>：
+     * online_status 是"设备在线"维度，由 GPS 心跳写（上报置 1、超时扫描置 0）；
+     * 任务态是"这车是否正在执行运输任务"维度，由 work 域任务流转写。
+     * 两者会同时改变（车在跑任务时既在线又在任务中），混写一个字段会互相覆盖——
+     * 心跳扫描把任务中的车置 0、或任务结束把在线车置 0，都会让调度看到错误的车况。</p>
+     *
+     * <p>走当前租户隔离（work 的 Feign 调用带 tenantId 头），只改未删除车辆。</p>
+     *
+     * @param truckId    车辆主键 id
+     * @param taskStatus 任务态：1 任务中 / 0 空闲
+     * @return 受影响行数（0 表示车辆不存在或已删除，属正常跳过）
+     */
+    @Update("UPDATE base_truck SET task_status = #{taskStatus} WHERE id = #{truckId} AND deleted = 0")
+    int updateTaskStatus(@Param("truckId") Long truckId,
+                         @Param("taskStatus") Integer taskStatus);
 }

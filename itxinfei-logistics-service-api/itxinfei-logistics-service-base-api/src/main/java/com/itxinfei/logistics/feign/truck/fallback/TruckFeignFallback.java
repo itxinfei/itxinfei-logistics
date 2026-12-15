@@ -77,4 +77,12 @@ public class TruckFeignFallback implements TruckFeign {
         log.warn("远程调用 itxinfei-logistics-base 失败: markOffline(threshold={}), 返回失败结果", threshold);
         return Result.error("服务降级，markOffline执行失败");
     }
+
+    @Override
+    public Result updateTaskStatus(Long id, Integer value) {
+        // 降级不重试：任务态是"辅助标记"，丢一次可以让下一次任务流转自然纠正；
+        // 但不能返回成功，否则 work 侧日志会误以为车况已同步。
+        log.warn("远程调用 itxinfei-logistics-base 失败: updateTaskStatus(id={}, value={}), 返回失败结果", id, value);
+        return Result.error("服务降级，updateTaskStatus执行失败");
+    }
 }

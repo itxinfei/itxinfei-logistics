@@ -208,6 +208,24 @@ public class TruckController {
     }
 
     /**
+     * 更新车辆任务态（《79》卡 H-6 / CAP-02 状态联动）
+     *
+     * <p>由 itxinfei-logistics-work 在运输任务离场（任务态=1）/完成或取消（任务态=0）时经 Feign 调用。
+     * 与 {@code /heartbeat} 严格分开：心跳只代表设备在线，任务态只代表车是否被派了活，
+     * 两个维度并存才不会出现"任务中的车被心跳扫描标成空闲"这类错判。</p>
+     *
+     * @param id    车辆主键 id
+     * @param value 任务态：1 任务中 / 0 空闲
+     * @return 更新结果
+     */
+    @PutMapping("/{id}/task-status")
+    public Result updateTaskStatus(@PathVariable(name = "id") Long id,
+                                   @RequestParam(name = "value") Integer value) {
+        boolean ok = truckService.updateTaskStatus(id, value);
+        return ok ? Result.ok() : Result.error(400, "车辆不存在、已删除或任务态取值非法（仅 0/1）");
+    }
+
+    /**
      * DTO 差异字段填充：车辆类型/车队/行驶证 id（String→Long）
      */
     private void fillEntity(TruckDto dto, XfTruck entity) {

@@ -108,4 +108,17 @@ public interface TruckFeign {
      */
     @PutMapping("/heartbeat/mark-offline")
     Result markOffline(@RequestParam(name = "threshold") LocalDateTime threshold);
+
+    /**
+     * 更新车辆任务态（《79》卡 H-6 / CAP-02 状态联动）
+     *
+     * <p>work 域任务离场置 1（任务中），完成/取消置 0（空闲）。
+     * 与心跳（在线/离线）是两个维度，勿混用。</p>
+     *
+     * @param id    车辆主键 id
+     * @param value 任务态：1 任务中 / 0 空闲
+     * @return 更新结果
+     */
+    @PutMapping("/{id}/task-status")
+    Result updateTaskStatus(@PathVariable(name = "id") Long id, @RequestParam(name = "value") Integer value);
 }
