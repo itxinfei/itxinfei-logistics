@@ -73,6 +73,7 @@ import { count } from '../../../common/api/mailing.js';
 import { getOfflineQueue } from '../../../common/utils/offline';
 import { flushQueue } from '../../../common/utils/flushQueue';
 import { useUserStore } from '../../../stores/user.js';
+import { safeReLaunch } from '../../../common/nav.js';
 
 const userStore = useUserStore();
 const waybillNo = ref('');
@@ -184,7 +185,8 @@ const goSearch = () => {
 
 onShow(() => {
   if (!userStore.isLogin) {
-    uni.reLaunch({ url: '/pages/customer/login/index' });
+    // reLaunch 与并发导航竞态时会被取消并 reject，由 safeReLaunch 静默处理
+    safeReLaunch('/pages/customer/login/index');
     return;
   }
   loadCount();
@@ -210,13 +212,13 @@ onShow(() => {
 .search-card { padding: var(--s-4); }
 .search-label { display: block; margin-bottom: var(--s-3); }
 .search-row { display: flex; align-items: center; }
-.search-row :deep(.u-input) { flex: 1; margin-right: var(--s-2); }
-.search-row :deep(.u-button) { flex-shrink: 0; }
+.search-row .u-input { flex: 1; margin-right: var(--s-2); }
+.search-row .u-button { flex-shrink: 0; }
 .count-card { display: flex; justify-content: space-between; align-items: center; }
 .count-main { display: flex; flex-direction: column; }
 .count-num { margin-top: var(--s-1); }
 .count-side { display: flex; flex-direction: column; align-items: flex-end; }
-.count-side :deep(.u-button) { margin-top: var(--s-2); }
+.count-side .u-button { margin-top: var(--s-2); }
 .is-error { color: var(--c-error); }
 .offline-bar {
   display: flex;
@@ -227,7 +229,7 @@ onShow(() => {
   background: var(--c-primary-light);
   border-radius: var(--r-sm);
 }
-.offline-bar :deep(.u-button) { margin-left: var(--s-3); }
+.offline-bar .u-button { margin-left: var(--s-3); }
 .quick-grid {
   display: flex;
   gap: var(--s-3);

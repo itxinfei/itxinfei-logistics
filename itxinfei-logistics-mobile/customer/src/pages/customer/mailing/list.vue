@@ -5,7 +5,7 @@
 
     <!-- 筛选 -->
     <view class="filter-bar">
-      <u-search v-model="keyword" placeholder="搜索订单号" :showAction="false" bgColor="var(--c-surface)" @change="onSearchDebounced" @clear="reload" />
+      <u-search v-model="keyword" placeholder="搜索运单号" :showAction="false" bgColor="var(--c-surface)" @change="onSearchDebounced" @clear="reload" />
       <!-- P1-1：两行筛选语义拆分。方向用分段控件（实心选中），状态用 chips（描边选中），灰度可辨 -->
       <u-subsection
         class="type-segment"
@@ -34,7 +34,8 @@
       <view class="order-list">
       <view v-for="item in list" :key="item.id" class="card order-card card-press" hover-class="card-hover" @click="goDetail(item.id)">
         <view class="order-head">
-          <view class="order-no">单号 {{ item.id }}</view>
+          <!-- P0：对外展示运单号；tranOrderId 缺失时回退内部 id，避免空白 -->
+          <view class="order-no">单号 {{ item.tranOrderId || item.id }}</view>
           <u-tag :text="displayStatus(item).label" :type="displayStatus(item).type" :plain="false" />
         </view>
         <view class="order-route">
@@ -73,6 +74,7 @@ import { useUserStore } from '../../../stores/user.js';
 import { debounce, createInFlight, requestSafe, RequestState, pageParams, pagePayload } from '../../../common/request/safe.js';
 import StatusBlock from '../../../components/StatusBlock.vue';
 import AppTabBar from '../../../components/AppTabBar.vue';
+import { safeReLaunch } from '../../../common/nav.js';
 
 const userStore = useUserStore();
 const keyword = ref('');
@@ -147,8 +149,14 @@ const loadList = async (reset = false) => {
   );
   if (result.state === RequestState.FAIL) {
     loadStatus.value = 'loadmore';
-    if (list.value.length === 0) error.value = true;
-    errorMsg.value = result.message;
+    if (list.value.length === 0) {
+      error.value = true;
+      errorMsg.value = result.message;
+    } else {
+      // 续页失败：回滚页码并提示，避免静默丢一页
+      pageNum.value -= 1;
+      uni.showToast({ title: '加载更多失败，请重试', icon: 'none' });
+    }
   } else {
     const { items, counts } = pagePayload(result.data);
     total.value = counts;
@@ -185,7 +193,8 @@ onReachBottom(() => {
 
 onShow(() => {
   if (!userStore.isLogin) {
-    uni.reLaunch({ url: '/pages/customer/login/index' });
+    // reLaunch 与并发导航竞态时会被取消并 reject，由 safeReLaunch 静默处理
+    safeReLaunch('/pages/customer/login/index');
     return;
   }
   // 首页「查询运单」经 switchTab 进入（switchTab 不支持 query），用一次性本地存储接关键词

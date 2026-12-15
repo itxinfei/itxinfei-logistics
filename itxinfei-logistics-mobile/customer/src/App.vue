@@ -1,11 +1,13 @@
 <script>
 // 心飞物流TMS 客户端 App 入口
+import { safeReLaunch } from './common/nav.js';
 export default {
   onLaunch: function () {
     // 登录守卫：无 token 引导回登录页（与 driver/courier 一致）
     const token = uni.getStorageSync('xfwl_token');
     if (!token) {
-      uni.reLaunch({ url: '/pages/customer/login/index' });
+      // 首屏与路由初始化并发跳转时 reLaunch 会被取消并 reject，交给 safeReLaunch 静默处理
+      safeReLaunch('/pages/customer/login/index');
     }
   },
   onShow: function () {},

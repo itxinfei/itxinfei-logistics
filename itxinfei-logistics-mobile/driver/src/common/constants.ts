@@ -8,6 +8,15 @@
 // 两者按枚举类区分，切勿混用。
 
 // ============ 司机作业单状态 DriverJobStatus ============
+// 页面判定用枚举，禁止在模板/逻辑里写裸数字（与后端 DriverJobStatus 同名同码）
+export const DRIVER_JOB_STATUS = {
+  PENDING: 1,
+  PROCESSING: 2,
+  REASSIGN: 3,
+  COMPLETED: 4,
+  CANCELLED: 5,
+} as const
+
 export type DriverJobStatus = 1 | 2 | 3 | 4 | 5
 export const DRIVER_JOB_STATUS_MAP: Record<
   number,

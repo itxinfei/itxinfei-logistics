@@ -30,11 +30,17 @@ const emit = defineEmits(['change'])
 .app-tabbar { display: flex; gap: var(--s-2); padding: var(--s-2) 0; overflow-x: auto; }
 .app-tab {
   flex-shrink: 0;
+  /* 触控热区 ≥44px：最小高度 + 居中，标签文字不贴边 */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--sz-88);
+  box-sizing: border-box;
   padding: var(--s-2) var(--s-4);
   border: 1rpx solid var(--c-border);
   border-radius: var(--r-round);
   background: var(--c-surface);
 }
 .app-tab.active { border-color: var(--c-primary); background: var(--c-primary-light); }
-.app-tab.active :deep(text) { color: var(--c-primary); }
+.app-tab.active > text { color: var(--c-primary); }
 </style>

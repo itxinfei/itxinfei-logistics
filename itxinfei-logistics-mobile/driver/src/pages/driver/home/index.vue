@@ -106,6 +106,7 @@ import { getOfflineQueue } from '@/common/utils/offline'
 import { flushQueue } from '@/common/utils/flushQueue'
 import { useUserStore } from '@/common/store/user'
 import { maskName } from '@/common/utils/desensitive'
+import { safeReLaunch } from '@/common/nav.js'
 
 const userStore = useUserStore()
 const userInfo = computed(() => userStore.userInfo)
@@ -388,6 +389,12 @@ async function silentFlush() {
 }
 
 onShow(() => {
+  // 未登录不进首页取数，直接回登录页（请求层 401 也会兜底，这里提前拦一次）
+  if (!userStore.isLogin) {
+    // reLaunch 与并发导航竞态时会被取消并 reject，由 safeReLaunch 静默处理
+    safeReLaunch('/pages/driver/login/index')
+    return
+  }
   loadCount()
   loadTruck()
   loadLicense()

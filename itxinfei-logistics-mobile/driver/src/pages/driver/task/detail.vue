@@ -165,13 +165,14 @@
         type="primary"
         text="提货"
         shape="circle"
-        :disabled="task.disable"
+        :disabled="!canPickup"
         @click="goPickup"
       ></u-button>
       <u-button
         type="success"
         text="送达"
         shape="circle"
+        :disabled="!canDeliver"
         @click="goDeliver"
       ></u-button>
       <u-button
@@ -214,7 +215,7 @@ import {
 } from '@/common/api/loadPlan'
 import { requestSafe, RequestState } from '@/common/request/safe'
 import { useUserStore } from '@/common/store/user'
-import { driverJobStatusView, orderStatusView } from '@/common/constants'
+import { DRIVER_JOB_STATUS, driverJobStatusView, orderStatusView } from '@/common/constants'
 import { onLoad } from '@dcloudio/uni-app'
 
 const userStore = useUserStore()
@@ -241,6 +242,12 @@ function jobStatusView(s?: number) {
 function truckId(): string {
   return (task.value && task.value.truckId) || userStore.userInfo?.id || ''
 }
+
+// 操作可用态与后端状态机对齐：提货仅待执行，送达仅进行中；避免已完成单仍可点
+const canPickup = computed(
+  () => task.value?.status === DRIVER_JOB_STATUS.PENDING && !task.value?.disable
+)
+const canDeliver = computed(() => task.value?.status === DRIVER_JOB_STATUS.PROCESSING)
 
 // 三态出口：加载中 / 失败（带诊断文案与重试）/ 任务不存在（无重试意义）/ 正常
 const taskState = computed(() =>

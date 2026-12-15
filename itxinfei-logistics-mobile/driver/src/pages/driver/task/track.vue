@@ -17,7 +17,12 @@
       ></map>
     </view>
 
-    <ErrorBar :message="errorMsg" />
+    <ErrorBar v-if="errorMsg && !canRetry" :message="errorMsg" />
+    <!-- 失败给可见动作：重试重新拉最新位置，不再只有文字 -->
+    <view v-if="errorMsg && canRetry" class="retry-bar">
+      <text class="retry-text">{{ errorMsg }}</text>
+      <u-button type="primary" size="mini" text="重试" @click="retry"></u-button>
+    </view>
 
     <view class="card control-card">
       <u-button
@@ -48,7 +53,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onUnmounted } from 'vue'
+import { ref, reactive, computed, onUnmounted } from 'vue'
 import { traceLatest, traceReplay } from '@/common/api/driver'
 import { wgs84ToGcj02 } from '@/common/utils/coord'
 import { MAP_LINE } from '@/common/theme.js'
@@ -59,6 +64,8 @@ const truckId = ref('')
 // 演示构建不挂载 map 组件：没有地图 key 时 uni 会打 "Map key not configured." 红字
 const isDemo = (import.meta.env && import.meta.env.VITE_DEMO) === 'true'
 const latest = ref<any>(null)
+// 有 truckId 才谈得上重试；无车辆信息属于入口错误，重试无意义
+const canRetry = computed(() => !!truckId.value)
 const polling = ref(false)
 // 请求层已统一提示，页面只承载内联失败文案（避免重复 toast）
 const errorMsg = ref('')
@@ -87,7 +94,11 @@ function toGcj02(p: any): { latitude: number; longitude: number } | null {
 }
 
 async function refreshLatest() {
-  if (!truckId.value) return
+  if (!truckId.value) {
+    latest.value = null
+    errorMsg.value = '未获取到车辆信息，请从任务列表重新进入'
+    return
+  }
   try {
     const res = await traceLatest(truckId.value, 'truck')
     latest.value = res
@@ -143,6 +154,12 @@ async function onReplay() {
   }
 }
 
+// 重试：清掉旧错误重新拉一次，成功后会清空错误文案
+function retry() {
+  errorMsg.value = ''
+  refreshLatest()
+}
+
 function togglePolling() {
   polling.value = !polling.value
   if (polling.value) {
@@ -158,9 +175,11 @@ onLoad((opt: any) => {
   // 演示站常从首页直接进本页，没有 truckId 参数时给一个兜底车牌，避免整页"等待定位…"
   truckId.value = opt.truckId || (isDemo ? '鄂A·XF001' : '')
   refreshLatest()
-  // 进入即开启实时刷新
-  polling.value = true
-  timer = setInterval(refreshLatest, 10000)
+  // 有车才开实时刷新；无车时保持错误态等用户返回列表重新进入
+  if (truckId.value) {
+    polling.value = true
+    timer = setInterval(refreshLatest, 10000)
+  }
 })
 onUnmounted(() => {
   if (timer) clearInterval(timer)
@@ -214,5 +233,18 @@ onUnmounted(() => {
 .loc-text {
   font-size: var(--f-body);
   color: var(--c-text-1);
+}
+.retry-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  background: var(--c-error-light);
+  color: var(--c-error);
+  font-size: var(--f-tip);
+}
+.retry-text {
+  flex: 1;
+  min-width: 0;
 }
 </style>

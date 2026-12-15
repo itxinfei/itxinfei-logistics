@@ -29,6 +29,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
+import { safeReLaunch } from '@/common/nav.js'
 
 const type = ref<'user' | 'privacy'>('user')
 onLoad((options) => {
@@ -169,7 +170,7 @@ const doc = computed(() => (type.value === 'privacy' ? PRIVACY_DOC : USER_DOC))
 
 const goBack = () => {
   uni.navigateBack({
-    fail: () => uni.reLaunch({ url: '/pages/courier/login/index' }),
+    fail: () => safeReLaunch('/pages/courier/login/index'),
   })
 }
 </script>

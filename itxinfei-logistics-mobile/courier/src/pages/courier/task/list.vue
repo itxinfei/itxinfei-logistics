@@ -33,13 +33,10 @@
         v-for="item in list"
         :key="item.id"
         class="card task-card"
-        :class="{ picked: pickMode && isPicked(item.id) }"
-        hover-class="card-hover"
-        @click="onCardClick(item)"
+        @click="goDetail(item.id)"
       >
         <view class="task-head">
           <view class="task-no-wrap">
-            <view v-if="pickMode" class="pick-dot" :class="{ on: isPicked(item.id) }"></view>
             <text class="task-no">{{ item.orderNumber || item.id }}</text>
           </view>
           <u-tag :text="statusView(item.status).text" :type="statusView(item.status).type" size="mini" />
@@ -58,23 +55,9 @@
       </StatusBlock>
     </view>
 
-    <!-- 底部操作条：扫一扫接单 / 批量操作占位（依赖后端批量契约，先 UI 壳） -->
-    <view class="action-bar bar-fixed">
-      <template v-if="!pickMode">
-        <u-button type="primary" text="扫一扫接单" shape="circle" class="bar-btn" @click="onScan"></u-button>
-        <u-button type="primary" plain text="批量操作" shape="circle" class="bar-btn" @click="enterPick"></u-button>
-      </template>
-      <template v-else>
-        <u-button type="info" plain text="退出选择" shape="circle" class="bar-btn" @click="exitPick"></u-button>
-        <u-button
-          type="primary"
-          :text="'批量完成（已选 ' + picked.size + '）'"
-          shape="circle"
-          class="bar-btn"
-          :disabled="picked.size === 0"
-          @click="onBatchDone"
-        ></u-button>
-      </template>
+    <!-- 底部操作条：tab 页要避开原生 tabBar，抬到其上方（action-bar--above-tabbar） -->
+    <view class="action-bar action-bar--above-tabbar">
+      <u-button type="primary" text="扫一扫接单" shape="circle" class="bar-btn" @click="onScan"></u-button>
     </view>
   </view>
 </template>
@@ -84,7 +67,6 @@
 import { ref, computed } from 'vue'
 import StatusBlock from '@/components/StatusBlock.vue'
 import { pickupDispatchPage } from '@/common/api/courier'
-import { isDemo } from '../../../demo/mock.js'
 import { taskStatusView, taskTypeView } from '@/common/constants'
 import { maskName } from '@/common/utils/desensitive'
 import { onShow, onReachBottom, onPullDownRefresh } from '@dcloudio/uni-app'
@@ -112,10 +94,6 @@ const statusOptions = [
   { label: '待确认', value: 3 },
   { label: '已完成', value: 4 },
 ]
-// 批量选择（UI 占位，提交待后端契约）
-const pickMode = ref(false)
-const picked = ref<Set<string>>(new Set())
-
 function statusView(s?: number) {
   return taskStatusView(s)
 }
@@ -153,7 +131,6 @@ async function loadData(refresh = true) {
 function onTab(e: any) {
   tabIndex.value = e.index
   statusFilter.value = null
-  exitPick()
   loadData()
 }
 
@@ -162,47 +139,12 @@ function onStatus(v: number | null) {
   loadData()
 }
 
-function isPicked(id: string) {
-  return picked.value.has(String(id))
-}
-
-function enterPick() {
-  pickMode.value = true
-  picked.value = new Set()
-}
-
-function exitPick() {
-  pickMode.value = false
-  picked.value = new Set()
-}
-
-function onCardClick(item: any) {
-  if (!pickMode.value) {
-    goDetail(item.id)
-    return
-  }
-  const next = new Set(picked.value)
-  const key = String(item.id)
-  if (next.has(key)) next.delete(key)
-  else next.add(key)
-  picked.value = next
-}
-
-function onBatchDone() {
-  // 后端批量完成契约未开放，《70》§3.3 先 UI 占位
-  uni.showToast({ title: '批量完成待后端契约开放', icon: 'none' })
-}
-
 function goDetail(id: string) {
   uni.navigateTo({ url: '/pages/courier/task/detail?id=' + id })
 }
 
-// 扫一扫接单：解析运单号跳详情
+// 扫一扫接单：统一走摄像头取景页（演示环境同样进该页，由页内手动输入兜底）
 function onScan() {
-  if (isDemo()) {
-    uni.navigateTo({ url: '/pages/courier/task/detail?id=PD20261130001' })
-    return
-  }
   // #ifdef H5
   // H5 端 uni.scanCode 不可用：统一走摄像头取景页（含识别失败的手动入口）
   uni.navigateTo({ url: '/pages/courier/scan/index' })
@@ -241,7 +183,8 @@ onPullDownRefresh(() => loadData())
 <style lang="scss" scoped>
 .list-wrap {
   margin-top: var(--s-3);
-  padding-bottom: calc(var(--s-8) * 2.5);
+  /* .page 只预留 fixed-bottom-h，本页操作条还抬在原生 tabBar 之上，需再补 tabbar-h，否则滚到底仍被压住 */
+  padding-bottom: calc(var(--s-8) * 2.5 + var(--tabbar-h));
 }
 .state-wrap {
   padding-top: var(--sz-120);
@@ -258,6 +201,11 @@ onPullDownRefresh(() => loadData())
   padding: var(--s-3) var(--s-4) 0;
 }
 .status-chip {
+  /* 触控热区 ≥44px：用最小高度压住，胶囊内居中 */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sz-88);
+  box-sizing: border-box;
   padding: var(--s-1) var(--s-5);
   border-radius: var(--r-round);
   background: var(--c-surface);
@@ -271,36 +219,13 @@ onPullDownRefresh(() => loadData())
 .task-card {
   padding: var(--s-4);
 }
-.task-card.picked {
-  background-color: var(--c-primary-light);
-  border-color: var(--c-primary);
-}
 .task-no-wrap {
   display: flex;
   align-items: center;
   gap: var(--s-2);
 }
-.pick-dot {
-  width: var(--s-8);
-  height: var(--s-8);
-  border-radius: 50%;
-  border: 2rpx solid var(--c-border);
-  box-sizing: border-box;
-  flex-shrink: 0;
-}
-.pick-dot.on {
-  background: var(--c-primary);
-  border-color: var(--c-primary);
-}
-.bar-fixed {
-  display: flex;
-  gap: var(--s-3);
-}
 .bar-btn {
   flex: 1;
-}
-.card-hover {
-  background-color: var(--c-primary-light);
 }
 .task-head {
   display: flex;

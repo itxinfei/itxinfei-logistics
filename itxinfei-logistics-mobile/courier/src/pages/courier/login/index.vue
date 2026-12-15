@@ -328,7 +328,7 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
   animation: card-up var(--dur-med, 280ms) var(--ease-out, cubic-bezier(.16,1,.3,1)) both;
 }
 @keyframes card-up {
-  from { opacity: 0; transform: translateY(20px); }
+  from { opacity: 0; transform: translateY(var(--s-9)); }
   to   { opacity: 1; transform: none; }
 }
 .login-title {
@@ -456,7 +456,7 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
   animation: sheet-up var(--dur-med, 280ms) var(--ease-out, cubic-bezier(.16, 1, .3, 1)) both;
 }
 @keyframes sheet-up {
-  from { transform: translateY(24px); opacity: 0; }
+  from { transform: translateY(var(--s-10)); opacity: 0; }
   to   { transform: none; opacity: 1; }
 }
 .privacy-sheet__title {

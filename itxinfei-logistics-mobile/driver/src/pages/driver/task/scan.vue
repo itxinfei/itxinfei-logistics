@@ -26,7 +26,7 @@
         </view>
         <view v-if="errorText" class="scan-error">{{ errorText }}</view>
         <view v-if="successCount > 0" class="scan-count">本次已进入 {{ successCount }} 票</view>
-        <view class="scan-tip">P0 件数为申报/人工件数，非包裹级条码核验</view>
+        <view class="scan-tip">计划/已扫件数为申报或人工件数，不做包裹级条码核验</view>
       </template>
     </view>
   </view>

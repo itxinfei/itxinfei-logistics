@@ -161,10 +161,19 @@
     <u-popup :show="showAddrPicker" mode="bottom" :round="16" :closeable="true" @close="showAddrPicker = false">
       <view class="picker-panel">
         <text class="picker-title t-sub">{{ pickRole === 'send' ? '选择发件地址' : '选择收件地址' }}</text>
+        <!-- 地址超过一屏时可关键词精确查找，避免只能翻前 50 条 -->
+        <u-search
+          v-model="addrKeyword"
+          placeholder="搜索姓名/电话/地址"
+          :showAction="false"
+          bgColor="var(--c-fill-1)"
+          @change="onAddrSearch"
+        />
         <view v-if="addrLoading" class="picker-state t-aux">地址加载中…</view>
         <view v-else-if="addrError" class="picker-state t-aux" @click="loadAddrOptions">{{ addrError }} · 点此重试</view>
         <view v-else-if="!addrOptions.length" class="picker-state t-aux">地址簿为空，请先新增地址</view>
         <scroll-view v-else scroll-y class="picker-list">
+          <view v-if="addrOverflow" class="picker-more t-aux">仅显示前 50 条，可输入关键词精确查找</view>
           <view v-for="item in addrOptions" :key="item.id" class="picker-item" @click="chooseAddr(item)">
             <text class="t-body">{{ item.fullAddress || item.address || '未命名地址' }}</text>
             <text class="t-tip">{{ maskName(item.name) }} {{ maskPhone(item.phoneNumber) }}</text>
@@ -211,6 +220,8 @@ const pickRole = ref('send');
 const addrOptions = ref([]);
 const addrLoading = ref(false);
 const addrError = ref('');
+const addrKeyword = ref('');
+const addrOverflow = ref(false);
 
 // 自提点选择（VLG-03）
 const showPickupPicker = ref(false);
@@ -366,12 +377,18 @@ const openPicker = (role) => {
   showAddrPicker.value = true;
   loadAddrOptions();
 };
+const ADDR_PAGE_SIZE = 50;
 const loadAddrOptions = async () => {
   addrLoading.value = true;
   addrError.value = '';
   try {
-    const data = await addressPage({ page: 1, pageSize: 50 });
+    const data = await addressPage({
+      page: 1,
+      pageSize: ADDR_PAGE_SIZE,
+      keyword: addrKeyword.value || undefined,
+    });
     addrOptions.value = (data && data.items) || [];
+    addrOverflow.value = (data && data.counts) > ADDR_PAGE_SIZE;
   } catch (e) {
     addrOptions.value = [];
     addrError.value = '地址簿加载失败';
@@ -380,6 +397,7 @@ const loadAddrOptions = async () => {
     addrLoading.value = false;
   }
 };
+const onAddrSearch = debounce(loadAddrOptions, 300);
 const chooseAddr = (item) => {
   if (pickRole.value === 'send') {
     sendAddr.value = item;
@@ -557,6 +575,7 @@ onLoad((options) => {
 .picker-title { display: block; margin-bottom: var(--s-4); }
 .picker-state { padding: var(--s-9) 0; text-align: center; }
 .picker-list { height: calc(var(--s-13) * 4); }
+.picker-more { padding: var(--s-2) 0; text-align: center; }
 .picker-item {
   display: flex;
   flex-direction: column;

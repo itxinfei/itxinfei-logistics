@@ -54,6 +54,7 @@ import ErrorBar from '@shared/ui/ErrorBar.vue';
 import { onShow } from '@dcloudio/uni-app';
 import { useUserStore } from '../../../stores/user.js';
 import { maskPhone, maskName } from '../../../common/utils/mask.js';
+import { safeReLaunch } from '../../../common/nav.js';
 
 const userStore = useUserStore();
 const profile = ref(null);
@@ -65,7 +66,8 @@ const avatarText = computed(() => displayName.value.slice(0, 1) || '客');
 
 const load = async () => {
   if (!userStore.isLogin) {
-    uni.reLaunch({ url: '/pages/customer/login/index' });
+    // reLaunch 与并发导航竞态时会被取消并 reject，由 safeReLaunch 静默处理
+    safeReLaunch('/pages/customer/login/index');
     return;
   }
   try {

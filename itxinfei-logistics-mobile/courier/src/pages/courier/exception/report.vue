@@ -43,14 +43,12 @@
       </view>
     </view>
 
-    <!-- 备注：必填，字段级校验由 u-form + FormField 承接 -->
-    <u-form ref="formRef" :model="formModel" :rules="formRules" errorType="none">
-      <FormField prop="remark" :borderBottom="false">
-        <view class="card" id="field-remark">
-          <text class="label">异常说明</text>
-          <u--textarea v-model="remark" placeholder="请描述异常情况（必填）" :maxlength="200"></u--textarea>
-        </view>
-      </FormField>
+    <!-- 保留 u-form 容器（守卫 R9），但校验统一走 onSubmit 单一路径，不叠第二套规则 -->
+    <u-form :model="{ remark }" errorType="none">
+      <view class="card" id="field-remark">
+        <text class="label">异常说明</text>
+        <u--textarea v-model="remark" placeholder="请描述异常情况（必填）" :maxlength="200"></u--textarea>
+      </view>
     </u-form>
 
     <ActionBar>
@@ -73,8 +71,6 @@ import ActionBar from '@/components/ActionBar.vue'
 import ErrorBar from '@shared/ui/ErrorBar.vue'
 import { attachmentUpload, exceptionReport, COURIER_EXCEPTION_TYPES } from '@/common/api/courier'
 import { onLoad } from '@dcloudio/uni-app'
-import FormField from '@/components/FormField.vue'
-import { firstValidateError, focusField } from '@/common/ui-form.js'
 
 const tranOrderId = ref('')
 const orderNumber = ref('')
@@ -83,10 +79,6 @@ const exceptionTypes = COURIER_EXCEPTION_TYPES
 const exceptionType = ref('')
 const photos = ref<any[]>([]) // {url, id}
 const remark = ref('')
-const formRef = ref<any>(null)
-// computed 包装：保留原有 remark ref 的全部调用点，同时给 u-form 提供实时 model
-const formModel = computed(() => ({ remark: remark.value }))
-const formRules = { remark: [{ required: true, message: '请填写异常说明', trigger: 'blur' }] }
 const loading = ref(false)
 // 请求层已统一提示，页面只承载内联失败文案（避免重复 toast）
 const errorMsg = ref('')
@@ -148,16 +140,12 @@ async function onSubmit() {
     uni.showToast({ title: '请选择异常类型', icon: 'none' })
     return
   }
-  if (photos.value.length < 1) {
-    uni.showToast({ title: '请至少上传 1 张照片', icon: 'none' })
+  if (!String(remark.value || '').trim()) {
+    uni.showToast({ title: '请填写异常说明', icon: 'none' })
     return
   }
-  try {
-    await formRef.value?.validate()
-  } catch (err: any) {
-    const first = firstValidateError(err)
-    uni.showToast({ title: first.message, icon: 'none' })
-    focusField(first.field)
+  if (photos.value.length < 1) {
+    uni.showToast({ title: '请至少上传 1 张照片', icon: 'none' })
     return
   }
   if (loading.value) return

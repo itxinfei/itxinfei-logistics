@@ -15,9 +15,20 @@
 
     <view class="scan-bottom">
       <text class="scan-hint">{{ tip }}</text>
-      <u-button type="primary" text="用示例任务打开" :customStyle="sampleStyle" @click="openSample" />
+      <!-- 识别不到时手动输入单号（原「用示例任务打开」会跳死单，已去掉） -->
+      <view class="scan-manual">
+        <u-input
+          v-model="code"
+          placeholder="识别失败？手动输入单号"
+          border="surround"
+          clearable
+          :customStyle="{ height: 'var(--s-13)' }"
+          @confirm="openManual"
+        ></u-input>
+        <u-button type="primary" text="打开任务" shape="circle" :customStyle="sampleStyle" @click="openManual" />
+      </view>
       <view class="scan-retry" @click="retry"><text>重新打开摄像头</text></view>
-      <text v-if="isDemoEnv" class="scan-note">识别到的码只用于打开任务详情，不会建单</text>
+      <text v-if="isDemoEnv" class="scan-note">演示环境：识别只用于打开任务详情，不会建单</text>
     </view>
   </view>
 </template>
@@ -30,7 +41,9 @@ import { isDemo } from '../../../demo/mock.js'
 const isDemoEnv = isDemo()
 
 const tip = ref('正在打开摄像头…')
-const sampleStyle = { width: '100%', height: 'var(--s-13)', fontSize: 'var(--f-sub)' }
+// 手动单号入口：扫不到时可直接输，不再拿写死的示例单兜底
+const code = ref('')
+const sampleStyle = { width: '100%', height: 'var(--s-13)', marginTop: 'var(--s-3)', fontSize: 'var(--f-sub)' }
 
 let videoEl: HTMLVideoElement | null = null
 let stream: MediaStream | null = null
@@ -69,7 +82,7 @@ function hit(raw: string) {
 function startDetect() {
   const BD = (window as any).BarcodeDetector
   if (!BD) {
-    tip.value = '当前浏览器不支持条码识别，可用下方按钮打开示例任务'
+    tip.value = '当前浏览器不支持条码识别，可在下方手动输入单号'
     return
   }
   try {
@@ -101,7 +114,7 @@ function startDetect() {
 
 async function boot() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    tip.value = '当前浏览器不支持摄像头调用，可用下方按钮打开示例任务'
+    tip.value = '当前浏览器不支持摄像头调用，可在下方手动输入单号'
     return
   }
   try {
@@ -116,13 +129,13 @@ async function boot() {
     stream = await Promise.race([camRequest, camTimeout])
   } catch (e: any) {
     const name = e && e.name ? String(e.name) : ''
-    tip.value = '摄像头打不开，可用下方按钮打开示例任务'
+    tip.value = '摄像头打不开，可在下方手动输入单号'
     if (name === 'TIMEOUT') {
       tip.value = '等候摄像头授权超时：点地址栏的摄像头图标允许，或点下方重新打开'
     } else if (name === 'NotAllowedError' || name === 'SecurityError') {
       tip.value = '没拿到摄像头权限，请在浏览器地址栏允许后重试'
     } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
-      tip.value = '这台设备没有可用摄像头，可用下方按钮打开示例任务'
+      tip.value = '这台设备没有可用摄像头，可在下方手动输入单号'
     }
     uni.showToast({ title: tip.value, icon: 'none' })
     return
@@ -141,7 +154,7 @@ async function boot() {
     await videoEl.play()
   } catch (e) {
     // 自动播放被拦时由用户手势触发播放；保留提示，避免黑屏无反馈
-    tip.value = '点按画面后开始扫码，或用下方按钮打开示例任务'
+    tip.value = '点按画面后开始扫码，或在下方手动输入单号'
     uni.showToast({ title: tip.value, icon: 'none' })
   }
   tip.value = '把运单条码放进框内，识别后自动打开任务'
@@ -155,11 +168,13 @@ function retry() {
   boot()
 }
 
-function openSample() {
-  if (finished) return
-  finished = true
-  stopAll()
-  uni.redirectTo({ url: '/pages/courier/task/detail?id=PD20261130001' })
+function openManual() {
+  const raw = code.value.trim()
+  if (!raw) {
+    uni.showToast({ title: '请输入单号', icon: 'none' })
+    return
+  }
+  hit(raw)
 }
 
 function close() {
@@ -182,7 +197,7 @@ onUnmounted(() => {
   background: var(--c-text-1);
   display: flex;
   flex-direction: column;
-  z-index: 9991;
+  z-index: var(--z-modal);
 }
 
 .scan-video-host {
@@ -284,6 +299,12 @@ onUnmounted(() => {
   /* 底部避让 Home Indicator */
   padding: var(--s-5) var(--s-5) calc(var(--s-7) + env(safe-area-inset-bottom));
   background: var(--c-mask);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.scan-manual {
   display: flex;
   flex-direction: column;
   gap: var(--s-3);

@@ -536,11 +536,5 @@ function goBackAfterDeliver() {
   margin-top: var(--s-3);
 }
 /* 底栏布局已统一到全局 .action-bar（单行横滑），此处不再重复定义 */
-.offscreen-canvas {
-  position: fixed;
-  left: -9999px;
-  top: 0;
-  width: 10px;
-  height: 10px;
-}
+/* 离屏画布样式已收敛到 shared/styles/tokens.scss 的 .offscreen-canvas */
 </style>

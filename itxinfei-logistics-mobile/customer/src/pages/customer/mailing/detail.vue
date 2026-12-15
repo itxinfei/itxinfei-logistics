@@ -18,12 +18,12 @@
       <!-- 基本信息 -->
       <view class="card">
         <view class="card-title">订单信息</view>
-        <view class="info-row"><text class="info-label">订单号</text><text class="info-value">{{ detail.id }}</text></view>
+        <!-- 对外只保留一个用户可懂的号码：运单号；后端详情未给独立订单号，不再拿内部 id 冒充 -->
         <view class="info-row">
           <text class="info-label">运单号</text>
           <view class="info-copy" @click.stop="copyOrderNo">
-            <text class="info-value">{{ detail.tranOrderId || '-' }}</text>
-            <text v-if="detail.tranOrderId" class="copy-btn">复制</text>
+            <text class="info-value">{{ displayOrderNo }}</text>
+            <text v-if="detail.tranOrderId || detail.id" class="copy-btn">复制</text>
           </view>
         </view>
         <view class="info-row"><text class="info-label">计划取件</text><text class="info-value">{{ fmtTime(detail.planPickUpTime) }}</text></view>
@@ -110,6 +110,12 @@ import StatusBlock from '../../../components/StatusBlock.vue';
 
 const id = ref('');
 const detail = ref(null);
+// 对外号码统一口径：优先运单号，缺失才回退内部 id
+const displayOrderNo = computed(() => {
+  const d = detail.value;
+  if (!d) return '-';
+  return d.tranOrderId || d.id || '-';
+});
 const routeList = ref([]);
 // 区分「真无数据」与「加载失败」，避免失败被显示成暂无
 const routeError = ref(false);
@@ -245,7 +251,7 @@ const previewPod = (index) => {
 };
 
 const copyOrderNo = () => {
-  const no = detail.value && detail.value.tranOrderId;
+  const no = displayOrderNo.value;
   if (!no) return;
   uni.setClipboardData({
     data: String(no),

@@ -24,17 +24,16 @@
       </u-radio-group>
     </view>
 
-    <u-form ref="formRef" :model="form" :rules="formRules" errorType="none">
-      <FormField prop="remark" :borderBottom="false">
-        <view class="card" id="field-remark">
-          <view class="card-title">异常说明（必填）</view>
-          <u--textarea
-            v-model="form.remark"
-            placeholder="请描述异常详情"
-            height="120"
-          ></u--textarea>
-        </view>
-      </FormField>
+    <!-- 保留 u-form 容器（守卫 R9），但校验统一走 onSubmit 单一路径，不叠第二套规则 -->
+    <u-form :model="form" errorType="none">
+      <view class="card" id="field-remark">
+        <view class="card-title">异常说明（必填）</view>
+        <u--textarea
+          v-model="form.remark"
+          placeholder="请描述异常详情"
+          height="120"
+        ></u--textarea>
+      </view>
     </u-form>
 
     <!-- 修改点：附件 >=1 张（与快递员端统一的手写照片格） -->
@@ -68,8 +67,6 @@
 import { ref, reactive, computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import ErrorBar from '@shared/ui/ErrorBar.vue'
-import FormField from '@/components/FormField.vue'
-import { firstValidateError, focusField } from '@/common/ui-form.js'
 import {
   exceptionReport,
   attachmentUpload,
@@ -84,8 +81,6 @@ const photos = ref<any[]>([]) // {url, id}
 const submitting = ref(false)
 // 请求层已统一提示，页面只承载内联失败文案（避免重复 toast）
 const errorMsg = ref('')
-const formRef = ref<any>(null)
-const formRules = { remark: [{ required: true, message: '请填写异常说明', trigger: 'blur' }] }
 
 const form = reactive<{ exceptionType: string; remark: string }>({
   exceptionType: '',
@@ -137,16 +132,13 @@ function removePhoto(idx: number) {
 }
 
 async function onSubmit() {
+  // 单一校验路径：类型 → 说明 → 照片，逐项提示并保持同一话术
   if (!form.exceptionType) {
     uni.showToast({ title: '请选择异常类型', icon: 'none' })
     return
   }
-  try {
-    await formRef.value?.validate()
-  } catch (err: any) {
-    const first = firstValidateError(err)
-    uni.showToast({ title: first.message, icon: 'none' })
-    focusField(first.field)
+  if (!String(form.remark || '').trim()) {
+    uni.showToast({ title: '请填写异常说明', icon: 'none' })
     return
   }
   if (photos.value.length < 1) {

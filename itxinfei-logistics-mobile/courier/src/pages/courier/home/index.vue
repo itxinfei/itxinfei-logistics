@@ -69,9 +69,12 @@ import { ref } from 'vue'
 import { courierCount } from '@/common/api/courier'
 import { getOfflineQueue } from '@/common/utils/offline'
 import { flushQueue } from '@/common/utils/flushQueue'
+import { useUserStore } from '@/common/store/user'
 import { onShow } from '@dcloudio/uni-app'
 import ErrorBar from '@shared/ui/ErrorBar.vue'
+import { safeReLaunch } from '@/common/nav.js'
 
+const userStore = useUserStore()
 const ctaStyle = { height: 'var(--s-13)', fontSize: 'var(--f-sub)' }
 const stat = ref<any>(null)
 const statFailed = ref(false)
@@ -184,6 +187,12 @@ async function loadCount() {
 }
 
 onShow(() => {
+  // 未登录不进工作台取数，直接回登录页（请求层 401 也会兜底，这里提前拦一次）
+  if (!userStore.isLogin) {
+    // reLaunch 与并发导航竞态时会被取消并 reject，由 safeReLaunch 静默处理
+    safeReLaunch('/pages/courier/login/index')
+    return
+  }
   loadCount()
   refreshQueue()
   silentFlush()
@@ -232,7 +241,7 @@ onShow(() => {
   color: var(--c-error);
   margin-bottom: var(--s-4);
 }
-.stat-error :deep(.u-button) { margin-left: var(--s-3); }
+.stat-error .u-button { margin-left: var(--s-3); }
 .offline-bar {
   display: flex;
   align-items: center;
@@ -242,7 +251,7 @@ onShow(() => {
   background: var(--c-primary-light);
   border-radius: var(--r-sm);
 }
-.offline-bar :deep(.u-button) { margin-left: var(--s-3); }
+.offline-bar .u-button { margin-left: var(--s-3); }
 .entry-grid { display: flex; justify-content: space-around; margin-top: var(--s-3); }
 .entry {
   flex: 1;
