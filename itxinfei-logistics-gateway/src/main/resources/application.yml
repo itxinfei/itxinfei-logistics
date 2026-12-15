@@ -109,6 +109,15 @@ spring:
                 - Path=/api/dispatch-service/**
               filters:
                 - StripPrefix=2
+            # 运单只读分享（《79》卡 H-5）：/api/share/** -> itxinfei-logistics-oms，去掉 /api/share 两段前缀
+            # （/api/share/public/{token} -> /share/public/{token}；/api/share/link/** -> /share/link/**）。
+            # 只有 /api/share/public/** 是匿名放行（见 SaTokenConfigure 白名单），其余仍要登录。
+            - id: itxinfei-logistics-share
+              uri: lb://itxinfei-logistics-oms
+              predicates:
+                - Path=/api/share/**
+              filters:
+                - StripPrefix=2
   # Redis（Sa-Token 会话 + Same-Token 读取）
   data:
     redis:
