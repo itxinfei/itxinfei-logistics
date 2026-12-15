@@ -57,4 +57,13 @@ public interface TruckMaintenanceFeign {
      */
     @DeleteMapping("base/truck-maintenance/{id}")
     Result delete(@PathVariable(name = "id") String id);
+
+    /**
+     * 车辆维保频次（《79》卡 E ④ RPT-06）：按车辆统计维保次数与费用，只算 type=1 维保。
+     */
+    @GetMapping("base/truck-maintenance/frequency")
+    Result frequency(@RequestParam(name = "startDate", required = false)
+                     @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate startDate,
+                     @RequestParam(name = "endDate", required = false)
+                     @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate endDate);
 }

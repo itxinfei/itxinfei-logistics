@@ -102,6 +102,46 @@ public class TruckMaintenanceController {
         return Result.ok();
     }
 
+    /**
+     * 车辆维保频次统计（《79》卡 E ④ RPT-06 的"维修频次"数据源）。
+     *
+     * <p>只统计 {@code type=1 维保}：保险到期、违章处理不属于维修频次，混进来会让指标失真。
+     * 返回按车辆的记录数与费用合计，供 web-manager 与趟次数据合并成利用率报表。</p>
+     *
+     * @param startDate 记录日期起（含），可空
+     * @param endDate   记录日期止（含），可空
+     */
+    @GetMapping("/frequency")
+    public Result frequency(
+            @RequestParam(name = "startDate", required = false)
+            @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate startDate,
+            @RequestParam(name = "endDate", required = false)
+            @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate endDate) {
+        List<XfTruckMaintenance> records = truckMaintenanceService.list(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<XfTruckMaintenance>()
+                        .eq(XfTruckMaintenance::getType, 1)
+                        .ge(startDate != null, XfTruckMaintenance::getRecordDate, startDate)
+                        .le(endDate != null, XfTruckMaintenance::getRecordDate, endDate));
+        Map<Long, Map<String, Object>> byTruck = new java.util.LinkedHashMap<>();
+        for (XfTruckMaintenance record : records) {
+            if (record.getTruckId() == null) {
+                continue;
+            }
+            Map<String, Object> row = byTruck.computeIfAbsent(record.getTruckId(), k -> {
+                Map<String, Object> m = new java.util.HashMap<>();
+                m.put("truckId", k);
+                m.put("count", 0);
+                m.put("amount", java.math.BigDecimal.ZERO);
+                return m;
+            });
+            row.put("count", (Integer) row.get("count") + 1);
+            if (record.getAmount() != null) {
+                row.put("amount", ((java.math.BigDecimal) row.get("amount")).add(record.getAmount()));
+            }
+        }
+        return Result.ok(Map.of("rows", new java.util.ArrayList<>(byTruck.values()), "collected", !records.isEmpty()));
+    }
+
     private XfTruckMaintenance toEntity(TruckMaintenanceDto dto) {
         XfTruckMaintenance entity = new XfTruckMaintenance();
         BeanUtils.copyProperties(dto, entity);
