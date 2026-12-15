@@ -60,4 +60,16 @@ public class FreightBillFeignFallback implements FreightBillFeign {
         log.warn("远程调用 itxinfei-logistics-oms 失败: resolveDispute(id={})", id);
         return Result.error("服务降级，账单解除争议失败");
     }
+
+    @Override
+    public Result diff(Long id) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: diff(id={})", id);
+        return Result.error("服务降级，账期毛利对账数据获取失败");
+    }
+
+    @Override
+    public Result markDiffReason(Long id, String reason, String note) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: markDiffReason(id={}, reason={})", id, reason);
+        return Result.error("服务降级，差异原因标记失败");
+    }
 }

@@ -55,6 +55,9 @@
           </el-form>
         </div>
         <div class="page-toolbar__right">
+          <el-button v-hasPerm="'finance:payable:page'" link type="primary" @click="goCarrierPayable">
+            承运商应付 →
+          </el-button>
           <el-button v-hasPerm="'finance:freight-bill:generate'" type="primary" :icon="Plus" @click="openGenerate">
             生成账单
           </el-button>
@@ -325,6 +328,84 @@
             <el-descriptions-item label="备注" :span="2">{{ view.bill.remark || "-" }}</el-descriptions-item>
           </el-descriptions>
 
+          <div class="detail-section-title">账期毛利口径（应收 − 应付 − 赔付）</div>
+          <div v-loading="diffLoading" class="diff-block">
+            <template v-if="diff">
+              <div class="diff-grid" :class="{ 'is-alert': diff.overThreshold }">
+                <div class="diff-cell">
+                  <span class="diff-cell__label">应收</span>
+                  <span class="diff-cell__value">¥{{ money(diff.receivable) }}</span>
+                </div>
+                <div class="diff-cell">
+                  <span class="diff-cell__label">应付</span>
+                  <span class="diff-cell__value">¥{{ money(diff.payable) }}</span>
+                  <span class="diff-cell__hint">
+                    {{ diff.payableCount }} 趟<template v-if="diff.payableUnconfirmed > 0">
+                      · 其中暂估 ¥{{ money(diff.payableUnconfirmed) }}</template>
+                  </span>
+                </div>
+                <div class="diff-cell">
+                  <span class="diff-cell__label">赔付</span>
+                  <span class="diff-cell__value">¥{{ money(diff.compensation) }}</span>
+                  <span class="diff-cell__hint">{{ diff.compensationCount }} 笔已赔付</span>
+                </div>
+                <div class="diff-cell">
+                  <span class="diff-cell__label">毛利差额</span>
+                  <span
+                    class="diff-cell__value"
+                    :class="diff.overThreshold ? 'text-danger' : 'text-success'"
+                  >
+                    ¥{{ money(diff.grossProfit) }}
+                  </span>
+                  <span class="diff-cell__hint">
+                    差额率 {{ (Number(diff.ratio) * 100).toFixed(2) }}% · 阈值
+                    {{ (Number(diff.threshold) * 100).toFixed(0) }}%
+                  </span>
+                </div>
+              </div>
+
+              <el-alert
+                v-if="diff.overThreshold"
+                type="error"
+                :closable="false"
+                show-icon
+                title="毛利差额超出阈值，需登记差异原因"
+                class="mb-3"
+              />
+              <el-alert type="info" :closable="false" show-icon :title="diff.scopeNote" class="mb-3" />
+
+              <div class="diff-reason-row">
+                <el-select v-model="diffReasonForm.reason" placeholder="差异原因（枚举）" clearable class="field-w180">
+                  <el-option
+                    v-for="(label, value) in DIFF_REASON_LABELS"
+                    :key="value"
+                    :value="value"
+                    :label="label"
+                  />
+                </el-select>
+                <el-input
+                  v-model="diffReasonForm.note"
+                  placeholder="补充说明（可空，最多 200 字）"
+                  maxlength="200"
+                  class="diff-reason-row__note"
+                />
+                <el-button
+                  type="primary"
+                  :loading="diffReasonSaving"
+                  :disabled="!diffReasonForm.reason"
+                  @click="handleSaveDiffReason"
+                >
+                  保存
+                </el-button>
+                <span v-if="diff.diffReason" class="diff-reason-row__current">
+                  当前：{{ DIFF_REASON_LABELS[diff.diffReason] ?? diff.diffReason }}
+                  <template v-if="diff.diffNote">（{{ diff.diffNote }}）</template>
+                </span>
+              </div>
+            </template>
+            <el-empty v-else-if="!diffLoading" description="毛利数据加载失败" :image-size="70" />
+          </div>
+
           <div class="detail-section-title">归集的应收结算单（{{ view.settlements.length }} 笔）</div>
           <el-table :data="view.settlements" border size="small" max-height="420">
             <el-table-column prop="settlementNo" label="结算单号" min-width="170" show-overflow-tooltip />
@@ -349,17 +430,22 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
+import { useRouter } from "vue-router";
 import { Plus } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import FreightBillAPI, {
+  DIFF_REASON_LABELS,
   FREIGHT_BILL_STATUS_LABELS,
   SETTLEMENT_STATUS_LABELS,
   FreightBillStatus,
+  type FreightBillDiffView,
   type FreightBillRecord,
   type ReconcileView,
 } from "@/api/freight-bill";
 
 defineOptions({ name: "FreightBill" });
+
+const router = useRouter();
 
 /** 统计快照分页上限：dev 量级内汇总准确；单量增长后应下沉后端聚合接口 */
 const STATS_PAGE_SIZE = 500;
@@ -411,6 +497,11 @@ function handleSearch() {
 function handleReset() {
   query.value = { page: 1, pageSize: 10 };
   loadList();
+}
+
+/** 跳邻近页：客户应收 ↔ 承运商应付（同一财务结算簇，菜单 250/251 相邻） */
+function goCarrierPayable() {
+  router.push({ path: "/carrier-payable" });
 }
 
 function money(value: number | null | undefined): string {
@@ -592,16 +683,54 @@ const reconcileVisible = ref(false);
 const reconcileLoading = ref(false);
 const view = ref<ReconcileView | null>(null);
 
+/** ---------- 账期毛利口径（卡 D ②，2026-12-15 拍板：应收−应付−赔付） ---------- */
+const diff = ref<FreightBillDiffView | null>(null);
+const diffLoading = ref(false);
+const diffReasonSaving = ref(false);
+const diffReasonForm = reactive<{ reason: string; note: string }>({ reason: "", note: "" });
+
 async function openReconcile(row: FreightBillRecord) {
   reconcileVisible.value = true;
   reconcileLoading.value = true;
   view.value = null;
+  diff.value = null;
+  diffReasonForm.reason = "";
+  diffReasonForm.note = "";
+  // 两个读接口并行：对账视图（客户口径）与毛利视图（账期口径）互不依赖
+  diffLoading.value = true;
+  const [viewRes, diffRes] = await Promise.allSettled([
+    FreightBillAPI.reconcile(row.id),
+    FreightBillAPI.diff(row.id),
+  ]);
+  if (viewRes.status === "fulfilled") {
+    view.value = viewRes.value;
+  }
+  if (diffRes.status === "fulfilled") {
+    diff.value = diffRes.value;
+    diffReasonForm.reason = diffRes.value?.diffReason ?? "";
+    diffReasonForm.note = diffRes.value?.diffNote ?? "";
+  }
+  reconcileLoading.value = false;
+  diffLoading.value = false;
+}
+
+/** ---------- 账期毛利口径：保存差异原因 ---------- */
+async function handleSaveDiffReason() {
+  const bill = view.value?.bill;
+  if (!bill || !diffReasonForm.reason) return;
+  diffReasonSaving.value = true;
   try {
-    view.value = await FreightBillAPI.reconcile(row.id);
+    await FreightBillAPI.markDiffReason(bill.id, diffReasonForm.reason, diffReasonForm.note || undefined);
+    // 本地回填已保存值，避免为一次标记再拉一遍整页
+    if (diff.value) {
+      diff.value.diffReason = diffReasonForm.reason;
+      diff.value.diffNote = diffReasonForm.note || undefined;
+    }
+    ElMessage.success("差异原因已保存");
   } catch {
-    // 失败提示由请求拦截器统一弹出，此处保留空态便于重试
+    // 失败提示由请求拦截器统一弹出
   } finally {
-    reconcileLoading.value = false;
+    diffReasonSaving.value = false;
   }
 }
 
@@ -764,7 +893,9 @@ onMounted(() => {
 /* ---------- 统计卡（参照 transport-board stage-card 范式） ---------- */
 .stat-row {
   flex-shrink: 0;
-}.stat-card {
+}
+
+.stat-card {
   padding: 12px 16px;
   background: var(--content-bg);
   border: 1px solid var(--card-border);
@@ -893,6 +1024,74 @@ onMounted(() => {
     font-size: 12px;
     color: var(--el-text-color-secondary);
   }
+}
+
+/* ---------- 账期毛利口径区块（卡 D ②） ---------- */
+.diff-block {
+  margin-bottom: var(--space-4);
+}
+
+.diff-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+  background: var(--content-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+
+  &.is-alert {
+    border-color: var(--el-color-danger);
+  }
+}
+
+.diff-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.diff-cell__label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.diff-cell__value {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.diff-cell__hint {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.diff-reason-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-3);
+
+  &__note {
+    width: 320px;
+  }
+
+  &__current {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+}
+
+.text-danger {
+  color: var(--el-color-danger);
+}
+
+.text-success {
+  color: var(--el-color-success);
 }
 
 .detail-section-title {
