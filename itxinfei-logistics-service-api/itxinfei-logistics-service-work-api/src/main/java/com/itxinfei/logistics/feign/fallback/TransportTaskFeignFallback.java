@@ -5,6 +5,7 @@ import com.itxinfei.logistics.DTO.dashboard.NameValueDTO;
 import com.itxinfei.logistics.DTO.dashboard.TaskDashboardSummaryDTO;
 import com.itxinfei.logistics.DTO.dashboard.TripsVolumeDTO;
 import com.itxinfei.logistics.common.utils.PageResponse;
+import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.TransportTaskFeign;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -30,6 +31,13 @@ public class TransportTaskFeignFallback implements TransportTaskFeign {
     public TaskTransportDTO updateById(Long id, TaskTransportDTO dto) {
         log.warn("远程调用 itxinfei-logistics-work 失败: updateById({}), 返回null", id);
         return null;
+    }
+
+    @Override
+    public Result arrive(Long id) {
+        // 降级必须返回失败而不是"成功"：司机端据此判定交付前置是否达成，误判成功会让任务停在待确认
+        log.warn("远程调用 itxinfei-logistics-work 失败: arrive({}), 到达确认未执行", id);
+        return Result.error(503, "itxinfei-logistics-work 不可用，到达确认失败");
     }
 
     @Override

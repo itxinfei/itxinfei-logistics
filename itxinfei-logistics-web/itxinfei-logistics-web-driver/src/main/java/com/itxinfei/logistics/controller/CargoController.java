@@ -673,6 +673,17 @@ public class CargoController {
             log.error("交付失败：司机作业单更新未生效 driverJobId={}", driverJob.getId());
             throw new XfException("司机作业单更新失败", 500);
         }
+        // 到达确认前置（2 进行中 → 3 待确认）：
+        // 运输任务状态机只允许 1→2→3→4，交付要写 4 就必须先落一次到达确认。
+        // 此前司机端没有这个入口（只有 GPS 到场自动打卡，装终端才覆盖），导致点"交付"必被
+        // StateTransitionValidator 拒绝（2 -> 4），前端只看到"运输任务更新失败"。
+        // 已是 3/4 时 work 侧幂等返回成功，重试安全。
+        Result arriveResult = transportTaskFeign.arrive(taskTransportId);
+        if (arriveResult == null || !Integer.valueOf(0).equals(arriveResult.get("code"))) {
+            log.error("交付失败：到达确认未通过 taskTransportId={}, msg={}",
+                    taskTransportId, arriveResult == null ? "work 无响应" : arriveResult.get("msg"));
+            return Result.error(500, arriveResult == null ? "到达确认失败，请稍后重试" : String.valueOf(arriveResult.get("msg")));
+        }
         // 修改运输任务表
         TaskTransportDTO taskTransportUpdate = new TaskTransportDTO();
         taskTransportUpdate.setId(taskTransport.getId());

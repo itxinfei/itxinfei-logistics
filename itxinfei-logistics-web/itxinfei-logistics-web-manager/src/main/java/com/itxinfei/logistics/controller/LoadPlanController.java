@@ -9,9 +9,11 @@ import com.itxinfei.logistics.DTO.LoadPlanDTO;
 import com.itxinfei.logistics.DTO.LoadPlanQueryDTO;
 import com.itxinfei.logistics.DTO.LoadPlanScanDTO;
 import com.itxinfei.logistics.DTO.LoadPlanSealDTO;
+import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.DTO.transportline.TransportLineDto;
 import com.itxinfei.logistics.enums.loadplan.LoadPlanSource;
 import com.itxinfei.logistics.feign.LoadPlanFeign;
+import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.transportline.TransportLineFeign;
 import com.itxinfei.logistics.service.LoadPlanPreviewService;
 import com.itxinfei.logistics.vo.dispatch.LoadPlanConfirmForm;
@@ -30,6 +32,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -51,13 +54,16 @@ public class LoadPlanController {
     private final LoadPlanPreviewService loadPlanPreviewService;
     private final LoadPlanFeign loadPlanFeign;
     private final TransportLineFeign transportLineFeign;
+    private final OrgFeign orgFeign;
 
     public LoadPlanController(LoadPlanPreviewService loadPlanPreviewService,
                               LoadPlanFeign loadPlanFeign,
-                              TransportLineFeign transportLineFeign) {
+                              TransportLineFeign transportLineFeign,
+                              OrgFeign orgFeign) {
         this.loadPlanPreviewService = loadPlanPreviewService;
         this.loadPlanFeign = loadPlanFeign;
         this.transportLineFeign = transportLineFeign;
+        this.orgFeign = orgFeign;
     }
 
     @Operation(summary = "配载预览：聚合订单货量 + 车辆资源，调规则引擎试算（不落库）")
@@ -99,6 +105,8 @@ public class LoadPlanController {
         dto.setSource(LoadPlanSource.MANUAL.getCode());
         dto.setStartOrgId(toLong(line.getStartAgencyId()));
         dto.setEndOrgId(toLong(line.getEndAgencyId()));
+        // 起终点坐标（《79》卡 H-3）：人工配载同样要落坐标，否则该任务的 GPS 到场自动打卡形同虚设
+        fillOrgCoordinates(dto, dto.getStartOrgId(), dto.getEndOrgId());
 
         List<LoadPlanConfirmDTO.Item> items = new ArrayList<>();
         int seq = 1;
@@ -204,6 +212,53 @@ public class LoadPlanController {
     public Result cancel(@PathVariable("id") Long id,
                          @RequestParam(value = "reason", required = false) String reason) {
         return loadPlanFeign.cancel(id, reason);
+    }
+
+    /**
+     * 按起止网点补起终点坐标（《79》卡 H-3 / TRK-04）
+     *
+     * <p>为什么放在 BFF：网点数据属 base/auth 域，WORK 不持有网点表访问能力，
+     * 而轨迹消费端判定"是否到场"只能用 work_task_transport 上的坐标。
+     * 由 BFF 通过 {@link OrgFeign} 取网点中心坐标随配载确认一起下发，是唯一不改跨域边界的做法。</p>
+     *
+     * <p>失败不影响建单：网点没维护坐标或 base 服务抖动时只记 warn，
+     * 坐标留空（到场判定降级为不触发），不能让"缺坐标"把派单挡死。</p>
+     */
+    private void fillOrgCoordinates(LoadPlanConfirmDTO dto, Long startOrgId, Long endOrgId) {
+        try {
+            if (startOrgId != null) {
+                OrgDTO startOrg = orgFeign.get(startOrgId);
+                if (startOrg != null) {
+                    dto.setPickupLongitude(toDecimal(startOrg.getLongitude()));
+                    dto.setPickupLatitude(toDecimal(startOrg.getLatitude()));
+                }
+            }
+            if (endOrgId != null) {
+                OrgDTO endOrg = orgFeign.get(endOrgId);
+                if (endOrg != null) {
+                    dto.setDeliverLongitude(toDecimal(endOrg.getLongitude()));
+                    dto.setDeliverLatitude(toDecimal(endOrg.getLatitude()));
+                }
+            }
+            if (dto.getDeliverLongitude() == null || dto.getDeliverLatitude() == null) {
+                log.warn("[配载] 目的网点[{}]未维护经纬度，该运输任务的 GPS 到场打卡不会触发", endOrgId);
+            }
+        } catch (Exception e) {
+            log.warn("[配载] 网点坐标补全失败（已降级，不影响建单）: startOrg={}, endOrg={}", startOrgId, endOrgId, e);
+        }
+    }
+
+    /** OrgDTO 的经纬度是字符串（网点维护时手工录入），解析失败返回 null 走"无坐标"降级 */
+    private BigDecimal toDecimal(String value) {
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+        try {
+            return new BigDecimal(value.trim());
+        } catch (NumberFormatException e) {
+            log.warn("[配载] 网点坐标格式非法，忽略: {}", value);
+            return null;
+        }
     }
 
     private Long toLong(String value) {

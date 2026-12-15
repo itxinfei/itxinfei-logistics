@@ -166,6 +166,7 @@ public class DispatchBoardController {
         dto.setDriverId(toLong(binding.getUserId()));
         dto.setStartOrgId(toLong(startOrgId));
         dto.setEndOrgId(toLong(matched.getEndOrgId()));
+        fillOrgCoordinates(dto, dto.getStartOrgId(), dto.getEndOrgId());
         dto.setSource(LoadPlanSource.MANUAL.getCode());
         dto.setAllowableLoad(allowableLoad);
         dto.setAllowableVolume(allowableVolume);
@@ -281,6 +282,52 @@ public class DispatchBoardController {
             }
         }
         return null;
+    }
+
+    /**
+     * 按起止网点补起终点坐标（《79》卡 H-3 / TRK-04）
+     *
+     * <p>轨迹消费端判"司机是否已到场"只看 work_task_transport 上的终点坐标，
+     * 而 WORK 不持有网点数据访问能力，所以坐标必须由派单方（本 BFF）随配载确认下发。
+     * 不补的后果：真实派单出来的任务终点坐标恒为 NULL，到场自动打卡永不触发（只有模拟数据会写）。</p>
+     *
+     * <p>失败降级：网点未维护坐标或 base 服务抖动只记 warn，不阻断派单。</p>
+     */
+    private void fillOrgCoordinates(LoadPlanConfirmDTO dto, Long startOrgId, Long endOrgId) {
+        try {
+            if (startOrgId != null) {
+                OrgDTO startOrg = orgFeign.get(startOrgId);
+                if (startOrg != null) {
+                    dto.setPickupLongitude(toDecimal(startOrg.getLongitude()));
+                    dto.setPickupLatitude(toDecimal(startOrg.getLatitude()));
+                }
+            }
+            if (endOrgId != null) {
+                OrgDTO endOrg = orgFeign.get(endOrgId);
+                if (endOrg != null) {
+                    dto.setDeliverLongitude(toDecimal(endOrg.getLongitude()));
+                    dto.setDeliverLatitude(toDecimal(endOrg.getLatitude()));
+                }
+            }
+            if (dto.getDeliverLongitude() == null || dto.getDeliverLatitude() == null) {
+                log.warn("[派单] 目的网点[{}]未维护经纬度，该运输任务的 GPS 到场打卡不会触发", endOrgId);
+            }
+        } catch (Exception e) {
+            log.warn("[派单] 网点坐标补全失败（已降级，不影响建单）: startOrg={}, endOrg={}", startOrgId, endOrgId, e);
+        }
+    }
+
+    /** OrgDTO 的经纬度是字符串（网点维护时手工录入），解析失败返回 null 走"无坐标"降级 */
+    private BigDecimal toDecimal(String value) {
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+        try {
+            return new BigDecimal(value.trim());
+        } catch (NumberFormatException e) {
+            log.warn("[派单] 网点坐标格式非法，忽略: {}", value);
+            return null;
+        }
     }
 
     /** 从 WORK Result 的嵌套 data map 中取 Long 字段（Feign 反序列化后为 LinkedHashMap） */

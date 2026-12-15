@@ -6,6 +6,7 @@ import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.entity.TaskTransport;
 import com.itxinfei.logistics.entity.TransportOrderTask;
+import com.itxinfei.logistics.enums.transporttask.TransportTaskStatus;
 import com.itxinfei.logistics.service.ITaskTransportService;
 import com.itxinfei.logistics.service.ITransportOrderTaskService;
 import lombok.extern.slf4j.Slf4j;
@@ -65,6 +66,34 @@ public class TransportTaskController {
         taskTransportService.updateWithRelations(id, dto, dto.getTransportOrderIds());
         dto.setId(id);
         return dto;
+    }
+
+    /**
+     * 到达确认（2 进行中 → 3 待确认；供 itxinfei-logistics-web-driver 交付前置调用）
+     *
+     * <p>为什么需要这个对外版本：运输任务状态机是 1→2→3→4，司机端"交付"要把任务写成 4（已交付），
+     * 但交付前必须先有"到达确认"。此前 2→4 的直跳被 {@code StateTransitionValidator} 拒绝，
+     * 司机点交付必然 500（"运输任务更新失败"）。GPS 到场打卡（{@link #internalArrive}）只覆盖
+     * 装了终端的车辆，手机端交付没有可用入口，所以补这个 Feign 可达的到达确认。</p>
+     *
+     * <p>幂等：已是 3/4 直接返回成功，重复调用不报错。</p>
+     */
+    @PutMapping("/{id}/arrive")
+    public Result arrive(@PathVariable(name = "id") Long id) {
+        TaskTransport taskTransport = taskTransportService.getById(id);
+        if (taskTransport == null) {
+            return Result.error(400, "运输任务不存在");
+        }
+        Integer status = taskTransport.getStatus();
+        if (TransportTaskStatus.CONFIRM.getCode().equals(status)
+                || TransportTaskStatus.COMPLETED.getCode().equals(status)) {
+            return Result.ok().put("data", true);
+        }
+        boolean arrived = taskTransportService.arrive(id);
+        if (!arrived) {
+            return Result.error(500, "到达确认失败：运输任务当前状态不允许确认到达");
+        }
+        return Result.ok().put("data", true);
     }
 
     /**
