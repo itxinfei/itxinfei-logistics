@@ -316,9 +316,13 @@ public class BusinessOperationServiceImpl implements IBusinessOperationService {
         update.setPlanDeliveryTime(arrival);
         TaskTransportDTO updated = transportTaskFeign.updateById(taskId, update);
         if (updated == null) {
-            // 方案已确认、OMS 已推进：此处失败仅影响计划时间展示，登记异常单会让人工队列误报，只告警
-            log.error("[C8] 运输任务[{}]计划信息回写失败（itxinfei-logistics-work 不可用），方案已生效，需人工补录计划时间", taskId);
-            return;
+            // D5（G-5）：Feign fallback 吞错后返回 null，此前仅 alert 后 return，
+            // 结果是任务停在「未分配」而调用方以为已成功，人工兜底队列也收不到这条。
+            // 这里改为抛错：① confirmLoadPlans 捕获后 registerManual 登记异常单，运营能在队列里看到；
+            // ② 整链重试时 confirmOne 会经 findReusableTaskId + hasEffectivePlan 命中幂等复用分支，
+            //    跳过重复 confirm 只补 OMS 推进与本方法回写，不会重复建运单/任务（D3 幂等兜底）。
+            log.error("[C8] 运输任务[{}]计划信息回写失败（itxinfei-logistics-work 不可用），转人工核查", taskId);
+            throw new XfException("运输任务[" + taskId + "]计划信息回写失败（itxinfei-logistics-work 不可用）");
         }
         log.info("[C8] 运输任务[{}]已分配，计划发车={}, 计划到达={}", taskId, departure, arrival);
     }
