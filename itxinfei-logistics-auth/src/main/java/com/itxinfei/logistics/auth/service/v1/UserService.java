@@ -62,9 +62,27 @@ public class UserService {
     private final StringRedisTemplate stringRedisTemplate;
     private final DispatchSmsFeign dispatchSmsFeign;
 
-    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();    /** 短信验证码开关（P0-7d）：true=经 itxinfei-logistics-dispatch 渠道路由发真实短信；false=dev 固定码（不外发） */
+    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
+    /** 短信通道模式（2026-12-15 用户拍板：外部通道一律模拟，不接短信厂商）。
+     *  <ul>
+     *    <li>{@code log}（默认）——不连任何网关：随机 6 位码写 Redis，并把「整条短信文案」打印到服务日志，
+     *        联调时在 auth 服务日志里搜 {@code [模拟短信]} 取码；校验仍走 Redis，与真实通道行为一致。</li>
+     *    <li>{@code fixed}——固定码 {@link #DEV_VERIFY_CODE}、不写 Redis，自动化测试/演示最省事；
+     *        注意任何人拿到固定码即可通过，只在非对外环境用。</li>
+     *    <li>{@code channel}——走 itxinfei-logistics-dispatch 真实短信通道（需 SMS_ALIYUN_* 与已报备签名/模板）。</li>
+     *  </ul>
+     *  兼容旧开关：未显式配置 {@code auth.sms-mode} 时，{@code auth.sms-code-enabled=true} 等价 channel。 */
+    @Value("${auth.sms-mode:}")
+    private String smsMode;
+
+    /** 旧开关（P0-7d），仅当 auth.sms-mode 为空时生效；新环境请只配 auth.sms-mode */
     @Value("${auth.sms-code-enabled:false}")
-    private boolean smsCodeEnabled;    private static final String SMS_CODE_KEY_PREFIX = "auth:sms-code:";    private static final java.security.SecureRandom CODE_RANDOM = new java.security.SecureRandom();    private static final org.slf4j.Logger SMS_LOG = org.slf4j.LoggerFactory.getLogger(UserService.class);
+    private boolean smsCodeEnabled;
+
+    private static final String SMS_CODE_KEY_PREFIX = "auth:sms-code:";
+    private static final java.security.SecureRandom CODE_RANDOM = new java.security.SecureRandom();
+    private static final org.slf4j.Logger SMS_LOG = org.slf4j.LoggerFactory.getLogger(UserService.class);
 
     /** 默认初始密码（新建用户未指定密码时） */
     private static final String DEFAULT_PASSWORD = "123456";
@@ -414,7 +432,12 @@ public class UserService {
         userMapper.updateById(up);
     }
 
-    /** 发送手机验证码：开关开=随机码落 Redis + 经 itxinfei-logistics-dispatch 发真实短信（P0-7d）；开关关=dev 固定码+日志 */
+    /**
+     * 发送手机验证码。分支由 {@code auth.sms-mode} 决定（口径见 {@link #smsMode} 字段注释）：
+     * log=随机码落 Redis + 整条短信打印到后台日志；fixed=固定码；channel=真实短信通道。
+     *
+     * @return 可回显给页面的验证码：仅 fixed 模式返回固定码；log/channel 返回 null（与真实短信一致，不明文回显）
+     */
     public String sendMobileCode(String mobile) {
         if (!StringUtils.hasText(mobile)) {
             throw BizException.validFail("手机号不能为空");
@@ -425,25 +448,34 @@ public class UserService {
         if (count != null && count > 0) {
             throw BizException.validFail("该手机号已被其他账号绑定");
         }
-        if (!smsCodeEnabled) {
+        if (isFixedMode()) {
             logCode("手机", mobile);
             return DEV_VERIFY_CODE;
         }
-        // 随机 6 位码落 Redis（一次性，5 分钟），经 itxinfei-logistics-dispatch 渠道路由发送
+        // 随机 6 位码落 Redis（一次性，5 分钟有效）
         String code = String.valueOf(100000 + CODE_RANDOM.nextInt(900000));
         String key = SMS_CODE_KEY_PREFIX + mobile;
         stringRedisTemplate.opsForValue().set(key, code, Duration.ofMinutes(5));
-        try {
-            dispatchSmsFeign.send(mobile, "您的验证码为 " + code + "，5 分钟内有效。");
-            SMS_LOG.info("[短信验证码] 已发送: mobile={}", mobile);
-            return null; // 真实短信模式不回显明文（Controller 忽略返回值）
-        } catch (Exception e) {
-            // 降级：发送失败不留 Redis 码，回退 dev 固定码保证流程可运行（不阻断主流程）
-            stringRedisTemplate.delete(key);
-            SMS_LOG.warn("[短信验证码] 发送失败，降级为固定码: mobile={}", mobile, e);
-            logCode("手机", mobile);
-            return DEV_VERIFY_CODE;
+        if (isChannelMode()) {
+            try {
+                dispatchSmsFeign.send(mobile, smsContent(code));
+                SMS_LOG.info("[短信验证码] 已发送: mobile={}", mobile);
+                return null;
+            } catch (Exception e) {
+                // 通道故障兜底：把固定码写回同一 Redis 键，保证"发的码"与"校验的码"一致（原实现只返回固定码不写 Redis，会导致永远校验不过）
+                SMS_LOG.warn("[短信验证码] 通道发送失败，降级为固定码并写回 Redis: mobile={}", mobile, e);
+                stringRedisTemplate.opsForValue().set(key, DEV_VERIFY_CODE, Duration.ofMinutes(5));
+                return DEV_VERIFY_CODE;
+            }
         }
+        // log 模式（默认）：不连任何网关，把整条短信打到后台日志
+        SMS_LOG.info("[模拟短信] 接收号码={} 内容={}", mobile, smsContent(code));
+        return null;
+    }
+
+    /** 短信文案集中一处：后台打印与真实通道发送使用同一份文案，便于按日志排查 */
+    private String smsContent(String code) {
+        return "您的验证码为 " + code + "，5 分钟内有效。";
     }
 
     /** 发送邮箱验证码（dev 固定码 + 日志） */
@@ -460,7 +492,7 @@ public class UserService {
         return DEV_VERIFY_CODE;
     }
 
-    /** 绑定/更换手机：校验验证码（dev 固定码） */
+    /** 绑定/更换手机：验证码校验口径见 {@code auth.sms-mode}（log 模式去后台日志取码） */
     public void bindMobile(Long userId, String mobile, String code) {
         verifyMobileCode(mobile, code);
         if (!StringUtils.hasText(mobile)) {
@@ -520,9 +552,9 @@ public class UserService {
         }
     }
 
-    /** 手机验证码校验（P0-7d）：开关开=Redis 一次性码比对；开关关=dev 固定码 */
+    /** 手机验证码校验：fixed 模式=固定码；log/channel 模式=Redis 一次性码比对（log 模式的码从后台日志取） */
     private void verifyMobileCode(String mobile, String code) {
-        if (!smsCodeEnabled) {
+        if (isFixedMode()) {
             verifyCode(code);
             return;
         }
@@ -534,10 +566,25 @@ public class UserService {
         stringRedisTemplate.delete(key); // 一次性使用
     }
 
+    /**
+     * 是否走真实短信通道：显式 {@code auth.sms-mode=channel}，或未配 sms-mode 时旧开关
+     * {@code auth.sms-code-enabled=true}。保留旧开关回退，避免老环境只改了注释键名就被静默切成"只打印"。
+     */
+    private boolean isChannelMode() {
+        if (StringUtils.hasText(smsMode)) {
+            return "channel".equalsIgnoreCase(smsMode.trim());
+        }
+        return smsCodeEnabled;
+    }
+
+    /** 固定码模式：仅显式 {@code auth.sms-mode=fixed} 开启（自动化测试/演示用） */
+    private boolean isFixedMode() {
+        return StringUtils.hasText(smsMode) && "fixed".equalsIgnoreCase(smsMode.trim());
+    }
+
     private void logCode(String channel, String target) {
-        // dev：不接真实通道，仅记录；验证码固定 DEV_VERIFY_CODE
-        org.slf4j.LoggerFactory.getLogger(UserService.class)
-                .info("[DEV验证码] {} 绑定目标={} 验证码={}", channel, target, DEV_VERIFY_CODE);
+        // fixed 模式：不发任何外部请求，只在后台日志打出固定码
+        SMS_LOG.info("[固定验证码] {} 绑定目标={} 验证码={}", channel, target, DEV_VERIFY_CODE);
     }
 
     // ============ 内部辅助 ============

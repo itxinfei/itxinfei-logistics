@@ -44,12 +44,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -88,6 +90,8 @@ class UserServiceTest {
         service = new UserService(userMapper, userRoleMapper, roleMapper, orgMapper,
                 stationMapper, stpInterface, redis, dispatchSmsFeign);
         ReflectionTestUtils.setField(service, "smsCodeEnabled", false);
+        // 默认按 fixed 模式跑既有用例（固定码断言）；log/channel 分支在各自用例里显式覆盖
+        ReflectionTestUtils.setField(service, "smsMode", "fixed");
     }
 
     // ---------- 样本 ----------
@@ -330,7 +334,7 @@ class UserServiceTest {
     // ---------- 验证码 / 绑定 ----------
 
     @Test
-    @DisplayName("sendMobileCode：空号/已被占用拒绝；dev 关开关返回固定码")
+    @DisplayName("sendMobileCode：fixed 模式返回固定码；空号/已被占用拒绝")
     void testSendMobileCode() {
         assertTrue(assertThrows(BizException.class, () -> service.sendMobileCode("  ")).getMessage()
                 .contains("手机号不能为空"));
@@ -343,9 +347,27 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("sendMobileCode：开关开时落 Redis 并经短信通道；发送失败降级固定码且清 key")
+    @DisplayName("sendMobileCode：log 模式（默认）随机码落 Redis + 后台打印，不回显明文")
+    void testSendMobileCodeLogMode() {
+        ReflectionTestUtils.setField(service, "smsMode", "log");
+        when(userMapper.selectCount(any())).thenReturn(0L);
+        @SuppressWarnings("unchecked")
+        ValueOperations<String, String> ops = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(ops);
+
+        String code = service.sendMobileCode("13800000000");
+
+        assertNull(code, "log 模式不向页面回显验证码");
+        ArgumentCaptor<String> codeCaptor = ArgumentCaptor.forClass(String.class);
+        verify(ops).set(eq("auth:sms-code:13800000000"), codeCaptor.capture(), any(java.time.Duration.class));
+        assertTrue(codeCaptor.getValue().matches("\\d{6}"), "落 Redis 的应是 6 位随机码");
+        verifyNoInteractions(dispatchSmsFeign);
+    }
+
+    @Test
+    @DisplayName("sendMobileCode：channel 模式经短信通道；发送失败降级固定码且写回 Redis")
     void testSendMobileCodeWithChannel() {
-        ReflectionTestUtils.setField(service, "smsCodeEnabled", true);
+        ReflectionTestUtils.setField(service, "smsMode", "channel");
         when(userMapper.selectCount(any())).thenReturn(0L);
         @SuppressWarnings("unchecked")
         ValueOperations<String, String> ops = mock(ValueOperations.class);
@@ -355,7 +377,8 @@ class UserServiceTest {
         String code = service.sendMobileCode("13800000000");
 
         assertEquals(UserService.DEV_VERIFY_CODE, code, "发送失败应降级为固定码");
-        verify(redis).delete("auth:sms-code:13800000000");
+        // 降级必须把固定码写回同一 Redis 键，否则校验走 Redis 时永远对不上
+        verify(ops).set(eq("auth:sms-code:13800000000"), eq(UserService.DEV_VERIFY_CODE), any(java.time.Duration.class));
     }
 
     @Test
