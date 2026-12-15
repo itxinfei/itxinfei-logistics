@@ -3,6 +3,7 @@ package com.itxinfei.logistics.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.itxinfei.logistics.DTO.BatchReplayQuery;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.controller.support.IdConverter;
 import com.itxinfei.logistics.entity.LocationRecord;
@@ -50,6 +51,15 @@ public class GpsTraceController {
     /** 单次按运输任务批量查询的上限 */
     private static final int MAX_TASK_QUERY_SIZE = 50;
 
+    /** 多车批量回放：一次最多车辆数（再多浏览器画不动，直接拒绝让调用方缩范围） */
+    private static final int MAX_BATCH_REPLAY_VEHICLES = 20;
+
+    /** 多车批量回放：每车缺省点数 */
+    private static final int DEFAULT_BATCH_REPLAY_POINTS = 500;
+
+    /** 多车批量回放：每车点数硬上限 */
+    private static final int MAX_BATCH_REPLAY_POINTS = 2000;
+
     @Autowired
     private ILocationRecordService locationRecordService;
 
@@ -79,6 +89,65 @@ public class GpsTraceController {
         List<LocationRecord> records = locationRecordService.list(wrapper);
         fillDisplayCoords(records);
         return Result.ok().put("data", records);
+    }
+
+    /**
+     * 多车批量轨迹回放（《79》卡 H-7 / MON-01）
+     *
+     * <p>按"时间段 + 车辆集合"一次取多辆车的轨迹，返回 {@code businessId → 轨迹点列表}
+     * （点按上报时间升序，坐标已归一：lng/lat=WGS84、bd09Lng/bd09Lat=BD09）。</p>
+     *
+     * <p><b>为什么要夹紧上限</b>：一次拉 50 台车 8 小时轨迹是几十万点，浏览器画不动、
+     * 服务端内存也会被撑爆。所以车辆数、每车点数都由服务端强制封顶，
+     * 超出直接拒绝（而不是悄悄截断）——让调用方知道"你查得太宽了，请缩小时间范围"。</p>
+     *
+     * @param query 车辆集合 + 时间段 + 每车点数
+     * @return businessId → 轨迹点列表
+     */
+    @Operation(summary = "多车批量轨迹回放")
+    @PostMapping("/batchReplay")
+    public Result batchReplay(@RequestBody BatchReplayQuery query) {
+        if (query == null || query.getBusinessIds() == null || query.getBusinessIds().isEmpty()) {
+            return Result.error(400, "车辆ID集合不能为空");
+        }
+        if (query.getBusinessIds().size() > MAX_BATCH_REPLAY_VEHICLES) {
+            return Result.error(400, "一次最多回放 " + MAX_BATCH_REPLAY_VEHICLES + " 辆车，请缩小车辆范围");
+        }
+        if (query.getStartTime() != null && query.getEndTime() != null
+                && query.getStartTime().isAfter(query.getEndTime())) {
+            return Result.error(400, "时间段起点不能晚于终点");
+        }
+        int pointsPerVehicle = query.getPointsPerVehicle() == null ? DEFAULT_BATCH_REPLAY_POINTS
+                : Math.max(1, Math.min(query.getPointsPerVehicle(), MAX_BATCH_REPLAY_POINTS));
+        Integer businessType = BusinessType.codeOfAlias(query.getType());
+        if (businessType == null) {
+            // 缺省按车辆：管理端批量回放的主场景是车辆
+            businessType = BusinessType.TRUCK.getCode();
+        }
+
+        Map<String, List<LocationRecord>> data = new LinkedHashMap<>();
+        for (Long businessId : query.getBusinessIds()) {
+            if (businessId == null) {
+                continue;
+            }
+            LambdaQueryWrapper<LocationRecord> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(LocationRecord::getBusinessId, businessId)
+                    .eq(LocationRecord::getBusinessType, businessType);
+            if (query.getStartTime() != null) {
+                wrapper.ge(LocationRecord::getReportTime, query.getStartTime());
+            }
+            if (query.getEndTime() != null) {
+                wrapper.le(LocationRecord::getReportTime, query.getEndTime());
+            }
+            wrapper.orderByAsc(LocationRecord::getReportTime);
+            // 逐车 limit：SQL 侧截断，避免把单车全天轨迹全量搬进内存
+            wrapper.last("limit " + pointsPerVehicle);
+            List<LocationRecord> records = locationRecordService.list(wrapper);
+            fillDisplayCoords(records);
+            // 每辆车都给一个 key（空轨迹也给空数组），前端图例不会因缺 key 而漏车
+            data.put(String.valueOf(businessId), records);
+        }
+        return Result.ok().put("data", data);
     }
 
     /**
