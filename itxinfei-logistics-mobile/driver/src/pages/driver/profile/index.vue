@@ -13,7 +13,9 @@
       <u-button type="primary" plain size="mini" text="重试" shape="circle" @click="loadProfile"></u-button>
     </view>
 
-    <view class="card">
+    <!-- 首次进入用骨架占位，避免字段先闪一帧「—」（DESIGN.md §6.2） -->
+    <StatusBlock v-if="loading" state="loading" loading-text="正在加载个人信息…" />
+    <view v-else class="card">
       <view class="row">
         <text class="label">账号</text>
         <text class="value">{{ profile.account || userInfo?.account || '—' }}</text>
@@ -61,6 +63,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import ErrorBar from '@shared/ui/ErrorBar.vue'
+import StatusBlock from '@/components/StatusBlock.vue'
 import { userProfile } from '@/common/api/driver'
 import { useUserStore } from '@/common/store/user'
 import { LOGIN_PAGE } from '@/common/config'
@@ -73,17 +76,24 @@ const userStore = useUserStore()
 const userInfo = computed(() => userStore.userInfo)
 const profile = ref<any>({})
 const errorMsg = ref('')
+// 仅首次拉取显示骨架；后续 onShow 静默刷新，避免返回页面时闪骨架
+const loading = ref(true)
+const loaded = ref(false)
 // 三端同一口径：头像取红底 + 姓名首字；姓名统一走 maskName（含兜底字）
 const displayName = computed(() => profile.value?.name || userInfo.value?.name || '')
 const avatarText = computed(() => displayName.value.slice(0, 1) || '司')
 
 async function loadProfile() {
+  if (!loaded.value) loading.value = true
   try {
     profile.value = await userProfile()
+    loaded.value = true
     errorMsg.value = ''
   } catch (e) {
     errorMsg.value = '个人信息加载失败，请重试'
     profile.value = {}
+  } finally {
+    loading.value = false
   }
 }
 
