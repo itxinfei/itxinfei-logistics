@@ -53,6 +53,11 @@
       <div class="monitor-map-wrap">
         <MapContainer class="monitor-map" @ready="onMapReady" />
 
+        <!-- 多车批量回放入口：常驻地图右上角，不占左侧列表空间 -->
+        <div class="monitor-batch-entry">
+          <el-button type="primary" size="small" @click="openBatchDialog">多车回放</el-button>
+        </div>
+
         <!-- 回放控制浮层：时间轴拖动 + 播放/暂停 + 倍速 + 跟随开关 -->
         <div v-show="mode === 'replay' && replayPoints.length" class="replay-bar">
           <el-button
@@ -87,8 +92,75 @@
             <div class="replay-bar__count">{{ replayIndex + 1 }}/{{ replayPoints.length }}</div>
           </div>
         </div>
+
+        <!-- 多车批量回放：同屏叠加多车轨迹（不同颜色），点图例聚焦单条 -->
+        <div v-show="batchSeries.length" class="batch-bar">
+          <div class="batch-bar__head">
+            <span class="batch-bar__title">多车回放（{{ batchSeries.length }} 辆）</span>
+            <el-button link size="small" @click="clearBatchReplay">清除</el-button>
+          </div>
+          <div class="batch-bar__legend">
+            <button
+              v-for="(item, idx) in batchSeries"
+              :key="item.businessId"
+              type="button"
+              class="batch-bar__item"
+              :class="{ 'is-active': batchFocus === idx }"
+              @click="focusBatchSeries(idx)"
+            >
+              <span class="batch-bar__dot" :style="{ background: item.color }" />
+              <span class="batch-bar__label">{{ item.label }}</span>
+              <span class="batch-bar__count">{{ item.points.length }} 点</span>
+            </button>
+          </div>
+        </div>
       </div>
     </main>
+
+    <!-- 批量回放条件：车辆集合 + 时间段 -->
+    <el-dialog v-model="batchVisible" title="多车批量回放" width="560px" append-to-body destroy-on-close>
+      <el-form label-width="88px">
+        <el-form-item label="车辆">
+          <el-select
+            v-model="batchVehicleIds"
+            multiple
+            filterable
+            collapse-tags
+            collapse-tags-tooltip
+            placeholder="从在途车辆中选（最多 20 辆）"
+            class="batch-dialog__select"
+          >
+            <el-option
+              v-for="item in vehicles"
+              :key="String(item.businessId)"
+              :label="item.licensePlate || item.name || `车辆 ${item.businessId}`"
+              :value="String(item.businessId)"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="时间段">
+          <el-date-picker
+            v-model="batchRange"
+            type="datetimerange"
+            range-separator="至"
+            start-placeholder="开始时间"
+            end-placeholder="结束时间"
+            value-format="YYYY-MM-DDTHH:mm:ss"
+            class="batch-dialog__range"
+          />
+        </el-form-item>
+        <el-form-item label="每车点数">
+          <el-input-number v-model="batchPointsPerVehicle" :min="100" :max="2000" :step="100" />
+        </el-form-item>
+      </el-form>
+      <div class="batch-dialog__tip">
+        最多 20 辆车；时间段越长点越多，画不动时请缩小时间范围（服务端按每车点数封顶截断）。
+      </div>
+      <template #footer>
+        <el-button @click="batchVisible = false">关闭</el-button>
+        <el-button type="primary" :loading="batchLoading" @click="loadBatchReplay">加载轨迹</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -121,6 +193,32 @@ const loading = ref(false);
 
 /** 车辆最新位置列表（latestAll，按上报时间倒序） */
 const vehicles = ref<LocationRecordItem[]>([]);
+
+// ===== 多车批量回放（《79》卡 H-7 / MON-01） =====
+/** 条件弹窗显隐 */
+const batchVisible = ref(false);
+/** 选中的车辆 ID（字符串，接口契约） */
+const batchVehicleIds = ref<string[]>([]);
+/** 时间段 [开始, 结束]（value-format 已固定为 yyyy-MM-ddTHH:mm:ss） */
+const batchRange = ref<[string, string] | null>(null);
+/** 每车点数（服务端还会夹紧到 1~2000） */
+const batchPointsPerVehicle = ref(500);
+/** 加载中 */
+const batchLoading = ref(false);
+
+/** 一条批量回放序列（一辆车一条折线） */
+interface BatchSeries {
+  businessId: string;
+  label: string;
+  color: string;
+  points: LocationRecordItem[];
+  overlay: any;
+}
+
+/** 批量回放序列（画在地图上的折线按此数组维护，清除时逐条 removeOverlay） */
+const batchSeries = ref<BatchSeries[]>([]);
+/** 当前聚焦的序列下标（图例点击后高亮对应折线） */
+const batchFocus = ref(-1);
 
 // ===== 地图与实时覆盖物 =====
 /** 厂商无关地图 provider（MapContainer ready 时注入；vendor 由 map-config 下发，缺省百度） */
@@ -236,6 +334,8 @@ onDeactivated(() => {
 onBeforeUnmount(() => {
   stopPolling();
   pauseReplay();
+  // 批量回放折线也要逐条移除，否则地图实例销毁前残留 overlay 会在下次进入时闪一下旧轨迹
+  clearBatchReplay();
   clusterLayer?.destroy();
   clusterLayer = null;
   map = null;
@@ -311,9 +411,118 @@ function openInfoWindow(item: LocationRecordItem, lngLat: LngLat) {
   provider.openInfoWindow(map, lngLat, html, { width: 220 });
 }
 
+// ===== 多车批量回放（《79》卡 H-7 / MON-01） =====
+/** 图表调色板：从 tokens.css 读 --chart-1..8，避免把色值写死在 TS 里（UI 铁律：只用 token） */
+function batchPalette(): string[] {
+  const styles = getComputedStyle(document.documentElement);
+  const colors: string[] = [];
+  for (let i = 1; i <= 8; i++) {
+    const value = styles.getPropertyValue(`--chart-${i}`).trim();
+    if (value) {
+      colors.push(value);
+    }
+  }
+  return colors.length ? colors : ["#CC0029"];
+}
+
+/** 打开条件弹窗：预置当前回放车辆（若有），减少一次选择 */
+function openBatchDialog() {
+  if (!vehicles.value.length) {
+    ElMessage.info("暂无在途车辆数据，先切到实时监控加载车辆");
+    return;
+  }
+  if (mode.value !== "replay") {
+    // 批量回放属于回放场景：切到回放模式，停轮询、隐藏实时点，避免与轨迹叠加
+    mode.value = "replay";
+  }
+  if (!batchVehicleIds.value.length && replayVehicle.value) {
+    batchVehicleIds.value = [String(replayVehicle.value.businessId)];
+  }
+  batchVisible.value = true;
+}
+
+/** 加载多车轨迹并逐车画折线（同车多段直接连线，不做插值动画） */
+async function loadBatchReplay() {
+  if (!batchVehicleIds.value.length) {
+    ElMessage.warning("请先选择车辆");
+    return;
+  }
+  batchLoading.value = true;
+  try {
+    const data = await TraceAPI.batchReplay({
+      businessIds: batchVehicleIds.value,
+      type: TRACE_TYPE,
+      startTime: batchRange.value?.[0] || undefined,
+      endTime: batchRange.value?.[1] || undefined,
+      pointsPerVehicle: batchPointsPerVehicle.value,
+    });
+    clearBatchReplay();
+    const palette = batchPalette();
+    const allPoints: LngLat[] = [];
+    let idx = 0;
+    Object.entries(data || {}).forEach(([businessId, points]) => {
+      const usable = (points || []).filter((p) => p.bd09Lng != null && p.bd09Lat != null);
+      if (!usable.length) {
+        return;
+      }
+      const color = palette[idx % palette.length];
+      idx += 1;
+      const vehicle = vehicles.value.find((v) => String(v.businessId) === businessId);
+      const label = vehicle?.licensePlate || vehicle?.name || `车辆 ${businessId}`;
+      const coords = usable.map((p) => lngLatOf(p));
+      const overlay = provider.drawPolyline(map, coords, {
+        strokeColor: color,
+        strokeWeight: batchFocus.value === idx - 1 ? 6 : 4,
+        strokeOpacity: 0.85,
+      });
+      batchSeries.value.push({ businessId, label, color, points: usable, overlay });
+      allPoints.push(...coords);
+    });
+    if (!batchSeries.value.length) {
+      ElMessage.info("所选车辆在该时间段内没有轨迹数据");
+      return;
+    }
+    // 视野自适应到所有车的轨迹范围，免得手动找车
+    provider.fitViewport(map, allPoints);
+    ElMessage.success(`已加载 ${batchSeries.value.length} 辆车的轨迹`);
+  } finally {
+    batchLoading.value = false;
+  }
+}
+
+/** 图例点击：只高亮选中那条折线并平移过去（多车同屏时聚焦单车） */
+function focusBatchSeries(index: number) {
+  batchFocus.value = index;
+  const target = batchSeries.value[index];
+  if (!target) {
+    return;
+  }
+  batchSeries.value.forEach((item, i) => {
+    // 重画折线以改线宽：provider 只提供 draw/remove，没有改样式的接口，重画是最稳的做法
+    provider.removeOverlay(map, item.overlay);
+    item.overlay = provider.drawPolyline(
+      map,
+      item.points.map((p) => lngLatOf(p)),
+      { strokeColor: item.color, strokeWeight: i === index ? 6 : 2, strokeOpacity: i === index ? 0.95 : 0.35 },
+    );
+  });
+  const center = target.points[Math.floor(target.points.length / 2)];
+  if (center) {
+    provider.panTo(map, lngLatOf(center));
+  }
+}
+
+/** 清除批量回放覆盖物与图例 */
+function clearBatchReplay() {
+  for (const item of batchSeries.value) {
+    provider.removeOverlay(map, item.overlay);
+  }
+  batchSeries.value = [];
+  batchFocus.value = -1;
+}
+
 // ===== 交互 =====
-function onSelectVehicle(item: LocationRecordItem) {
-  if (mode.value === "realtime") {
+function onSelectVehicle(item: LocationRecordItem) {  if (mode.value === "realtime") {
     const key = vehicleKey(item);
     clusterLayer?.highlight(activeKey.value, false);
     clusterLayer?.highlight(key, true);
@@ -529,6 +738,7 @@ watch(mode, (next) => {
   } else {
     // 回到实时：清回放覆盖物、恢复车辆点与轮询
     clearReplayOverlays();
+    clearBatchReplay();
     activeKey.value = "";
     clusterLayer?.setVisible(true);
     if (map) {
@@ -645,6 +855,100 @@ watch(mode, (next) => {
   border: 1px solid var(--card-border);
   border-radius: var(--card-radius);
   box-shadow: var(--card-shadow);
+}
+
+/* 多车批量回放入口：地图右上常驻，不挤压左侧列表 */
+.monitor-batch-entry {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  z-index: 2;
+}
+
+/* 多车批量回放图例：地图左上浮层，逐车一色，可点击聚焦 */
+.batch-bar {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: 2;
+  width: 220px;
+  max-height: 46%;
+  padding: var(--space-2) var(--space-3);
+  overflow-y: auto;
+  background: var(--content-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+
+.batch-bar__head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: var(--space-1);
+}
+
+.batch-bar__title {
+  font-size: var(--font-aux);
+  font-weight: 600;
+  color: var(--text-title);
+}
+
+.batch-bar__legend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.batch-bar__item {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-tip);
+  color: var(--text-body);
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+}
+
+.batch-bar__item.is-active {
+  background: var(--fill-hover);
+  border-color: var(--line);
+}
+
+.batch-bar__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-round);
+}
+
+.batch-bar__label {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-bar__count {
+  flex: none;
+  color: var(--text-caption);
+}
+
+.batch-dialog__select,
+.batch-dialog__range {
+  width: 100%;
+}
+
+.batch-dialog__tip {
+  font-size: var(--font-tip);
+  color: var(--text-caption);
 }
 
 .replay-bar__slider {

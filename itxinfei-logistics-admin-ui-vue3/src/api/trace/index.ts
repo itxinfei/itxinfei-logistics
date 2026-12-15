@@ -67,9 +67,22 @@ export interface TracePageResult {
   pageSize: number;
 }
 
+/** 多车批量回放查询条件（《79》卡 H-7） */
+export interface BatchReplayQuery {
+  /** 车辆ID集合（服务端上限 20，超出直接报错） */
+  businessIds: string[];
+  /** 类型别名，缺省 truck */
+  type?: "truck" | "courier";
+  /** 上报时间起点（ISO，含） */
+  startTime?: string;
+  /** 上报时间终点（ISO，含） */
+  endTime?: string;
+  /** 每车最多点数，缺省 500，上限 2000 */
+  pointsPerVehicle?: number;
+}
+
 const TraceAPI = {
-  /** 轨迹分页查询（按入库时间倒序） */
-  page(data: TracePageQuery) {
+  /** 轨迹分页查询（按入库时间倒序） */  page(data: TracePageQuery) {
     return request<unknown, TracePageResult>({
       url: `${TRACE_BASE_URL}/page`,
       method: "post",
@@ -90,6 +103,20 @@ const TraceAPI = {
       url: `${TRACE_BASE_URL}/replay`,
       method: "get",
       params,
+    });
+  },
+
+  /**
+   * 多车批量轨迹回放（《79》卡 H-7 / MON-01）
+   *
+   * 按"时间段 + 车辆集合"一次取多车轨迹，返回 businessId → 轨迹点列表。
+   * 服务端强制封顶（最多 20 车、每车最多 2000 点），超限直接报错，需缩小范围。
+   */
+  batchReplay(data: BatchReplayQuery) {
+    return request<unknown, Record<string, LocationRecordItem[]>>({
+      url: `${TRACE_BASE_URL}/batchReplay`,
+      method: "post",
+      data,
     });
   },
 };
