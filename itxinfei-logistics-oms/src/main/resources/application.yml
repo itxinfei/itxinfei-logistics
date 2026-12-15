@@ -141,3 +141,12 @@ itxinfei-logistics:
   exception-claim:
     # 理赔结案时限（天）：登记起超过该天数未结即标记超期；禁硬编码，可用环境变量覆盖
     deadline-days: ${EXC_CLAIM_DEADLINE_DAYS:30}
+
+# ==================== 财务口径（《79》卡 D 承运商应付） ====================
+finance:
+  carrier-payable:
+    # 外协承运商每趟（一张干线运输任务）应付金额（元）。过渡口径：
+    # POD-06 协议价费率卡未建，先用固定价，金额源记 CONFIG_FIXED；
+    # 费率卡落地后改为按卡计算（price_source=RATE_CARD），本项废弃。
+    # 置 0 或不配 = 不生成应付（避免 0 元单污染对账页）。
+    fixed-amount: ${CARRIER_PAYABLE_FIXED_AMOUNT:200.00}
