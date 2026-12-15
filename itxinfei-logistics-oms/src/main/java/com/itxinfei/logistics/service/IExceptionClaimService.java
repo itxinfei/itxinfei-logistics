@@ -52,4 +52,17 @@ public interface IExceptionClaimService extends IService<OmsExceptionClaim> {
      * 取消（仅 REGISTERED → CANCELLED）
      */
     boolean cancel(Long id, Long operatorId);
+
+    /**
+     * 按登记月份取已定责的理赔明细（《79》卡 F 绩效归因用）。
+     *
+     * <p>只返回 status ∈ {已定责, 已赔付} 且 responsible_party 非空的记录 ——
+     * 未定责的理赔没有责任方，计入绩效会把无辜的司机/承运商算成异常，
+     * 已取消的（status=4）更不该计入。</p>
+     *
+     * @param month      统计月份 yyyy-MM
+     * @param partyNames 责任方枚举名（如 DRIVER、CARRIER），为空则不限
+     * @return 理赔明细（按登记时间升序）
+     */
+    List<OmsExceptionClaim> monthDetail(String month, List<String> partyNames);
 }

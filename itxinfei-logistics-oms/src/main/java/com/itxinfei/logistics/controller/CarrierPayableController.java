@@ -94,6 +94,16 @@ public class CarrierPayableController {
     }
 
     @Operation(summary = "承运商月结对账单（按承运商+自然月实时汇总）")
+    @Operation(summary = "按月取应付明细（内部端点：卡 F 承运商绩效取数用）")
+    @GetMapping("/month-detail")
+    public Result monthDetail(@RequestParam(value = "month", required = false) String month) {
+        try {
+            return Result.ok().put("data", carrierPayableService.monthDetail(month));
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        }
+    }
+
     @GetMapping("/monthly-summary")
     public Result monthlySummary(@RequestParam("carrierId") Long carrierId,
                                  @RequestParam(value = "month", required = false) String month) {

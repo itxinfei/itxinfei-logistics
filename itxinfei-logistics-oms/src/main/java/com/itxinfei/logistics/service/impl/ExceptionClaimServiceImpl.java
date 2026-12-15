@@ -29,6 +29,7 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -280,6 +281,35 @@ public class ExceptionClaimServiceImpl extends ServiceImpl<OmsExceptionClaimMapp
             log.info("[异常理赔] 已取消: id={}, cancelBy={}", id, operatorId);
         }
         return ok;
+    }
+
+    @Override
+    public List<OmsExceptionClaim> monthDetail(String month, List<String> partyNames) {
+        if (!StringUtils.hasText(month)) {
+            throw new IllegalArgumentException("统计月份不能为空");
+        }
+        YearMonth ym;
+        try {
+            ym = YearMonth.parse(month.trim());
+        } catch (Exception e) {
+            throw new IllegalArgumentException("月份格式应为 yyyy-MM");
+        }
+        LocalDateTime from = ym.atDay(1).atStartOfDay();
+        LocalDateTime to = ym.atEndOfMonth().atTime(23, 59, 59);
+
+        LambdaQueryWrapper<OmsExceptionClaim> wrapper = new LambdaQueryWrapper<OmsExceptionClaim>()
+                // 只有定责才能归因：登记态还没有责任方，已取消更不算
+                .in(OmsExceptionClaim::getStatus,
+                        ExceptionClaimStatus.RESPONSIBILITY_CONFIRMED.getCode(),
+                        ExceptionClaimStatus.COMPENSATED.getCode())
+                .isNotNull(OmsExceptionClaim::getResponsibleParty)
+                .ge(OmsExceptionClaim::getCreateTime, from)
+                .le(OmsExceptionClaim::getCreateTime, to)
+                .orderByAsc(OmsExceptionClaim::getCreateTime);
+        if (partyNames != null && !partyNames.isEmpty()) {
+            wrapper.in(OmsExceptionClaim::getResponsibleParty, partyNames);
+        }
+        return list(wrapper);
     }
 
     /**

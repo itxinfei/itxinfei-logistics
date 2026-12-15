@@ -53,6 +53,14 @@ public interface CarrierPayableFeign {
     Result monthlySummary(@RequestParam("carrierId") Long carrierId,
                           @RequestParam(value = "month", required = false) String month);
 
+    /**
+     * 按月取应付明细（卡 F 承运商绩效取数用）。
+     *
+     * @param month 月份 yyyy-MM，空则取当前月
+     */
+    @GetMapping("/month-detail")
+    Result monthDetail(@RequestParam(value = "month", required = false) String month);
+
     /** 承运商月结对账单导出（白名单列 + 导出留痕） */
     @GetMapping("/monthly-export")
     Result monthlyExport(@RequestParam("carrierId") Long carrierId,

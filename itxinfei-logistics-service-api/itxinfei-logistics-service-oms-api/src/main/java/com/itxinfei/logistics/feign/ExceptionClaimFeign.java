@@ -40,6 +40,18 @@ public interface ExceptionClaimFeign {
                   @RequestParam(value = "exceptionType", required = false) String exceptionType,
                   @RequestParam(value = "overdue", required = false) Boolean overdue);
 
+    /**
+     * 按登记月份取已定责理赔明细（卡 F 司机/承运商绩效归因）。
+     *
+     * <p>只含 status ∈ {已定责, 已赔付}，未定责的不可能归因到具体责任方。</p>
+     *
+     * @param month      统计月份 yyyy-MM
+     * @param partyNames 责任方枚举名过滤（DRIVER / CARRIER 等），可空
+     */
+    @GetMapping("/month-detail")
+    Result monthDetail(@RequestParam("month") String month,
+                       @RequestParam(value = "partyNames", required = false) java.util.List<String> partyNames);
+
     @PutMapping("/{id}/responsibility")
     Result confirmResponsibility(@PathVariable("id") Long id,
                                  @RequestBody ExceptionClaimConfirmDTO dto);
