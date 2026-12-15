@@ -164,6 +164,22 @@ public class CarrierPayableServiceImpl extends ServiceImpl<CarrierPayableMapper,
     }
 
     @Override
+    public List<CarrierPayable> monthDetail(String month) {
+        YearMonth ym;
+        try {
+            ym = StringUtils.isBlank(month) ? YearMonth.now() : YearMonth.parse(month.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("月份格式应为 yyyy-MM");
+        }
+        LocalDateTime from = ym.atDay(1).atStartOfDay();
+        LocalDateTime to = ym.atEndOfMonth().atTime(23, 59, 59);
+        return list(new LambdaQueryWrapper<CarrierPayable>()
+                .ge(CarrierPayable::getCreateTime, from)
+                .le(CarrierPayable::getCreateTime, to)
+                .orderByAsc(CarrierPayable::getCreateTime));
+    }
+
+    @Override
     public BigDecimal sumAmount(Long carrierId, LocalDate start, LocalDate end, Integer status) {
         if (carrierId == null) {
             return BigDecimal.ZERO;

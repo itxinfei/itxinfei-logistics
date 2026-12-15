@@ -35,6 +35,16 @@ public interface ICarrierPayableService extends IService<CarrierPayable> {
     /** 分页查询 */
     IPage<CarrierPayable> page(Integer page, Integer pageSize, String payableNo, Long carrierId, Integer status);
 
+    /**
+     * 按月取应付明细（《79》卡 F ② 承运商绩效取数用）。
+     *
+     * <p>按应付创建时间归属月份：应付在任务交付时生成，创建月份即该趟的结算归属月。
+     * 返回全量行（不分页），供聚合层在内存里 join 任务准时与理赔数据。</p>
+     *
+     * @param month 月份 yyyy-MM，空则取当前月
+     */
+    List<CarrierPayable> monthDetail(String month);
+
     /** 按承运商+账期汇总应付金额（月结对账单用） */
     BigDecimal sumAmount(Long carrierId, LocalDate start, LocalDate end, Integer status);
 

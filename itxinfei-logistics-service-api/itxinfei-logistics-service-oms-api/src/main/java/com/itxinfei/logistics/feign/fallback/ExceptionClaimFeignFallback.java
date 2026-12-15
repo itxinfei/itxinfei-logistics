@@ -53,4 +53,10 @@ public class ExceptionClaimFeignFallback implements ExceptionClaimFeign {
         log.warn("远程调用 itxinfei-logistics-oms 失败: cancel(id={})", id);
         return Result.error("服务降级，理赔取消失败");
     }
+
+    @Override
+    public Result monthDetail(String month, java.util.List<String> partyNames) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: monthDetail(month={})", month);
+        return Result.error("服务降级，理赔月度明细获取失败");
+    }
 }

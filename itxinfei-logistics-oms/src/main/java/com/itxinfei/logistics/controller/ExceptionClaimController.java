@@ -17,6 +17,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 /**
  * 异常理赔内部接口 —— EXC-01（三段式：登记 → 定责 → 赔付）。
  *
@@ -143,6 +145,17 @@ public class ExceptionClaimController {
         } catch (Exception e) {
             log.error("[异常理赔] 赔付失败: id={}", id, e);
             return Result.error(500, "赔付失败，请稍后重试");
+        }
+    }
+
+    @Operation(summary = "按月取已定责理赔明细（内部端点：卡 F 绩效归因用）")
+    @GetMapping("/month-detail")
+    public Result monthDetail(@RequestParam("month") String month,
+                              @RequestParam(value = "partyNames", required = false) List<String> partyNames) {
+        try {
+            return Result.ok().put("data", exceptionClaimService.monthDetail(month, partyNames));
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
         }
     }
 
