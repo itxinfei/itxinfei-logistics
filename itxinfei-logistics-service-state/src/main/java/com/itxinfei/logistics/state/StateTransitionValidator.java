@@ -3,6 +3,7 @@ package com.itxinfei.logistics.state;
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.enums.OrderStatusTransitions;
 import com.itxinfei.logistics.enums.exception.ExceptionClaimStatus;
+import com.itxinfei.logistics.enums.finance.FreightApprovalStatus;
 import com.itxinfei.logistics.enums.loadplan.LoadPlanStatus;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskStatus;
 import com.itxinfei.logistics.enums.transportorder.TransportOrderSchedulingStatus;
@@ -82,6 +83,14 @@ public class StateTransitionValidator {
      */
     private static final Map<Integer, Set<Integer>> EXCEPTION_CLAIM_TRANSITIONS = new HashMap<>();
 
+    /**
+     * 运费审批单状态流转图（《79》卡 H-4，POD-08 FR-104）
+     *
+     * <p>SUBMITTED(0) → APPROVED(1) / REJECTED(2) / WITHDRAWN(3)；
+     * 1/2/3 为终态（通过后是否打款不在本状态机，D-27：审批通过≠打款）。</p>
+     */
+    private static final Map<Integer, Set<Integer>> FREIGHT_APPROVAL_TRANSITIONS = new HashMap<>();
+
     static {
         // 初始化运单状态流转规则（状态维度与调度状态维度分离，避免 code 冲突）
         initTransportOrderStatusTransitions();
@@ -98,6 +107,9 @@ public class StateTransitionValidator {
 
         // 初始化异常理赔状态流转规则（EXC-01 卡 B）
         initExceptionClaimTransitions();
+
+        // 初始化运费审批单状态流转规则（卡 H-4）
+        initFreightApprovalTransitions();
     }
 
     /**
@@ -291,6 +303,23 @@ public class StateTransitionValidator {
     }
 
     /**
+     * 初始化运费审批单状态流转规则（《79》卡 H-4）
+     */
+    private static void initFreightApprovalTransitions() {
+        // 待审批 → 已通过 / 已驳回 / 已撤回
+        FREIGHT_APPROVAL_TRANSITIONS.put(FreightApprovalStatus.SUBMITTED.getCode(), new HashSet<>(Arrays.asList(
+                FreightApprovalStatus.APPROVED.getCode(),
+                FreightApprovalStatus.REJECTED.getCode(),
+                FreightApprovalStatus.WITHDRAWN.getCode()
+        )));
+
+        // 三个终态：禁止回退（要重批就新开一单，历史才完整）
+        FREIGHT_APPROVAL_TRANSITIONS.put(FreightApprovalStatus.APPROVED.getCode(), Collections.emptySet());
+        FREIGHT_APPROVAL_TRANSITIONS.put(FreightApprovalStatus.REJECTED.getCode(), Collections.emptySet());
+        FREIGHT_APPROVAL_TRANSITIONS.put(FreightApprovalStatus.WITHDRAWN.getCode(), Collections.emptySet());
+    }
+
+    /**
      * 校验订单状态流转是否合法
      *
      * @param currentStatus 当前状态
@@ -458,6 +487,35 @@ public class StateTransitionValidator {
             log.warn("异常理赔状态流转非法：当前状态[{}]不能流转到目标状态[{}]",
                     ExceptionClaimStatus.lookup(currentStatus),
                     ExceptionClaimStatus.lookup(targetStatus));
+        }
+
+        return allowed;
+    }
+
+    /**
+     * 校验运费审批单状态流转是否合法（《79》卡 H-4）
+     *
+     * @param currentStatus 当前状态（FreightApprovalStatus.code）
+     * @param targetStatus  目标状态（FreightApprovalStatus.code）
+     * @return 是否允许流转
+     */
+    public boolean validateFreightApprovalTransition(Integer currentStatus, Integer targetStatus) {
+        if (currentStatus == null || targetStatus == null) {
+            log.warn("运费审批单状态校验失败：状态值不能为空");
+            return false;
+        }
+
+        Set<Integer> allowedTransitions = FREIGHT_APPROVAL_TRANSITIONS.get(currentStatus);
+        if (allowedTransitions == null) {
+            log.warn("运费审批单状态校验失败：当前状态[{}]不存在或为终态", currentStatus);
+            return false;
+        }
+
+        boolean allowed = allowedTransitions.contains(targetStatus);
+        if (!allowed) {
+            log.warn("运费审批单状态流转非法：当前状态[{}]不能流转到目标状态[{}]",
+                    FreightApprovalStatus.lookup(currentStatus),
+                    FreightApprovalStatus.lookup(targetStatus));
         }
 
         return allowed;

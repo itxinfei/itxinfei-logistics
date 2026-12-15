@@ -435,9 +435,131 @@
           <p class="detail-footnote">
             赔付抵扣为只读展示：已赔付理赔按订单归集，不冲减应收金额、不参与上方差异计算（金额调整口径随 C4 批次另定）。
           </p>
+
+          <div class="detail-section-title">
+            运费审批（申请 → 审批 → 留痕）
+            <el-tag
+              v-if="approvals.hasPending"
+              type="warning"
+              size="small"
+              effect="light"
+              class="approval-title-tag"
+            >
+              有待审批
+            </el-tag>
+          </div>
+          <p class="detail-footnote">
+            审批通过只做内部记账与留痕，<strong>不等于打款</strong>；打款仍走 POD-05 结算与支付渠道。
+            同一账单同时只允许一张待审批单，驳回/撤回后可重新申请。
+          </p>
+          <div class="approval-actions">
+            <el-input
+              v-model="approvalForm.applyNote"
+              placeholder="申请说明（可空，最多 200 字）"
+              maxlength="200"
+              class="approval-actions__note"
+              :disabled="approvals.hasPending"
+            />
+            <el-button
+              type="primary"
+              :loading="approvalSubmitting"
+              :disabled="approvals.hasPending || !canApplyApproval"
+              @click="handleApplyApproval"
+            >
+              提交付款申请
+            </el-button>
+            <el-button
+              v-if="approvals.hasPending"
+              :loading="approvalSubmitting"
+              @click="handleWithdrawApproval"
+            >
+              撤回我的申请
+            </el-button>
+            <el-button :loading="approvalExporting" @click="handleExportApprovals">导出留痕 CSV</el-button>
+          </div>
+          <el-table v-loading="approvalsLoading" :data="approvals.rows" border size="small" max-height="300">
+            <el-table-column label="状态" width="90" align="center">
+              <template #default="scope">
+                <el-tag :type="approvalTagType(scope.row.status)" size="small" effect="light">
+                  {{ FREIGHT_APPROVAL_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="申请金额(元)" width="120" align="right">
+              <template #default="scope">{{ money(scope.row.applyAmount) }}</template>
+            </el-table-column>
+            <el-table-column prop="applyTime" label="申请时间" width="170" align="center">
+              <template #default="scope">{{ scope.row.applyTime ?? "-" }}</template>
+            </el-table-column>
+            <el-table-column prop="applyNote" label="申请说明" min-width="150" show-overflow-tooltip>
+              <template #default="scope">{{ scope.row.applyNote || "-" }}</template>
+            </el-table-column>
+            <el-table-column prop="auditTime" label="审批时间" width="170" align="center">
+              <template #default="scope">{{ scope.row.auditTime ?? "-" }}</template>
+            </el-table-column>
+            <el-table-column label="驳回理由" width="130" align="center">
+              <template #default="scope">
+                {{ scope.row.rejectReason ? REJECT_REASON_LABELS[scope.row.rejectReason] ?? scope.row.rejectReason : "-" }}
+              </template>
+            </el-table-column>
+            <el-table-column prop="auditNote" label="审批意见" min-width="140" show-overflow-tooltip>
+              <template #default="scope">{{ scope.row.auditNote || "-" }}</template>
+            </el-table-column>
+            <el-table-column label="操作" width="150" align="center">
+              <template #default="scope">
+                <template v-if="scope.row.status === FreightApprovalStatus.SUBMITTED">
+                  <el-button link type="primary" size="small" @click="handleAuditApproval(scope.row, true)">通过</el-button>
+                  <el-button link type="danger" size="small" @click="openRejectDialog(scope.row)">驳回</el-button>
+                </template>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-empty
+            v-if="!approvalsLoading && approvals.rows.length === 0"
+            description="暂无审批记录"
+            :image-size="60"
+          />
         </template>
       </div>
     </el-drawer>
+
+    <!-- 驳回弹窗：理由走枚举白名单，说明可选 -->
+    <el-dialog v-model="rejectVisible" title="驳回运费审批" width="min(460px, 92%)" append-to-body>
+      <el-form label-width="88px">
+        <el-form-item label="驳回理由">
+          <el-select v-model="rejectForm.reason" placeholder="必选（枚举白名单）" class="field-w180">
+            <el-option
+              v-for="(label, value) in REJECT_REASON_LABELS"
+              :key="value"
+              :value="value"
+              :label="label"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="审批意见">
+          <el-input
+            v-model="rejectForm.note"
+            type="textarea"
+            :rows="3"
+            maxlength="200"
+            show-word-limit
+            placeholder="补充说明（可空，最多 200 字）"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="rejectVisible = false">取消</el-button>
+        <el-button
+          type="danger"
+          :loading="rejectSubmitting"
+          :disabled="!rejectForm.reason"
+          @click="submitReject"
+        >
+          确认驳回
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -455,6 +577,12 @@ import FreightBillAPI, {
   type FreightBillRecord,
   type ReconcileView,
 } from "@/api/freight-bill";
+import FreightApprovalAPI, {
+  FREIGHT_APPROVAL_STATUS_LABELS,
+  REJECT_REASON_LABELS,
+  FreightApprovalStatus,
+  type FreightApprovalRecord,
+} from "@/api/freight-approval";
 
 defineOptions({ name: "FreightBill" });
 
@@ -714,6 +842,165 @@ function claimDeductOf(orderId: number | string | null | undefined): number {
   return Number(map?.[String(orderId)] ?? 0);
 }
 
+/** ---------- 运费审批（《79》卡 H-4，审批通过≠打款 D-27） ---------- */
+const approvals = reactive<{ rows: FreightApprovalRecord[]; hasPending: boolean }>({ rows: [], hasPending: false });
+const approvalsLoading = ref(false);
+const approvalSubmitting = ref(false);
+const approvalExporting = ref(false);
+const approvalForm = reactive<{ applyNote: string }>({ applyNote: "" });
+const rejectVisible = ref(false);
+const rejectSubmitting = ref(false);
+const rejectForm = reactive<{ id: string; reason: string; note: string }>({ id: "", reason: "", note: "" });
+
+/** 只有待确认/已确认的账单可发起付款申请（与后端 apply 校验同口径） */
+const canApplyApproval = computed(() => {
+  const status = view.value?.bill.status;
+  return status === FreightBillStatus.PENDING || status === FreightBillStatus.CONFIRMED;
+});
+
+function approvalTagType(status: number) {
+  if (status === FreightApprovalStatus.APPROVED) {
+    return "success";
+  }
+  if (status === FreightApprovalStatus.REJECTED) {
+    return "danger";
+  }
+  if (status === FreightApprovalStatus.SUBMITTED) {
+    return "warning";
+  }
+  return "info";
+}
+
+async function loadApprovals(billId: string) {
+  approvalsLoading.value = true;
+  try {
+    const res = await FreightApprovalAPI.listByBill(billId);
+    approvals.rows = res?.rows ?? [];
+    approvals.hasPending = Boolean(res?.hasPending);
+  } catch {
+    // 审批留痕是辅助信息：失败不清空已有数据，页面保留脚注说明
+    approvals.rows = [];
+    approvals.hasPending = false;
+  } finally {
+    approvalsLoading.value = false;
+  }
+}
+
+async function handleApplyApproval() {
+  if (!view.value) {
+    return;
+  }
+  approvalSubmitting.value = true;
+  try {
+    await FreightApprovalAPI.apply(view.value.bill.id, approvalForm.applyNote || undefined);
+    ElMessage.success("付款审批申请已提交，等待审批");
+    approvalForm.applyNote = "";
+    await loadApprovals(view.value.bill.id);
+  } finally {
+    approvalSubmitting.value = false;
+  }
+}
+
+async function handleWithdrawApproval() {
+  const pending = approvals.rows.find((row) => row.status === FreightApprovalStatus.SUBMITTED);
+  if (!pending || !view.value) {
+    ElMessage.warning("当前没有可撤回的待审批申请");
+    return;
+  }
+  await ElMessageBox.confirm("撤回后该申请作废，需重新提交才能再走审批，确定撤回？", "撤回审批申请", {
+    type: "warning",
+  });
+  approvalSubmitting.value = true;
+  try {
+    await FreightApprovalAPI.withdraw(pending.id);
+    ElMessage.success("已撤回");
+    await loadApprovals(view.value.bill.id);
+  } finally {
+    approvalSubmitting.value = false;
+  }
+}
+
+async function handleAuditApproval(row: FreightApprovalRecord, pass: boolean) {
+  if (!view.value) {
+    return;
+  }
+  await ElMessageBox.confirm(
+    pass
+      ? "通过后本单只做内部记账与留痕，不会触发打款（D-27）。确定通过？"
+      : "确定驳回该申请？",
+    pass ? "通过审批" : "驳回审批",
+    { type: pass ? "info" : "warning" },
+  );
+  approvalSubmitting.value = true;
+  try {
+    await FreightApprovalAPI.audit(row.id, pass);
+    ElMessage.success(pass ? "已通过（未触发打款）" : "已驳回");
+    await loadApprovals(view.value.bill.id);
+  } finally {
+    approvalSubmitting.value = false;
+  }
+}
+
+function openRejectDialog(row: FreightApprovalRecord) {
+  rejectForm.id = row.id;
+  rejectForm.reason = "";
+  rejectForm.note = "";
+  rejectVisible.value = true;
+}
+
+async function submitReject() {
+  if (!view.value || !rejectForm.reason) {
+    return;
+  }
+  rejectSubmitting.value = true;
+  try {
+    await FreightApprovalAPI.audit(rejectForm.id, false, rejectForm.reason, rejectForm.note || undefined);
+    ElMessage.success("已驳回");
+    rejectVisible.value = false;
+    await loadApprovals(view.value.bill.id);
+  } finally {
+    rejectSubmitting.value = false;
+  }
+}
+
+/** 审批留痕导出 CSV：带 BOM 头，Excel 打开中文不乱码（与本仓卡 F 导出同做法） */
+async function handleExportApprovals() {
+  if (!view.value) {
+    return;
+  }
+  approvalExporting.value = true;
+  try {
+    const res = await FreightApprovalAPI.exportRows(view.value.bill.id);
+    const rows = res?.rows ?? [];
+    const header = ["账单号", "申请金额(元)", "状态", "申请时间", "申请说明", "审批时间", "驳回理由", "审批意见"];
+    const lines = rows.map((row) =>
+      [
+        row.billNo,
+        row.applyAmount ?? "",
+        FREIGHT_APPROVAL_STATUS_LABELS[row.status] ?? row.status,
+        row.applyTime ?? "",
+        row.applyNote ?? "",
+        row.auditTime ?? "",
+        row.rejectReason ? REJECT_REASON_LABELS[row.rejectReason] ?? row.rejectReason : "",
+        row.auditNote ?? "",
+      ]
+        .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
+        .join(","),
+    );
+    const csv = `\uFEFF${header.join(",")}\n${lines.join("\n")}`;
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `运费审批留痕_${view.value.bill.billNo}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    ElMessage.success(`已导出 ${rows.length} 条审批留痕`);
+  } finally {
+    approvalExporting.value = false;
+  }
+}
+
 /** ---------- 账期毛利口径（卡 D ②，2026-12-15 拍板：应收−应付−赔付） ---------- */
 const diff = ref<FreightBillDiffView | null>(null);
 const diffLoading = ref(false);
@@ -743,6 +1030,11 @@ async function openReconcile(row: FreightBillRecord) {
   }
   reconcileLoading.value = false;
   diffLoading.value = false;
+  // 审批留痕单独拉取（不参与上面两个视图的失败判定，审批不可用不影响对账阅读）
+  approvals.rows = [];
+  approvals.hasPending = false;
+  approvalForm.applyNote = "";
+  void loadApprovals(row.id);
 }
 
 /** ---------- 账期毛利口径：保存差异原因 ---------- */
@@ -1137,6 +1429,22 @@ onMounted(() => {
   font-size: 12px;
   line-height: 1.6;
   color: var(--el-text-color-secondary);
+}
+
+.approval-title-tag {
+  margin-left: 8px;
+}
+
+.approval-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.approval-actions__note {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .amount-strong {
