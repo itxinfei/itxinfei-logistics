@@ -234,8 +234,29 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
             entity.setEndOrgId(dto.getEndOrgId());
             entity.setTruckId(dto.getTruckId());
             entity.setPlanDepartureTime(dto.getPlanDepartureTime());
+            // 起终点坐标（《79》卡 H-3）：到场自动打卡靠这两个坐标算"离终点多远"，
+            // 派单方（web-manager / dispatch）按网点中心坐标透传，缺失则留空不影响建单
+            entity.setPickupLongitude(dto.getPickupLongitude());
+            entity.setPickupLatitude(dto.getPickupLatitude());
+            entity.setDeliverLongitude(dto.getDeliverLongitude());
+            entity.setDeliverLatitude(dto.getDeliverLatitude());
             taskTransportMapper.insert(entity);
             task = entity;
+        } else if (dto.getDeliverLongitude() != null && task.getDeliverLongitude() == null) {
+            // 复用旧任务（自动调度 D3 复用口径）时补写终点坐标：
+            // 老任务多半是坐标未落库的存量数据，不补则到场判定对它永远 fail-open。
+            // 只补空值，不覆盖已有坐标（人工改过终点的任务不能被派单覆盖回去）
+            TaskTransport patch = new TaskTransport();
+            patch.setId(task.getId());
+            patch.setPickupLongitude(task.getPickupLongitude() == null ? dto.getPickupLongitude() : null);
+            patch.setPickupLatitude(task.getPickupLatitude() == null ? dto.getPickupLatitude() : null);
+            patch.setDeliverLongitude(dto.getDeliverLongitude());
+            patch.setDeliverLatitude(dto.getDeliverLatitude());
+            taskTransportMapper.updateById(patch);
+            task.setDeliverLongitude(dto.getDeliverLongitude());
+            task.setDeliverLatitude(dto.getDeliverLatitude());
+            log.info("运输任务[{}]补写终点坐标: lng={}, lat={}",
+                    task.getId(), dto.getDeliverLongitude(), dto.getDeliverLatitude());
         }
         Long taskId = task.getId();
 

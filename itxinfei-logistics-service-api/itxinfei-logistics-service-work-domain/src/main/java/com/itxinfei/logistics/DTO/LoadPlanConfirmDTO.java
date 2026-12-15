@@ -48,6 +48,29 @@ public class LoadPlanConfirmDTO implements Serializable {
     @Schema(description = "目的机构ID")
     private Long endOrgId;
 
+    /*
+     * 起终点经纬度（《79》卡 H-3 / TRK-04 到场自动打卡的坐标来源）
+     *
+     * 为什么必须由派单方传：WORK 只碰 work_* 表、没有网点数据访问能力，而轨迹消费端
+     * （itxinfei-logistics-netty 的 RabbitGpsTraceConsumer.checkFenceAndArrival）判"是否到场"
+     * 依赖 work_task_transport.deliver_longitude / deliver_latitude。此前这两个字段只有
+     * MockWorkService（模拟数据）会写，真实派单链路上恒为 NULL，导致到场判定直接 fail-open，
+     * 卡 H-3 的自动打卡在生产路径上永远不会触发。
+     * 取值口径：起点的取起运网点（sys_org）、终点的取目的网点（sys_org）的中心坐标，
+     * 由 BFF / dispatch 通过 OrgFeign 查 OrgDTO 的 longitude/latitude 填入；缺失时不影响建单。
+     */
+    @Schema(description = "起运网点经度（到场判定用，可空）")
+    private BigDecimal pickupLongitude;
+
+    @Schema(description = "起运网点纬度（到场判定用，可空）")
+    private BigDecimal pickupLatitude;
+
+    @Schema(description = "目的网点经度（到场判定用，可空）")
+    private BigDecimal deliverLongitude;
+
+    @Schema(description = "目的网点纬度（到场判定用，可空）")
+    private BigDecimal deliverLatitude;
+
     @Schema(description = "来源 1自动调度 2人工调度")
     private Integer source;
 

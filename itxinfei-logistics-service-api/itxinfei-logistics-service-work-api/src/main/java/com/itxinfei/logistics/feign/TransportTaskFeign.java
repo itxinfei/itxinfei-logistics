@@ -4,6 +4,7 @@ import com.itxinfei.logistics.DTO.TaskTransportDTO;
 import com.itxinfei.logistics.DTO.dashboard.TaskDashboardSummaryDTO;
 import com.itxinfei.logistics.DTO.dashboard.TripsVolumeDTO;
 import com.itxinfei.logistics.common.utils.PageResponse;
+import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.fallback.TransportTaskFeignFallback;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.*;
@@ -33,6 +34,18 @@ public interface TransportTaskFeign {
      */
     @PutMapping("/transport-task/{id}")
     TaskTransportDTO updateById(@PathVariable(name = "id") Long id, @RequestBody TaskTransportDTO dto);
+
+    /**
+     * 到达确认（运输任务 2 进行中 → 3 待确认）
+     *
+     * <p>司机端交付要先把任务推进到"待确认"，再置 4 已交付；状态机不允许 2→4 直跳。
+     * 幂等：已是 3/4 时直接返回成功。</p>
+     *
+     * @param id 运输任务id
+     * @return 成功 data=true；失败返回错误码与原因
+     */
+    @PutMapping("/transport-task/{id}/arrive")
+    Result arrive(@PathVariable(name = "id") Long id);
 
     /**
      * 获取运输任务分页数据

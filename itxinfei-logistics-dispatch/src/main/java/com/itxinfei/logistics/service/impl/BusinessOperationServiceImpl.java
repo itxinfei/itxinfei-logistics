@@ -5,6 +5,7 @@ import com.itxinfei.logistics.common.loadplan.model.LoadCargoItem;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.DTO.OrderClassifyGroupDTO;
 import com.itxinfei.logistics.DTO.OrderDTO;
+import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.DTO.OrderLineTripsTruckDriverDTO;
 import com.itxinfei.logistics.DTO.TaskTransportDTO;
 import com.itxinfei.logistics.DTO.TransportOrderDTO;
@@ -16,6 +17,7 @@ import com.itxinfei.logistics.enums.transporttask.TransportTaskAssignedStatus;
 import com.itxinfei.logistics.enums.transporttask.TransportTaskStatus;
 import com.itxinfei.logistics.feign.LoadPlanFeign;
 import com.itxinfei.logistics.feign.OrderFeign;
+import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
 import com.itxinfei.logistics.feign.TransportTaskFeign;
 import com.itxinfei.logistics.feign.transportline.TransportLineFeign;
@@ -29,6 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -67,6 +70,10 @@ public class BusinessOperationServiceImpl implements IBusinessOperationService {
 
     @Autowired
     private TransportLineFeign transportLineFeign;
+
+    /** 网点坐标来源（《79》卡 H-3：自动调度建任务时同样要把起终点坐标落到运输任务） */
+    @Autowired
+    private OrgFeign orgFeign;
 
     @Autowired
     private IScheduleExceptionOrderService scheduleExceptionOrderService;
@@ -146,6 +153,7 @@ public class BusinessOperationServiceImpl implements IBusinessOperationService {
         dto.setTransportLineId(IdConvert.toLong(assignment.getTransportLineId()));
         dto.setStartOrgId(assignment.getStartOrgId());
         dto.setEndOrgId(assignment.getEndOrgId());
+        fillOrgCoordinates(dto, assignment.getStartOrgId(), assignment.getEndOrgId());
         if (assignment.getTripsTruckDriverDTO() != null) {
             dto.setTripsId(IdConvert.toLong(assignment.getTripsTruckDriverDTO().getTripsId()));
             dto.setTruckId(IdConvert.toLong(assignment.getTripsTruckDriverDTO().getTruckId()));
@@ -176,6 +184,50 @@ public class BusinessOperationServiceImpl implements IBusinessOperationService {
         }
         dto.setOrders(items);
         return dto;
+    }
+
+    /**
+     * 按起止网点补起终点坐标（《79》卡 H-3 / TRK-04）
+     *
+     * <p>为什么自动调度也得补：轨迹消费端判"到场"只看 work_task_transport 的终点坐标，
+     * WORK 又没有网点数据访问能力。这里是自动调度唯一建任务入口，不补则自动派出的任务
+     * 终点坐标恒 NULL，到场自动打卡永远不触发（历史上只有模拟数据会写坐标）。</p>
+     *
+     * <p>失败降级：网点未维护坐标或 auth 服务抖动只记 warn，不阻断自动调度。</p>
+     */
+    private void fillOrgCoordinates(LoadPlanConfirmDTO dto, Long startOrgId, Long endOrgId) {
+        try {
+            if (startOrgId != null) {
+                OrgDTO startOrg = orgFeign.get(startOrgId);
+                if (startOrg != null) {
+                    dto.setPickupLongitude(toDecimal(startOrg.getLongitude()));
+                    dto.setPickupLatitude(toDecimal(startOrg.getLatitude()));
+                }
+            }
+            if (endOrgId != null) {
+                OrgDTO endOrg = orgFeign.get(endOrgId);
+                if (endOrg != null) {
+                    dto.setDeliverLongitude(toDecimal(endOrg.getLongitude()));
+                    dto.setDeliverLatitude(toDecimal(endOrg.getLatitude()));
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[C8] 自动调度网点坐标补全失败（已降级，不影响建单）: startOrg={}, endOrg={}",
+                    startOrgId, endOrgId, e.getMessage());
+        }
+    }
+
+    /** OrgDTO 的经纬度是字符串（网点维护时手工录入），解析失败返回 null 走"无坐标"降级 */
+    private BigDecimal toDecimal(String value) {
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+        try {
+            return new BigDecimal(value.trim());
+        } catch (NumberFormatException e) {
+            log.warn("[C8] 网点坐标格式非法，忽略: {}", value);
+            return null;
+        }
     }
 
     /**
