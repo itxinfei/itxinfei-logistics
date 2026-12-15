@@ -40,12 +40,14 @@ public class SwaggerConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         // 排除匿名认证入口：standalone 双进程模式下 BffGatewayEmulatorFilter 剥掉 /api/manager 后
-        // 请求 URI 为 /api/auth/anno/**，此时还没有登录 token，拦截器会因缺 userid 头直接 401，
-        // 导致管理端登录页拿验证码/提交登录都被自己拦死（实测 captcha 401）。生产环境该路径由网关
-        // 直达 auth 服务，不会进入本 BFF；放行不影响线上鉴权口径。
+        // 请求 URI 为 /auth/anno/**（不是 /api/auth/anno/**），此时还没有登录 token，拦截器会因缺
+        // userid 头直接 401，导致管理端登录页拿验证码/提交登录都被自己拦死（实测 captcha 401）。
+        // 生产环境该路径由网关直达 auth 服务，不会进入本 BFF；放行不影响线上鉴权口径。
+        // 另注：匿名入口在本地无对应控制器（handler 非 HandlerMethod），TokenAuthInterceptor 本就会放行，
+        // 真正拦死它的是 common 的 RequiredRoleInterceptor（已由 xinfei.auth.anonymous-paths 默认放行）。
         registry.addInterceptor(new TokenAuthInterceptor())
                 .addPathPatterns("/**")
-                .excludePathPatterns("/api/auth/anno/**", "/actuator/**", "/internal/**", "/error");
+                .excludePathPatterns("/auth/anno/**", "/api/auth/anno/**", "/actuator/**", "/internal/**", "/error");
         // 写请求审计（SYS-06 跨服务埋点）：POST/PUT/DELETE 经 Feign 上报 itxinfei-logistics-auth，失败不影响业务
         registry.addInterceptor(operLogInterceptor)
                 .addPathPatterns("/**")
