@@ -1,0 +1,24 @@
+package com.itxinfei.logistics.feign.fallback;
+
+import com.itxinfei.logistics.feign.NotifyFeign;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+/**
+ * 站内信 Feign 熔断降级。
+ *
+ * <p>通知属非关键路径：auth 不可用时返回 false 并打警告，绝不让业务事务因"消息没投出去"而回滚。
+ * 失败的消息不回补（未做 outbox），需要时可从业务事件重新触发。</p>
+ */
+@Slf4j
+@Component
+public class NotifyFeignFallback implements NotifyFeign {
+
+    @Override
+    public Boolean push(Integer receiverType, Long receiverId, Integer type, String businessType,
+                        Long businessId, String node, String title, String content, Boolean ackRequired) {
+        log.warn("[站内信降级] auth 不可用，消息未投递: receiverType={}, receiverId={}, businessType={}, businessId={}, node={}",
+                receiverType, receiverId, businessType, businessId, node);
+        return false;
+    }
+}
