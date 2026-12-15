@@ -193,6 +193,10 @@ async function onSubmit() {
   color: var(--c-text-2);
 }
 .loc-retry {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sz-88);
+  padding: 0 var(--s-3);
   font-size: var(--f-tip);
   color: var(--c-primary);
 }

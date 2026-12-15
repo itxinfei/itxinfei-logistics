@@ -299,21 +299,19 @@ $tabbar-h: 100rpx;
     flex: 0 0 auto;
   }
 
-  /* 底栏按钮触控热区收口：uview normal=40px / mini=22px，均低于自定 44px 下限。
-     单个主按钮撑满整栏；多按钮时保持内容宽、随 .action-bar 横向滑动，不换行。 */
-  .action-bar > .u-button {
+  /* 触控热区收口（DESIGN.md §1.4：热区 ≥44px = 88rpx）。uview 默认 normal=40px /
+     small=30px / mini=22px 全部低于下限，统一抬高到 88rpx，避免逐页漏改。
+     mini 额外补左右内边距，保证窄按钮横向也可点。 */
+  .u-button {
     min-height: var(--sz-88);
+  }
+  .u-button--mini {
+    padding-left: var(--s-5);
+    padding-right: var(--s-5);
   }
   .action-bar > .u-button:only-child {
     flex: 1 1 0;
     min-width: 0;
-  }
-
-  /* 内联/救援小按钮（原 size="mini"，22px 高，失败态唯一入口点不中）统一撑到 44px */
-  .u-button--mini {
-    min-height: var(--sz-88);
-    padding-left: var(--s-5);
-    padding-right: var(--s-5);
   }
 
   // tab 页专用：固定在原生 tabBar 之上，避免被遮挡或点穿
