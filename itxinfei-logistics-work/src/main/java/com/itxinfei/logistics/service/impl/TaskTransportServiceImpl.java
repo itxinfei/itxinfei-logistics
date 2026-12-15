@@ -344,8 +344,49 @@ public class TaskTransportServiceImpl extends
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean deliver(Long id) {
+    public boolean markGpsArrival(Long id) {
         if (id == null) {
+            return false;
+        }
+        TaskTransport taskTransport = getById(id);
+        if (taskTransport == null) {
+            // 轨迹可能来自已删除/未同步的任务：静默跳过，避免消费线程反复重试
+            log.debug("[GPS到场打卡] 运输任务[{}]不存在，跳过", id);
+            return false;
+        }
+        if (taskTransport.getActualArrivalTime() != null) {
+            // 已有到达时间（人工到达确认或先前的自动打卡）：幂等，不覆盖真实到达时间
+            return false;
+        }
+        if (taskTransport.getDeliverLatitude() == null || taskTransport.getDeliverLongitude() == null) {
+            // 没有终点坐标就没有"到场"可判定，属数据缺失而非异常
+            log.debug("[GPS到场打卡] 运输任务[{}]缺终点坐标，跳过", id);
+            return false;
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        // 条件更新（actual_arrival_time IS NULL）保证并发下只写一次，后到的线程 update 影响 0 行
+        LambdaUpdateWrapper<TaskTransport> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(TaskTransport::getId, id)
+                .isNull(TaskTransport::getActualArrivalTime)
+                .set(TaskTransport::getActualArrivalTime, now)
+                .set(TaskTransport::getUpdateTime, now);
+        boolean updated = update(wrapper);
+        if (!updated) {
+            return false;
+        }
+        // 落时间线：状态不变（前后状态同值），仅留"设备侧自动打卡"这条事实，供运营核对到场时间
+        statusTransitionHistoryService.recordTransition(
+                BUSINESS_TYPE_TRANSPORT_TASK, id, String.valueOf(id),
+                taskTransport.getStatus(), taskTransport.getStatus(),
+                0L, "GPS到场自动打卡", 1, "车辆进入终点半径自动打卡（不替代 POD）");
+        log.info("[GPS到场打卡] 运输任务[{}]已写入实际到达时间 {}", id, now);
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deliver(Long id) {        if (id == null) {
             log.warn("交付确认失败：运输任务ID为空");
             return false;
         }

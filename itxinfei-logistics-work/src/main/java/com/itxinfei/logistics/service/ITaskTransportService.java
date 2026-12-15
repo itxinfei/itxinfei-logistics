@@ -91,4 +91,15 @@ public interface ITaskTransportService extends IService<TaskTransport> {
      * @return 是否成功
      */
     boolean syncStatusOnComplete(Long id);
+
+    /**
+     * GPS 到场自动打卡（《79》卡 H-3 / TRK-04 FR-103）：车辆进入终点半径后写入实际到达时间。
+     *
+     * <p>与 {@link #arrive(Long)} 的区别：{@code arrive} 是"到达确认"业务动作，会推进状态机到待确认；
+     * 本方法是<b>设备侧打卡</b>，只补 {@code actualArrivalTime} 与时间线留痕，<b>不推进状态、不替代 POD</b>。</p>
+     *
+     * @param id 运输任务ID
+     * @return true=本次写入；false=任务不存在/已有到达时间/缺终点坐标（都属正常跳过）
+     */
+    boolean markGpsArrival(Long id);
 }

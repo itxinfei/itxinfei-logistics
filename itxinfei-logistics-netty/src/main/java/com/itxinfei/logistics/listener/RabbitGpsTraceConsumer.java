@@ -2,6 +2,7 @@ package com.itxinfei.logistics.listener;
 
 import com.alibaba.fastjson2.JSON;
 import com.itxinfei.logistics.client.TruckBaseClient;
+import com.itxinfei.logistics.client.WorkTaskTransportClient;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.config.GpsAlertSettings;
 import com.itxinfei.logistics.controller.support.IdConverter;
@@ -65,6 +66,27 @@ public class RabbitGpsTraceConsumer {
 
     @Autowired
     private TruckBaseClient truckBaseClient;
+
+    /**
+     * work 运输任务客户端（《79》卡 H-3：终点半径判定 + 到场自动打卡）
+     */
+    @Autowired
+    private WorkTaskTransportClient workTaskTransportClient;
+
+    /**
+     * 连续超围栏计数（key=运输任务ID，《79》卡 H-3）：单点越界多为 GPS 漂移，
+     * 连续 N 次（gps.alert.fence-deviate-times）才判偏航；进圈即清零。
+     */
+    private static final Map<Long, Integer> FENCE_OUTSIDE_COUNTER = new ConcurrentHashMap<>();
+
+    /**
+     * 本地已打卡任务（key=运输任务ID，value=打卡时刻）：避免每个轨迹点都跨服务 POST 一次。
+     * work 侧本身按 actual_arrival_time IS NULL 幂等，这里只是省调用。
+     */
+    private static final Map<Long, Long> ARRIVAL_STAMPED = new ConcurrentHashMap<>();
+
+    /** 本地状态保留时长：6 小时后清掉，任务结束后不再占内存 */
+    private static final long FENCE_STATE_TTL_MS = 6 * 60 * 60 * 1000L;
 
     /** 告警阈值运行期读取（sys_config 热生效，见 GpsAlertSettings） */
     @Autowired
@@ -186,6 +208,11 @@ public class RabbitGpsTraceConsumer {
             }
         });
         log.info("[GPS清理] 内存缓存清理完成，剩余业务对象数: {}", TRACE_CACHE.size());
+
+        // 围栏状态清理（《79》卡 H-3）：任务结束后这两张表不应无限增长
+        long fenceStateThreshold = System.currentTimeMillis() - FENCE_STATE_TTL_MS;
+        FENCE_OUTSIDE_COUNTER.clear();
+        ARRIVAL_STAMPED.entrySet().removeIf(entry -> entry.getValue() < fenceStateThreshold);
 
         int retention = gpsAlertSettings.traceRetentionDays();
         if (retention > 0) {
@@ -390,6 +417,77 @@ public class RabbitGpsTraceConsumer {
         checkSpeed(location, prevPoint);
         checkStayTooLong(location, cacheKey, tracePoints);
         checkGeoFence(location, tracePoints);
+        checkFenceAndArrival(location);
+    }
+
+    /**
+     * 围栏接入段：连续 N 次超出终点半径 → 偏航告警；进入半径 → 自动打卡（《79》卡 H-3 / TRK-01+TRK-04）
+     *
+     * <p>与 {@link #checkGeoFence} 的区别，别混：本方法判的是"离这张任务的终点有多远"（点到点半径，
+     * 业务口径 500m）；{@code checkGeoFence} 判的是"当前点离自己前两点连成的线段有多远"（轨迹漂移），
+     * 两者数据来源与阈值都不同，告警文案也刻意分开。</p>
+     *
+     * <p>为什么只对 truck 生效：courier 的取派件任务不带运输任务ID的到站语义，
+     * 其"到场"由派件任务状态推进承担，不在本卡范围。</p>
+     *
+     * <p>性能：终点坐标走 {@link WorkTaskTransportClient} 的 5 分钟缓存，绝大多数点在本地命中，
+     * 不产生跨服务调用；已完成打卡的任务本地短路（{@link #ARRIVAL_STAMPED}），不会反复 POST。</p>
+     */
+    private void checkFenceAndArrival(LocationEntity location) {
+        if (!"truck".equalsIgnoreCase(location.getType())) {
+            return;
+        }
+        Long taskId = IdConverter.toLong(location.getTransportTaskId());
+        if (taskId == null) {
+            return;
+        }
+        double curLng = parseDouble(location.getLng());
+        double curLat = parseDouble(location.getLat());
+        if (Double.isNaN(curLng) || Double.isNaN(curLat)) {
+            return;
+        }
+        try {
+            WorkTaskTransportClient.ArrivalTarget target = workTaskTransportClient.fetchArrivalTarget(taskId);
+            if (target == null || !target.hasCoordinate()) {
+                // work 不可用或任务缺终点坐标：跳过判定，不影响轨迹落库（fail-open）
+                return;
+            }
+            double distanceMeters = calculateDistance(
+                    curLat, curLng,
+                    target.deliverLatitude().doubleValue(), target.deliverLongitude().doubleValue()) * 1000;
+            double radiusMeters = gpsAlertSettings.arriveRadiusMeters();
+
+            if (distanceMeters <= radiusMeters) {
+                // 进圈：清偏航计数
+                FENCE_OUTSIDE_COUNTER.remove(taskId);
+                if (target.alreadyArrived() || ARRIVAL_STAMPED.containsKey(taskId)) {
+                    ARRIVAL_STAMPED.putIfAbsent(taskId, System.currentTimeMillis());
+                    return;
+                }
+                boolean stamped = workTaskTransportClient.markArrive(taskId);
+                if (stamped) {
+                    ARRIVAL_STAMPED.put(taskId, System.currentTimeMillis());
+                    log.info("[GPS到场打卡] 运输任务[{}]距终点{}m 内自动打卡（不替代 POD）",
+                            taskId, Math.round(distanceMeters));
+                }
+                return;
+            }
+
+            int outsideTimes = FENCE_OUTSIDE_COUNTER.merge(taskId, 1, Integer::sum);
+            int deviateTimes = gpsAlertSettings.fenceDeviateTimes();
+            if (outsideTimes >= deviateTimes) {
+                // 触发后把计数归零：下一轮需要重新连续 N 次才再报，
+                // 既不会每点刷屏，也不会在真的持续偏航时只报一次
+                FENCE_OUTSIDE_COUNTER.put(taskId, 0);
+                gpsAlertService.alert("DEVIATE_ROUTE", location,
+                        String.format("围栏偏航提醒: 连续%d次超出终点半径（距终点%.0fm，阈值%.0fm），运输任务=%s，位置=(%s, %s)",
+                                outsideTimes, distanceMeters, radiusMeters, taskId,
+                                location.getLng(), location.getLat()));
+            }
+        } catch (Exception e) {
+            // 判定链路任何异常都不允许打断轨迹落库
+            log.warn("[GPS到场] 围栏/到场判定异常（已降级）: taskId={}", taskId, e);
+        }
     }
 
     /**
