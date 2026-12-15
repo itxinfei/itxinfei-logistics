@@ -86,6 +86,12 @@
 			<artifactId>itxinfei-logistics-service-auth-api</artifactId>
 			<version>1.0.0</version>
 		</dependency>
+		<!-- 承运商应付归集（《79》卡 D ①）：任务交付后查车辆所属承运商并生成应付 -->
+		<dependency>
+			<groupId>com.itxinfei</groupId>
+			<artifactId>itxinfei-logistics-service-base-api</artifactId>
+			<version>1.0.0</version>
+		</dependency>
 		<!-- MyBatis-Plus（Spring Boot 4 starter；版本由根 pom 统一托管） -->
 		<dependency>
 			<groupId>com.baomidou</groupId>

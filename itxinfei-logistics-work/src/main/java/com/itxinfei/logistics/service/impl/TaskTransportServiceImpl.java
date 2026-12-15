@@ -18,8 +18,11 @@ import com.itxinfei.logistics.enums.transportorder.TransportOrderStatus;
 import com.itxinfei.logistics.enums.transporttask.TransportTaskAssignedStatus;
 import com.itxinfei.logistics.enums.transporttask.TransportTaskLoadingStatus;
 import com.itxinfei.logistics.enums.transporttask.TransportTaskStatus;
+import com.itxinfei.logistics.feign.CarrierPayableFeign;
 import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
+import com.itxinfei.logistics.feign.carrier.CarrierFeign;
+import com.itxinfei.logistics.feign.truck.TruckFeign;
 import com.itxinfei.logistics.mapper.TaskTransportMapper;
 import com.itxinfei.logistics.service.ITaskTransportService;
 import com.itxinfei.logistics.service.ITransportOrderTaskService;
@@ -53,6 +56,18 @@ public class TaskTransportServiceImpl extends
 
     @Autowired
     private OrderFeign orderFeign;
+
+    /** 承运商查询（《79》卡 D ①：按车牌反查承运商） */
+    @Autowired
+    private CarrierFeign carrierFeign;
+
+    /** 车辆档案查询（取车牌号，外协车辆按车牌挂靠承运商） */
+    @Autowired
+    private TruckFeign truckFeign;
+
+    /** 承运商应付归集（oms 侧负责金额口径与幂等） */
+    @Autowired
+    private CarrierPayableFeign carrierPayableFeign;
 
     @Autowired
     private ITransportOrderTaskService transportOrderTaskService;
@@ -378,10 +393,49 @@ public class TaskTransportServiceImpl extends
                 } catch (Exception e) {
                     log.error("运输任务[{}]交付后状态同步失败", taskIdToSync, e);
                 }
+                // 承运商应付归集：与状态同步相互独立，前一步失败不影响这一步
+                generateCarrierPayable(taskIdToSync);
             });
         }
 
         return result;
+    }
+
+    /**
+     * 承运商应付归集（《79》卡 D ①）。
+     *
+     * <p>判定口径：任务承运车辆挂靠了外协承运商（base_carrier_truck，按车牌号关联）才生成应付；
+     * 自有车队（查不到挂靠）不生成——那部分运力成本走司机结算，二者不能重复计。</p>
+     *
+     * <p>金额口径与幂等都在 oms 侧（yml 固定价过渡 + uk_tenant_tran），这里只负责把任务身份送过去；
+     * 任何异常只告警，交付已完成，应付可事后按运输任务补生成。</p>
+     *
+     * @param taskId 运输任务 id
+     */
+    private void generateCarrierPayable(Long taskId) {
+        try {
+            TaskTransport task = getById(taskId);
+            if (task == null || task.getTruckId() == null) {
+                log.debug("运输任务[{}]无车辆信息，跳过承运商应付归集", taskId);
+                return;
+            }
+            com.itxinfei.logistics.DTO.truck.TruckDto truck = truckFeign.fineById(String.valueOf(task.getTruckId()));
+            if (truck == null || StringUtils.isBlank(truck.getLicensePlate())) {
+                log.warn("运输任务[{}]车辆[{}]档案缺车牌号，跳过承运商应付归集", taskId, task.getTruckId());
+                return;
+            }
+            Long carrierId = carrierFeign.carrierIdByPlate(truck.getLicensePlate());
+            if (carrierId == null) {
+                log.info("运输任务[{}]车牌[{}]未挂靠外协承运商（自有车队），不生成承运商应付",
+                        taskId, truck.getLicensePlate());
+                return;
+            }
+            Object resp = carrierPayableFeign.generate(taskId, carrierId, task.getTruckId());
+            log.info("运输任务[{}]承运商应付归集已提交: carrierId={}, plate={}, resp={}",
+                    taskId, carrierId, truck.getLicensePlate(), resp);
+        } catch (Exception e) {
+            log.error("运输任务[{}]承运商应付归集异常（交付不受影响，可事后补生成）", taskId, e);
+        }
     }
 
     /** 注册事务提交后回调；无事务时立即执行 */

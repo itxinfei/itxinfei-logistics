@@ -67,4 +67,24 @@ public class XfCarrierTruckServiceImpl extends ServiceImpl<XfCarrierTruckMapper,
                 .orderByDesc(XfCarrierTruck::getCreateTime)
                 .list();
     }
+
+    @Override
+    public Long findCarrierIdByPlate(String licensePlate) {
+        if (StringUtils.isBlank(licensePlate)) {
+            return null;
+        }
+        // 同一车牌只应挂靠一家承运商；出现多条按最新一条为准并告警，便于事后清理脏数据
+        List<XfCarrierTruck> hits = lambdaQuery()
+                .eq(XfCarrierTruck::getLicensePlate, licensePlate.trim())
+                .orderByDesc(XfCarrierTruck::getCreateTime)
+                .list();
+        if (hits == null || hits.isEmpty()) {
+            return null;
+        }
+        if (hits.size() > 1) {
+            log.warn("外协车辆[{}]挂靠了 {} 家承运商，应付归集取最新一条: carrierId={}",
+                    licensePlate, hits.size(), hits.get(0).getCarrierId());
+        }
+        return hits.get(0).getCarrierId();
+    }
 }

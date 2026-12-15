@@ -57,4 +57,11 @@ public class CarrierFeignFallback implements CarrierFeign {
                 keyword, truckTypeId, minLoad);
         return Result.error("服务降级，运力池查询失败");
     }
+
+    @Override
+    public Long carrierIdByPlate(String licensePlate) {
+        // 降级返回 null 等价于"该车不归属外协承运商"，应付归集会被跳过；此处必须留警告便于事后补生成
+        log.warn("远程调用 itxinfei-logistics-base 失败: carrierIdByPlate({})，承运商应付归集将跳过该趟", licensePlate);
+        return null;
+    }
 }

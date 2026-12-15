@@ -19,4 +19,12 @@ public interface IPdCarrierTruckService extends IService<XfCarrierTruck> {
      * 按承运商查挂靠车辆
      */
     List<XfCarrierTruck> listByCarrierId(Long carrierId);
+
+    /**
+     * 按车牌号反查承运商（《79》卡 D ① 承运商应付归集用）。
+     *
+     * <p>外协车辆表按车牌号挂靠（无 truck_id 外键），故用牌照做关联键；
+     * 查不到返回 null，调用方据此判定"自有车队不走承运商应付"。</p>
+     */
+    Long findCarrierIdByPlate(String licensePlate);
 }
