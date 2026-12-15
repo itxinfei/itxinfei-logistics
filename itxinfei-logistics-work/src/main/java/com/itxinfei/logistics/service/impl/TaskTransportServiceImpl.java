@@ -40,6 +40,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -91,6 +92,19 @@ public class TaskTransportServiceImpl extends
      * 业务类型-运输任务（work_status_transition_history.business_type：1运输任务）
      */
     private static final Integer BUSINESS_TYPE_TRANSPORT_TASK = 1;
+
+    /**
+     * ETA 偏离默认阈值（分钟）：卡 H-2 要求阈值可外部化，
+     * 调用方（dispatch）未传或传非法值时用此值兜底，避免"阈值=0"把全部在途任务误报成偏离。
+     */
+    private static final long DEFAULT_ETA_THRESHOLD_MINUTES = 60L;
+
+    /**
+     * ETA 偏离单次扫描上限：定时任务每轮最多处理这么多条，
+     * 防止历史脏数据（大量长期未闭环任务）一次全量落告警把告警表打爆；
+     * 超出部分下一轮继续（已落库的命中去重，不会重复提醒）。
+     */
+    private static final int MAX_ETA_SCAN_LIMIT = 500;
 
     /**
      * 当前操作人ID：解析 userid 头为 Long；系统态无上下文时返回 null
@@ -382,6 +396,21 @@ public class TaskTransportServiceImpl extends
                 0L, "GPS到场自动打卡", 1, "车辆进入终点半径自动打卡（不替代 POD）");
         log.info("[GPS到场打卡] 运输任务[{}]已写入实际到达时间 {}", id, now);
         return true;
+    }
+
+    @Override
+    public List<TaskTransport> listEtaOverdue(long thresholdMinutes, int limit) {
+        // 阈值兜底：定时任务的配置可能被误填成 0 或负数，那样会把"刚过计划时间"的任务全部报成偏离
+        long safeThreshold = thresholdMinutes > 0 ? thresholdMinutes : DEFAULT_ETA_THRESHOLD_MINUTES;
+        int safeLimit = limit > 0 && limit <= MAX_ETA_SCAN_LIMIT ? limit : MAX_ETA_SCAN_LIMIT;
+        LocalDateTime boundary = LocalDateTime.now().minusMinutes(safeThreshold);
+        List<TaskTransport> list = baseMapper.selectEtaOverdue(boundary, safeLimit);
+        if (list == null || list.isEmpty()) {
+            log.debug("[ETA偏离扫描] 阈值{}分钟，无超期在途任务", safeThreshold);
+            return Collections.emptyList();
+        }
+        log.info("[ETA偏离扫描] 阈值{}分钟，命中{}条超期在途任务", safeThreshold, list.size());
+        return list;
     }
 
     @Override

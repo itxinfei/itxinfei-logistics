@@ -102,4 +102,16 @@ public interface ITaskTransportService extends IService<TaskTransport> {
      * @return true=本次写入；false=任务不存在/已有到达时间/缺终点坐标（都属正常跳过）
      */
     boolean markGpsArrival(Long id);
+
+    /**
+     * 扫描"预计时效偏离"的在途任务（《79》卡 H-2 / DSP-05 ETA）。
+     *
+     * <p>只提供<b>数据</b>，不产生告警：告警落在轨迹域 {@code iot_alarm_record}，
+     * 由 dispatch 扫描任务取本结果后调 netty 落库，保证"一个域只写自己的表"。</p>
+     *
+     * @param thresholdMinutes 超时阈值（分钟），计划到达时间早于 now - 阈值即算偏离
+     * @param limit            单次扫描上限
+     * @return 超期在途任务，按计划到达时间升序
+     */
+    List<TaskTransport> listEtaOverdue(long thresholdMinutes, int limit);
 }

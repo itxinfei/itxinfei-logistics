@@ -29,6 +29,16 @@ public enum AlarmTypeEnum {
     /** GPS：心跳超时车辆离线 */
     VEHICLE_OFFLINE(4, "车辆离线"),
 
+    /**
+     * 预计时效偏离（《79》卡 H-2 / DSP-05 ETA）
+     *
+     * <p><b>与 DEVIATE_ROUTE(3) 是两类独立告警，勿合并</b>：
+     * DEVIATE_ROUTE 说的是"车没走在应该走的路上"（空间维度，来自轨迹几何判定）；
+     * ETA_DEVIATION 说的是"按计划该到了但还没到"（时间维度，来自计划到达时间扫描）。
+     * 两者可以同时成立，也可以只出现一个；合并会丢掉"为什么晚了"的判断依据。</p>
+     */
+    ETA_DEVIATION(5, "预计时效偏离"),
+
     /** 人工：货物破损 */
     GOODS_DAMAGED(10, "货物破损"),
 
