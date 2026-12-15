@@ -129,6 +129,13 @@
                   <template #dropdown>
                     <el-dropdown-menu>
                       <el-dropdown-item
+                        v-if="canShare(scope.row as OrderRecord)"
+                        command="share"
+                        v-hasPerm="'share:link:create'"
+                      >
+                        分享链接
+                      </el-dropdown-item>
+                      <el-dropdown-item
                         v-if="canPay(scope.row as OrderRecord)"
                         command="pay"
                         :disabled="payingId === scope.row.id"
@@ -172,6 +179,9 @@
         />
       </div>
     </el-card>
+
+    <!-- 运单分享链接（《79》卡 H-5）：客户来电问进度时生成只读链接发给对方 -->
+    <ShareLinkDialog v-model="shareVisible" :order-id="shareOrderId" />
 
     <!-- 订单详情 -->
     <el-drawer v-model="detailVisible" title="订单详情" size="min(980px, 94%)">
@@ -587,6 +597,7 @@ import OrgAPI, { type OrgNode } from "@/api/org";
 import CommonSimpleAPI, { type GoodsTypeSimple } from "@/api/common-simple";
 import CargoPanel from "./components/CargoPanel.vue";
 import OrderFeePanel from "./components/OrderFeePanel.vue";
+import ShareLinkDialog from "./components/ShareLinkDialog.vue";
 import { TransportOrderStatus, SchedulingStatus } from "@/api/transport-order";
 import {
   OrderType,
@@ -851,16 +862,28 @@ const cancellingId = ref<string>();
 const canPay = (row: OrderRecord) => row.paymentStatus === 1 && canCancel(row.status);
 /** 非终态订单（1~9）可改价 */
 const canReprice = (status?: number) => canCancel(status);
+/** 除已取消（12）外都可生成只读分享链接：已签收的运单客户也要能给收货人看时效 */
+const canShare = (status?: number) => status !== 12;
 
 /** 列表行是否还有收进「更多」的操作：都没有时不渲染下拉，免得出现空菜单 */
 const hasRowMoreActions = (row: OrderRecord) =>
-  canPay(row) || canReprice(row.status) || canCancel(row.status);
+  canShare(row.status) || canPay(row) || canReprice(row.status) || canCancel(row.status);
 
 /** 「更多」下拉分发：保持与原来按钮一致的调用路径 */
 async function handleRowCommand(command: string, row: OrderRecord) {
-  if (command === "pay") await handlePay(row);
+  if (command === "share") openShare(row);
+  else if (command === "pay") await handlePay(row);
   else if (command === "reprice") openReprice(row);
   else if (command === "cancel") await handleCancel(row);
+}
+
+/** 分享链接弹窗状态（《79》卡 H-5） */
+const shareVisible = ref(false);
+const shareOrderId = ref<string>();
+
+function openShare(row: OrderRecord) {
+  shareOrderId.value = row.id;
+  shareVisible.value = true;
 }
 
 const payingId = ref<string>();

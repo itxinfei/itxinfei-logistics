@@ -25,6 +25,12 @@
 			}
 		},
 		{
+			"path": "pages/common/share/index",
+			"style": {
+				"navigationBarTitleText": "运单分享"
+			}
+		},
+		{
 			"path": "pages/customer/mailing/list",
 			"style": {
 				"navigationBarTitleText": "我的运单",
