@@ -22,10 +22,12 @@ export const statusInfo = (status) => ORDER_STATUS_MAP[status] || { label: '未�
 /**
  * 展示档（VLG-03）：后端下发的 customerStatus（如「待自取」）优先于订单状态。
  * 派生口径由后端计算（delivery_mode=2 且已入库且仍停 9），前端不做区间硬编码。
+ * customerStatus 只覆盖「文案」，颜色仍跟随底层订单状态：否则已签收等终态会被
+ * 一律刷成待处理橙（warning），违反 §2.1 状态—颜色固定映射。
  */
 export const displayStatus = (item) =>
   item && item.customerStatus
-    ? { label: item.customerStatus, type: 'warning' }
+    ? { label: item.customerStatus, type: statusInfo(item && item.status).type }
     : statusInfo(item && item.status);
 
 /** 付款方式 1预结 2到付 */

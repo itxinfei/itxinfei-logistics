@@ -91,20 +91,20 @@
 			{
 				"pagePath": "pages/customer/home/index",
 				"text": "首页",
-				"iconPath": "static/tabbar/home.png",
-				"selectedIconPath": "static/tabbar/home-active.png"
+				"iconPath": "static/tabbar/home.svg",
+				"selectedIconPath": "static/tabbar/home-active.svg"
 			},
 			{
 				"pagePath": "pages/customer/mailing/list",
 				"text": "运单",
-				"iconPath": "static/tabbar/task.png",
-				"selectedIconPath": "static/tabbar/task-active.png"
+				"iconPath": "static/tabbar/task.svg",
+				"selectedIconPath": "static/tabbar/task-active.svg"
 			},
 			{
 				"pagePath": "pages/customer/profile/index",
 				"text": "我的",
-				"iconPath": "static/tabbar/mine.png",
-				"selectedIconPath": "static/tabbar/mine-active.png"
+				"iconPath": "static/tabbar/mine.svg",
+				"selectedIconPath": "static/tabbar/mine-active.svg"
 			}
 		]
 	},
