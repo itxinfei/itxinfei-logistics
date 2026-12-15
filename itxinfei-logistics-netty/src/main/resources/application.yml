@@ -10,7 +10,21 @@ server:
 # 与 deploy/apps/docker-compose.app.yml 的 8194 映射一致。2026-12-13 补：补发 Nacos 时
 # 曾以本地 yml 覆盖线上配置导致该键丢失，容器/非命令行启动会因解析不到 netty.port 失败）
 netty:
+  # 既有文本协议端口（一行一个 JSON），移动端/PDA 走这里
   port: ${NETTY_PORT:8194}
+
+# JT/T 808 北斗终端接入网关（《79》卡 H-8 / BDS-02）
+# 硬件未到位，默认关闭；联调时置 JT808_ENABLED=true，再用 Jt808Simulator 模拟终端上报。
+# 与 netty.port 分开端口的原因：8194 是文本协议、808 是二进制帧，混用一个端口只能靠嗅探首字节，
+# 出问题难排查，也无法只对车载终端网段按端口放行。
+jt808:
+  enabled: ${JT808_ENABLED:false}
+  port: ${JT808_PORT:8613}
+  # 读空闲秒数：车载终端心跳一般 30~60s，给到 180s 容错，超时关连接释放句柄
+  read-idle-seconds: ${JT808_READ_IDLE_SECONDS:180}
+  # 终端手机号 → 车辆ID 映射，格式 "phone:truckId,phone:truckId"；
+  # 未配置时按"终端号即车辆ID"处理（联调阶段用，生产必须显式映射）
+  terminal-map: ${JT808_TERMINAL_MAP:}
 
 spring:
   application:
