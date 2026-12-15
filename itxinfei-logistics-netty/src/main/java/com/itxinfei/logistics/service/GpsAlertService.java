@@ -110,6 +110,40 @@ public class GpsAlertService {
     }
 
     /**
+     * 预计时效偏离告警（《79》卡 H-2 / DSP-05 ETA）
+     *
+     * <p>与 {@code DEVIATE_ROUTE} 是<b>两个独立类型</b>：本方法是时间维度（计划到达时间已过仍不到），
+     * 偏航是空间维度（车没走在计划的路上）。二者可同时成立，合并会丢掉"是绕路还是堵车"的判断依据。</p>
+     *
+     * <p>无坐标：ETA 告警来自任务计划数据而非某个轨迹点，所以只带任务/车辆标识，
+     * 经纬度留空（{@code iot_alarm_record} 允许为空，告警中心展示时按任务跳转）。</p>
+     *
+     * @param transportTaskId 运输任务ID
+     * @param truckId         车辆ID（可空：任务未派车时只记任务维度）
+     * @param message         告警内容
+     * @return true=本次新落库；false=命中"同任务同类型未处理"幂等（或落库失败，均无需重试）
+     */
+    public boolean alertEtaDeviation(Long transportTaskId, Long truckId, String message) {
+        log.error("[GPS告警] type=ETA_DEVIATION, taskId={}, message={}", transportTaskId, message);
+        try {
+            LocalDateTime now = LocalDateTime.now();
+            AlarmRecord record = new AlarmRecord();
+            record.setAlarmType(AlarmTypeEnum.ETA_DEVIATION.getCode());
+            record.setAlarmContent(truncate(message, ALARM_CONTENT_MAX_LENGTH));
+            record.setAlarmTime(now);
+            record.setStatus(0);
+            record.setCreateTime(now);
+            record.setTransportTaskId(transportTaskId);
+            record.setTruckId(truckId);
+            return alarmRecordService.saveIfNotDuplicate(record);
+        } catch (Exception e) {
+            // 与轨迹告警同口径：落库失败只记录，不影响调用方（dispatch 任务是批量扫描）
+            log.warn("[GPS告警] ETA 偏离告警落库失败（已降级）: taskId={}", transportTaskId, e);
+            return false;
+        }
+    }
+
+    /**
      * 将仅有 businessId 的旧调用包装为轨迹上下文
      *
      * @param businessId 业务ID

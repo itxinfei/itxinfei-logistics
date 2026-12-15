@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 运输任务Feign接口熔断降级
@@ -82,6 +83,15 @@ public class TransportTaskFeignFallback implements TransportTaskFeign {
     @Override
     public List<TripsVolumeDTO> dashboardTripsVolume(Integer days) {
         log.warn("远程调用 itxinfei-logistics-work 失败: dashboardTripsVolume(days={}), 返回空列表", days);
+        return Collections.emptyList();
+    }
+
+    @Override
+    public List<Map<String, Object>> etaOverdue(Long thresholdMinutes, Integer limit) {
+        // 降级为空列表：dispatch 扫描任务本轮不产生任何 ETA 告警，下一轮 cron 再试，
+        // 绝不能用"本地推测"补数据，否则会误报偏离。
+        log.warn("远程调用 itxinfei-logistics-work 失败: etaOverdue(thresholdMinutes={}, limit={}), 返回空列表",
+                thresholdMinutes, limit);
         return Collections.emptyList();
     }
 }

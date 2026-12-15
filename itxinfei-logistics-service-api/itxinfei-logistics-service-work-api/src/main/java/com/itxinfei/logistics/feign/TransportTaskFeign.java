@@ -9,6 +9,7 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 // 注意：不要在接口上加类级 @RequestMapping。否则 Feign 代理与 fallback @Component 都会被
 // Spring MVC 注册相同路径，启动时报 Ambiguous mapping。路径前缀下沉到每个方法。
@@ -87,4 +88,18 @@ public interface TransportTaskFeign {
      */
     @GetMapping("/transport-task/dashboard/trips-volume")
     List<TripsVolumeDTO> dashboardTripsVolume(@RequestParam(name = "days", defaultValue = "7") Integer days);
+
+    /**
+     * 超期在途任务扫描（《79》卡 H-2 / DSP-05 ETA，dispatch 定时任务专用）。
+     *
+     * <p>返回字段：taskId / truckId / planArrivalTime / delayMinutes。
+     * 只回最小字段集，调用方仅用于拼 ETA 偏离告警文案。</p>
+     *
+     * @param thresholdMinutes 超时阈值（分钟），服务端空/非法时按 60 分钟兜底
+     * @param limit            单次上限，服务端空时按 500 兜底
+     * @return 超期在途任务，按计划到达时间升序
+     */
+    @GetMapping("/transport-task/internal/eta-overdue")
+    List<Map<String, Object>> etaOverdue(@RequestParam(name = "thresholdMinutes", required = false) Long thresholdMinutes,
+                                         @RequestParam(name = "limit", required = false) Integer limit);
 }

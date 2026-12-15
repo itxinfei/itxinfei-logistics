@@ -20,7 +20,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * 需将对应端点排除登录校验，否则第二道拦截器必 401：
  * <ul>
  *   <li>{@code /alarm/report}：itxinfei-logistics-web-courier（D-41）/ itxinfei-logistics-web-driver（D-57）异常上报转发；</li>
- *   <li>{@code /trace/byTasks}：itxinfei-logistics-web-customer（凭订单查在途轨迹）转发。</li>
+ *   <li>{@code /trace/byTasks}：itxinfei-logistics-web-customer（凭订单查在途轨迹）转发；</li>
+ *   <li>{@code /alarm/internal/**}（2026-12-15，《79》卡 H-2）：itxinfei-logistics-dispatch 的
+ *       etaDeviationScanTask 落 ETA 偏离告警，属纯系统定时任务，无登录态。</li>
  * </ul>
  * 安全性不变：外部流量仍受网关登录闸门约束，且第一道 Same-Token 校验对上述路径照常生效（防绕网关直连）。</p>
  *
@@ -44,6 +46,6 @@ public class SaTokenConfigure implements WebMvcConfigurer {
         // 例外为服务间 Feign 转发端点（见类注释），不携带登录 token。
         registry.addInterceptor(new SaInterceptor(handle -> StpUtil.checkLogin()))
                 .addPathPatterns("/**")
-                .excludePathPatterns("/actuator/**", "/alarm/report", "/trace/byTasks", "/mock/**");
+                .excludePathPatterns("/actuator/**", "/alarm/report", "/alarm/internal/**", "/trace/byTasks", "/mock/**");
     }
 }

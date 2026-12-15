@@ -11,6 +11,7 @@ import com.itxinfei.logistics.client.TruckBaseClient;
 import com.itxinfei.logistics.entity.AlarmRecord;
 import com.itxinfei.logistics.enums.AlarmTypeEnum;
 import com.itxinfei.logistics.enums.ExceptionType;
+import com.itxinfei.logistics.service.GpsAlertService;
 import com.itxinfei.logistics.service.IAlarmRecordService;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import cn.dev33.satoken.annotation.SaCheckPermission;
@@ -68,6 +69,12 @@ public class AlarmController {
 
     @Autowired
     private TruckBaseClient truckBaseClient;
+
+    /**
+     * GPS/系统告警统一入口（《79》卡 H-2：ETA 偏离告警走同一落库与去重口径）
+     */
+    @Autowired
+    private GpsAlertService gpsAlertService;
 
     /**
      * 分页查询：按运输任务ID/告警类型/处理状态筛选
@@ -282,6 +289,38 @@ public class AlarmController {
             // 无登录态时忽略，走 BFF 透传值
         }
         return dto.getReporterName();
+    }
+
+    /**
+     * 预计时效偏离告警（《79》卡 H-2 / DSP-05 ETA）
+     *
+     * <p>触发方：itxinfei-logistics-dispatch 的 XXL 任务 {@code etaDeviationScanTask}。
+     * 为什么由 dispatch 扫、netty 落：任务表在 work、任务计划到达时间只有运营侧知道该迟多久算异常；
+     * 而 iot_alarm_record 属轨迹域（本服务唯一写方）。dispatch 扫出来后经本端点落库，
+     * 保证"一个域只写自己的表"。</p>
+     *
+     * <p>与 {@code /alarm/report} 的区别：那是人工上报（要照片凭证、记上报人），
+     * 本端点是系统检测结果（无凭证、无上报人），走 {@link com.itxinfei.logistics.service.GpsAlertService}，
+     * 告警类型固定 ETA_DEVIATION，并复用"同任务同类型未处理即去重"的幂等。</p>
+     */
+    @Operation(summary = "预计时效偏离告警（内部，供调度扫描调用）")
+    @PostMapping("/internal/eta-deviation")
+    public Result etaDeviation(@RequestParam("transportTaskId") Long transportTaskId,
+                               @RequestParam(value = "truckId", required = false) Long truckId,
+                               @RequestParam("delayMinutes") Long delayMinutes,
+                               @RequestParam(value = "planArrivalTime", required = false) String planArrivalTime) {
+        if (transportTaskId == null) {
+            return Result.error(400, "运输任务ID不能为空");
+        }
+        if (delayMinutes == null || delayMinutes <= 0) {
+            return Result.error(400, "超时分钟数必须为正数");
+        }
+        String message = String.format("预计时效偏离提醒: 运输任务=%d 计划到达=%s 已超时%d分钟仍未到达",
+                transportTaskId,
+                StringUtils.isBlank(planArrivalTime) ? "-" : planArrivalTime,
+                delayMinutes);
+        boolean inserted = gpsAlertService.alertEtaDeviation(transportTaskId, truckId, message);
+        return Result.ok().put("data", inserted);
     }
 
     /**
