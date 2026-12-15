@@ -136,3 +136,9 @@ netty:
 xinfei:
   json:
     empty-null-contract: false
+  # 网关 RBAC 兜底过滤器（PermissionCheckFilter）
+  # - permission-filter-enabled: 是否启用 URL 级兜底权限校验；生产开，dev 可关
+  # - deny-on-unknown-path: URL→perm 推断失败时的策略；false=降级 checkLogin（登录即可），true=403 拒绝
+  rbac:
+    permission-filter-enabled: true
+    deny-on-unknown-path: false
