@@ -59,4 +59,13 @@ public interface IPdTruckService extends IService<XfTruck> {
      * @return 受影响行数
      */
     int markOfflineByHeartbeat(LocalDateTime threshold);
+
+    /**
+     * 更新车辆任务态（《79》卡 H-6 / CAP-02，由 work 域任务流转联动调用）
+     *
+     * @param truckId    车辆主键 id
+     * @param taskStatus 任务态：1 任务中 / 0 空闲
+     * @return 是否更新成功（车辆不存在/已删除返回 false，属正常跳过）
+     */
+    boolean updateTaskStatus(Long truckId, Integer taskStatus);
 }

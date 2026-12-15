@@ -113,4 +113,13 @@ public class XfTruckServiceImpl extends ServiceImpl<XfTruckMapper, XfTruck> impl
         }
         return baseMapper.markOfflineByHeartbeat(threshold);
     }
+
+    @Override
+    public boolean updateTaskStatus(Long truckId, Integer taskStatus) {
+        // 只接受 0/1：任务态是枚举语义，脏值（如 2、null）会让调度端判断"这车到底能不能派"时失准
+        if (truckId == null || taskStatus == null || (taskStatus != 0 && taskStatus != 1)) {
+            return false;
+        }
+        return baseMapper.updateTaskStatus(truckId, taskStatus) > 0;
+    }
 }
