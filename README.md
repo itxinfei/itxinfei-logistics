@@ -31,6 +31,11 @@
 </p>
 
 <p align="center">
+  <a href="https://gitee.com/itxinfei/itxinfei-logistics/stargazers"><img src="https://gitee.com/itxinfei/itxinfei-logistics/badge/star.svg?theme=gvp" alt="star"></a>
+  <a href="https://gitee.com/itxinfei/itxinfei-logistics/members"><img src="https://gitee.com/itxinfei/itxinfei-logistics/badge/fork.svg?theme=gvp" alt="fork"></a>
+</p>
+
+<p align="center">
   <img src="docs/badges/spring-cloud.svg" alt="Spring Cloud"/> <img src="docs/badges/gateway.svg" alt="Spring Cloud Gateway"/> <img src="docs/badges/jdk.svg" alt="JDK 25"/> <img src="docs/badges/sa-token.svg" alt="Sa-Token"/> <img src="docs/badges/nacos.svg" alt="Nacos"/> <img src="docs/badges/vue.svg" alt="Vue 3"/> <img src="docs/badges/uniapp.svg" alt="uni-app"/>
 </p>
 
