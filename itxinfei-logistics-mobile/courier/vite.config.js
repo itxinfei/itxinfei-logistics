@@ -31,15 +31,15 @@ export default defineConfig(({ mode }) => {
   },
   server: {
     proxy: {
-      // H5 开发态：相对 /api 反代到本地后端，避免跨域；目标可用 VITE_PROXY_TARGET 覆盖（默认本地 monolith）。
-      // 本端 BFF 独立进程（monolith 单 jar 内同 FQN 控制器冲突会吞掉 BFF 侧），端口固定 8163。
+      // H5 开发态：相对 /api 反代，避免跨域。与线上一致统一走网关 8760——
+      // BFF 无 context-path、控制器为裸路径，直连 8163 会多带 /api/web-courier 前缀导致 404。
       '/prod-api/web-courier': {
-        target: 'http://127.0.0.1:8163',
+        target: process.env.VITE_PROXY_TARGET || 'http://127.0.0.1:8760',
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/prod-api/, '/api'),
       },
       '/api/web-courier': {
-        target: 'http://127.0.0.1:8163',
+        target: process.env.VITE_PROXY_TARGET || 'http://127.0.0.1:8760',
         changeOrigin: true,
       },
       // config.ts 条件编译后 H5 走 /prod-api，开发态同样代理并改写前缀
