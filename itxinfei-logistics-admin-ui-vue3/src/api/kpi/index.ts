@@ -153,12 +153,13 @@ const DriverKpiAPI = {
     });
   },
 
-  /** 司机绩效快照列表 */
+  /** 司机绩效快照列表（后端把 counts/pages/summary 与 data 平级返回，需 raw 拿全量） */
   page(params: { page: number; pageSize: number; month?: string; driverId?: string }) {
     return request<unknown, DriverKpiPageResult>({
       url: `${BASE_URL}/driver/page`,
       method: "get",
       params,
+      raw: true,
     });
   },
 
@@ -191,12 +192,13 @@ const CarrierKpiAPI = {
     });
   },
 
-  /** 承运商绩效快照列表 */
+  /** 承运商绩效快照列表（后端把 counts/pages/summary 与 data 平级返回，需 raw 拿全量） */
   page(params: { page: number; pageSize: number; month?: string; carrierId?: string }) {
     return request<unknown, CarrierKpiPageResult>({
       url: `${BASE_URL}/carrier/page`,
       method: "get",
       params,
+      raw: true,
     });
   },
 };

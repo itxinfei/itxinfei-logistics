@@ -58,7 +58,13 @@ http.interceptors.response.use(
 
     // 兼容两种成功码：前端模板的 "00000" 和心飞的 0
     if (code === ApiCodeEnum.SUCCESS || code === 0) {
-      return data;
+      // raw：调用方声明要完整响应体。分页接口把 counts/pages/summary 与行数组 data 平级返回，
+      // 剥壳会丢掉这些兄弟字段，这类接口在 api 层显式传 raw: true
+      if (response.config?.raw) return response.data;
+
+      // 报表类接口按业务口径直接返回顶层结构（total/rows/items 等，无 data 包裹）；
+      // 统一在这里兜底，避免页面拿到 undefined 而误显示"未采集"
+      return "data" in response.data ? data : response.data;
     }
 
     if (!response.config?.silent) ElMessage.error(msg || "系统出错");
