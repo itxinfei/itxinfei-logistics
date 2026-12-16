@@ -36,8 +36,12 @@ public class ReportSsoService {
 
     private final StringRedisTemplate redisTemplate;
 
-    /** 报表前端地址（结尾带 /） */
-    @Value("${xinfei.report.ui-base-url:http://192.168.20.88:18085/report/}")
+    /**
+     * 报表前端地址（结尾带 /）——浏览器侧地址，iframe 由用户浏览器打开，必须写局域网 IP。
+     * 默认值取 88 宿主宝塔 nginx 的统一入口，与 application.yml 的 ui-base-url 保持一致；
+     * 18085 只绑 127.0.0.1（仅 88 本机能连），不能作为默认值，详见 yml 注释。
+     */
+    @Value("${xinfei.report.ui-base-url:http://192.168.20.88/report/}")
     private String uiBaseUrl;
 
     /** 与报表引擎 application.properties 的 thirdParty.type 保持一致 */

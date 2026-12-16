@@ -53,13 +53,19 @@ merchantmode=2
 # 前端 iframe 地址：http://192.168.20.88/report/?token=<票据>&thirdPartyType=xinfei
 thirdParty.type=xinfei
 # 校验入口由 auth 服务提供（网关白名单 /api/auth/anno/** 下，免登录）。
-# 这是「引擎 → 主站」的服务间调用（不是浏览器请求），所以取值看 auth 跑在哪：
+# 这是「引擎 → 主站」的服务间调用，不是浏览器请求；所以**不要照抄浏览器地址**，更不能写 127.0.0.1：
+# report-api 容器里的 127.0.0.1 指容器自己（实测 /etc/hosts 只有 "127.0.0.1 localhost"，
+# `hostname -i` 才是 172.23.x.x），写 127.0.0.1 一定连不通。
+# 取值按 auth 跑在哪，三选一：
 #   1) 88 全栈（默认）：http://itxinfei-logistics-gateway:8760/api/auth/anno/report/sso/verify
-#      走 docker 网络服务名；禁止写 192.168.20.88:8760 —— 宿主防火墙拦「容器 → 宿主 LAN IP」。
-#   2) 微服务在本机 IDEA 跑、88 只跑引擎：
-#      http://<笔记本局域网 IP>:8760/api/auth/anno/report/sso/verify（例 192.168.20.180）
-#      前置条件：笔记本放行 8760 入站（管理员执行 netsh advfirewall firewall add rule ...）；
-#      代价：笔记本关机或换 IP，报表就打不开/验票失败，需同步改这一行。
+#      走 docker 网络服务名，同网络内最稳。
+#   2) 推荐（auth 在别的机器/本机 IDEA 跑）：http://192.168.20.88/tms-auth/api/auth/anno/report/sso/verify
+#      由 88 宿主 nginx 的 location /tms-auth/ 转出去（见
+#      /www/server/panel/vhost/nginx/xinfei-report.conf）。引擎侧这一行从此固定不动，
+#      换机器、换 IP 只改 nginx 里那一行 proxy_pass，不用重启报表容器。
+#      实测：容器能访问 http://192.168.20.88:80/report/（HOST80_OK）。
+#   3) 临时直连：http://<笔记本局域网 IP>:8760/api/auth/anno/report/sso/verify（例 192.168.20.180）
+#      要求笔记本放行 8760 入站；笔记本换 IP 就得改这行，不推荐长期使用。
 # 该值只在 report-api 启动时读一次，改完必须重启容器。
 thirdParty.tokencheck.url=http://itxinfei-logistics-gateway:8760/api/auth/anno/report/sso/verify
 thirdParty.token.expire=3600

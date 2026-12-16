@@ -68,7 +68,7 @@ services:
       # 改宿主 nginx 统一入口（/report/ 走 80）时把这里同步改成 http://192.168.20.88/report/，
       # 与 itxinfei-logistics-auth 的 application.yml 默认值、引擎 iframe 地址三处保持一致。
       XINFEI_REPORT_ENABLED: "true"
-      XINFEI_REPORT_UI_BASE_URL: "http://192.168.20.88:18085/report/"
+      XINFEI_REPORT_UI_BASE_URL: "http://192.168.20.88/report/"
       XINFEI_REPORT_THIRD_PARTY_TYPE: "xinfei"
       XINFEI_REPORT_TICKET_TTL: "300"
       # License 落盘目录（试用期按机器指纹计）
