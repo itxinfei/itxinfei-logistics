@@ -49,7 +49,7 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
       proxy: {
         [`${env.VITE_API_BASE}/api/manager`]: {
           changeOrigin: true,
-          target: env.VITE_PROXY_MANAGER_TARGET || "http://127.0.0.1:8161",
+          target: env.VITE_PROXY_MANAGER_TARGET || "http://127.0.0.1:8760",
           rewrite: (path: string) => path.replace(new RegExp(`^${env.VITE_API_BASE}`), ""),
         },
         [env.VITE_API_BASE]: {
