@@ -32,8 +32,13 @@
         <module>itxinfei-logistics-netty</module>
         <module>itxinfei-logistics-gateway</module>
         <module>itxinfei-logistics-auth</module>
-        <!-- monolith 已停用（2026-12-13 用户定：拓扑只留微服务），保留代码仅作历史参考，生产不再部署 -->
-        <module>itxinfei-logistics-monolith</module>
+        <!--
+          monolith（单体版）已于 2026-12-16 整模块移出本仓库，独立到 D:\MyCode\itxinfei-logistics-monolith。
+          历史：2026-12-13 用户定「拓扑只留微服务」，单体停用但仍挂在 reactor 里，
+          结果全仓构建会为这个不部署的模块陪跑（2026-12-16 就是它 enforcer 依赖收敛 FAILURE 卡住全仓）。
+          现在：主仓库只构建微服务 11 进程；单体版独立仓依赖本地仓库 com.itxinfei:*:1.0.0，
+          两边共用同一份业务代码的 install 产物，不再互相拖累。单体版构建方式见其 pom 顶部注释。
+        -->
     </modules>
 
     <properties>
