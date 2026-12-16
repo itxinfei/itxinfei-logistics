@@ -9,5 +9,8 @@ declare module "axios" {
     silentAuth?: boolean;
     // 静默失败：不弹全局错误提示，由调用方自行处理（如站点品牌配置，失败回落内置默认值）
     silent?: boolean;
+    // 原始响应：返回完整响应体（含 counts/pages/summary 等平级字段），不做 data 剥壳。
+    // 用于后端把分页元信息与行数组平级返回的报表接口（kpi/driver、kpi/carrier 的分页）
+    raw?: boolean;
   }
 }
