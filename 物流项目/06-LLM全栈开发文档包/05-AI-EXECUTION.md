@@ -17,6 +17,7 @@
 | R6 | **停手条件** | 断言红 / 构建红 / DDL 失败 / 发现与 R5 冲突 / 同一 session 连续 2 次失败 → **立即停**并上报，不“顺手改点别的” |
 | R7 | **不提交、不推送** | 除非用户明确授权；禁 `git add -A`、禁 `git reset --hard`、禁 force push |
 | R8 | **产出三件套** | 每次必须交付：`diff`（或改动清单）+ `测试/断言输出` + `回滚方式` |
+| **R10** | **已有补丁的 ID 只做 review** | **C1（PAY-004/005）与 C2（SIG-006）已出补丁**（`c1-payment-gate.zip`、`c2-sign-compensation.zip`，基线 `a1472f5`，`review_status=pending`）：**不得重新实现**，只允许按 `acceptance` 验证、补测试、提 review 意见；开关 `pay.gate.enabled`、`sign.compensation.enabled` 均默认 false |
 | **R9** | **灰度项单独立项，禁止合并** | **C1 先灰度**（`pay.gate.enabled` 默认 false）；**R1=PAY-008 单独立项**（M2/G2，开关 `pay.gate.dispatch-enabled` 默认 false）。**禁止把 dispatch 拉单过滤塞进 C1 的 diff**；两开关必须同步灰度，但代码与提交必须分开 |
 
 ---
@@ -88,6 +89,7 @@ print([i['id'] for i in d if i['status'] in ('needs-source','needs-decision','no
 | P9 授信 | ✅ 5 万/30 天 | 写死默认 + 走配置键 | 自行调额度 |
 | N3–N5/N7–N10 | ✅ 按推荐 | 按值实现 KPI 校验 | 改阈值 |
 | **R1-DEC-01** | ✅ 已定：灰度 + 单独立项 | 实现 PAY-008 与独立开关 | 并进 C1、跳过灰度直接全量 |
+| **C1/C2 补丁** | ✅ 已有实现（review pending） | 跑验收断言、写 review 意见 | 重写实现、改开关默认值 |
 | **PAY-006/007、FIN-009、MEM-006/007** | ❌ 未签 | 建表/留钩子/写用例 | 判定业务语义 |
 | 《55》《62》《68》《77》《79》 | ❌ 缺失 | 结构/枚举/配置键/用例骨架 | 编造规则内容 |
 

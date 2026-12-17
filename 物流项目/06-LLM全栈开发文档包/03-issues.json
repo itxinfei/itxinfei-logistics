@@ -493,7 +493,7 @@
   "type": "bug",
   "domain": "支付",
   "priority": "P0",
-  "status": "ready",
+  "status": "verify",
   "title": "支付驱动调度",
   "description": "主流程写“支付→调度”，支付结果应作为调度前置条件。",
   "evidence": [
@@ -529,15 +529,17 @@
    "needs-decision",
    "priority:P0"
   ],
-  "version": "1.1.0",
-  "updated_at": "2026-12-17"
+  "version": "1.3.0",
+  "updated_at": "2026-12-17",
+  "implementation_ref": "c1-payment-gate.zip",
+  "review_status": "pending"
  },
  {
   "id": "PAY-005",
   "type": "feature",
   "domain": "支付",
   "priority": "P0",
-  "status": "ready",
+  "status": "verify",
   "title": "未支付禁止取件与签收",
   "description": "未支付订单不应进入取件或签收（若裁决为预付）。",
   "evidence": [
@@ -574,8 +576,10 @@
    "needs-decision",
    "priority:P0"
   ],
-  "version": "1.1.0",
-  "updated_at": "2026-12-17"
+  "version": "1.3.0",
+  "updated_at": "2026-12-17",
+  "implementation_ref": "c1-payment-gate.zip",
+  "review_status": "pending"
  },
  {
   "id": "PAY-006",
@@ -1908,7 +1912,7 @@
   "type": "bug",
   "domain": "末端取派与签收",
   "priority": "P0",
-  "status": "ready",
+  "status": "verify",
   "title": "跨服务签收一致性",
   "description": "运单、订单、派件任务三方状态必须一致。",
   "evidence": [
@@ -1944,8 +1948,10 @@
    "needs-decision",
    "priority:P0"
   ],
-  "version": "1.1.0",
-  "updated_at": "2026-12-17"
+  "version": "1.3.0",
+  "updated_at": "2026-12-17",
+  "implementation_ref": "c2-sign-compensation.zip",
+  "review_status": "pending"
  },
  {
   "id": "SIG-007",
