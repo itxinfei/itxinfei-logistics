@@ -1,0 +1,1142 @@
+[
+ {
+  "id": "FEAT-001",
+  "type": "feature",
+  "domain": "货主门户",
+  "priority": "P0",
+  "stage": "M2",
+  "status": "proposed",
+  "title": "货主自助门户",
+  "user_story": "作为货主，我要登录后看到自己的订单、轨迹、账单与对账单，不必每次打电话查单。",
+  "acceptance": [
+   "货主A只能看到customer_id=A的订单与账单，访问B的单返回403",
+   "门户四页（订单/轨迹/账单/对账）在客户端可操作，空数据有引导"
+  ],
+  "modules": [
+   "web-customer",
+   "oms",
+   "netty"
+  ],
+  "data_api": "复用4个BFF聚合接口；新增 /customer/portal/*；无新表",
+  "depends_on": [
+   "C4 数据范围（SEC-006）"
+  ],
+  "effort": "15–22",
+  "risk": "越权看全量数据，试点终止",
+  "relation_101": [
+   "MEM-001/002",
+   "UI-001"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-002",
+  "type": "feature",
+  "domain": "下单",
+  "priority": "P0",
+  "stage": "M2",
+  "status": "proposed",
+  "title": "批量下单/导入",
+  "user_story": "作为货主或调度，我要用Excel一次导入几十单，失败行能看懂原因。",
+  "acceptance": [
+   "导入50行，49成功1失败，失败行给出行号+字段+原因",
+   "重复导入同一文件不产生重复订单（幂等键=外部单号）"
+  ],
+  "modules": [
+   "oms",
+   "web-admin"
+  ],
+  "data_api": "新增 import_job / import_error；/orders/import（预检+提交两段）",
+  "depends_on": [
+   "ORD-001",
+   "地址库"
+  ],
+  "effort": "10–16",
+  "risk": "脏数据导致账单错乱",
+  "relation_101": [
+   "ORD-001"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-003",
+  "type": "feature",
+  "domain": "报价",
+  "priority": "P0",
+  "stage": "M2",
+  "status": "proposed",
+  "title": "报价单与协议价管理",
+  "user_story": "作为商务，我要给货主出报价单并转为协议价，过期自动失效。",
+  "acceptance": [
+   "报价单可生成PDF/图片；转协议价后下单命中该价",
+   "协议过期后下单回落并提示，账单显示规则版本"
+  ],
+  "modules": [
+   "oms",
+   "admin"
+  ],
+  "data_api": "quotation / agreement_price；/quotation/*、/agreement/*",
+  "depends_on": [
+   "C3 规则版本化",
+   "D7"
+  ],
+  "effort": "12–18",
+  "risk": "与Drools优先级冲突",
+  "relation_101": [
+   "ORD-003/004",
+   "FIN-003"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-004",
+  "type": "feature",
+  "domain": "计费",
+  "priority": "P0",
+  "stage": "M3",
+  "status": "proposed",
+  "title": "费率卡",
+  "user_story": "作为财务，我要按重量段/区域/附加费/燃油维护费率卡，一次配置多处生效。",
+  "acceptance": [
+   "费率卡发布后新单按新价，旧单仍按快照价",
+   "重量段边界（如1kg/1.01kg）取值正确，无跳档"
+  ],
+  "modules": [
+   "oms"
+  ],
+  "data_api": "rate_card / rate_card_item；/rate-card/*",
+  "depends_on": [
+   "FEAT-003",
+   "C3"
+  ],
+  "effort": "15–22",
+  "risk": "规则组合爆炸",
+  "relation_101": [
+   "ORD-005",
+   "FIN-003"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-005",
+  "type": "feature",
+  "domain": "下单/调度",
+  "priority": "P1",
+  "stage": "M3",
+  "status": "proposed",
+  "title": "拆合单",
+  "user_story": "作为调度，我要把一单拆给多车，或把多单合成一车，账仍按原单结算。",
+  "acceptance": [
+   "1单拆2车，两个子任务各有轨迹，账单仍1张（明细2行）",
+   "3单合1车，装车清单含3单，签收分别回写"
+  ],
+  "modules": [
+   "oms",
+   "dispatch"
+  ],
+  "data_api": "order_split / order_merge；子单与主单映射表",
+  "depends_on": [
+   "DSP-001",
+   "LDP-002"
+  ],
+  "effort": "15–25",
+  "risk": "账务对不上",
+  "relation_101": [
+   "ORD-002",
+   "DSP-001"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-006",
+  "type": "feature",
+  "domain": "调度",
+  "priority": "P0",
+  "stage": "M2",
+  "status": "proposed",
+  "title": "排线与波次",
+  "user_story": "作为调度，我要把同区域多单排成一条线路并生成波次，司机按顺序执行。",
+  "acceptance": [
+   "10单排线后有顺序与预计里程，司机端按序展示",
+   "波次可整批指派/撤回，撤回不留脏任务"
+  ],
+  "modules": [
+   "dispatch"
+  ],
+  "data_api": "wave / route_plan；/dispatch/wave/*",
+  "depends_on": [
+   "DSP-005/006",
+   "BFD"
+  ],
+  "effort": "18–28",
+  "risk": "算法时限不达标",
+  "relation_101": [
+   "DSP-005/006"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-007",
+  "type": "feature",
+  "domain": "运力",
+  "priority": "P0",
+  "stage": "M2",
+  "status": "proposed",
+  "title": "外协运力档案与准入",
+  "user_story": "作为运营，我要登记外协承运商与资质，过期不允许接单。",
+  "acceptance": [
+   "资质过期承运商在指派列表不可见",
+   "承运商档案含合同、结算周期、联系人"
+  ],
+  "modules": [
+   "base",
+   "dispatch"
+  ],
+  "data_api": "carrier / carrier_qualification；/carrier/*",
+  "depends_on": [
+   "SEC-006"
+  ],
+  "effort": "10–16",
+  "risk": "资质造假/过期",
+  "relation_101": [
+   "DSP-003"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-008",
+  "type": "feature",
+  "domain": "运力",
+  "priority": "P2",
+  "stage": "M4",
+  "status": "proposed",
+  "title": "承运商接单/竞价",
+  "user_story": "作为外协承运商，我要看到可接任务并报价，3PL按规则选。",
+  "acceptance": [
+   "承运商只能看到本承运商可见任务",
+   "中标后自动生成应付预估"
+  ],
+  "modules": [
+   "dispatch",
+   "finance"
+  ],
+  "data_api": "carrier_quote / award；/carrier/task/*",
+  "depends_on": [
+   "FEAT-007",
+   "FEAT-015"
+  ],
+  "effort": "15–25",
+  "risk": "竞价失控",
+  "relation_101": [
+   "—"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-009",
+  "type": "feature",
+  "domain": "轨迹",
+  "priority": "P1",
+  "stage": "M3",
+  "status": "proposed",
+  "title": "ETA 与延误预警",
+  "user_story": "作为客服，我要看到预计到达时间与延误预警，提前介入。",
+  "acceptance": [
+   "ETA与承诺时间偏差>30分钟触发预警",
+   "预警可在工单中一键建单"
+  ],
+  "modules": [
+   "netty",
+   "dispatch"
+  ],
+  "data_api": "复用RM-17骨架；ETA快照表",
+  "depends_on": [
+   "TRK-006",
+   "RM-17"
+  ],
+  "effort": "12–18",
+  "risk": "精度不足误报",
+  "relation_101": [
+   "TRK-006"
+  ],
+  "relation_rm": [
+   "RM-17"
+  ],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-010",
+  "type": "feature",
+  "domain": "签收",
+  "priority": "P0",
+  "stage": "M2",
+  "status": "proposed",
+  "title": "POD 电子签收",
+  "user_story": "作为快递员，我要拍照/签名完成签收，凭证可追溯。",
+  "acceptance": [
+   "无照片且无签名不能完成签收（可配置）",
+   "签收凭证按运单可查，带时间/坐标/水印"
+  ],
+  "modules": [
+   "work",
+   "web-courier"
+  ],
+  "data_api": "pod_evidence；/pod/upload、/sign",
+  "depends_on": [
+   "C2",
+   "附件存储"
+  ],
+  "effort": "12–20",
+  "risk": "存储成本",
+  "relation_101": [
+   "SIG-002/006"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-011",
+  "type": "feature",
+  "domain": "异常",
+  "priority": "P0",
+  "stage": "M2",
+  "status": "proposed",
+  "title": "拒收与退件",
+  "user_story": "作为快递员/客服，我要发起拒收并生成退件单，费用按往返重算。",
+  "acceptance": [
+   "拒收后生成退件单，原单状态可追溯",
+   "退件签收后自动生成反向应收明细"
+  ],
+  "modules": [
+   "work",
+   "finance"
+  ],
+  "data_api": "return_order；/return/*",
+  "depends_on": [
+   "FEAT-014",
+   "Q1"
+  ],
+  "effort": "12–18",
+  "risk": "往返费口径未定",
+  "relation_101": [
+   "SIG-003",
+   "EXC-001"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-012",
+  "type": "feature",
+  "domain": "调度",
+  "priority": "P1",
+  "stage": "M3",
+  "status": "proposed",
+  "title": "改派/转寄",
+  "user_story": "作为客服，我要把在途件改派到新地址并留下责任记录。",
+  "acceptance": [
+   "改派生成新任务，旧任务置为已改派",
+   "改派原因必填，费用差进入账单调整项"
+  ],
+  "modules": [
+   "dispatch",
+   "work"
+  ],
+  "data_api": "redispatch；/order/redispatch",
+  "depends_on": [
+   "SIG-004"
+  ],
+  "effort": "8–14",
+  "risk": "重复派送/漏派",
+  "relation_101": [
+   "SIG-004"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-013",
+  "type": "feature",
+  "domain": "异常/财务",
+  "priority": "P1",
+  "stage": "M3",
+  "status": "proposed",
+  "title": "破损/丢失理赔",
+  "user_story": "作为客服，我要为破损/丢失立案、定责、赔付并挂账。",
+  "acceptance": [
+   "理赔单含证据、责任方、赔付金额，审批后生成调整项",
+   "赔付上限按规则拦截（超限需上级）"
+  ],
+  "modules": [
+   "work",
+   "finance"
+  ],
+  "data_api": "claim / claim_evidence；/claim/*",
+  "depends_on": [
+   "Q2",
+   "《55》"
+  ],
+  "effort": "15–25",
+  "risk": "定责争议",
+  "relation_101": [
+   "EXC-003/004"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-014",
+  "type": "feature",
+  "domain": "结算",
+  "priority": "P0",
+  "stage": "M2",
+  "status": "proposed",
+  "title": "应收账单与对账单",
+  "user_story": "作为财务，我要按客户/周期出应收账单与对账单，客户可在线确认。",
+  "acceptance": [
+   "账单总额=明细合计（分项至少freight/pickup/delivery/value-added）",
+   "对账单可导出，差异行有原因标记"
+  ],
+  "modules": [
+   "oms",
+   "finance",
+   "web-customer"
+  ],
+  "data_api": "bill_type/counterparty/due_date；/bill/*、/statement/*",
+  "depends_on": [
+   "C7",
+   "FEAT-004"
+  ],
+  "effort": "15–25",
+  "risk": "存量账单口径",
+  "relation_101": [
+   "FIN-001/003"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-015",
+  "type": "feature",
+  "domain": "结算",
+  "priority": "P0",
+  "stage": "M2",
+  "status": "proposed",
+  "title": "应付结算",
+  "user_story": "作为财务，我要与承运商/司机对账并生成付款单。",
+  "acceptance": [
+   "应付账单=承运商明细合计；差异进差异表",
+   "付款单审批后状态可追踪，重复付款被拦截"
+  ],
+  "modules": [
+   "finance"
+  ],
+  "data_api": "payable_bill / payment_request；/payable/*",
+  "depends_on": [
+   "FEAT-007",
+   "FEAT-014"
+  ],
+  "effort": "18–28",
+  "risk": "只做应收会欠款",
+  "relation_101": [
+   "FIN-005/009"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-016",
+  "type": "feature",
+  "domain": "结算",
+  "priority": "P0",
+  "stage": "M3",
+  "status": "proposed",
+  "title": "账龄与催收",
+  "user_story": "作为财务，我要看到0–30/31–60/61–90/90+账龄并派催收任务。",
+  "acceptance": [
+   "账龄四段与实际应收一致",
+   "逾期客户下单触发授信冻结或提示"
+  ],
+  "modules": [
+   "finance"
+  ],
+  "data_api": "账龄视图、dun_task；/aging/*",
+  "depends_on": [
+   "FEAT-014",
+   "授信5万/30天"
+  ],
+  "effort": "10–16",
+  "risk": "口径与时区",
+  "relation_101": [
+   "FIN-004",
+   "MEM-008"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-017",
+  "type": "feature",
+  "domain": "结算",
+  "priority": "P1",
+  "stage": "M3",
+  "status": "proposed",
+  "title": "发票管理",
+  "user_story": "作为财务，我要按账单开票、红冲并记录税号。",
+  "acceptance": [
+   "开票金额不得超过账单未开票金额",
+   "红冲后账单状态回到可开票"
+  ],
+  "modules": [
+   "finance"
+  ],
+  "data_api": "invoice/invoice_item；/invoice/*",
+  "depends_on": [
+   "FEAT-014",
+   "Q4"
+  ],
+  "effort": "10–16",
+  "risk": "税控对接",
+  "relation_101": [
+   "FIN-008"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-018",
+  "type": "feature",
+  "domain": "客服",
+  "priority": "P1",
+  "stage": "M3",
+  "status": "proposed",
+  "title": "客服工单",
+  "user_story": "作为客服，我要把咨询/投诉/异常统一建单并跟踪到底。",
+  "acceptance": [
+   "工单可由订单/轨迹/异常单一键生成，关联可见",
+   "工单关闭需填处理结果，SLA超时自动升级"
+  ],
+  "modules": [
+   "work",
+   "admin"
+  ],
+  "data_api": "ticket / ticket_event；/ticket/*",
+  "depends_on": [
+   "FEAT-019",
+   "EXC"
+  ],
+  "effort": "12–18",
+  "risk": "与异常单重复",
+  "relation_101": [
+   "EXC-005"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-019",
+  "type": "feature",
+  "domain": "客服/时效",
+  "priority": "P1",
+  "stage": "M3",
+  "status": "proposed",
+  "title": "SLA 监控与超时升级",
+  "user_story": "作为管理者，我要看到提货/派送/签收的SLA达成率与超时清单。",
+  "acceptance": [
+   "超时单进入升级列表并通知责任人",
+   "SLA达成率按网点/客户维度可查"
+  ],
+  "modules": [
+   "dispatch",
+   "work"
+  ],
+  "data_api": "sla_rule / sla_event；/sla/*",
+  "depends_on": [
+   "FEAT-018"
+  ],
+  "effort": "10–16",
+  "risk": "规则未定",
+  "relation_101": [
+   "SIG-005",
+   "TRK-006"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-020",
+  "type": "feature",
+  "domain": "经营",
+  "priority": "P1",
+  "stage": "M3",
+  "status": "proposed",
+  "title": "经营看板 BI",
+  "user_story": "作为老板，我要看单量、收入、成本、毛利与客户排名。",
+  "acceptance": [
+   "看板与账单/应付数据一致，差异≤0.1%",
+   "可按网点/客户/时间筛选，导出Excel"
+  ],
+  "modules": [
+   "admin",
+   "finance"
+  ],
+  "data_api": "聚合视图；/bi/*",
+  "depends_on": [
+   "FEAT-014/015"
+  ],
+  "effort": "12–20",
+  "risk": "口径不一致",
+  "relation_101": [
+   "FIN-007"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-021",
+  "type": "feature",
+  "domain": "平台",
+  "priority": "P2",
+  "stage": "M4",
+  "status": "proposed",
+  "title": "开放 API 与回调",
+  "user_story": "作为货主IT，我要通过API下单并接收状态回调。",
+  "acceptance": [
+   "API签名错误/重放请求被拒",
+   "回调失败重试3次并留日志"
+  ],
+  "modules": [
+   "gateway",
+   "oms"
+  ],
+  "data_api": "open_app/api_key；/open/v1/*",
+  "depends_on": [
+   "Q5",
+   "C4"
+  ],
+  "effort": "15–25",
+  "risk": "安全面扩大",
+  "relation_101": [
+   "—"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-022",
+  "type": "feature",
+  "domain": "权限",
+  "priority": "P0",
+  "stage": "M2",
+  "status": "proposed",
+  "title": "组织与网点管理",
+  "user_story": "作为管理员，我要维护公司/网点/部门与人员归属，数据按组织隔离。",
+  "acceptance": [
+   "网点A调度看不到网点B订单（除授权）",
+   "人员调岗后数据范围即时生效"
+  ],
+  "modules": [
+   "auth",
+   "base"
+  ],
+  "data_api": "org/branch/dept + 用户归属；/org/*",
+  "depends_on": [
+   "C4",
+   "D5",
+   "N10"
+  ],
+  "effort": "12–18",
+  "risk": "与C4同批返工",
+  "relation_101": [
+   "SEC-005"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-023",
+  "type": "feature",
+  "domain": "权限",
+  "priority": "P1",
+  "stage": "M3",
+  "status": "proposed",
+  "title": "角色权限细化与操作审计",
+  "user_story": "作为管理员，我要给角色配到按钮级，并能查谁改了什么。",
+  "acceptance": [
+   "越权操作返回403且有审计记录",
+   "审计可按人/对象/时间检索并导出"
+  ],
+  "modules": [
+   "auth"
+  ],
+  "data_api": "role_permission / audit_log；/audit/*",
+  "depends_on": [
+   "SEC-002/004"
+  ],
+  "effort": "10–16",
+  "risk": "性能与存储",
+  "relation_101": [
+   "SEC-002/004"
+  ],
+  "relation_rm": [
+   "RM-23"
+  ],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-024",
+  "type": "feature",
+  "domain": "基础",
+  "priority": "P1",
+  "stage": "M3",
+  "status": "proposed",
+  "title": "地址库与区域/围栏",
+  "user_story": "作为调度，我要维护区域与围栏，判定超区并计费。",
+  "acceptance": [
+   "地址落在围栏外自动标记超区",
+   "超区费进入账单明细"
+  ],
+  "modules": [
+   "base",
+   "netty"
+  ],
+  "data_api": "region / fence；/region/*",
+  "depends_on": [
+   "TRK-006",
+   "《79》"
+  ],
+  "effort": "8–14",
+  "risk": "围栏误判",
+  "relation_101": [
+   "MEM-004",
+   "TRK-006"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-025",
+  "type": "feature",
+  "domain": "基础",
+  "priority": "P2",
+  "stage": "M3",
+  "status": "proposed",
+  "title": "货物与包装档案",
+  "user_story": "作为操作，我要记录品名/包装/件数/危品标识。",
+  "acceptance": [
+   "危品标识必填校验生效",
+   "包装类型影响体积重计算"
+  ],
+  "modules": [
+   "base",
+   "oms"
+  ],
+  "data_api": "cargo_profile；/cargo/*",
+  "depends_on": [
+   "ORD-006"
+  ],
+  "effort": "6–10",
+  "risk": "品类错配",
+  "relation_101": [
+   "ORD-006"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-026",
+  "type": "feature",
+  "domain": "运力",
+  "priority": "P1",
+  "stage": "M2",
+  "status": "proposed",
+  "title": "车辆与司机档案",
+  "user_story": "作为车队管理，我要维护车辆与司机证照，到期提醒。",
+  "acceptance": [
+   "证照到期前7天提醒，过期不可派单",
+   "车辆与司机绑定关系可查历史"
+  ],
+  "modules": [
+   "base",
+   "dispatch"
+  ],
+  "data_api": "vehicle/driver_license；/vehicle/*",
+  "depends_on": [
+   "DSP-004"
+  ],
+  "effort": "8–14",
+  "risk": "资质过期",
+  "relation_101": [
+   "DSP-004",
+   "LDP-005"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-027",
+  "type": "feature",
+  "domain": "场站",
+  "priority": "P0",
+  "stage": "M2",
+  "status": "proposed",
+  "title": "场站/月台作业",
+  "user_story": "作为场站操作，我要给到场车辆签到、安排月台、装卸确认。",
+  "acceptance": [
+   "签到后生成到场记录，含时间/车辆/单据",
+   "装卸完成生成交接单，破损可当场登记"
+  ],
+  "modules": [
+   "work"
+  ],
+  "data_api": "station_checkin / dock / loading；/station/*",
+  "depends_on": [
+   "LDP-006",
+   "《77》"
+  ],
+  "effort": "15–25",
+  "risk": "现场无网",
+  "relation_101": [
+   "LDP-006"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-028",
+  "type": "feature",
+  "domain": "场站/签收",
+  "priority": "P0",
+  "stage": "M2",
+  "status": "proposed",
+  "title": "交接单与回单管理",
+  "user_story": "作为操作/客服，我要管理交接单与回单，缺失可挂账。",
+  "acceptance": [
+   "交接单双方确认后才可发车",
+   "回单缺失清单可导出并阻断结算"
+  ],
+  "modules": [
+   "work",
+   "finance"
+  ],
+  "data_api": "handover / receipt；/handover/*、/receipt/*",
+  "depends_on": [
+   "FEAT-027",
+   "SIG-007"
+  ],
+  "effort": "12–20",
+  "risk": "单据丢失",
+  "relation_101": [
+   "SIG-007",
+   "LDP-006"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-029",
+  "type": "feature",
+  "domain": "前端",
+  "priority": "P2",
+  "stage": "M3",
+  "status": "proposed",
+  "title": "运单打印与面单模板",
+  "user_story": "作为网点，我要按模板打印运单/面单，支持热敏。",
+  "acceptance": [
+   "模板可切换，打印内容与订单一致",
+   "批量打印100张不卡顿"
+  ],
+  "modules": [
+   "admin",
+   "web-courier"
+  ],
+  "data_api": "template；/print/*",
+  "depends_on": [
+   "ORD-008"
+  ],
+  "effort": "6–10",
+  "risk": "打印兼容",
+  "relation_101": [
+   "ORD-008"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "FEAT-030",
+  "type": "feature",
+  "domain": "平台",
+  "priority": "P1",
+  "stage": "M3",
+  "status": "proposed",
+  "title": "通知中心",
+  "user_story": "作为运营，我要配置短信/站内信模板并在关键节点自动发送。",
+  "acceptance": [
+   "模板变量缺失时发送失败并告警，不静默",
+   "同一事件不重复发送（幂等键）"
+  ],
+  "modules": [
+   "base",
+   "gateway"
+  ],
+  "data_api": "notify_template / notify_log；/notify/*",
+  "depends_on": [
+   "短信成本"
+  ],
+  "effort": "8–14",
+  "risk": "骚扰/重复",
+  "relation_101": [
+   "—"
+  ],
+  "relation_rm": [],
+  "owner": "PM+AR",
+  "source": "07-需求调研与功能完善报告",
+  "version": "1.0.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "feat",
+   "business",
+   "llm-pack"
+  ]
+ }
+]
