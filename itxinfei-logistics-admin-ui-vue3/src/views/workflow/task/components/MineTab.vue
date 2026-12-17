@@ -47,14 +47,12 @@
             label="流程名称"
             prop="processName"
             min-width="140"
-            show-overflow-tooltip
-          />
+            show-overflow-tooltip align="center"/>
           <el-table-column
             label="流程标识"
             prop="processDefinitionKey"
             min-width="150"
-            show-overflow-tooltip
-          />
+            show-overflow-tooltip align="center"/>
           <el-table-column label="状态" width="90" align="center">
             <template #default="scope">
               <el-tag :type="statusOptions[(scope.row as WorkflowInstanceItem).status].tag">
@@ -72,8 +70,7 @@
             label="终止原因"
             prop="deleteReason"
             min-width="120"
-            show-overflow-tooltip
-          />
+            show-overflow-tooltip align="center"/>
           <el-table-column label="操作" align="center" width="200">
             <template #default="scope">
               <el-button

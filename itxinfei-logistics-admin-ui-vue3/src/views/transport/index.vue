@@ -37,14 +37,14 @@
           @selection-change="handleSelectionChange"
         >
           <el-table-column type="selection" width="42" :selectable="rowSelectable" />
-          <el-table-column prop="id" label="运单号" min-width="155" show-overflow-tooltip />
-          <el-table-column label="寄件人" min-width="130">
+          <el-table-column prop="id" label="运单号" min-width="155" show-overflow-tooltip align="center"/>
+          <el-table-column label="寄件人" min-width="130" align="center">
             <template #default="scope">
               <div>{{ scope.row.order?.senderName || "-" }}</div>
               <div class="page-text-sub">{{ maskPhone(scope.row.order?.senderPhone) }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="收件人" min-width="130">
+          <el-table-column label="收件人" min-width="130" align="center">
             <template #default="scope">
               <div>{{ scope.row.order?.receiverName || "-" }}</div>
               <div class="page-text-sub">{{ maskPhone(scope.row.order?.receiverPhone) }}</div>
@@ -69,7 +69,7 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column prop="createTime" label="创建时间" width="165">
+          <el-table-column prop="createTime" label="创建时间" width="165" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ scope.row.createTime || "-" }}</span>
             </template>
@@ -203,11 +203,11 @@
           <div v-if="detail.taskTransports?.length" class="transport-detail__block">
             <div class="transport-detail__title">运输信息（{{ detail.taskTransports.length }}）</div>
             <el-table :data="detail.taskTransports" border size="small">
-              <el-table-column label="任务号" prop="id" min-width="150" show-overflow-tooltip />
-              <el-table-column label="车次" min-width="120" show-overflow-tooltip>
+              <el-table-column label="任务号" prop="id" min-width="150" show-overflow-tooltip align="center"/>
+              <el-table-column label="车次" min-width="120" show-overflow-tooltip align="center">
                 <template #default="scope">{{ scope.row.transportTrips?.name || "-" }}</template>
               </el-table-column>
-              <el-table-column label="车牌" min-width="100">
+              <el-table-column label="车牌" min-width="100" align="center">
                 <template #default="scope">{{ scope.row.truck?.licensePlate || "-" }}</template>
               </el-table-column>
               <el-table-column label="状态" width="90" align="center">
@@ -217,7 +217,7 @@
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column label="计划发车" prop="planDepartureTime" width="160" />
+              <el-table-column label="计划发车" prop="planDepartureTime" width="160" align="center"/>
             </el-table>
           </div>
         </template>

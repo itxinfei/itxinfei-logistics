@@ -49,14 +49,14 @@
             </el-empty>
             <el-empty v-else description="暂无模板，可点击右上角新增" />
           </template>
-          <el-table-column prop="tplCode" label="模板编码" width="170" show-overflow-tooltip />
-          <el-table-column label="名称 / 场景" width="150">
+          <el-table-column prop="tplCode" label="模板编码" width="170" show-overflow-tooltip align="center"/>
+          <el-table-column label="名称 / 场景" width="150" align="center">
             <template #default="scope">
               <div class="cell-title">{{ (scope.row as MessageTemplateSummary).tplName }}</div>
               <div class="cell-sub">{{ sceneLabel((scope.row as MessageTemplateSummary).tplScene) }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="正文摘要" min-width="240" show-overflow-tooltip>
+          <el-table-column label="正文摘要" min-width="240" show-overflow-tooltip align="center">
             <template #default="scope">
               {{ (scope.row as MessageTemplateSummary).preview || "-" }}
             </template>
@@ -68,7 +68,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="更新时间" width="150">
+          <el-table-column label="更新时间" width="150" align="center">
             <template #default="scope">{{ formatTime((scope.row as MessageTemplateSummary).updateTime) }}</template>
           </el-table-column>
           <el-table-column label="操作" width="110" align="center">

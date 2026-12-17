@@ -34,17 +34,17 @@
             <el-empty v-else description="暂无数据" />
           </template>
           <el-table-column type="index" label="#" width="50" align="center" />
-          <el-table-column prop="name" label="名称" min-width="140" show-overflow-tooltip />
-          <el-table-column label="准载重(t)" min-width="100" align="right">
+          <el-table-column prop="name" label="名称" min-width="140" show-overflow-tooltip align="center"/>
+          <el-table-column label="准载重(t)" min-width="100" align="center">
             <template #default="scope">{{ formatNumber(scope.row.allowableLoad, 2) }}</template>
           </el-table-column>
-          <el-table-column label="准体积(m³)" min-width="110" align="right">
+          <el-table-column label="准体积(m³)" min-width="110" align="center">
             <template #default="scope">{{ formatNumber(scope.row.allowableVolume, 2) }}</template>
           </el-table-column>
           <el-table-column label="尺寸 长×宽×高(m)" min-width="180" align="center">
             <template #default="scope">{{ formatDimension(scope.row as TruckTypeRecord) }}</template>
           </el-table-column>
-          <el-table-column label="可运货物类型" min-width="220">
+          <el-table-column label="可运货物类型" min-width="220" align="center">
             <template #default="scope">
               <template v-if="(scope.row.goodsTypes ?? []).length">
                 <el-tag

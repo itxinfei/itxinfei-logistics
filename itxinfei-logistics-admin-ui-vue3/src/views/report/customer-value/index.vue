@@ -49,17 +49,17 @@
               <el-button type="primary" :loading="rebuilding" @click="handleRebuild">立即归集</el-button>
             </el-empty>
           </template>
-          <el-table-column prop="clientId" label="客户" min-width="140" show-overflow-tooltip />
+          <el-table-column prop="clientId" label="客户" min-width="140" show-overflow-tooltip align="center" />
           <el-table-column label="等级" width="90" align="center">
             <template #default="scope">
               <el-tag effect="plain" :type="levelTag(scope.row.level)">L{{ scope.row.level }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="应收合计(元)" width="140" align="right">
+          <el-table-column label="应收合计(元)" width="140" align="center">
             <template #default="scope">{{ formatMoney(scope.row.totalAmount) }}</template>
           </el-table-column>
-          <el-table-column prop="orderCount" label="单数" width="90" align="right" />
-          <el-table-column label="单均(元)" width="120" align="right">
+          <el-table-column prop="orderCount" label="单数" width="90" align="center" />
+          <el-table-column label="单均(元)" width="120" align="center">
             <template #default="scope">{{ formatMoney(scope.row.avgAmount) }}</template>
           </el-table-column>
           <el-table-column label="统计区间" width="200" align="center">

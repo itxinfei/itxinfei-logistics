@@ -34,14 +34,14 @@
             <el-empty v-else description="暂无数据" />
           </template>
           <el-table-column type="index" label="#" width="50" align="center" />
-          <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip />
-          <el-table-column label="默认重量(kg)" min-width="130" align="right">
+          <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip align="center"/>
+          <el-table-column label="默认重量(kg)" min-width="130" align="center">
             <template #default="scope">{{ formatNumber(scope.row.defaultWeight, 2) }}</template>
           </el-table-column>
-          <el-table-column label="默认体积(方)" min-width="130" align="right">
+          <el-table-column label="默认体积(方)" min-width="130" align="center">
             <template #default="scope">{{ formatNumber(scope.row.defaultVolume, 2) }}</template>
           </el-table-column>
-          <el-table-column prop="remark" label="说明" min-width="220" show-overflow-tooltip>
+          <el-table-column prop="remark" label="说明" min-width="220" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.remark || "-" }}</template>
           </el-table-column>
           <el-table-column label="状态" min-width="90" align="center">

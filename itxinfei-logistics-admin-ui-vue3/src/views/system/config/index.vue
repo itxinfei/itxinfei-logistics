@@ -67,15 +67,14 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column key="configName" label="参数名称" prop="configName" min-width="140" show-overflow-tooltip />
+          <el-table-column key="configName" label="参数名称" prop="configName" min-width="140" show-overflow-tooltip align="center"/>
           <el-table-column
             key="configKey"
             label="参数键"
             prop="configKey"
             min-width="150"
-            show-overflow-tooltip
-          />
-          <el-table-column label="参数值" min-width="170" show-overflow-tooltip>
+            show-overflow-tooltip align="center"/>
+          <el-table-column label="参数值" min-width="170" show-overflow-tooltip align="center">
             <template #default="{ row }">
               <span v-if="row.isSensitive === CommonStatus.ENABLED" class="config-value--secret">
                 {{ row.valueMasked || "（未设置）" }}
@@ -107,8 +106,7 @@
             label="备注"
             prop="remark"
             min-width="120"
-            show-overflow-tooltip
-          />
+            show-overflow-tooltip align="center"/>
           <el-table-column label="操作" width="125" align="center">
             <template #default="scope">
               <div class="table-actions">

@@ -37,7 +37,11 @@ token 定义在 `src/tokens.css`，Element Plus 主题接线在 `src/theme/lib-b
 - 布局只用 Element Plus 组件：`page-container > el-card.page-content`，筛选+主操作合并为 `.page-toolbar`，表格 `.page-table-wrapper`，分页 `.page-pagination`；区块间距走全局 `--page-gap`（10px），禁页面内硬编码 px。
 - 列表页五态齐全：加载（`v-loading`）、空（`el-empty`）、错误（`el-empty` + 重试）、超长文本（`show-overflow-tooltip`）、超多数据（分页）。
 - 反馈统一：`ElMessage`（成功/失败）、`ElMessageBox.confirm`（危险操作确认）、`el-pagination`（page/pageSize 驼峰）。
-- 列对齐：文本左对齐（不写 align）、枚举标签居中、数字金额右对齐、操作列 `align="center" fixed="right"`。
+- 列对齐（2026-12-16 全站统一，禁改回）：**所有 `el-table-column` 一律写 `align="center"`**，文本、枚举、数字、金额、操作列同一条规则，不按列类型分叉。表头跟随 `align` 自动居中，不再单独写 `header-align`。
+  - **禁写 `align="left"` / `align="right"`**，也不靠全局 CSS 兜底：`page.scss` 与 `element-plus-overrides.scss` 均未设 `text-align`，漏写 `align` 的列会退化成 Element 默认左对齐，与相邻列错位。
+  - 例外仅 `type="selection" / "index" / "expand"` 列，可不写 align。
+  - 操作列写 `align="center"`，**不默认加 `fixed="right"`**（1280 宽下横向滚动会把操作列甩出去）。
+  - 存量基线：全站 77 个含表页面、660 个数据列已于 2026-12-16 按此口径改造完毕（377 列改动），新增页面照此写。
 - 请求统一走 `src/utils/request`（头字段 `token`，`code!==0` 判失败），禁裸 fetch。
 - 菜单路由由后端动态下发（D-42）：新页面必须在 `sys_menu` 登记路由与按钮权限码并绑角色。
 

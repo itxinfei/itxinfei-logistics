@@ -48,8 +48,7 @@
             :label="field.title"
             :prop="field.field"
             min-width="140"
-            show-overflow-tooltip
-          >
+            show-overflow-tooltip align="center">
             <template #default="scope">
               {{ formatCellValue(getFieldValue(scope.row as FormDataItem, field.field), field) }}
             </template>

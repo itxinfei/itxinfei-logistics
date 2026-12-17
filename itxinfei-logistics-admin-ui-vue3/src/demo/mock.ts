@@ -1390,6 +1390,57 @@ export function resolveDemo(config: any): DemoHit {
     };
   }
 
+  // 承运商应付月结对账单：按演示行实时聚合，字段与 OMS monthlySummary 的 Map 一致
+  // 不加这段会落到下面「详情兜底」，把一行应付当成对账单返回，四张汇总卡全是 0
+  if (url.endsWith("/api/manager/payable/monthly-summary")) {
+    const allRows = (demoPages["/api/manager/payable/page"]?.rows ?? []) as Array<Record<string, any>>;
+    const carrierId = String(config?.params?.carrierId ?? "");
+    const month = String(config?.params?.month ?? "");
+    const items = allRows.filter(
+      (row) => String(row.carrierId ?? "") === carrierId && String(row.createTime ?? "").startsWith(month)
+    );
+    const total = (rows: Array<Record<string, any>>) =>
+      Math.round(rows.reduce((acc, row) => acc + Number(row.amount ?? 0), 0) * 100) / 100;
+    const byStatus = (status: number) => items.filter((row) => Number(row.status) === status);
+    return {
+      data: {
+        carrierId,
+        month,
+        payableCount: items.length,
+        totalAmount: total(items),
+        pendingCount: byStatus(0).length,
+        pendingAmount: total(byStatus(0)),
+        confirmedCount: byStatus(1).length,
+        confirmedAmount: total(byStatus(1)),
+        writtenOffCount: byStatus(2).length,
+        writtenOffAmount: total(byStatus(2)),
+        unconfirmedAmount: total(byStatus(0)),
+        items,
+      },
+    };
+  }
+
+  // 承运商应付导出：前端按首行键序拼 CSV，演示给固定中文表头（列序对齐后端白名单）
+  if (url.endsWith("/api/manager/payable/monthly-export")) {
+    const allRows = (demoPages["/api/manager/payable/page"]?.rows ?? []) as Array<Record<string, any>>;
+    const carrierId = String(config?.params?.carrierId ?? "");
+    const month = String(config?.params?.month ?? "");
+    return {
+      data: allRows
+        .filter((row) => String(row.carrierId ?? "") === carrierId && String(row.createTime ?? "").startsWith(month))
+        .map((row) => ({
+          "应付单号": row.payableNo,
+          "运输任务": row.tranOrderId,
+          "承运商ID": row.carrierId,
+          "金额": Number(row.amount ?? 0).toFixed(2),
+          "口径": row.priceSource === "RATE_CARD" ? "费率卡" : "固定价",
+          "状态": row.status === 0 ? "待确认" : row.status === 1 ? "已确认" : "已核销",
+          "确认时间": row.confirmTime ?? "",
+          "生成时间": row.createTime ?? "",
+        })),
+    };
+  }
+
   // 决策日志导出：前端按 JSON 行数组拼 CSV
   if (url.endsWith("/api/manager/decision-log/export")) {
     return { data: demoPages["/api/manager/decision-log/page"]?.rows ?? [] };

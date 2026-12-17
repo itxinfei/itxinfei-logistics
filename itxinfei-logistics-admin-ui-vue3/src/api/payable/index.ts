@@ -69,9 +69,14 @@ export interface PayableMonthlySummary {
 }
 
 const PayableAPI = {
-  /** 应付分页 */
+  /**
+   * 应付分页
+   *
+   * 返回体是 MyBatis-Plus 的 IPage（records / total），与财务域其余分页接口
+   * （freight-bill、invoice、fee-item、driver-settlement）同口径，不是 PageResponse 的 items / counts。
+   */
   page(params: PayablePageQuery) {
-    return request<unknown, { items: CarrierPayableRecord[]; counts: number }>({
+    return request<unknown, { records: CarrierPayableRecord[]; total: number }>({
       url: `${PAYABLE_BASE_URL}/page`,
       method: "get",
       params,

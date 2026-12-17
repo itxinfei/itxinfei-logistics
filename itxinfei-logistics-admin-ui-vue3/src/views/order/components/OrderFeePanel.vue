@@ -25,8 +25,8 @@
         </div>
         <span v-else>暂无附加费明细</span>
       </template>
-      <el-table-column prop="feeName" label="费用项" min-width="110" />
-      <el-table-column label="金额(元)" width="100" align="right">
+      <el-table-column prop="feeName" label="费用项" min-width="110" align="center"/>
+      <el-table-column label="金额(元)" width="100" align="center">
         <template #default="scope">{{ formatNumber(scope.row.amount) }}</template>
       </el-table-column>
       <el-table-column label="来源" width="90" align="center">
@@ -36,13 +36,13 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="calcBasis" label="计算依据" min-width="180" show-overflow-tooltip>
+      <el-table-column prop="calcBasis" label="计算依据" min-width="180" show-overflow-tooltip align="center">
         <template #default="scope">{{ scope.row.calcBasis || "-" }}</template>
       </el-table-column>
-      <el-table-column prop="operatorName" label="操作人" width="100" show-overflow-tooltip>
+      <el-table-column prop="operatorName" label="操作人" width="100" show-overflow-tooltip align="center">
         <template #default="scope">{{ scope.row.operatorName || "-" }}</template>
       </el-table-column>
-      <el-table-column prop="createTime" label="时间" width="170" />
+      <el-table-column prop="createTime" label="时间" width="170" align="center"/>
     </el-table>
 
     <div class="order-fee-panel__total">

@@ -35,31 +35,31 @@
         <span v-else>该订单暂无货物明细</span>
       </template>
       <el-table-column type="index" label="#" width="45" align="center" />
-      <el-table-column prop="name" label="货物名称" min-width="140" show-overflow-tooltip>
+      <el-table-column prop="name" label="货物名称" min-width="140" show-overflow-tooltip align="center">
         <template #default="scope">{{ scope.row.name || "-" }}</template>
       </el-table-column>
-      <el-table-column label="货物类型" min-width="110" show-overflow-tooltip>
+      <el-table-column label="货物类型" min-width="110" show-overflow-tooltip align="center">
         <template #default="scope">{{ scope.row.goodsType?.name || "-" }}</template>
       </el-table-column>
-      <el-table-column label="数量" width="90" align="right">
+      <el-table-column label="数量" width="90" align="center">
         <template #default="scope">
           {{ scope.row.quantity ?? "-" }}
           <span v-if="scope.row.unit" class="cargo-panel__unit">{{ scope.row.unit }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="重量(kg)" width="100" align="right">
+      <el-table-column label="重量(kg)" width="100" align="center">
         <template #default="scope">{{ formatNumber(scope.row.weight) }}</template>
       </el-table-column>
-      <el-table-column label="体积(方)" width="100" align="right">
+      <el-table-column label="体积(方)" width="100" align="center">
         <template #default="scope">{{ formatNumber(scope.row.volume) }}</template>
       </el-table-column>
-      <el-table-column label="货值(元)" width="110" align="right">
+      <el-table-column label="货值(元)" width="110" align="center">
         <template #default="scope">{{ formatNumber(scope.row.cargoValue) }}</template>
       </el-table-column>
-      <el-table-column prop="cargoBarcode" label="条码" min-width="120" show-overflow-tooltip>
+      <el-table-column prop="cargoBarcode" label="条码" min-width="120" show-overflow-tooltip align="center">
         <template #default="scope">{{ scope.row.cargoBarcode || "-" }}</template>
       </el-table-column>
-      <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip>
+      <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip align="center">
         <template #default="scope">{{ scope.row.remark || "-" }}</template>
       </el-table-column>
       <el-table-column v-if="editable" label="操作" width="110" align="center">

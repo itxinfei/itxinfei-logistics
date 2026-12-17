@@ -71,11 +71,11 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column prop="memberId" label="客户ID" min-width="140" show-overflow-tooltip />
+          <el-table-column prop="memberId" label="客户ID" min-width="140" show-overflow-tooltip align="center"/>
           <el-table-column label="计价方式" width="100" align="center">
             <template #default="scope">{{ PRICE_TYPE_LABELS[scope.row.priceType] ?? scope.row.priceType }}</template>
           </el-table-column>
-          <el-table-column label="单价(元)" width="110" align="right">
+          <el-table-column label="单价(元)" width="110" align="center">
             <template #default="scope">
               <span class="amount-num">{{ money(scope.row.price) }}</span>
             </template>

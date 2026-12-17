@@ -159,7 +159,7 @@
         <div v-loading="childrenLoading" class="area-children__body">
           <el-table v-if="childrenList.length > 0" :data="childrenList" class="page-table" border>
             <!-- 列宽预算：下级表格在 1280 档宽约 714px，各列下限之和需 <= 700，否则 Element Plus 会整列隐藏 -->
-            <el-table-column label="名称" min-width="140">
+            <el-table-column label="名称" min-width="140" align="center">
               <template #default="scope">
                 <el-link type="primary" :underline="false" @click="selectArea(scope.row as Area)">
                   {{ scope.row.name }}
@@ -173,10 +173,10 @@
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="areaCode" label="行政区划码" width="120" />
-            <el-table-column prop="cityCode" label="城市编码" width="100" />
-            <el-table-column prop="zipCode" label="邮编" width="80" />
-            <el-table-column prop="pinyin" label="拼音" min-width="100" show-overflow-tooltip />
+            <el-table-column prop="areaCode" label="行政区划码" width="120" align="center"/>
+            <el-table-column prop="cityCode" label="城市编码" width="100" align="center"/>
+            <el-table-column prop="zipCode" label="邮编" width="80" align="center"/>
+            <el-table-column prop="pinyin" label="拼音" min-width="100" show-overflow-tooltip align="center"/>
             <el-table-column label="操作" width="90" align="center">
               <template #default="scope">
                 <el-button

@@ -20,11 +20,11 @@
           <el-empty v-else :description="subjectId ? '暂无业务范围；点击「保存全部」将清空该范围' : '请先选择要维护的机构/快递员'" />
         </template>
         <el-table-column type="index" label="#" width="50" align="center" />
-        <el-table-column prop="name" label="区域名称" min-width="180" show-overflow-tooltip />
-        <el-table-column label="中心经度" min-width="110" align="right">
+        <el-table-column prop="name" label="区域名称" min-width="180" show-overflow-tooltip align="center"/>
+        <el-table-column label="中心经度" min-width="110" align="center">
           <template #default="scope">{{ scope.row.lng || "-" }}</template>
         </el-table-column>
-        <el-table-column label="中心纬度" min-width="110" align="right">
+        <el-table-column label="中心纬度" min-width="110" align="center">
           <template #default="scope">{{ scope.row.lat || "-" }}</template>
         </el-table-column>
         <el-table-column label="围栏点数" min-width="90" align="center">

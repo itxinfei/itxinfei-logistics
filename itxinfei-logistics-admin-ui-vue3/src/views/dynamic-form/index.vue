@@ -79,7 +79,7 @@
           @selection-change="handleSelectionChange"
         >
           <el-table-column type="selection" width="55" align="center" />
-          <el-table-column label="表单名称" prop="formName" min-width="180" show-overflow-tooltip>
+          <el-table-column label="表单名称" prop="formName" min-width="180" show-overflow-tooltip align="center">
             <template #default="scope">
               <span class="form-name">
                 <span class="form-name__text">{{ scope.row.formName }}</span>
@@ -98,8 +98,8 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="表单标识" prop="formKey" min-width="160" show-overflow-tooltip />
-          <el-table-column label="描述" prop="description" min-width="160" show-overflow-tooltip />
+          <el-table-column label="表单标识" prop="formKey" min-width="160" show-overflow-tooltip align="center"/>
+          <el-table-column label="描述" prop="description" min-width="160" show-overflow-tooltip align="center"/>
           <el-table-column label="状态" width="90" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)">

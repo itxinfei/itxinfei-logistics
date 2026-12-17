@@ -39,11 +39,11 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column prop="phone" label="手机号" min-width="140" show-overflow-tooltip />
-          <el-table-column label="姓名" min-width="120" show-overflow-tooltip>
+          <el-table-column prop="phone" label="手机号" min-width="140" show-overflow-tooltip align="center"/>
+          <el-table-column label="姓名" min-width="120" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.name || "-" }}</template>
           </el-table-column>
-          <el-table-column label="身份证号" min-width="180" show-overflow-tooltip>
+          <el-table-column label="身份证号" min-width="180" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.idCardNo || "-" }}</template>
           </el-table-column>
           <el-table-column label="实名认证" min-width="100" align="center">

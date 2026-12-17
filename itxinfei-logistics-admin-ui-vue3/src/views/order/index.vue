@@ -76,7 +76,7 @@
       <div class="page-table-wrapper">
         <el-table v-loading="loading" :data="list" class="page-table" border>
           <!-- 订单号+类型、收件信息（人+电话+地址）、金额+付款方式各并一列，1280 下不再横向滚动 -->
-          <el-table-column label="订单号" min-width="165" show-overflow-tooltip>
+          <el-table-column label="订单号" min-width="165" show-overflow-tooltip align="center">
             <template #default="scope">
               <div>{{ scope.row.id }}</div>
               <div class="page-text-sub" :class="{ 'is-incity': scope.row.orderType === OrderType.INCITY }">
@@ -84,7 +84,7 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="收件信息" min-width="190">
+          <el-table-column label="收件信息" min-width="190" align="center">
             <template #default="scope">
               <div>
                 {{ scope.row.receiverName || "-" }}
@@ -93,13 +93,13 @@
               <div class="page-text-sub order-address">{{ receiverFullAddress(scope.row) }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="发件人" min-width="110">
+          <el-table-column label="发件人" min-width="110" align="center">
             <template #default="scope">
               <div class="order-sender" :title="scope.row.senderName">{{ scope.row.senderName || "-" }}</div>
               <div v-if="scope.row.senderPhone" class="page-text-sub">{{ maskPhone(scope.row.senderPhone) }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="金额(元)" width="105" align="right">
+          <el-table-column label="金额(元)" width="105" align="center">
             <template #default="scope">
               <div>{{ formatAmount(scope.row.amount) }}</div>
               <div class="page-text-sub">{{ paymentMethodLabel(scope.row.paymentMethod) }}</div>
@@ -110,7 +110,7 @@
               <el-tag :type="statusTagType(scope.row.status)">{{ statusLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="下单时间" width="175">
+          <el-table-column label="下单时间" width="175" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ scope.row.createTime || "-" }}</span>
             </template>

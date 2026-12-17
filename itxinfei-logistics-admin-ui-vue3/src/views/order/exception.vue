@@ -36,8 +36,8 @@
 
       <div class="page-table-wrapper">
         <el-table v-loading="loading" :data="list" class="page-table" border>
-          <el-table-column prop="id" label="异常ID" min-width="170" show-overflow-tooltip />
-          <el-table-column prop="orderId" label="订单号" min-width="170" show-overflow-tooltip />
+          <el-table-column prop="id" label="异常ID" min-width="170" show-overflow-tooltip align="center"/>
+          <el-table-column prop="orderId" label="订单号" min-width="170" show-overflow-tooltip align="center"/>
           <el-table-column label="异常类型" width="100" align="center">
             <template #default="scope">
               <el-tag :type="typeTagType(scope.row.exceptionType)" effect="plain">
@@ -45,7 +45,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="description" label="异常描述" min-width="200" show-overflow-tooltip />
+          <el-table-column prop="description" label="异常描述" min-width="200" show-overflow-tooltip align="center"/>
           <el-table-column label="处理状态" width="100" align="center">
             <template #default="scope">
               <el-tag :type="scope.row.handleStatus === HandleStatus.HANDLED ? 'success' : 'warning'">
@@ -53,16 +53,16 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="handleResult" label="处理结果" min-width="180" show-overflow-tooltip>
+          <el-table-column prop="handleResult" label="处理结果" min-width="180" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.handleResult || "-" }}</template>
           </el-table-column>
-          <el-table-column label="处理人" width="110">
+          <el-table-column label="处理人" width="110" align="center">
             <template #default="scope">{{ scope.row.handlerUser || "-" }}</template>
           </el-table-column>
-          <el-table-column prop="handleTime" label="处理时间" width="170">
+          <el-table-column prop="handleTime" label="处理时间" width="170" align="center">
             <template #default="scope">{{ scope.row.handleTime || "-" }}</template>
           </el-table-column>
-          <el-table-column prop="createTime" label="登记时间" width="170" />
+          <el-table-column prop="createTime" label="登记时间" width="170" align="center"/>
           <el-table-column label="操作" width="150" align="center">
             <template #default="scope">
               <el-button

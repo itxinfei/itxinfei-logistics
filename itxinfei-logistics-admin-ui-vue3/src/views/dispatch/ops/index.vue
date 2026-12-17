@@ -63,7 +63,7 @@
             </el-empty>
             <el-empty v-else description="该机构还没有调度执行记录（未到调度时间或未配置任务）" />
           </template>
-          <el-table-column label="执行时间" width="170">
+          <el-table-column label="执行时间" width="170" align="center">
             <template #default="scope">{{ formatTime((scope.row as DispatchLogRow).createTime) }}</template>
           </el-table-column>
           <el-table-column label="结果" width="90" align="center">
@@ -73,12 +73,12 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="耗时" width="100" align="right">
+          <el-table-column label="耗时" width="100" align="center">
             <template #default="scope">
               {{ (scope.row as DispatchLogRow).times != null ? `${(scope.row as DispatchLogRow).times} ms` : "-" }}
             </template>
           </el-table-column>
-          <el-table-column label="失败原因" min-width="320" show-overflow-tooltip>
+          <el-table-column label="失败原因" min-width="320" show-overflow-tooltip align="center">
             <template #default="scope">{{ (scope.row as DispatchLogRow).error || "-" }}</template>
           </el-table-column>
         </el-table>
@@ -110,32 +110,32 @@
           <template #empty>
             <el-empty description="这次执行没有产生订单分组（本机构当次可能无待调度订单）" />
           </template>
-          <el-table-column label="起点 → 终点" min-width="190">
+          <el-table-column label="起点 → 终点" min-width="190" align="center">
             <template #default="scope">
               {{ (scope.row as ClassifyGroupRow).startAgency || "-" }}
               <span class="ops-arrow">→</span>
               {{ (scope.row as ClassifyGroupRow).endAgency || "-" }}
             </template>
           </el-table-column>
-          <el-table-column label="分类" width="110" show-overflow-tooltip>
+          <el-table-column label="分类" width="110" show-overflow-tooltip align="center">
             <template #default="scope">{{ (scope.row as ClassifyGroupRow).classify || "-" }}</template>
           </el-table-column>
-          <el-table-column label="件数" width="80" align="right">
+          <el-table-column label="件数" width="80" align="center">
             <template #default="scope">{{ (scope.row as ClassifyGroupRow).total ?? "-" }}</template>
           </el-table-column>
-          <el-table-column label="途经机构" min-width="170" show-overflow-tooltip>
+          <el-table-column label="途经机构" min-width="170" show-overflow-tooltip align="center">
             <template #default="scope">{{ joinText((scope.row as ClassifyGroupRow).lineSet) }}</template>
           </el-table-column>
-          <el-table-column label="运输线路" min-width="170" show-overflow-tooltip>
+          <el-table-column label="运输线路" min-width="170" show-overflow-tooltip align="center">
             <template #default="scope">{{ joinText((scope.row as ClassifyGroupRow).transportLineSet) }}</template>
           </el-table-column>
-          <el-table-column label="车次" min-width="130" show-overflow-tooltip>
+          <el-table-column label="车次" min-width="130" show-overflow-tooltip align="center">
             <template #default="scope">{{ joinText((scope.row as ClassifyGroupRow).tripsSet) }}</template>
           </el-table-column>
-          <el-table-column label="车辆" min-width="110" show-overflow-tooltip>
+          <el-table-column label="车辆" min-width="110" show-overflow-tooltip align="center">
             <template #default="scope">{{ joinText((scope.row as ClassifyGroupRow).truckSet) }}</template>
           </el-table-column>
-          <el-table-column label="司机" min-width="110" show-overflow-tooltip>
+          <el-table-column label="司机" min-width="110" show-overflow-tooltip align="center">
             <template #default="scope">{{ joinText((scope.row as ClassifyGroupRow).driverSet) }}</template>
           </el-table-column>
         </el-table>
@@ -153,10 +153,10 @@
           <template #empty>
             <el-empty :description="query.orgId ? '该机构没有被排除的订单' : '先选择机构'" />
           </template>
-          <el-table-column label="订单ID" min-width="180" show-overflow-tooltip>
+          <el-table-column label="订单ID" min-width="180" show-overflow-tooltip align="center">
             <template #default="scope">{{ (scope.row as DispatchExceptionRow).orderId || "-" }}</template>
           </el-table-column>
-          <el-table-column label="排除原因" min-width="260" show-overflow-tooltip>
+          <el-table-column label="排除原因" min-width="260" show-overflow-tooltip align="center">
             <template #default="scope">{{ (scope.row as DispatchExceptionRow).reason || "-" }}</template>
           </el-table-column>
           <el-table-column label="状态" width="100" align="center">
@@ -166,10 +166,10 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="登记时间" width="170">
+          <el-table-column label="登记时间" width="170" align="center">
             <template #default="scope">{{ formatTime((scope.row as DispatchExceptionRow).createTime) }}</template>
           </el-table-column>
-          <el-table-column label="处理备注" min-width="160" show-overflow-tooltip>
+          <el-table-column label="处理备注" min-width="160" show-overflow-tooltip align="center">
             <template #default="scope">{{ (scope.row as DispatchExceptionRow).remark || "-" }}</template>
           </el-table-column>
         </el-table>
@@ -187,16 +187,16 @@
           <template #empty>
             <el-empty description="该机构还没有人工干预记录" />
           </template>
-          <el-table-column label="时间" width="170">
+          <el-table-column label="时间" width="170" align="center">
             <template #default="scope">{{ formatTime((scope.row as InterveneRecord).operateTime) }}</template>
           </el-table-column>
-          <el-table-column label="理由" width="150">
+          <el-table-column label="理由" width="150" align="center">
             <template #default="scope">{{ (scope.row as InterveneRecord).reasonLabel || "-" }}</template>
           </el-table-column>
-          <el-table-column label="备注" min-width="240" show-overflow-tooltip>
+          <el-table-column label="备注" min-width="240" show-overflow-tooltip align="center">
             <template #default="scope">{{ (scope.row as InterveneRecord).reasonDetail || "-" }}</template>
           </el-table-column>
-          <el-table-column label="操作人ID" width="190">
+          <el-table-column label="操作人ID" width="190" align="center">
             <template #default="scope">{{ (scope.row as InterveneRecord).operator ?? "-" }}</template>
           </el-table-column>
         </el-table>

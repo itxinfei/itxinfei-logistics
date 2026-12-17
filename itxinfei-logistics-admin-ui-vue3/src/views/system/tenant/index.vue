@@ -84,19 +84,19 @@
             align="center"
             :selectable="isTenantSelectable"
           />
-          <el-table-column label="租户" min-width="160" show-overflow-tooltip>
+          <el-table-column label="租户" min-width="160" show-overflow-tooltip align="center">
             <template #default="scope">
               <div>{{ scope.row.name }}</div>
               <div class="page-text-sub">{{ scope.row.code }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="租户套餐" width="110" show-overflow-tooltip>
+          <el-table-column label="租户套餐" width="110" show-overflow-tooltip align="center">
             <template #default="scope">
               <span>{{ resolvePlanLabel(scope.row.planId) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="域名" prop="domain" min-width="130" show-overflow-tooltip />
-          <el-table-column label="联系人" min-width="120">
+          <el-table-column label="域名" prop="domain" min-width="130" show-overflow-tooltip align="center"/>
+          <el-table-column label="联系人" min-width="120" align="center">
             <template #default="scope">
               <div>{{ scope.row.contactName || "-" }}</div>
               <div v-if="scope.row.contactPhone" class="page-text-sub">{{ maskPhone(scope.row.contactPhone) }}</div>
@@ -114,7 +114,7 @@
               />
             </template>
           </el-table-column>
-          <el-table-column label="过期时间" width="165">
+          <el-table-column label="过期时间" width="165" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ scope.row.expireTime || "-" }}</span>
             </template>

@@ -42,12 +42,12 @@
             <el-empty v-else description="暂无数据" />
           </template>
           <!-- 弹性列用 min-width：列宽总和小于容器时由 Element Plus 按比例补满，避免右侧留大白块 -->
-          <el-table-column label="账号" prop="account" min-width="140" show-overflow-tooltip />
-          <el-table-column label="姓名" prop="name" min-width="120" show-overflow-tooltip />
-          <el-table-column label="租户" prop="tenantCode" min-width="110" show-overflow-tooltip />
-          <el-table-column label="用户ID" prop="userId" width="100" />
-          <el-table-column label="会话凭证" prop="tokenMask" min-width="160" show-overflow-tooltip />
-          <el-table-column label="登录时间" prop="loginTime" width="180" />
+          <el-table-column label="账号" prop="account" min-width="140" show-overflow-tooltip align="center"/>
+          <el-table-column label="姓名" prop="name" min-width="120" show-overflow-tooltip align="center"/>
+          <el-table-column label="租户" prop="tenantCode" min-width="110" show-overflow-tooltip align="center"/>
+          <el-table-column label="用户ID" prop="userId" width="100" align="center"/>
+          <el-table-column label="会话凭证" prop="tokenMask" min-width="160" show-overflow-tooltip align="center"/>
+          <el-table-column label="登录时间" prop="loginTime" width="180" align="center"/>
           <el-table-column label="操作" width="120" align="center">
             <template #default="{ row }">
               <el-popconfirm

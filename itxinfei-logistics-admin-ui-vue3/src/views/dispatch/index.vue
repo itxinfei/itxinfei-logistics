@@ -250,16 +250,16 @@
           </div>
           <!-- 520px 弹窗正文可用宽 ≈480px：车辆(含司机/件数)130 + 载重120 + 容积120 + 利用率90 = 460，避免弹窗底部横向滚动条 -->
           <el-table :data="loadPreview.bins ?? []" border size="small" class="dispatch-board__preview-table">
-            <el-table-column label="车辆" min-width="130">
+            <el-table-column label="车辆" min-width="130" align="center">
               <template #default="{ row }">
                 <div class="dispatch-board__preview-plate">{{ row.licensePlate || row.truckId || "-" }}</div>
                 <div class="dispatch-board__preview-sub">{{ row.driverName || "-" }} · {{ row.quantity ?? 0 }} 件</div>
               </template>
             </el-table-column>
-            <el-table-column label="重量/准载(kg)" width="120" align="right">
+            <el-table-column label="重量/准载(kg)" width="120" align="center">
               <template #default="{ row }">{{ formatNum(row.weight) }} / {{ formatNum(row.allowableLoad) }}</template>
             </el-table-column>
-            <el-table-column label="体积/准容(m³)" width="120" align="right">
+            <el-table-column label="体积/准容(m³)" width="120" align="center">
               <template #default="{ row }">{{ formatNum(row.volume) }} / {{ formatNum(row.allowableVolume) }}</template>
             </el-table-column>
             <el-table-column label="利用率" width="90" align="center">

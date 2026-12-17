@@ -28,12 +28,12 @@
       </div>
 
       <el-table :data="tableData" style="width: 100%" border>
-        <el-table-column prop="date" label="Date" />
-        <el-table-column prop="name" label="Name" />
-        <el-table-column prop="state" label="State" />
-        <el-table-column prop="city" label="City" />
-        <el-table-column prop="address" label="Address" />
-        <el-table-column prop="zip" label="Zip" />
+        <el-table-column prop="date" label="Date" align="center"/>
+        <el-table-column prop="name" label="Name" align="center"/>
+        <el-table-column prop="state" label="State" align="center"/>
+        <el-table-column prop="city" label="City" align="center"/>
+        <el-table-column prop="address" label="Address" align="center"/>
+        <el-table-column prop="zip" label="Zip" align="center"/>
         <OperationColumn :list-data-length="tableData.length">
           <template #default="{ row }">
             <el-button v-if="checked1" link type="primary" size="small">查看</el-button>

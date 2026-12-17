@@ -83,7 +83,7 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column label="操作标题" prop="title" min-width="170" show-overflow-tooltip />
+          <el-table-column label="操作标题" prop="title" min-width="170" show-overflow-tooltip align="center"/>
           <el-table-column label="状态" prop="status" width="75" align="center">
             <template #default="{ row }">
               <el-tag :type="row.status === OperateLogStatus.SUCCESS ? 'success' : 'danger'" size="small">
@@ -95,8 +95,7 @@
             label="请求路径"
             prop="requestUri"
             min-width="170"
-            show-overflow-tooltip
-          />
+            show-overflow-tooltip align="center"/>
           <el-table-column label="请求方法" prop="requestMethod" width="85" align="center">
             <template #default="{ row }">
               <el-tag :type="getMethodTagType(row.requestMethod)" size="small" effect="plain">
@@ -104,15 +103,15 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="执行时间(ms)" prop="executionTime" width="110" align="right" />
+          <el-table-column label="执行时间(ms)" prop="executionTime" width="110" align="center" />
           <!-- 操作人与 IP 合并双行，1280 下不再横向滚动 -->
-          <el-table-column label="操作人 / IP" min-width="120">
+          <el-table-column label="操作人 / IP" min-width="120" align="center">
             <template #default="{ row }">
               <div>{{ row.operatorName || "-" }}</div>
               <div class="page-text-sub">{{ row.ip || "-" }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="操作时间" prop="createTime" width="170">
+          <el-table-column label="操作时间" prop="createTime" width="170" align="center">
             <template #default="{ row }">
               <span class="page-cell-nowrap">{{ row.createTime || "-" }}</span>
             </template>

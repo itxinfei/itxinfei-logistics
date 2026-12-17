@@ -50,12 +50,12 @@
       </div>
 
       <el-table :data="links" size="small" empty-text="还没有生成分享链接" class="share-table">
-        <el-table-column label="链接（相对路径）" min-width="240" show-overflow-tooltip>
+        <el-table-column label="链接（相对路径）" min-width="240" show-overflow-tooltip align="center">
           <template #default="scope">
             <span class="page-cell-nowrap">{{ scope.row.sharePath || scope.row.token }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="过期时间" width="170">
+        <el-table-column label="过期时间" width="170" align="center">
           <template #default="scope">{{ scope.row.expireTime || "-" }}</template>
         </el-table-column>
         <el-table-column label="查看" width="92" align="center">

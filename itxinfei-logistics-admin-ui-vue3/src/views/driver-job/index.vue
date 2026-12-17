@@ -33,19 +33,19 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column prop="id" label="作业单号" min-width="150" show-overflow-tooltip />
-          <el-table-column label="司机" min-width="110">
+          <el-table-column prop="id" label="作业单号" min-width="150" show-overflow-tooltip align="center"/>
+          <el-table-column label="司机" min-width="110" align="center">
             <template #default="scope">
               <div>{{ scope.row.driver?.name || "-" }}</div>
               <div class="page-text-sub">{{ maskPhone(scope.row.driver?.mobile) }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="起始 → 目的机构" min-width="200" show-overflow-tooltip>
+          <el-table-column label="起始 → 目的机构" min-width="200" show-overflow-tooltip align="center">
             <template #default="scope">
               {{ scope.row.startAgency?.name || "-" }} → {{ scope.row.endAgency?.name || "-" }}
             </template>
           </el-table-column>
-          <el-table-column label="运输任务" min-width="110" show-overflow-tooltip>
+          <el-table-column label="运输任务" min-width="110" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.taskTransport?.id || "-" }}</template>
           </el-table-column>
           <el-table-column label="调度指令" width="100" align="center">
@@ -60,7 +60,7 @@
               <el-tag :type="statusTagType(scope.row.status)" size="small">{{ statusLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="planDepartureTime" label="计划发车" width="165">
+          <el-table-column prop="planDepartureTime" label="计划发车" width="165" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ scope.row.planDepartureTime || "-" }}</span>
             </template>

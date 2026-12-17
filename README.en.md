@@ -419,7 +419,7 @@ Business tables all live in **one MySQL database** (`xinfei_tms`), prefixed by b
 ### 7.2 Run in Five Minutes
 
 ```bash
-git clone https://gitee.com/itxinfei/logistics.git
+git clone https://gitee.com/itxinfei/itxinfei-logistics.git
 cd itxinfei-logistics
 docker-compose up -d        # start middleware: MySQL / Redis / RabbitMQ / Nacos
 # ① Initialize the database: DDL & seed scripts are bundled in the pre-built VM image (see "10. Pre-built VM Image");
@@ -671,7 +671,7 @@ This project is licensed under **AGPL-3.0** and dual-licensed: free to use, modi
 
 <br>
 
-Repo: [gitee.com/itxinfei/logistics](https://gitee.com/itxinfei/logistics)<br/>
+Repo: [gitee.com/itxinfei/itxinfei-logistics](https://gitee.com/itxinfei/itxinfei-logistics)<br/>
 Author: [gitee.com/itxinfei](https://gitee.com/itxinfei)
 
 </td>

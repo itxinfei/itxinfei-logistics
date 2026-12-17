@@ -83,17 +83,17 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column prop="settleNo" label="结算单号" min-width="150" show-overflow-tooltip />
-          <el-table-column prop="driverName" label="司机" min-width="100" show-overflow-tooltip />
+          <el-table-column prop="settleNo" label="结算单号" min-width="150" show-overflow-tooltip align="center"/>
+          <el-table-column prop="driverName" label="司机" min-width="100" show-overflow-tooltip align="center"/>
           <!-- 账期起止双行，避免长区间把列撑宽 -->
-          <el-table-column label="账期" width="140">
+          <el-table-column label="账期" width="140" align="center">
             <template #default="scope">
               <div class="page-cell-nowrap">{{ scope.row.periodStart || "-" }}</div>
               <div class="page-text-sub page-cell-nowrap">至 {{ scope.row.periodEnd || "-" }}</div>
             </template>
           </el-table-column>
           <el-table-column prop="tripCount" label="趟次" width="65" align="center" />
-          <el-table-column label="应发(元)" width="120" align="right">
+          <el-table-column label="应发(元)" width="120" align="center">
             <template #default="scope">
               <span class="amount-strong page-cell-nowrap">{{ money(scope.row.totalAmount) }}</span>
             </template>
@@ -105,7 +105,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="createTime" label="生成时间" width="165">
+          <el-table-column prop="createTime" label="生成时间" width="165" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ scope.row.createTime ?? "-" }}</span>
             </template>
@@ -286,9 +286,9 @@
 
         <div class="detail-section-title">逐趟明细（{{ detail.details?.length ?? 0 }} 趟）</div>
         <el-table :data="detail.details ?? []" border size="small" max-height="360">
-          <el-table-column prop="taskTransportId" label="运输任务" min-width="150" show-overflow-tooltip />
-          <el-table-column prop="driverJobId" label="司机作业单" min-width="150" show-overflow-tooltip />
-          <el-table-column label="金额(元)" width="100" align="right">
+          <el-table-column prop="taskTransportId" label="运输任务" min-width="150" show-overflow-tooltip align="center"/>
+          <el-table-column prop="driverJobId" label="司机作业单" min-width="150" show-overflow-tooltip align="center"/>
+          <el-table-column label="金额(元)" width="100" align="center">
             <template #default="scope">{{ money(scope.row.amount) }}</template>
           </el-table-column>
         </el-table>

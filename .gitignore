@@ -344,3 +344,11 @@ dist-demo/
 
 # 部署目录下的数据库导出不入库（2026-12-15 开源脱敏）
 deploy/*.sql
+
+# Mac 部署包（本机编译的 15 个 jar + 4 端静态产物 + 库/配置导出，合计约 1.35GB，不入库）
+deploy/mac/bundle/
+deploy/mac/*.tar.gz
+deploy/mac/*.zip
+deploy/mac/parts/
+deploy/mac/parts-final/
+deploy/mac/*.tar.gz.sha256

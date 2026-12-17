@@ -44,7 +44,7 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column prop="id" label="任务号" min-width="145" show-overflow-tooltip />
+          <el-table-column prop="id" label="任务号" min-width="145" show-overflow-tooltip align="center"/>
           <el-table-column prop="taskType" label="类型" width="80" align="center">
             <template #default="scope">
               <el-tag :type="scope.row.taskType === PickupDispatchTaskType.PICKUP ? 'primary' : 'warning'" size="small">
@@ -52,15 +52,15 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="寄件人 → 收件人" min-width="190" show-overflow-tooltip>
+          <el-table-column label="寄件人 → 收件人" min-width="190" show-overflow-tooltip align="center">
             <template #default="scope">
               {{ scope.row.order?.senderName || "-" }} → {{ scope.row.order?.receiverName || "-" }}
             </template>
           </el-table-column>
-          <el-table-column label="快递员" min-width="100">
+          <el-table-column label="快递员" min-width="100" align="center">
             <template #default="scope">{{ scope.row.courier?.name || "-" }}</template>
           </el-table-column>
-          <el-table-column label="所属网点" min-width="120" show-overflow-tooltip>
+          <el-table-column label="所属网点" min-width="120" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.agency?.name || "-" }}</template>
           </el-table-column>
           <el-table-column prop="status" label="状态" width="90" align="center">
@@ -69,7 +69,7 @@
             </template>
           </el-table-column>
           <!-- 预计时间改为起止双行，避免超长区间串撑宽列 -->
-          <el-table-column label="预计时间" width="170">
+          <el-table-column label="预计时间" width="170" align="center">
             <template #default="scope">
               <template v-if="scope.row.estimatedStartTime || scope.row.estimatedEndTime">
                 <div class="page-cell-nowrap">

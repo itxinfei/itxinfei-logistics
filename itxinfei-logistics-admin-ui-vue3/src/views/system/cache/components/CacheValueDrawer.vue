@@ -35,8 +35,8 @@
           border
           max-height="60vh"
         >
-          <el-table-column label="字段（field）" prop="field" min-width="180" show-overflow-tooltip />
-          <el-table-column label="值（value）" prop="value" min-width="240" show-overflow-tooltip />
+          <el-table-column label="字段（field）" prop="field" min-width="180" show-overflow-tooltip align="center"/>
+          <el-table-column label="值（value）" prop="value" min-width="240" show-overflow-tooltip align="center"/>
         </el-table>
 
         <el-table
@@ -46,7 +46,7 @@
           max-height="60vh"
         >
           <el-table-column type="index" label="#" width="60" align="center" />
-          <el-table-column label="值（value）" prop="value" min-width="320" show-overflow-tooltip />
+          <el-table-column label="值（value）" prop="value" min-width="320" show-overflow-tooltip align="center"/>
         </el-table>
 
         <el-table
@@ -55,7 +55,7 @@
           border
           max-height="60vh"
         >
-          <el-table-column label="成员（member）" prop="member" min-width="320" show-overflow-tooltip />
+          <el-table-column label="成员（member）" prop="member" min-width="320" show-overflow-tooltip align="center"/>
         </el-table>
 
         <el-table
@@ -64,8 +64,8 @@
           border
           max-height="60vh"
         >
-          <el-table-column label="成员（member）" prop="member" min-width="260" show-overflow-tooltip />
-          <el-table-column label="分数（score）" prop="score" width="140" align="right" />
+          <el-table-column label="成员（member）" prop="member" min-width="260" show-overflow-tooltip align="center"/>
+          <el-table-column label="分数（score）" prop="score" width="140" align="center" />
         </el-table>
       </template>
 

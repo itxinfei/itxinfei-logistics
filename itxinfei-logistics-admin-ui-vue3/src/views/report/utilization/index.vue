@@ -55,25 +55,25 @@
             </el-empty>
             <el-empty v-else description="该区间没有运输任务" />
           </template>
-          <el-table-column label="车牌" width="130">
+          <el-table-column label="车牌" width="130" align="center">
             <template #default="scope">{{ scope.row.truckPlate || "-" }}</template>
           </el-table-column>
-          <el-table-column prop="totalTrips" label="总趟次" width="100" align="right" />
-          <el-table-column prop="emptyTrips" label="空载趟次" width="110" align="right" />
-          <el-table-column label="空驶趟次率" width="130" align="right">
+          <el-table-column prop="totalTrips" label="总趟次" width="100" align="center" />
+          <el-table-column prop="emptyTrips" label="空载趟次" width="110" align="center" />
+          <el-table-column label="空驶趟次率" width="130" align="center">
             <template #default="scope">
               <span :class="{ 'ut-danger': Number(scope.row.emptyRate) >= 0.5 }">
                 {{ formatPercent(scope.row.emptyRate) }}
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="维保次数" width="110" align="right">
+          <el-table-column label="维保次数" width="110" align="center">
             <template #default="scope">{{ scope.row.maintainCount ?? 0 }}</template>
           </el-table-column>
-          <el-table-column label="维修费用(元)" width="130" align="right">
+          <el-table-column label="维修费用(元)" width="130" align="center">
             <template #default="scope">{{ formatMoney(scope.row.maintainAmount) }}</template>
           </el-table-column>
-          <el-table-column label="有效运营里程(km)" min-width="150" align="right">
+          <el-table-column label="有效运营里程(km)" min-width="150" align="center">
             <template #default>
               <span class="ut-muted">未采集</span>
             </template>

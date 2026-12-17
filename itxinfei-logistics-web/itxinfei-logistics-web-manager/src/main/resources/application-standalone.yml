@@ -1,4 +1,4 @@
-# 本地独立运行 profile（双进程开发模式）。见 StandaloneModeConfig 说明。
+# 本地独立运行 profile（双进程开发模式）。见 ManagerStandaloneModeConfig 说明。
 server:
   port: 8161
 spring:

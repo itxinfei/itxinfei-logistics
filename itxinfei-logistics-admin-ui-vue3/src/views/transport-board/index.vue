@@ -65,19 +65,19 @@
       <div v-loading="drillLoading" element-loading-text="加载中…" class="drill-body">
         <!-- 运输任务列表 -->
         <el-table v-if="drillStage?.drillType === 'task'" :data="taskRows" border size="default">
-          <el-table-column prop="id" label="任务号" min-width="150" show-overflow-tooltip />
-          <el-table-column label="车次" min-width="120" show-overflow-tooltip>
+          <el-table-column prop="id" label="任务号" min-width="150" show-overflow-tooltip align="center"/>
+          <el-table-column label="车次" min-width="120" show-overflow-tooltip align="center">
             <template #default="{ row }">{{ row.transportTrips?.name || "-" }}</template>
           </el-table-column>
-          <el-table-column label="起止机构" min-width="170" show-overflow-tooltip>
+          <el-table-column label="起止机构" min-width="170" show-overflow-tooltip align="center">
             <template #default="{ row }">
               {{ row.startAgency?.name || "-" }} → {{ row.endAgency?.name || "-" }}
             </template>
           </el-table-column>
-          <el-table-column label="车辆" min-width="100">
+          <el-table-column label="车辆" min-width="100" align="center">
             <template #default="{ row }">{{ row.truck?.licensePlate || "-" }}</template>
           </el-table-column>
-          <el-table-column label="司机" min-width="110" show-overflow-tooltip>
+          <el-table-column label="司机" min-width="110" show-overflow-tooltip align="center">
             <template #default="{ row }">{{ driverNames(row) }}</template>
           </el-table-column>
           <el-table-column label="状态" width="100" align="center">
@@ -87,7 +87,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="planDepartureTime" label="计划发车" width="165" />
+          <el-table-column prop="planDepartureTime" label="计划发车" width="165" align="center"/>
           <el-table-column label="操作" width="80" align="center">
             <template #default="{ row }">
               <el-button type="primary" link size="small" @click="openTaskDetail(row as TaskTransportRecord)">详情</el-button>
@@ -97,14 +97,14 @@
 
         <!-- 运单列表 -->
         <el-table v-else :data="orderRows" border size="default">
-          <el-table-column prop="id" label="运单号" min-width="170" show-overflow-tooltip />
-          <el-table-column label="寄件人" min-width="150">
+          <el-table-column prop="id" label="运单号" min-width="170" show-overflow-tooltip align="center"/>
+          <el-table-column label="寄件人" min-width="150" align="center">
             <template #default="{ row }">
               <div>{{ row.order?.senderName || "-" }}</div>
               <div class="page-text-sub">{{ maskPhone(row.order?.senderPhone) }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="收件人" min-width="150">
+          <el-table-column label="收件人" min-width="150" align="center">
             <template #default="{ row }">
               <div>{{ row.order?.receiverName || "-" }}</div>
               <div class="page-text-sub">{{ maskPhone(row.order?.receiverPhone) }}</div>
@@ -117,7 +117,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="createTime" label="创建时间" width="170" />
+          <el-table-column prop="createTime" label="创建时间" width="170" align="center"/>
           <el-table-column label="操作" width="80" align="center">
             <template #default="{ row }">
               <el-button type="primary" link size="small" @click="openOrderDetail(row as TransportOrderRecord)">详情</el-button>
@@ -177,7 +177,7 @@
           <div v-if="taskDetail.transportOrders?.length" class="detail-block">
             <div class="detail-block__title">关联运单（{{ taskDetail.transportOrders.length }}）</div>
             <el-table :data="taskDetail.transportOrders" border size="small">
-              <el-table-column prop="id" label="运单号" min-width="170" show-overflow-tooltip />
+              <el-table-column prop="id" label="运单号" min-width="170" show-overflow-tooltip align="center"/>
               <el-table-column label="状态" width="120" align="center">
                 <template #default="{ row }">{{ orderStatusName(row.status) }}</template>
               </el-table-column>

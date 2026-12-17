@@ -56,20 +56,20 @@
             <el-empty v-else description="暂无数据" />
           </template>
           <el-table-column type="index" label="#" width="50" align="center" />
-          <el-table-column prop="name" label="车队名称" min-width="150" show-overflow-tooltip />
-          <el-table-column prop="fleetNumber" label="车队编号" min-width="130" show-overflow-tooltip>
+          <el-table-column prop="name" label="车队名称" min-width="150" show-overflow-tooltip align="center"/>
+          <el-table-column prop="fleetNumber" label="车队编号" min-width="130" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.fleetNumber || "-" }}</template>
           </el-table-column>
-          <el-table-column label="所属机构" min-width="150" show-overflow-tooltip>
+          <el-table-column label="所属机构" min-width="150" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.agency?.name || "-" }}</template>
           </el-table-column>
-          <el-table-column label="负责人" min-width="110">
+          <el-table-column label="负责人" min-width="110" align="center">
             <template #default="scope">{{ scope.row.manager?.name || "-" }}</template>
           </el-table-column>
-          <el-table-column label="车辆数" min-width="90" align="right">
+          <el-table-column label="车辆数" min-width="90" align="center">
             <template #default="scope">{{ formatNumber(scope.row.truckCount) }}</template>
           </el-table-column>
-          <el-table-column label="司机数" min-width="90" align="right">
+          <el-table-column label="司机数" min-width="90" align="center">
             <template #default="scope">{{ formatNumber(scope.row.driverCount) }}</template>
           </el-table-column>
           <el-table-column label="状态" min-width="90" align="center">

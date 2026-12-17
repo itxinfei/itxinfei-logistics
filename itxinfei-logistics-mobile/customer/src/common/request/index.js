@@ -8,7 +8,15 @@
 
 import { isDemo, resolveDemo, DEMO_MISS } from '../../demo/mock.js';
 
-const BASE_URL = (import.meta.env && import.meta.env.VITE_API_BASE) || '/prod-api';
+// 网关前缀：
+// - H5 产物可能挂在 /app/customer/ 这类子路径（单体版 / 演示站），此时以 / 开头的地址会被
+//   当成"当前目录相对地址"，请求会打到 /app/customer/prod-api/... 而 404，故补成 origin 绝对地址；
+// - 小程序 / App 没有 window，保持 VITE_API_BASE（构建时注入完整域名）或默认值不变。
+const API_BASE_RAW = (import.meta.env && import.meta.env.VITE_API_BASE) || '/prod-api';
+const BASE_URL =
+  typeof window !== 'undefined' && API_BASE_RAW.startsWith('/')
+    ? window.location.origin + API_BASE_RAW
+    : API_BASE_RAW;
 
 /**
  * 统一请求
