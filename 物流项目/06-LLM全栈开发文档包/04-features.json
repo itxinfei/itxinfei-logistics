@@ -1,0 +1,704 @@
+[
+ {
+  "id": "RM-01",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "审批与集成",
+  "priority": "P1",
+  "current_state": "骨架",
+  "status": "ready",
+  "phase": "M3/I3.2",
+  "title": "RustFS 对象存储",
+  "effort": "8–12",
+  "acceptance": [
+   "上传/下载/预授权全部走 RustFS；旧附件可读；回退 MinIO ≤30 分钟"
+  ],
+  "depends_on": [
+   "D-RUSTFS"
+  ],
+  "owner": "AR+BE",
+  "iteration": "M3",
+  "recommendation": "recommended",
+  "note": "文件服务存储切换",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-02",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "数据与轨迹",
+  "priority": "P1",
+  "current_state": "纯规划",
+  "status": "ready",
+  "phase": "M2/I2.3",
+  "title": "Zipkin/OTel 链路追踪",
+  "effort": "5–9",
+  "acceptance": [
+   "一次请求可在追踪后端串起网关→BFF→服务；P0 链路强制采样"
+  ],
+  "depends_on": [
+   "I2.3-traceId"
+  ],
+  "owner": "AR+BE",
+  "iteration": "M2",
+  "recommendation": "recommended",
+  "note": "可观测",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-03",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "审批与集成",
+  "priority": "P1",
+  "current_state": "已实现",
+  "status": "landed",
+  "phase": "M2/I2.3",
+  "title": "Resilience4j 观测收口",
+  "effort": "1–2",
+  "acceptance": [
+   "熔断/降级命中率上板；Fallback 有日志与指标；配置项入注册表"
+  ],
+  "depends_on": [],
+  "owner": "AR+BE",
+  "iteration": "M2",
+  "recommendation": "landed",
+  "note": "可观测",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-04",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "审批与集成",
+  "priority": "P1",
+  "current_state": "已实现",
+  "status": "landed",
+  "phase": "M0/文档",
+  "title": "MapStruct 收口",
+  "effort": "0–1",
+  "acceptance": [
+   "编译期生成 mapper；禁止新增运行期反射拷贝"
+  ],
+  "depends_on": [],
+  "owner": "AR+BE",
+  "iteration": "M0",
+  "recommendation": "landed",
+  "note": "平台",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-05",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "数据与轨迹",
+  "priority": "P2",
+  "current_state": "已否决",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "Kafka 消息管线",
+  "effort": "15–25",
+  "acceptance": [
+   "仅当轨迹峰值超 RabbitMQ 承载 2 倍且有压测复现才重启评估"
+  ],
+  "depends_on": [
+   "D-BA09"
+  ],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "已按 BA-09 否决",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-06",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "数据与轨迹",
+  "priority": "P2",
+  "current_state": "纯规划",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "Debezium CDC",
+  "effort": "12–20",
+  "acceptance": [
+   "CDC 延迟 ≤5s；断点续传；只读从库"
+  ],
+  "depends_on": [
+   "RM-05"
+  ],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "依赖 Kafka",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-07",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "数据与轨迹",
+  "priority": "P2",
+  "current_state": "纯规划",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "Elasticsearch 检索",
+  "effort": "15–25",
+  "acceptance": [
+   "万级运单多条件检索 P95 ≤500ms；与 MySQL 一致性 ≤1 分钟"
+  ],
+  "depends_on": [],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "量级未到",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-08",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "智能调度",
+  "priority": "P2",
+  "current_state": "骨架",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "OR-Tools VRP",
+  "effort": "20–30",
+  "acceptance": [
+   "装载率提升可量化；p95 满足调度时限；失败降级 RULE"
+  ],
+  "depends_on": [
+   "D4"
+  ],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "D4 已裁仅试点",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-09",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "数据与轨迹",
+  "priority": "P2",
+  "current_state": "纯规划",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "Apache Doris",
+  "effort": "15–25",
+  "acceptance": [
+   "经营报表延迟 ≤1 天；与业务库对账一致"
+  ],
+  "depends_on": [
+   "RM-05"
+  ],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "无报表需求",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-10",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "数据与轨迹",
+  "priority": "P2",
+  "current_state": "纯规划",
+  "status": "ready",
+  "phase": "M3后评估",
+  "title": "百度鹰眼",
+  "effort": "8–14",
+  "acceptance": [
+   "纠偏前后偏差 ≤50m；围栏误报率下降"
+  ],
+  "depends_on": [],
+  "owner": "AR+BE",
+  "iteration": "M3后评估",
+  "recommendation": "recommended",
+  "note": "可选增强",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-11",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "AI 与体验",
+  "priority": "P3",
+  "current_state": "纯规划",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "Spring AI 2.0",
+  "effort": "15–25",
+  "acceptance": [
+   "问答命中率/转人工率达标；PII 不出域"
+  ],
+  "depends_on": [],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "长期愿景",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-12",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "审批与集成",
+  "priority": "P3",
+  "current_state": "纯规划",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "快递100",
+  "effort": "12–20",
+  "acceptance": [
+   "多承运商轨迹可查；面单打印成功率达标"
+  ],
+  "depends_on": [],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "无多承运商业务",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-13",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "审批与集成",
+  "priority": "P3",
+  "current_state": "纯规划",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "Flowable 工作流",
+  "effort": "25–40",
+  "acceptance": [
+   "若立项：审批全链路可用、无 404"
+  ],
+  "depends_on": [
+   "D3"
+  ],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "D3 已裁下架",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-14",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "审批与集成",
+  "priority": "P3",
+  "current_state": "纯规划",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "积木报表",
+  "effort": "8–14",
+  "acceptance": [
+   "报表可自助配置；与账单数据一致"
+  ],
+  "depends_on": [],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "与 ECharts 重叠",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-15",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "数据与轨迹",
+  "priority": "P2",
+  "current_state": "纯规划",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "TDengine 时序库",
+  "effort": "18–28",
+  "acceptance": [
+   "2000 点/秒写入；历史查询 P95 达标"
+  ],
+  "depends_on": [
+   "RM-05"
+  ],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "依赖 Kafka",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-16",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "AI 与体验",
+  "priority": "P2",
+  "current_state": "纯规划",
+  "status": "ready",
+  "phase": "M4后评估",
+  "title": "回单 OCR",
+  "effort": "15–25",
+  "acceptance": [
+   "单张识别 ≤3s；字段准确率 ≥95%；可人工复核"
+  ],
+  "depends_on": [],
+  "owner": "AR+BE",
+  "iteration": "M4后评估",
+  "recommendation": "recommended",
+  "note": "量大才划算",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-17",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "数据与轨迹",
+  "priority": "P2",
+  "current_state": "骨架",
+  "status": "ready",
+  "phase": "M4后评估",
+  "title": "动态 ETA",
+  "effort": "12–20",
+  "acceptance": [
+   "ETA 误差 ≤30 分钟的占比 ≥80%；异常自动告警"
+  ],
+  "depends_on": [
+   "TRK-008"
+  ],
+  "owner": "AR+BE",
+  "iteration": "M4后评估",
+  "recommendation": "recommended",
+  "note": "静态告警已兜底",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-18",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "智能调度",
+  "priority": "P2",
+  "current_state": "纯规划",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "Timefold Solver",
+  "effort": "12–20",
+  "acceptance": [
+   "仅 Community 坐标；POC 可解排班"
+  ],
+  "depends_on": [
+   "RM-08"
+  ],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "与 OR-Tools 重复",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-19",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "智能调度",
+  "priority": "P2",
+  "current_state": "骨架",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "CVRP 路径接口",
+  "effort": "8–12",
+  "acceptance": [
+   "/routes/solve 返回可行解；无解给原因"
+  ],
+  "depends_on": [
+   "RM-08"
+  ],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "依附 RM-08",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-20",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "智能调度",
+  "priority": "P2",
+  "current_state": "骨架",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "司机/月台/波次排班",
+  "effort": "18–28",
+  "acceptance": [
+   "/schedules/solve 返回排班；冲突可解释"
+  ],
+  "depends_on": [],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "规则缺失",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-21",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "智能调度",
+  "priority": "P3",
+  "current_state": "骨架",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "配载方案回放",
+  "effort": "6–10",
+  "acceptance": [
+   "/replay 可按版本回放方案"
+  ],
+  "depends_on": [],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "价值低",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-22",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "智能调度",
+  "priority": "P3",
+  "current_state": "骨架",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "3D 车厢可视化",
+  "effort": "12–18",
+  "acceptance": [
+   "3D 与配载结果一致；低端机降级 2D"
+  ],
+  "depends_on": [],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "投入产出低",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-23",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "审批与集成",
+  "priority": "P2",
+  "current_state": "纯规划",
+  "status": "ready",
+  "phase": "M3/I3.1",
+  "title": "五档数据权限",
+  "effort": "15–25",
+  "acceptance": [
+   "部门/本人/自定义三档用例通过；越权 403"
+  ],
+  "depends_on": [
+   "D5",
+   "《62》"
+  ],
+  "owner": "AR+BE",
+  "iteration": "M3",
+  "recommendation": "recommended",
+  "note": "客户要求即准必需",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-24",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "审批与集成",
+  "priority": "P1",
+  "current_state": "纯规划",
+  "status": "ready",
+  "phase": "M2/可插队",
+  "title": "个人中心与 Excel 导入导出",
+  "effort": "6–10",
+  "acceptance": [
+   "/me、profile、绑定可用；导入失败行有原因"
+  ],
+  "depends_on": [],
+  "owner": "AR+BE",
+  "iteration": "M2",
+  "recommendation": "recommended",
+  "note": "低风险快赢",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ },
+ {
+  "id": "RM-25",
+  "type": "feature",
+  "domain": "未来功能",
+  "group": "AI 与体验",
+  "priority": "P3",
+  "current_state": "纯规划",
+  "status": "not-recommended",
+  "phase": "backlog",
+  "title": "AI 客服",
+  "effort": "20–30",
+  "acceptance": [
+   "首响 ≤3s；转人工率与满意度达标"
+  ],
+  "depends_on": [
+   "RM-11"
+  ],
+  "owner": "AR+BE",
+  "iteration": "backlog",
+  "recommendation": "not-recommended",
+  "note": "依附 RM-11",
+  "source": "心飞物流TMS-未来功能与技术栈路线图.md",
+  "version": "1.1.0",
+  "updated_at": "2026-12-17",
+  "labels": [
+   "roadmap",
+   "llm-pack"
+  ]
+ }
+]

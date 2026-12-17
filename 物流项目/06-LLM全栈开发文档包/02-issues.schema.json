@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://itxinfei.local/schema/logistics-issue-v1.json",
+  "title": "心飞物流 TMS · 统一需求/缺陷/决策/验证条目",
+  "version": "1.0.0",
+  "type": "object",
+  "required": ["id", "type", "domain", "priority", "status", "title", "description", "acceptance", "owner", "effort", "iteration", "version"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "pattern": "^(ORD|PAY|DSP|LDP|TRK|SIG|EXC|FIN|EMS|MEM|SEC|UI|RM|D|N|G1)-[0-9O]{2,3}$"},
+    "type": {"type": "string", "enum": ["bug", "feature", "decision", "verify"]},
+    "domain": {"type": "string", "enum": ["下单与试算", "支付", "智能调度", "配载装车", "干线运输与轨迹", "末端取派与签收", "异常与理赔", "结算对账", "EMS收件分拣", "会员与地址簿", "权限与多租户", "四端前端", "平台/部署", "未来功能"]},
+    "priority": {"type": "string", "enum": ["P0", "P1", "P2", "P3"]},
+    "status": {"type": "string", "enum": ["done", "ready", "verify", "blocked", "needs-decision", "needs-source", "not-recommended", "backlog"]},
+    "title": {"type": "string", "minLength": 2, "maxLength": 120},
+    "description": {"type": "string", "minLength": 2},
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file"],
+        "properties": {
+          "file": {"type": "string", "minLength": 3},
+          "line": {"type": ["integer", "string", "null"], "minimum": 1},
+          "note": {"type": "string"}
+        }
+      },
+      "description": "无证据时置空数组并在 evidence_missing 标 true"
+    },
+    "evidence_missing": {"type": "boolean", "default": false},
+    "files": {"type": "array", "items": {"type": "string"}, "description": "改动涉及的文件白名单来源"},
+    "root_cause": {"type": "string"},
+    "fix": {"type": "string", "description": "可执行改法；不得写“优化一下”这类空话"},
+    "acceptance": {"type": "array", "items": {"type": "string", "minLength": 6}, "minItems": 1, "description": "每条必须可执行、可观测"},
+    "depends_on": {"type": "array", "items": {"type": "string"}, "default": []},
+    "owner": {"type": "string", "enum": ["PM", "PM+财务", "PM+AR", "PM+QA", "PM+合规", "PM+BE", "PM+财务+BE", "AR", "AR+BE", "AR+安全+BE", "FE+PM"]},
+    "effort": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?–[0-9]+(\\.[0-9]+)?$", "description": "人日区间，估算 ±30%"},
+    "iteration": {"type": "string", "enum": ["M0", "M1", "M2", "M3", "M4", "G1", "G2", "G3", "G4", "G5", "backlog"]},
+    "blocker": {"type": ["string", "null"], "pattern": "^(B[1-6])?$"},
+    "decision_ref": {"type": ["string", "null"], "description": "D1/D3/D5/N1–N10 等决策编号"},
+    "source": {"type": "string", "description": "来源文档名，保留可追溯性"},
+    "source_section": {"type": "string"},
+    "labels": {"type": "array", "items": {"type": "string"}},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "updated_at": {"type": "string", "format": "date"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"status": {"const": "blocked"}}, "required": ["status"]},
+      "then": {"required": ["depends_on"], "properties": {"depends_on": {"minItems": 1}}}
+    },
+    {
+      "if": {"properties": {"status": {"const": "needs-source"}}, "required": ["status"]},
+      "then": {"properties": {"evidence_missing": {"const": true}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "decision"}}, "required": ["type"]},
+      "then": {"required": ["decision_ref"]}
+    }
+  ]
+}

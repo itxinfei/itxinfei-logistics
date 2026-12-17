@@ -1,0 +1,26 @@
+﻿id,title,domain,group,priority,current_state,status,recommendation,phase,iteration,effort,depends_on,acceptance,owner,note,source,version
+RM-01,RustFS 对象存储,未来功能,审批与集成,P1,骨架,ready,recommended,M3/I3.2,M3,8–12,D-RUSTFS,上传/下载/预授权全部走 RustFS；旧附件可读；回退 MinIO ≤30 分钟,AR+BE,文件服务存储切换,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-02,Zipkin/OTel 链路追踪,未来功能,数据与轨迹,P1,纯规划,ready,recommended,M2/I2.3,M2,5–9,I2.3-traceId,一次请求可在追踪后端串起网关→BFF→服务；P0 链路强制采样,AR+BE,可观测,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-03,Resilience4j 观测收口,未来功能,审批与集成,P1,已实现,landed,landed,M2/I2.3,M2,1–2,,熔断/降级命中率上板；Fallback 有日志与指标；配置项入注册表,AR+BE,可观测,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-04,MapStruct 收口,未来功能,审批与集成,P1,已实现,landed,landed,M0/文档,M0,0–1,,编译期生成 mapper；禁止新增运行期反射拷贝,AR+BE,平台,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-05,Kafka 消息管线,未来功能,数据与轨迹,P2,已否决,not-recommended,not-recommended,backlog,backlog,15–25,D-BA09,仅当轨迹峰值超 RabbitMQ 承载 2 倍且有压测复现才重启评估,AR+BE,已按 BA-09 否决,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-06,Debezium CDC,未来功能,数据与轨迹,P2,纯规划,not-recommended,not-recommended,backlog,backlog,12–20,RM-05,CDC 延迟 ≤5s；断点续传；只读从库,AR+BE,依赖 Kafka,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-07,Elasticsearch 检索,未来功能,数据与轨迹,P2,纯规划,not-recommended,not-recommended,backlog,backlog,15–25,,万级运单多条件检索 P95 ≤500ms；与 MySQL 一致性 ≤1 分钟,AR+BE,量级未到,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-08,OR-Tools VRP,未来功能,智能调度,P2,骨架,not-recommended,not-recommended,backlog,backlog,20–30,D4,装载率提升可量化；p95 满足调度时限；失败降级 RULE,AR+BE,D4 已裁仅试点,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-09,Apache Doris,未来功能,数据与轨迹,P2,纯规划,not-recommended,not-recommended,backlog,backlog,15–25,RM-05,经营报表延迟 ≤1 天；与业务库对账一致,AR+BE,无报表需求,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-10,百度鹰眼,未来功能,数据与轨迹,P2,纯规划,ready,recommended,M3后评估,M3后评估,8–14,,纠偏前后偏差 ≤50m；围栏误报率下降,AR+BE,可选增强,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-11,Spring AI 2.0,未来功能,AI 与体验,P3,纯规划,not-recommended,not-recommended,backlog,backlog,15–25,,问答命中率/转人工率达标；PII 不出域,AR+BE,长期愿景,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-12,快递100,未来功能,审批与集成,P3,纯规划,not-recommended,not-recommended,backlog,backlog,12–20,,多承运商轨迹可查；面单打印成功率达标,AR+BE,无多承运商业务,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-13,Flowable 工作流,未来功能,审批与集成,P3,纯规划,not-recommended,not-recommended,backlog,backlog,25–40,D3,若立项：审批全链路可用、无 404,AR+BE,D3 已裁下架,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-14,积木报表,未来功能,审批与集成,P3,纯规划,not-recommended,not-recommended,backlog,backlog,8–14,,报表可自助配置；与账单数据一致,AR+BE,与 ECharts 重叠,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-15,TDengine 时序库,未来功能,数据与轨迹,P2,纯规划,not-recommended,not-recommended,backlog,backlog,18–28,RM-05,2000 点/秒写入；历史查询 P95 达标,AR+BE,依赖 Kafka,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-16,回单 OCR,未来功能,AI 与体验,P2,纯规划,ready,recommended,M4后评估,M4后评估,15–25,,单张识别 ≤3s；字段准确率 ≥95%；可人工复核,AR+BE,量大才划算,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-17,动态 ETA,未来功能,数据与轨迹,P2,骨架,ready,recommended,M4后评估,M4后评估,12–20,TRK-008,ETA 误差 ≤30 分钟的占比 ≥80%；异常自动告警,AR+BE,静态告警已兜底,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-18,Timefold Solver,未来功能,智能调度,P2,纯规划,not-recommended,not-recommended,backlog,backlog,12–20,RM-08,仅 Community 坐标；POC 可解排班,AR+BE,与 OR-Tools 重复,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-19,CVRP 路径接口,未来功能,智能调度,P2,骨架,not-recommended,not-recommended,backlog,backlog,8–12,RM-08,/routes/solve 返回可行解；无解给原因,AR+BE,依附 RM-08,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-20,司机/月台/波次排班,未来功能,智能调度,P2,骨架,not-recommended,not-recommended,backlog,backlog,18–28,,/schedules/solve 返回排班；冲突可解释,AR+BE,规则缺失,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-21,配载方案回放,未来功能,智能调度,P3,骨架,not-recommended,not-recommended,backlog,backlog,6–10,,/replay 可按版本回放方案,AR+BE,价值低,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-22,3D 车厢可视化,未来功能,智能调度,P3,骨架,not-recommended,not-recommended,backlog,backlog,12–18,,3D 与配载结果一致；低端机降级 2D,AR+BE,投入产出低,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-23,五档数据权限,未来功能,审批与集成,P2,纯规划,ready,recommended,M3/I3.1,M3,15–25,D5;《62》,部门/本人/自定义三档用例通过；越权 403,AR+BE,客户要求即准必需,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-24,个人中心与 Excel 导入导出,未来功能,审批与集成,P1,纯规划,ready,recommended,M2/可插队,M2,6–10,,/me、profile、绑定可用；导入失败行有原因,AR+BE,低风险快赢,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
+RM-25,AI 客服,未来功能,AI 与体验,P3,纯规划,not-recommended,not-recommended,backlog,backlog,20–30,RM-11,首响 ≤3s；转人工率与满意度达标,AR+BE,依附 RM-11,心飞物流TMS-未来功能与技术栈路线图.md,1.1.0
