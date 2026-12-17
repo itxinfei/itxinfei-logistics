@@ -129,3 +129,10 @@ sa-token:
 xinfei:
   auth:
     required-roles: ROLE_COURIER,ADMIN
+
+# ==================== 签收跨服务补偿（C2） ====================
+# 默认关闭：妥投仍走原有「运单→订单→派件任务」三段 Feign 直写，行为与历史完全一致。
+# 打开后委托 work /internal/sign/confirm，由 work_sign_compensation 本地消息表 + 定时重试保证最终一致。
+sign:
+  compensation:
+    enabled: ${SIGN_COMPENSATION_ENABLED:false}

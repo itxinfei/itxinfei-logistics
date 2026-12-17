@@ -25,4 +25,15 @@ public interface IOrderPaymentGateService {
      * @throws com.itxinfei.logistics.common.exception.XfException 闸门拦截时抛出，message 即拦截原因
      */
     void assertTransitionAllowed(Order current, Integer targetStatus);
+
+    /**
+     * 解析订单当前的结算方式快照（C2 签收事件用）。
+     *
+     * <p>与 {@link #assertTransitionAllowed} 同一口径，但不受 {@code pay.gate.enabled} 影响：
+     * 快照是事实记录，不是门禁。查询异常回落 {@code UNKNOWN}，不抛异常、不阻断签收。</p>
+     *
+     * @param order 订单（需带 memberId）
+     * @return 结算方式，永不为 null
+     */
+    com.itxinfei.logistics.enums.SettlementMode resolveSettlementMode(Order order);
 }

@@ -6,6 +6,7 @@ import com.itxinfei.logistics.entity.OmsCustomerCreditAccount;
 import com.itxinfei.logistics.entity.Order;
 import com.itxinfei.logistics.enums.OrderPaymentStatus;
 import com.itxinfei.logistics.enums.OrderStatus;
+import com.itxinfei.logistics.enums.SettlementMode;
 import com.itxinfei.logistics.mapper.OmsCustomerCreditAccountMapper;
 import com.itxinfei.logistics.service.IOrderPaymentGateService;
 import lombok.extern.slf4j.Slf4j;
@@ -103,10 +104,28 @@ public class OrderPaymentGateServiceImpl implements IOrderPaymentGateService {
         }
     }
 
+    @Override
+    public SettlementMode resolveSettlementMode(Order order) {
+        if (order == null) {
+            return SettlementMode.UNKNOWN;
+        }
+        if (order.getMemberId() == null) {
+            // 散客：无会员即无月结关系
+            return SettlementMode.PREPAID;
+        }
+        try {
+            return findPostpaidAccount(order.getMemberId()) != null
+                    ? SettlementMode.POSTPAID : SettlementMode.PREPAID;
+        } catch (Exception e) {
+            // 快照失败不阻断签收：落 UNKNOWN，由结算侧兜底
+            log.warn("[结算方式快照] 解析失败，回落 UNKNOWN: memberId={}", order.getMemberId(), e);
+            return SettlementMode.UNKNOWN;
+        }
+    }
+
     /**
      * 查询启用中的月结账户；无会员、无账户、账户停用或非月结一律返回 null（按预付处理）
-     */
-    private OmsCustomerCreditAccount findPostpaidAccount(Long memberId) {
+     */    private OmsCustomerCreditAccount findPostpaidAccount(Long memberId) {
         if (memberId == null) {
             return null;
         }

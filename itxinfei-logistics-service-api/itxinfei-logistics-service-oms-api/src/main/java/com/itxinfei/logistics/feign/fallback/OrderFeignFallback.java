@@ -86,6 +86,12 @@ public class OrderFeignFallback implements OrderFeign {
     }
 
     @Override
+    public Result settlementMode(String id) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: settlementMode({}), 返回 UNKNOWN", id);
+        return Result.error(503, "结算方式快照获取失败");
+    }
+
+    @Override
     public PageResponse<OrderDTO> pageLikeForCustomer(OrderSearchDTO orderSearchDTO) {
         log.warn("远程调用 itxinfei-logistics-oms 失败: pageLikeForCustomer({}), 返回空分页", orderSearchDTO);
         PageResponse<OrderDTO> result = new PageResponse<>();

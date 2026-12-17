@@ -127,3 +127,17 @@ management:
   health:
     rabbit:
       enabled: ${MANAGEMENT_HEALTH_RABBIT_ENABLED:false}
+
+# ==================== 签收跨服务补偿（C2） ====================
+sign:
+  compensation:
+    # 开关：默认关闭。关闭时不建补偿消息、不装配定时任务，妥投仍走 BFF 原有「运单→订单→派件任务」三段写
+    enabled: ${SIGN_COMPENSATION_ENABLED:false}
+    # 最大重试次数：超过置 FAILED，等待人工介入（避免无限重试拖垮下游）
+    max-retry: ${SIGN_COMPENSATION_MAX_RETRY:10}
+    # 重试间隔（秒）：同时作为新建消息的首轮等待窗口
+    retry-delay-seconds: ${SIGN_COMPENSATION_RETRY_DELAY_SECONDS:120}
+    # 单轮扫描条数
+    batch-size: ${SIGN_COMPENSATION_BATCH_SIZE:50}
+    # 轮询间隔（毫秒）
+    retry-interval-ms: ${SIGN_COMPENSATION_RETRY_INTERVAL_MS:60000}

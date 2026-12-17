@@ -1,11 +1,15 @@
 package com.itxinfei.logistics.controller;
 
 import com.itxinfei.logistics.common.exception.XfException;
+import com.itxinfei.logistics.common.utils.IdConverter;
 import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.entity.Order;
+import com.itxinfei.logistics.service.IOrderPaymentGateService;
 import com.itxinfei.logistics.service.IOrderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,9 +35,11 @@ import java.util.Map;
 public class OrderInternalController {
 
     private final IOrderService orderService;
+    private final IOrderPaymentGateService paymentGateService;
 
-    public OrderInternalController(IOrderService orderService) {
+    public OrderInternalController(IOrderService orderService, IOrderPaymentGateService paymentGateService) {
         this.orderService = orderService;
+        this.paymentGateService = paymentGateService;
     }
 
     /**
@@ -80,5 +86,25 @@ public class OrderInternalController {
             log.error("自取核销失败 orderId={}", id, e);
             return Result.error(500, "自取核销失败");
         }
+    }
+
+    /**
+     * 结算方式快照（C2 签收跨服务补偿）：签收瞬间由 work 落库固化，后续不再重算。
+     *
+     * <p>口径与 C1 支付闸门一致：无会员=散客 PREPAID；有会员但无启用中的月结信用账户=PREPAID；
+     * 月结账户启用=POSTPAID；查询异常=UNKNOWN（交由结算侧兜底）。只读，不写任何表。</p>
+     */
+    @Operation(summary = "结算方式快照（C2）")
+    @GetMapping("/{id}/settlement-mode")
+    public Result settlementMode(@PathVariable("id") String id) {
+        Long orderId = IdConverter.toLong(id);
+        if (orderId == null) {
+            return Result.error(400, "订单ID不能为空");
+        }
+        Order order = orderService.getById(orderId);
+        if (order == null) {
+            return Result.error(400, "订单不存在");
+        }
+        return Result.ok().put("data", paymentGateService.resolveSettlementMode(order).name());
     }
 }

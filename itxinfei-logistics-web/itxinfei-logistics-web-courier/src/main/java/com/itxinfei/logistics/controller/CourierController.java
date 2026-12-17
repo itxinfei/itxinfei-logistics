@@ -15,6 +15,7 @@ import com.itxinfei.logistics.enums.MemberIdCardVerifyStatus;
 import com.itxinfei.logistics.enums.OrderDeliveryMode;
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.enums.OrderType;
+import com.itxinfei.logistics.enums.SettlementMode;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskSignStatus;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskStatus;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskType;
@@ -40,6 +41,7 @@ import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.util.ObjectUtils;
 import org.springframework.web.bind.annotation.*;
@@ -91,13 +93,23 @@ public class CourierController {
     private final EventPublishGateway eventPublishGateway;
     private final ExceptionReportFeign exceptionReportFeign;
 
+    /** 签收跨服务补偿内部 Feign（C2）：开关关闭时不调用，见 sign.compensation.enabled */
+    private final SignConfirmFeign signConfirmFeign;
+
+    /**
+     * 签收跨服务补偿开关（C2）：默认关闭。
+     * 关闭 = 保持原有「运单→订单→派件任务」三段直写；打开 = 委托 work 本地消息表 + 重试 + 幂等。
+     */
+    @Value("${sign.compensation.enabled:false}")
+    private boolean signCompensationEnabled;
+
     /**
      * Jackson3（tools.jackson）全局 ObjectMapper，Bean 名 jacksonJsonMapper，
      * 与 MQ 事件发布（EventPublisher）使用同一实例；签收照片 List 序列化为 JSON 数组字符串落库
      */
     private final ObjectMapper jacksonJsonMapper;
 
-    public CourierController(AppCourierFeign appCourierFeign, MemberFeign memberFeign, OrgFeign orgFeign, TransportTaskFeign transportTaskFeign, TransportOrderFeign transportOrderFeign, GoodsTypeFeign goodsTypeFeign, PickupDispatchTaskFeign pickupDispatchTaskFeign, OrderFeign orderFeign, CargoFeign cargoFeign, AreaFeign areaFeign, CourierDispatchEventFeign dispatchEventFeign, EventPublishGateway eventPublishGateway, ExceptionReportFeign exceptionReportFeign,
+    public CourierController(AppCourierFeign appCourierFeign, MemberFeign memberFeign, OrgFeign orgFeign, TransportTaskFeign transportTaskFeign, TransportOrderFeign transportOrderFeign, GoodsTypeFeign goodsTypeFeign, PickupDispatchTaskFeign pickupDispatchTaskFeign, OrderFeign orderFeign, CargoFeign cargoFeign, AreaFeign areaFeign, CourierDispatchEventFeign dispatchEventFeign, EventPublishGateway eventPublishGateway, ExceptionReportFeign exceptionReportFeign, SignConfirmFeign signConfirmFeign,
                              @Qualifier("jacksonJsonMapper") ObjectMapper jacksonJsonMapper) {
         this.appCourierFeign = appCourierFeign;
         this.memberFeign = memberFeign;
@@ -112,6 +124,7 @@ public class CourierController {
         this.dispatchEventFeign = dispatchEventFeign;
         this.eventPublishGateway = eventPublishGateway;
         this.exceptionReportFeign = exceptionReportFeign;
+        this.signConfirmFeign = signConfirmFeign;
         this.jacksonJsonMapper = jacksonJsonMapper;
     }
 
@@ -580,6 +593,12 @@ public class CourierController {
             return Result.error(400, "任务已取消，无法妥投");
         }
         // ===== 校验通过，开始三连写：运单 → 订单 → 派件任务 =====
+        // C2 签收跨服务补偿（开关默认关闭）：打开后三段写统一委托 work，
+        // 由 work_sign_compensation 本地消息表保证「要么三段都成，要么可重试补齐」。
+        if (signCompensationEnabled) {
+            return confirmSignWithCompensation(orderId, transportOrderDto, orderDto,
+                    pickupDispatchTaskDto, state, body, pictureUrls);
+        }
         TransportOrderDTO transportOrderDtoUpdate = new TransportOrderDTO();
         transportOrderDtoUpdate.setStatus(state ? TransportOrderStatus.RECEIVED.getCode() : TransportOrderStatus.REJECTED.getCode());
         TransportOrderDTO tranOrderUpdateResult = transportOrderFeign.updateById(transportOrderDto.getId(), transportOrderDtoUpdate);
@@ -623,25 +642,102 @@ public class CourierController {
         }
         log.info("妥投 修改派送任务状态：{} ,{}", pickupDispatchTaskDto.getId(), pickupDispatchTaskDtoUpdate);
 
-        // 【P1优化】发布订单交付事件（异步处理）
-        // 触发后续业务逻辑：结算流程、消息通知等
+        publishDeliveredEvent(orderId, transportOrderDto, pickupDispatchTaskDto, state, body, null);
+
+        return Result.ok();
+    }
+
+    /**
+     * C2：委托 work 完成签收三段写（本地消息表 + 重试 + 幂等）
+     *
+     * <p>work 在本地事务里写「补偿消息 + 运单 + 派件任务」，提交后中继订单状态到 oms；
+     * 中继失败会返回「已登记补偿，将自动重试」，由 work 定时任务幂等补齐，不再出现
+     * 「运单已签收、订单还停在派送中」的半成功。</p>
+     */
+    private Result confirmSignWithCompensation(String orderId, TransportOrderDTO transportOrderDto,
+                                               OrderDTO orderDto, TaskPickupDispatchDTO task,
+                                               boolean signed, DeliveredSignDTO body, List<String> pictureUrls) {
+        // 与原有链路一致：签收/拒收前先补「派送中(9)」中间态，避免 7/8 直接跳 10 被状态机拦截
+        Result preAdvance = advanceToDispatching(orderDto, orderId);
+        if (preAdvance != null) {
+            return preAdvance;
+        }
+        String settlementMode = resolveSettlementMode(orderId);
+        SignConfirmRequestDTO request = new SignConfirmRequestDTO();
+        // 幂等键：一张运单只会有一次终态签收/拒收，重复提交命中同一行消息
+        request.setSignNo("SIGN-" + transportOrderDto.getId());
+        request.setOrderId(String.valueOf(orderDto.getId()));
+        request.setTransportOrderId(transportOrderDto.getId());
+        request.setTaskId(task.getId());
+        request.setSigned(signed);
+        request.setSettlementMode(settlementMode);
+        request.setOperatorId(RequestContext.getUserId());
+        request.setSignPictures(serializeSignPictures(pictureUrls));
+        if (body != null) {
+            request.setSignSignature(StringUtils.trimToNull(body.getSignSignature()));
+            request.setSignRemark(StringUtils.trimToNull(body.getSignRemark()));
+        }
+        Result result;
+        try {
+            result = signConfirmFeign.confirm(request);
+        } catch (Exception e) {
+            log.error("[签收补偿] 调用 work 失败 signNo={}", request.getSignNo(), e);
+            return Result.error(500, "签收失败，请稍后重试");
+        }
+        if (result == null) {
+            log.error("[签收补偿] work 返回空结果 signNo={}", request.getSignNo());
+            return Result.error(500, "签收失败，请稍后重试");
+        }
+        Object code = result.get("code");
+        boolean success = code instanceof Number && ((Number) code).intValue() == 0;
+        if (!success) {
+            // 透传 work 的业务错误（含「已登记补偿，将自动重试」），不做二次包装
+            log.warn("[签收补偿] work 返回业务失败 signNo={}, result={}", request.getSignNo(), result);
+            return result;
+        }
+        publishDeliveredEvent(orderId, transportOrderDto, task, signed, body, settlementMode);
+        return Result.ok();
+    }
+
+    /**
+     * 结算方式快照（C2）：从 oms 取 PREPAID/POSTPAID/UNKNOWN，取不到落 UNKNOWN，不阻断签收
+     */
+    private String resolveSettlementMode(String orderId) {
+        try {
+            Result modeResult = orderFeign.settlementMode(orderId);
+            Object data = modeResult == null ? null : modeResult.get("data");
+            return data == null ? SettlementMode.UNKNOWN.name() : String.valueOf(data);
+        } catch (Exception e) {
+            log.warn("[签收补偿] 结算方式快照获取失败，回落 UNKNOWN: orderId={}", orderId, e);
+            return SettlementMode.UNKNOWN.name();
+        }
+    }
+
+    /**
+     * 发布订单交付事件（结算/通知消费方）；失败不影响签收主流程
+     *
+     * @param settlementMode 结算方式快照，可为 null（开关关闭的旧链路不额外查 oms）
+     */
+    private void publishDeliveredEvent(String orderId, TransportOrderDTO transportOrderDto,
+                                       TaskPickupDispatchDTO task, boolean signed,
+                                       DeliveredSignDTO body, String settlementMode) {
         try {
             OrderDeliveredEvent event = new OrderDeliveredEvent(
                 orderId,
                 toIdString(transportOrderDto.getId()),
-                state,
+                signed,
                 body == null ? null : StringUtils.trimToNull(body.getSignRemark()),
-                toIdString(pickupDispatchTaskDto.getId()),
+                toIdString(task.getId()),
                 RequestContext.getUserId()
             );
+            event.setSettlementMode(settlementMode);
             publishEvent(event);
-            log.info("[事件发布] 订单交付事件发布成功: orderId={}, signed={}", orderId, state);
+            log.info("[事件发布] 订单交付事件发布成功: orderId={}, signed={}, settlementMode={}",
+                orderId, signed, settlementMode);
         } catch (Exception e) {
             log.error("[事件发布] 订单交付事件发布失败: orderId=" + orderId, e);
             // 事件发布失败不影响主流程
         }
-
-        return Result.ok();
     }
 
     /**

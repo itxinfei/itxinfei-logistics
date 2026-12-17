@@ -53,6 +53,12 @@ public class OrderDeliveredEvent extends DomainEvent {
      */
     private boolean needSettlement = true;
 
+    /**
+     * 结算方式快照（C2）：签收瞬间固化的 PREPAID / POSTPAID / UNKNOWN，
+     * 消费方不得按当前客户配置重算，避免结算口径漂移。
+     */
+    private String settlementMode;
+
     public OrderDeliveredEvent() {
         super("ORDER_DELIVERED");
     }

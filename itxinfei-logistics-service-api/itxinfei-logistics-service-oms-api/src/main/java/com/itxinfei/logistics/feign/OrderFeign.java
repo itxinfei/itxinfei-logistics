@@ -116,6 +116,18 @@ public interface OrderFeign {
     OrderDTO findById(@PathVariable(name = "id") String id);
 
     /**
+     * 结算方式快照（C2 签收跨服务补偿）
+     *
+     * <p>由 oms 按「会员是否配置启用中的月结信用账户」判定 PREPAID / POSTPAID / UNKNOWN，
+     * 与 C1 支付闸门同一口径；签收事件落库时固化，后续不再重算。</p>
+     *
+     * @param id 订单id
+     * @return Result，data 为结算方式字符串
+     */
+    @GetMapping("/internal/{id}/settlement-mode")
+    Result settlementMode(@PathVariable(name = "id") String id);
+
+    /**
      * 客户端订单模糊搜索
      *
      * @param orderSearchDTO
