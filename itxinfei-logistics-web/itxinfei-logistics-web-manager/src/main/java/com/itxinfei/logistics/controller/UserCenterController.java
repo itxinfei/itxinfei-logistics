@@ -7,7 +7,7 @@ import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.RoleFeign;
 import com.itxinfei.logistics.feign.UserFeign;
-import com.itxinfei.logistics.util.BeanUtil;
+import com.itxinfei.logistics.util.ManagerBeanUtil;
 import com.itxinfei.logistics.vo.base.userCenter.MessageVo;
 import com.itxinfei.logistics.vo.base.userCenter.SysUserVo;
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,7 +47,7 @@ public class UserCenterController {
         UserDTO user = userFeign.get(userId);
         SysUserVo vo = new SysUserVo();
         if (user != null) {
-            vo = BeanUtil.parseUser2Vo(user, roleFeign, orgFeign);
+            vo = ManagerBeanUtil.parseUser2Vo(user, roleFeign, orgFeign);
         }
         return vo;
     }

@@ -22,13 +22,13 @@ public class AgencyVo implements Serializable {
     private String agencyTypeName;
 
     @Schema(description = "所属省份")
-    private AreaSimpleVo province;
+    private DriverAreaSimpleVo province;
 
     @Schema(description = "所属城市")
-    private AreaSimpleVo city;
+    private DriverAreaSimpleVo city;
 
     @Schema(description = "所属区县")
-    private AreaSimpleVo county;
+    private DriverAreaSimpleVo county;
 
     @Schema(description = "详细地址")
     private String address;

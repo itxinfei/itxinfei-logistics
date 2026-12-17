@@ -20,9 +20,9 @@ import com.itxinfei.logistics.feign.agency.AgencyScopeFeign;
 import com.itxinfei.logistics.feign.common.GoodsTypeFeign;
 import com.itxinfei.logistics.feign.truck.TruckTypeFeign;
 import com.itxinfei.logistics.feign.user.CourierScopeFeign;
-import com.itxinfei.logistics.future.XfCompletableFuture;
-import com.itxinfei.logistics.util.BeanUtil;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.future.ManagerXfCompletableFuture;
+import com.itxinfei.logistics.util.ManagerBeanUtil;
+import com.itxinfei.logistics.util.ManagerRx;
 import com.itxinfei.logistics.vo.base.AreaSimpleVo;
 import com.itxinfei.logistics.vo.base.angency.AgencyScopeVo;
 import com.itxinfei.logistics.vo.base.businessHall.CourierScopeVo;
@@ -106,18 +106,18 @@ public class BusinessHallController {
                                                          @RequestParam(name = "name", required = false) String name,
                                                          @RequestParam(name = "truckTypeId", required = false) String truckTypeId,
                                                          @RequestParam(name = "truckTypeName", required = false) String truckTypeName) {
-        // 远程调用返回 PageResponse 可能为 null，统一通过 Rx 安全取值，避免 NPE
+        // 远程调用返回 PageResponse 可能为 null，统一通过 ManagerRx 安全取值，避免 NPE
         // 营业厅下单仅允许选择启用状态的货物类型（档案页放开 status 过滤后，此处显式锁定）
         PageResponse<GoodsTypeDto> goodsTypePage = goodsTypeFeign.findByPage(page, pageSize, name, truckTypeId, truckTypeName, Constant.DATA_DEFAULT_STATUS);
         //加工数据
-        List<GoodsTypeDto> goodsTypeDtoList = Rx.items(goodsTypePage);
+        List<GoodsTypeDto> goodsTypeDtoList = ManagerRx.items(goodsTypePage);
         Set<String> truckTypeSet = new HashSet<>();
         goodsTypeDtoList.forEach(goodsTypeDto -> {
             if (goodsTypeDto.getTruckTypeIds() != null) {
                 truckTypeSet.addAll(goodsTypeDto.getTruckTypeIds());
             }
         });
-        CompletableFuture<Map> truckTypeFuture = XfCompletableFuture.truckTypeMapFuture(truckTypeFeign, truckTypeSet);
+        CompletableFuture<Map> truckTypeFuture = ManagerXfCompletableFuture.truckTypeMapFuture(truckTypeFeign, truckTypeSet);
         CompletableFuture.allOf(truckTypeFuture).join();
         List<GoodsTypeVo> goodsTypeVoList = goodsTypeDtoList.stream().map(goodsTypeDto -> {
             GoodsTypeVo vo = new GoodsTypeVo();
@@ -149,7 +149,7 @@ public class BusinessHallController {
         GoodsTypeVo vo = new GoodsTypeVo();
         BeanUtils.copyProperties(dto, vo);
         if (dto.getTruckTypeIds() != null && dto.getTruckTypeIds().size() > 0) {
-            CompletableFuture<List<TruckTypeDto>> truckTypeFuture = XfCompletableFuture.truckTypeListFuture(truckTypeFeign, dto.getTruckTypeIds());
+            CompletableFuture<List<TruckTypeDto>> truckTypeFuture = ManagerXfCompletableFuture.truckTypeListFuture(truckTypeFeign, dto.getTruckTypeIds());
             CompletableFuture.allOf(truckTypeFuture);
             try {
                 vo.setTruckTypes(truckTypeFuture.get().stream().map(truckTypeDto -> {
@@ -181,11 +181,11 @@ public class BusinessHallController {
                                                      @RequestParam(name = "pageSize") Integer pageSize,
                                                      @RequestParam(name = "name", required = false) String name,
                                                      @RequestParam(name = "mobile", required = false) String mobile) {
-        // 远程调用返回 PageResponse 可能为 null，统一通过 Rx 安全取值，避免 NPE
+        // 远程调用返回 PageResponse 可能为 null，统一通过 ManagerRx 安全取值，避免 NPE
         PageResponse<UserDTO> userPage = userFeign.page(page.longValue(), pageSize.longValue(), null, StaticStation.COURIER_ID, name, null, mobile);
         if (userPage != null) {
             //处理对象转换
-            List<SysUserVo> voList = Rx.items(userPage).stream().map(user -> BeanUtil.parseUser2Vo(user, null, orgFeign)).collect(Collectors.toList());
+            List<SysUserVo> voList = ManagerRx.items(userPage).stream().map(user -> ManagerBeanUtil.parseUser2Vo(user, null, orgFeign)).collect(Collectors.toList());
             return PageResponse.<SysUserVo>builder().items(voList).page(page).pagesize(pageSize).counts(userPage.getCounts()).pages(userPage.getPages()).build();
         }
         return PageResponse.<SysUserVo>builder().items(new ArrayList<>()).page(page).pagesize(pageSize).counts(0L).pages(0L).build();
@@ -199,7 +199,7 @@ public class BusinessHallController {
         UserDTO user = userFeign.get(Long.valueOf(id));
         SysUserVo vo = null;
         if (user != null) {
-            vo = BeanUtil.parseUser2Vo(user, null, orgFeign);
+            vo = ManagerBeanUtil.parseUser2Vo(user, null, orgFeign);
         }
         return vo;
     }
@@ -319,20 +319,20 @@ public class BusinessHallController {
     @GetMapping("/courier/scope/{id}")
     @SaCheckPermission("courier:detail")
     public CourierScopeVo findAllCourierScope(@PathVariable(name = "id") String id) {
-        // Feign 直接返回 List 可能为 null，统一通过 Rx 安全取值
-        List<CourierScopeDto> courierScopeDtoList = Rx.list(courierScopeFeign.findAllCourierScope(null, id));
+        // Feign 直接返回 List 可能为 null，统一通过 ManagerRx 安全取值
+        List<CourierScopeDto> courierScopeDtoList = ManagerRx.list(courierScopeFeign.findAllCourierScope(null, id));
         List<Long> areaIds = courierScopeDtoList.stream().map(dto -> Long.valueOf(dto.getAreaId())).collect(Collectors.toList());
         CourierScopeVo vo = new CourierScopeVo();
         // 远程调用直接返回 UserDTO，可能为 null，判空避免 NPE
         UserDTO user = userFeign.get(Long.valueOf(id));
         if (user != null) {
-            vo.setCourier(BeanUtil.parseUser2Vo(user, null, null));
+            vo.setCourier(ManagerBeanUtil.parseUser2Vo(user, null, null));
         }
         //处理已选列表
         if (areaIds != null && areaIds.size() > 0) {
-            // 远程调用直接返回 List，可能为 null，统一通过 Rx 安全取值
-            List<AreaDTO> areaDtoList = Rx.list(areaFeign.findAll(null, areaIds));
-            List<AreaSimpleVo> areas = areaDtoList.stream().map(BeanUtil::parseArea2Vo).collect(Collectors.toList());
+            // 远程调用直接返回 List，可能为 null，统一通过 ManagerRx 安全取值
+            List<AreaDTO> areaDtoList = ManagerRx.list(areaFeign.findAll(null, areaIds));
+            List<AreaSimpleVo> areas = areaDtoList.stream().map(ManagerBeanUtil::parseArea2Vo).collect(Collectors.toList());
             vo.setAreas(addMutiPoints(areas,courierScopeDtoList));
         }
         return vo;

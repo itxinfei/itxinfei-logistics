@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("user-center/member")
 @Tag(name = "会员管理")
-public class MemberController {
+public class ManagerMemberController {
 
     @Autowired
     private MemberFeign memberFeign;

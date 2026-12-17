@@ -10,7 +10,7 @@ import com.itxinfei.logistics.feign.common.GoodsTypeFeign;
 import com.itxinfei.logistics.vo.oms.OrderCargoVo;
 import com.itxinfei.logistics.vo.oms.OrderVo;
 import com.itxinfei.logistics.vo.base.businessHall.GoodsTypeVo;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.util.ManagerRx;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
 @RequestMapping("order-manager/cargo")
 @Tag(name = "货品管理")
 @Slf4j
-public class CargoController {
+public class ManagerCargoController {
     @Autowired
     private CargoFeign cargoFeign;
     @Autowired
@@ -48,8 +48,8 @@ public class CargoController {
     @GetMapping(value = "")
     @SaCheckPermission("cargo:list")
     public List<OrderCargoVo> findAll(@RequestParam(value = "orderId") String orderId) {
-        // Feign 直接返回 List 可能为 null，统一通过 Rx 安全取值
-        List<OrderCargoDto> cargoDtoList = Rx.list(cargoFeign.findAll(null, orderId));
+        // Feign 直接返回 List 可能为 null，统一通过 ManagerRx 安全取值
+        List<OrderCargoDto> cargoDtoList = ManagerRx.list(cargoFeign.findAll(null, orderId));
         return cargoDtoList.stream().map(orderCargoDto -> {
             OrderCargoVo vo = new OrderCargoVo();
             BeanUtils.copyProperties(orderCargoDto, vo);

@@ -24,7 +24,7 @@ import java.util.function.Supplier;
  */
 @Slf4j
 @Configuration
-public class BaiduAkFeignBridgeConfig {
+public class CustomerBaiduAkFeignBridgeConfig {
 
     private static final long TTL_MS = 30_000L;
 

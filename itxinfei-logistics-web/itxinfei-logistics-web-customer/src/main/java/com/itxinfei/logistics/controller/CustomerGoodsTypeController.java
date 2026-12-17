@@ -27,11 +27,11 @@ import java.util.List;
 @Tag(name = "物品类型")
 @Controller
 @RequestMapping("goodsType")
-public class GoodsTypeController {
+public class CustomerGoodsTypeController {
 
     private final GoodsTypeFeign goodsTypeFeign;
 
-    public GoodsTypeController(GoodsTypeFeign goodsTypeFeign) {
+    public CustomerGoodsTypeController(GoodsTypeFeign goodsTypeFeign) {
         this.goodsTypeFeign = goodsTypeFeign;
     }
 

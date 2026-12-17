@@ -16,7 +16,7 @@ import org.springframework.beans.BeanUtils;
 import java.util.*;
 import java.util.stream.Collectors;
 
-public class BeanUtil {
+public class DriverBeanUtil {
     public static SysUserVo parseUser2Vo(UserDTO user, RoleFeign roleFeign, OrgFeign orgFeign) {
         SysUserVo vo = new SysUserVo();
         //填充基本信息
@@ -148,8 +148,8 @@ public class BeanUtil {
         return vo;
     }
 
-    public static AreaSimpleVo parseArea2Vo(AreaDTO area) {
-        AreaSimpleVo vo = new AreaSimpleVo();
+    public static DriverAreaSimpleVo parseArea2Vo(AreaDTO area) {
+        DriverAreaSimpleVo vo = new DriverAreaSimpleVo();
         if (area != null && area.getId() != null) {
             BeanUtils.copyProperties(area, vo);
             vo.setId(String.valueOf(area.getId()));

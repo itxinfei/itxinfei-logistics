@@ -23,7 +23,7 @@ import java.util.Map;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class OperLogInterceptor implements HandlerInterceptor {
+public class ManagerOperLogInterceptor implements HandlerInterceptor {
 
     private static final Map<String, String> ACTION_BY_METHOD =
             Map.of("POST", "新增", "PUT", "修改", "DELETE", "删除");
@@ -34,7 +34,7 @@ public class OperLogInterceptor implements HandlerInterceptor {
     public boolean preHandle(@NonNull HttpServletRequest request,
                              @NonNull HttpServletResponse response,
                              @NonNull Object handler) {
-        request.setAttribute(OperLogInterceptor.class.getName() + ".start", System.currentTimeMillis());
+        request.setAttribute(ManagerOperLogInterceptor.class.getName() + ".start", System.currentTimeMillis());
         return true;
     }
 
@@ -50,7 +50,7 @@ public class OperLogInterceptor implements HandlerInterceptor {
                 return;
             }
 
-            Long start = (Long) request.getAttribute(OperLogInterceptor.class.getName() + ".start");
+            Long start = (Long) request.getAttribute(ManagerOperLogInterceptor.class.getName() + ".start");
             AuditLogDTO dto = new AuditLogDTO();
             dto.setLogType("OPER");
             dto.setModule("manager");

@@ -15,8 +15,8 @@ import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.RoleFeign;
 import com.itxinfei.logistics.feign.UserFeign;
 import com.itxinfei.logistics.feign.agency.AgencyScopeFeign;
-import com.itxinfei.logistics.util.BeanUtil;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.util.ManagerBeanUtil;
+import com.itxinfei.logistics.util.ManagerRx;
 import com.itxinfei.logistics.vo.base.AreaSimpleVo;
 import com.itxinfei.logistics.vo.base.angency.AgencyScopeVo;
 import com.itxinfei.logistics.vo.base.angency.AgencySimpleVo;
@@ -38,7 +38,7 @@ import java.util.stream.Collectors;
 @RequestMapping("agency")
 @Tag(name = "组织管理")
 @Slf4j
-public class AgencyController {
+public class ManagerAgencyController {
     // 地理服务客户端（批3 收敛，替代 EntCoordSyncJob 静态 HTTP 调用）
     @Autowired
     private GeoClient geoClient;
@@ -61,7 +61,7 @@ public class AgencyController {
         List<OrgTreeDTO> tree = orgFeign.tree(null, true);
         if (tree != null && tree.size() > 0) {
             resultList.addAll(tree.stream().map(orgTreeDTO -> {
-                AgencySimpleVo simpleVo = BeanUtil.parseOrg2SimpleVo(orgTreeDTO);
+                AgencySimpleVo simpleVo = ManagerBeanUtil.parseOrg2SimpleVo(orgTreeDTO);
                 simpleVo.setSubAgencies(getNode(orgTreeDTO.getChildren()));
                 return simpleVo;
             }).collect(Collectors.toList()));
@@ -75,7 +75,7 @@ public class AgencyController {
         // 远程调用可能返回 null，直接判空，避免 NPE
         OrgDTO org = orgFeign.get(Long.valueOf(id));
         if (org != null) {
-            return BeanUtil.parseOrg2Vo(org, orgFeign, areaFeign);
+            return ManagerBeanUtil.parseOrg2Vo(org, orgFeign, areaFeign);
         }
         return null;
     }
@@ -87,7 +87,7 @@ public class AgencyController {
         UserDTO user = userFeign.get(Long.valueOf(id));
         SysUserVo vo = null;
         if (user != null) {
-            vo = BeanUtil.parseUser2Vo(user, roleFeign, orgFeign);
+            vo = ManagerBeanUtil.parseUser2Vo(user, roleFeign, orgFeign);
         }
         return vo;
     }
@@ -101,8 +101,8 @@ public class AgencyController {
         Long orgId = StringUtils.isNotEmpty(agencyId) ? Long.valueOf(agencyId) : null;
         PageResponse<UserDTO> userPage = userFeign.page(page.longValue(), pageSize.longValue(), orgId, null, null, null, null);
         if (userPage != null) {
-            //处理对象转换：items 可能为 null，统一通过 Rx 安全取值
-            List<SysUserVo> voList = Rx.items(userPage).stream().map(user -> BeanUtil.parseUser2Vo(user, roleFeign, orgFeign)).collect(Collectors.toList());
+            //处理对象转换：items 可能为 null，统一通过 ManagerRx 安全取值
+            List<SysUserVo> voList = ManagerRx.items(userPage).stream().map(user -> ManagerBeanUtil.parseUser2Vo(user, roleFeign, orgFeign)).collect(Collectors.toList());
             return PageResponse.<SysUserVo>builder().items(voList).page(page).pagesize(pageSize).counts(userPage.getCounts()).pages(userPage.getPages()).build();
         }
         return PageResponse.<SysUserVo>builder().items(new ArrayList<>()).page(page).pagesize(pageSize).counts(0L).pages(0L).build();
@@ -256,7 +256,7 @@ public class AgencyController {
             }
             //处理返回信息
             AgencyScopeVo vo = new AgencyScopeVo();
-            AgencyVo agencyVo = BeanUtil.parseOrg2Vo(org, orgFeign, areaFeign);
+            AgencyVo agencyVo = ManagerBeanUtil.parseOrg2Vo(org, orgFeign, areaFeign);
             vo.setAgency(agencyVo);
             List<AreaSimpleVo> areas = new ArrayList<>();
             if (agencyScopeDtoList != null) {
@@ -264,7 +264,7 @@ public class AgencyController {
                 if (areaIds.size() > 0) {
                     List<AreaDTO> areaList = areaFeign.findAll(null, areaIds);
                     if (areaList != null) {
-                        areas.addAll(areaList.stream().map(BeanUtil::parseArea2Vo).collect(Collectors.toList()));
+                        areas.addAll(areaList.stream().map(ManagerBeanUtil::parseArea2Vo).collect(Collectors.toList()));
                     }
                 }
             }
@@ -326,7 +326,7 @@ public class AgencyController {
         List<AgencySimpleVo> list = new ArrayList<>();
         if (dtoList != null && dtoList.size() > 0) {
             for (int i = 0; i < dtoList.size(); i++) {
-                AgencySimpleVo vo = BeanUtil.parseOrg2SimpleVo(dtoList.get(i));
+                AgencySimpleVo vo = ManagerBeanUtil.parseOrg2SimpleVo(dtoList.get(i));
                 vo.setSubAgencies(getNode(dtoList.get(i).getChildren()));
                 list.add(vo);
             }

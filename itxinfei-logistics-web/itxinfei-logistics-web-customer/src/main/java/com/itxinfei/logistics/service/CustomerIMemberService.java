@@ -8,7 +8,7 @@ import com.itxinfei.logistics.DTO.MemberDTO;
  * <p>会员身份以 member_info 雪花 ID 为准（不再把认证账号 ID 当会员 ID）：
  * 每次请求由 MemberIdentityResolver 解析 authUserId → 手机号 → 会员。</p>
  */
-public interface IMemberService {
+public interface CustomerIMemberService {
 
     /**
      * 获取当前登录用户对应的会员完整信息（不存在则按认证账号手机号自动建档）。

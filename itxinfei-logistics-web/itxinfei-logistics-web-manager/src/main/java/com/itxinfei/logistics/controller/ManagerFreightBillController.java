@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("freight-bill")
 @RequiredArgsConstructor
 @Tag(name = "运费账单(对账)")
-public class FreightBillController {
+public class ManagerFreightBillController {
 
     private final FreightBillFeign freightBillFeign;
 

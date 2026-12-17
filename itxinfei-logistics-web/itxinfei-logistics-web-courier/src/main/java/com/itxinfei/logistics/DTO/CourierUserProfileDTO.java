@@ -9,7 +9,7 @@ import java.util.List;
 
 @Data
 @Builder
-public class UserProfileDTO implements Serializable {
+public class CourierUserProfileDTO implements Serializable {
     /**
      * id
      */

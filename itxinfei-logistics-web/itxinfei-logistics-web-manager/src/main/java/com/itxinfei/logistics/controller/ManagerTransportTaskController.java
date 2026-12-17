@@ -17,8 +17,8 @@ import com.itxinfei.logistics.feign.UserFeign;
 import com.itxinfei.logistics.feign.transportline.TransportTripsFeign;
 import com.itxinfei.logistics.feign.truck.TruckFeign;
 import com.itxinfei.logistics.feign.webManager.WebManagerFeign;
-import com.itxinfei.logistics.util.BeanUtil;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.util.ManagerBeanUtil;
+import com.itxinfei.logistics.util.ManagerRx;
 import com.itxinfei.logistics.vo.work.PointDTO;
 import com.itxinfei.logistics.vo.work.TaskTransportVo;
 import com.itxinfei.logistics.vo.base.userCenter.SysUserVo;
@@ -47,7 +47,7 @@ import java.util.Objects;
 @RestController
 @Tag(name = "运输任务API")
 @RequestMapping("transport-task-manager")
-public class TransportTaskController {
+public class ManagerTransportTaskController {
     @Autowired
     private TransportTaskFeign transportTaskFeign;
     @Autowired
@@ -81,15 +81,15 @@ public class TransportTaskController {
             dto.setId(vo.getId());
             dto.setDriverName(vo.getDriverName());
         }
-        // 远程调用返回 PageResponse 可能为 null，统一通过 Rx 安全取值，避免 NPE
+        // 远程调用返回 PageResponse 可能为 null，统一通过 ManagerRx 安全取值，避免 NPE
         PageResponse<TaskTransportDTO> dtoPageResponse = webManagerFeign.findTaskTransportByPage(dto);
-        List<TaskTransportDTO> dtoList = Rx.items(dtoPageResponse);
+        List<TaskTransportDTO> dtoList = ManagerRx.items(dtoPageResponse);
         // 司机信息批量取：一页任务一次 driver-job 查询 + 一次用户查询，
         // 避免逐行组装时产生 N+1 远程调用（详情/更新等单条路径仍走单任务查询）
-        Map<Long, List<SysUserVo>> driversByTaskId = BeanUtil.parseTaskDriversBatch(
+        Map<Long, List<SysUserVo>> driversByTaskId = ManagerBeanUtil.parseTaskDriversBatch(
                 dtoList.stream().map(TaskTransportDTO::getId).filter(Objects::nonNull).collect(Collectors.toList()),
                 driverJobFeign, userFeign);
-        List<TaskTransportVo> voList = dtoList.stream().map(taskTransportDTO -> BeanUtil.parseTaskTransportDTO2Vo(taskTransportDTO, transportTripsFeign, orgFeign, userFeign, truckFeign, transportOrderFeign, orderFeign, areaFeign, driverJobFeign, driversByTaskId)).collect(Collectors.toList());
+        List<TaskTransportVo> voList = dtoList.stream().map(taskTransportDTO -> ManagerBeanUtil.parseTaskTransportDTO2Vo(taskTransportDTO, transportTripsFeign, orgFeign, userFeign, truckFeign, transportOrderFeign, orderFeign, areaFeign, driverJobFeign, driversByTaskId)).collect(Collectors.toList());
         return PageResponse.<TaskTransportVo>builder().items(voList).pagesize(vo.getPageSize()).page(vo.getPage())
                 .counts(dtoPageResponse != null ? dtoPageResponse.getCounts() : 0L)
                 .pages(dtoPageResponse != null ? dtoPageResponse.getPages() : 0L).build();
@@ -103,7 +103,7 @@ public class TransportTaskController {
         TaskTransportVo vo;
         // 说明：任务实时轨迹已由 GPS 模块提供（itxinfei-logistics-netty /trace/replay），此处返回任务基础信息
         if (dto != null) {
-            vo = BeanUtil.parseTaskTransportDTO2Vo(dto, transportTripsFeign, orgFeign, userFeign, truckFeign, transportOrderFeign, orderFeign, areaFeign, driverJobFeign);
+            vo = ManagerBeanUtil.parseTaskTransportDTO2Vo(dto, transportTripsFeign, orgFeign, userFeign, truckFeign, transportOrderFeign, orderFeign, areaFeign, driverJobFeign);
         } else {
             vo = new TaskTransportVo();
             vo.setId(id);
@@ -150,7 +150,7 @@ public class TransportTaskController {
     @PutMapping("/{id}")
     @SaCheckPermission("task:update")
     public Object update(@PathVariable(name = "id") String id, @RequestBody TaskTransportVo vo) {
-        TaskTransportDTO dto = transportTaskFeign.updateById(Long.valueOf(id), BeanUtil.parseTaskTransportVo2DTO(vo));
+        TaskTransportDTO dto = transportTaskFeign.updateById(Long.valueOf(id), ManagerBeanUtil.parseTaskTransportVo2DTO(vo));
         // work 下游校验失败时返回 {"code":500,"msg":"...","data":null}，而 Feign 声明裸 DTO，
         // Jackson 把 code/msg/data 全部忽略后得到「全字段 null 对象」；若不判空，会被 GlobalResponseAdvice
         // 包成 code=0 success 对外谎报成功（实测踩中）。此处显式透出失败。
@@ -158,6 +158,6 @@ public class TransportTaskController {
             log.error("运输任务更新失败，work 未返回有效数据：id={}", id);
             return Result.error(500, "运输任务更新失败，请稍后重试");
         }
-        return BeanUtil.parseTaskTransportDTO2Vo(dto, transportTripsFeign, orgFeign, userFeign, truckFeign, transportOrderFeign, orderFeign, areaFeign, driverJobFeign);
+        return ManagerBeanUtil.parseTaskTransportDTO2Vo(dto, transportTripsFeign, orgFeign, userFeign, truckFeign, transportOrderFeign, orderFeign, areaFeign, driverJobFeign);
     }
 }

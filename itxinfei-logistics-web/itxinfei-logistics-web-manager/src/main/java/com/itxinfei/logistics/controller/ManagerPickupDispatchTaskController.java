@@ -16,8 +16,8 @@ import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.PickupDispatchTaskFeign;
 import com.itxinfei.logistics.feign.UserFeign;
 import com.itxinfei.logistics.feign.webManager.WebManagerFeign;
-import com.itxinfei.logistics.util.BeanUtil;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.util.ManagerBeanUtil;
+import com.itxinfei.logistics.util.ManagerRx;
 import com.itxinfei.logistics.vo.work.TaskPickupDispatchVo;
 import com.itxinfei.logistics.vo.work.VillageBatchAssignResultVo;
 import com.itxinfei.logistics.vo.work.VillageBatchAssignVo;
@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @RestController
 @RequestMapping("pickup-dispatch-task-manager")
-public class PickupDispatchTaskController {
+public class ManagerPickupDispatchTaskController {
     @Autowired
     private OrderFeign orderFeign;
     @Autowired
@@ -95,10 +95,10 @@ public class PickupDispatchTaskController {
                 }
             }
         }
-        // 远程调用返回 PageResponse 可能为 null，统一通过 Rx 安全取值，避免 NPE
+        // 远程调用返回 PageResponse 可能为 null，统一通过 ManagerRx 安全取值，避免 NPE
         PageResponse<TaskPickupDispatchDTO> dtoPageResponse = webManagerFeign.findTaskPickupDispatchJobByPage(dto);
-        List<TaskPickupDispatchDTO> dtoList = Rx.items(dtoPageResponse);
-        List<TaskPickupDispatchVo> voList = dtoList.stream().map(taskPickupDispatchDTO -> BeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, orderFeign, areaFeign, orgFeign, userFeign)).collect(Collectors.toList());
+        List<TaskPickupDispatchDTO> dtoList = ManagerRx.items(dtoPageResponse);
+        List<TaskPickupDispatchVo> voList = dtoList.stream().map(taskPickupDispatchDTO -> ManagerBeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, orderFeign, areaFeign, orgFeign, userFeign)).collect(Collectors.toList());
         return PageResponse.<TaskPickupDispatchVo>builder().items(voList).pagesize(vo != null && vo.getPageSize() != null ? vo.getPageSize() : 10).page(vo != null && vo.getPage() != null ? vo.getPage() : 1)
                 .counts(dtoPageResponse != null ? dtoPageResponse.getCounts() : 0L)
                 .pages(dtoPageResponse != null ? dtoPageResponse.getPages() : 0L).build();
@@ -108,8 +108,8 @@ public class PickupDispatchTaskController {
     @PutMapping("/{id}")
     @SaCheckPermission("pickup:update")
     public TaskPickupDispatchVo update(@PathVariable(name = "id") String id, @RequestBody TaskPickupDispatchVo vo) {
-        TaskPickupDispatchDTO dto = pickupDispatchTaskFeign.updateById(Long.valueOf(id), BeanUtil.parseTaskPickupDispatchVo2DTO(vo));
-        return BeanUtil.parseTaskPickupDispatchDTO2Vo(dto, orderFeign, areaFeign, orgFeign, userFeign);
+        TaskPickupDispatchDTO dto = pickupDispatchTaskFeign.updateById(Long.valueOf(id), ManagerBeanUtil.parseTaskPickupDispatchVo2DTO(vo));
+        return ManagerBeanUtil.parseTaskPickupDispatchDTO2Vo(dto, orderFeign, areaFeign, orgFeign, userFeign);
     }
 
     // ===== VLG-04：按村批量派单 =====
@@ -135,7 +135,7 @@ public class PickupDispatchTaskController {
         query.setPage(page);
         query.setPageSize(pageSize);
         PageResponse<OrderDTO> orderPage = orderFeign.findByPage(query);
-        List<OrderDTO> orders = Rx.items(orderPage);
+        List<OrderDTO> orders = ManagerRx.items(orderPage);
 
         // 已有派件任务的订单：标记并禁止重复派（口径：taskType=2，不限状态）
         Set<Long> dispatchedOrderIds = new HashSet<>();

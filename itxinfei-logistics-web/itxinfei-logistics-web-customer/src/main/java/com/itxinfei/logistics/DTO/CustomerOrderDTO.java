@@ -116,7 +116,7 @@ public class CustomerOrderDTO extends OrderDTO {
     /**
      * 最后更新路由信息
      */
-    private RouteDTO routeDTO;
+    private CustomerRouteDTO routeDTO;
 
     /**
      * 客户端展示档（VLG-03）：派生档标签，如「待自取」。非空时前端优先于 order status 显示。

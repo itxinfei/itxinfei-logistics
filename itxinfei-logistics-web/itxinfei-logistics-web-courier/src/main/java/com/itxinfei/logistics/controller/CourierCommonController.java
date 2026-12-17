@@ -2,8 +2,8 @@ package com.itxinfei.logistics.controller;
 
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.AreaFeign;
-import com.itxinfei.logistics.util.Rx;
-import com.itxinfei.logistics.vo.AreaSimpleVo;
+import com.itxinfei.logistics.util.CourierRx;
+import com.itxinfei.logistics.vo.CourierAreaSimpleVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 @RequestMapping("common")
 @Tag(name = "公共信息")
 @Slf4j
-public class CommonController {
+public class CourierCommonController {
     @Autowired
     private AreaFeign areaFeign;
 
@@ -33,9 +33,9 @@ public class CommonController {
     })
     @GetMapping(value = "area/simple")
     public Result areaSimple(@RequestParam(value = "parentId") String parentId) {
-        // 修改点：远程调用结果可能为 null，统一通过 Rx 安全取值，避免 NPE
-        return Result.ok().put("data", Rx.dataList(areaFeign.findAll(StringUtils.isEmpty(parentId) ? null : Long.valueOf(parentId), null)).stream().map(area -> {
-            AreaSimpleVo vo = new AreaSimpleVo();
+        // 修改点：远程调用结果可能为 null，统一通过 CourierRx 安全取值，避免 NPE
+        return Result.ok().put("data", CourierRx.dataList(areaFeign.findAll(StringUtils.isEmpty(parentId) ? null : Long.valueOf(parentId), null)).stream().map(area -> {
+            CourierAreaSimpleVo vo = new CourierAreaSimpleVo();
             if (area != null && area.getId() != null) {
                 BeanUtils.copyProperties(area, vo);
                 vo.setId(String.valueOf(area.getId()));

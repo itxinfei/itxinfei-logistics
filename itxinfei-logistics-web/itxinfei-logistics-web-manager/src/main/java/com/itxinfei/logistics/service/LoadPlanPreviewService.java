@@ -24,7 +24,7 @@ import com.itxinfei.logistics.DTO.transportline.TransportTripsDto;
 import com.itxinfei.logistics.DTO.transportline.TransportTripsTruckDriverDto;
 import com.itxinfei.logistics.DTO.user.TruckDriverLicenseDto;
 import com.itxinfei.logistics.feign.LoadPlanFeign;
-import com.itxinfei.logistics.feign.NettyTraceFeign;
+import com.itxinfei.logistics.feign.ManagerNettyTraceFeign;
 import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.UserFeign;
@@ -34,7 +34,7 @@ import com.itxinfei.logistics.feign.truck.TruckFeign;
 import com.itxinfei.logistics.feign.truck.TruckLicenseFeign;
 import com.itxinfei.logistics.feign.truck.TruckTypeFeign;
 import com.itxinfei.logistics.feign.user.DriverFeign;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.util.ManagerRx;
 import com.itxinfei.logistics.vo.dispatch.LoadPlanListVO;
 import com.itxinfei.logistics.vo.dispatch.LoadPlanPreviewForm;
 import com.itxinfei.logistics.vo.dispatch.LoadPlanPreviewVO;
@@ -95,7 +95,7 @@ public class LoadPlanPreviewService {
     @Autowired
     private LoadPlanFeign loadPlanFeign;
     @Autowired
-    private NettyTraceFeign nettyTraceFeign;
+    private ManagerNettyTraceFeign nettyTraceFeign;
     @Autowired
     private OrgFeign orgFeign;
     @Autowired
@@ -121,7 +121,7 @@ public class LoadPlanPreviewService {
             return vo;
         }
 
-        List<OrderDTO> orders = Rx.list(orderFeign.findByIds(form.getOrderIds()));
+        List<OrderDTO> orders = ManagerRx.list(orderFeign.findByIds(form.getOrderIds()));
         if (CollectionUtils.isEmpty(orders)) {
             vo.setMeasureComplete(false);
             vo.setFeasible(false);
@@ -424,7 +424,7 @@ public class LoadPlanPreviewService {
         if (lineIds.isEmpty()) {
             return map;
         }
-        List<TransportLineDto> lines = Rx.list(transportLineFeign.findAll(null, null, null));
+        List<TransportLineDto> lines = ManagerRx.list(transportLineFeign.findAll(null, null, null));
         if (!CollectionUtils.isEmpty(lines)) {
             for (TransportLineDto line : lines) {
                 if (line != null && line.getId() != null && lineIds.contains(toLong(line.getId()))) {
@@ -498,7 +498,7 @@ public class LoadPlanPreviewService {
         if (orgIds.isEmpty()) {
             return map;
         }
-        List<OrgDTO> orgs = Rx.list(orgFeign.list(null, new ArrayList<>(orgIds), null, null, null));
+        List<OrgDTO> orgs = ManagerRx.list(orgFeign.list(null, new ArrayList<>(orgIds), null, null, null));
         if (!CollectionUtils.isEmpty(orgs)) {
             for (OrgDTO org : orgs) {
                 if (org != null && org.getId() != null) {
@@ -836,7 +836,7 @@ public class LoadPlanPreviewService {
         if (StringUtils.isBlank(startOrgId)) {
             return null;
         }
-        List<TransportLineDto> lines = Rx.list(transportLineFeign.findAll(null, null, null));
+        List<TransportLineDto> lines = ManagerRx.list(transportLineFeign.findAll(null, null, null));
         if (CollectionUtils.isEmpty(lines)) {
             return null;
         }

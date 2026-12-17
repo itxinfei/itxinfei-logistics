@@ -18,7 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
         name = "${xinfei.feign.file-server:itxinfei-logistics-file-server}",
         path = "/attachment"
 )
-public interface AttachmentClient {
+public interface CourierAttachmentClient {
 
     @PostMapping(
             value = "/upload",

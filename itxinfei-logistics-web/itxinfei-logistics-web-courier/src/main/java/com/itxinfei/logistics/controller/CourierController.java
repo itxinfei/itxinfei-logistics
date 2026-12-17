@@ -31,7 +31,7 @@ import com.itxinfei.logistics.feign.ExceptionReportFeign;
 import com.itxinfei.logistics.feign.*;
 import com.itxinfei.logistics.feign.common.GoodsTypeFeign;
 import com.itxinfei.logistics.feign.courier.AppCourierFeign;
-import com.itxinfei.logistics.future.XfCompletableFuture;
+import com.itxinfei.logistics.future.CourierXfCompletableFuture;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
@@ -87,7 +87,7 @@ public class CourierController {
 
     private final AppCourierFeign appCourierFeign;
 
-    private final DispatchEventFeign dispatchEventFeign;
+    private final CourierDispatchEventFeign dispatchEventFeign;
     private final EventPublishGateway eventPublishGateway;
     private final ExceptionReportFeign exceptionReportFeign;
 
@@ -97,7 +97,7 @@ public class CourierController {
      */
     private final ObjectMapper jacksonJsonMapper;
 
-    public CourierController(AppCourierFeign appCourierFeign, MemberFeign memberFeign, OrgFeign orgFeign, TransportTaskFeign transportTaskFeign, TransportOrderFeign transportOrderFeign, GoodsTypeFeign goodsTypeFeign, PickupDispatchTaskFeign pickupDispatchTaskFeign, OrderFeign orderFeign, CargoFeign cargoFeign, AreaFeign areaFeign, DispatchEventFeign dispatchEventFeign, EventPublishGateway eventPublishGateway, ExceptionReportFeign exceptionReportFeign,
+    public CourierController(AppCourierFeign appCourierFeign, MemberFeign memberFeign, OrgFeign orgFeign, TransportTaskFeign transportTaskFeign, TransportOrderFeign transportOrderFeign, GoodsTypeFeign goodsTypeFeign, PickupDispatchTaskFeign pickupDispatchTaskFeign, OrderFeign orderFeign, CargoFeign cargoFeign, AreaFeign areaFeign, CourierDispatchEventFeign dispatchEventFeign, EventPublishGateway eventPublishGateway, ExceptionReportFeign exceptionReportFeign,
                              @Qualifier("jacksonJsonMapper") ObjectMapper jacksonJsonMapper) {
         this.appCourierFeign = appCourierFeign;
         this.memberFeign = memberFeign;
@@ -161,9 +161,9 @@ public class CourierController {
         // 构建orderId集合
         Set<Long> orderSet = result.getItems().stream().map(TaskPickupDispatchDTO::getOrderId).collect(Collectors.toSet());
         //查询订单信息
-        CompletableFuture<Map<String, OrderDTO>> orderMapFuture = XfCompletableFuture.orderMapFuture(orderFeign, orderSet);
+        CompletableFuture<Map<String, OrderDTO>> orderMapFuture = CourierXfCompletableFuture.orderMapFuture(orderFeign, orderSet);
         // 查询运单信息
-        CompletableFuture<Map<Long, TransportOrderDTO>> tranOrderMapFuture = XfCompletableFuture.tranOrderMapFuture(transportOrderFeign, orderSet);
+        CompletableFuture<Map<Long, TransportOrderDTO>> tranOrderMapFuture = CourierXfCompletableFuture.tranOrderMapFuture(transportOrderFeign, orderSet);
 
         Map<String, OrderDTO> orderMap = orderMapFuture.get();
         log.info("根据任务信息获取订单数据：{}，result:{}", orderSet, orderMap);
@@ -177,7 +177,7 @@ public class CourierController {
         addressSet.addAll(orderDTOs.stream().filter(item -> item.getSenderProvinceId() != null).map(item -> Long.valueOf(item.getSenderProvinceId())).collect(Collectors.toSet()));
         addressSet.addAll(orderDTOs.stream().filter(item -> item.getSenderCityId() != null).map(item -> Long.valueOf(item.getSenderCityId())).collect(Collectors.toSet()));
         addressSet.addAll(orderDTOs.stream().filter(item -> item.getSenderCountyId() != null).map(item -> Long.valueOf(item.getSenderCountyId())).collect(Collectors.toSet()));
-        CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = XfCompletableFuture.areaMapFuture(areaFeign, null, addressSet);
+        CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = CourierXfCompletableFuture.areaMapFuture(areaFeign, null, addressSet);
 
         Map<Long, TransportOrderDTO> tranOrderMap = tranOrderMapFuture.get();
         log.info("根据任务信息获取运单数据：{}，result:{}", orderSet, tranOrderMap);
@@ -281,7 +281,7 @@ public class CourierController {
         if (StringUtils.isNotEmpty(orderDTO.getSenderCountyId())) {
             addressSet.add(Long.valueOf(orderDTO.getSenderCountyId()));
         }
-        CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = XfCompletableFuture.areaMapFuture(areaFeign, null, addressSet);
+        CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = CourierXfCompletableFuture.areaMapFuture(areaFeign, null, addressSet);
         Map<Long, AreaDTO> areaMap = areaMapFuture.get();
         log.info("查询物品类型：{}", orderCargoDto.getGoodsTypeId());
         GoodsTypeDto goodsType = null;
@@ -961,17 +961,17 @@ public class CourierController {
             agencySet.addAll(transportTaskDTOs.stream().map(TaskTransportDTO::getStartOrgId).filter(Objects::nonNull).collect(Collectors.toSet()));
             agencySet.addAll(transportTaskDTOs.stream().map(TaskTransportDTO::getEndOrgId).filter(Objects::nonNull).collect(Collectors.toSet()));
 
-            CompletableFuture<Map<Long, OrgDTO>> orgMapFeture = XfCompletableFuture.agencyMapFuture(orgFeign, null, agencySet, null);
+            CompletableFuture<Map<Long, OrgDTO>> orgMapFeture = CourierXfCompletableFuture.agencyMapFuture(orgFeign, null, agencySet, null);
             Map<Long, OrgDTO> orgMap = orgMapFeture.get();
             log.info("路由信息 AgencyMapFuture：{}", orgMap);
 
-            List<RouteDTO> routeArray = new ArrayList<>();
+            List<CourierRouteDTO> routeArray = new ArrayList<>();
 
             transportTaskDTOs.stream().forEach(item -> {
                 if (null != item.getActualPickUpTime()) {
                     // 修改点：orgMap 可能不含该机构 id，get 返回 null，先判空避免 NPE
                     OrgDTO startOrg = orgMap.get(item.getStartOrgId());
-                    routeArray.add(RouteDTO.builder()
+                    routeArray.add(CourierRouteDTO.builder()
                             .arrivalTime(item.getActualPickUpTime())
                             .agencyName("快递在【" + (startOrg != null ? startOrg.getName() : "") + "】已装车，准备发往下一站")
                             .build());
@@ -979,7 +979,7 @@ public class CourierController {
                 if (null != item.getActualArrivalTime()) {
                     // 修改点：orgMap 可能不含该机构 id，get 返回 null，先判空避免 NPE
                     OrgDTO endOrg = orgMap.get(item.getEndOrgId());
-                    routeArray.add(RouteDTO.builder()
+                    routeArray.add(CourierRouteDTO.builder()
                             .arrivalTime(item.getActualArrivalTime())
                             .agencyName("快递已到达【" + (endOrg != null ? endOrg.getName() : "") + "】")
                             .build());
@@ -1007,7 +1007,7 @@ public class CourierController {
      * 结果 map 为空、金额被兜底成 20（2026-12-09 实测 totalPrice 恒返 20.00）。
      * 这里只用算价必需字段重建入参，并把「无 amount / 带 errorMsg」当失败上抛，不给假价格。</p>
      */
-    private BigDecimal calculateTotalPrice(MailingSaveDTO entity) {
+    private BigDecimal calculateTotalPrice(CourierMailingSaveDTO entity) {
         OrderDTO source = orderFeign.findById(entity.getOrderNumber());
         if (source == null || source.getId() == null) {
             throw new XfException("订单不存在：" + entity.getOrderNumber(), 400);
@@ -1032,7 +1032,7 @@ public class CourierController {
         return new BigDecimal(map.get("amount").toString());
     }
 
-    private OrderCargoDto buildOrderCargo(MailingSaveDTO entity) {
+    private OrderCargoDto buildOrderCargo(CourierMailingSaveDTO entity) {
         OrderCargoDto cargoDto = new OrderCargoDto();
         cargoDto.setName(entity.getGoodsName());
         cargoDto.setGoodsTypeId(entity.getGoodsType());
@@ -1048,7 +1048,7 @@ public class CourierController {
     @Operation(summary = "预估总价")
     @PostMapping("totalPrice")
     @ResponseBody
-    public Result totalPrice(@RequestBody MailingSaveDTO entity) {
+    public Result totalPrice(@RequestBody CourierMailingSaveDTO entity) {
         log.info("计算预估总价：{}", entity);
         return Result.ok().put("amount", calculateTotalPrice(entity));
     }

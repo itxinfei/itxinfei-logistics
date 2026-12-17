@@ -23,7 +23,7 @@ import java.util.function.Supplier;
  */
 @Slf4j
 @Configuration
-public class BaiduAkFeignBridgeConfig {
+public class DriverBaiduAkFeignBridgeConfig {
 
     private static final long TTL_MS = 30_000L;
 

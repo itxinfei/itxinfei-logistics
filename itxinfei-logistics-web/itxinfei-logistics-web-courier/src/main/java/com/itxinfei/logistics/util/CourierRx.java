@@ -15,8 +15,8 @@ import java.util.List;
  *
  * @author code-review
  */
-public final class Rx {
-    private Rx() {
+public final class CourierRx {
+    private CourierRx() {
     }
 
     /**

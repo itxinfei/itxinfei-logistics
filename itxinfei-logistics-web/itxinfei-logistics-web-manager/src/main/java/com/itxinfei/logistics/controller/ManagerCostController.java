@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("cost")
 @RequiredArgsConstructor
 @Tag(name = "趟次成本")
-public class CostController {
+public class ManagerCostController {
 
     private final CostFeign costFeign;
 

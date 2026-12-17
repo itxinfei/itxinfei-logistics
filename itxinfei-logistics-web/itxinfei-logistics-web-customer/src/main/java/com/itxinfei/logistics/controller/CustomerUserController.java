@@ -2,9 +2,9 @@ package com.itxinfei.logistics.controller;
 
 
 import com.itxinfei.logistics.DTO.MemberDTO;
-import com.itxinfei.logistics.DTO.UserProfileDTO;
+import com.itxinfei.logistics.DTO.CustomerUserProfileDTO;
 import com.itxinfei.logistics.common.utils.Result;
-import com.itxinfei.logistics.service.IMemberService;
+import com.itxinfei.logistics.service.CustomerIMemberService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.SneakyThrows;
@@ -21,11 +21,11 @@ import org.springframework.web.bind.annotation.ResponseBody;
 @Tag(name = "用户管理")
 @Controller
 @RequestMapping("user")
-public class UserController {
+public class CustomerUserController {
 
-    private final IMemberService memberService;
+    private final CustomerIMemberService memberService;
 
-    public UserController(IMemberService memberService) {
+    public CustomerUserController(CustomerIMemberService memberService) {
         this.memberService = memberService;
     }
 
@@ -37,7 +37,7 @@ public class UserController {
         // 未登录/未绑手机号等身份异常由 MemberIdentityExceptionHandler 统一转 Result
         MemberDTO member = memberService.currentMember();
         // 返回的 id 是会员雪花 ID（member_info.id），不是认证账号 ID
-        return Result.ok().put("data", UserProfileDTO.builder()
+        return Result.ok().put("data", CustomerUserProfileDTO.builder()
                 .id(member.getId())
                 .avatar(member.getAvatar())
                 .name(member.getName())

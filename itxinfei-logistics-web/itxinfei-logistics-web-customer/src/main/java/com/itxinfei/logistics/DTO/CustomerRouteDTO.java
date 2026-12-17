@@ -8,7 +8,7 @@ import java.time.format.DateTimeFormatter;
 
 @Data
 @Builder
-public class RouteDTO {
+public class CustomerRouteDTO {
     private static DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss");
     //信息

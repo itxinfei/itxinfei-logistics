@@ -9,7 +9,7 @@ import java.io.Serializable;
 @Data
 @Builder
 @Schema(description = "用户信息")
-public class UserProfileDTO implements Serializable {
+public class CustomerUserProfileDTO implements Serializable {
     /**
      * id
      */

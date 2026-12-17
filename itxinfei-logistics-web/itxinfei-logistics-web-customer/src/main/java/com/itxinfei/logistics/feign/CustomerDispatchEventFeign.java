@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
  * @since 2026-12-09
  */
 @FeignClient(name = "${xinfei.feign.dispatch:itxinfei-logistics-dispatch}", path = "/internal/event")
-public interface DispatchEventFeign {
+public interface CustomerDispatchEventFeign {
 
     /**
      * 发布领域事件（服务端先落待发箱再立即投递；返回 code=0 即已接收）

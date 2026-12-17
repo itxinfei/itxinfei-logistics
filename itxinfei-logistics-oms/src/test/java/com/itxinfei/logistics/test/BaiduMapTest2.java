@@ -18,11 +18,12 @@ import java.util.Map;
  * 测试百度地图提供的地理编码HTTP服务接口
  */
 public class BaiduMapTest2 {
+private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(BaiduMapTest2.class);
     public static void main(String[] args) throws Exception{
         // AK 禁硬编码入库：本地调试传 -Dbaidu.map.ak=<服务端类型AK>，未传则跳过
         String ak = System.getProperty("baidu.map.ak", "");
         if (ak.isBlank()) {
-            System.out.println("未配置 -Dbaidu.map.ak，跳过联调（真实第三方凭证禁止写进代码）");
+            log.info());
             return;
         }
         String origin = "40.01116,116.339303"; //起点经纬度，格式为：纬度,经度；小数点后不超过6位
@@ -45,7 +46,7 @@ public class BaiduMapTest2 {
         } catch (MalformedURLException e) {
         } catch (IOException e) {
         }
-        System.out.println(json.toString());
+        log.info("{}", json.toString());
 
 
         String data = json.toString();
@@ -56,7 +57,7 @@ public class BaiduMapTest2 {
                 JSONArray jsonArray = (JSONArray) childMap.get("routes");
                 JSONObject jsonObject = (JSONObject) jsonArray.get(0);
                 double distance = Double.parseDouble(jsonObject.get("distance") == null ? "0" : jsonObject.get("distance").toString());
-                System.out.println(distance);
+                log.info("{}", distance);
             }
         }
 

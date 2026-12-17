@@ -28,8 +28,8 @@ import java.util.Map;
  * 消除分页接口的三重嵌套 N+1。</p>
  *
  * <p>约定：Map 字段为 {@code null} 表示该项调用方未预取，方法回退到逐行远程查
- * （与旧签名行为等价），因此尚未迁移的调用点（TransportTaskController /
- * TransportOrderController）可继续走旧签名，互不干扰。Map 非 null 即视为已预取，
+ * （与旧签名行为等价），因此尚未迁移的调用点（ManagerTransportTaskController /
+ * ManagerTransportOrderController）可继续走旧签名，互不干扰。Map 非 null 即视为已预取，
  * 直接 {@code get}（缺失即返回 null，不再回源）。</p>
  */
 public final class EnrichContext {

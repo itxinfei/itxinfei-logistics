@@ -3,6 +3,7 @@ package com.itxinfei.logistics.test;
 import java.awt.geom.Path2D;
 
 public class ScopeTest {
+private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ScopeTest.class);
     public static void main(String[] args) {
         Path2D.Double generalPath = new Path2D.Double();
 
@@ -16,6 +17,6 @@ public class ScopeTest {
 
         //判断指定点是否在上面的区域范围内
         boolean contains = generalPath.contains(1.5, 1.5);
-        System.out.println(contains);
+        log.info("{}", contains);
     }
 }

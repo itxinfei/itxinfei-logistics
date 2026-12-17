@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 管理端承运商应付（《79》卡 D ①）—— 薄转发至 itxinfei-logistics-oms。
  *
  * <p>网关前缀 {@code /api/manager/payable}。权限码沿用财务域命名习惯：
- * {@code finance:payable:page|confirm|write-off}（不用通配符，理由同 FreightBillController）。</p>
+ * {@code finance:payable:page|confirm|write-off}（不用通配符，理由同 ManagerFreightBillController）。</p>
  *
  * <p>权限口径：《79》卡 D 要求财务专员操作、财务主管确认（D-45 分离）；D-45 落地前先按角色授权，
  * 代码层不再叠加兜底全权——是否存在"ADMIN 例外"由 RBAC 数据决定，不写死在接口上。</p>

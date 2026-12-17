@@ -38,7 +38,7 @@ import java.util.Map;
 @RequestMapping("driver-settlement")
 @RequiredArgsConstructor
 @Tag(name = "司机趟次结算")
-public class DriverSettlementController {
+public class ManagerDriverSettlementController {
 
     private final DriverSettlementFeign driverSettlementFeign;
     private final DriverFeign driverFeign;

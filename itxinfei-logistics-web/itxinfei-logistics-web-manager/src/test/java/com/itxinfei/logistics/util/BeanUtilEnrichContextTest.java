@@ -32,7 +32,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
- * EnrichContext 批量富化单测（锁定 DriverJobController 三重嵌套 N+1 修复 · 巡检报告 P0-1）
+ * EnrichContext 批量富化单测（锁定 ManagerDriverJobController 三重嵌套 N+1 修复 · 巡检报告 P0-1）
  *
  * <p>核心回归点：调用方一次性批量预取后，parse* 方法只查 ctx 里的 Map，
  * 不得发起任何逐行远程调用。本测试用「全部预置 + Feign 全 mock」验证：
@@ -139,7 +139,7 @@ public class BeanUtilEnrichContextTest {
         TaskTransportDTO tt = taskTransport(100L, 1L, 2L, 3L, 4L, List.of(10L));
         EnrichContext ctx = fullContext();
 
-        com.itxinfei.logistics.vo.work.TaskTransportVo vo = BeanUtil.parseTaskTransportDTO2Vo(tt, ctx);
+        com.itxinfei.logistics.vo.work.TaskTransportVo vo = ManagerBeanUtil.parseTaskTransportDTO2Vo(tt, ctx);
 
         // 数据来自预置 Map
         assertNotNull(vo.getTransportTrips(), "车次应来自 tripsMap");
@@ -169,7 +169,7 @@ public class BeanUtilEnrichContextTest {
         TaskTransportDTO tt = taskTransport(100L, 1L, 2L, 3L, 4L, List.of(10L));
         EnrichContext ctx = fullContext();
 
-        com.itxinfei.logistics.vo.work.DriverJobVo vo = BeanUtil.parseDriverJobDTO2Vo(dj, tt, ctx);
+        com.itxinfei.logistics.vo.work.DriverJobVo vo = ManagerBeanUtil.parseDriverJobDTO2Vo(dj, tt, ctx);
 
         assertNotNull(vo.getStartAgency());
         assertEquals("起点机构", vo.getStartAgency().getName());

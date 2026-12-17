@@ -66,7 +66,7 @@ public class BeanUtilDriverBatchTest {
         when(userFeign.list(anyList(), isNull(), isNull(), isNull()))
                 .thenReturn(List.of(user(9101L, "张三"), user(9111L, "李四"), user(9113L, "王五")));
 
-        Map<Long, List<SysUserVo>> result = BeanUtil.parseTaskDriversBatch(
+        Map<Long, List<SysUserVo>> result = ManagerBeanUtil.parseTaskDriversBatch(
                 List.of(1L, 2L, 3L), driverJobFeign, userFeign);
 
         assertEquals(2, result.size());
@@ -83,7 +83,7 @@ public class BeanUtilDriverBatchTest {
         when(driverJobFeign.findAllByTaskTransportIds(anyList())).thenReturn(List.of(job(9101L, 1L)));
         when(userFeign.list(anyList(), isNull(), isNull(), isNull())).thenReturn(List.of(user(9101L, "张三")));
 
-        BeanUtil.parseTaskDriversBatch(List.of(1L), driverJobFeign, userFeign);
+        ManagerBeanUtil.parseTaskDriversBatch(List.of(1L), driverJobFeign, userFeign);
 
         InOrder order = inOrder(driverJobFeign, userFeign);
         order.verify(driverJobFeign).findAllByTaskTransportIds(anyList());
@@ -99,7 +99,7 @@ public class BeanUtilDriverBatchTest {
         when(userFeign.list(anyList(), isNull(), isNull(), isNull()))
                 .thenReturn(List.of(user(9111L, "李四"), user(9113L, "王五")));
 
-        Map<Long, List<SysUserVo>> result = BeanUtil.parseTaskDriversBatch(
+        Map<Long, List<SysUserVo>> result = ManagerBeanUtil.parseTaskDriversBatch(
                 List.of(2L), driverJobFeign, userFeign);
 
         List<SysUserVo> drivers = result.get(2L);
@@ -112,17 +112,17 @@ public class BeanUtilDriverBatchTest {
     @DisplayName("批量取司机：空入参/空结果/无司机 id 均安全返回空且不打多余远程调用")
     public void testBatchEdgeCases() {
         // 1) 空任务集合：不调用任何 Feign
-        assertTrue(BeanUtil.parseTaskDriversBatch(List.of(), driverJobFeign, userFeign).isEmpty());
+        assertTrue(ManagerBeanUtil.parseTaskDriversBatch(List.of(), driverJobFeign, userFeign).isEmpty());
         verifyNoInteractions(driverJobFeign);
         verifyNoInteractions(userFeign);
 
         // 2) 无司机作业单：不查用户
         when(driverJobFeign.findAllByTaskTransportIds(anyList())).thenReturn(List.of());
-        assertTrue(BeanUtil.parseTaskDriversBatch(List.of(1L), driverJobFeign, userFeign).isEmpty());
+        assertTrue(ManagerBeanUtil.parseTaskDriversBatch(List.of(1L), driverJobFeign, userFeign).isEmpty());
         verifyNoInteractions(userFeign);
 
-        // 3) Feign 返 null：Rx 兜底为空，不抛 NPE
+        // 3) Feign 返 null：ManagerRx 兜底为空，不抛 NPE
         when(driverJobFeign.findAllByTaskTransportIds(anyList())).thenReturn(null);
-        assertTrue(BeanUtil.parseTaskDriversBatch(List.of(1L), driverJobFeign, userFeign).isEmpty());
+        assertTrue(ManagerBeanUtil.parseTaskDriversBatch(List.of(1L), driverJobFeign, userFeign).isEmpty());
     }
 }

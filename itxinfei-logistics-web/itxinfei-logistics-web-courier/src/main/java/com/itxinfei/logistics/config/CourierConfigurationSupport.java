@@ -53,7 +53,7 @@ import static tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROP
 
 @Slf4j
 @Configuration
-public class ConfigurationSupport implements WebMvcConfigurer {
+public class CourierConfigurationSupport implements WebMvcConfigurer {
 
     /**
      * 「null 一律输出为空串」契约开关，本端默认 true。

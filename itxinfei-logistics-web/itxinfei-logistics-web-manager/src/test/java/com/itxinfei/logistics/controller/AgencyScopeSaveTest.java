@@ -51,7 +51,7 @@ class AgencyScopeSaveTest {
     private AgencyScopeFeign agencyScopeFeign;
 
     @InjectMocks
-    private AgencyController controller;
+    private ManagerAgencyController controller;
 
     /** 单点环：lng/lat 用字符串，与 getPoint 取法一致 */
     private Map<String, Object> point(String lng, String lat) {

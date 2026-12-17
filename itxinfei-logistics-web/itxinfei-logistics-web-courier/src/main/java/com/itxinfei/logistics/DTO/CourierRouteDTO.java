@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 
 @Data
 @Builder
-public class RouteDTO {
+public class CourierRouteDTO {
 
     @Schema(description = "到达网点名称")
     private String agencyName;

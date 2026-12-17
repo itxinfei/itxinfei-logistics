@@ -45,11 +45,11 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Slf4j
-public class BeanUtil {
+public class ManagerBeanUtil {
 
     /**
      * 签收凭证 JSON 解析专用 mapper（Jackson3，tools.jackson）。
-     * BeanUtil 为纯静态工具类不便注入容器 bean，此处持静态只读实例；
+     * ManagerBeanUtil 为纯静态工具类不便注入容器 bean，此处持静态只读实例；
      * 与快递员端落库序列化（jacksonJsonMapper）同为 Jackson3，读写一套口径
      */
     private static final ObjectMapper SIGN_JSON_MAPPER = JsonMapper.builder().build();
@@ -325,7 +325,7 @@ public class BeanUtil {
         if (ids.isEmpty()) {
             return result;
         }
-        for (AreaDTO area : Rx.list(areaFeign.findAll(null, ids))) {
+        for (AreaDTO area : ManagerRx.list(areaFeign.findAll(null, ids))) {
             if (area != null && area.getId() != null) {
                 result.put(area.getId(), area);
             }
@@ -675,7 +675,7 @@ public class BeanUtil {
      * 组装运输任务的司机列表（可多司机）。
      *
      * <p>链路：{@code work_driver_job.task_transport_id → driver_id → 用户详情}。
-     * Feign 返回可能为 null（下游异常/无数据），统一走 {@link Rx} 兜底为空集合，
+     * Feign 返回可能为 null（下游异常/无数据），统一走 {@link ManagerRx} 兜底为空集合，
      * 避免详情页因单个关联查询失败整体报错。</p>
      *
      * @param taskId运输任务 id
@@ -696,7 +696,7 @@ public class BeanUtil {
         if (taskIds == null || taskIds.isEmpty() || driverJobFeign == null || userFeign == null) {
             return result;
         }
-        List<DriverJobDTO> jobs = Rx.list(driverJobFeign.findAllByTaskTransportIds(taskIds));
+        List<DriverJobDTO> jobs = ManagerRx.list(driverJobFeign.findAllByTaskTransportIds(taskIds));
         if (jobs.isEmpty()) {
             return result;
         }
@@ -708,7 +708,7 @@ public class BeanUtil {
         if (driverIds.isEmpty()) {
             return result;
         }
-        Map<Long, SysUserVo> userMap = Rx.list(userFeign.list(driverIds, null, null, null)).stream()
+        Map<Long, SysUserVo> userMap = ManagerRx.list(userFeign.list(driverIds, null, null, null)).stream()
                 .filter(Objects::nonNull)
                 .collect(Collectors.toMap(UserDTO::getId, user -> parseUser2Vo(user, null, null), (a, b) -> a));
         for (DriverJobDTO job : jobs) {
@@ -733,7 +733,7 @@ public class BeanUtil {
         }
         DriverJobDTO query = new DriverJobDTO();
         query.setTaskTransportId(taskId);
-        List<Long> driverIds = Rx.list(driverJobFeign.findAll(query)).stream()
+        List<Long> driverIds = ManagerRx.list(driverJobFeign.findAll(query)).stream()
                 .map(DriverJobDTO::getDriverId)
                 .filter(Objects::nonNull)
                 .distinct()
@@ -741,7 +741,7 @@ public class BeanUtil {
         if (driverIds.isEmpty()) {
             return new ArrayList<>();
         }
-        return Rx.list(userFeign.list(driverIds, null, null, null)).stream()
+        return ManagerRx.list(userFeign.list(driverIds, null, null, null)).stream()
                 .map(user -> parseUser2Vo(user, null, null))
                 .collect(Collectors.toList());
     }

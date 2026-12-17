@@ -14,11 +14,12 @@ import java.util.Map;
  * 测试百度地图提供的地理编码HTTP服务接口
  */
 public class BaiduMapTest {
+private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(BaiduMapTest.class);
     public static void main(String[] args) throws Exception{
         // AK 禁硬编码入库：本地调试传 -Dbaidu.map.ak=<服务端类型AK>，未传则跳过
         String ak = System.getProperty("baidu.map.ak", "");
         if (ak.isBlank()) {
-            System.out.println("未配置 -Dbaidu.map.ak，跳过联调（真实第三方凭证禁止写进代码）");
+            log.info());
             return;
         }
         String address = "北京市育新花园小区";
@@ -39,10 +40,10 @@ public class BaiduMapTest {
 
         bufferedReader.close();
 
-        System.out.println(stringBuilder.toString());
+        log.info("{}", stringBuilder.toString());
 
         Map map = JSON.parseObject(stringBuilder.toString(), Map.class);
-        System.out.println(map);
+        log.info("{}", map);
 
         String status = map.get("status").toString();
         if(status.equals("0")){
@@ -56,7 +57,7 @@ public class BaiduMapTest {
             String lngStr = df.format(Double.parseDouble(lng));
             String latStr = df.format(Double.parseDouble(lat));
             String r = lngStr + "," + latStr;
-            System.out.println(r);
+            log.info("{}", r);
         }
 
     }

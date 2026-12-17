@@ -29,6 +29,7 @@ import java.time.format.DateTimeFormatter;
  * <p>注意：本类只在 {@code src/test/java} 下，不会打进生产 jar。</p>
  */
 public final class Jt808Simulator {
+private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(Jt808Simulator.class);
 
     /** 默认终端手机号（与 netty 的 jt808.terminal-map 对齐即可） */
     private static final String DEFAULT_PHONE = "13800138000";
@@ -97,11 +98,11 @@ public final class Jt808Simulator {
                 if ((i + 1) % 5 == 0) {
                     out.write(Jt808Codec.buildFrame(Jt808Codec.MSG_HEARTBEAT, phone, serial++, new byte[0]));
                     out.flush();
-                    System.out.println("[模拟器] 心跳已发送");
+                    log.info("[模拟器] 心跳已发送");
                 }
             }
             Thread.sleep(600);
-            System.out.println("[模拟器] 发送完毕，退出");
+            log.info("[模拟器] 发送完毕，退出");
         }
     }
 
@@ -115,10 +116,10 @@ public final class Jt808Simulator {
             while ((len = in.read(buffer)) > 0) {
                 byte[] chunk = new byte[len];
                 System.arraycopy(buffer, 0, chunk, 0, len);
-                System.out.println("[模拟器] 收到平台应答: " + Jt808Codec.hex(chunk));
+                log.info("[模拟器] 收到平台应答: {}", Jt808Codec.hex(chunk));
             }
         } catch (Exception e) {
-            System.out.println("[模拟器] 应答读取结束: " + e.getMessage());
+            log.info("[模拟器] 应答读取结束: {}", e.getMessage());
         }
     }
 }

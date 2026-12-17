@@ -23,9 +23,9 @@ import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.PickupDispatchTaskFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
 import com.itxinfei.logistics.feign.UserFeign;
-import com.itxinfei.logistics.util.BeanUtil;
+import com.itxinfei.logistics.util.ManagerBeanUtil;
 import com.itxinfei.logistics.vo.oms.OrderVo;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.util.ManagerRx;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -53,7 +53,7 @@ import java.util.stream.Collectors;
 @RestController
 @Tag(name = "订单相关API")
 @RequestMapping("order-manager/order")
-public class OrderController {
+public class ManagerOrderController {
     @Autowired
     private OrderFeign orderFeign;
     @Autowired
@@ -104,14 +104,14 @@ public class OrderController {
     @PostMapping("/page")
     @SaCheckPermission("order:list")
     public PageResponse<OrderVo> findByPage(@RequestBody OrderVo vo) {
-        PageResponse<OrderDTO> orderPage = orderFeign.findByPage(BeanUtil.parseOrderVo2DTO(vo));
+        PageResponse<OrderDTO> orderPage = orderFeign.findByPage(ManagerBeanUtil.parseOrderVo2DTO(vo));
         //加工数据
-        // 分页 items 可能为 null，统一通过 Rx 安全取值
-        List<OrderDTO> orderDTOList = Rx.items(orderPage);
+        // 分页 items 可能为 null，统一通过 ManagerRx 安全取值
+        List<OrderDTO> orderDTOList = ManagerRx.items(orderPage);
         // 区划批量预置：一页订单的发/收省市区去重后一次远程查，避免逐单 6 次（分页 20 单 = 120 次）
-        Map<Long, AreaDTO> areasById = BeanUtil.loadAreasBatch(orderDTOList, areaFeign);
+        Map<Long, AreaDTO> areasById = ManagerBeanUtil.loadAreasBatch(orderDTOList, areaFeign);
         List<OrderVo> orderVoList = orderDTOList.stream()
-                .map(orderDTO -> BeanUtil.parseOrderDTO2Vo(orderDTO, areaFeign, areasById))
+                .map(orderDTO -> ManagerBeanUtil.parseOrderDTO2Vo(orderDTO, areaFeign, areasById))
                 .collect(Collectors.toList());
         return PageResponse.<OrderVo>builder().items(orderVoList).pagesize(vo.getPageSize()).page(vo.getPage()).counts(orderPage != null && orderPage.getCounts() != null ? orderPage.getCounts() : 0L).pages(orderPage != null && orderPage.getPages() != null ? orderPage.getPages() : 0L).build();
     }
@@ -125,7 +125,7 @@ public class OrderController {
         if (orderDTO == null) {
             return new OrderVo();
         }
-        OrderVo vo = BeanUtil.parseOrderDTO2Vo(orderDTO, areaFeign);
+        OrderVo vo = ManagerBeanUtil.parseOrderDTO2Vo(orderDTO, areaFeign);
         if (StringUtils.isNotEmpty(vo.getId())) {
             //查询取派件任务信息
             TaskPickupDispatchDTO taskPickupDispatchQueryDTO = new TaskPickupDispatchDTO();
@@ -135,18 +135,18 @@ public class OrderController {
                 taskPickupDispatchDTOList.forEach(taskPickupDispatchDTO -> {
                     if (String.valueOf(taskPickupDispatchDTO.getOrderId()).equals(vo.getId()) && taskPickupDispatchDTO.getTaskType() == PickupDispatchTaskType.PICKUP.getCode()) {
                         //取件信息
-                        vo.setTaskPickup(BeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, orderFeign, areaFeign, orgFeign, userFeign));
+                        vo.setTaskPickup(ManagerBeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, orderFeign, areaFeign, orgFeign, userFeign));
                     }
                     if (String.valueOf(taskPickupDispatchDTO.getOrderId()).equals(vo.getId()) && taskPickupDispatchDTO.getTaskType() == PickupDispatchTaskType.DISPATCH.getCode()) {
                         //派件信息
-                        vo.setTaskDispatch(BeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, orderFeign, areaFeign, orgFeign, userFeign));
+                        vo.setTaskDispatch(ManagerBeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, orderFeign, areaFeign, orgFeign, userFeign));
                     }
                 });
             }
             //查询运单信息
             TransportOrderDTO transportOrderDTO = transportOrderFeign.findByOrderId(Long.valueOf(vo.getId()));
             if (transportOrderDTO != null) {
-                vo.setTransportOrder(BeanUtil.parseTransportOrderDTO2Vo(transportOrderDTO, null, null));
+                vo.setTransportOrder(ManagerBeanUtil.parseTransportOrderDTO2Vo(transportOrderDTO, null, null));
             }
         }
         return vo;
@@ -156,7 +156,7 @@ public class OrderController {
     @PostMapping("/{id}")
     @SaCheckPermission("order:update")
     public OrderVo updateOrder(@PathVariable(name = "id") String id, @RequestBody OrderVo vo) {
-        OrderDTO dto = BeanUtil.parseOrderVo2DTO(vo);
+        OrderDTO dto = ManagerBeanUtil.parseOrderVo2DTO(vo);
         // 金额/支付状态已由通用更新端点屏蔽，改由专用端点管理（/{id}/pay 支付确认、/{id}/reprice 重算运费）。
         // 编辑表单回显时会携带这两个字段，这里置空并继续更新其余字段，避免整个编辑被静默丢弃；
         // 如需修改金额/支付状态请走对应专用端点。
@@ -170,7 +170,7 @@ public class OrderController {
         if (updated == null) {
             return null;
         }
-        return BeanUtil.parseOrderDTO2Vo(updated, null);
+        return ManagerBeanUtil.parseOrderDTO2Vo(updated, null);
     }
 
     /**

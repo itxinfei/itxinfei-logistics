@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("decision-log")
 @RequiredArgsConstructor
 @Tag(name = "合规决策留痕")
-public class DecisionLogController {
+public class ManagerDecisionLogController {
 
     private final DecisionLogFeign decisionLogFeign;
 

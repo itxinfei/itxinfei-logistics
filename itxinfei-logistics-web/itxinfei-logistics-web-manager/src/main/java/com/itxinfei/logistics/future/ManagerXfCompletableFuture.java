@@ -19,7 +19,7 @@ import com.itxinfei.logistics.feign.transportline.TransportLineFeign;
 import com.itxinfei.logistics.feign.transportline.TransportLineTypeFeign;
 import com.itxinfei.logistics.feign.truck.TruckFeign;
 import com.itxinfei.logistics.feign.truck.TruckTypeFeign;
-import com.itxinfei.logistics.util.BeanUtil;
+import com.itxinfei.logistics.util.ManagerBeanUtil;
 import com.itxinfei.logistics.vo.base.angency.AgencySimpleVo;
 import com.itxinfei.logistics.vo.base.angency.AgencyVo;
 import com.itxinfei.logistics.vo.base.businessHall.GoodsTypeVo;
@@ -33,7 +33,7 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
-public class XfCompletableFuture {
+public class ManagerXfCompletableFuture {
     /**
      * 获取map类型用户数据集合
      *
@@ -64,7 +64,7 @@ public class XfCompletableFuture {
             if (userList == null) {
                 userList = new ArrayList<>();
             }
-            return userList.stream().map(user -> BeanUtil.parseUser2Vo(user, null, null)).collect(Collectors.toMap(SysUserVo::getUserId, vo -> vo));
+            return userList.stream().map(user -> ManagerBeanUtil.parseUser2Vo(user, null, null)).collect(Collectors.toMap(SysUserVo::getUserId, vo -> vo));
         });
     }
 
@@ -81,7 +81,7 @@ public class XfCompletableFuture {
             if (user == null) {
                 return new SysUserVo();
             }
-            return BeanUtil.parseUser2Vo(user, null, null);
+            return ManagerBeanUtil.parseUser2Vo(user, null, null);
         });
     }
 
@@ -352,7 +352,7 @@ public class XfCompletableFuture {
 //            UserDTO result = orgFeign.get(id);
 //            AgencySimpleVo agencyVo = new AgencySimpleVo();
 //            // 说明：数据处理逻辑待补全
-//            return BeanUtil.parseOrg2SimpleVo(result);
+//            return ManagerBeanUtil.parseOrg2SimpleVo(result);
 //        });
 //    }
 

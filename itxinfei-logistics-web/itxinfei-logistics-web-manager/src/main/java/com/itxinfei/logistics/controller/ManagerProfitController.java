@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("profit")
 @RequiredArgsConstructor
 @Tag(name = "利润核算")
-public class ProfitController {
+public class ManagerProfitController {
 
     private final ProfitFeign profitFeign;
 
