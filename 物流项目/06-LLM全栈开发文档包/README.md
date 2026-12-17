@@ -11,7 +11,7 @@
 1. 读 00-总索引.md            ← 真源表 + 状态快照
 2. 读 02-issues.schema.json  ← 字段约束
 3. 读 05-AI-EXECUTION.md     ← 铁律 R1–R8（优先级最高）
-4. 取任务：03-issues.json（101 条）或 04-features.json（25 项）
+4. 取任务：03-issues.json（102 条：101 基线 + PAY-008）或 04-features.json（25 项）
 ```
 
 **第一条命令**（看有哪些可开工）：
@@ -96,7 +96,7 @@ print(json.dumps(x,ensure_ascii=False,indent=1))" > /tmp/task.json
 | `00-总索引.md` | 索引 | 阅读顺序、真源、快照 |
 | `01-审查报告.md` | 审查 | 18 项冲突/过期/断链 + 仍缺 4 项 |
 | `02-issues.schema.json` | schema | 19 字段 + 3 条件约束 |
-| `03-issues.json` / `.csv` | 101 条 | 机器/表格 |
+| `03-issues.json` / `.csv` | **102 条**（101 + PAY-008/R1） | 机器/表格 |
 | `04-features.json` / `.csv` | 25 项 | 9 推荐 / 16 not-recommended |
 | `05-AI-EXECUTION.md` | 协议 | 铁律、模板、闸门 |
 | `06-一致性修正清单.md` | 清单 | 21 处已改 + 5 项待补 |

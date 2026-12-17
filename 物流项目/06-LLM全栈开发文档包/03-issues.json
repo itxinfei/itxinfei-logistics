@@ -4312,5 +4312,51 @@
   ],
   "version": "1.1.0",
   "updated_at": "2026-12-17"
+ },
+ {
+  "id": "PAY-008",
+  "type": "bug",
+  "domain": "支付",
+  "priority": "P0",
+  "status": "ready",
+  "title": "dispatch 按 status 拉单绕过支付闸门（R1）",
+  "description": "dispatch 的 TaskOrderClassifyServiceImpl 按 status=4/6 拉单建运输任务，完全不读 paymentStatus；C1 只拦状态推进，无法阻止已推进订单被调度建单，形成资金旁路。",
+  "evidence": [
+   {
+    "file": "itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/impl/TaskOrderClassifyServiceImpl.java",
+    "line": "108-109",
+    "note": "按 status=4/6 拉单建运输任务，未校验 paymentStatus"
+   }
+  ],
+  "evidence_missing": false,
+  "files": [
+   "itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/impl/TaskOrderClassifyServiceImpl.java"
+  ],
+  "root_cause": "支付门禁挂在状态推进处，dispatch 拉单是另一条旁路，未接同一闸门",
+  "fix": "dispatch 拉单前过滤未支付/超授信，或调用 oms 支付闸门；开关 pay.gate.dispatch-enabled 默认 false，与 C1 灰度同步打开",
+  "acceptance": [
+   "未支付单 status=4/6 不生成运输任务",
+   "已支付或月结额度内正常生成运输任务",
+   "开关 pay.gate.dispatch-enabled=false 时回退原行为"
+  ],
+  "depends_on": [
+   "PAY-004",
+   "PAY-005"
+  ],
+  "owner": "AR+BE",
+  "effort": "8–12",
+  "iteration": "M2",
+  "blocker": null,
+  "decision_ref": "R1-DEC-01",
+  "gate": "G2",
+  "source": "02-代码级修复方案.md",
+  "source_section": "R1 · dispatch 拉单旁路",
+  "labels": [
+   "llm-pack",
+   "gray-release",
+   "r1"
+  ],
+  "version": "1.2.0",
+  "updated_at": "2026-12-17"
  }
 ]
