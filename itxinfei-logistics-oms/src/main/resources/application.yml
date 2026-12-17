@@ -126,6 +126,15 @@ mybatis-plus:
 pay:
   # 默认支付渠道（开发环境用 mock，生产按需切换 wechat/alipay）
   channel: ${PAY_CHANNEL:mock}
+  # C1 支付闸门（3PL 口径，D1=C，不含 COD）：默认关闭，关闭时与历史行为完全一致，便于灰度。
+  # 打开后：散客/预付订单未支付不得推进到调度/取件/签收；
+  # 签约客户按 oms_customer_credit_account 的 credit_limit / credit_used / credit_term 放行。
+  gate:
+    enabled: ${PAY_GATE_ENABLED:false}
+    # 签约客户未配置授信额度时的兜底额度（元，默认 5 万）
+    default-credit-limit: ${PAY_GATE_DEFAULT_CREDIT_LIMIT:50000}
+    # 签约客户未配置账期天数时的兜底账期（天，默认 30）
+    default-credit-term: ${PAY_GATE_DEFAULT_CREDIT_TERM:30}
   wechat:
     # 微信支付商户号/API密钥（未配置时渠道降级为模拟参数，保证流程可联调）
     mch-id: ${PAY_WECHAT_MCH_ID:}

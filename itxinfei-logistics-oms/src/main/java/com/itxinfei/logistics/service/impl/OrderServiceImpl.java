@@ -19,6 +19,7 @@ import com.itxinfei.logistics.enums.OrderPickupType;
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.enums.OrderStatusTransitions;
 import com.itxinfei.logistics.mapper.OrderMapper;
+import com.itxinfei.logistics.service.IOrderPaymentGateService;
 import com.itxinfei.logistics.service.IOrderService;
 import com.itxinfei.logistics.service.SettlementService;
 import com.itxinfei.logistics.common.utils.PageQuery;
@@ -54,6 +55,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
 
     @Autowired
     private ReloadDroolsRulesService reloadDroolsRulesService;
+
+    // C1 支付闸门：只在状态推进时做支付/授信判定，不改状态机流转图
+    @Autowired
+    private IOrderPaymentGateService paymentGateService;
 
     // 地理服务客户端（批3 收敛）：D-66② 计费距离源显式锁定百度实现，
     // 批4 切换展示地图厂商时不得静默改变计费源
@@ -99,6 +104,9 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                     order.getId(), existing.getStatus(), newStatus);
                 return false;
             }
+            // C1 支付闸门（3PL 口径 D1=C）：开关 pay.gate.enabled 关闭时直接放行；
+            // 打开后对「调度/取件/签收」目标状态校验支付状态与客户授信，拦截时抛业务异常。
+            paymentGateService.assertTransitionAllowed(existing, newStatus);
         }
 
         boolean updated;
