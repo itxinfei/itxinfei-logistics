@@ -41,7 +41,7 @@ import java.util.List;
 @RequestMapping("/orderLocus")
 @Tag(name = "订单轨迹")
 @Slf4j
-public class OrderLocusController {
+public class ManagerOrderLocusController {
 
     private static final DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 

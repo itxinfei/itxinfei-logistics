@@ -5,7 +5,7 @@ import lombok.Data;
 
 @Data
 @Schema(description = "寄件保存入参")
-public class MailingSaveDTO {
+public class CustomerMailingSaveDTO {
     @Schema(description = "发件方地址簿id")
     private String sendAddress;
     @Schema(description = "收件方地址簿id")

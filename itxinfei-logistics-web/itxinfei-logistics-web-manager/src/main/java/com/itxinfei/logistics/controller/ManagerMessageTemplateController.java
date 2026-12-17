@@ -25,7 +25,7 @@ import java.util.Map;
 @RequestMapping("message-template")
 @RequiredArgsConstructor
 @Tag(name = "消息模板维护")
-public class MessageTemplateController {
+public class ManagerMessageTemplateController {
 
     private final MessageTemplateFeign messageTemplateFeign;
 

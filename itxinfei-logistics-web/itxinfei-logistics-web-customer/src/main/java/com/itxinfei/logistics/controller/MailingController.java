@@ -15,7 +15,7 @@ import com.itxinfei.logistics.common.utils.OwnershipAssert;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.component.MemberIdentityResolver;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.util.CustomerRx;
 import com.itxinfei.logistics.DTO.MemberDTO;
 import com.itxinfei.logistics.DTO.base.GoodsTypeDto;
 import com.itxinfei.logistics.enums.OrderDeliveryMode;
@@ -37,8 +37,8 @@ import com.itxinfei.logistics.mq.EventPublishGateway;
 import com.itxinfei.logistics.feign.agency.AgencyScopeFeign;
 import com.itxinfei.logistics.feign.common.GoodsTypeFeign;
 import com.itxinfei.logistics.feign.user.CourierScopeFeign;
-import com.itxinfei.logistics.future.XfCompletableFuture;
-import com.itxinfei.logistics.service.IMemberService;
+import com.itxinfei.logistics.future.CustomerXfCompletableFuture;
+import com.itxinfei.logistics.service.CustomerIMemberService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.SneakyThrows;
@@ -91,15 +91,15 @@ public class MailingController {
     private final OrderFeign orderFeign;
     private final PayFeign payFeign;
     private final CargoFeign cargoFeign;
-    private final IMemberService memberService;
+    private final CustomerIMemberService memberService;
     private final AddressBookFeign addressBookFeign;
     private final CourierScopeFeign courierScopeFeign;
-    private final DispatchEventFeign dispatchEventFeign;
+    private final CustomerDispatchEventFeign dispatchEventFeign;
     private final EventPublishGateway eventPublishGateway;
     private final MemberIdentityResolver memberIdentityResolver;
     private final GoodsTypeFeign goodsTypeFeign;
 
-    public MailingController(AgencyScopeFeign agencyScopeFeign, OrgFeign orgFeign, TransportTaskFeign transportTaskFeign, TransportOrderFeign transportOrderFeign, UserFeign userFeign, AreaFeign areaFeign, PickupDispatchTaskFeign pickupDispatchTaskFeign, OrderFeign orderFeign, PayFeign payFeign, CargoFeign cargoFeign, IMemberService memberService, AddressBookFeign addressBookFeign, CourierScopeFeign courierScopeFeign, DispatchEventFeign dispatchEventFeign, EventPublishGateway eventPublishGateway, MemberIdentityResolver memberIdentityResolver, GoodsTypeFeign goodsTypeFeign) {
+    public MailingController(AgencyScopeFeign agencyScopeFeign, OrgFeign orgFeign, TransportTaskFeign transportTaskFeign, TransportOrderFeign transportOrderFeign, UserFeign userFeign, AreaFeign areaFeign, PickupDispatchTaskFeign pickupDispatchTaskFeign, OrderFeign orderFeign, PayFeign payFeign, CargoFeign cargoFeign, CustomerIMemberService memberService, AddressBookFeign addressBookFeign, CourierScopeFeign courierScopeFeign, CustomerDispatchEventFeign dispatchEventFeign, EventPublishGateway eventPublishGateway, MemberIdentityResolver memberIdentityResolver, GoodsTypeFeign goodsTypeFeign) {
         this.agencyScopeFeign = agencyScopeFeign;
         this.orgFeign = orgFeign;
         this.transportTaskFeign = transportTaskFeign;
@@ -119,7 +119,7 @@ public class MailingController {
         this.goodsTypeFeign = goodsTypeFeign;
     }
 
-    private OrderDTO buildOrderAndPrice(MailingSaveDTO entity, String memberId) {
+    private OrderDTO buildOrderAndPrice(CustomerMailingSaveDTO entity, String memberId) {
         // 获取地址详细信息（地址归属校验：只能用本人地址簿中的地址下单/预估价）
         if (StringUtils.isBlank(entity.getSendAddress()) || StringUtils.isBlank(entity.getReceiptAddress())) {
             throw new IllegalArgumentException("收发地址不能为空");
@@ -187,7 +187,7 @@ public class MailingController {
      * 自提点口径校验（VLG-03）：投递方式=自提点自取时必须指定自提点，且该组织必须是 PICKUP_POINT(5)。
      * 送上门/未选不写 pickup_org_id，避免历史单脏值。
      */
-    private void validateAndFillPickupOrg(OrderDTO orderAddDto, MailingSaveDTO entity) {
+    private void validateAndFillPickupOrg(OrderDTO orderAddDto, CustomerMailingSaveDTO entity) {
         boolean selfPick = OrderDeliveryMode.PICKUP_POINT_SELF_PICK.getCode().equals(entity.getDeliveryMode());
         if (!selfPick) {
             return;
@@ -207,7 +207,7 @@ public class MailingController {
         orderAddDto.setPickupOrgId(entity.getPickupOrgId().trim());
     }
 
-    private OrderCargoDto buildOrderCargo(MailingSaveDTO entity) {
+    private OrderCargoDto buildOrderCargo(CustomerMailingSaveDTO entity) {
         OrderCargoDto cargoDto = new OrderCargoDto();
         cargoDto.setName(entity.getGoodsName());
         // 前端传的是货物类型名称（如"日用品"），goodsTypeId 需为数字字典 id——
@@ -253,7 +253,7 @@ public class MailingController {
      */
     @Operation(summary = "预估总价")
     @PostMapping("totalPrice")
-    public Result totalPrice(@RequestBody MailingSaveDTO entity) {
+    public Result totalPrice(@RequestBody CustomerMailingSaveDTO entity) {
         log.info("预估总价：{}", entity);
         // 预估也要校验收发地址归属本人，先解析会员身份；禁用会员在此即被拦截（USR-01）
         MemberDTO activeMember = memberIdentityResolver.requireActiveMember();
@@ -273,7 +273,7 @@ public class MailingController {
      */
     @Operation(summary = "下单")
     @PostMapping("")
-    public Result save(@RequestBody MailingSaveDTO entity) {
+    public Result save(@RequestBody CustomerMailingSaveDTO entity) {
         log.info("下单：{}", entity);
         // 认证账号 ID 解析为会员雪花 ID，订单归属会员而非认证账号；禁用会员拒绝下单（USR-01）
         MemberDTO activeMember = memberIdentityResolver.requireActiveMember();
@@ -498,7 +498,7 @@ public class MailingController {
         areaIdSet.add(city);
         areaIdSet.add(county);
 
-        CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = XfCompletableFuture.areaMapFuture(areaFeign, null, areaIdSet);
+        CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = CustomerXfCompletableFuture.areaMapFuture(areaFeign, null, areaIdSet);
         Map<Long, AreaDTO> areaMap = areaMapFuture.get();
 
         stringBuffer.append(areaMap.get(province).getName());
@@ -682,7 +682,7 @@ public class MailingController {
         areaIdSet.add(city);
         areaIdSet.add(county);
 
-        CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = XfCompletableFuture.areaMapFuture(areaFeign, null, areaIdSet);
+        CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = CustomerXfCompletableFuture.areaMapFuture(areaFeign, null, areaIdSet);
         Map<Long, AreaDTO> areaMap = areaMapFuture.get();
 
         stringBuffer.append(areaMap.get(province).getName());
@@ -746,7 +746,7 @@ public class MailingController {
      */
     @Operation(summary = "修改订单")
     @PutMapping("/{id}")
-    public Result update(@PathVariable("id") String id, @RequestBody MailingSaveDTO entity) {
+    public Result update(@PathVariable("id") String id, @RequestBody CustomerMailingSaveDTO entity) {
         log.info("修改订单 id:{} params：{}", id, entity);
         // 认证账号 ID 解析为会员雪花 ID
         String memberId = memberIdentityResolver.requireCurrentMemberId();
@@ -1102,9 +1102,9 @@ public class MailingController {
             String phone = member.getPhone();
             orderSearchDto.setReceiverPhone(phone);
         }
-        // 远程调用返回 PageResponse 可能为 null，统一通过 Rx 安全取值，避免 NPE
+        // 远程调用返回 PageResponse 可能为 null，统一通过 CustomerRx 安全取值，避免 NPE
         PageResponse<OrderDTO> result = orderFeign.pageLikeForCustomer(orderSearchDto);
-        List<OrderDTO> items = Rx.items(result);
+        List<OrderDTO> items = CustomerRx.items(result);
         if (items.size() > 0) {
             // 地址信息
             Set<Long> addressSet = new HashSet<>();
@@ -1119,20 +1119,20 @@ public class MailingController {
             addressSet.addAll(items.stream().filter(item -> item.getSenderCountyId() != null).map(item -> Long.valueOf(item.getSenderCountyId())).collect(Collectors.toSet()));
             addressSet.addAll(items.stream().filter(item -> item.getSenderTownId() != null).map(item -> Long.valueOf(item.getSenderTownId())).collect(Collectors.toSet()));
             addressSet.addAll(items.stream().filter(item -> item.getSenderVillageId() != null).map(item -> Long.valueOf(item.getSenderVillageId())).collect(Collectors.toSet()));
-            CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = XfCompletableFuture.areaMapFuture(areaFeign, null, addressSet);
+            CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = CustomerXfCompletableFuture.areaMapFuture(areaFeign, null, addressSet);
 
             // 物品详细  数量
             Set<String> cargoSet = items.stream().map(item -> item.getId()).collect(Collectors.toSet());
-            CompletableFuture<Map<String, OrderCargoDto>> cargoMapFuture = XfCompletableFuture.cargoMapFuture(cargoFeign, cargoSet);
+            CompletableFuture<Map<String, OrderCargoDto>> cargoMapFuture = CustomerXfCompletableFuture.cargoMapFuture(cargoFeign, cargoSet);
 
             // 运单
             Set<String> transportOrderDTOSet = items.stream().map(item -> item.getId()).collect(Collectors.toSet());
-            CompletableFuture<Map<String, TransportOrderDTO>> transportOrderMapFuture = XfCompletableFuture.transportOrderMapFuture(transportOrderFeign, transportOrderDTOSet);
+            CompletableFuture<Map<String, TransportOrderDTO>> transportOrderMapFuture = CustomerXfCompletableFuture.transportOrderMapFuture(transportOrderFeign, transportOrderDTOSet);
             //派送信息
             Set<String> iPickupDispatchTaskSet = items.stream().map(item -> item.getId()).collect(Collectors.toSet());
             // 任务类型，1为取件任务，2为派件任务
-            CompletableFuture<Map<String, TaskPickupDispatchDTO>> taskPickupDispatchPullMapFuture = XfCompletableFuture.taskTranSportMapFuture(pickupDispatchTaskFeign, iPickupDispatchTaskSet, PickupDispatchTaskType.PICKUP.getCode());
-            CompletableFuture<Map<String, TaskPickupDispatchDTO>> taskPickupDispatchPushMapFuture = XfCompletableFuture.
+            CompletableFuture<Map<String, TaskPickupDispatchDTO>> taskPickupDispatchPullMapFuture = CustomerXfCompletableFuture.taskTranSportMapFuture(pickupDispatchTaskFeign, iPickupDispatchTaskSet, PickupDispatchTaskType.PICKUP.getCode());
+            CompletableFuture<Map<String, TaskPickupDispatchDTO>> taskPickupDispatchPushMapFuture = CustomerXfCompletableFuture.
                     taskTranSportMapFuture(pickupDispatchTaskFeign, iPickupDispatchTaskSet, PickupDispatchTaskType.DISPATCH.getCode());
 
             // 统一获取
@@ -1146,11 +1146,11 @@ public class MailingController {
                 CustomerOrderDTO customerOrderDto = new CustomerOrderDTO(item, areaMap, cargoMap, transportOrderMap, taskPickupDispatchPullMap, taskPickupDispatchPushMap);
                 String id = customerOrderDto.getId();
                 // 列表数据已按 memberId/收件手机号过滤，直接调用内部组装，避免被路由入口的归属校验误拦
-                List<RouteDTO> routeList = (List<RouteDTO>) doRoute(id).get("data");
+                List<CustomerRouteDTO> routeList = (List<CustomerRouteDTO>) doRoute(id).get("data");
                 if (!CollectionUtils.isEmpty(routeList)) {
                     customerOrderDto.setRouteDTO(routeList.get(0));
                 } else {
-                    customerOrderDto.setRouteDTO(RouteDTO.builder().build());
+                    customerOrderDto.setRouteDTO(CustomerRouteDTO.builder().build());
                 }
                 return customerOrderDto;
             }).collect(Collectors.toList());
@@ -1298,7 +1298,7 @@ public class MailingController {
      */
     @SneakyThrows
     private Result doRoute(String id) {
-        List<RouteDTO> result = new ArrayList<>();
+        List<CustomerRouteDTO> result = new ArrayList<>();
         //订单信息
         OrderDTO orderDTO = orderFeign.findById(id);
         //快递员信息
@@ -1320,11 +1320,11 @@ public class MailingController {
         //派送任务
         TaskPickupDispatchDTO taskPickupDispatchPushDTO = taskPickupDispatchDTOMap.get(2);
 
-        RouteDTO.RouteDTOBuilder builder;
+        CustomerRouteDTO.CustomerRouteDTOBuilder builder;
         /**
          * 构建取件阶段路由 可能是取消
          */
-        builder = RouteDTO.builder();
+        builder = CustomerRouteDTO.builder();
         // 已取消
 
         // 待揽收  计划取件时间  已揽收 实际取件时间
@@ -1365,12 +1365,12 @@ public class MailingController {
             agencySet.addAll(transportTaskDTOs.stream().map(TaskTransportDTO::getEndOrgId)
                     .filter(Objects::nonNull).map(String::valueOf).collect(Collectors.toSet()));
 
-            CompletableFuture<Map<Long, OrgDTO>> orgMapFeture = XfCompletableFuture.agencyMapFuture(orgFeign, null, agencySet, null);
+            CompletableFuture<Map<Long, OrgDTO>> orgMapFeture = CustomerXfCompletableFuture.agencyMapFuture(orgFeign, null, agencySet, null);
             Map<Long, OrgDTO> orgMap = orgMapFeture.get();
             for (TaskTransportDTO taskTranSport : transportTaskDTOs) {
                 if (null != taskTranSport.getActualPickUpTime()) {
                     //实际提货时间 不为空证明已提货
-                    builder = RouteDTO.builder();
+                    builder = CustomerRouteDTO.builder();
                     builder.status(OrderStatus.IN_TRANSIT.getCode());
                     builder.time(taskTranSport.getActualPickUpTime());
                     // 获取发车机构
@@ -1380,7 +1380,7 @@ public class MailingController {
                 }
                 if (null != taskTranSport.getActualDepartureTime()) {
                     //实际发车时间
-                    builder = RouteDTO.builder();
+                    builder = CustomerRouteDTO.builder();
                     builder.status(OrderStatus.IN_TRANSIT.getCode());
                     builder.time(taskTranSport.getActualDepartureTime());
                     builder.msg("快递已发车");
@@ -1389,7 +1389,7 @@ public class MailingController {
 
                 if (null != taskTranSport.getActualArrivalTime()) {
                     //实际发车时间
-                    builder = RouteDTO.builder();
+                    builder = CustomerRouteDTO.builder();
                     builder.status(OrderStatus.IN_TRANSIT.getCode());
                     builder.time(taskTranSport.getActualArrivalTime());
                     // 获取发车机构
@@ -1407,7 +1407,7 @@ public class MailingController {
         if (null != taskPickupDispatchPushDTO) {
             // 派送中 有出库时间表示正在派送
             if (taskPickupDispatchPushDTO.getActualStartTime() != null) {
-                builder = RouteDTO.builder();
+                builder = CustomerRouteDTO.builder();
                 builder.time(taskPickupDispatchPushDTO.getActualStartTime());
                 builder.status(OrderStatus.DISPATCHING.getCode());
                 Long userId = taskPickupDispatchPushDTO.getCourierId();
@@ -1424,7 +1424,7 @@ public class MailingController {
             }
             // 已签收 派送完成时间
             if (taskPickupDispatchPushDTO.getActualEndTime() != null && taskPickupDispatchPushDTO.getSignStatus() != null) {
-                builder = RouteDTO.builder();
+                builder = CustomerRouteDTO.builder();
                 builder.time(taskPickupDispatchPushDTO.getActualEndTime());
                 builder.status(OrderStatus.RECEIVED.getCode());
                 List<OrderCargoDto> cargos = cargoFeign.findAll(null, id);

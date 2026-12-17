@@ -13,9 +13,9 @@ import com.itxinfei.logistics.feign.UserFeign;
 import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.AreaFeign;
 import com.itxinfei.logistics.feign.transportline.TransportTripsFeign;
-import com.itxinfei.logistics.util.BeanUtil;
-import com.itxinfei.logistics.util.Rx;
-import com.itxinfei.logistics.vo.AreaSimpleVo;
+import com.itxinfei.logistics.util.DriverBeanUtil;
+import com.itxinfei.logistics.util.DriverRx;
+import com.itxinfei.logistics.vo.DriverAreaSimpleVo;
 import com.itxinfei.logistics.vo.SysUserVo;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.util.CollectionUtils;
@@ -28,7 +28,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
-public class XfCompletableFuture {
+public class DriverXfCompletableFuture {
     /**
      * 获取map类型用户数据集合
      *
@@ -54,7 +54,7 @@ public class XfCompletableFuture {
             if (result != null) {
                 userList.addAll(result);
             }
-            return userList.stream().map(user -> BeanUtil.parseUser2Vo(user, null, null)).collect(Collectors.toMap(SysUserVo::getUserId, vo -> vo));
+            return userList.stream().map(user -> DriverBeanUtil.parseUser2Vo(user, null, null)).collect(Collectors.toMap(SysUserVo::getUserId, vo -> vo));
         });
     }
 
@@ -74,7 +74,7 @@ public class XfCompletableFuture {
             }
             List<OrgDTO> result = feign.list(agencyType, new ArrayList<>(ids), countyId, null, null);
             // 远程调用失败(fallback 返回 null)按空列表降级
-            return Rx.list(result);
+            return DriverRx.list(result);
         });
     }
 
@@ -84,8 +84,8 @@ public class XfCompletableFuture {
             return CompletableFuture.completedFuture(new HashMap<>());
         }
         List<AreaDTO> result = feign.findAll(parentId, new ArrayList<>(areaSet));
-        // 远程调用结果可能为 null，统一通过 Rx 安全取值，避免 NPE
-        return AsyncRequestHeaders.supplyAsync(() -> Rx.list(result).stream().map(BeanUtil::parseArea2Vo).collect(Collectors.toMap(AreaSimpleVo::getId, vo -> vo)));
+        // 远程调用结果可能为 null，统一通过 DriverRx 安全取值，避免 NPE
+        return AsyncRequestHeaders.supplyAsync(() -> DriverRx.list(result).stream().map(DriverBeanUtil::parseArea2Vo).collect(Collectors.toMap(DriverAreaSimpleVo::getId, vo -> vo)));
     }
 
     public static CompletableFuture<Map> tripMapFuture(TransportTripsFeign feign, Set<String> tripSet) {
@@ -95,7 +95,7 @@ public class XfCompletableFuture {
                 return new HashMap<>();
             }
             List<TransportTripsDto> transportTripsDtoList = feign.findAll(null, new ArrayList<>(tripSet));
-            return Rx.list(transportTripsDtoList).stream().collect(Collectors.toMap(TransportTripsDto::getId, TransportTripsDto::getName));
+            return DriverRx.list(transportTripsDtoList).stream().collect(Collectors.toMap(TransportTripsDto::getId, TransportTripsDto::getName));
         });
     }
 

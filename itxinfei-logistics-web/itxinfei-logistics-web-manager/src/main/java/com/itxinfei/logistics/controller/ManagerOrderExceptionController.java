@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("order-exception")
 @RequiredArgsConstructor
 @Tag(name = "订单异常(ORD-04)")
-public class OrderExceptionController {
+public class ManagerOrderExceptionController {
 
     private final OrderExceptionFeign orderExceptionFeign;
 

@@ -3,8 +3,8 @@ package com.itxinfei.logistics.controller;
 import com.itxinfei.logistics.DTO.AreaDTO;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.AreaFeign;
-import com.itxinfei.logistics.util.Rx;
-import com.itxinfei.logistics.vo.AreaSimpleVo;
+import com.itxinfei.logistics.util.CustomerRx;
+import com.itxinfei.logistics.vo.CustomerAreaSimpleVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,11 +23,11 @@ import java.util.stream.Collectors;
 @RequestMapping("common")
 @Tag(name = "公共信息")
 @Slf4j
-public class CommonController {
+public class CustomerCommonController {
 
     private final AreaFeign areaFeign;
 
-    public CommonController(AreaFeign areaFeign) {
+    public CustomerCommonController(AreaFeign areaFeign) {
         this.areaFeign = areaFeign;
     }
 
@@ -35,10 +35,10 @@ public class CommonController {
     @GetMapping(value = "/area/simple")
     public Result areaSimple(@Parameter(description = "父级id，无父级为0", required = true, example = "0")
                              @RequestParam(value = "parentId") String parentId) {
-        // Feign 直接返回裸 List，远程失败可能为 null，统一通过 Rx 安全取值，避免 NPE
-        List<AreaDTO> areas = Rx.list(areaFeign.findAll(StringUtils.isEmpty(parentId) ? null : Long.valueOf(parentId), null));
+        // Feign 直接返回裸 List，远程失败可能为 null，统一通过 CustomerRx 安全取值，避免 NPE
+        List<AreaDTO> areas = CustomerRx.list(areaFeign.findAll(StringUtils.isEmpty(parentId) ? null : Long.valueOf(parentId), null));
         return Result.ok().put("data", areas.stream().map(area -> {
-            AreaSimpleVo vo = new AreaSimpleVo();
+            CustomerAreaSimpleVo vo = new CustomerAreaSimpleVo();
             if (area != null && area.getId() != null) {
                 BeanUtils.copyProperties(area, vo);
                 vo.setId(String.valueOf(area.getId()));

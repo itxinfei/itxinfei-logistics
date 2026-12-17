@@ -27,7 +27,7 @@ import java.util.Map;
 @RequestMapping("price-agreement")
 @RequiredArgsConstructor
 @Tag(name = "客户价格协议(费率卡)")
-public class PriceAgreementController {
+public class ManagerPriceAgreementController {
 
     private final PriceAgreementFeign priceAgreementFeign;
 

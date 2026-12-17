@@ -30,6 +30,7 @@ import java.util.concurrent.TimeUnit;
  * <p>它会：起监听 18613 → 调 {@link Jt808Simulator} 上报 5 个点 → 打印收到的 MQ 报文 → 关闭。</p>
  */
 public final class Jt808LocalHarness {
+private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(Jt808LocalHarness.class);
 
     /** 冒烟台端口，特意避开生产的 8613，防止误连 */
     private static final int PORT = 18613;
@@ -42,7 +43,7 @@ public final class Jt808LocalHarness {
         RabbitSender stub = new RabbitSender() {
             @Override
             public void sendGpsTrace(String truckId, String message) {
-                System.out.println("[冒烟台] 捕获到轨迹消息 truckId=" + truckId + " json=" + message);
+                log.info("[冒烟台] 捕获到轨迹消息 truckId={} json={}", truckId, message);
             }
         };
         Jt808Handler handler = new Jt808Handler(stub);
@@ -66,13 +67,13 @@ public final class Jt808LocalHarness {
                         }
                     });
             ChannelFuture future = bootstrap.bind(PORT).sync();
-            System.out.println("[冒烟台] 已监听 " + PORT + "，开始模拟终端上报…");
+            log.info("[冒烟台] 已监听 {}", PORT + "，开始模拟终端上报…");
 
             Jt808Simulator.main(new String[]{"127.0.0.1", String.valueOf(PORT), "13800138000", "5", "100"});
 
             Thread.sleep(500);
             future.channel().close();
-            System.out.println("[冒烟台] 结束");
+            log.info("[冒烟台] 结束");
         } finally {
             boss.shutdownGracefully();
             worker.shutdownGracefully();

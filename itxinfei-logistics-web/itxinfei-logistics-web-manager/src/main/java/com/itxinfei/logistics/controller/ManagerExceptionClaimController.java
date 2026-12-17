@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("exception-claim")
 @RequiredArgsConstructor
 @Tag(name = "异常理赔(EXC-01)")
-public class ExceptionClaimController {
+public class ManagerExceptionClaimController {
 
     private final ExceptionClaimFeign exceptionClaimFeign;
 

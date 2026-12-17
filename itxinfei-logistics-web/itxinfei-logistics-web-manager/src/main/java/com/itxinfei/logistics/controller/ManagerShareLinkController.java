@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("share-link")
 @RequiredArgsConstructor
 @Tag(name = "运单分享链接")
-public class ShareLinkController {
+public class ManagerShareLinkController {
 
     private final ShareLinkFeign shareLinkFeign;
 

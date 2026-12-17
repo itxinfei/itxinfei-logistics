@@ -14,7 +14,7 @@ import java.util.Map;
  * 消息/面单模板内部 Feign（P2-2）。
  *
  * <p>模板由 itxinfei-logistics-dispatch 持有（短信发送链路在同服务），管理端只在 web-manager 做薄转发 + 权限码校验，
- * 契约与 {@code com.itxinfei.logistics.controller.MessageTemplateController} 一致。</p>
+ * 契约与 {@code com.itxinfei.logistics.controller.ManagerMessageTemplateController} 一致。</p>
  */
 @FeignClient(name = "itxinfei-logistics-dispatch", path = "/message-template")
 public interface MessageTemplateFeign {

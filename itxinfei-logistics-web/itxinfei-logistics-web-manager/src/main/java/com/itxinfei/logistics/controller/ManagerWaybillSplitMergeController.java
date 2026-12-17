@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("waybill-split-merge")
 @RequiredArgsConstructor
 @Tag(name = "运单拆合单(ORD-05)")
-public class WaybillSplitMergeController {
+public class ManagerWaybillSplitMergeController {
 
     private final TransportOrderFeign transportOrderFeign;
 

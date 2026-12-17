@@ -49,14 +49,14 @@ import java.util.List;
 @RestController
 @Tag(name = "配载方案API")
 @RequestMapping("dispatch/load-plan")
-public class LoadPlanController {
+public class ManagerLoadPlanController {
 
     private final LoadPlanPreviewService loadPlanPreviewService;
     private final LoadPlanFeign loadPlanFeign;
     private final TransportLineFeign transportLineFeign;
     private final OrgFeign orgFeign;
 
-    public LoadPlanController(LoadPlanPreviewService loadPlanPreviewService,
+    public ManagerLoadPlanController(LoadPlanPreviewService loadPlanPreviewService,
                               LoadPlanFeign loadPlanFeign,
                               TransportLineFeign transportLineFeign,
                               OrgFeign orgFeign) {

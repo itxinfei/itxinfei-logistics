@@ -20,7 +20,7 @@ import com.itxinfei.logistics.feign.transportline.TransportLineFeign;
 import com.itxinfei.logistics.feign.transportline.TransportTripsFeign;
 import com.itxinfei.logistics.feign.truck.TruckFeign;
 import com.itxinfei.logistics.feign.truck.TruckTypeFeign;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.util.ManagerRx;
 import com.itxinfei.logistics.vo.dispatch.DispatchAssignForm;
 import com.itxinfei.logistics.vo.dispatch.DispatchBoardVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -137,7 +137,7 @@ public class DispatchBoardController {
             return Result.error(400, "承运车辆未绑定司机，请先在「车次管理」为该车辆绑定司机与车次");
         }
 
-        List<OrderDTO> orders = Rx.list(orderFeign.findByIds(form.getOrderIds()));
+        List<OrderDTO> orders = ManagerRx.list(orderFeign.findByIds(form.getOrderIds()));
         if (orders.isEmpty()) {
             return Result.error(404, "订单不存在或已变更状态");
         }
@@ -347,7 +347,7 @@ public class DispatchBoardController {
         if (StringUtils.isNotBlank(currentAgencyId)) {
             query.setCurrentAgencyId(currentAgencyId);
         }
-        List<OrderDTO> orders = Rx.list(orderFeign.list(query));
+        List<OrderDTO> orders = ManagerRx.list(orderFeign.list(query));
         if (orders.isEmpty()) {
             return Collections.emptyList();
         }
@@ -384,7 +384,7 @@ public class DispatchBoardController {
 
     /** 可用线路（启用状态），附带起止机构名称 */
     private List<DispatchBoardVO.Line> loadLines() {
-        List<TransportLineDto> lineDtos = Rx.list(transportLineFeign.findAll(null, null, null));
+        List<TransportLineDto> lineDtos = ManagerRx.list(transportLineFeign.findAll(null, null, null));
         if (lineDtos == null || lineDtos.isEmpty()) {
             return Collections.emptyList();
         }
@@ -439,7 +439,7 @@ public class DispatchBoardController {
         if (ids.isEmpty()) {
             return map;
         }
-        for (OrgDTO org : Rx.list(orgFeign.list(null, ids, null, null, null))) {
+        for (OrgDTO org : ManagerRx.list(orgFeign.list(null, ids, null, null, null))) {
             if (org != null && org.getId() != null) {
                 map.put(String.valueOf(org.getId()), org);
             }

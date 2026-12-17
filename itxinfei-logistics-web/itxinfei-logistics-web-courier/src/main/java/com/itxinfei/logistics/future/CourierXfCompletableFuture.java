@@ -9,7 +9,7 @@ import com.itxinfei.logistics.feign.AreaFeign;
 import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.util.CourierRx;
 import org.springframework.util.CollectionUtils;
 
 import java.util.*;
@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
  * 按 id 批量查询恒空，组装 DTO 时 NPE 返回 500。禁止在此直接用裸
  * {@code CompletableFuture.supplyAsync} 做跨服务富化。
  */
-public class XfCompletableFuture {
+public class CourierXfCompletableFuture {
 
     public static final CompletableFuture<Map<Long, AreaDTO>> areaMapFuture(AreaFeign api, Long parentId, Set<Long> areaSet) {
         // D-02 空集守卫（《12》§8.1）：空集合打 Feign 会让下游 findAll 无 WHERE 条件全表扫描
@@ -33,8 +33,8 @@ public class XfCompletableFuture {
             return CompletableFuture.completedFuture(new HashMap<>());
         }
         return AsyncRequestHeaders.supplyAsync(() -> {
-            // 修改点：远程调用结果可能为 null（fallback），统一通过 Rx 安全取值，避免 NPE
-            List<AreaDTO> result = Rx.list(api.findAll(parentId, new ArrayList<>(areaSet)));
+            // 修改点：远程调用结果可能为 null（fallback），统一通过 CourierRx 安全取值，避免 NPE
+            List<AreaDTO> result = CourierRx.list(api.findAll(parentId, new ArrayList<>(areaSet)));
             return result.stream().collect(Collectors.toMap(AreaDTO::getId, vo -> vo));
         });
     }
@@ -53,8 +53,8 @@ public class XfCompletableFuture {
             if (CollectionUtils.isEmpty(ids)) {
                 return new HashMap<>();
             }
-            // 修改点：Feign 裸返回可能为 null，统一通过 Rx 安全取值，避免 NPE
-            List<OrgDTO> result = Rx.list(api.list(agencyType, new ArrayList<>(ids), countyId, null, null));
+            // 修改点：Feign 裸返回可能为 null，统一通过 CourierRx 安全取值，避免 NPE
+            List<OrgDTO> result = CourierRx.list(api.list(agencyType, new ArrayList<>(ids), countyId, null, null));
             return result.stream().collect(Collectors.toMap(OrgDTO::getId, org -> org));
         });
     }
@@ -72,8 +72,8 @@ public class XfCompletableFuture {
             if (CollectionUtils.isEmpty(orderSet)) {
                 return new HashMap<>();
             }
-            // 修改点：Feign 直接返回 List 可能为 null，统一通过 Rx 安全取值；OrderFeign 仍为 String 契约，边界转换
-            List<OrderDTO> result = Rx.list(api.findByIds(orderSet.stream().map(String::valueOf).collect(Collectors.toList())));
+            // 修改点：Feign 直接返回 List 可能为 null，统一通过 CourierRx 安全取值；OrderFeign 仍为 String 契约，边界转换
+            List<OrderDTO> result = CourierRx.list(api.findByIds(orderSet.stream().map(String::valueOf).collect(Collectors.toList())));
             return result.stream().collect(Collectors.toMap(OrderDTO::getId, item -> item));
         });
     }
@@ -91,8 +91,8 @@ public class XfCompletableFuture {
             if (CollectionUtils.isEmpty(orderSet)) {
                 return new HashMap<>();
             }
-            // 修改点：Feign 直接返回 List 可能为 null，统一通过 Rx 安全取值
-            List<TransportOrderDTO> result = Rx.list(api.findByOrderIds(new ArrayList<>(orderSet)));
+            // 修改点：Feign 直接返回 List 可能为 null，统一通过 CourierRx 安全取值
+            List<TransportOrderDTO> result = CourierRx.list(api.findByOrderIds(new ArrayList<>(orderSet)));
             return result.stream().collect(Collectors.toMap(TransportOrderDTO::getOrderId, item -> item, (v1, v2) -> v1));
         });
     }

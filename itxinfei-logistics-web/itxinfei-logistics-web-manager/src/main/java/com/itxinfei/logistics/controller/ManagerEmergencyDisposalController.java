@@ -34,7 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("emergency-disposal")
 @RequiredArgsConstructor
 @Tag(name = "应急处置")
-public class EmergencyDisposalController {
+public class ManagerEmergencyDisposalController {
 
     private final EmergencyDisposalFeign emergencyDisposalFeign;
 

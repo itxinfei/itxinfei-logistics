@@ -1,7 +1,7 @@
 package com.itxinfei.logistics.config;
 
 import com.itxinfei.logistics.common.interceptor.TokenAuthInterceptor;
-import com.itxinfei.logistics.interceptor.OperLogInterceptor;
+import com.itxinfei.logistics.interceptor.ManagerOperLogInterceptor;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import org.springframework.context.annotation.Bean;
@@ -15,13 +15,13 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * 文档地址：http://localhost:8186/swagger-ui/index.html
  */
 @Configuration
-public class SwaggerConfig implements WebMvcConfigurer {
+public class ManagerSwaggerConfig implements WebMvcConfigurer {
 
-    private final OperLogInterceptor operLogInterceptor;
+    private final ManagerOperLogInterceptor operLogInterceptor;
 
     // 修改点：构造器参数加 @Lazy 破启动期 Bean 循环依赖（swaggerConfig→operLogInterceptor→LogFeign→环，
     // P0-9 部署联调暴露的启动失败；@Lazy 生成代理延迟到首次使用时解析 LogFeign，拦截器注册行为不变）
-    public SwaggerConfig(@Lazy OperLogInterceptor operLogInterceptor) {
+    public ManagerSwaggerConfig(@Lazy ManagerOperLogInterceptor operLogInterceptor) {
         this.operLogInterceptor = operLogInterceptor;
     }
 

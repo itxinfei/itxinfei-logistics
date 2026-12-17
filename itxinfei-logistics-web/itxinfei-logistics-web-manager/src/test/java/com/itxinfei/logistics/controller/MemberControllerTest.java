@@ -48,7 +48,7 @@ class MemberControllerTest {
     private MemberFeign memberFeign;
 
     @InjectMocks
-    private MemberController controller;
+    private ManagerMemberController controller;
 
     private static MemberDTO member(String phone, String idCardNo) {
         MemberDTO dto = new MemberDTO();

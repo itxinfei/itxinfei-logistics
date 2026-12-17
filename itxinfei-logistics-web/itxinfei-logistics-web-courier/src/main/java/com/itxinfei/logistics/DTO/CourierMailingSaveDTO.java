@@ -5,7 +5,7 @@ import lombok.Data;
 
 @Data
 @Schema(description = "预估总价模型")
-public class MailingSaveDTO {
+public class CourierMailingSaveDTO {
     /**
      * 付款方式,1.预结2到付
      */

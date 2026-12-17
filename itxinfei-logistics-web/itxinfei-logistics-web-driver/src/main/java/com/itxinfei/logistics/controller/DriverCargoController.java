@@ -15,7 +15,7 @@ import com.itxinfei.logistics.common.utils.OwnershipAssert;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.util.DriverRx;
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.enums.loadplan.LoadPlanStatus;
 import com.itxinfei.logistics.enums.driverjob.DriverJobStatus;
@@ -30,9 +30,9 @@ import com.itxinfei.logistics.feign.DriverExceptionReportFeign;
 import com.itxinfei.logistics.feign.agency.AgencyScopeFeign;
 import com.itxinfei.logistics.feign.transportline.TransportTripsFeign;
 import com.itxinfei.logistics.feign.user.CourierScopeFeign;
-import com.itxinfei.logistics.future.XfCompletableFuture;
+import com.itxinfei.logistics.future.DriverXfCompletableFuture;
 import com.itxinfei.logistics.vo.AgencyVo;
-import com.itxinfei.logistics.vo.AreaSimpleVo;
+import com.itxinfei.logistics.vo.DriverAreaSimpleVo;
 import com.itxinfei.logistics.vo.SysUserVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -62,7 +62,7 @@ import java.util.stream.Collectors;
 @Tag(name = "司机作业单")
 @Controller
 @RequestMapping("business/cargo")
-public class CargoController {
+public class DriverCargoController {
 
     // 地理服务客户端（批3 收敛，替代 EntCoordSyncJob 静态 HTTP 调用）
     @org.springframework.beans.factory.annotation.Autowired
@@ -95,7 +95,7 @@ public class CargoController {
     /** C8《77》配载方案 Feign：发运前校验封签并走 WORK departure 权威推进 */
     private final LoadPlanFeign loadPlanFeign;
 
-    public CargoController(PickupDispatchTaskFeign pickupDispatchTaskFeign, AgencyScopeFeign agencyScopeFeign, OrderFeign orderFeign, TransportTaskFeign transportTaskFeign, DriverJobFeign driverJobFeign, OrgFeign orgFeign, AreaFeign areaFeign, TransportOrderFeign transportOrderFeign, TransportTripsFeign transportTripsFeign, UserFeign userFeign,CourierScopeFeign courierScopeFeign, DriverExceptionReportFeign driverExceptionReportFeign, LoadPlanFeign loadPlanFeign) {
+    public DriverCargoController(PickupDispatchTaskFeign pickupDispatchTaskFeign, AgencyScopeFeign agencyScopeFeign, OrderFeign orderFeign, TransportTaskFeign transportTaskFeign, DriverJobFeign driverJobFeign, OrgFeign orgFeign, AreaFeign areaFeign, TransportOrderFeign transportOrderFeign, TransportTripsFeign transportTripsFeign, UserFeign userFeign,CourierScopeFeign courierScopeFeign, DriverExceptionReportFeign driverExceptionReportFeign, LoadPlanFeign loadPlanFeign) {
         this.pickupDispatchTaskFeign = pickupDispatchTaskFeign;
         this.agencyScopeFeign = agencyScopeFeign;
         this.orderFeign = orderFeign;
@@ -140,16 +140,16 @@ public class CargoController {
         driverJobDTO.setDriverId(Long.valueOf(driverId));
 
         log.info("待提货列表列表 PARAMS:{}", driverJobDTO);
-        // 修改点：远程调用返回 PageResponse 可能为 null，统一通过 Rx 安全取值，避免 NPE
+        // 修改点：远程调用返回 PageResponse 可能为 null，统一通过 DriverRx 安全取值，避免 NPE
         PageResponse<DriverJobDTO> result = driverJobFeign.findByPage(driverJobDTO);
-        List<DriverJobDTO> items = Rx.items(result);
+        List<DriverJobDTO> items = DriverRx.items(result);
         log.info("待提货列表列表 RESULT:{}", items);
         if(items.size()>0){
 // 查询地址
             Set<Long> agencySet = new HashSet<>();
             agencySet.addAll(items.stream().map(item -> item.getStartOrgId()).collect(Collectors.toSet()));
             agencySet.addAll(items.stream().map(item -> item.getEndOrgId()).collect(Collectors.toSet()));
-            CompletableFuture<List<OrgDTO>> agencyListFuture = XfCompletableFuture.agencyListFuture(orgFeign, null, agencySet, null);
+            CompletableFuture<List<OrgDTO>> agencyListFuture = DriverXfCompletableFuture.agencyListFuture(orgFeign, null, agencySet, null);
             List<OrgDTO> agencyList = agencyListFuture.get();
 
             // 查询地区
@@ -158,10 +158,10 @@ public class CargoController {
             areaSet.addAll(agencyList.stream().map(item -> item.getCityId()).collect(Collectors.toSet()));
             areaSet.addAll(agencyList.stream().map(item -> item.getCountyId()).collect(Collectors.toSet()));
 
-            CompletableFuture<Map> areaMapFuture = XfCompletableFuture.areaMapFuture(areaFeign, null, areaSet);
+            CompletableFuture<Map> areaMapFuture = DriverXfCompletableFuture.areaMapFuture(areaFeign, null, areaSet);
 
             Set<Long> taskTransportSet = items.stream().map(item -> item.getTaskTransportId()).collect(Collectors.toSet());
-            CompletableFuture<Map<Long, TaskTransportDTO>> taskTransportFuture = XfCompletableFuture.taskTramsportMapFuture(transportTaskFeign, taskTransportSet);
+            CompletableFuture<Map<Long, TaskTransportDTO>> taskTransportFuture = DriverXfCompletableFuture.taskTramsportMapFuture(transportTaskFeign, taskTransportSet);
 
             Map<Long, TaskTransportDTO> taskTransportMap = taskTransportFuture.get();
             Map areaMap = areaMapFuture.get();
@@ -170,9 +170,9 @@ public class CargoController {
                 AgencyVo agencyVo = new AgencyVo();
                 BeanUtils.copyProperties(item, agencyVo);
                 agencyVo.setId(item.getId().toString());
-                agencyVo.setProvince((AreaSimpleVo) areaMap.get(item.getProvinceId()));
-                agencyVo.setCity((AreaSimpleVo) areaMap.get(item.getCityId()));
-                agencyVo.setCounty((AreaSimpleVo) areaMap.get(item.getCountyId()));
+                agencyVo.setProvince((DriverAreaSimpleVo) areaMap.get(item.getProvinceId()));
+                agencyVo.setCity((DriverAreaSimpleVo) areaMap.get(item.getCityId()));
+                agencyVo.setCounty((DriverAreaSimpleVo) areaMap.get(item.getCountyId()));
                 return agencyVo;
             }).collect(Collectors.toMap(AgencyVo::getId, vo -> vo));
 
@@ -240,9 +240,9 @@ public class CargoController {
         driverJobDTO.setId(StringUtils.isBlank(keyword) || !StringUtils.isNumeric(keyword) ? null : Long.valueOf(keyword));
 
         log.info("历史列表 PARAMS:{}", driverJobDTO);
-        // 修改点：远程调用返回 PageResponse 可能为 null，统一通过 Rx 安全取值，避免 NPE
+        // 修改点：远程调用返回 PageResponse 可能为 null，统一通过 DriverRx 安全取值，避免 NPE
         PageResponse<DriverJobDTO> result = driverJobFeign.findByPage(driverJobDTO);
-        List<DriverJobDTO> items = Rx.items(result);
+        List<DriverJobDTO> items = DriverRx.items(result);
         log.info("历史列表 RESULT:{}", items);
 
         List<CargoTranTaskDTO> cargoTranTaskDTOS = items.stream().map(item -> CargoTranTaskDTO.builder()
@@ -295,7 +295,7 @@ public class CargoController {
         Set<Long> agencySet = new HashSet<>();
         agencySet.add(driverJob.getStartOrgId());
         agencySet.add(driverJob.getEndOrgId());
-        CompletableFuture<List<OrgDTO>> agencyListFuture = XfCompletableFuture.agencyListFuture(orgFeign, null, agencySet, null);
+        CompletableFuture<List<OrgDTO>> agencyListFuture = DriverXfCompletableFuture.agencyListFuture(orgFeign, null, agencySet, null);
         List<OrgDTO> agencyList = agencyListFuture.get();
 
         // 查询地区
@@ -303,10 +303,10 @@ public class CargoController {
         areaSet.addAll(agencyList.stream().map(item -> item.getProvinceId()).collect(Collectors.toSet()));
         areaSet.addAll(agencyList.stream().map(item -> item.getCityId()).collect(Collectors.toSet()));
         areaSet.addAll(agencyList.stream().map(item -> item.getCountyId()).collect(Collectors.toSet()));
-        CompletableFuture<Map> areaMapFuture = XfCompletableFuture.areaMapFuture(areaFeign, null, areaSet);
+        CompletableFuture<Map> areaMapFuture = DriverXfCompletableFuture.areaMapFuture(areaFeign, null, areaSet);
 
         Set<Long> userSet = agencyList.stream().map(item -> item.getManagerId()).collect(Collectors.toSet());
-        CompletableFuture<Map> userMapFuture = XfCompletableFuture.userMapFuture(userFeign, userSet, null, null, null);
+        CompletableFuture<Map> userMapFuture = DriverXfCompletableFuture.userMapFuture(userFeign, userSet, null, null, null);
 
 
         Map areaMap = areaMapFuture.get();
@@ -316,9 +316,9 @@ public class CargoController {
             AgencyVo agencyVo = new AgencyVo();
             BeanUtils.copyProperties(item, agencyVo);
             agencyVo.setId(item.getId().toString());
-            agencyVo.setProvince((AreaSimpleVo) areaMap.get(item.getProvinceId()));
-            agencyVo.setCity((AreaSimpleVo) areaMap.get(item.getCityId()));
-            agencyVo.setCounty((AreaSimpleVo) areaMap.get(item.getCountyId()));
+            agencyVo.setProvince((DriverAreaSimpleVo) areaMap.get(item.getProvinceId()));
+            agencyVo.setCity((DriverAreaSimpleVo) areaMap.get(item.getCityId()));
+            agencyVo.setCounty((DriverAreaSimpleVo) areaMap.get(item.getCountyId()));
             agencyVo.setManager((SysUserVo) userMap.get(item.getManagerId()));
             return agencyVo;
         }).collect(Collectors.toMap(AgencyVo::getId, vo -> vo));
@@ -354,7 +354,7 @@ public class CargoController {
         Set<Long> agencySet = new HashSet<>();
         agencySet.add(driverJobDTO.getStartOrgId());
         agencySet.add(driverJobDTO.getEndOrgId());
-        CompletableFuture<List<OrgDTO>> agencyListFuture = XfCompletableFuture.agencyListFuture(orgFeign, null, agencySet, null);
+        CompletableFuture<List<OrgDTO>> agencyListFuture = DriverXfCompletableFuture.agencyListFuture(orgFeign, null, agencySet, null);
         List<OrgDTO> agencyList = agencyListFuture.get();
 
         // 查询地区
@@ -362,10 +362,10 @@ public class CargoController {
         areaSet.addAll(agencyList.stream().map(item -> item.getProvinceId()).collect(Collectors.toSet()));
         areaSet.addAll(agencyList.stream().map(item -> item.getCityId()).collect(Collectors.toSet()));
         areaSet.addAll(agencyList.stream().map(item -> item.getCountyId()).collect(Collectors.toSet()));
-        CompletableFuture<Map> areaMapFuture = XfCompletableFuture.areaMapFuture(areaFeign, null, areaSet);
+        CompletableFuture<Map> areaMapFuture = DriverXfCompletableFuture.areaMapFuture(areaFeign, null, areaSet);
 
         Set<Long> userSet = agencyList.stream().map(item -> item.getManagerId()).collect(Collectors.toSet());
-        CompletableFuture<Map> userMapFuture = XfCompletableFuture.userMapFuture(userFeign, userSet, null, null, null);
+        CompletableFuture<Map> userMapFuture = DriverXfCompletableFuture.userMapFuture(userFeign, userSet, null, null, null);
 
 
         Map areaMap = areaMapFuture.get();
@@ -375,9 +375,9 @@ public class CargoController {
             AgencyVo agencyVo = new AgencyVo();
             BeanUtils.copyProperties(item, agencyVo);
             agencyVo.setId(item.getId().toString());
-            agencyVo.setProvince((AreaSimpleVo) areaMap.get(item.getProvinceId()));
-            agencyVo.setCity((AreaSimpleVo) areaMap.get(item.getCityId()));
-            agencyVo.setCounty((AreaSimpleVo) areaMap.get(item.getCountyId()));
+            agencyVo.setProvince((DriverAreaSimpleVo) areaMap.get(item.getProvinceId()));
+            agencyVo.setCity((DriverAreaSimpleVo) areaMap.get(item.getCityId()));
+            agencyVo.setCounty((DriverAreaSimpleVo) areaMap.get(item.getCountyId()));
             agencyVo.setManager((SysUserVo) userMap.get(item.getManagerId()));
             return agencyVo;
         }).collect(Collectors.toMap(AgencyVo::getId, vo -> vo));
@@ -462,7 +462,7 @@ public class CargoController {
         processingQuery.setStatus(DriverJobStatus.PROCESSING.getCode());
         processingQuery.setDriverId(Long.valueOf(driverId));
         PageResponse<DriverJobDTO> processingPage = driverJobFeign.findByPage(processingQuery);
-        List<DriverJobDTO> processingJobs = Rx.items(processingPage);
+        List<DriverJobDTO> processingJobs = DriverRx.items(processingPage);
         if (!processingJobs.isEmpty()) {
             // 断点续提放行条件：在途作业单有且只有当前这一单即可续提。
             // 不能附加"运输任务未推进到 PROCESSING"——WORK departure 会先把任务推到 PROCESSING，
@@ -777,8 +777,8 @@ public class CargoController {
                     if (StringUtils.isBlank(courierId)) {
                         //岗位id
                         Long stationId = StaticStation.COURIER_ID;
-                        // Feign 直接返回裸 List，降级时为 null，经 Rx.list 安全取值
-                        List<UserDTO> userList = Rx.list(userFeign.list(null, stationId, null, endOrgId));
+                        // Feign 直接返回裸 List，降级时为 null，经 DriverRx.list 安全取值
+                        List<UserDTO> userList = DriverRx.list(userFeign.list(null, stationId, null, endOrgId));
                         if (!userList.isEmpty()) {
                             UserDTO user = userList.get(0);
                             courierId = user.getId().toString();

@@ -1,7 +1,7 @@
 package com.itxinfei.logistics.controller;
 
 
-import com.itxinfei.logistics.feign.AttachmentClient;
+import com.itxinfei.logistics.feign.CustomerAttachmentClient;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -24,12 +24,12 @@ import org.springframework.web.multipart.MultipartFile;
 @Tag(name = "文件上传")
 @Controller
 @RequestMapping("attachment")
-public class AttachmentController {
+public class CustomerAttachmentController {
 
-    private final AttachmentClient attachmentClient;
+    private final CustomerAttachmentClient attachmentClient;
 
 
-    public AttachmentController(AttachmentClient attachmentClient) {
+    public CustomerAttachmentController(CustomerAttachmentClient attachmentClient) {
         this.attachmentClient = attachmentClient;
     }
 

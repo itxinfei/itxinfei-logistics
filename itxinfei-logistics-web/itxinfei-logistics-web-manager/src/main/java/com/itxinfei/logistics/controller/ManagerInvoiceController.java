@@ -40,7 +40,7 @@ import java.util.stream.Collectors;
 @RequestMapping("invoice")
 @RequiredArgsConstructor
 @Tag(name = "电子发票(开票)")
-public class InvoiceController {
+public class ManagerInvoiceController {
 
     private final InvoiceFeign invoiceFeign;
     private final MemberFeign memberFeign;

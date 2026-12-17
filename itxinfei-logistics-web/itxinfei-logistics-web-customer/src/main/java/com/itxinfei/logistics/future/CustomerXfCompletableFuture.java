@@ -12,7 +12,7 @@ import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.PickupDispatchTaskFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
 import com.itxinfei.logistics.common.context.AsyncRequestHeaders;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.util.CustomerRx;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.CollectionUtils;
 
@@ -21,7 +21,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 @Slf4j
-public class XfCompletableFuture {
+public class CustomerXfCompletableFuture {
 
 
     public static final CompletableFuture<Map<Long, AreaDTO>> areaMapFuture(AreaFeign api, Long parentId, Set<Long> areaSet) {
@@ -29,10 +29,10 @@ public class XfCompletableFuture {
         if (areaSet == null || areaSet.isEmpty()) {
             return CompletableFuture.completedFuture(new HashMap<>());
         }
-        // Feign 直接返回裸 List（无 R 包装），远程失败可能为 null，统一通过 Rx 安全取值
+        // Feign 直接返回裸 List（无 R 包装），远程失败可能为 null，统一通过 CustomerRx 安全取值
         List<AreaDTO> result = api.findAll(parentId, new ArrayList<>(areaSet));
         return AsyncRequestHeaders.supplyAsync(() ->
-                Rx.list(result).stream().collect(Collectors.toMap(AreaDTO::getId, vo -> vo)));
+                CustomerRx.list(result).stream().collect(Collectors.toMap(AreaDTO::getId, vo -> vo)));
     }
 
     /**

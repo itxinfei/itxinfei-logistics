@@ -24,7 +24,7 @@ import java.util.Map;
 @RequestMapping("order-fee")
 @RequiredArgsConstructor
 @Tag(name = "订单附加费明细")
-public class OrderFeeController {
+public class ManagerOrderFeeController {
 
     private final OrderFeeFeign orderFeeFeign;
 

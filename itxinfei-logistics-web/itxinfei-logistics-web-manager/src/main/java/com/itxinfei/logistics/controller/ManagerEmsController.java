@@ -35,7 +35,7 @@ import java.util.Map;
 @RequestMapping("/ems")
 @RequiredArgsConstructor
 @Tag(name = "EMS快递管理")
-public class EmsController {
+public class ManagerEmsController {
 
     private final EmsIntakeFeign emsIntakeFeign;
     private final EmsSortFeign emsSortFeign;

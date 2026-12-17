@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("freight-approval")
 @RequiredArgsConstructor
 @Tag(name = "运费审批(POD-08)")
-public class FreightApprovalController {
+public class ManagerFreightApprovalController {
 
     private final FreightApprovalFeign freightApprovalFeign;
 

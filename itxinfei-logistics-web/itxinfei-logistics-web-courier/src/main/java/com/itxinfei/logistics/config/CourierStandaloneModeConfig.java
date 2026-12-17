@@ -42,7 +42,7 @@ import java.util.List;
  */
 @Configuration
 @Profile("standalone")
-public class StandaloneModeConfig {
+public class CourierStandaloneModeConfig {
 
     private static final String SVC_PREFIX = "/__svc/";
 

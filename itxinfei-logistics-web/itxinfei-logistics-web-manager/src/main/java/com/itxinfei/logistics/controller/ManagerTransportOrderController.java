@@ -18,8 +18,8 @@ import com.itxinfei.logistics.feign.UserFeign;
 import com.itxinfei.logistics.feign.transportline.TransportTripsFeign;
 import com.itxinfei.logistics.feign.truck.TruckFeign;
 import com.itxinfei.logistics.feign.webManager.WebManagerFeign;
-import com.itxinfei.logistics.util.BeanUtil;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.util.ManagerBeanUtil;
+import com.itxinfei.logistics.util.ManagerRx;
 import com.itxinfei.logistics.vo.work.TaskTransportVo;
 import com.itxinfei.logistics.vo.work.TransportOrderVo;
 import com.itxinfei.logistics.vo.base.userCenter.SysUserVo;
@@ -48,7 +48,7 @@ import java.util.Objects;
 @Tag(name = "运单相关Api")
 @RestController
 @RequestMapping("transport-order-manager")
-public class TransportOrderController {
+public class ManagerTransportOrderController {
     @Autowired
     private TransportOrderFeign transportOrderFeign;
     @Autowired
@@ -109,10 +109,10 @@ public class TransportOrderController {
                 }
             }
         }
-        // 远程调用返回 PageResponse 可能为 null，统一通过 Rx 安全取值，避免 NPE
+        // 远程调用返回 PageResponse 可能为 null，统一通过 ManagerRx 安全取值，避免 NPE
         PageResponse<TransportOrderDTO> dtoPageResponse = webManagerFeign.findTransportOrderByPage(dto);
-        List<TransportOrderDTO> dtoList = Rx.items(dtoPageResponse);
-        List<TransportOrderVo> voList = dtoList.stream().map(transportOrderDTO -> BeanUtil.parseTransportOrderDTO2Vo(transportOrderDTO, orderFeign, areaFeign)).collect(Collectors.toList());
+        List<TransportOrderDTO> dtoList = ManagerRx.items(dtoPageResponse);
+        List<TransportOrderVo> voList = dtoList.stream().map(transportOrderDTO -> ManagerBeanUtil.parseTransportOrderDTO2Vo(transportOrderDTO, orderFeign, areaFeign)).collect(Collectors.toList());
         return PageResponse.<TransportOrderVo>builder().items(voList).pagesize(vo.getPageSize()).page(vo.getPage())
                 .counts(dtoPageResponse != null ? dtoPageResponse.getCounts() : 0L)
                 .pages(dtoPageResponse != null ? dtoPageResponse.getPages() : 0L).build();
@@ -129,7 +129,7 @@ public class TransportOrderController {
             empty.setId(id);
             return empty;
         }
-        TransportOrderVo vo = BeanUtil.parseTransportOrderDTO2Vo(dto, orderFeign, areaFeign);
+        TransportOrderVo vo = ManagerBeanUtil.parseTransportOrderDTO2Vo(dto, orderFeign, areaFeign);
         if (vo.getOrder() != null && StringUtils.isNotEmpty(vo.getOrder().getId())) {
             //查询取派件任务信息
             TaskPickupDispatchDTO taskPickupDispatchQueryDTO = new TaskPickupDispatchDTO();
@@ -139,11 +139,11 @@ public class TransportOrderController {
                 taskPickupDispatchDTOList.forEach(taskPickupDispatchDTO -> {
                     if (String.valueOf(taskPickupDispatchDTO.getOrderId()).equals(vo.getOrder().getId()) && taskPickupDispatchDTO.getTaskType() == PickupDispatchTaskType.PICKUP.getCode()) {
                         //取件信息
-                        vo.setTaskPickup(BeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, orderFeign, areaFeign, orgFeign, userFeign));
+                        vo.setTaskPickup(ManagerBeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, orderFeign, areaFeign, orgFeign, userFeign));
                     }
                     if (String.valueOf(taskPickupDispatchDTO.getOrderId()).equals(vo.getOrder().getId()) && taskPickupDispatchDTO.getTaskType() == PickupDispatchTaskType.DISPATCH.getCode()) {
                         //派件信息
-                        vo.setTaskDispatch(BeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, orderFeign, areaFeign, orgFeign, userFeign));
+                        vo.setTaskDispatch(ManagerBeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, orderFeign, areaFeign, orgFeign, userFeign));
                     }
                 });
             }
@@ -153,11 +153,11 @@ public class TransportOrderController {
         List<TaskTransportDTO> taskTransportDTOList = transportTaskFeign.findAllByOrderIdOrTaskId(Long.valueOf(vo.getId()), null);
         if (taskTransportDTOList != null) {
             // 与运输任务分页同一口径：司机信息批量预置，避免逐个任务远程查（昨天只改了分页，此处遗漏）
-            Map<Long, List<SysUserVo>> driversByTaskId = BeanUtil.parseTaskDriversBatch(
+            Map<Long, List<SysUserVo>> driversByTaskId = ManagerBeanUtil.parseTaskDriversBatch(
                     taskTransportDTOList.stream().map(TaskTransportDTO::getId).filter(Objects::nonNull)
                             .collect(Collectors.toList()),
                     driverJobFeign, userFeign);
-            taskTransportDTOList.forEach(taskTransportDTO -> taskTransportVoList.add(BeanUtil.parseTaskTransportDTO2Vo(taskTransportDTO, transportTripsFeign, orgFeign, userFeign, truckFeign, transportOrderFeign, orderFeign, areaFeign, driverJobFeign, driversByTaskId)));
+            taskTransportDTOList.forEach(taskTransportDTO -> taskTransportVoList.add(ManagerBeanUtil.parseTaskTransportDTO2Vo(taskTransportDTO, transportTripsFeign, orgFeign, userFeign, truckFeign, transportOrderFeign, orderFeign, areaFeign, driverJobFeign, driversByTaskId)));
         }
         vo.setTaskTransports(taskTransportVoList);
         return vo;

@@ -6,11 +6,11 @@ import com.itxinfei.logistics.DTO.AreaDTO;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.component.MemberIdentityResolver;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.util.CustomerRx;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.AddressBookFeign;
 import com.itxinfei.logistics.feign.AreaFeign;
-import com.itxinfei.logistics.future.XfCompletableFuture;
+import com.itxinfei.logistics.future.CustomerXfCompletableFuture;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.SneakyThrows;
@@ -68,9 +68,9 @@ public class AddressBookController {
         pageSize = pp[1];
         // 认证账号 ID 解析为会员雪花 ID（未登录/未绑手机号抛异常由全局 advice 处理）
         String memberId = memberIdentityResolver.requireCurrentMemberId();
-        // 远程调用返回 PageResponse 可能为 null，统一通过 Rx 安全取值，避免 NPE
+        // 远程调用返回 PageResponse 可能为 null，统一通过 CustomerRx 安全取值，避免 NPE
         PageResponse<AddressBookDTO> result = addressBookFeign.page(page, pageSize, memberId, keyword);
-        List<AddressBookDTO> items = Rx.items(result);
+        List<AddressBookDTO> items = CustomerRx.items(result);
         Set<Long> areaSet = new HashSet<>();
         areaSet.addAll(items.stream().map(AddressBookDTO::getProvinceId).collect(Collectors.toSet()));
         areaSet.addAll(items.stream().map(AddressBookDTO::getCityId).collect(Collectors.toSet()));
@@ -78,7 +78,7 @@ public class AddressBookController {
         // 村级快递（P0）：地址簿已存乡镇/村 id，一并批量取区划名用于展示
         areaSet.addAll(items.stream().map(AddressBookDTO::getTownId).collect(Collectors.toSet()));
         areaSet.addAll(items.stream().map(AddressBookDTO::getVillageId).collect(Collectors.toSet()));
-        CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = XfCompletableFuture.areaMapFuture(areaFeign, null, areaSet);
+        CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = CustomerXfCompletableFuture.areaMapFuture(areaFeign, null, areaSet);
         Map<Long, AreaDTO> areaMap = areaMapFuture.get();
 
         // R2④：Feign 已直接返回 DTO，只需就地补齐省市区展示字段，不再反射拷贝
@@ -164,7 +164,7 @@ public class AddressBookController {
         areaSet.add(addressBook.getCountyId());
         areaSet.add(addressBook.getTownId());
         areaSet.add(addressBook.getVillageId());
-        CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = XfCompletableFuture.areaMapFuture(areaFeign, null, areaSet);
+        CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = CustomerXfCompletableFuture.areaMapFuture(areaFeign, null, areaSet);
         Map<Long, AreaDTO> areaMap = areaMapFuture.get();
 
         // R2④：Feign 已直接返回 DTO，就地补齐省市区展示字段，不再反射拷贝

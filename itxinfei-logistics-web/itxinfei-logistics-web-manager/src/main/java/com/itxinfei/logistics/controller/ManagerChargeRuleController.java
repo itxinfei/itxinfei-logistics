@@ -24,7 +24,7 @@ import java.util.Map;
 @RequestMapping("charge-rule")
 @RequiredArgsConstructor
 @Tag(name = "计费规则维护")
-public class ChargeRuleController {
+public class ManagerChargeRuleController {
 
     private final ChargeRuleFeign chargeRuleFeign;
 

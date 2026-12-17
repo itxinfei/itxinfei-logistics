@@ -11,8 +11,8 @@ import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.enums.org.OrgType;
 import com.itxinfei.logistics.feign.AreaFeign;
 import com.itxinfei.logistics.feign.OrgFeign;
-import com.itxinfei.logistics.future.XfCompletableFuture;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.future.CustomerXfCompletableFuture;
+import com.itxinfei.logistics.util.CustomerRx;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.SneakyThrows;
@@ -39,13 +39,13 @@ import java.util.stream.Collectors;
 @Tag(name = "网点自寄")
 @RestController
 @RequestMapping("agency")
-public class AgencyController {
+public class CustomerAgencyController {
 
     private final OrgFeign orgFeign;
 
     private final AreaFeign areaFeign;
 
-    public AgencyController(OrgFeign orgFeign, AreaFeign areaFeign) {
+    public CustomerAgencyController(OrgFeign orgFeign, AreaFeign areaFeign) {
         this.orgFeign = orgFeign;
         this.areaFeign = areaFeign;
     }
@@ -67,15 +67,15 @@ public class AgencyController {
         page = pp[0];
         pagesize = pp[1];
 
-        // 远程调用返回 PageResponse<OrgDTO>，可能为 null；统一通过 Rx 取 items，避免 NPE
+        // 远程调用返回 PageResponse<OrgDTO>，可能为 null；统一通过 CustomerRx 取 items，避免 NPE
         PageResponse<OrgDTO> pageResult = orgFeign.pageLike(pagesize, page, keyword, cityId, latitude, longitude);
-        List<OrgDTO> records = Rx.items(pageResult);
+        List<OrgDTO> records = CustomerRx.items(pageResult);
 
         Set<Long> areaSet = new HashSet<>();
         records.stream().filter(item -> !ObjectUtils.isEmpty(item.getProvinceId())).forEach(item -> areaSet.add(item.getProvinceId()));
         records.stream().filter(item -> !ObjectUtils.isEmpty(item.getCityId())).forEach(item -> areaSet.add(item.getCityId()));
         records.stream().filter(item -> !ObjectUtils.isEmpty(item.getCountyId())).forEach(item -> areaSet.add(item.getCountyId()));
-        CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = XfCompletableFuture.areaMapFuture(areaFeign, null, areaSet);
+        CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = CustomerXfCompletableFuture.areaMapFuture(areaFeign, null, areaSet);
         Map<Long, AreaDTO> areaMap = areaMapFuture.get();
 
         List<Map> newRecords = records.stream().map(item -> {
@@ -124,7 +124,7 @@ public class AgencyController {
             if (!ObjectUtils.isEmpty(item.getCountyId())) areaSet.add(item.getCountyId());
             if (!ObjectUtils.isEmpty(item.getVillageId())) areaSet.add(item.getVillageId());
         });
-        Map<Long, AreaDTO> areaMap = XfCompletableFuture.areaMapFuture(areaFeign, null, areaSet).get();
+        Map<Long, AreaDTO> areaMap = CustomerXfCompletableFuture.areaMapFuture(areaFeign, null, areaSet).get();
 
         List<Map> items = records.stream().map(item -> {
             Map newItem = writeOrgToMap(item);

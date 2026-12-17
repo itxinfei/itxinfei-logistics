@@ -38,9 +38,9 @@ import com.itxinfei.logistics.feign.truck.TruckLicenseFeign;
 import com.itxinfei.logistics.feign.truck.TruckTypeFeign;
 import com.itxinfei.logistics.feign.TransportTaskFeign;
 import com.itxinfei.logistics.feign.user.DriverFeign;
-import com.itxinfei.logistics.future.XfCompletableFuture;
-import com.itxinfei.logistics.util.BeanUtil;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.future.ManagerXfCompletableFuture;
+import com.itxinfei.logistics.util.ManagerBeanUtil;
+import com.itxinfei.logistics.util.ManagerRx;
 import com.itxinfei.logistics.vo.base.angency.AgencySimpleVo;
 import com.itxinfei.logistics.vo.base.angency.AgencyVo;
 import com.itxinfei.logistics.vo.base.businessHall.GoodsTypeVo;
@@ -131,8 +131,8 @@ public class TransforCenterBusinessController {
         // status 不传时下游查全部（含停用），供档案页状态筛选
         PageResponse<TruckTypeDto> truckTypeDtoPage = truckTypeFeign.findByPage(page, pageSize, name, allowableLoad, allowableVolume, status);
         Set<String> goodsTypeSet = new HashSet<>();
-        // 远程调用返回 PageResponse 可能为 null，统一通过 Rx 安全取值，避免 NPE
-        List<TruckTypeDto> truckTypeDtoList = Rx.items(truckTypeDtoPage);
+        // 远程调用返回 PageResponse 可能为 null，统一通过 ManagerRx 安全取值，避免 NPE
+        List<TruckTypeDto> truckTypeDtoList = ManagerRx.items(truckTypeDtoPage);
         truckTypeDtoList.forEach(dto -> {
             if (dto.getGoodsTypeIds() != null) {
                 goodsTypeSet.addAll(dto.getGoodsTypeIds());
@@ -141,7 +141,7 @@ public class TransforCenterBusinessController {
         //处理货物类型数据
         CompletableFuture<Map> goodsTypeFuture = null;
         if (goodsTypeSet.size() > 0) {
-            goodsTypeFuture = XfCompletableFuture.goodsTypeMapFuture(goodsTypeFeign, goodsTypeSet);
+            goodsTypeFuture = ManagerXfCompletableFuture.goodsTypeMapFuture(goodsTypeFeign, goodsTypeSet);
             CompletableFuture.allOf(goodsTypeFuture).join();
         }
         CompletableFuture<Map> finalGoodsTypeFuture = goodsTypeFuture;
@@ -177,7 +177,7 @@ public class TransforCenterBusinessController {
         BeanUtils.copyProperties(dto, vo);
         //处理关联数据
         if (dto.getGoodsTypeIds() != null && dto.getGoodsTypeIds().size() > 0) {
-            CompletableFuture<List<GoodsTypeDto>> goodsTypeFuture = XfCompletableFuture.goodsTypeListFuture(goodsTypeFeign, dto.getGoodsTypeIds());
+            CompletableFuture<List<GoodsTypeDto>> goodsTypeFuture = ManagerXfCompletableFuture.goodsTypeListFuture(goodsTypeFeign, dto.getGoodsTypeIds());
             CompletableFuture.allOf(goodsTypeFuture);
             try {
                 vo.setGoodsTypes(goodsTypeFuture.get().stream().map(goodsTypeDto -> {
@@ -246,7 +246,7 @@ public class TransforCenterBusinessController {
         // status 不传时下游查全部（含停用），供档案页状态筛选
         PageResponse<GoodsTypeDto> dtoPage =
                 goodsTypeFeign.findByPage(page, pageSize, name, null, null, status);
-        List<GoodsTypeVo> voList = Rx.items(dtoPage).stream().map(dto -> {
+        List<GoodsTypeVo> voList = ManagerRx.items(dtoPage).stream().map(dto -> {
             GoodsTypeVo vo = new GoodsTypeVo();
             BeanUtils.copyProperties(dto, vo);
             return vo;
@@ -319,15 +319,15 @@ public class TransforCenterBusinessController {
         // status 不传时下游查全部（含停用），供档案页状态筛选
         PageResponse<TransportLineTypeDto> transportLineTypeDtoPage = transportLineTypeFeign.findByPage(page, pageSize, typeNumber, name, agencyType, status);
         //加工数据
-        // 远程调用返回 PageResponse 可能为 null，统一通过 Rx 安全取值，避免 NPE
-        List<TransportLineTypeDto> transportLineTypeDtoList = Rx.items(transportLineTypeDtoPage);
+        // 远程调用返回 PageResponse 可能为 null，统一通过 ManagerRx 安全取值，避免 NPE
+        List<TransportLineTypeDto> transportLineTypeDtoList = ManagerRx.items(transportLineTypeDtoPage);
         Set<String> userSet = new HashSet<>();
         transportLineTypeDtoList.forEach(transportLineTypeDto -> {
             if (transportLineTypeDto.getUpdater() != null) {
                 userSet.add(transportLineTypeDto.getUpdater());
             }
         });
-        CompletableFuture<Map> userFuture = XfCompletableFuture.userMapFuture(userFeign, userSet, null, null, null);
+        CompletableFuture<Map> userFuture = ManagerXfCompletableFuture.userMapFuture(userFeign, userSet, null, null, null);
         CompletableFuture.allOf(userFuture).join();
         List<TransportLineTypeVo> transportLineTypeVoList = transportLineTypeDtoList.stream().map(transportLineTypeDto -> {
             TransportLineTypeVo vo = new TransportLineTypeVo();
@@ -382,7 +382,7 @@ public class TransforCenterBusinessController {
             // 远程调用直接返回 UserDTO，可能为 null，判空避免 NPE
             UserDTO updater = userFeign.get(Long.valueOf(dto.getUpdater()));
             if (updater != null) {
-                vo.setUpdater(BeanUtil.parseUser2Vo(updater, null, null));
+                vo.setUpdater(ManagerBeanUtil.parseUser2Vo(updater, null, null));
             }
         }
         return vo;
@@ -471,8 +471,8 @@ public class TransforCenterBusinessController {
         // status 不传时下游查全部（含停用），供档案页状态筛选
         PageResponse<FleetDto> fleetDtoPage = fleetFeign.findByPage(page, pageSize, name, fleetNumber, manager, status);
         //加工数据
-        // 远程调用返回 PageResponse 可能为 null，统一通过 Rx 安全取值，避免 NPE
-        List<FleetDto> fleetDtoList = Rx.items(fleetDtoPage);
+        // 远程调用返回 PageResponse 可能为 null，统一通过 ManagerRx 安全取值，避免 NPE
+        List<FleetDto> fleetDtoList = ManagerRx.items(fleetDtoPage);
         Set<Long> agencySet = new HashSet<>();
         Set<String> userSet = new HashSet<>();
         fleetDtoList.forEach(fleetDto -> {
@@ -483,8 +483,8 @@ public class TransforCenterBusinessController {
                 userSet.add(fleetDto.getManager());
             }
         });
-        CompletableFuture<Map> agencyFuture = XfCompletableFuture.agencyMapFuture(orgFeign, agencySet);
-        CompletableFuture<Map> userFuture = XfCompletableFuture.userMapFuture(userFeign, userSet, null, null, null);
+        CompletableFuture<Map> agencyFuture = ManagerXfCompletableFuture.agencyMapFuture(orgFeign, agencySet);
+        CompletableFuture<Map> userFuture = ManagerXfCompletableFuture.userMapFuture(userFeign, userSet, null, null, null);
         CompletableFuture.allOf(agencyFuture, userFuture).join();
         List<FleetVo> fleetVoList = fleetDtoList.stream().map(fleetDto -> {
             FleetVo vo = new FleetVo();
@@ -527,7 +527,7 @@ public class TransforCenterBusinessController {
             // 远程调用直接返回 UserDTO，可能为 null，判空避免 NPE
             UserDTO manager = userFeign.get(Long.valueOf(dto.getManager()));
             if (manager != null) {
-                vo.setManager(BeanUtil.parseUser2Vo(manager, null, null));
+                vo.setManager(ManagerBeanUtil.parseUser2Vo(manager, null, null));
             }
         }
         //机构信息
@@ -535,7 +535,7 @@ public class TransforCenterBusinessController {
             // 远程调用直接返回 OrgDTO，可能为 null，判空避免 NPE
             OrgDTO agency = orgFeign.get(Long.valueOf(dto.getAgencyId()));
             if (agency != null) {
-                vo.setAgency(BeanUtil.parseOrg2SimpleVo(agency));
+                vo.setAgency(ManagerBeanUtil.parseOrg2SimpleVo(agency));
             }
         }
         vo.setTruckCount(truckFeign.count(dto.getId()));
@@ -608,8 +608,8 @@ public class TransforCenterBusinessController {
     public PageResponse<TruckVo> findTruckByPage(@RequestParam(name = "page") Integer page, @RequestParam(name = "pageSize") Integer pageSize, @RequestParam(name = "truckTypeId", required = false) String truckTypeId, @RequestParam(name = "licensePlate", required = false) String licensePlate, @RequestParam(name = "fleetId", required = false) String fleetId) {
         PageResponse<TruckDto> truckDtoPage = truckFeign.findByPage(page, pageSize, truckTypeId, licensePlate, fleetId);
         //加工数据
-        // 远程调用返回 PageResponse 可能为 null，统一通过 Rx 安全取值，避免 NPE
-        List<TruckDto> truckDtoList = Rx.items(truckDtoPage);
+        // 远程调用返回 PageResponse 可能为 null，统一通过 ManagerRx 安全取值，避免 NPE
+        List<TruckDto> truckDtoList = ManagerRx.items(truckDtoPage);
         Set<String> truckTypeSet = new HashSet<>();
         Set<String> fleetSet = new HashSet<>();
         truckDtoList.forEach(truckDto -> {
@@ -620,8 +620,8 @@ public class TransforCenterBusinessController {
                 truckTypeSet.add(truckDto.getTruckTypeId());
             }
         });
-        CompletableFuture<Map> fleetFuture = XfCompletableFuture.fleetMapFuture(fleetFeign, fleetSet, null);
-        CompletableFuture<Map> truckTypeFuture = XfCompletableFuture.truckTypeMapFuture(truckTypeFeign, truckTypeSet);
+        CompletableFuture<Map> fleetFuture = ManagerXfCompletableFuture.fleetMapFuture(fleetFeign, fleetSet, null);
+        CompletableFuture<Map> truckTypeFuture = ManagerXfCompletableFuture.truckTypeMapFuture(truckTypeFeign, truckTypeSet);
         CompletableFuture.allOf(fleetFuture, truckTypeFuture).join();
         List<TruckVo> truckVoList = truckDtoList.stream().map(dto -> {
             TruckVo vo = new TruckVo();
@@ -654,10 +654,10 @@ public class TransforCenterBusinessController {
         //加工数据
         List<CompletableFuture> futureList = new ArrayList<>();
         if (dto.getFleetId() != null) {
-            futureList.add(XfCompletableFuture.fleetFuture(fleetFeign, dto.getFleetId()));
+            futureList.add(ManagerXfCompletableFuture.fleetFuture(fleetFeign, dto.getFleetId()));
         }
         if (dto.getTruckTypeId() != null) {
-            futureList.add(XfCompletableFuture.truckTypeFuture(truckTypeFeign, dto.getTruckTypeId()));
+            futureList.add(ManagerXfCompletableFuture.truckTypeFuture(truckTypeFeign, dto.getTruckTypeId()));
         }
         CompletableFuture.allOf(futureList.toArray(new CompletableFuture[futureList.size()])).join();
         futureList.forEach(future -> {
@@ -671,7 +671,7 @@ public class TransforCenterBusinessController {
                         // 远程调用直接返回 OrgDTO，可能为 null，判空避免 NPE
                         OrgDTO fleetAgency = orgFeign.get(Long.valueOf(vo.getFleet().getAgency().getId()));
                         if (fleetAgency != null) {
-                            vo.setAgency(BeanUtil.parseOrg2Vo(fleetAgency, null, null));
+                            vo.setAgency(ManagerBeanUtil.parseOrg2Vo(fleetAgency, null, null));
                         }
                     }
                 }
@@ -897,8 +897,8 @@ public class TransforCenterBusinessController {
     public PageResponse<TransportLineVo> findTransportLineByPage(@RequestParam(name = "page") Integer page, @RequestParam(name = "pageSize") Integer pageSize, @RequestParam(name = "name", required = false) String name, @RequestParam(name = "transportLineTypeId", required = false) String transportLineTypeId, @RequestParam(name = "lineNumber", required = false) String lineNumber) {
         PageResponse<TransportLineDto> transportLineDtoPage = transportLineFeign.findByPage(page, pageSize, lineNumber, name, transportLineTypeId);
         //加工数据
-        // 远程调用返回 PageResponse 可能为 null，统一通过 Rx 安全取值，避免 NPE
-        List<TransportLineDto> transportLineDtoList = Rx.items(transportLineDtoPage);
+        // 远程调用返回 PageResponse 可能为 null，统一通过 ManagerRx 安全取值，避免 NPE
+        List<TransportLineDto> transportLineDtoList = ManagerRx.items(transportLineDtoPage);
         Set<Long> agencySet = new HashSet<>();
         Set<String> transportLineTypeSet = new HashSet<>();
         transportLineDtoList.forEach(dto -> {
@@ -915,8 +915,8 @@ public class TransforCenterBusinessController {
                 transportLineTypeSet.add(dto.getTransportLineTypeId());
             }
         });
-        CompletableFuture<Map> agencyFuture = XfCompletableFuture.agencyMapFuture(orgFeign, agencySet);
-        CompletableFuture<Map> transportLineTypeFuture = XfCompletableFuture.transportLineTypeMapFuture(transportLineTypeFeign, transportLineTypeSet);
+        CompletableFuture<Map> agencyFuture = ManagerXfCompletableFuture.agencyMapFuture(orgFeign, agencySet);
+        CompletableFuture<Map> transportLineTypeFuture = ManagerXfCompletableFuture.transportLineTypeMapFuture(transportLineTypeFeign, transportLineTypeSet);
         CompletableFuture.allOf(agencyFuture, transportLineTypeFuture).join();
         List<TransportLineVo> transportLineVoList = transportLineDtoList.stream().map(dto -> {
             TransportLineVo vo = new TransportLineVo();
@@ -965,10 +965,10 @@ public class TransforCenterBusinessController {
             agencySet.add(Long.valueOf(dto.getEndAgencyId()));
         }
         if (agencySet != null && agencySet.size() > 0) {
-            futureList.add(XfCompletableFuture.agencyMapFuture(orgFeign, agencySet));
+            futureList.add(ManagerXfCompletableFuture.agencyMapFuture(orgFeign, agencySet));
         }
         if (dto.getTransportLineTypeId() != null) {
-            futureList.add(XfCompletableFuture.transportLineTypeFuture(transportLineTypeFeign, dto.getTransportLineTypeId()));
+            futureList.add(ManagerXfCompletableFuture.transportLineTypeFuture(transportLineTypeFeign, dto.getTransportLineTypeId()));
         }
         CompletableFuture.allOf(futureList.toArray(new CompletableFuture[futureList.size()])).join();
         try {
@@ -1081,9 +1081,9 @@ public class TransforCenterBusinessController {
                 truckSet.addAll(trucks);
             }
         });
-        CompletableFuture<Map> transportLineFuture = XfCompletableFuture.transportLineMapFuture(transportLineFeign, transportLineSet, null, null);
-        CompletableFuture<Map> userFuture = XfCompletableFuture.userMapFuture(userFeign, userSet, null, null, null);
-        CompletableFuture<Map> truckFuture = XfCompletableFuture.truckMapFuture(truckFeign, truckSet, null);
+        CompletableFuture<Map> transportLineFuture = ManagerXfCompletableFuture.transportLineMapFuture(transportLineFeign, transportLineSet, null, null);
+        CompletableFuture<Map> userFuture = ManagerXfCompletableFuture.userMapFuture(userFeign, userSet, null, null, null);
+        CompletableFuture<Map> truckFuture = ManagerXfCompletableFuture.truckMapFuture(truckFeign, truckSet, null);
         CompletableFuture.allOf(transportLineFuture, userFuture, truckFuture).join();
         return transportTripsDtoList.stream().map(dto -> {
             TransportTripsVo vo = new TransportTripsVo();
@@ -1101,7 +1101,7 @@ public class TransforCenterBusinessController {
                         if (StringUtils.isNotEmpty(transportTripsTruckDriverDto.getUserId())) {
                             TruckDriverDto driverDto = driverFeign.findOneDriver(transportTripsTruckDriverDto.getUserId());
                             if (driverDto != null) {
-                                truckDriverVo.setDriver(BeanUtil.parseTruckDriverDto2Vo(driverDto, userFeign, fleetFeign, orgFeign));
+                                truckDriverVo.setDriver(ManagerBeanUtil.parseTruckDriverDto2Vo(driverDto, userFeign, fleetFeign, orgFeign));
                             }
                         }
                         if (truckDriverVo.getTruck() != null || truckDriverVo.getDriver() != null) {
@@ -1130,7 +1130,7 @@ public class TransforCenterBusinessController {
         List<CompletableFuture> futureList = new ArrayList<>();
         CompletableFuture<TransportLineVo> transportLineFuture = null;
         if (dto.getTransportLineId() != null) {
-            transportLineFuture = XfCompletableFuture.transportLineFuture(transportLineFeign, dto.getTransportLineId());
+            transportLineFuture = ManagerXfCompletableFuture.transportLineFuture(transportLineFeign, dto.getTransportLineId());
             futureList.add(transportLineFuture);
         }
         Set<String> userSet = new HashSet<>();
@@ -1146,9 +1146,9 @@ public class TransforCenterBusinessController {
                 }
             });
         }
-        CompletableFuture<Map> userFuture = XfCompletableFuture.userMapFuture(userFeign, userSet, null, null, null);
+        CompletableFuture<Map> userFuture = ManagerXfCompletableFuture.userMapFuture(userFeign, userSet, null, null, null);
         futureList.add(userFuture);
-        CompletableFuture<Map> truckFuture = XfCompletableFuture.truckMapFuture(truckFeign, truckSet, null);
+        CompletableFuture<Map> truckFuture = ManagerXfCompletableFuture.truckMapFuture(truckFeign, truckSet, null);
         futureList.add(truckFuture);
 
         CompletableFuture.allOf(futureList.toArray(new CompletableFuture[futureList.size()])).join();
@@ -1165,7 +1165,7 @@ public class TransforCenterBusinessController {
                     if (StringUtils.isNotEmpty(transportTripsTruckDriverDto.getUserId())) {
                         TruckDriverDto driverDto = driverFeign.findOneDriver(transportTripsTruckDriverDto.getUserId());
                         if (driverDto != null) {
-                            truckDriverVo.setDriver(BeanUtil.parseTruckDriverDto2Vo(driverDto, userFeign, fleetFeign, orgFeign));
+                            truckDriverVo.setDriver(ManagerBeanUtil.parseTruckDriverDto2Vo(driverDto, userFeign, fleetFeign, orgFeign));
                         }
                     }
                     if (truckDriverVo.getTruck() != null || truckDriverVo.getDriver() != null) {
@@ -1228,9 +1228,9 @@ public class TransforCenterBusinessController {
         //判断是否存在车队id
         if (StringUtils.isNotEmpty(fleetId)) {
             //当车队id存在时，以tms truckDriver为主
-            // 远程调用返回 PageResponse 可能为 null，统一通过 Rx 安全取值，避免 NPE
+            // 远程调用返回 PageResponse 可能为 null，统一通过 ManagerRx 安全取值，避免 NPE
             PageResponse<TruckDriverDto> truckDriverDtoPage = driverFeign.findByPage(page, pageSize, fleetId);
-            List<TruckDriverDto> driverDtoList = Rx.items(truckDriverDtoPage);
+            List<TruckDriverDto> driverDtoList = ManagerRx.items(truckDriverDtoPage);
             total = truckDriverDtoPage != null ? truckDriverDtoPage.getCounts() : 0L;
             pages = truckDriverDtoPage != null ? truckDriverDtoPage.getPages() : 0L;
             driverDtoList.forEach(driverDto -> {
@@ -1238,7 +1238,7 @@ public class TransforCenterBusinessController {
                 UserDTO driverUser = userFeign.get(Long.valueOf(driverDto.getUserId()));
                 if (driverUser != null) {
                     DriverVo driverVo = new DriverVo();
-                    BeanUtils.copyProperties(BeanUtil.parseUser2Vo(driverUser, null, orgFeign), driverVo);
+                    BeanUtils.copyProperties(ManagerBeanUtil.parseUser2Vo(driverUser, null, orgFeign), driverVo);
                     if (driverDto.getFleetId() != null) {
                         FleetDto fleetDto = fleetFeign.fineById(driverDto.getFleetId());
                         FleetVo fleetVo = new FleetVo();
@@ -1252,7 +1252,7 @@ public class TransforCenterBusinessController {
             //否则以权限系统用户表为主
             PageResponse<UserDTO> result = userFeign.page(page.longValue(), pageSize.longValue(), null, StaticStation.DRIVER_ID, name, username, null);
             if (result != null) {
-                List<UserDTO> records = Rx.items(result);
+                List<UserDTO> records = ManagerRx.items(result);
                 if (!records.isEmpty()) {
                     total = result.getCounts();
                     pages = result.getPages();
@@ -1263,7 +1263,7 @@ public class TransforCenterBusinessController {
                             : allDrivers.stream().collect(Collectors.toMap(TruckDriverDto::getUserId, dto -> dto));
                     records.forEach(user -> {
                         DriverVo driverVo = new DriverVo();
-                        BeanUtils.copyProperties(BeanUtil.parseUser2Vo(user, null, orgFeign), driverVo);
+                        BeanUtils.copyProperties(ManagerBeanUtil.parseUser2Vo(user, null, orgFeign), driverVo);
                         TruckDriverDto driverDto = driverDtoMap.get(String.valueOf(user.getId()));
                         if (driverDto != null) {
                             BeanUtils.copyProperties(driverDto, driverVo);
@@ -1327,12 +1327,12 @@ public class TransforCenterBusinessController {
         // 远程调用直接返回 UserDTO，可能为 null，判空避免 NPE
         UserDTO driverUser = userFeign.get(Long.valueOf(id));
         if (driverUser != null) {
-            BeanUtils.copyProperties(BeanUtil.parseUser2Vo(driverUser, null, null), vo);
+            BeanUtils.copyProperties(ManagerBeanUtil.parseUser2Vo(driverUser, null, null), vo);
             if (driverUser.getOrgId() != null) {
                 // 远程调用直接返回 OrgDTO，可能为 null，判空避免 NPE
                 OrgDTO driverOrg = orgFeign.get(driverUser.getOrgId());
                 if (driverOrg != null) {
-                    vo.setAgency(BeanUtil.parseOrg2SimpleVo(driverOrg));
+                    vo.setAgency(ManagerBeanUtil.parseOrg2SimpleVo(driverOrg));
                 }
             }
 

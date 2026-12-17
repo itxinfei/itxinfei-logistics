@@ -7,7 +7,7 @@ import java.io.Serializable;
 
 @Data
 @Schema(description = "行政区域简要信息")
-public class AreaSimpleVo implements Serializable {
+public class CustomerAreaSimpleVo implements Serializable {
     private static final long serialVersionUID = 5473514348905248093L;
     @Schema(description = "id")
     private String id;

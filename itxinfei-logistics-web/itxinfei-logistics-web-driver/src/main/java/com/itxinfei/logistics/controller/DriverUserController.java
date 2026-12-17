@@ -3,7 +3,7 @@ package com.itxinfei.logistics.controller;
 
 import com.itxinfei.logistics.DTO.DriverJobDTO;
 import com.itxinfei.logistics.DTO.TaskTransportDTO;
-import com.itxinfei.logistics.DTO.UserProfileDTO;
+import com.itxinfei.logistics.DTO.DriverUserProfileDTO;
 import com.itxinfei.logistics.DTO.angency.FleetDto;
 import com.itxinfei.logistics.DTO.truck.TruckDto;
 import com.itxinfei.logistics.DTO.user.TruckDriverDto;
@@ -45,7 +45,7 @@ import java.util.List;
 @Tag(name = "用户管理")
 @Controller
 @RequestMapping("user")
-public class UserController {
+public class DriverUserController {
 
     @Autowired
     private UserFeign userFeign;
@@ -134,7 +134,7 @@ public class UserController {
             }
         }
 
-        return Result.ok().put("data", UserProfileDTO.builder()
+        return Result.ok().put("data", DriverUserProfileDTO.builder()
                 .id(user.getId().toString())
                 .avatar(user.getAvatar())
                 .name(user.getName())

@@ -8,7 +8,7 @@ import java.io.Serializable;
 
 @Data
 @Builder
-public class UserProfileDTO implements Serializable {
+public class DriverUserProfileDTO implements Serializable {
     /**
      * id
      */

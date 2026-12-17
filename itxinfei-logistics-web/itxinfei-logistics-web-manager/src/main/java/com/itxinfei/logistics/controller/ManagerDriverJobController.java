@@ -24,9 +24,9 @@ import com.itxinfei.logistics.feign.UserFeign;
 import com.itxinfei.logistics.feign.transportline.TransportTripsFeign;
 import com.itxinfei.logistics.feign.truck.TruckFeign;
 import com.itxinfei.logistics.feign.webManager.WebManagerFeign;
-import com.itxinfei.logistics.util.BeanUtil;
+import com.itxinfei.logistics.util.ManagerBeanUtil;
 import com.itxinfei.logistics.util.EnrichContext;
-import com.itxinfei.logistics.util.Rx;
+import com.itxinfei.logistics.util.ManagerRx;
 import com.itxinfei.logistics.vo.base.userCenter.SysUserVo;
 import com.itxinfei.logistics.vo.work.DriverJobVo;
 import io.swagger.v3.oas.annotations.Operation;
@@ -55,7 +55,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Tag(name = "司机作业单相关API")
 @RequestMapping("driver-job-manager")
-public class DriverJobController {
+public class ManagerDriverJobController {
     @Autowired
     private WebManagerFeign webManagerFeign;
     @Autowired
@@ -155,7 +155,7 @@ public class DriverJobController {
         Map<Long, AreaDTO> areaMap = batchArea(areaIds);
         Map<String, TransportTripsDto> tripsMap = batchTrips(tripsIds);
         Map<String, TruckDto> truckMap = batchTruck(truckIds);
-        Map<Long, List<SysUserVo>> driversByTaskId = BeanUtil.parseTaskDriversBatch(taskTransportIds, driverJobFeign, userFeign);
+        Map<Long, List<SysUserVo>> driversByTaskId = ManagerBeanUtil.parseTaskDriversBatch(taskTransportIds, driverJobFeign, userFeign);
 
         EnrichContext ctx = EnrichContext.builder(transportTripsFeign, orgFeign, userFeign, truckFeign,
                         transportOrderFeign, orderFeign, areaFeign, driverJobFeign)
@@ -165,7 +165,7 @@ public class DriverJobController {
 
         List<DriverJobVo> voList = dtoList.stream().map(dj -> {
             TaskTransportDTO tt = dj.getTaskTransportId() != null ? ttMap.get(dj.getTaskTransportId()) : null;
-            return BeanUtil.parseDriverJobDTO2Vo(dj, tt, ctx);
+            return ManagerBeanUtil.parseDriverJobDTO2Vo(dj, tt, ctx);
         }).collect(Collectors.toList());
 
         return PageResponse.<DriverJobVo>builder().items(voList).pagesize(vo.getPageSize()).page(vo.getPage()).counts(dtoPageResponse.getCounts()).pages(dtoPageResponse.getPages()).build();
@@ -210,7 +210,7 @@ public class DriverJobController {
         return Result.ok();
     }
 
-    // ---- 批量预取辅助（null 安全，依赖 Rx.list 兜底空集合）----
+    // ---- 批量预取辅助（null 安全，依赖 ManagerRx.list 兜底空集合）----
 
     private static void addIfPresent(Collection<Long> c, Long v) {
         if (v != null) {
@@ -246,7 +246,7 @@ public class DriverJobController {
         if (ids.isEmpty() || orgFeign == null) {
             return map;
         }
-        for (OrgDTO o : Rx.list(orgFeign.list(null, new ArrayList<>(ids), null, null, null))) {
+        for (OrgDTO o : ManagerRx.list(orgFeign.list(null, new ArrayList<>(ids), null, null, null))) {
             if (o != null && o.getId() != null) {
                 map.put(o.getId(), o);
             }
@@ -259,7 +259,7 @@ public class DriverJobController {
         if (ids.isEmpty() || userFeign == null) {
             return map;
         }
-        for (UserDTO u : Rx.list(userFeign.list(new ArrayList<>(ids), null, null, null))) {
+        for (UserDTO u : ManagerRx.list(userFeign.list(new ArrayList<>(ids), null, null, null))) {
             if (u != null && u.getId() != null) {
                 map.put(u.getId(), u);
             }
@@ -272,7 +272,7 @@ public class DriverJobController {
         if (ids.isEmpty() || transportOrderFeign == null) {
             return map;
         }
-        for (TransportOrderDTO to : Rx.list(transportOrderFeign.findByOrderIds(ids))) {
+        for (TransportOrderDTO to : ManagerRx.list(transportOrderFeign.findByOrderIds(ids))) {
             if (to != null && to.getId() != null) {
                 map.put(to.getId(), to);
             }
@@ -286,7 +286,7 @@ public class DriverJobController {
             return map;
         }
         List<String> strIds = ids.stream().map(String::valueOf).collect(Collectors.toList());
-        for (OrderDTO o : Rx.list(orderFeign.findByIds(strIds))) {
+        for (OrderDTO o : ManagerRx.list(orderFeign.findByIds(strIds))) {
             if (o != null && o.getId() != null) {
                 map.put(o.getId(), o);
             }
@@ -299,7 +299,7 @@ public class DriverJobController {
         if (ids.isEmpty() || areaFeign == null) {
             return map;
         }
-        for (AreaDTO a : Rx.list(areaFeign.findAll(null, new ArrayList<>(ids)))) {
+        for (AreaDTO a : ManagerRx.list(areaFeign.findAll(null, new ArrayList<>(ids)))) {
             if (a != null && a.getId() != null) {
                 map.put(a.getId(), a);
             }
@@ -313,7 +313,7 @@ public class DriverJobController {
             return map;
         }
         List<String> strIds = ids.stream().map(String::valueOf).collect(Collectors.toList());
-        for (TransportTripsDto t : Rx.list(transportTripsFeign.findAll(null, strIds))) {
+        for (TransportTripsDto t : ManagerRx.list(transportTripsFeign.findAll(null, strIds))) {
             if (t != null && t.getId() != null) {
                 map.put(t.getId(), t);
             }
@@ -327,7 +327,7 @@ public class DriverJobController {
             return map;
         }
         List<String> strIds = ids.stream().map(String::valueOf).collect(Collectors.toList());
-        for (TruckDto t : Rx.list(truckFeign.findAll(strIds, null))) {
+        for (TruckDto t : ManagerRx.list(truckFeign.findAll(strIds, null))) {
             if (t != null && t.getId() != null) {
                 map.put(t.getId(), t);
             }

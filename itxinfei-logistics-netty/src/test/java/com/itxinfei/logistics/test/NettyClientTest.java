@@ -10,6 +10,7 @@ import io.netty.channel.socket.nio.NioSocketChannel;
 import java.net.InetSocketAddress;
 
 public class NettyClientTest {
+private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(NettyClientTest.class);
     private final String host;
     private final int port;
 
@@ -36,17 +37,17 @@ public class NettyClientTest {
                     .handler(new ChannelInitializer<SocketChannel>() { // 绑定连接初始化器
                         @Override
                         protected void initChannel(SocketChannel ch) throws Exception {
-                            System.out.println("connected...");
+                            log.info("connected...");
                             ch.pipeline().addLast(new EchoClientHandler());
                         }
                     });
-            System.out.println("created..");
+            log.info("created..");
 
             ChannelFuture cf = b.connect().sync(); // 异步连接服务器
-            System.out.println("connected..."); // 连接完成
+            log.info("connected..."); // 连接完成
 
             cf.channel().closeFuture().sync(); // 异步等待关闭连接channel
-            System.out.println("closed.."); // 关闭完成
+            log.info("closed.."); // 关闭完成
         } finally {
             group.shutdownGracefully().sync(); // 释放线程池资源
         }

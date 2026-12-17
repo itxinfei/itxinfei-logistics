@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  * 当前先按各自服务边界声明，禁止改用其他口径的在线判定。</p>
  */
 @FeignClient(name = "itxinfei-logistics-netty", path = "/trace")
-public interface NettyTraceFeign {
+public interface ManagerNettyTraceFeign {
 
     /**
      * 各业务体最新位置

@@ -26,7 +26,7 @@ import java.util.List;
  * 本地独立运行装配（仅 {@code standalone} profile 生效），四个 BFF 模块共用。
  *
  * <p>背景：{@code itxinfei-logistics-monolith} 将全部模块打进单个 fat jar 时，
- * 各业务服务与 BFF 存在同 FQN 控制器（如 {@code com.itxinfei.logistics.controller.OrderController}），
+ * 各业务服务与 BFF 存在同 FQN 控制器（如 {@code com.itxinfei.logistics.controller.ManagerOrderController}），
  * 单 JVM 类加载只保留一个（业务侧胜出），BFF 控制器整体缺失，页面接口全部 404。
  * 因此本地开发采用双进程：monolith(8080) 提供全部下游服务，本 BFF 独立进程接管移动端/管理端入口。</p>
  *
@@ -42,7 +42,7 @@ import java.util.List;
  */
 @Configuration
 @Profile("standalone")
-public class StandaloneModeConfig {
+public class ManagerStandaloneModeConfig {
 
     private static final String SVC_PREFIX = "/__svc/";
 
