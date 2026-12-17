@@ -17,7 +17,7 @@
 | R6 | **停手条件** | 断言红 / 构建红 / DDL 失败 / 发现与 R5 冲突 / 同一 session 连续 2 次失败 → **立即停**并上报，不“顺手改点别的” |
 | R7 | **不提交、不推送** | 除非用户明确授权；禁 `git add -A`、禁 `git reset --hard`、禁 force push |
 | R8 | **产出三件套** | 每次必须交付：`diff`（或改动清单）+ `测试/断言输出` + `回滚方式` |
-| **R9** | **灰度项单独立项，禁止合并** | **C1 先灰度**（`biz.payment.enforcement-enabled` 默认 false）；**R1=PAY-008 单独立项**（M2/G2，开关 `pay.gate.dispatch-enabled` 默认 false）。**禁止把 dispatch 拉单过滤塞进 C1 的 diff**；两开关必须同步灰度，但代码与提交必须分开 |
+| **R9** | **灰度项单独立项，禁止合并** | **C1 先灰度**（`pay.gate.enabled` 默认 false）；**R1=PAY-008 单独立项**（M2/G2，开关 `pay.gate.dispatch-enabled` 默认 false）。**禁止把 dispatch 拉单过滤塞进 C1 的 diff**；两开关必须同步灰度，但代码与提交必须分开 |
 
 ---
 
