@@ -84,7 +84,7 @@
             align="center"
             :selectable="isDeletableRow"
           />
-          <el-table-column label="键名" prop="key" min-width="320" show-overflow-tooltip />
+          <el-table-column label="键名" prop="key" min-width="320" show-overflow-tooltip align="center"/>
           <el-table-column label="类型" prop="type" width="100" align="center">
             <template #default="{ row }">
               <el-tag size="small" :type="resolveTypeTag((row as CacheKeyItem).type)">

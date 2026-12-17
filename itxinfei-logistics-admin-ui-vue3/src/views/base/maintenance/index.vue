@@ -53,7 +53,7 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column label="车牌" width="120">
+          <el-table-column label="车牌" width="120" align="center">
             <template #default="scope">{{ scope.row.truckPlate || "-" }}</template>
           </el-table-column>
           <el-table-column label="类型" width="90" align="center">
@@ -63,15 +63,15 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="item" label="项目" min-width="140" show-overflow-tooltip />
+          <el-table-column prop="item" label="项目" min-width="140" show-overflow-tooltip align="center"/>
           <el-table-column prop="recordDate" label="记录日期" width="120" align="center" />
           <el-table-column label="下次到期日" width="120" align="center">
             <template #default="scope">{{ scope.row.nextDate || "-" }}</template>
           </el-table-column>
-          <el-table-column prop="amount" label="金额(元)" width="110" align="right">
+          <el-table-column prop="amount" label="金额(元)" width="110" align="center">
             <template #default="scope">{{ scope.row.amount ?? "-" }}</template>
           </el-table-column>
-          <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip>
+          <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.remark || "-" }}</template>
           </el-table-column>
           <el-table-column label="操作" width="140" align="center">

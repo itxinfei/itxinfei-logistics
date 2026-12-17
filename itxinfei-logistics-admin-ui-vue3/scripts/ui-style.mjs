@@ -18,10 +18,6 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_FILE = path.join(ROOT, 'ui-style-baseline.json');
-const GLOB = 'src/**/*.{vue,less,css}';
-// .scss 单独跑一轮：stylelint 14 起不内置 scss 解析，需要 postcss-scss。
-// 用 --custom-syntax 在命令行覆盖，就不必改各项目已有的守卫配置（有的项目自带配置，不该由我们动）。
-const SCSS_GLOB = 'src/**/*.scss';
 const GUARD_CONFIGS = ['stylelint.ui-guard.mjs', 'stylelint.ui-guard.cjs', 'stylelint.ui-guard.js'];
 const PROJECT_CONFIGS = [
   'stylelint.config.mjs',
@@ -40,6 +36,33 @@ const SKIP_PATHS = ['src/uni_modules/'];
 const UPDATE = process.argv.includes('--update-baseline') || process.argv.includes('--update');
 
 const toPosix = (p) => p.split(path.sep).join('/');
+
+/**
+ * 扫描根：
+ *   - 常规项目：src
+ *   - monorepo（apps/*\/src、packages/*\/src）：逐个包扫
+ *   - HBuilderX 根目录项目（没有 src）：扫项目根（node_modules/dist/unpackage 由守卫忽略）
+ */
+function detectSourceRoots() {
+  if (existsSync(path.join(ROOT, 'src'))) return ['src'];
+  const roots = [];
+  for (const base of ['apps', 'packages']) {
+    const dir = path.join(ROOT, base);
+    if (!existsSync(dir)) continue;
+    for (const name of readdirSync(dir).sort()) {
+      const rel = toPosix(path.join(base, name, 'src'));
+      if (existsSync(path.join(ROOT, rel))) roots.push(rel);
+    }
+  }
+  return roots.length ? roots : ['.'];
+}
+const SOURCE_ROOTS = detectSourceRoots();
+// .scss 单独跑一轮：stylelint 14 起不内置 scss 解析，需要 postcss-scss。
+// 用 --custom-syntax 在命令行覆盖，就不必改各项目已有的守卫配置（有的项目自带配置，不该由我们动）。
+const globFor = (root, exts) => {
+  const prefix = root === '.' ? '**' : root + '/**';
+  return exts.includes(',') ? `${prefix}/*.{${exts}}` : `${prefix}/*.${exts}`;
+};
 
 /** stylelint 16+ 的 bin 是 bin/stylelint.mjs，13 是 bin/stylelint.js —— 以 package.json 的 bin 字段为准 */
 function resolveStylelint() {
@@ -101,17 +124,22 @@ function collectMetrics() {
     inlineStyle: { files: 0, occurrences: 0 },
     tableTags: { files: 0, occurrences: 0 },
   };
-  for (const file of walkVue(path.join(ROOT, 'src'))) {
-    const code = readFileSync(file, 'utf8');
-    const inline = (code.match(/(?:^|\s)(?::|v-bind:)?style\s*=\s*["']/g) || []).length;
-    const tables = (code.match(/<(?:el-table|t-table|a-table)[\s>]/g) || []).length;
-    if (inline > 0) {
-      metrics.inlineStyle.files += 1;
-      metrics.inlineStyle.occurrences += inline;
-    }
-    if (tables > 0) {
-      metrics.tableTags.files += 1;
-      metrics.tableTags.occurrences += tables;
+  const seen = new Set();
+  for (const root of SOURCE_ROOTS) {
+    for (const file of walkVue(path.join(ROOT, root))) {
+      if (seen.has(file)) continue;
+      seen.add(file);
+      const code = readFileSync(file, 'utf8');
+      const inline = (code.match(/(?:^|\s)(?::|v-bind:)?style\s*=\s*["']/g) || []).length;
+      const tables = (code.match(/<(?:el-table|t-table|a-table)[\s>]/g) || []).length;
+      if (inline > 0) {
+        metrics.inlineStyle.files += 1;
+        metrics.inlineStyle.occurrences += inline;
+      }
+      if (tables > 0) {
+        metrics.tableTags.files += 1;
+        metrics.tableTags.occurrences += tables;
+      }
     }
   }
   return metrics;
@@ -168,22 +196,25 @@ function collectViolations() {
     process.exit(2);
   }
 
-  const passes = [{ glob: GLOB, args: [] }];
-  const scssFiles = walkExt(path.join(ROOT, 'src'), ['.scss']);
-  if (scssFiles.length > 0) {
-    if (sl.major >= 14) {
-      // 14+ 不内置 scss 解析；缺了就必须报错，不能静默跳过——跳过等于给假 PASS
-      if (!existsSync(path.join(ROOT, 'node_modules', 'postcss-scss'))) {
-        console.error(
-          `发现 ${scssFiles.length} 个 .scss，但没装 postcss-scss，无法解析。\n` +
-            '先执行：npm i -D postcss-scss（pnpm/yarn 同理），再重跑 npm run ui:check。'
-        );
-        process.exit(2);
+  const passes = [];
+  for (const root of SOURCE_ROOTS) {
+    passes.push({ glob: globFor(root, 'vue,less,css'), args: [] });
+    const scssFiles = walkExt(path.join(ROOT, root), ['.scss']);
+    if (scssFiles.length > 0) {
+      if (sl.major >= 14) {
+        // 14+ 不内置 scss 解析；缺了就必须报错，不能静默跳过——跳过等于给假 PASS
+        if (!existsSync(path.join(ROOT, 'node_modules', 'postcss-scss'))) {
+          console.error(
+            `发现 ${scssFiles.length} 个 .scss，但没装 postcss-scss，无法解析。\n` +
+              '先执行：npm i -D postcss-scss（pnpm/yarn 同理），再重跑 npm run ui:check。'
+          );
+          process.exit(2);
+        }
+        passes.push({ glob: globFor(root, 'scss'), args: ['--custom-syntax', 'postcss-scss'] });
+      } else {
+        // stylelint 13 自带 scss 解析，也没有 --custom-syntax 选项
+        passes.push({ glob: globFor(root, 'scss'), args: [] });
       }
-      passes.push({ glob: SCSS_GLOB, args: ['--custom-syntax', 'postcss-scss'] });
-    } else {
-      // stylelint 13 自带 scss 解析，也没有 --custom-syntax 选项
-      passes.push({ glob: SCSS_GLOB, args: [] });
     }
   }
 

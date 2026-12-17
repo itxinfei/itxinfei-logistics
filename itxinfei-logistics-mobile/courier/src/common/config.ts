@@ -3,7 +3,11 @@
 // 修改点：GATEWAY 用条件编译（构建期静态处理）。运行时读 process.env.UNI_PLATFORM
 // 会被 vite define 漏掉（as any 转型破坏替换匹配），导致 H5 产物直连绝对网关触发 CORS。
 // #ifdef H5
-export const GATEWAY = '/prod-api' // 容器 nginx 将 /prod-api/* 重写为网关 /api/*
+// 必须用「origin + 绝对路径」：三端产物挂在 /app/courier/ 这类子路径时，uni.request 与 image
+// 会把以 / 开头的地址再拼一次当前目录，接口会打到 /app/courier/prod-api/... 直接 404。
+// 生产由容器 nginx 把 /prod-api/* 重写为网关 /api/*，口径不变。
+export const GATEWAY =
+  (typeof window !== 'undefined' ? window.location.origin : '') + '/prod-api'
 // #endif
 // #ifndef H5
 export const GATEWAY = 'http://192.168.20.88:8760/api'
@@ -27,3 +31,17 @@ export const CAPTCHA_URL = AUTH_BASE + '/anno/captcha'
 export const LOGIN_URL = AUTH_BASE + '/anno/login'
 export const LOGOUT_URL = AUTH_BASE + '/anno/logout'
 export const LOGIN_PAGE = '/pages/courier/login/index'
+
+/**
+ * 演示账号入口开关：只在演示构建打开（构建时注入 VITE_DEMO_ACCOUNT=true）。
+ *
+ * <p>单体版/演示站的三端产物按这个开关构建，登录页会显示"演示登录"按钮与账号提示；
+ * 生产构建不注入该变量，页面上不会出现任何演示账号或密码。</p>
+ */
+export const SHOW_DEMO_ACCOUNT = import.meta.env.VITE_DEMO_ACCOUNT === 'true'
+
+/**
+ * 演示账号：快递员端 demo08（本机演示库 sys_user 里角色为快递员的账号，密码统一 123456）。
+ * 与管理端登录页"演示账号 admin / 123456"同一口径，只用于一键填充，不做任何绕过登录的处理。
+ */
+export const DEMO_ACCOUNT = { account: 'demo08', password: '123456' }

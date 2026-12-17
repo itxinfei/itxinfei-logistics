@@ -35,8 +35,8 @@
       <template #header><span class="card-header">表格拖拽排序</span></template>
       <VueDraggable v-model="userList" target="tbody" :animation="150">
         <el-table :data="userList" row-key="name">
-          <el-table-column label="姓名" prop="name" />
-          <el-table-column label="角色" prop="roles" />
+          <el-table-column label="姓名" prop="name" align="center"/>
+          <el-table-column label="角色" prop="roles" align="center"/>
         </el-table>
       </VueDraggable>
     </el-card>
@@ -45,9 +45,9 @@
       <template #header><span class="card-header">指定元素拖拽排序</span></template>
       <VueDraggable v-model="userList" target="tbody" handle=".handle" :animation="150">
         <el-table :data="userList" row-key="name">
-          <el-table-column label="姓名" prop="name" />
-          <el-table-column label="角色" prop="roles" />
-          <el-table-column label="操作" width="100">
+          <el-table-column label="姓名" prop="name" align="center"/>
+          <el-table-column label="角色" prop="roles" align="center"/>
+          <el-table-column label="操作" width="100" align="center">
             <template #default>
               <el-button size="default" class="handle">移动</el-button>
             </template>

@@ -73,6 +73,12 @@
         需先同意《隐私政策》才能登录 · 点击重新阅读
       </view>
 
+      <!-- 演示账号一键填充（与管理端登录页同口径）：仅演示构建渲染，生产构建不出现 -->
+      <view v-if="SHOW_DEMO_ACCOUNT" class="login-demo">
+        <text class="login-demo__btn" role="button" @click="fillDemoAccount">演示登录</text>
+        <text class="login-demo__hint">演示账号 {{ DEMO_ACCOUNT.account }}，密码 {{ DEMO_ACCOUNT.password }}（点击自动填充，仅用于演示）</text>
+      </view>
+
       <view class="login-agree">
         登录即代表同意
         <text class="login-agree__link" @click="openAgreement('user')">《用户协议》</text>
@@ -104,7 +110,7 @@ import FormField from '../../../components/FormField.vue';
 import { firstValidateError, focusField } from '../../../common/ui-form.js';
 import { useUserStore } from '../../../stores/user.js';
 import { login, captchaUrl } from '../../../common/api/auth.js';
-import { TENANT_CODE } from '../../../common/config';
+import { TENANT_CODE, DEMO_ACCOUNT, SHOW_DEMO_ACCOUNT } from '../../../common/config';
 
 const userStore = useUserStore();
 const loading = ref(false);
@@ -164,6 +170,13 @@ const onCaptchaError = () => {
 const showPrivacy = () => {
   if (privacyAgreed.value) return;
   privacyVisible.value = true;
+};
+
+// 一键填入演示账号（仅演示构建渲染该入口）：只填账号密码，验证码仍需手输，不做任何绕过登录的处理
+const fillDemoAccount = () => {
+  form.account = DEMO_ACCOUNT.account;
+  form.password = DEMO_ACCOUNT.password;
+  if (!privacyAgreed.value) showPrivacy();
 };
 
 const acceptPrivacy = () => {
@@ -435,6 +448,29 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
   text-align: center;
   color: var(--c-text-3);
   font-size: var(--f-tip);
+}
+/* ---- 演示入口：文字按钮 + 一行说明，低频操作不抢视觉（与管理端登录页同款口径） ---- */
+.login-demo {
+  margin-top: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.login-demo__btn {
+  padding: var(--s-2) var(--s-5);
+  border: 1rpx solid var(--c-border);
+  border-radius: var(--r-round);
+  color: var(--c-primary);
+  font-size: var(--f-aux);
+}
+.login-demo__btn:active {
+  opacity: 0.7;
+}
+.login-demo__hint {
+  margin-top: var(--s-2);
+  color: var(--c-text-4);
+  font-size: var(--f-tip);
+  text-align: center;
 }
 .login-agree__link {
   /* 行内协议链接热区补足：inline-block + 内边距撑高，负外边距抵消版面位移 */

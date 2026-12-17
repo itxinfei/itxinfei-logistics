@@ -25,8 +25,8 @@
 
     <div class="page-table-wrapper">
       <el-table v-loading="loading" :data="pagedList" class="page-table" border>
-        <el-table-column prop="name" label="车次名称" min-width="140" show-overflow-tooltip />
-        <el-table-column label="所属线路" min-width="140" show-overflow-tooltip>
+        <el-table-column prop="name" label="车次名称" min-width="140" show-overflow-tooltip align="center"/>
+        <el-table-column label="所属线路" min-width="140" show-overflow-tooltip align="center">
           <template #default="scope">{{ scope.row.transportLine?.name || "-" }}</template>
         </el-table-column>
         <el-table-column label="发车时间" width="90" align="center">
@@ -35,7 +35,7 @@
         <el-table-column label="周期" width="80" align="center">
           <template #default="scope">{{ scope.row.periodName || "-" }}</template>
         </el-table-column>
-        <el-table-column label="车辆 / 司机" min-width="200" show-overflow-tooltip>
+        <el-table-column label="车辆 / 司机" min-width="200" show-overflow-tooltip align="center">
           <template #default="scope">{{ driverSummary(scope.row) }}</template>
         </el-table-column>
         <el-table-column label="操作" width="180" align="center">
@@ -145,7 +145,7 @@
         <span class="page-text-sub">车辆与司机各自选填；空白行不提交</span>
       </div>
       <el-table :data="bindRows" border>
-        <el-table-column label="车辆" min-width="220">
+        <el-table-column label="车辆" min-width="220" align="center">
           <template #default="scope">
             <el-select v-model="scope.row.truckId" placeholder="选择车辆" clearable filterable class="w-full">
               <el-option
@@ -157,7 +157,7 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="司机" min-width="200">
+        <el-table-column label="司机" min-width="200" align="center">
           <template #default="scope">
             <el-select v-model="scope.row.driverUserId" placeholder="选择司机" clearable filterable class="w-full">
               <el-option
@@ -205,15 +205,15 @@
           <el-descriptions title="车辆 / 司机" :column="1" border class="trips-detail__block">
             <el-descriptions-item>
               <el-table :data="detail.truckDrivers ?? []" border>
-                <el-table-column label="车辆" min-width="160">
+                <el-table-column label="车辆" min-width="160" align="center">
                   <template #default="scope">
                     {{ scope.row.truck?.licensePlate ? truckLabel(scope.row.truck) : "-" }}
                   </template>
                 </el-table-column>
-                <el-table-column label="司机" min-width="120">
+                <el-table-column label="司机" min-width="120" align="center">
                   <template #default="scope">{{ scope.row.driver?.name || "-" }}</template>
                 </el-table-column>
-                <el-table-column label="联系电话" min-width="140">
+                <el-table-column label="联系电话" min-width="140" align="center">
                   <template #default="scope">{{ scope.row.driver?.mobile || "-" }}</template>
                 </el-table-column>
                 <template #empty>

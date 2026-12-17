@@ -55,22 +55,22 @@
               <el-button type="primary" :loading="rebuilding" @click="handleRebuild">立即重算</el-button>
             </el-empty>
           </template>
-          <el-table-column label="承运商" min-width="170" show-overflow-tooltip>
+          <el-table-column label="承运商" min-width="170" show-overflow-tooltip align="center">
             <template #default="scope">
               {{ scope.row.carrierName || `承运商 ${scope.row.carrierId}` }}
             </template>
           </el-table-column>
-          <el-table-column prop="taskCount" label="承接趟次" width="110" align="right" />
-          <el-table-column prop="onTimeCount" label="准时" width="90" align="right" />
-          <el-table-column prop="lateCount" label="晚到" width="90" align="right" />
-          <el-table-column label="准时率" width="110" align="right">
+          <el-table-column prop="taskCount" label="承接趟次" width="110" align="center" />
+          <el-table-column prop="onTimeCount" label="准时" width="90" align="center" />
+          <el-table-column prop="lateCount" label="晚到" width="90" align="center" />
+          <el-table-column label="准时率" width="110" align="center">
             <template #default="scope">{{ formatPercent(scope.row.onTimeRate) }}</template>
           </el-table-column>
-          <el-table-column prop="exceptionCount" label="定责异常" width="110" align="right" />
-          <el-table-column label="异常定责率" width="120" align="right">
+          <el-table-column prop="exceptionCount" label="定责异常" width="110" align="center" />
+          <el-table-column label="异常定责率" width="120" align="center">
             <template #default="scope">{{ formatPercent(scope.row.exceptionRate) }}</template>
           </el-table-column>
-          <el-table-column label="赔付(元)" width="120" align="right">
+          <el-table-column label="赔付(元)" width="120" align="center">
             <template #default="scope">{{ formatMoney(scope.row.claimAmount) }}</template>
           </el-table-column>
           <el-table-column label="波动" width="110" align="center">

@@ -45,13 +45,13 @@
             </el-empty>
             <el-empty v-else description="暂无计费规则" />
           </template>
-          <el-table-column prop="ruleKey" label="规则标识" width="120" />
-          <el-table-column prop="version" label="版本" width="100" />
+          <el-table-column prop="ruleKey" label="规则标识" width="120" align="center"/>
+          <el-table-column prop="version" label="版本" width="100" align="center"/>
           <!-- 列宽预算：1280 档内容区 1014px，其余固定列合计 700px，摘要列上限约 300px，超预算会把操作列挤出 -->
-          <el-table-column label="脚本摘要" min-width="240" show-overflow-tooltip>
+          <el-table-column label="脚本摘要" min-width="240" show-overflow-tooltip align="center">
             <template #default="scope">{{ (scope.row as ChargeRuleSummary).contentPreview || "-" }}</template>
           </el-table-column>
-          <el-table-column label="脚本长度" width="110" align="right">
+          <el-table-column label="脚本长度" width="110" align="center">
             <template #default="scope">{{ (scope.row as ChargeRuleSummary).contentLength }}</template>
           </el-table-column>
           <el-table-column label="状态" width="90" align="center">
@@ -64,7 +64,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="更新时间" width="170">
+          <el-table-column label="更新时间" width="170" align="center">
             <template #default="scope">{{ formatTime((scope.row as ChargeRuleSummary).updateTime) }}</template>
           </el-table-column>
           <el-table-column label="操作" width="130" align="center">

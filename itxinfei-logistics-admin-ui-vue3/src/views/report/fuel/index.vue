@@ -82,20 +82,20 @@
                 </el-empty>
                 <el-empty v-else description="该区间未登记油耗" />
               </template>
-              <el-table-column label="车牌" width="130">
+              <el-table-column label="车牌" width="130" align="center">
                 <template #default="scope">{{ scope.row.truckPlate || "-" }}</template>
               </el-table-column>
               <el-table-column prop="recordCount" label="登记次数" width="100" align="center" />
-              <el-table-column label="区间里程(km)" width="130" align="right">
+              <el-table-column label="区间里程(km)" width="130" align="center">
                 <template #default="scope">{{ formatNumber(scope.row.mileage) }}</template>
               </el-table-column>
-              <el-table-column label="加油量(L)" width="120" align="right">
+              <el-table-column label="加油量(L)" width="120" align="center">
                 <template #default="scope">{{ formatNumber(scope.row.fuelVolume) }}</template>
               </el-table-column>
-              <el-table-column label="油费(元)" width="120" align="right">
+              <el-table-column label="油费(元)" width="120" align="center">
                 <template #default="scope">{{ formatNumber(scope.row.amount) }}</template>
               </el-table-column>
-              <el-table-column label="百公里油耗(L/100km)" min-width="170" align="right">
+              <el-table-column label="百公里油耗(L/100km)" min-width="170" align="center">
                 <template #default="scope">
                   <span :class="{ 'fuel-missing': scope.row.fuelPer100km == null }">
                     {{ formatFuel(scope.row.fuelPer100km) }}
@@ -149,17 +149,17 @@
                 </el-empty>
                 <el-empty v-else description="暂无登记" />
               </template>
-              <el-table-column label="车牌" width="130">
+              <el-table-column label="车牌" width="130" align="center">
                 <template #default="scope">{{ scope.row.truckPlate || "-" }}</template>
               </el-table-column>
               <el-table-column prop="fuelDate" label="统计日期" width="120" align="center" />
-              <el-table-column label="行驶里程(km)" width="130" align="right">
+              <el-table-column label="行驶里程(km)" width="130" align="center">
                 <template #default="scope">{{ formatNumber(scope.row.mileage) }}</template>
               </el-table-column>
-              <el-table-column label="加油量(L)" width="120" align="right">
+              <el-table-column label="加油量(L)" width="120" align="center">
                 <template #default="scope">{{ formatNumber(scope.row.fuelVolume) }}</template>
               </el-table-column>
-              <el-table-column label="油费(元)" width="120" align="right">
+              <el-table-column label="油费(元)" width="120" align="center">
                 <template #default="scope">{{ formatMoney(scope.row.amount) }}</template>
               </el-table-column>
               <el-table-column label="来源" width="110" align="center">
@@ -169,7 +169,7 @@
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip>
+              <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip align="center">
                 <template #default="scope">{{ scope.row.remark || "-" }}</template>
               </el-table-column>
               <el-table-column label="操作" width="140" align="center">

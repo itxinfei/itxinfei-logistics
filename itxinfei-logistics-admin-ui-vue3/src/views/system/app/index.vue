@@ -88,7 +88,7 @@
           </template>
           <el-table-column type="selection" width="55" align="center" />
           <!-- 应用名称与应用编码合并双行，1280 下不再横向滚动 -->
-          <el-table-column label="应用" min-width="160" show-overflow-tooltip>
+          <el-table-column label="应用" min-width="160" show-overflow-tooltip align="center">
             <template #default="scope">
               <div>{{ scope.row.appName }}</div>
               <div class="page-text-sub">{{ scope.row.appCode }}</div>
@@ -107,8 +107,7 @@
             label="AppId"
             prop="appId"
             min-width="150"
-            show-overflow-tooltip
-          />
+            show-overflow-tooltip align="center"/>
           <el-table-column label="状态" width="85" align="center">
             <template #default="scope">
               <el-switch
@@ -125,9 +124,8 @@
             label="备注"
             prop="remark"
             min-width="140"
-            show-overflow-tooltip
-          />
-          <el-table-column key="createTime" label="创建时间" width="165">
+            show-overflow-tooltip align="center"/>
+          <el-table-column key="createTime" label="创建时间" width="165" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ scope.row.createTime || "-" }}</span>
             </template>

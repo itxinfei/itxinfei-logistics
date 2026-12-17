@@ -77,7 +77,7 @@
             <el-empty v-else description="暂无数据" />
           </template>
           <el-table-column type="selection" width="55" align="center" />
-          <el-table-column label="通知标题" prop="title" min-width="180" show-overflow-tooltip />
+          <el-table-column label="通知标题" prop="title" min-width="180" show-overflow-tooltip align="center"/>
           <el-table-column align="center" label="通知类型" width="100">
             <template #default="scope">
               <DictTag v-model="scope.row.type" :code="'notice_type'" />
@@ -114,7 +114,7 @@
             </template>
           </el-table-column>
           <!-- 创建时间与发布/撤回时间堆成两行，省一列宽度 -->
-          <el-table-column label="时间" width="175">
+          <el-table-column label="时间" width="175" align="center">
             <template #default="scope">
               <div class="page-cell-nowrap">{{ scope.row.createTime || "-" }}</div>
               <div

@@ -54,8 +54,8 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column prop="name" label="岗位名称" min-width="180" />
-          <el-table-column prop="orgId" label="所属组织" min-width="200" show-overflow-tooltip>
+          <el-table-column prop="name" label="岗位名称" min-width="180" align="center"/>
+          <el-table-column prop="orgId" label="所属组织" min-width="200" show-overflow-tooltip align="center">
             <template #default="scope">
               {{ orgNameMap.get(scope.row.orgId) ?? scope.row.orgId }}
             </template>
@@ -66,8 +66,8 @@
               <el-tag v-else type="info">停用</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="description" label="简介" min-width="200" show-overflow-tooltip />
-          <el-table-column prop="createTime" label="创建时间" width="180" />
+          <el-table-column prop="description" label="简介" min-width="200" show-overflow-tooltip align="center"/>
+          <el-table-column prop="createTime" label="创建时间" width="180" align="center"/>
           <el-table-column label="操作" align="center" width="150">
             <template #default="scope">
               <el-button

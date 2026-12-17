@@ -91,6 +91,12 @@
     margin-right: 0;
     margin-bottom: 0;
   }
+
+  // 同一表单项内的相邻按钮（查询/重置等）：与表单项之间的横向间距（上面 gap 的 16px）对齐。
+  // 不补这条时，.page-toolbar__left 的 .el-button { margin: 0 } 会把按钮间距压成 0，看起来比旁边的筛选控件紧。
+  .el-form-item__content .el-button + .el-button {
+    margin-left: var(--space-4);
+  }
 }
 
 .el-form-item__label {

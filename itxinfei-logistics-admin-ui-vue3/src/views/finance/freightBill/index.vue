@@ -81,13 +81,13 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column prop="billNo" label="账单号" min-width="170" show-overflow-tooltip />
-          <el-table-column prop="customerId" label="客户ID" min-width="140" show-overflow-tooltip />
+          <el-table-column prop="billNo" label="账单号" min-width="170" show-overflow-tooltip align="center"/>
+          <el-table-column prop="customerId" label="客户ID" min-width="140" show-overflow-tooltip align="center"/>
           <el-table-column label="账期" min-width="190" align="center">
             <template #default="scope">{{ periodRange(scope.row as FreightBillRecord) }}</template>
           </el-table-column>
-          <el-table-column prop="orderCount" label="结算单数" width="90" align="right" />
-          <el-table-column label="应收总额(元)" width="130" align="right">
+          <el-table-column prop="orderCount" label="结算单数" width="90" align="center" />
+          <el-table-column label="应收总额(元)" width="130" align="center">
             <template #default="scope">
               <span class="amount-strong">{{ money(scope.row.totalAmount) }}</span>
             </template>
@@ -411,12 +411,12 @@
               · 赔付抵扣 ¥{{ money(claimDeductTotal) }}</template>
           </div>
           <el-table :data="view.settlements" border size="small" max-height="420">
-            <el-table-column prop="settlementNo" label="结算单号" min-width="170" show-overflow-tooltip />
-            <el-table-column prop="orderId" label="订单ID" min-width="120" show-overflow-tooltip />
-            <el-table-column label="应收金额(元)" width="120" align="right">
+            <el-table-column prop="settlementNo" label="结算单号" min-width="170" show-overflow-tooltip align="center"/>
+            <el-table-column prop="orderId" label="订单ID" min-width="120" show-overflow-tooltip align="center"/>
+            <el-table-column label="应收金额(元)" width="120" align="center">
               <template #default="scope">{{ money(scope.row.receivableAmount) }}</template>
             </el-table-column>
-            <el-table-column label="赔付抵扣(元)" width="120" align="right">
+            <el-table-column label="赔付抵扣(元)" width="120" align="center">
               <template #default="scope">
                 <span :class="{ 'text-danger': claimDeductOf(scope.row.orderId) > 0 }">
                   {{ claimDeductOf(scope.row.orderId) > 0 ? money(claimDeductOf(scope.row.orderId)) : "-" }}
@@ -485,13 +485,13 @@
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="申请金额(元)" width="120" align="right">
+            <el-table-column label="申请金额(元)" width="120" align="center">
               <template #default="scope">{{ money(scope.row.applyAmount) }}</template>
             </el-table-column>
             <el-table-column prop="applyTime" label="申请时间" width="170" align="center">
               <template #default="scope">{{ scope.row.applyTime ?? "-" }}</template>
             </el-table-column>
-            <el-table-column prop="applyNote" label="申请说明" min-width="150" show-overflow-tooltip>
+            <el-table-column prop="applyNote" label="申请说明" min-width="150" show-overflow-tooltip align="center">
               <template #default="scope">{{ scope.row.applyNote || "-" }}</template>
             </el-table-column>
             <el-table-column prop="auditTime" label="审批时间" width="170" align="center">
@@ -502,7 +502,7 @@
                 {{ scope.row.rejectReason ? REJECT_REASON_LABELS[scope.row.rejectReason] ?? scope.row.rejectReason : "-" }}
               </template>
             </el-table-column>
-            <el-table-column prop="auditNote" label="审批意见" min-width="140" show-overflow-tooltip>
+            <el-table-column prop="auditNote" label="审批意见" min-width="140" show-overflow-tooltip align="center">
               <template #default="scope">{{ scope.row.auditNote || "-" }}</template>
             </el-table-column>
             <el-table-column label="操作" width="150" align="center">

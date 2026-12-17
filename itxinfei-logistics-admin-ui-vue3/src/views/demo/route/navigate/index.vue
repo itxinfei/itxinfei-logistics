@@ -6,9 +6,9 @@
       <el-input v-model="keywords" placeholder="按姓名筛选" clearable />
 
       <el-table class="mt-4" :data="members" border>
-        <el-table-column prop="name" label="姓名" width="120" />
-        <el-table-column prop="dept" label="部门" />
-        <el-table-column prop="post" label="岗位" />
+        <el-table-column prop="name" label="姓名" width="120" align="center"/>
+        <el-table-column prop="dept" label="部门" align="center"/>
+        <el-table-column prop="post" label="岗位" align="center"/>
         <el-table-column label="操作" width="200" align="center">
           <template #default="scope">
             <el-button type="primary" link @click="handleEditClick(scope.row as MemberItem)">

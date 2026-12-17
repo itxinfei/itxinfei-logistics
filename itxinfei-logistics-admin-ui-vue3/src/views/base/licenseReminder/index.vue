@@ -59,8 +59,8 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="licenseType" label="证照类型" min-width="110" show-overflow-tooltip />
-          <el-table-column label="车辆/司机" min-width="140" show-overflow-tooltip>
+          <el-table-column prop="licenseType" label="证照类型" min-width="110" show-overflow-tooltip align="center"/>
+          <el-table-column label="车辆/司机" min-width="140" show-overflow-tooltip align="center">
             <template #default="scope">{{ ownerText(scope.row) }}</template>
           </el-table-column>
           <el-table-column prop="dueDate" label="到期日" width="120" align="center" />

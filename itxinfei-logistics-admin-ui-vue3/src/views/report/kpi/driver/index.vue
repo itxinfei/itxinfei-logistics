@@ -66,28 +66,28 @@
                   <el-button type="primary" :loading="rebuilding" @click="handleRebuild">立即重算</el-button>
                 </el-empty>
               </template>
-              <el-table-column label="司机" min-width="150" show-overflow-tooltip>
+              <el-table-column label="司机" min-width="150" show-overflow-tooltip align="center">
                 <template #default="scope">
                   {{ scope.row.driverName || `司机 ${scope.row.driverId}` }}
                 </template>
               </el-table-column>
-              <el-table-column prop="jobCount" label="作业数" width="90" align="right" />
-              <el-table-column prop="completedCount" label="已完成" width="90" align="right" />
-              <el-table-column prop="onTimeCount" label="准时" width="80" align="right" />
-              <el-table-column prop="lateCount" label="晚到" width="80" align="right" />
-              <el-table-column label="准时率" width="110" align="right">
+              <el-table-column prop="jobCount" label="作业数" width="90" align="center" />
+              <el-table-column prop="completedCount" label="已完成" width="90" align="center" />
+              <el-table-column prop="onTimeCount" label="准时" width="80" align="center" />
+              <el-table-column prop="lateCount" label="晚到" width="80" align="center" />
+              <el-table-column label="准时率" width="110" align="center">
                 <template #default="scope">{{ formatPercent(scope.row.onTimeRate) }}</template>
               </el-table-column>
-              <el-table-column label="晚到均值(分)" width="120" align="right">
+              <el-table-column label="晚到均值(分)" width="120" align="center">
                 <template #default="scope">
                   {{ scope.row.avgDelayMinutes == null ? "-" : scope.row.avgDelayMinutes }}
                 </template>
               </el-table-column>
-              <el-table-column prop="exceptionCount" label="责任异常" width="100" align="right" />
-              <el-table-column label="赔付(元)" width="110" align="right">
+              <el-table-column prop="exceptionCount" label="责任异常" width="100" align="center" />
+              <el-table-column label="赔付(元)" width="110" align="center">
                 <template #default="scope">{{ formatMoney(scope.row.claimAmount) }}</template>
               </el-table-column>
-              <el-table-column label="投诉(待接入)" width="120" align="right">
+              <el-table-column label="投诉(待接入)" width="120" align="center">
                 <template #default="scope">{{ scope.row.complaintCount ?? 0 }}</template>
               </el-table-column>
               <el-table-column label="波动" width="110" align="center">
@@ -135,16 +135,16 @@
               <template #empty>
                 <el-empty description="该月没有可统计的派件任务（需有接单与妥投时间）" />
               </template>
-              <el-table-column label="快递员" min-width="130">
+              <el-table-column label="快递员" min-width="130" align="center">
                 <template #default="scope">快递员 {{ scope.row.courierId }}</template>
               </el-table-column>
-              <el-table-column prop="taskCount" label="派件单量" width="110" align="right" />
-              <el-table-column label="平均时长(分)" width="130" align="right">
+              <el-table-column prop="taskCount" label="派件单量" width="110" align="center" />
+              <el-table-column label="平均时长(分)" width="130" align="center">
                 <template #default="scope">{{ scope.row.avgMinutes }}</template>
               </el-table-column>
-              <el-table-column prop="maxMinutes" label="最长(分)" width="110" align="right" />
-              <el-table-column prop="overtimeCount" label="超时效单" width="110" align="right" />
-              <el-table-column label="超时效占比" width="130" align="right">
+              <el-table-column prop="maxMinutes" label="最长(分)" width="110" align="center" />
+              <el-table-column prop="overtimeCount" label="超时效单" width="110" align="center" />
+              <el-table-column label="超时效占比" width="130" align="center">
                 <template #default="scope">{{ formatPercent(scope.row.overtimeRate) }}</template>
               </el-table-column>
             </el-table>

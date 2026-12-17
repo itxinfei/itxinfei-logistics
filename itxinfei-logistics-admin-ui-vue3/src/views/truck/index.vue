@@ -47,24 +47,24 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column prop="licensePlate" label="车牌" min-width="120" show-overflow-tooltip />
+          <el-table-column prop="licensePlate" label="车牌" min-width="120" show-overflow-tooltip align="center"/>
           <!-- 品牌与车辆类型合并双行，1280 下不再横向滚动 -->
-          <el-table-column label="品牌 / 类型" min-width="120" show-overflow-tooltip>
+          <el-table-column label="品牌 / 类型" min-width="120" show-overflow-tooltip align="center">
             <template #default="scope">
               <div>{{ scope.row.brand || "-" }}</div>
               <div class="page-text-sub">{{ scope.row.truckType?.name || "-" }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="车队" min-width="120" show-overflow-tooltip>
+          <el-table-column label="车队" min-width="120" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.fleet?.name || "-" }}</template>
           </el-table-column>
-          <el-table-column label="准载重(t)" width="100" align="right">
+          <el-table-column label="准载重(t)" width="100" align="center">
             <template #default="scope">{{ formatLoadT(scope.row.allowableLoad) }}</template>
           </el-table-column>
-          <el-table-column prop="allowableVolume" label="准体积(m³)" width="110" align="right">
+          <el-table-column prop="allowableVolume" label="准体积(m³)" width="110" align="center">
             <template #default="scope">{{ scope.row.allowableVolume ?? "-" }}</template>
           </el-table-column>
-          <el-table-column prop="deviceGpsId" label="GPS 设备" min-width="120" show-overflow-tooltip>
+          <el-table-column prop="deviceGpsId" label="GPS 设备" min-width="120" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.deviceGpsId || "-" }}</template>
           </el-table-column>
           <el-table-column label="在线状态" width="145" align="center">

@@ -48,15 +48,13 @@
             label="流程名称"
             prop="processName"
             min-width="140"
-            show-overflow-tooltip
-          />
-          <el-table-column label="任务名称" prop="name" min-width="140" show-overflow-tooltip />
+            show-overflow-tooltip align="center"/>
+          <el-table-column label="任务名称" prop="name" min-width="140" show-overflow-tooltip align="center"/>
           <el-table-column
             label="流程实例ID"
             prop="processInstanceId"
             min-width="200"
-            show-overflow-tooltip
-          />
+            show-overflow-tooltip align="center"/>
           <el-table-column label="创建时间" prop="createTime" width="170" align="center" />
           <el-table-column label="操作" align="center" width="100">
             <template #default="scope">

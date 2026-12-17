@@ -66,8 +66,8 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column prop="feeCode" label="编码" width="140" />
-          <el-table-column label="名称" min-width="120" show-overflow-tooltip>
+          <el-table-column prop="feeCode" label="编码" width="140" align="center"/>
+          <el-table-column label="名称" min-width="120" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.feeName }}</template>
           </el-table-column>
           <el-table-column label="计费方式" width="120" align="center">
@@ -75,7 +75,7 @@
               {{ CALC_TYPE_LABELS[scope.row.calcType] ?? scope.row.calcType }}
             </template>
           </el-table-column>
-          <el-table-column label="费率/金额" min-width="150" align="right">
+          <el-table-column label="费率/金额" min-width="150" align="center">
             <template #default="scope">
               <span class="amount-num">{{ calcValue(scope.row as FeeItemRecord) }}</span>
             </template>

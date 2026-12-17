@@ -40,14 +40,14 @@
                 </el-empty>
                 <el-empty v-else description="暂无收件记录" :image-size="56" />
               </template>
-              <el-table-column prop="waybillNo" label="运单号" min-width="150" show-overflow-tooltip />
+              <el-table-column prop="waybillNo" label="运单号" min-width="150" show-overflow-tooltip align="center"/>
               <el-table-column prop="pieceCount" label="件数" width="80" align="center" />
-              <el-table-column label="称重复核(kg)" width="120" align="right">
+              <el-table-column label="称重复核(kg)" width="120" align="center">
                 <template #default="scope">{{ money(scope.row.grossWeight) }}</template>
               </el-table-column>
-              <el-table-column prop="receiverName" label="收件人" min-width="110" show-overflow-tooltip />
-              <el-table-column prop="receiverPhone" label="收件电话" width="130" show-overflow-tooltip />
-              <el-table-column prop="destinationText" label="目的地" min-width="120" show-overflow-tooltip />
+              <el-table-column prop="receiverName" label="收件人" min-width="110" show-overflow-tooltip align="center"/>
+              <el-table-column prop="receiverPhone" label="收件电话" width="130" show-overflow-tooltip align="center"/>
+              <el-table-column prop="destinationText" label="目的地" min-width="120" show-overflow-tooltip align="center"/>
               <el-table-column label="分拣状态" width="100" align="center">
                 <template #default="scope">
                   <el-tag :type="scope.row.sortStatus === IntakeSortStatus.SORTED ? 'success' : 'info'" size="small">
@@ -62,7 +62,7 @@
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column prop="createTime" label="收件时间" width="168">
+              <el-table-column prop="createTime" label="收件时间" width="168" align="center">
                 <template #default="scope">
                   <span class="page-cell-nowrap">{{ formatTime(scope.row.createTime) }}</span>
                 </template>
@@ -123,8 +123,8 @@
                 </el-empty>
                 <el-empty v-else description="暂无路由规则" :image-size="56" />
               </template>
-              <el-table-column prop="ruleName" label="规则名称" min-width="140" show-overflow-tooltip />
-              <el-table-column prop="destinationPrefix" label="目的地前缀" min-width="120" show-overflow-tooltip />
+              <el-table-column prop="ruleName" label="规则名称" min-width="140" show-overflow-tooltip align="center"/>
+              <el-table-column prop="destinationPrefix" label="目的地前缀" min-width="120" show-overflow-tooltip align="center"/>
               <el-table-column prop="lineId" label="命中线路" width="100" align="center" />
               <el-table-column label="时效档" width="90" align="center">
                 <template #default="scope">{{ TIME_LEVEL_LABELS[scope.row.timeLevel] }}</template>
@@ -137,7 +137,7 @@
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip />
+              <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip align="center"/>
               <el-table-column label="操作" width="150" align="center">
                 <template #default="scope">
                   <el-button link type="primary" size="small" @click="openRuleDialog(scope.row)">编辑</el-button>
@@ -175,8 +175,8 @@
               </template>
               <el-table-column prop="lineId" label="线路" width="100" align="center" />
               <el-table-column prop="loadNo" label="装车序号" width="100" align="center" />
-              <el-table-column prop="waybillNo" label="运单号" min-width="150" show-overflow-tooltip />
-              <el-table-column prop="sortTime" label="分拣时间" width="168">
+              <el-table-column prop="waybillNo" label="运单号" min-width="150" show-overflow-tooltip align="center"/>
+              <el-table-column prop="sortTime" label="分拣时间" width="168" align="center">
                 <template #default="scope">
                   <span class="page-cell-nowrap">{{ formatTime(scope.row.sortTime) }}</span>
                 </template>
@@ -218,27 +218,27 @@
         title="收件即建运单：逐行填写收发件信息，系统按站点自寄路径创建订单并生成收件清单"
       />
       <el-table :data="intakeForm.items" border class="intake-form-table" max-height="320">
-        <el-table-column label="收件人" min-width="140">
+        <el-table-column label="收件人" min-width="140" align="center">
           <template #default="scope">
             <el-input v-model="scope.row.receiverName" placeholder="收件人姓名" />
           </template>
         </el-table-column>
-        <el-table-column label="收件电话" min-width="140">
+        <el-table-column label="收件电话" min-width="140" align="center">
           <template #default="scope">
             <el-input v-model="scope.row.receiverPhone" placeholder="收件人电话" />
           </template>
         </el-table-column>
-        <el-table-column label="收件地址" min-width="200">
+        <el-table-column label="收件地址" min-width="200" align="center">
           <template #default="scope">
             <el-input v-model="scope.row.receiverAddress" placeholder="收件地址（必填）" />
           </template>
         </el-table-column>
-        <el-table-column label="目的地" min-width="120">
+        <el-table-column label="目的地" min-width="120" align="center">
           <template #default="scope">
             <el-input v-model="scope.row.destinationText" placeholder="如：湖北武汉" />
           </template>
         </el-table-column>
-        <el-table-column label="重量(kg)" width="110">
+        <el-table-column label="重量(kg)" width="110" align="center">
           <template #default="scope">
             <el-input-number v-model="scope.row.grossWeight" :min="0" :precision="2" :controls="false" class="w-full" />
           </template>

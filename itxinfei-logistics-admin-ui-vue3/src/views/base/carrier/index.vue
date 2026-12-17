@@ -30,19 +30,19 @@
       <div class="page-table-wrapper">
         <el-table v-loading="loading" :data="list" class="page-table" border>
           <!-- 名称+编码、联系人+电话各并一列，操作列去掉 fixed，1280 下不再横向滚动 -->
-          <el-table-column label="承运商" min-width="160" show-overflow-tooltip>
+          <el-table-column label="承运商" min-width="160" show-overflow-tooltip align="center">
             <template #default="scope">
               <div>{{ scope.row.name }}</div>
               <div class="page-text-sub">{{ scope.row.code }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="联系人" min-width="120">
+          <el-table-column label="联系人" min-width="120" align="center">
             <template #default="scope">
               <div>{{ scope.row.contactName || "-" }}</div>
               <div v-if="scope.row.contactPhone" class="page-text-sub">{{ maskPhone(scope.row.contactPhone) }}</div>
             </template>
           </el-table-column>
-          <el-table-column prop="licenseNo" label="运输许可证号" min-width="125" show-overflow-tooltip>
+          <el-table-column prop="licenseNo" label="运输许可证号" min-width="125" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.licenseNo || "-" }}</template>
           </el-table-column>
           <el-table-column label="许可证有效期" width="120" align="center">
@@ -224,12 +224,12 @@
               </el-button>
             </div>
             <el-table :data="detail.trucks" border size="small" max-height="380">
-              <el-table-column prop="licensePlate" label="车牌号" width="110" />
-              <el-table-column label="车型" min-width="100">
+              <el-table-column prop="licensePlate" label="车牌号" width="110" align="center"/>
+              <el-table-column label="车型" min-width="100" align="center">
                 <template #default="scope">{{ truckTypeName(scope.row.truckTypeId) }}</template>
               </el-table-column>
-              <el-table-column prop="allowableLoad" label="准载(kg)" width="100" align="right" />
-              <el-table-column prop="allowableVolume" label="准载(m³)" width="100" align="right" />
+              <el-table-column prop="allowableLoad" label="准载(kg)" width="100" align="center" />
+              <el-table-column prop="allowableVolume" label="准载(m³)" width="100" align="center" />
               <el-table-column label="状态" width="80" align="center">
                 <template #default="scope">
                   <el-tag :type="memberStatusTagType(scope.row.status)" effect="plain">
@@ -259,11 +259,11 @@
               </el-button>
             </div>
             <el-table :data="detail.drivers" border size="small" max-height="380">
-              <el-table-column prop="name" label="姓名" width="110" />
-              <el-table-column prop="phone" label="联系电话" width="130">
+              <el-table-column prop="name" label="姓名" width="110" align="center"/>
+              <el-table-column prop="phone" label="联系电话" width="130" align="center">
                 <template #default="scope">{{ maskPhone(scope.row.phone) }}</template>
               </el-table-column>
-              <el-table-column prop="licenseNo" label="驾驶证号" min-width="160" show-overflow-tooltip />
+              <el-table-column prop="licenseNo" label="驾驶证号" min-width="160" show-overflow-tooltip align="center"/>
               <el-table-column label="状态" width="80" align="center">
                 <template #default="scope">
                   <el-tag :type="memberStatusTagType(scope.row.status)" effect="plain">
@@ -353,13 +353,13 @@
         </el-form-item>
       </el-form>
       <el-table v-loading="capacityLoading" :data="capacityList" border size="small">
-        <el-table-column prop="licensePlate" label="车牌号" width="110" />
-        <el-table-column prop="carrierName" label="所属承运商" min-width="140" show-overflow-tooltip />
-        <el-table-column label="车型" min-width="90">
+        <el-table-column prop="licensePlate" label="车牌号" width="110" align="center"/>
+        <el-table-column prop="carrierName" label="所属承运商" min-width="140" show-overflow-tooltip align="center"/>
+        <el-table-column label="车型" min-width="90" align="center">
           <template #default="scope">{{ truckTypeName(scope.row.truckTypeId) }}</template>
         </el-table-column>
-        <el-table-column prop="allowableLoad" label="准载(kg)" width="95" align="right" />
-        <el-table-column prop="allowableVolume" label="准载(m³)" width="95" align="right" />
+        <el-table-column prop="allowableLoad" label="准载(kg)" width="95" align="center" />
+        <el-table-column prop="allowableVolume" label="准载(m³)" width="95" align="center" />
         <template #empty>
           <div class="carrier-capacity-empty">
             <template v-if="capacityError">

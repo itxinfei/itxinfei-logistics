@@ -73,17 +73,17 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="发票号" min-width="170" show-overflow-tooltip>
+          <el-table-column label="发票号" min-width="170" show-overflow-tooltip align="center">
             <template #default="scope">{{ (scope.row as InvoiceRecord).invoiceNo || "-" }}</template>
           </el-table-column>
-          <el-table-column label="客户" min-width="150" show-overflow-tooltip>
+          <el-table-column label="客户" min-width="150" show-overflow-tooltip align="center">
             <template #default="scope">
               {{ (scope.row as InvoiceRecord).customerName
                 ? `${(scope.row as InvoiceRecord).customerName}（${(scope.row as InvoiceRecord).customerId}）`
                 : (scope.row as InvoiceRecord).customerId }}
             </template>
           </el-table-column>
-          <el-table-column label="开票金额(元)" width="130" align="right">
+          <el-table-column label="开票金额(元)" width="130" align="center">
             <template #default="scope">
               <span class="amount-strong">{{ money(scope.row.amount) }}</span>
             </template>

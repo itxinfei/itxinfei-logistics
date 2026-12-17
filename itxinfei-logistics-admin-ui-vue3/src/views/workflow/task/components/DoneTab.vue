@@ -48,17 +48,15 @@
             label="流程名称"
             prop="processName"
             min-width="140"
-            show-overflow-tooltip
-          />
-          <el-table-column label="任务名称" prop="name" min-width="140" show-overflow-tooltip />
+            show-overflow-tooltip align="center"/>
+          <el-table-column label="任务名称" prop="name" min-width="140" show-overflow-tooltip align="center"/>
           <el-table-column
             label="流程实例ID"
             prop="processInstanceId"
             min-width="200"
-            show-overflow-tooltip
-          />
+            show-overflow-tooltip align="center"/>
           <el-table-column label="办理时间" prop="endTime" width="170" align="center" />
-          <el-table-column label="处理意见" prop="comment" min-width="160" show-overflow-tooltip>
+          <el-table-column label="处理意见" prop="comment" min-width="160" show-overflow-tooltip align="center">
             <template #default="scope">
               {{ (scope.row as DoneTaskItem).comment || "-" }}
             </template>

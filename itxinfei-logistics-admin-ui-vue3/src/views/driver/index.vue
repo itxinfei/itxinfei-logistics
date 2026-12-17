@@ -38,15 +38,15 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column prop="name" label="姓名" min-width="100" show-overflow-tooltip />
-          <el-table-column prop="workNumber" label="工号" min-width="110" show-overflow-tooltip />
-          <el-table-column label="手机号" min-width="130" show-overflow-tooltip>
+          <el-table-column prop="name" label="姓名" min-width="100" show-overflow-tooltip align="center"/>
+          <el-table-column prop="workNumber" label="工号" min-width="110" show-overflow-tooltip align="center"/>
+          <el-table-column label="手机号" min-width="130" show-overflow-tooltip align="center">
             <template #default="scope">{{ maskPhone(scope.row.mobile) }}</template>
           </el-table-column>
-          <el-table-column label="车队" min-width="120" show-overflow-tooltip>
+          <el-table-column label="车队" min-width="120" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.fleet?.name || "-" }}</template>
           </el-table-column>
-          <el-table-column label="使用车辆" min-width="140">
+          <el-table-column label="使用车辆" min-width="140" align="center">
             <template #default="scope">
               <template v-if="scope.row.truck?.licensePlate">
                 <span>{{ scope.row.truck.licensePlate }}</span>
@@ -61,7 +61,7 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="线路" min-width="160" show-overflow-tooltip>
+          <el-table-column label="线路" min-width="160" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.transportLine?.name || scope.row.truckTransportLine?.name || "-" }}</template>
           </el-table-column>
           <el-table-column prop="age" label="年龄" min-width="80" align="center" />

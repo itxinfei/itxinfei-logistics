@@ -36,23 +36,23 @@
 
       <div class="page-table-wrapper">
         <el-table v-loading="loading" :data="list" class="page-table" border>
-          <el-table-column prop="name" label="线路名称" min-width="150" show-overflow-tooltip />
-          <el-table-column prop="lineNumber" label="线路编号" min-width="110" show-overflow-tooltip>
+          <el-table-column prop="name" label="线路名称" min-width="150" show-overflow-tooltip align="center"/>
+          <el-table-column prop="lineNumber" label="线路编号" min-width="110" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.lineNumber || "-" }}</template>
           </el-table-column>
-          <el-table-column label="起始 → 目的机构" min-width="200" show-overflow-tooltip>
+          <el-table-column label="起始 → 目的机构" min-width="200" show-overflow-tooltip align="center">
             <template #default="scope">{{ routeText(scope.row as TransportLineRecord) }}</template>
           </el-table-column>
-          <el-table-column label="线路类型" width="110" show-overflow-tooltip>
+          <el-table-column label="线路类型" width="110" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.transportLineType?.name || "-" }}</template>
           </el-table-column>
-          <el-table-column prop="distance" label="距离(km)" width="90" align="right">
+          <el-table-column prop="distance" label="距离(km)" width="90" align="center">
             <template #default="scope">{{ scope.row.distance ?? "-" }}</template>
           </el-table-column>
-          <el-table-column prop="cost" label="成本(元)" width="90" align="right">
+          <el-table-column prop="cost" label="成本(元)" width="90" align="center">
             <template #default="scope">{{ scope.row.cost ?? "-" }}</template>
           </el-table-column>
-          <el-table-column prop="estimatedTime" label="预计(分钟)" width="105" align="right">
+          <el-table-column prop="estimatedTime" label="预计(分钟)" width="105" align="center">
             <template #default="scope">{{ scope.row.estimatedTime ?? "-" }}</template>
           </el-table-column>
           <el-table-column label="操作" width="140" align="center">

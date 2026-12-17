@@ -33,18 +33,18 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column prop="id" label="任务号" min-width="150" show-overflow-tooltip />
-          <el-table-column label="司机" min-width="110" show-overflow-tooltip>
+          <el-table-column prop="id" label="任务号" min-width="150" show-overflow-tooltip align="center"/>
+          <el-table-column label="司机" min-width="110" show-overflow-tooltip align="center">
             <template #default="scope">{{ driverNames(scope.row as TaskTransportRecord) }}</template>
           </el-table-column>
           <!-- 车次与车牌合并双行，1280 下不再横向滚动 -->
-          <el-table-column label="车次 / 车牌" min-width="140" show-overflow-tooltip>
+          <el-table-column label="车次 / 车牌" min-width="140" show-overflow-tooltip align="center">
             <template #default="scope">
               <div>{{ scope.row.transportTrips?.name || "-" }}</div>
               <div class="page-text-sub">{{ scope.row.truck?.licensePlate || "-" }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="运输线路" min-width="180" show-overflow-tooltip>
+          <el-table-column label="运输线路" min-width="180" show-overflow-tooltip align="center">
             <template #default="scope">{{ routeText(scope.row as TaskTransportRecord) }}</template>
           </el-table-column>
           <el-table-column prop="status" label="任务状态" width="90" align="center">
@@ -55,7 +55,7 @@
           <el-table-column prop="assignedStatus" label="分配状态" width="85" align="center">
             <template #default="scope">{{ assignedStatusLabel(scope.row.assignedStatus) }}</template>
           </el-table-column>
-          <el-table-column prop="planDepartureTime" label="计划发车" width="165">
+          <el-table-column prop="planDepartureTime" label="计划发车" width="165" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ scope.row.planDepartureTime || "-" }}</span>
             </template>
@@ -142,11 +142,11 @@
           <div class="task-detail__block">
             <div class="task-detail__title">司机信息</div>
             <el-table :data="detail.drivers ?? []" border size="small">
-              <el-table-column label="姓名" prop="name" min-width="100" />
-              <el-table-column label="手机号" min-width="130">
+              <el-table-column label="姓名" prop="name" min-width="100" align="center"/>
+              <el-table-column label="手机号" min-width="130" align="center">
                 <template #default="scope">{{ maskPhone(scope.row.mobile) }}</template>
               </el-table-column>
-              <el-table-column label="岗位" min-width="90">
+              <el-table-column label="岗位" min-width="90" align="center">
                 <template #default="scope">{{ scope.row.stationName || "-" }}</template>
               </el-table-column>
             </el-table>
@@ -175,9 +175,9 @@
           <div v-if="pointRows.length" class="task-detail__block">
             <div class="task-detail__title">途经点（{{ pointRows.length }}）</div>
             <el-table :data="pointRows" border size="small">
-              <el-table-column label="途经点" prop="name" min-width="180" show-overflow-tooltip />
-              <el-table-column label="经度" prop="lng" width="150" />
-              <el-table-column label="纬度" prop="lat" width="150" />
+              <el-table-column label="途经点" prop="name" min-width="180" show-overflow-tooltip align="center"/>
+              <el-table-column label="经度" prop="lng" width="150" align="center"/>
+              <el-table-column label="纬度" prop="lat" width="150" align="center"/>
             </el-table>
             <ECharts :options="pointMapOption" width="100%" height="280px" class="task-detail__map" />
           </div>
@@ -219,12 +219,12 @@
 
               <el-table :data="planOrderRows" border size="small" class="task-detail__plan-table">
                 <el-table-column label="装车顺序" prop="loadSeq" width="90" align="center" />
-                <el-table-column label="订单ID" min-width="150" show-overflow-tooltip>
+                <el-table-column label="订单ID" min-width="150" show-overflow-tooltip align="center">
                   <template #default="scope">{{ scope.row.transportOrderId || scope.row.orderId || "-" }}</template>
                 </el-table-column>
-                <el-table-column label="货物" prop="cargoName" min-width="140" show-overflow-tooltip />
-                <el-table-column label="计划" prop="plannedQuantity" width="80" align="right" />
-                <el-table-column label="已装" prop="loadedQuantity" width="80" align="right" />
+                <el-table-column label="货物" prop="cargoName" min-width="140" show-overflow-tooltip align="center"/>
+                <el-table-column label="计划" prop="plannedQuantity" width="80" align="center" />
+                <el-table-column label="已装" prop="loadedQuantity" width="80" align="center" />
                 <el-table-column label="状态" width="90" align="center">
                   <template #default="scope">
                     <el-tag :type="loadOrderStatusTagType(scope.row.loadStatus)" size="small">

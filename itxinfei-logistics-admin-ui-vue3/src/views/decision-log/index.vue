@@ -37,19 +37,19 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="businessId" label="业务单据ID" min-width="180" show-overflow-tooltip />
-          <el-table-column label="枚举理由" min-width="150">
+          <el-table-column prop="businessId" label="业务单据ID" min-width="180" show-overflow-tooltip align="center"/>
+          <el-table-column label="枚举理由" min-width="150" align="center">
             <template #default="scope">
               {{ reasonLabel(scope.row.businessType, scope.row.reasonEnum) }}
             </template>
           </el-table-column>
-          <el-table-column prop="reasonDetail" label="补充说明" min-width="200" show-overflow-tooltip>
+          <el-table-column prop="reasonDetail" label="补充说明" min-width="200" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.reasonDetail || "-" }}</template>
           </el-table-column>
-          <el-table-column prop="operator" label="操作人" width="180" show-overflow-tooltip>
+          <el-table-column prop="operator" label="操作人" width="180" show-overflow-tooltip align="center">
             <template #default="scope">{{ operatorName(scope.row.operator) }}</template>
           </el-table-column>
-          <el-table-column prop="operateTime" label="操作时间" width="170" />
+          <el-table-column prop="operateTime" label="操作时间" width="170" align="center"/>
           <template #empty>
             <el-empty v-if="loadError" description="加载失败">
               <el-button type="primary" @click="loadList">重试</el-button>

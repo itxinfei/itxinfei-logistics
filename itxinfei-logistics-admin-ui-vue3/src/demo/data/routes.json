@@ -530,6 +530,18 @@
      "keepAlive": true
     },
     "children": []
+   },
+   {
+    "path": "/carrier-payable",
+    "name": "CarrierPayable",
+    "component": "finance/carrierPayable/index",
+    "meta": {
+     "title": "承运商应付",
+     "icon": "el-icon-Money",
+     "hidden": false,
+     "keepAlive": true
+    },
+    "children": []
    }
   ]
  }

@@ -15,9 +15,9 @@
       </el-radio-group>
 
       <el-table v-if="currentType === 'staff'" :data="employees" border>
-        <el-table-column prop="name" label="姓名" width="120" />
-        <el-table-column prop="post" label="岗位" />
-        <el-table-column prop="city" label="城市" />
+        <el-table-column prop="name" label="姓名" width="120" align="center"/>
+        <el-table-column prop="post" label="岗位" align="center"/>
+        <el-table-column prop="city" label="城市" align="center"/>
       </el-table>
 
       <el-row v-else :gutter="16">

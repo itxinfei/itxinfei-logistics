@@ -161,7 +161,7 @@
             border
             :row-class-name="resolveRowClass"
           >
-            <el-table-column label="权限名称" min-width="240">
+            <el-table-column label="权限名称" min-width="240" align="center">
               <template #default="{ row }">
                 <div
                   class="role-perm__cell"
@@ -190,7 +190,7 @@
               </template>
             </el-table-column>
 
-            <el-table-column label="权限项" min-width="360">
+            <el-table-column label="权限项" min-width="360" align="center">
               <template #default="{ row }">
                 <div class="flex flex-wrap gap-x-4 gap-y-1">
                   <el-checkbox

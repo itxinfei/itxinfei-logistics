@@ -30,20 +30,20 @@
 
       <div class="page-table-wrapper">
         <el-table v-loading="loading" :data="list" class="page-table" border>
-          <el-table-column prop="name" label="名称" min-width="150" show-overflow-tooltip />
-          <el-table-column label="编码" min-width="120" show-overflow-tooltip>
+          <el-table-column prop="name" label="名称" min-width="150" show-overflow-tooltip align="center"/>
+          <el-table-column label="编码" min-width="120" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.typeNumber || "-" }}</template>
           </el-table-column>
-          <el-table-column label="起始机构类型" min-width="125" show-overflow-tooltip>
+          <el-table-column label="起始机构类型" min-width="125" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.startAgencyTypeName || orgTypeLabel(scope.row.startAgencyType) }}</template>
           </el-table-column>
-          <el-table-column label="目的机构类型" min-width="125" show-overflow-tooltip>
+          <el-table-column label="目的机构类型" min-width="125" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.endAgencyTypeName || orgTypeLabel(scope.row.endAgencyType) }}</template>
           </el-table-column>
-          <el-table-column label="更新人" width="100" show-overflow-tooltip>
+          <el-table-column label="更新人" width="100" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.updater?.name || "-" }}</template>
           </el-table-column>
-          <el-table-column label="最后更新时间" width="165">
+          <el-table-column label="最后更新时间" width="165" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ scope.row.lastUpdateTime || "-" }}</span>
             </template>

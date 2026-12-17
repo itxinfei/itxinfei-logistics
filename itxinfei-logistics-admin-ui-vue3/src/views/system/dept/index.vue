@@ -85,8 +85,8 @@
             <el-empty v-else description="暂无数据" />
           </template>
           <el-table-column type="selection" width="55" align="center" />
-          <el-table-column prop="name" label="部门名称" min-width="200" show-overflow-tooltip />
-          <el-table-column prop="code" label="部门编号" width="200" />
+          <el-table-column prop="name" label="部门名称" min-width="200" show-overflow-tooltip align="center"/>
+          <el-table-column prop="code" label="部门编号" width="200" align="center"/>
           <el-table-column prop="status" label="状态" width="100" align="center">
             <template #default="scope">
               <el-tag v-if="scope.row.status === CommonStatus.ENABLED" type="success">正常</el-tag>
@@ -94,7 +94,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column prop="sort" label="排序" width="100" align="right" />
+          <el-table-column prop="sort" label="排序" width="100" align="center" />
 
           <el-table-column label="操作" align="center" width="200">
             <template #default="scope">

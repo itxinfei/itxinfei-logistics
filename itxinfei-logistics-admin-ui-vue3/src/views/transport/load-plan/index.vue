@@ -25,24 +25,24 @@
 
       <div class="page-table-wrapper">
         <el-table v-loading="loading" :data="list" class="page-table" border>
-          <el-table-column prop="planNo" label="方案号" min-width="160" show-overflow-tooltip />
-          <el-table-column prop="taskId" label="任务号" width="110" align="right" />
-          <el-table-column prop="transportLineName" label="线路" min-width="150" show-overflow-tooltip>
+          <el-table-column prop="planNo" label="方案号" min-width="160" show-overflow-tooltip align="center"/>
+          <el-table-column prop="taskId" label="任务号" width="110" align="center" />
+          <el-table-column prop="transportLineName" label="线路" min-width="150" show-overflow-tooltip align="center">
             <template #default="{ row }">{{ row.transportLineName || row.transportLineId || "-" }}</template>
           </el-table-column>
-          <el-table-column prop="tripsName" label="车次" min-width="120" show-overflow-tooltip>
+          <el-table-column prop="tripsName" label="车次" min-width="120" show-overflow-tooltip align="center">
             <template #default="{ row }">{{ row.tripsName || row.tripsId || "-" }}</template>
           </el-table-column>
-          <el-table-column label="车辆" min-width="130">
+          <el-table-column label="车辆" min-width="130" align="center">
             <template #default="{ row }">
               <div>{{ row.licensePlate || row.truckId || "-" }}</div>
               <div class="page-text-sub">{{ row.truckTypeName }}</div>
             </template>
           </el-table-column>
-          <el-table-column prop="driverName" label="司机" width="100">
+          <el-table-column prop="driverName" label="司机" width="100" align="center">
             <template #default="{ row }">{{ row.driverName || row.driverId || "-" }}</template>
           </el-table-column>
-          <el-table-column label="起 → 止" min-width="170" show-overflow-tooltip>
+          <el-table-column label="起 → 止" min-width="170" show-overflow-tooltip align="center">
             <template #default="{ row }">{{ orgText(row.startOrgName, row.startOrgId) }} → {{ orgText(row.endOrgName, row.endOrgId) }}</template>
           </el-table-column>
           <el-table-column prop="status" label="状态" width="100" align="center">
@@ -58,25 +58,25 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="计划/已装件数" width="120" align="right">
+          <el-table-column label="计划/已装件数" width="120" align="center">
             <template #default="{ row }">{{ row.loadedQuantity ?? 0 }} / {{ row.plannedQuantity ?? 0 }}</template>
           </el-table-column>
-          <el-table-column label="重量 kg（已装/计划）" width="140" align="right">
+          <el-table-column label="重量 kg（已装/计划）" width="140" align="center">
             <template #default="{ row }">{{ num(row.loadedWeight) }} / {{ num(row.plannedWeight) }}</template>
           </el-table-column>
-          <el-table-column label="体积 m³（已装/计划）" width="140" align="right">
+          <el-table-column label="体积 m³（已装/计划）" width="140" align="center">
             <template #default="{ row }">{{ num(row.loadedVolume) }} / {{ num(row.plannedVolume) }}</template>
           </el-table-column>
-          <el-table-column label="载重利用率" width="110" align="right">
+          <el-table-column label="载重利用率" width="110" align="center">
             <template #default="{ row }">{{ percent(row.weightUtilization) }}</template>
           </el-table-column>
-          <el-table-column label="容积利用率" width="110" align="right">
+          <el-table-column label="容积利用率" width="110" align="center">
             <template #default="{ row }">{{ percent(row.volumeUtilization) }}</template>
           </el-table-column>
-          <el-table-column prop="sealNo" label="封签号" width="120" show-overflow-tooltip>
+          <el-table-column prop="sealNo" label="封签号" width="120" show-overflow-tooltip align="center">
             <template #default="{ row }">{{ row.sealNo || "-" }}</template>
           </el-table-column>
-          <el-table-column prop="planDepartureTime" label="计划发车" width="160">
+          <el-table-column prop="planDepartureTime" label="计划发车" width="160" align="center">
             <template #default="{ row }">{{ formatTime(row.planDepartureTime) }}</template>
           </el-table-column>
           <el-table-column label="异常" width="110" align="center">
@@ -216,16 +216,16 @@
             <div class="lp-detail__block-title">装车清单（{{ detail.orders?.length ?? 0 }}）</div>
             <el-table :data="sortedOrders" border size="small">
               <el-table-column prop="loadSeq" label="装车顺序" width="90" align="center" />
-              <el-table-column prop="orderId" label="订单ID" min-width="120" show-overflow-tooltip />
-              <el-table-column prop="cargoName" label="货物" min-width="130" show-overflow-tooltip>
+              <el-table-column prop="orderId" label="订单ID" min-width="120" show-overflow-tooltip align="center"/>
+              <el-table-column prop="cargoName" label="货物" min-width="130" show-overflow-tooltip align="center">
                 <template #default="{ row }">{{ row.cargoName || "-" }}</template>
               </el-table-column>
-              <el-table-column label="计划" width="150" align="right">
+              <el-table-column label="计划" width="150" align="center">
                 <template #default="{ row }">
                   {{ row.plannedQuantity ?? 0 }} 件 · {{ num(row.plannedWeight) }}kg · {{ num(row.plannedVolume) }}m³
                 </template>
               </el-table-column>
-              <el-table-column label="已装" width="150" align="right">
+              <el-table-column label="已装" width="150" align="center">
                 <template #default="{ row }">
                   {{ row.loadedQuantity ?? 0 }} 件 · {{ num(row.loadedWeight) }}kg · {{ num(row.loadedVolume) }}m³
                 </template>

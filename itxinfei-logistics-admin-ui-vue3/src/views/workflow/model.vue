@@ -70,7 +70,7 @@
           @selection-change="handleSelectionChange"
         >
           <el-table-column type="selection" width="55" align="center" />
-          <el-table-column label="流程名称" min-width="150">
+          <el-table-column label="流程名称" min-width="150" align="center">
             <template #default="scope">
               <el-link
                 type="primary"
@@ -82,8 +82,8 @@
               </el-link>
             </template>
           </el-table-column>
-          <el-table-column label="流程标识" prop="key" min-width="150" show-overflow-tooltip />
-          <el-table-column label="描述" prop="description" min-width="150" show-overflow-tooltip />
+          <el-table-column label="流程标识" prop="key" min-width="150" show-overflow-tooltip align="center"/>
+          <el-table-column label="描述" prop="description" min-width="150" show-overflow-tooltip align="center"/>
           <!-- 开关即语义：开=可发起，关=不可发起；版本号标在开关左侧 -->
           <el-table-column label="启用" width="110" align="center">
             <template #default="scope">

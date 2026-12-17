@@ -123,7 +123,7 @@
             </template>
             <!-- 昵称/用户名合并双行；性别、邮箱、创建时间在编辑弹窗里可查，列表不再各占一列，1280 下不横向滚动 -->
             <el-table-column type="selection" width="42" align="center" />
-            <el-table-column label="用户" min-width="148" show-overflow-tooltip>
+            <el-table-column label="用户" min-width="148" show-overflow-tooltip align="center">
               <template #default="scope">
                 <div class="user-name-cell">
                   <el-avatar v-if="scope.row.avatar" :src="scope.row.avatar" :size="24" />
@@ -137,9 +137,9 @@
                 </div>
               </template>
             </el-table-column>
-            <el-table-column label="组织" min-width="105" prop="deptName" show-overflow-tooltip />
-            <el-table-column label="角色" prop="roleNames" min-width="110" show-overflow-tooltip />
-            <el-table-column prop="mobile" label="手机号码" width="110">
+            <el-table-column label="组织" min-width="105" prop="deptName" show-overflow-tooltip align="center"/>
+            <el-table-column label="角色" prop="roleNames" min-width="110" show-overflow-tooltip align="center"/>
+            <el-table-column prop="mobile" label="手机号码" width="110" align="center">
               <template #default="scope">{{ maskPhone(scope.row.mobile) }}</template>
             </el-table-column>
             <el-table-column label="状态" align="center" width="95">

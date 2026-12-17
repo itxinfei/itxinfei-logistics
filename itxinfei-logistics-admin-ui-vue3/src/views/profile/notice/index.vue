@@ -54,7 +54,7 @@
             <el-empty v-else description="暂无通知" />
           </template>
           <el-table-column type="index" label="序号" width="60" />
-          <el-table-column label="通知标题" prop="title" min-width="200" />
+          <el-table-column label="通知标题" prop="title" min-width="200" align="center"/>
           <el-table-column align="center" label="通知类型" width="150">
             <template #default="scope">
               <DictTag v-model="scope.row.type" code="notice_type" />

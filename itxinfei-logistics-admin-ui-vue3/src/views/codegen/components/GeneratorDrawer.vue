@@ -163,7 +163,7 @@
         class="ai-diff-table"
         @row-click="handleDiffRowClick"
       >
-        <el-table-column label="字段" width="200">
+        <el-table-column label="字段" width="200" align="center">
           <template #default="{ row }">
             <span class="ai-diff-field">{{ row.columnName }}</span>
             <el-tag v-if="row.first" size="small" type="info" effect="plain">
@@ -171,8 +171,8 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="label" label="改动项" width="110" />
-        <el-table-column label="变化">
+        <el-table-column prop="label" label="改动项" width="110" align="center"/>
+        <el-table-column label="变化" align="center">
           <template #default="{ row }">
             <span class="ai-diff-from">{{ row.from }}</span>
             <el-icon class="ai-diff-arrow"><Right /></el-icon>

@@ -61,17 +61,17 @@
             <el-empty v-else description="暂无数据" />
           </template>
           <el-table-column type="index" label="序号" width="60" align="center" />
-          <el-table-column label="套餐名称" prop="name" min-width="120" show-overflow-tooltip />
-          <el-table-column label="套餐编码" prop="code" width="160" show-overflow-tooltip />
+          <el-table-column label="套餐名称" prop="name" min-width="120" show-overflow-tooltip align="center"/>
+          <el-table-column label="套餐编码" prop="code" width="160" show-overflow-tooltip align="center"/>
           <el-table-column label="状态" width="100" align="center">
             <template #default="scope">
               <el-tag v-if="scope.row.status === CommonStatus.ENABLED" type="success">启用</el-tag>
               <el-tag v-else type="info">停用</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="排序" prop="sort" width="80" align="right" />
-          <el-table-column label="备注" prop="remark" min-width="140" show-overflow-tooltip />
-          <el-table-column label="创建时间" prop="createTime" width="180" />
+          <el-table-column label="排序" prop="sort" width="80" align="center" />
+          <el-table-column label="备注" prop="remark" min-width="140" show-overflow-tooltip align="center"/>
+          <el-table-column label="创建时间" prop="createTime" width="180" align="center"/>
           <el-table-column label="操作" width="240" align="center">
             <template #default="scope">
               <el-button

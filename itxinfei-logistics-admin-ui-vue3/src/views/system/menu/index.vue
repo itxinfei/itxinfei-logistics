@@ -63,7 +63,7 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column class-name="menu-name-column" label="菜单名称" min-width="180">
+          <el-table-column class-name="menu-name-column" label="菜单名称" min-width="180" align="center">
             <template #default="scope">
               <div class="menu-name-cell">
                 <span
@@ -97,7 +97,7 @@
             </template>
           </el-table-column>
           <!-- 访问地址与页面路径合并双行，省掉一列宽度 -->
-          <el-table-column label="地址 / 页面路径" min-width="180">
+          <el-table-column label="地址 / 页面路径" min-width="180" align="center">
             <template #default="scope">
               <div class="menu-address-cell">
                 <a
@@ -144,7 +144,7 @@
               <el-tag v-else type="info">隐藏</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="排序" align="right" width="70" prop="sort" />
+          <el-table-column label="排序" align="center" width="70" prop="sort" />
           <el-table-column align="center" label="操作" width="170">
             <template #default="scope">
               <div class="table-actions">

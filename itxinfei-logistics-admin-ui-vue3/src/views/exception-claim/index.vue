@@ -75,8 +75,8 @@
 
       <div class="page-table-wrapper">
         <el-table v-loading="loading" :data="list" class="page-table" border>
-          <el-table-column prop="id" label="理赔ID" min-width="170" show-overflow-tooltip />
-          <el-table-column prop="orderId" label="订单ID" min-width="140" show-overflow-tooltip />
+          <el-table-column prop="id" label="理赔ID" min-width="170" show-overflow-tooltip align="center"/>
+          <el-table-column prop="orderId" label="订单ID" min-width="140" show-overflow-tooltip align="center"/>
           <el-table-column label="异常类型" width="110" align="center">
             <template #default="scope">
               <el-tag :type="exceptionTypeTagType(scope.row.exceptionType)" effect="plain">
@@ -101,16 +101,16 @@
           <el-table-column label="责任方" width="90" align="center">
             <template #default="scope">{{ scope.row.responsiblePartyName ?? "-" }}</template>
           </el-table-column>
-          <el-table-column label="定责理由" min-width="150" show-overflow-tooltip>
+          <el-table-column label="定责理由" min-width="150" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.responsibilityReasonName ?? "-" }}</template>
           </el-table-column>
-          <el-table-column label="赔付金额" width="110" align="right">
+          <el-table-column label="赔付金额" width="110" align="center">
             <template #default="scope">{{ formatMoney(scope.row.compensateAmount) }}</template>
           </el-table-column>
           <el-table-column label="赔付方式" width="120" align="center">
             <template #default="scope">{{ scope.row.compensateTypeName ?? "-" }}</template>
           </el-table-column>
-          <el-table-column prop="registerTime" label="登记时间" width="160">
+          <el-table-column prop="registerTime" label="登记时间" width="160" align="center">
             <template #default="scope">{{ scope.row.registerTime || "-" }}</template>
           </el-table-column>
           <el-table-column label="操作" width="230" align="center">

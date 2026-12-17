@@ -40,7 +40,7 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column prop="name" label="组织名称" min-width="220" show-overflow-tooltip />
+          <el-table-column prop="name" label="组织名称" min-width="220" show-overflow-tooltip align="center"/>
           <el-table-column prop="orgType" label="组织类型" width="150" align="center">
             <template #default="scope">
               <el-tag :type="orgTagType(scope.row.orgType)">
@@ -48,8 +48,8 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="contractNumber" label="联系电话" width="150" />
-          <el-table-column prop="sortValue" label="排序" width="90" align="right" />
+          <el-table-column prop="contractNumber" label="联系电话" width="150" align="center"/>
+          <el-table-column prop="sortValue" label="排序" width="90" align="center" />
           <el-table-column prop="status" label="状态" width="90" align="center">
             <template #default="scope">
               <el-tag v-if="scope.row.status === CommonStatus.ENABLED" type="success">正常</el-tag>

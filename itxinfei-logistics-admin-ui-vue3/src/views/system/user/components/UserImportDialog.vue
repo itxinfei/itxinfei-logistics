@@ -73,7 +73,7 @@
       />
       <el-table :data="resultData as any" class="w-full import-result-table">
         <el-table-column prop="index" align="center" width="100" type="index" label="序号" />
-        <el-table-column prop="message" label="错误信息" min-width="400" show-overflow-tooltip>
+        <el-table-column prop="message" label="错误信息" min-width="400" show-overflow-tooltip align="center">
           <template #default="scope">
             {{ scope.row }}
           </template>

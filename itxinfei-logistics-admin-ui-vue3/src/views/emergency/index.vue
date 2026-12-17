@@ -46,8 +46,8 @@
             </el-empty>
             <el-empty v-else description="暂无应急处置记录" :image-size="56" />
           </template>
-          <el-table-column prop="disposalNo" label="处置单号" width="160" show-overflow-tooltip />
-          <el-table-column label="车辆 / 司机" min-width="130" show-overflow-tooltip>
+          <el-table-column prop="disposalNo" label="处置单号" width="160" show-overflow-tooltip align="center"/>
+          <el-table-column label="车辆 / 司机" min-width="130" show-overflow-tooltip align="center">
             <template #default="scope">
               <div class="page-cell-nowrap">{{ scope.row.truckPlate || scope.row.truckId || "-" }}</div>
               <div class="page-text-sub page-cell-nowrap">{{ scope.row.driverName || "-" }}</div>
@@ -60,8 +60,8 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="description" label="情况描述" min-width="180" show-overflow-tooltip />
-          <el-table-column label="位置" min-width="150" show-overflow-tooltip>
+          <el-table-column prop="description" label="情况描述" min-width="180" show-overflow-tooltip align="center"/>
+          <el-table-column label="位置" min-width="150" show-overflow-tooltip align="center">
             <template #default="scope">{{ locationText(scope.row as EmergencyDisposal) }}</template>
           </el-table-column>
           <el-table-column label="状态" width="90" align="center">
@@ -71,7 +71,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="登记时间" width="168">
+          <el-table-column label="登记时间" width="168" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ formatTime(scope.row.createTime) }}</span>
             </template>

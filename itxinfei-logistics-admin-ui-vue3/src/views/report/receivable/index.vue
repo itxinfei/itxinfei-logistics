@@ -45,33 +45,33 @@
                 </el-empty>
                 <el-empty v-else description="该基准日无应收账单" />
               </template>
-              <el-table-column prop="customerId" label="客户" min-width="140" show-overflow-tooltip />
-              <el-table-column label="应收合计" width="120" align="right">
+              <el-table-column prop="customerId" label="客户" min-width="140" show-overflow-tooltip align="center" />
+              <el-table-column label="应收合计" width="120" align="center">
                 <template #default="scope">{{ formatMoney(scope.row.receivable) }}</template>
               </el-table-column>
-              <el-table-column label="已核销" width="110" align="right">
+              <el-table-column label="已核销" width="110" align="center">
                 <template #default="scope">{{ formatMoney(scope.row.settled) }}</template>
               </el-table-column>
-              <el-table-column label="未核销" width="110" align="right">
+              <el-table-column label="未核销" width="110" align="center">
                 <template #default="scope">{{ formatMoney(scope.row.outstanding) }}</template>
               </el-table-column>
-              <el-table-column label="0-30 天" width="105" align="right">
+              <el-table-column label="0-30 天" width="105" align="center">
                 <template #default="scope">{{ formatMoney(scope.row.bucket0To30) }}</template>
               </el-table-column>
-              <el-table-column label="31-60 天" width="105" align="right">
+              <el-table-column label="31-60 天" width="105" align="center">
                 <template #default="scope">{{ formatMoney(scope.row.bucket31To60) }}</template>
               </el-table-column>
-              <el-table-column label="61-90 天" width="105" align="right">
+              <el-table-column label="61-90 天" width="105" align="center">
                 <template #default="scope">{{ formatMoney(scope.row.bucket61To90) }}</template>
               </el-table-column>
-              <el-table-column label="90 天以上" width="110" align="right">
+              <el-table-column label="90 天以上" width="110" align="center">
                 <template #default="scope">
                   <span :class="{ 'ar-danger': Number(scope.row.bucketOver90) > 0 }">
                     {{ formatMoney(scope.row.bucketOver90) }}
                   </span>
                 </template>
               </el-table-column>
-              <el-table-column label="回款率" width="100" align="right">
+              <el-table-column label="回款率" width="100" align="center">
                 <template #default="scope">{{ formatPercent(scope.row.repaymentRate) }}</template>
               </el-table-column>
             </el-table>
@@ -119,15 +119,15 @@
                 </el-empty>
                 <el-empty v-else description="没有超期未核销的账单" />
               </template>
-              <el-table-column prop="billNo" label="账单号" min-width="150" show-overflow-tooltip />
-              <el-table-column prop="customerId" label="客户" min-width="130" show-overflow-tooltip />
+              <el-table-column prop="billNo" label="账单号" min-width="150" show-overflow-tooltip align="center" />
+              <el-table-column prop="customerId" label="客户" min-width="130" show-overflow-tooltip align="center" />
               <el-table-column label="账期" width="200" align="center">
                 <template #default="scope">
                   {{ scope.row.periodStart || "-" }} ~ {{ scope.row.periodEnd || "-" }}
                 </template>
               </el-table-column>
-              <el-table-column prop="agingDays" label="账龄(天)" width="100" align="right" />
-              <el-table-column label="金额(元)" width="120" align="right">
+              <el-table-column prop="agingDays" label="账龄(天)" width="100" align="center" />
+              <el-table-column label="金额(元)" width="120" align="center">
                 <template #default="scope">{{ formatMoney(scope.row.amount) }}</template>
               </el-table-column>
               <el-table-column label="状态" width="100" align="center">

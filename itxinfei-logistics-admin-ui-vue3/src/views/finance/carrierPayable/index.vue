@@ -67,10 +67,10 @@
             </el-empty>
             <el-empty v-else description="暂无承运商应付（外协任务交付后自动生成）" />
           </template>
-          <el-table-column prop="payableNo" label="应付单号" min-width="170" show-overflow-tooltip />
-          <el-table-column prop="tranOrderId" label="运输任务" min-width="170" show-overflow-tooltip />
-          <el-table-column prop="carrierId" label="承运商ID" min-width="150" show-overflow-tooltip />
-          <el-table-column label="金额(元)" width="120" align="right">
+          <el-table-column prop="payableNo" label="应付单号" min-width="170" show-overflow-tooltip align="center"/>
+          <el-table-column prop="tranOrderId" label="运输任务" min-width="170" show-overflow-tooltip align="center"/>
+          <el-table-column prop="carrierId" label="承运商ID" min-width="150" show-overflow-tooltip align="center"/>
+          <el-table-column label="金额(元)" width="120" align="center">
             <template #default="scope">
               <span class="amount-strong">{{ money(scope.row.amount) }}</span>
             </template>
@@ -89,7 +89,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="确认" min-width="150" show-overflow-tooltip>
+          <el-table-column label="确认" min-width="150" show-overflow-tooltip align="center">
             <template #default="scope">
               <span v-if="scope.row.confirmTime">{{ scope.row.confirmTime }}</span>
               <span v-else class="page-text-sub">-</span>
@@ -207,9 +207,9 @@
             <template #empty>
               <el-empty description="该承运商本月无应付" />
             </template>
-            <el-table-column prop="payableNo" label="应付单号" min-width="160" show-overflow-tooltip />
-            <el-table-column prop="tranOrderId" label="运输任务" min-width="150" show-overflow-tooltip />
-            <el-table-column label="金额(元)" width="110" align="right">
+            <el-table-column prop="payableNo" label="应付单号" min-width="160" show-overflow-tooltip align="center"/>
+            <el-table-column prop="tranOrderId" label="运输任务" min-width="150" show-overflow-tooltip align="center"/>
+            <el-table-column label="金额(元)" width="110" align="center">
               <template #default="scope">{{ money(scope.row.amount) }}</template>
             </el-table-column>
             <el-table-column label="状态" width="90" align="center">
@@ -219,7 +219,7 @@
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="生成时间" min-width="150" show-overflow-tooltip>
+            <el-table-column label="生成时间" min-width="150" show-overflow-tooltip align="center">
               <template #default="scope">{{ scope.row.createTime ?? "-" }}</template>
             </el-table-column>
           </el-table>
@@ -313,8 +313,8 @@ async function loadList() {
   loadError.value = false;
   try {
     const res = await PayableAPI.page(query.value);
-    list.value = res?.items ?? [];
-    total.value = res?.counts ?? 0;
+    list.value = res?.records ?? [];
+    total.value = res?.total ?? 0;
   } catch {
     // 失败由请求拦截器统一提示；这里清空并置错误态，允许重试
     loadError.value = true;
