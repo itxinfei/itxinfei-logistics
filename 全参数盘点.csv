@@ -1,0 +1,174 @@
+分类,键,类型,作用域建议,默认值/当前值,声明位置,Owner,运营可改,生效方式
+B 可配置-启动期,auth.sms-code-enabled,boolean,GLOBAL,${AUTH_SMS_CODE_ENABLED:false},itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/service/v1/UserService.java:80,auth,否(需重启),重启后
+B 可配置-启动期,auth.sms-mode,int,GLOBAL,${AUTH_SMS_MODE:},itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/service/v1/UserService.java:76,auth,否(需重启),重启后
+B 可配置-启动期,finance.carrier-payable.fixed-amount,decimal,GLOBAL,${CARRIER_PAYABLE_FIXED_AMOUNT:200.00},itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/service/impl/CarrierPayableServiceImpl.java:55,oms-finance,否(需重启),重启后
+B 可配置-启动期,finance.reconcile.diff-threshold,decimal,GLOBAL,${RECONCILE_DIFF_THRESHOLD:0.02},itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/service/impl/FreightBillServiceImpl.java:58,oms-finance,否(需重启),重启后
+B 可配置-启动期,gps.alert.deviate-threshold-km,decimal,GLOBAL,${GPS_ALERT_DEVIATE_THRESHOLD_KM:2.0},itxinfei-logistics-netty/src/main/resources/application.yml:141,netty-gps,否(需重启),重启后
+B 可配置-启动期,gps.alert.enabled,boolean,GLOBAL,${GPS_ALERT_ENABLED:true},itxinfei-logistics-netty/src/main/resources/application.yml:129,netty-gps,否(需重启),重启后
+B 可配置-启动期,gps.alert.global-dedupe-window-minutes,int,GLOBAL,${GPS_ALERT_GLOBAL_DEDUPE_WINDOW_MINUTES:10},itxinfei-logistics-netty/src/main/resources/application.yml:147,netty-gps,否(需重启),重启后
+B 可配置-启动期,gps.alert.heartbeat-timeout-minutes,int,GLOBAL,${GPS_ALERT_HEARTBEAT_TIMEOUT_MINUTES:5},itxinfei-logistics-netty/src/main/resources/application.yml:143,netty-gps,否(需重启),重启后
+B 可配置-启动期,gps.alert.offline-scan-interval-ms,int,GLOBAL,${GPS_ALERT_OFFLINE_SCAN_INTERVAL_MS:60000},itxinfei-logistics-netty/src/main/resources/application.yml:145,netty-gps,否(需重启),重启后
+B 可配置-启动期,gps.alert.speed-limit-kmh,string,GLOBAL,${GPS_ALERT_SPEED_LIMIT_KMH:120},itxinfei-logistics-netty/src/main/resources/application.yml:133,netty-gps,否(需重启),重启后
+B 可配置-启动期,gps.alert.stay-check-window,int,GLOBAL,${GPS_ALERT_STAY_CHECK_WINDOW:10},itxinfei-logistics-netty/src/main/resources/application.yml:137,netty-gps,否(需重启),重启后
+B 可配置-启动期,gps.alert.stay-position-threshold,decimal,GLOBAL,${GPS_ALERT_STAY_POSITION_THRESHOLD:0.001},itxinfei-logistics-netty/src/main/resources/application.yml:139,netty-gps,否(需重启),重启后
+B 可配置-启动期,gps.alert.stay-threshold-minutes,int,GLOBAL,${GPS_ALERT_STAY_THRESHOLD_MINUTES:30},itxinfei-logistics-netty/src/main/resources/application.yml:135,netty-gps,否(需重启),重启后
+B 可配置-启动期,gps.alert.webhook-url,string,GLOBAL,${GPS_ALERT_WEBHOOK_URL:},itxinfei-logistics-netty/src/main/resources/application.yml:131,netty-gps,否(需重启),重启后
+F 不可配置,gps.tenant.default-id,string,GLOBAL,(Java 默认),itxinfei-logistics-netty/src/main/java/com/itxinfei/logistics/listener/RabbitGpsTraceConsumer.java:98,netty-gps,否,—
+B 可配置-启动期,gps.trace.retention-days,int,GLOBAL,${GPS_TRACE_RETENTION_DAYS:30},itxinfei-logistics-netty/src/main/resources/application.yml:150,netty-gps,否(需重启),重启后
+B 可配置-启动期,gps.truck-id-check.enabled,boolean,GLOBAL,(Java 默认),itxinfei-logistics-netty/src/main/java/com/itxinfei/logistics/listener/RabbitGpsTraceConsumer.java:107,netty-gps,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.exception-claim.deadline-days,int,GLOBAL,${EXC_CLAIM_DEADLINE_DAYS:30},itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/service/impl/ExceptionClaimServiceImpl.java:61,platform,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.license-reminder.threshold-days,int,GLOBAL,"30,15,7",itxinfei-logistics-base/src/main/java/com/itxinfei/logistics/task/LicenseReminderScanTask.java:32,platform,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.optimizer.async-time-limit-ms,int,GLOBAL,30000,itxinfei-logistics-optimizer/src/main/resources/application.yml:58,platform,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.optimizer.compare-rule,boolean,GLOBAL,true,itxinfei-logistics-optimizer/src/main/resources/application.yml:61,platform,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.optimizer.default-engine,string,GLOBAL,RULE,itxinfei-logistics-optimizer/src/main/resources/application.yml:56,platform,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.optimizer.engines.ortools.enabled,boolean,GLOBAL,${ITXINFEI_LOGISTICS_OPTIMIZER_ORTOOLS_ENABLED:false},itxinfei-logistics-optimizer/src/main/resources/application.yml:67,platform,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.optimizer.engines.ortools.smoke-on-startup,boolean,GLOBAL,${ITXINFEI_LOGISTICS_OPTIMIZER_ORTOOLS_SMOKE_ON_STARTUP:false},itxinfei-logistics-optimizer/src/main/resources/application.yml:69,platform,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.optimizer.engines.ortools.version,string,GLOBAL,9.12.4544,itxinfei-logistics-optimizer/src/main/resources/application.yml:68,platform,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.optimizer.engines.timefold.enabled,boolean,GLOBAL,false,itxinfei-logistics-optimizer/src/main/resources/application.yml:71,platform,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.optimizer.engines.timefold.version,string,GLOBAL,not-bundled,itxinfei-logistics-optimizer/src/main/resources/application.yml:72,platform,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.optimizer.full-threshold-percent,int,GLOBAL,90,itxinfei-logistics-optimizer/src/main/resources/application.yml:64,platform,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.optimizer.max-order-count,int,GLOBAL,500,itxinfei-logistics-optimizer/src/main/resources/application.yml:59,platform,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.optimizer.max-vehicle-count,int,GLOBAL,80,itxinfei-logistics-optimizer/src/main/resources/application.yml:60,platform,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.optimizer.preview-time-limit-ms,int,GLOBAL,5000,itxinfei-logistics-optimizer/src/main/resources/application.yml:57,platform,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.optimizer.volume-fill-factor,decimal,GLOBAL,0.85,itxinfei-logistics-optimizer/src/main/resources/application.yml:63,platform,否(需重启),重启后
+B 可配置-启动期,itxinfei-logistics.optimizer.weight-safety-factor,decimal,GLOBAL,0.98,itxinfei-logistics-optimizer/src/main/resources/application.yml:62,platform,否(需重启),重启后
+B 可配置-启动期,kpi.courier.overtime-minutes,int,GLOBAL,(Java 默认),itxinfei-logistics-work/src/main/java/com/itxinfei/logistics/controller/CourierTimelinessController.java:60,work-kpi,否(需重启),重启后
+B 可配置-启动期,kpi.sigma-threshold,decimal,GLOBAL,(Java 默认),itxinfei-logistics-work/src/main/java/com/itxinfei/logistics/service/impl/DriverKpiServiceImpl.java:98,work-kpi,否(需重启),重启后
+F 不可配置,netty.port,int,GLOBAL,${NETTY_PORT:8192},itxinfei-logistics-netty/src/main/java/com/itxinfei/logistics/config/NettyServer.java:37,netty,否,—
+B 可配置-启动期,pay.alipay.app-id,string,GLOBAL,${PAY_ALIPAY_APP_ID:},itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/pay/AlipayPayChannel.java:29,oms-pay,否(需重启),重启后
+B 可配置-启动期,pay.alipay.gateway,string,GLOBAL,(Java 默认),itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/pay/AlipayPayChannel.java:47,oms-pay,否(需重启),重启后
+B 可配置-启动期,pay.alipay.notify-url,string,GLOBAL,(Java 默认),itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/pay/AlipayPayChannel.java:59,oms-pay,否(需重启),重启后
+C 敏感,pay.alipay.private-key,string,GLOBAL(引用名),${PAY_ALIPAY_PRIVATE_KEY:},itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/pay/AlipayPayChannel.java:35,oms-pay,只读+掩码,运维改
+C 敏感,pay.alipay.public-key,string,GLOBAL(引用名),${PAY_ALIPAY_PUBLIC_KEY:},itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/pay/AlipayPayChannel.java:41,oms-pay,只读+掩码,运维改
+B 可配置-启动期,pay.alipay.return-url,string,GLOBAL,(Java 默认),itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/pay/AlipayPayChannel.java:53,oms-pay,否(需重启),重启后
+B 可配置-启动期,pay.channel,string,GLOBAL,${PAY_CHANNEL:mock},itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/service/impl/PayServiceImpl.java:66,oms-pay,否(需重启),重启后
+C 敏感,pay.wechat.api-key,string,GLOBAL(引用名),${PAY_WECHAT_API_KEY:},itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/pay/WechatPayChannel.java:46,oms-pay,只读+掩码,运维改
+B 可配置-启动期,pay.wechat.app-id,string,GLOBAL,(Java 默认),itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/pay/WechatPayChannel.java:34,oms-pay,否(需重启),重启后
+B 可配置-启动期,pay.wechat.mch-id,string,GLOBAL,${PAY_WECHAT_MCH_ID:},itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/pay/WechatPayChannel.java:40,oms-pay,否(需重启),重启后
+C 敏感,pay.wechat.merchant-private-key,string,GLOBAL(引用名),(Java 默认),itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/pay/WechatPayChannel.java:52,oms-pay,只读+掩码,运维改
+B 可配置-启动期,pay.wechat.merchant-serial-no,string,GLOBAL,(Java 默认),itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/pay/WechatPayChannel.java:58,oms-pay,否(需重启),重启后
+B 可配置-启动期,pay.wechat.notify-url,string,GLOBAL,(Java 默认),itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/pay/WechatPayChannel.java:70,oms-pay,否(需重启),重启后
+C 敏感,pay.wechat.platform-public-key,string,GLOBAL(引用名),(Java 默认),itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/pay/WechatPayChannel.java:64,oms-pay,只读+掩码,运维改
+B 可配置-启动期,report.customer-credit.thresholds,int,GLOBAL,(Java 默认),itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/service/impl/CustomerCreditServiceImpl.java:55,auth-report,否(需重启),重启后
+B 可配置-启动期,schedule.retry.interval-ms,int,GLOBAL,${SCHEDULE_RETRY_INTERVAL_MS:2000},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/config/ScheduleRetryProperties.java:29,dispatch-sched,否(需重启),重启后
+B 可配置-启动期,schedule.retry.max-attempts,int,GLOBAL,${SCHEDULE_RETRY_MAX_ATTEMPTS:3},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/config/ScheduleRetryProperties.java:23,dispatch-sched,否(需重启),重启后
+B 可配置-启动期,sms.active-channel,int,GLOBAL,${SMS_CHANNEL:http},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/SmsNotificationService.java:34,dispatch-sms,否(需重启),重启后
+C 敏感,sms.channel.aliyun.access-key-id,int,GLOBAL(引用名),${SMS_ALIYUN_ACCESS_KEY_ID:},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/AliyunSmsChannel.java:21,dispatch-sms,只读+掩码,运维改
+C 敏感,sms.channel.aliyun.access-key-secret,int,GLOBAL(引用名),${SMS_ALIYUN_ACCESS_KEY_SECRET:},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/AliyunSmsChannel.java:27,dispatch-sms,只读+掩码,运维改
+B 可配置-启动期,sms.channel.aliyun.sign-name,int,GLOBAL,${SMS_ALIYUN_SIGN_NAME:心飞物流},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/AliyunSmsChannel.java:33,dispatch-sms,否(需重启),重启后
+B 可配置-启动期,sms.channel.aliyun.template-code,int,GLOBAL,${SMS_ALIYUN_TEMPLATE_CODE:},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/AliyunSmsChannel.java:39,dispatch-sms,否(需重启),重启后
+C 敏感,sms.channel.device.token,int,GLOBAL(引用名),${SMS_DEVICE_TOKEN:},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/DeviceSmsChannel.java:36,dispatch-sms,只读+掩码,运维改
+B 可配置-启动期,sms.channel.device.url,int,GLOBAL,${SMS_DEVICE_URL:},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/DeviceSmsChannel.java:30,dispatch-sms,否(需重启),重启后
+B 可配置-启动期,sms.channel.http.url,int,GLOBAL,${SMS_HTTP_URL:${SMS_WEBHOOK_URL:}},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/GenericHttpSmsChannel.java:29,dispatch-sms,否(需重启),重启后
+C 敏感,sms.channel.huawei.app-key,int,GLOBAL(引用名),${SMS_HUAWEI_APP_KEY:},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/HuaweiSmsChannel.java:24,dispatch-sms,只读+掩码,运维改
+C 敏感,sms.channel.huawei.app-secret,int,GLOBAL(引用名),${SMS_HUAWEI_APP_SECRET:},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/HuaweiSmsChannel.java:30,dispatch-sms,只读+掩码,运维改
+B 可配置-启动期,sms.channel.huawei.sign-name,int,GLOBAL,${SMS_HUAWEI_SIGN_NAME:心飞物流},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/HuaweiSmsChannel.java:36,dispatch-sms,否(需重启),重启后
+B 可配置-启动期,sms.channel.huawei.template-id,int,GLOBAL,${SMS_HUAWEI_TEMPLATE_ID:},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/HuaweiSmsChannel.java:42,dispatch-sms,否(需重启),重启后
+B 可配置-启动期,sms.channel.tencent.sdk-app-id,int,GLOBAL,${SMS_TENCENT_SDK_APP_ID:},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/TencentSmsChannel.java:33,dispatch-sms,否(需重启),重启后
+C 敏感,sms.channel.tencent.secret-id,int,GLOBAL(引用名),${SMS_TENCENT_SECRET_ID:},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/TencentSmsChannel.java:21,dispatch-sms,只读+掩码,运维改
+C 敏感,sms.channel.tencent.secret-key,int,GLOBAL(引用名),${SMS_TENCENT_SECRET_KEY:},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/TencentSmsChannel.java:27,dispatch-sms,只读+掩码,运维改
+B 可配置-启动期,sms.channel.tencent.sign-name,int,GLOBAL,${SMS_TENCENT_SIGN_NAME:心飞物流},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/TencentSmsChannel.java:39,dispatch-sms,否(需重启),重启后
+B 可配置-启动期,sms.channel.tencent.template-id,int,GLOBAL,${SMS_TENCENT_TEMPLATE_ID:},itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/service/sms/TencentSmsChannel.java:45,dispatch-sms,否(需重启),重启后
+B 可配置-启动期,sms.webhook-url,int,GLOBAL,${SMS_WEBHOOK_URL:},itxinfei-logistics-dispatch/src/main/resources/application.yml:192,dispatch-sms,否(需重启),重启后
+F 不可配置,spring.jackson.date-format,string,GLOBAL,(Java 默认),itxinfei-logistics-web/itxinfei-logistics-web-manager/src/main/java/com/itxinfei/logistics/config/JacksonCompatConfig.java:28,spring,否,—
+F 不可配置,standalone.bff-prefixes,string,GLOBAL,/api/web-courier,itxinfei-logistics-web/itxinfei-logistics-web-manager/src/main/java/com/itxinfei/logistics/config/StandaloneModeConfig.java:95,standalone,否,—
+F 不可配置,xinfei.auth.anonymous-paths,string,GLOBAL,(Java 默认),itxinfei-logistics-common/src/main/java/com/itxinfei/logistics/common/satoken/SaTokenPermissionAutoConfiguration.java:58,platform,否,—
+F 不可配置,xinfei.auth.required-roles,string,GLOBAL,"ROLE_COURIER,ADMIN",itxinfei-logistics-common/src/main/java/com/itxinfei/logistics/common/satoken/SaTokenPermissionAutoConfiguration.java:57,platform,否,—
+B 可配置-启动期,xinfei.captcha.height,int,GLOBAL,42,itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/service/CaptchaService.java:34,platform,否(需重启),重启后
+B 可配置-启动期,xinfei.captcha.max-fail,int,GLOBAL,5,itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/service/CaptchaService.java:37,platform,否(需重启),重启后
+B 可配置-启动期,xinfei.captcha.ttl,int,GLOBAL,120,itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/service/CaptchaService.java:28,platform,否(需重启),重启后
+B 可配置-启动期,xinfei.captcha.width,int,GLOBAL,115,itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/service/CaptchaService.java:31,platform,否(需重启),重启后
+F 不可配置,xinfei.file.public-base-url,string,GLOBAL,${XINFEI_FILE_PUBLIC_BASE_URL:http://192.168.20.88:8760/api/file/view},itxinfei-logistics-file-server/src/main/java/com/itxinfei/logistics/file/controller/AttachmentController.java:48,platform,否,—
+F 不可配置,xinfei.file.upload-root,string,GLOBAL,${XINFEI_FILE_UPLOAD_ROOT:/data/attachments},itxinfei-logistics-file-server/src/main/java/com/itxinfei/logistics/file/controller/AttachmentController.java:47,platform,否,—
+F 不可配置,xinfei.json.empty-null-contract,string,GLOBAL,false,itxinfei-logistics-web/itxinfei-logistics-web-driver/src/main/java/com/itxinfei/logistics/config/ConfigurationSupport.java:64,platform,否,—
+F 不可配置,xinfei.license.dir,string,GLOBAL,${XINFEI_LICENSE_DIR:/data/xinfei-license},itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/license/LicenseVerifier.java:46,platform,否,—
+B 可配置-启动期,xinfei.license.emergency-max-days,int,GLOBAL,14,itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/service/v1/LicenseService.java:49,platform,否(需重启),重启后
+B 可配置-启动期,xinfei.license.grace-days,int,GLOBAL,7,itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/service/v1/LicenseService.java:48,platform,否(需重启),重启后
+F 不可配置,xinfei.license.node-id,string,GLOBAL,${XINFEI_NODE_ID:},itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/license/MachineFingerprint.java:48,platform,否,—
+B 可配置-启动期,xinfei.license.trial-days,int,GLOBAL,7,itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/service/v1/LicenseService.java:47,platform,否(需重启),重启后
+B 可配置-启动期,xinfei.login.lock-seconds,int,GLOBAL,1800,itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/service/AuthLoginService.java:57,platform,否(需重启),重启后
+B 可配置-启动期,xinfei.login.max-fail,int,GLOBAL,5,itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/service/AuthLoginService.java:54,platform,否(需重启),重启后
+B 可配置-启动期,xinfei.report.enabled,boolean,GLOBAL,${XINFEI_REPORT_ENABLED:true},itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/service/report/ReportSsoService.java:52,platform,否(需重启),重启后
+B 可配置-启动期,xinfei.report.third-party-type,int,GLOBAL,${XINFEI_REPORT_THIRD_PARTY_TYPE:xinfei},itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/service/report/ReportSsoService.java:44,platform,否(需重启),重启后
+B 可配置-启动期,xinfei.report.ticket-ttl-seconds,int,GLOBAL,${XINFEI_REPORT_TICKET_TTL:300},itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/service/report/ReportSsoService.java:48,platform,否(需重启),重启后
+F 不可配置,xinfei.report.ui-base-url,int,GLOBAL,${XINFEI_REPORT_UI_BASE_URL:http://192.168.20.88:18085/report/},itxinfei-logistics-auth/src/main/java/com/itxinfei/logistics/auth/service/report/ReportSsoService.java:40,platform,否,—
+F 不可配置,xinfei.security.cors.allowed-origin-patterns,string,GLOBAL,"""""",itxinfei-logistics-gateway/src/main/java/com/itxinfei/logistics/gateway/config/CorsConfigure.java:27,platform,否,—
+F 不可配置,xinfei.security.csp,string,GLOBAL,"""""",itxinfei-logistics-gateway/src/main/java/com/itxinfei/logistics/gateway/filter/SecurityHeadersFilter.java:31,platform,否,—
+B 可配置-启动期,xinfei.security.rate-limit.captcha-per-minute,decimal,GLOBAL,30   # /api/auth/anno/captcha（防轰炸）,itxinfei-logistics-gateway/src/main/java/com/itxinfei/logistics/gateway/filter/RateLimitFilter.java:76,platform,否(需重启),重启后
+B 可配置-启动期,xinfei.security.rate-limit.enabled,boolean,GLOBAL,false,itxinfei-logistics-gateway/src/main/java/com/itxinfei/logistics/gateway/filter/RateLimitFilter.java:69,platform,否(需重启),重启后
+B 可配置-启动期,xinfei.security.rate-limit.ip-per-minute,decimal,GLOBAL,5000      # 兜底（A1）,itxinfei-logistics-gateway/src/main/java/com/itxinfei/logistics/gateway/filter/RateLimitFilter.java:82,platform,否(需重启),重启后
+B 可配置-启动期,xinfei.security.rate-limit.login-per-minute,decimal,GLOBAL,30     # /api/auth/anno/login（防撞库）,itxinfei-logistics-gateway/src/main/java/com/itxinfei/logistics/gateway/filter/RateLimitFilter.java:73,platform,否(需重启),重启后
+B 可配置-启动期,xinfei.security.rate-limit.user-per-minute,decimal,GLOBAL,1000,itxinfei-logistics-gateway/src/main/java/com/itxinfei/logistics/gateway/filter/RateLimitFilter.java:79,platform,否(需重启),重启后
+B 可配置-启动期,xinfei.settlement.trip-fee,int,GLOBAL,(Java 默认),itxinfei-logistics-work/src/main/java/com/itxinfei/logistics/service/impl/DriverSettlementServiceImpl.java:50,platform,否(需重启),重启后
+C 敏感,xxl.job.accessToken,string,GLOBAL(引用名),(Java 默认),itxinfei-logistics-base/src/main/java/com/itxinfei/logistics/config/XxlJobConfig.java:25,ops,只读+掩码,运维改
+F 不可配置,xxl.job.admin.addresses,string,GLOBAL,(Java 默认),itxinfei-logistics-base/src/main/java/com/itxinfei/logistics/config/XxlJobConfig.java:22,ops,否,—
+F 不可配置,xxl.job.executor.address,string,GLOBAL,(Java 默认),itxinfei-logistics-base/src/main/java/com/itxinfei/logistics/config/XxlJobConfig.java:31,ops,否,—
+F 不可配置,xxl.job.executor.appname,string,GLOBAL,(Java 默认),itxinfei-logistics-base/src/main/java/com/itxinfei/logistics/config/XxlJobConfig.java:28,ops,否,—
+F 不可配置,xxl.job.executor.ip,string,GLOBAL,(Java 默认),itxinfei-logistics-base/src/main/java/com/itxinfei/logistics/config/XxlJobConfig.java:34,ops,否,—
+F 不可配置,xxl.job.executor.logpath,string,GLOBAL,(Java 默认),itxinfei-logistics-base/src/main/java/com/itxinfei/logistics/config/XxlJobConfig.java:40,ops,否,—
+F 不可配置,xxl.job.executor.logretentiondays,int,GLOBAL,(Java 默认),itxinfei-logistics-base/src/main/java/com/itxinfei/logistics/config/XxlJobConfig.java:43,ops,否,—
+F 不可配置,xxl.job.executor.port,int,GLOBAL,(Java 默认),itxinfei-logistics-base/src/main/java/com/itxinfei/logistics/config/XxlJobConfig.java:37,ops,否,—
+C 敏感,baidu.map.ak,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是(脱敏),≤30s / evict ≤3s
+C 敏感,baidu.map.ak.web,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是(脱敏),≤30s / evict ≤3s
+A 可配置-热更新(死键),order.auto.dispatch.enabled,boolean,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新(死键),order.estimated.arrival.days,int,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新(死键),order.insurance.rate,decimal,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新(死键),gps.speed.over.limit,int,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,netty-gps,是,≤30s / evict ≤3s
+A 可配置-热更新,gps.offline.timeout.minutes,int,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,netty-gps,是,≤30s / evict ≤3s
+A 可配置-热更新,gps.alert.enabled,boolean,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,netty-gps,是,≤30s / evict ≤3s
+A 可配置-热更新,gps.alert.webhook-url,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,netty-gps,是,≤30s / evict ≤3s
+A 可配置-热更新,gps.alert.speed-limit-kmh,int,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,netty-gps,是,≤30s / evict ≤3s
+A 可配置-热更新,gps.alert.stay-threshold-minutes,int,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,netty-gps,是,≤30s / evict ≤3s
+A 可配置-热更新,gps.alert.stay-check-window,int,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,netty-gps,是,≤30s / evict ≤3s
+A 可配置-热更新,gps.alert.stay-position-threshold,decimal,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,netty-gps,是,≤30s / evict ≤3s
+A 可配置-热更新,gps.alert.deviate-threshold-km,decimal,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,netty-gps,是,≤30s / evict ≤3s
+A 可配置-热更新,gps.alert.heartbeat-timeout-minutes,int,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,netty-gps,是,≤30s / evict ≤3s
+A 可配置-热更新,gps.alert.global-dedupe-window-minutes,int,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,netty-gps,是,≤30s / evict ≤3s
+A 可配置-热更新,gps.trace.retention-days,int,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,netty-gps,是,≤30s / evict ≤3s
+A 可配置-热更新,site.brand.name,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,site.brand.title,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,site.brand.nameEn,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,site.brand.slogan,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,site.brand.desc,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,site.brand.copyright,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,site.brand.footer,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,site.brand.logoFull,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,site.brand.logoMark,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,site.brand.favicon,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,site.brand.sceneTitle,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,site.brand.bigscreenTitle,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,site.brand.themePrimary,string,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,feature.ai-enabled,boolean,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,feature.tenant-enabled,boolean,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,dashboard.panel.kpi,boolean,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,dashboard.panel.trend,boolean,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,dashboard.panel.task-pie,boolean,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,dashboard.panel.status,boolean,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,dashboard.panel.line-rank,boolean,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,dashboard.panel.todo,boolean,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+A 可配置-热更新,dashboard.panel.alarm,boolean,GLOBAL/TENANT,(见 DDL 行),deploy/xinfei_tms_full_dump_20261213.sql:2279,platform,是,≤30s / evict ≤3s
+D 硬编码-应可配置,optimizer.rule.low-load-threshold,decimal,GLOBAL,0.30,itxinfei-logistics-optimizer/src/main/java/com/itxinfei/logistics/optimizer/engine/rule/RuleBinMerger.java:21,display/optimizer,否(现在),发版
+D 硬编码-应可配置,optimizer.rule.max-passes,int,GLOBAL,3,itxinfei-logistics-optimizer/src/main/java/com/itxinfei/logistics/optimizer/engine/rule/RuleBinMerger.java:22,display/optimizer,否(现在),发版
+D 硬编码-应可配置,loadplan.merge.max-passes,int,GLOBAL,3,itxinfei-logistics-common/src/main/java/com/itxinfei/logistics/common/loadplan/engine/BinMerger.java:37,display/optimizer,否(现在),发版
+D 硬编码-应可配置,loadplan.weight-safety-factor,decimal,GLOBAL,0.98,itxinfei-logistics-work/src/main/java/com/itxinfei/logistics/service/impl/loadplan/LoadPlanServiceImpl.java:217,display/optimizer,否(现在),发版
+D 硬编码-应可配置,loadplan.volume-fill-factor,decimal,GLOBAL,0.85,itxinfei-logistics-work/src/main/java/com/itxinfei/logistics/service/impl/loadplan/LoadPlanServiceImpl.java:219,display/optimizer,否(现在),发版
+D 硬编码-应可配置,optimizer.ortools.objective.enabled-new-truck-cost,decimal,GLOBAL,100000,itxinfei-logistics-optimizer/src/main/java/com/itxinfei/logistics/optimizer/config/OptimizerProperties.java:83,display/optimizer,否(现在),发版
+D 硬编码-应可配置,optimizer.ortools.objective.fixed-cost-multiplier,decimal,GLOBAL,100,itxinfei-logistics-optimizer/src/main/java/com/itxinfei/logistics/optimizer/config/OptimizerProperties.java:84,display/optimizer,否(现在),发版
+D 硬编码-应可配置,optimizer.ortools.objective.dummy-penalty,decimal,GLOBAL,200000,itxinfei-logistics-optimizer/src/main/java/com/itxinfei/logistics/optimizer/config/OptimizerProperties.java:85,display/optimizer,否(现在),发版
+D 硬编码-应可配置,optimizer.ortools.objective.soft-order-assignment,boolean,GLOBAL,true,itxinfei-logistics-optimizer/src/main/java/com/itxinfei/logistics/optimizer/config/OptimizerProperties.java:86,display/optimizer,否(现在),发版
+D 硬编码-应可配置,optimizer.ortools.time-window.late-penalty-per-minute,decimal,GLOBAL,500,itxinfei-logistics-optimizer/src/main/java/com/itxinfei/logistics/optimizer/config/OptimizerProperties.java:124,display/optimizer,否(现在),发版
+D 硬编码-应可配置,optimizer.ortools.time-window.soft-arrival,boolean,GLOBAL,true,itxinfei-logistics-optimizer/src/main/java/com/itxinfei/logistics/optimizer/config/OptimizerProperties.java:125,display/optimizer,否(现在),发版
+D 硬编码-应可配置,optimizer.ortools.time-window.soft-buffer-minutes,int,GLOBAL,60,itxinfei-logistics-optimizer/src/main/java/com/itxinfei/logistics/optimizer/config/OptimizerProperties.java:126,display/optimizer,否(现在),发版
+D 硬编码-应可配置,display.order.statusLabels,json,GLOBAL,7 档映射,itxinfei-logistics-mobile/customer/src/common/constants.ts:6-22,display/optimizer,否(现在),发版
+D 硬编码-应可配置,display.order.statusLabels.courier,json,GLOBAL,状态映射,itxinfei-logistics-mobile/courier/src/common/constants.ts,display/optimizer,否(现在),发版
+D 硬编码-应可配置,display.order.statusLabels.driver,json,GLOBAL,状态映射,itxinfei-logistics-mobile/driver/src/common/constants.ts,display/optimizer,否(现在),发版
+D 硬编码-应可配置,display.customer.statusTabs,json,GLOBAL,4 档定义,itxinfei-logistics-web/itxinfei-logistics-web-customer/src/main/java/com/itxinfei/logistics/controller/MailingController.java:1012-1030,display/optimizer,否(现在),发版
+D 硬编码-应可配置,display.admin.statusLabels,json,GLOBAL,21 处散落,itxinfei-logistics-admin-ui-vue3/src/views/（order/transport/pickup-dispatch/dashboard/bigscreen）,display/optimizer,否(现在),发版
+E 规则,charge.rule.tms.content,dsl,GLOBAL/TENANT,"DRL（4 条规则,salience 10/9/8/7）",itxinfei-logistics-oms/src/main/resources/rules/orderAmountCalc.drl:10-55；DB oms_charge_rule,oms-pricing,是(需广播),保存即重载 + 多实例广播
+E 规则,charge.rule.static.file,dsl,—,未生效（@Configuration 被注释）,itxinfei-logistics-oms/src/main/java/com/itxinfei/logistics/config/DroolsAutoConfiguration.java:20,oms-pricing,否,—
+E 模板,message.template.1,string,GLOBAL/TENANT,(6 行种子),deploy/xinfei_tms_full_dump_20261213.sql（sys_message_template）；itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/controller/MessageTemplateController.java:30,dispatch-msg,是,缓存/立即
+E 模板,message.template.2,string,GLOBAL/TENANT,(6 行种子),deploy/xinfei_tms_full_dump_20261213.sql（sys_message_template）；itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/controller/MessageTemplateController.java:30,dispatch-msg,是,缓存/立即
+E 模板,message.template.3,string,GLOBAL/TENANT,(6 行种子),deploy/xinfei_tms_full_dump_20261213.sql（sys_message_template）；itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/controller/MessageTemplateController.java:30,dispatch-msg,是,缓存/立即
+E 模板,message.template.4,string,GLOBAL/TENANT,(6 行种子),deploy/xinfei_tms_full_dump_20261213.sql（sys_message_template）；itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/controller/MessageTemplateController.java:30,dispatch-msg,是,缓存/立即
+E 模板,message.template.5,string,GLOBAL/TENANT,(6 行种子),deploy/xinfei_tms_full_dump_20261213.sql（sys_message_template）；itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/controller/MessageTemplateController.java:30,dispatch-msg,是,缓存/立即
+E 模板,message.template.6,string,GLOBAL/TENANT,(6 行种子),deploy/xinfei_tms_full_dump_20261213.sql（sys_message_template）；itxinfei-logistics-dispatch/src/main/java/com/itxinfei/logistics/controller/MessageTemplateController.java:30,dispatch-msg,是,缓存/立即

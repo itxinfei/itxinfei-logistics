@@ -1,0 +1,29 @@
+字段,类型,必填,说明,示例
+config_key,varchar(150),是,唯一键；规范 <域>.<对象>.<属性>；正则 ^[a-z][a-z0-9]*(\.[a-z0-9-]+)+$,display.customer.statusTabs
+display_name,varchar(100),是,面向运营的中文名,客户侧状态筛选档位
+type,varchar(20),是,boolean/int/decimal/string/enum/json/dsl,json
+scope,varchar(40),是,GLOBAL/TENANT/ORG/CUSTOMER（可多选逗号分隔）,GLOBAL,TENANT
+default_value,text,是,唯一默认值真源（替代 Java 内联默认）,见 schema 示例
+validation,json,是,数值区间/枚举/正则/JSON Schema,{"type":"array","maxItems":6,"items":{"required":["key","label","statuses"]}}
+owner,varchar(100),是,归属域/团队，决定审批人,web-customer
+consumer,varchar(300),是,消费方登记 服务名#类名，用于影响面与死键检测,"web-customer#MailingController; mobile-customer#list.vue"
+secret,tinyint,是,1=敏感（打码/不落日志/独立权限）,0
+status,tinyint,是,0 草稿 / 1 生效 / 2 停用 / 3 灰度,1
+version,int,是,乐观锁 + 每次发布 +1,3
+effective_at,datetime,否,预约生效时间（空=立即）,2027-01-01 00:00:00
+description,varchar(500),是,面向运营的白话说明,"客户『我的运单』页顶部的筛选标签，最多 6 个；每个标签包含若干订单状态码"
+,,,,,
+首批 12 键示例,,,,,
+config_key,display_name,type,scope,default_value,owner
+display.customer.statusTabs,客户端状态筛选档位,json,GLOBAL+TENANT,"[{""key"":""all"",""label"":""全部""},{""key"":""doing"",""label"":""进行中""},{""key"":""done"",""label"":""已完成""},{""key"":""cancelled"",""label"":""已取消""}]",web-customer
+display.order.statusLabels,订单状态展示文案,json,GLOBAL+TENANT,"7 档：待取件/已取件待发货/运输中/派送中/已签收/已取消/异常",web-customer
+gps.alert.enabled,GPS 告警总开关,boolean,GLOBAL+TENANT,true,netty-gps
+gps.alert.speed-limit-kmh,超速判定阈值（km/h）,int,GLOBAL+TENANT,120,netty-gps
+gps.alert.stay-threshold-minutes,异常停留判定（分钟）,int,GLOBAL+TENANT,30,netty-gps
+gps.alert.deviate-threshold-km,偏离路线阈值（km）,decimal,GLOBAL+TENANT,2.0,netty-gps
+gps.alert.heartbeat-timeout-minutes,心跳超时（分钟）,int,GLOBAL+TENANT,5,netty-gps
+gps.trace.retention-days,轨迹保留天数,int,GLOBAL,30,netty-gps
+kpi.courier.overtime-minutes,快递员超时考核（分钟）,int,GLOBAL+TENANT,120,work-kpi
+kpi.sigma-threshold,KPI 异常判定倍数,decimal,GLOBAL+TENANT,2.0,work-kpi
+loadplan.weight-safety-factor,配载重量安全系数,decimal,GLOBAL+TENANT,0.98,work-loadplan
+loadplan.volume-fill-factor,配载容积填充系数,decimal,GLOBAL+TENANT,0.85,work-loadplan
