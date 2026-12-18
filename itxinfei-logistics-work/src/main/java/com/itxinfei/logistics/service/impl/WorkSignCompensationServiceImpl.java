@@ -25,6 +25,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +68,11 @@ public class WorkSignCompensationServiceImpl implements IWorkSignCompensationSer
      * 单次补偿扫描条数上限
      */
     private static final int SCAN_LIMIT = 50;
+
+    /**
+     * 移动端上报的签收采集时间格式（yyyy-MM-dd HH:mm:ss）
+     */
+    private static final DateTimeFormatter SIGN_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     /**
      * 领取租约时长（分钟）：实例崩溃后最多这么久被重新领取
@@ -281,6 +287,10 @@ public class WorkSignCompensationServiceImpl implements IWorkSignCompensationSer
         update.setSignPictures(StringUtils.trimToNull(row.getSignPictures()));
         update.setSignSignature(StringUtils.trimToNull(row.getSignSignature()));
         update.setSignRemark(StringUtils.trimToNull(row.getSignRemark()));
+        // 坐标/采集时间随凭证一并发任务表（选填，缺失不覆盖既有值）
+        update.setSignLng(StringUtils.trimToNull(row.getSignLng()));
+        update.setSignLat(StringUtils.trimToNull(row.getSignLat()));
+        update.setSignTime(row.getSignTime());
         boolean ok = taskPickupDispatchService.updateById(update);
         if (!ok) {
             throw new SignStepException("派件任务状态流转失败（当前[" + task.getStatus() + "]）", true);
@@ -342,6 +352,9 @@ public class WorkSignCompensationServiceImpl implements IWorkSignCompensationSer
         row.setSignPictures(dto.getSignPictures());
         row.setSignSignature(dto.getSignSignature());
         row.setSignRemark(dto.getSignRemark());
+        row.setSignLng(StringUtils.trimToNull(dto.getSignLng()));
+        row.setSignLat(StringUtils.trimToNull(dto.getSignLat()));
+        row.setSignTime(parseSignTime(dto.getSignTime()));
         row.setCourierId(dto.getCourierId());
         row.setStatus(WorkSignCompensation.STATUS_PENDING);
         row.setStep(WorkSignCompensation.STEP_NONE);
@@ -378,6 +391,22 @@ public class WorkSignCompensationServiceImpl implements IWorkSignCompensationSer
             return null;
         }
         return msg.length() > 480 ? msg.substring(0, 480) : msg;
+    }
+
+    /**
+     * 解析移动端上报的签收采集时间（yyyy-MM-dd HH:mm:ss）。
+     * 空值或格式非法一律返回 null——采集时间是留痕信息，缺失不应阻断妥投主流程。
+     */
+    private LocalDateTime parseSignTime(String text) {
+        if (StringUtils.isBlank(text)) {
+            return null;
+        }
+        try {
+            return LocalDateTime.parse(text.trim(), SIGN_TIME_FORMATTER);
+        } catch (Exception e) {
+            log.warn("[签收补偿] 采集时间格式非法，已忽略: {}", text);
+            return null;
+        }
     }
 
     /**

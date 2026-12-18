@@ -64,6 +64,21 @@ public class SignApplyDTO implements Serializable {
     private String signRemark;
 
     /**
+     * 签收经度（GCJ-02，选填；随单据透传落 task 表）
+     */
+    private String signLng;
+
+    /**
+     * 签收纬度（GCJ-02，选填）
+     */
+    private String signLat;
+
+    /**
+     * 签收采集时间（移动端上报时刻，选填）
+     */
+    private String signTime;
+
+    /**
      * 操作快递员 sys_user.id（仅审计留痕，不参与归属判定）
      */
     private String courierId;

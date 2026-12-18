@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.DTO;
 
 import com.itxinfei.logistics.DTO.base.GoodsTypeDto;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -124,6 +125,43 @@ public class PickupDispatchDetailDTO implements Serializable {
     private LocalDateTime pickupArriveTime;
 
     /**
+     * 签收照片URL JSON数组字符串（最多3张；FEAT-010 快递员端回查，未采集为 null）
+     */
+    @Schema(description = "签收照片URL JSON数组字符串")
+    private String signPictures;
+
+    /**
+     * 手写签名图片URL（FEAT-010 回查，未采集为 null）
+     */
+    @Schema(description = "手写签名图片URL")
+    private String signSignature;
+
+    /**
+     * 签收备注/拒收原因（FEAT-010 回查，未采集为 null）
+     */
+    @Schema(description = "签收备注/拒收原因")
+    private String signRemark;
+
+    /**
+     * 签收经度（GCJ-02，移动端上报；FEAT-010 结构化追溯）
+     */
+    @Schema(description = "签收经度（GCJ-02）")
+    private String signLng;
+
+    /**
+     * 签收纬度（GCJ-02，移动端上报）
+     */
+    @Schema(description = "签收纬度（GCJ-02）")
+    private String signLat;
+
+    /**
+     * 签收采集时间（移动端上报时刻，区别于服务端 confirm_time）
+     */
+    @Schema(description = "签收采集时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime signTime;
+
+    /**
      * 详情装配工厂。
      * 必须是 static：本类同时存在无参构造器（JSON 反序列化用）与本方法，
      * 若写成实例构造器，Jackson 会把它当作 property-based creator 优先选用，
@@ -149,6 +187,13 @@ public class PickupDispatchDetailDTO implements Serializable {
         dto.deliveryMode = orderInfoDTO.getDeliveryMode();
         dto.pickupOrgId = orderInfoDTO.getPickupOrgId();
         dto.pickupArriveTime = orderInfoDTO.getPickupArriveTime();
+        // FEAT-010：POD 凭证回查（快递员查看本人已妥投记录）；字段为空表示未采集
+        dto.signPictures = pickupDispatchTaskDTO.getSignPictures();
+        dto.signSignature = pickupDispatchTaskDTO.getSignSignature();
+        dto.signRemark = pickupDispatchTaskDTO.getSignRemark();
+        dto.signLng = pickupDispatchTaskDTO.getSignLng();
+        dto.signLat = pickupDispatchTaskDTO.getSignLat();
+        dto.signTime = pickupDispatchTaskDTO.getSignTime();
 
         StringBuffer senderAddress = new StringBuffer();
         senderAddress.append(areaMap.containsKey(parseLong(orderInfoDTO.getSenderProvinceId())) ? areaMap.get(parseLong(orderInfoDTO.getSenderProvinceId())).getName() : "");

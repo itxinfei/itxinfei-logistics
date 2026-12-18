@@ -117,6 +117,21 @@ public class WorkSignCompensation implements Serializable {
     private String signRemark;
 
     /**
+     * 签收经度（GCJ-02，选填）
+     */
+    private String signLng;
+
+    /**
+     * 签收纬度（GCJ-02，选填）
+     */
+    private String signLat;
+
+    /**
+     * 签收采集时间（移动端上报时刻，选填；与 work_pickup_dispatch_task.sign_time 同型）
+     */
+    private LocalDateTime signTime;
+
+    /**
      * 操作快递员 sys_user.id（审计留痕）
      */
     private String courierId;

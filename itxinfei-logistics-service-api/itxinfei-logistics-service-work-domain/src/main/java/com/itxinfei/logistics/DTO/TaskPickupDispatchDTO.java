@@ -115,6 +115,24 @@ public class TaskPickupDispatchDTO implements Serializable {
     private String signRemark;
 
     /**
+     * 签收经度（GCJ-02，选填；结构化追溯用）
+     */
+    private String signLng;
+
+    /**
+     * 签收纬度（GCJ-02，选填）
+     */
+    private String signLat;
+
+    /**
+     * 签收采集时间（移动端上报时刻，选填）
+     */
+    @JsonFormat(
+            pattern = "yyyy-MM-dd HH:mm:ss"
+    )
+    private LocalDateTime signTime;
+
+    /**
      * 任务分配状态(1未分配2已分配3待人工分配)
      */
     private Integer assignedStatus;

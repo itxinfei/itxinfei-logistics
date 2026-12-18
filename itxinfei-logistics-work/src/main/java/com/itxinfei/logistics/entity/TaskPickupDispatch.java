@@ -106,6 +106,21 @@ public class TaskPickupDispatch implements Serializable {
     private String signRemark;
 
     /**
+     * 签收经度（GCJ-02，移动端上报；选填）
+     */
+    private String signLng;
+
+    /**
+     * 签收纬度（GCJ-02，移动端上报；选填）
+     */
+    private String signLat;
+
+    /**
+     * 签收采集时间（移动端上报时刻；选填，区别于 confirm_time）
+     */
+    private LocalDateTime signTime;
+
+    /**
      * 备注
      */
     private String mark;

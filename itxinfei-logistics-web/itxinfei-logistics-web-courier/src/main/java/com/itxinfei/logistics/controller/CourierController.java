@@ -52,6 +52,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
@@ -116,6 +117,15 @@ public class CourierController {
      */
     @org.springframework.beans.factory.annotation.Value("${sign.compensation.enabled:false}")
     private boolean signCompensationEnabled = false;
+
+    /**
+     * POD 签收凭证必填模式（FEAT-010 验收①「可配置」）：
+     * SIGNATURE_REQUIRED＝签名必填、照片选填（默认，等于历史行为）；
+     * ANY_OF_PHOTO_SIGNATURE＝签名或现场照片至少其一。
+     * 字段默认值保证单测直接 new 本控制器时为历史行为；非法配置值按严格模式处理（安全侧）。
+     */
+    @org.springframework.beans.factory.annotation.Value("${pod.sign.required-mode:SIGNATURE_REQUIRED}")
+    private String podSignRequiredMode = "SIGNATURE_REQUIRED";
 
     /**
      * 动态参数服务（PAY-005 支付闸门灰度开关读取）。允许缺省：无库/单测场景按关闭处理。
@@ -559,8 +569,28 @@ public class CourierController {
         boolean state = "1".equals(status); // 1签收 0拒收
         // 条件必填（跨字段校验按模块既有风格在方法开头手写，不引入校验器；@Size 契约见 DeliveredSignDTO）：
         // 旧版 App 不带 body 时 body 为 null，同样按缺失凭证拒绝
+        // 照片 URL 先剔空白元素再计数（防 null/空串落库后前端破图）；过滤后的列表供后续落库与必填判定共用
+        List<String> pictureUrls = null;
+        if (body != null && body.getSignPictures() != null) {
+            pictureUrls = body.getSignPictures().stream()
+                    .filter(StringUtils::isNotBlank)
+                    .map(String::trim)
+                    .toList();
+            if (pictureUrls.size() > 3) {
+                return Result.error(400, "签收照片最多3张");
+            }
+        }
+        // 签收必填规则由 pod.sign.required-mode 控制：SIGNATURE_REQUIRED=签名必填、照片选填（默认，等于历史行为）；
+        // ANY_OF_PHOTO_SIGNATURE=签名或现场照片至少其一。非法配置值回落严格模式（安全侧）
+        boolean signatureMissing = body == null || StringUtils.isBlank(body.getSignSignature());
+        boolean noPhoto = pictureUrls == null;
+        boolean anyOfMode = "ANY_OF_PHOTO_SIGNATURE".equalsIgnoreCase(StringUtils.trimToEmpty(podSignRequiredMode));
         if (state) {
-            if (body == null || StringUtils.isBlank(body.getSignSignature())) {
+            if (anyOfMode) {
+                if (signatureMissing && noPhoto) {
+                    return Result.error(400, "签收需上传签名或现场照片");
+                }
+            } else if (signatureMissing) {
                 return Result.error(400, "签收签名不能为空");
             }
         } else {
@@ -568,21 +598,8 @@ public class CourierController {
                 return Result.error(400, "拒收原因不能为空");
             }
         }
-        // 照片 URL 先剔空白元素再计数（防 null/空串落库后前端破图）；过滤后的列表供后续落库使用
-        List<String> pictureUrls = null;
-        if (body != null) {
-            if (body.getSignPictures() != null) {
-                pictureUrls = body.getSignPictures().stream()
-                        .filter(StringUtils::isNotBlank)
-                        .map(String::trim)
-                        .toList();
-                if (pictureUrls.size() > 3) {
-                    return Result.error(400, "签收照片最多3张");
-                }
-            }
-            if (StringUtils.length(body.getSignSignature()) > 500 || StringUtils.length(body.getSignRemark()) > 500) {
-                return Result.error(400, "签名或备注长度不能超过500");
-            }
+        if (body != null && (StringUtils.length(body.getSignSignature()) > 500 || StringUtils.length(body.getSignRemark()) > 500)) {
+            return Result.error(400, "签名或备注长度不能超过500");
         }
         // ===== 以下为只读查询 + 归属/幂等校验，全部通过后才允许写，避免半成功状态 =====
         // id 是运单号 扫描到的内容
@@ -666,6 +683,10 @@ public class CourierController {
             if (body != null) {
                 pickupDispatchTaskDtoUpdate.setSignSignature(StringUtils.trimToNull(body.getSignSignature()));
                 pickupDispatchTaskDtoUpdate.setSignRemark(StringUtils.trimToNull(body.getSignRemark()));
+                // 签收坐标与采集时间（FEAT-010）：选填，空白归一为 null；格式非法只丢该字段，不阻断妥投
+                pickupDispatchTaskDtoUpdate.setSignLng(StringUtils.trimToNull(body.getSignLng()));
+                pickupDispatchTaskDtoUpdate.setSignLat(StringUtils.trimToNull(body.getSignLat()));
+                pickupDispatchTaskDtoUpdate.setSignTime(parseSignTime(body.getSignTime()));
             }
             TaskPickupDispatchDTO taskUpdateResult = pickupDispatchTaskFeign.updateById(pickupDispatchTaskDto.getId(), pickupDispatchTaskDtoUpdate);
             if (taskUpdateResult == null || taskUpdateResult.getId() == null) {
@@ -713,8 +734,29 @@ public class CourierController {
         dto.setSignPictures(serializeSignPictures(pictureUrls));
         dto.setSignSignature(body == null ? null : StringUtils.trimToNull(body.getSignSignature()));
         dto.setSignRemark(body == null ? null : StringUtils.trimToNull(body.getSignRemark()));
+        // 坐标/采集时间（FEAT-010）随编排下发，由 work 补偿侧统一落库与解析
+        dto.setSignLng(body == null ? null : StringUtils.trimToNull(body.getSignLng()));
+        dto.setSignLat(body == null ? null : StringUtils.trimToNull(body.getSignLat()));
+        dto.setSignTime(body == null ? null : StringUtils.trimToNull(body.getSignTime()));
         dto.setCourierId(RequestContext.getUserId());
         return dto;
+    }
+
+    /**
+     * 解析移动端上报的签收采集时间（yyyy-MM-dd HH:mm:ss）。
+     * 空白 -> null；格式非法 -> null 并告警（不影响妥投主流程，仅丢失结构化时间，图片水印仍在）。
+     */
+    private LocalDateTime parseSignTime(String text) {
+        String trimmed = StringUtils.trimToNull(text);
+        if (trimmed == null) {
+            return null;
+        }
+        try {
+            return LocalDateTime.parse(trimmed, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        } catch (Exception e) {
+            log.warn("签收采集时间格式非法，已忽略：{}", trimmed);
+            return null;
+        }
     }
 
     /**

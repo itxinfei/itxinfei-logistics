@@ -440,6 +440,10 @@ async function onDeliver(status: string) {
       signPictures: photos.value.map((p) => p.id).filter(Boolean),
       signSignature: signatureId.value || undefined,
       signRemark: remarkTrim || undefined,
+      // FEAT-010：结构化追溯（与图片水印同源）；定位失败则不下发坐标，时间恒取当前时刻
+      signLng: lng === null ? undefined : String(lng),
+      signLat: lat === null ? undefined : String(lat),
+      signTime: nowText(),
     })
     uni.showToast({ title: status === DELIVERED_SIGN ? '签收成功' : '已拒收', icon: 'success' })
     // 成功后保持按钮禁用（不复位 submitting），防返回延迟窗口内重复妥投/重复发 MQ

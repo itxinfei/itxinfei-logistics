@@ -137,10 +137,14 @@ export function attachmentUpload(
 // ============ 派送签收 / 拒收（路径 status：仅 "1" 签收 / "0" 拒收）============
 // 签收凭证（B2）：signPictures=现场照片URL数组(≤3，已烧录时间/GPS水印)、
 // signSignature=手写签名图URL（签收必填）、signRemark=签收备注/拒收原因（拒收必填）
+// FEAT-010：signLng/signLat(GCJ-02)/signTime 为选填结构化追溯字段，与图片水印同源、由服务端落库
 export interface DeliveredBody {
   signPictures?: string[]
   signSignature?: string
   signRemark?: string
+  signLng?: string
+  signLat?: string
+  signTime?: string
 }
 export function delivered(tranOrderId: string, status: string, data?: DeliveredBody) {
   const url = BASE_URL + '/courier/delivered/' + tranOrderId + '/' + status
