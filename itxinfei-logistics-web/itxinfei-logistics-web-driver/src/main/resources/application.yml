@@ -122,7 +122,9 @@ sa-token:
   is-log: false
 
 # 端级角色绑定（X-01 下沉落点，网关只校验登录态）：逗号分隔 OR 关系；
-# ADMIN 并入是因现网 driver01 等移动端测试账号绑 ADMIN（sys_role 实测 8 角色）
+# ADMIN 并入是因现网 driver01 等移动端测试账号绑 ADMIN（sys_role 实测 8 角色）。
+# end-kind 用于启动期 fail-fast：声明了端身份却没配 required-roles 直接拒绝启动（C4 Step 1）。
 xinfei:
   auth:
+    end-kind: driver
     required-roles: ROLE_DRIVER,ADMIN

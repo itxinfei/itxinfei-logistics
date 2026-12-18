@@ -105,6 +105,9 @@ CLAUDE.md
 # 需求文档（2026-10-26 用户定：整目录禁止推送公开端 gitee/github，取消 git 关联，仅保留本地文件）
 docs/需求文档/
 
+# AI 调研产出（backlog/issues/features csv，内部资料，非公开，2026-12-18 定）
+docs/new/
+
 # ===== 从 Git 索引中永久屏蔽（已取消跟踪，保留本地，禁止提交）=====
 # 内部需求文档 - 76 份 SRS 文档
 docs/需求文档/_archive/

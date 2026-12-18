@@ -4,11 +4,14 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.itxinfei.logistics.DTO.BatchReplayQuery;
+import com.itxinfei.logistics.client.WorkTaskTransportClient;
+import com.itxinfei.logistics.common.security.DataScopeGuard;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.controller.support.IdConverter;
 import com.itxinfei.logistics.entity.LocationRecord;
 import com.itxinfei.logistics.enums.BusinessType;
 import com.itxinfei.logistics.enums.CoordSystem;
+import com.itxinfei.logistics.security.TraceOwnershipQuery;
 import com.itxinfei.logistics.service.ILocationRecordService;
 import com.itxinfei.logistics.utils.CoordTransform;
 import com.itxinfei.logistics.common.utils.PageQuery;
@@ -29,9 +32,11 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * GPS轨迹查询接口
@@ -63,6 +68,14 @@ public class GpsTraceController {
     @Autowired
     private ILocationRecordService locationRecordService;
 
+    /** 司机本人车辆集合（C4 Step 2.1 轨迹归属；work 不可用时返回空集合，按拒绝处理） */
+    @Autowired
+    private WorkTaskTransportClient workTaskTransportClient;
+
+    /** 任务归属链只读查询（任务→运单→订单.member_id，同库跨模块只读） */
+    @Autowired
+    private TraceOwnershipQuery traceOwnershipQuery;
+
     /**
      * 轨迹回放：按业务ID（车辆/快递员）+ 类型查询完整轨迹（按上报时间升序）
      *
@@ -78,9 +91,13 @@ public class GpsTraceController {
         if (businessIdValue == null) {
             return Result.error(400, "businessId不能为空且必须为数字");
         }
+        Integer businessType = BusinessType.codeOfAlias(type);
+        Result denied = checkBusinessOwnership(businessType, businessIdValue);
+        if (denied != null) {
+            return denied;
+        }
         LambdaQueryWrapper<LocationRecord> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(LocationRecord::getBusinessId, businessIdValue);
-        Integer businessType = BusinessType.codeOfAlias(type);
         if (businessType != null) {
             wrapper.eq(LocationRecord::getBusinessType, businessType);
         }
@@ -124,6 +141,10 @@ public class GpsTraceController {
             // 缺省按车辆：管理端批量回放的主场景是车辆
             businessType = BusinessType.TRUCK.getCode();
         }
+        Result denied = checkBatchOwnership(businessType, query.getBusinessIds());
+        if (denied != null) {
+            return denied;
+        }
 
         Map<String, List<LocationRecord>> data = new LinkedHashMap<>();
         for (Long businessId : query.getBusinessIds()) {
@@ -165,9 +186,13 @@ public class GpsTraceController {
         if (businessIdValue == null) {
             return Result.error(400, "businessId不能为空且必须为数字");
         }
+        Integer businessType = BusinessType.codeOfAlias(type);
+        Result denied = checkBusinessOwnership(businessType, businessIdValue);
+        if (denied != null) {
+            return denied;
+        }
         LambdaQueryWrapper<LocationRecord> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(LocationRecord::getBusinessId, businessIdValue);
-        Integer businessType = BusinessType.codeOfAlias(type);
         if (businessType != null) {
             wrapper.eq(LocationRecord::getBusinessType, businessType);
         }
@@ -191,6 +216,10 @@ public class GpsTraceController {
     @GetMapping("/latestAll")
     public Result latestAll(@RequestParam(value = "type", required = false) String type,
                             @RequestParam(value = "licensePlate", required = false) String licensePlate) {
+        // 无 businessId 可判归属（一次拉全量最新位置），移动端从严拒绝，仅管理端可用
+        if (!DataScopeGuard.isAdmin()) {
+            return DataScopeGuard.deny("只能按业务ID查询本人轨迹");
+        }
         Integer businessType = BusinessType.codeOfAlias(type);
         String plate = StringUtils.isBlank(licensePlate) ? null : licensePlate.trim();
         List<LocationRecord> records = locationRecordService.selectLatestPerBusiness(businessType, plate);
@@ -227,6 +256,10 @@ public class GpsTraceController {
         }
         if (distinctIds.size() > MAX_TASK_QUERY_SIZE) {
             return Result.error(400, "单次最多查询50个运输任务");
+        }
+        Result denied = checkTaskOwnership(distinctIds);
+        if (denied != null) {
+            return denied;
         }
         LambdaQueryWrapper<LocationRecord> wrapper = new LambdaQueryWrapper<>();
         wrapper.in(LocationRecord::getTransportTaskId, distinctIds);
@@ -276,6 +309,18 @@ public class GpsTraceController {
         if (transportTaskId != null) {
             wrapper.eq(LocationRecord::getTransportTaskId, transportTaskId);
         }
+        // 归属门控：给了 businessId 按业务对象判；只给任务ID按任务归属判；两者都不给（全量分页）仅管理端
+        Result denied;
+        if (businessId != null) {
+            denied = checkBusinessOwnership(businessType, businessId);
+        } else if (transportTaskId != null) {
+            denied = checkTaskOwnership(Collections.singletonList(transportTaskId));
+        } else {
+            denied = DataScopeGuard.isAdmin() ? null : DataScopeGuard.deny("请指定业务ID或运输任务ID后再查询");
+        }
+        if (denied != null) {
+            return denied;
+        }
         String licensePlate = asString(params.get("licensePlate"));
         if (StringUtils.isNotBlank(licensePlate)) {
             wrapper.like(LocationRecord::getLicensePlate, licensePlate);
@@ -292,6 +337,106 @@ public class GpsTraceController {
         data.put("page", pageNum);
         data.put("pageSize", pageSize);
         return Result.ok().put("data", data);
+    }
+
+    /**
+     * 判定单个业务对象（车辆/快递员）的轨迹是不是当前登录用户本人的（C4 Step 2.1）。
+     *
+     * <p>管理端放行；司机只能查自己名下作业单对应车辆；快递员只能查本人（businessId==userid）；
+     * 客户及其他角色一律拒绝——客户要看轨迹走「按订单任务」口径（见 {@link #checkTaskOwnership}），
+     * 直接按 businessId 拉全量轨迹等于绕开订单归属。</p>
+     *
+     * @param businessType 数字码（1车 2快递员），可为 null（调用方未指定类型）
+     * @param businessId   业务ID
+     * @return 放行返回 null；拒绝返回 code=403
+     */
+    private Result checkBusinessOwnership(Integer businessType, Long businessId) {
+        if (DataScopeGuard.isAdmin()) {
+            return null;
+        }
+        if (DataScopeGuard.hasRole(DataScopeGuard.DRIVER)) {
+            if (businessType != null && businessType != BusinessType.TRUCK.getCode()) {
+                return DataScopeGuard.deny("司机只能查询车辆轨迹");
+            }
+            Set<Long> ownTrucks = new HashSet<>(workTaskTransportClient.fetchDriverTruckIds(currentUserIdValue()));
+            return DataScopeGuard.allowOr(ownTrucks.contains(businessId), "只能查询本人车辆的轨迹");
+        }
+        if (DataScopeGuard.hasRole(DataScopeGuard.COURIER)) {
+            if (businessType != null && businessType != BusinessType.COURIER.getCode()) {
+                return DataScopeGuard.deny("快递员只能查询本人位置轨迹");
+            }
+            String userId = DataScopeGuard.currentUserId();
+            return DataScopeGuard.allowOr(String.valueOf(businessId).equals(userId), "只能查询本人位置轨迹");
+        }
+        return DataScopeGuard.deny("当前角色不能按业务ID查询轨迹，请改按订单查看");
+    }
+
+    /**
+     * 批量回放逐车判归属：任何一辆不属于自己的车都整单拒绝。
+     */
+    private Result checkBatchOwnership(Integer businessType, List<Long> businessIds) {
+        for (Long businessId : businessIds) {
+            if (businessId == null) {
+                continue;
+            }
+            Result denied = checkBusinessOwnership(businessType, businessId);
+            if (denied != null) {
+                return denied;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 判定运输任务集合是否全部归属当前登录用户（C4 Step 2.1）。
+     *
+     * <p>管理端放行；司机按「任务上的 truck_id ∈ 本人车辆集合」；客户按「任务→运单→订单.member_id
+     * == 当前登录用户的 member_id」（与 web-customer 的 MemberIdentityResolver 同口径）；
+     * 任务在归属链里查不到（未挂运单、解析失败等）从严拒绝。快递员不提供按任务查轨迹。</p>
+     *
+     * @param taskIds 运输任务ID集合（非空）
+     * @return 放行返回 null；拒绝返回 code=403
+     */
+    private Result checkTaskOwnership(List<Long> taskIds) {
+        if (DataScopeGuard.isAdmin()) {
+            return null;
+        }
+        // C4 Step 3：HTTP 请求线程网关注入了租户头，ThreadLocal 只服务 MQ/定时任务；
+        // 归属链查询必须带租户，否则跨租户会查到别人的任务或恒查空。
+        Long tenantId = com.itxinfei.logistics.common.context.TenantResolver.getTenantId();
+        Long userId = currentUserIdValue();
+        List<TraceOwnershipQuery.TaskOwner> owners =
+                traceOwnershipQuery.listTaskOwners(tenantId, taskIds);
+        if (owners.size() < taskIds.size()) {
+            // 有任务查不到归属链（不存在/未挂运单/查询失败）：判不了就不放行
+            return DataScopeGuard.deny("存在无法确认归属的运输任务");
+        }
+        if (DataScopeGuard.hasRole(DataScopeGuard.DRIVER)) {
+            Set<Long> ownTrucks = new HashSet<>(workTaskTransportClient.fetchDriverTruckIds(userId));
+            boolean allMine = owners.stream().allMatch(o -> ownTrucks.contains(o.truckId()));
+            return DataScopeGuard.allowOr(allMine, "只能查询本人车辆的轨迹");
+        }
+        if (DataScopeGuard.hasRole(DataScopeGuard.CUSTOMER)) {
+            Long memberId = traceOwnershipQuery.resolveMemberId(tenantId, userId);
+            boolean allMine = memberId != null && owners.stream()
+                    .allMatch(o -> memberId.equals(o.memberId()));
+            return DataScopeGuard.allowOr(allMine, "只能查询本人订单的轨迹");
+        }
+        return DataScopeGuard.deny("当前角色不能按运输任务查询轨迹");
+    }
+
+    /** 当前登录用户ID（数字）；取不到返回 null（后续判定自然从严拒绝） */
+    private Long currentUserIdValue() {
+        String userId = DataScopeGuard.currentUserId();
+        if (userId == null || userId.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return Long.valueOf(userId.trim());
+        } catch (NumberFormatException e) {
+            log.warn("[轨迹归属] userid 头非法: {}", userId);
+            return null;
+        }
     }
 
     /**

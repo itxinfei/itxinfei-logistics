@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.task;
 
+import com.itxinfei.logistics.common.context.TenantJobSupport;
 import com.itxinfei.logistics.service.support.IPdLicenseReminderService;
 import com.xxl.job.core.context.XxlJobHelper;
 import com.xxl.job.core.handler.annotation.XxlJob;
@@ -34,6 +35,10 @@ public class LicenseReminderScanTask {
 
     @XxlJob("licenseReminderScanTask")
     public void runJob() {
+        if (!TenantJobSupport.canRun("licenseReminderScanTask")) {
+            XxlJobHelper.handleSuccess("无租户上下文，严格模式下跳过本轮");
+            return;
+        }
         List<Integer> thresholds = parseThresholds();
         XxlJobHelper.log("[证照提醒] 开始扫描，阈值={}", thresholds);
         try {

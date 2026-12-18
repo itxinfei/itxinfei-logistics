@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.task;
 
+import com.itxinfei.logistics.common.context.TenantJobSupport;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.NettyAlarmFeign;
 import com.itxinfei.logistics.feign.TransportTaskFeign;
@@ -60,6 +61,10 @@ public class EtaDeviationScanTask {
 
     @XxlJob("etaDeviationScanTask")
     public void runJob() {
+        if (!TenantJobSupport.canRun("etaDeviationScanTask")) {
+            XxlJobHelper.handleSuccess("无租户上下文，严格模式下跳过本轮");
+            return;
+        }
         try {
             List<Map<String, Object>> overdue = transportTaskFeign.etaOverdue(deviationThresholdMinutes, scanLimit);
             if (overdue == null || overdue.isEmpty()) {

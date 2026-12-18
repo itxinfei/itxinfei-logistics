@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.task;
 
+import com.itxinfei.logistics.common.context.TenantJobSupport;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.ClaimEscalationFeign;
 import com.xxl.job.core.context.XxlJobHelper;
@@ -28,6 +29,10 @@ public class ClaimOverdueEscalationTask {
 
     @XxlJob("claimOverdueEscalationTask")
     public void runJob() {
+        if (!TenantJobSupport.canRun("claimOverdueEscalationTask")) {
+            XxlJobHelper.handleSuccess("无租户上下文，严格模式下跳过本轮");
+            return;
+        }
         try {
             Result result = claimEscalationFeign.escalate();
             if (result == null || !Integer.valueOf(0).equals(result.get("code"))) {

@@ -11,10 +11,10 @@ import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.geo.GeoClient;
 import com.itxinfei.logistics.common.utils.DateUtils;
 import com.itxinfei.logistics.common.utils.EntCoordSyncJob;
-import com.itxinfei.logistics.common.utils.OwnershipAssert;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.component.MemberIdentityResolver;
+import com.itxinfei.logistics.component.OrderAccess;
 import com.itxinfei.logistics.util.CustomerRx;
 import com.itxinfei.logistics.DTO.MemberDTO;
 import com.itxinfei.logistics.DTO.base.GoodsTypeDto;
@@ -97,9 +97,10 @@ public class MailingController {
     private final CustomerDispatchEventFeign dispatchEventFeign;
     private final EventPublishGateway eventPublishGateway;
     private final MemberIdentityResolver memberIdentityResolver;
+    private final OrderAccess orderAccess;
     private final GoodsTypeFeign goodsTypeFeign;
 
-    public MailingController(AgencyScopeFeign agencyScopeFeign, OrgFeign orgFeign, TransportTaskFeign transportTaskFeign, TransportOrderFeign transportOrderFeign, UserFeign userFeign, AreaFeign areaFeign, PickupDispatchTaskFeign pickupDispatchTaskFeign, OrderFeign orderFeign, PayFeign payFeign, CargoFeign cargoFeign, CustomerIMemberService memberService, AddressBookFeign addressBookFeign, CourierScopeFeign courierScopeFeign, CustomerDispatchEventFeign dispatchEventFeign, EventPublishGateway eventPublishGateway, MemberIdentityResolver memberIdentityResolver, GoodsTypeFeign goodsTypeFeign) {
+    public MailingController(AgencyScopeFeign agencyScopeFeign, OrgFeign orgFeign, TransportTaskFeign transportTaskFeign, TransportOrderFeign transportOrderFeign, UserFeign userFeign, AreaFeign areaFeign, PickupDispatchTaskFeign pickupDispatchTaskFeign, OrderFeign orderFeign, PayFeign payFeign, CargoFeign cargoFeign, CustomerIMemberService memberService, AddressBookFeign addressBookFeign, CourierScopeFeign courierScopeFeign, CustomerDispatchEventFeign dispatchEventFeign, EventPublishGateway eventPublishGateway, MemberIdentityResolver memberIdentityResolver, OrderAccess orderAccess, GoodsTypeFeign goodsTypeFeign) {
         this.agencyScopeFeign = agencyScopeFeign;
         this.orgFeign = orgFeign;
         this.transportTaskFeign = transportTaskFeign;
@@ -116,6 +117,7 @@ public class MailingController {
         this.dispatchEventFeign = dispatchEventFeign;
         this.eventPublishGateway = eventPublishGateway;
         this.memberIdentityResolver = memberIdentityResolver;
+        this.orderAccess = orderAccess;
         this.goodsTypeFeign = goodsTypeFeign;
     }
 
@@ -410,16 +412,8 @@ public class MailingController {
     public Result pickupVerify(@PathVariable("id") String id,
                                 @RequestBody(required = false) Map<String, String> body) {
         log.info("自取核销 id:{}", id);
-        String memberId = memberIdentityResolver.requireCurrentMemberId();
-        OrderDTO order = orderFeign.findById(id);
-        if (order == null) {
-            return Result.error(400, "订单不存在");
-        }
-        // 归属校验（deny-by-default）：只允许订单归属会员本人核销，防止越权核销他人订单
-        if (order.getMemberId() == null || !memberId.equals(String.valueOf(order.getMemberId()))) {
-            log.warn("[自取] 越权核销被拒绝: id={}, memberId={}, orderMemberId={}", id, memberId, order.getMemberId());
-            return Result.error(403, "无权操作他人订单");
-        }
+        // 归属校验唯一入口：非本人订单直接拒绝（订单不存在 400 / 越权 403）
+        orderAccess.requireOwned(id);
         // 取件码：入库时生成，须与订单一致（VLG-03 补强）；后端返回的 400 消息透传给客户端提示
         String pickupCode = body == null ? null : body.get("pickupCode");
         Map<String, String> verifyBody = new java.util.HashMap<>();
@@ -751,16 +745,9 @@ public class MailingController {
         // 认证账号 ID 解析为会员雪花 ID
         String memberId = memberIdentityResolver.requireCurrentMemberId();
 
-        OrderDTO order = orderFeign.findById(id);
+        // 归属校验唯一入口：非本人订单直接拒绝（订单不存在 400 / 越权 403）
+        OrderDTO order = orderAccess.requireOwned(id);
         log.info("原订单 id:{} result：{}", id, order);
-        if (order == null) {
-            return Result.error(400, "订单不存在");
-        }
-        // 归属校验（deny-by-default）：只允许订单归属会员修改，防止越权改他人订单
-        if (order.getMemberId() == null || !memberId.equals(String.valueOf(order.getMemberId()))) {
-            log.warn("[订单] 越权改单被拒绝: id={}, memberId={}, orderMemberId={}", id, memberId, order.getMemberId());
-            return Result.error(403, "无权操作他人订单");
-        }
         String oldSenderCountId = order.getSenderCountyId();
         String oldSendAdress = order.getSenderAddress();
         // 获取地址详细信息
@@ -928,19 +915,9 @@ public class MailingController {
     @Operation(summary = "支付")
     @PutMapping("/pay/{id}")
     public Result pay(@PathVariable("id") String id) {
-        // 在 try 外解析会员身份：身份异常交由全局 advice 返回明确提示，不被下方通用 catch 吞掉
-        String memberId = memberIdentityResolver.requireCurrentMemberId();
+        // 在 try 外做归属校验：拒绝异常交由全局 advice，不被下方通用 catch 吞掉
+        orderAccess.requireOwned(id);
         try {
-            // 归属校验（deny-by-default）：订单无归属人或不属于当前会员一律拒绝，防止越权支付
-            OrderDTO order = orderFeign.findById(id);
-            if (order == null) {
-                return Result.error(400, "订单不存在");
-            }
-            if (order.getMemberId() == null
-                    || !memberId.equals(String.valueOf(order.getMemberId()))) {
-                log.warn("[订单] 越权支付被拒绝: id={}, memberId={}, orderMemberId={}", id, memberId, order.getMemberId());
-                return Result.error(403, "无权操作他人订单");
-            }
             // 走统一支付服务创建支付单（微信/支付宝/模拟渠道），返回预支付参数供前端拉起支付
             return payFeign.createPayment(id);
         } catch (Exception e) {
@@ -959,21 +936,11 @@ public class MailingController {
     @PutMapping("/cancel/{id}")
     public Result cancel(@PathVariable("id") String id) {
         log.info("客户取消订单：{}", id);
-        // 在 try 外解析会员身份：身份异常交由全局 advice 返回明确提示，不被下方通用 catch 吞掉
-        String memberId = memberIdentityResolver.requireCurrentMemberId();
+        // 在 try 外做归属校验：拒绝异常交由全局 advice，不被下方通用 catch 吞掉
+        orderAccess.requireOwned(id);
         // 增加分布式锁，防止用户在揽收时取消订单，造成脏数据
         try {
             log.info("加锁成功：{}", id);
-            // 归属校验（deny-by-default）：只允许订单归属会员取消，防止越权取消他人订单
-            OrderDTO existing = orderFeign.findById(id);
-            if (existing == null) {
-                return Result.error(400, "订单不存在");
-            }
-            if (existing.getMemberId() == null
-                    || !memberId.equals(String.valueOf(existing.getMemberId()))) {
-                log.warn("[订单] 越权取消被拒绝: id={}, memberId={}, existing.getMemberId={}", id, memberId, existing.getMemberId());
-                return Result.error(403, "无权操作他人订单");
-            }
             // 调 itxinfei-logistics-oms 专用取消端点：cancel_reason/cancel_time 持久化，状态合法性由订单状态矩阵统一校验
             // 客户 App 无取消原因输入框，固定记"客户取消"（与下方取件任务 mark 文案一致）
             OrderCancelDTO orderCancelDTO = new OrderCancelDTO();
@@ -1185,18 +1152,8 @@ public class MailingController {
     @GetMapping("detail")
     public Result detail(String id) {
         CustomerOrderDetailDTO.CustomerOrderDetailDTOBuilder builder = CustomerOrderDetailDTO.builder();
-        // 认证账号 ID 解析为会员雪花 ID
-        String memberId = memberIdentityResolver.requireCurrentMemberId();
-        //订单信息
-        OrderDTO orderDTO = orderFeign.findById(id);
-        if (orderDTO == null) {
-            return Result.error(400, "订单不存在");
-        }
-        // 归属校验：订单必须属于当前会员，防止越权查看他人订单明细
-        Result deny = OwnershipAssert.checkEquals(orderDTO.getMemberId(), memberId, "无权查看他人订单");
-        if (deny != null) {
-            return deny;
-        }
+        //订单信息（归属校验唯一入口：非本人订单直接拒绝）
+        OrderDTO orderDTO = orderAccess.requireOwned(id);
         builder.id(orderDTO.getId());
         builder.status(orderDTO.getStatus());
         // 待自取派生档（VLG-03）：自提件入库后订单仍停 9，展示档在此派生
@@ -1276,18 +1233,8 @@ public class MailingController {
     @Operation(summary = "路由")
     @GetMapping("route")
     public Result route(String id) {
-        // 认证账号 ID 解析为会员雪花 ID
-        String memberId = memberIdentityResolver.requireCurrentMemberId();
-        //订单信息
-        OrderDTO orderDTO = orderFeign.findById(id);
-        if (orderDTO == null) {
-            return Result.error(400, "订单不存在");
-        }
-        // 归属校验：订单必须属于当前会员，防止越权拉取他人订单路由
-        Result deny = OwnershipAssert.checkEquals(orderDTO.getMemberId(), memberId, "无权查看他人订单");
-        if (deny != null) {
-            return deny;
-        }
+        // 归属校验唯一入口：非本人订单直接拒绝
+        orderAccess.requireOwned(id);
         return doRoute(id);
     }
 

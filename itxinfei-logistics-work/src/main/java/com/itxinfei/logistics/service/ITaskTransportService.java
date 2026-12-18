@@ -114,4 +114,16 @@ public interface ITaskTransportService extends IService<TaskTransport> {
      * @return 超期在途任务，按计划到达时间升序
      */
     List<TaskTransport> listEtaOverdue(long thresholdMinutes, int limit);
+
+    /**
+     * 查某登录用户名下作业单对应的车辆ID集合（C4 Step 2.1 轨迹归属，只读）。
+     *
+     * <p>供 itxinfei-logistics-netty 判定「这辆车的轨迹是不是这个司机本人的」：
+     * 先 {@code base_truck_driver.user_id} 找到司机，再经 {@code work_driver_job} 找任务，
+     * 取任务上的 {@code truck_id}。只回 ID，不回业务字段。</p>
+     *
+     * @param userId 当前登录用户ID
+     * @return 去重后的 truck_id 列表；无则空列表
+     */
+    List<Long> listTruckIdsByDriverUserId(Long userId);
 }

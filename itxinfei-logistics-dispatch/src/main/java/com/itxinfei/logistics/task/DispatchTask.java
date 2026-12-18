@@ -1,4 +1,5 @@
 package com.itxinfei.logistics.task;
+import com.itxinfei.logistics.common.context.TenantJobSupport;
 import com.itxinfei.logistics.DTO.OrderClassifyGroupDTO;
 import com.itxinfei.logistics.DTO.OrderLineSimpleDTO;
 import com.itxinfei.logistics.DTO.OrderLineTripsTruckDriverDTO;
@@ -67,6 +68,10 @@ public class DispatchTask {
      */
     @XxlJob("dispatchTask")
     public void runJob() {
+        if (!TenantJobSupport.canRun("dispatchTask")) {
+            XxlJobHelper.handleSuccess("无租户上下文，严格模式下跳过本轮");
+            return;
+        }
         String param = XxlJobHelper.getJobParam();
         Long orgId = IdConvert.toLong(param);
         if (orgId == null) {

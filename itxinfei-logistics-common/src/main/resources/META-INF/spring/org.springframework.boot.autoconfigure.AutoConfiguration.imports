@@ -1,5 +1,7 @@
 com.itxinfei.logistics.common.config.CustomIdGeneratorAutoConfiguration
 com.itxinfei.logistics.common.config.dynamic.DynamicConfigAutoConfiguration
 com.itxinfei.logistics.common.satoken.SaTokenPermissionAutoConfiguration
+com.itxinfei.logistics.common.context.TenantResolverAutoConfiguration
+com.itxinfei.logistics.common.satoken.EndWhitelistGuardConfiguration
 com.itxinfei.logistics.common.config.FeignResultDecodeAutoConfiguration
 com.itxinfei.logistics.common.config.JacksonDateTimeContractAutoConfiguration

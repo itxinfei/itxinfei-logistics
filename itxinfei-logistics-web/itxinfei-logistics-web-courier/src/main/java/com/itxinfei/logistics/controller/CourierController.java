@@ -4,10 +4,12 @@ package com.itxinfei.logistics.controller;
 import cn.dev33.satoken.stp.StpUtil;
 import com.itxinfei.logistics.DTO.*;
 import com.itxinfei.logistics.DTO.base.GoodsTypeDto;
+import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.exception.XfException;
+import com.itxinfei.logistics.common.pay.PayGate;
 import com.itxinfei.logistics.common.utils.IdCardUtils;
-import com.itxinfei.logistics.common.utils.OwnershipAssert;
+import com.itxinfei.logistics.util.CourierTaskAccess;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
@@ -39,6 +41,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Controller;
 import org.springframework.util.ObjectUtils;
@@ -97,8 +100,19 @@ public class CourierController {
      */
     private final ObjectMapper jacksonJsonMapper;
 
+    /**
+     * 取派任务归属校验唯一入口（C4 Step 2.3）：统一「查看/操作他人任务」的拒绝口径与文案
+     */
+    private final CourierTaskAccess courierTaskAccess;
+
+    /**
+     * 动态参数服务（PAY-005 支付闸门灰度开关读取）。允许缺省：无库/单测场景按关闭处理。
+     */
+    @Autowired(required = false)
+    private DynamicConfigService dynamicConfigService;
+
     public CourierController(AppCourierFeign appCourierFeign, MemberFeign memberFeign, OrgFeign orgFeign, TransportTaskFeign transportTaskFeign, TransportOrderFeign transportOrderFeign, GoodsTypeFeign goodsTypeFeign, PickupDispatchTaskFeign pickupDispatchTaskFeign, OrderFeign orderFeign, CargoFeign cargoFeign, AreaFeign areaFeign, CourierDispatchEventFeign dispatchEventFeign, EventPublishGateway eventPublishGateway, ExceptionReportFeign exceptionReportFeign,
-                             @Qualifier("jacksonJsonMapper") ObjectMapper jacksonJsonMapper) {
+                             @Qualifier("jacksonJsonMapper") ObjectMapper jacksonJsonMapper, CourierTaskAccess courierTaskAccess) {
         this.appCourierFeign = appCourierFeign;
         this.memberFeign = memberFeign;
         this.pickupDispatchTaskFeign = pickupDispatchTaskFeign;
@@ -113,6 +127,7 @@ public class CourierController {
         this.eventPublishGateway = eventPublishGateway;
         this.exceptionReportFeign = exceptionReportFeign;
         this.jacksonJsonMapper = jacksonJsonMapper;
+        this.courierTaskAccess = courierTaskAccess;
     }
 
     @SneakyThrows
@@ -243,11 +258,8 @@ public class CourierController {
         if (pickupDispatchTaskDTO == null || pickupDispatchTaskDTO.getOrderId() == null) {
             return Result.error(400, "取派件任务不存在");
         }
-        // 归属校验：取派任务必须属于当前登录快递员，防止越权查看他人任务详情
-        Result deny = OwnershipAssert.checkEquals(toIdString(pickupDispatchTaskDTO.getCourierId()), RequestContext.getUserId(), "无权查看他人任务");
-        if (deny != null) {
-            return deny;
-        }
+        // 归属校验（唯一入口）：取派任务必须属于当前登录快递员，防止越权查看他人任务详情
+        courierTaskAccess.checkOwner(pickupDispatchTaskDTO.getCourierId(), true);
         String orderId = String.valueOf(pickupDispatchTaskDTO.getOrderId());
         OrderDTO orderDTO = orderFeign.findById(orderId);
         if (orderDTO == null) {
@@ -307,9 +319,23 @@ public class CourierController {
         if (ownedTask == null || ownedTask.getOrderId() == null) {
             return Result.error(400, "取派件任务不存在");
         }
-        Result deny = OwnershipAssert.checkEquals(toIdString(ownedTask.getCourierId()), RequestContext.getUserId(), "无权操作他人任务");
-        if (deny != null) {
-            return deny;
+        // 归属校验（唯一入口）：取派任务必须属于当前登录快递员，防止水平越权操作他人任务
+        courierTaskAccess.checkOwner(ownedTask.getCourierId(), false);
+        // 绑定校验：body.orderNumber 必须与 path id 对应的任务订单一致，
+        // 否则「本人任务 + 他人 orderNumber」可跨单改订单/写货物/建运单（C4 Step 2.3）
+        if (!StringUtils.equals(StringUtils.trimToNull(pickupDispatchDetailDTO.getOrderNumber()),
+                StringUtils.trimToNull(String.valueOf(ownedTask.getOrderId())))) {
+            log.warn("[揽收] 订单与任务不匹配被拒绝: taskId={}, taskOrderId={}, bodyOrderId={}, userId={}",
+                    id, ownedTask.getOrderId(), pickupDispatchDetailDTO.getOrderNumber(), RequestContext.getUserId());
+            return Result.error(403, "订单与任务不匹配，无权操作");
+        }
+        // PAY-005 支付闸门：预付未付订单禁止揽收（取件），拦截发生在任何写入之前（灰度开关默认 false）
+        if (PayGate.isEnabled(dynamicConfigService)) {
+            OrderDTO payOrder = orderFeign.findById(String.valueOf(ownedTask.getOrderId()));
+            Result payDeny = payGateDeny(payOrder, "取件");
+            if (payDeny != null) {
+                return payDeny;
+            }
         }
         pickupDispatchDetailDTO.getGoodsTypeId();
         // 揽收时无论是否填写支付方式，订单状态都应更新为"已取件"(23001)
@@ -432,10 +458,8 @@ public class CourierController {
             log.error("交件失败：取件任务不存在 orderId={}", transportOrderDto.getOrderId());
             return Result.error(400, "取件任务不存在");
         }
-        Result deny = OwnershipAssert.checkEquals(toIdString(pickupDispatchTaskDto.getCourierId()), RequestContext.getUserId(), "无权操作他人任务");
-        if (deny != null) {
-            return deny;
-        }
+        // 归属校验（唯一入口）：仅任务所属快递员本人可交件，避免越权写入
+        courierTaskAccess.checkOwner(pickupDispatchTaskDto.getCourierId(), false);
         OrderDTO orderEditDTO = new OrderDTO();
         orderEditDTO.setStatus(OrderStatus.OUTLETS_WAREHOUSE.getCode());
         OrderDTO orderUpdateResult = orderFeign.updateById(String.valueOf(transportOrderDto.getOrderId()), orderEditDTO);
@@ -481,10 +505,8 @@ public class CourierController {
             log.error("接件失败：派件任务不存在 orderId={}", orderId);
             return Result.error(400, "派件任务不存在");
         }
-        Result deny = OwnershipAssert.checkEquals(toIdString(pickupDispatchTaskDto.getCourierId()), RequestContext.getUserId(), "无权操作他人任务");
-        if (deny != null) {
-            return deny;
-        }
+        // 归属校验（唯一入口）：仅任务所属快递员本人可接件，避免越权写入
+        courierTaskAccess.checkOwner(pickupDispatchTaskDto.getCourierId(), false);
         OrderDTO orderDTOUpdate = new OrderDTO();
         orderDTOUpdate.setStatus(OrderStatus.DISPATCHING.getCode());
         OrderDTO orderUpdateResult = orderFeign.updateById(orderDto.getId(), orderDTOUpdate);
@@ -566,11 +588,8 @@ public class CourierController {
         if (ObjectUtils.isEmpty(pickupDispatchTaskDto)) {
             return Result.error(400, "派送任务不存在");
         }
-        // 归属校验：仅任务所属快递员本人可妥投（防水平越权，与本类任务详情/任务路由接口同口径）
-        Result deny = OwnershipAssert.checkEquals(toIdString(pickupDispatchTaskDto.getCourierId()), RequestContext.getUserId(), "无权操作他人派送任务");
-        if (deny != null) {
-            return deny;
-        }
+        // 归属校验（唯一入口）：仅任务所属快递员本人可妥投，与本类详情/路由同口径
+        courierTaskAccess.checkOwner(pickupDispatchTaskDto.getCourierId(), false);
         // 幂等守卫：已妥投（已签收/已拒收）任务拒绝重复操作，避免重复状态流转与重复交付事件（重复短信/结算）
         if (PickupDispatchTaskStatus.COMPLETED.getCode().equals(pickupDispatchTaskDto.getStatus())) {
             return Result.error(400, "任务已妥投，请勿重复操作");
@@ -578,6 +597,13 @@ public class CourierController {
         // D7：已取消任务不允许再妥投（终态不可激活），明确拒绝而非依赖下游校验静默失败
         if (PickupDispatchTaskStatus.CANCELLED.getCode().equals(pickupDispatchTaskDto.getStatus())) {
             return Result.error(400, "任务已取消，无法妥投");
+        }
+        // PAY-005 支付闸门：预付未付订单禁止签收（拒收不拦，允许拒收异常件退回）；校验全部前置，拦截时零写入
+        if (state) {
+            Result payDeny = payGateDeny(orderDto, "签收");
+            if (payDeny != null) {
+                return payDeny;
+            }
         }
         // ===== 校验通过，开始三连写：运单 → 订单 → 派件任务 =====
         TransportOrderDTO transportOrderDtoUpdate = new TransportOrderDTO();
@@ -688,15 +714,18 @@ public class CourierController {
         if (ObjectUtils.isEmpty(taskDto)) {
             return Result.error(400, "派送任务不存在");
         }
-        Result deny = OwnershipAssert.checkEquals(toIdString(taskDto.getCourierId()), RequestContext.getUserId(), "无权操作他人派送任务");
-        if (deny != null) {
-            return deny;
-        }
+        // 归属校验（唯一入口）：仅任务所属快递员本人可入自提点
+        courierTaskAccess.checkOwner(taskDto.getCourierId(), false);
         if (PickupDispatchTaskStatus.COMPLETED.getCode().equals(taskDto.getStatus())) {
             return Result.error(400, "任务已完成，请勿重复入库");
         }
         if (PickupDispatchTaskStatus.CANCELLED.getCode().equals(taskDto.getStatus())) {
             return Result.error(400, "任务已取消，无法入自提点");
+        }
+        // PAY-005 支付闸门：入自提点即交付完成（任务置 COMPLETED），预付未付同样拦截，拦截时零写入
+        Result payDeny = payGateDeny(orderDto, "入自提点");
+        if (payDeny != null) {
+            return payDeny;
         }
         // ① oms：写入库标记（状态不推进）
         Result arriveResult = orderFeign.markPickupArrive(orderId, Collections.singletonMap("operatorId", RequestContext.getUserId()));
@@ -768,6 +797,27 @@ public class CourierController {
                     event.getEventType(), event.getEventId(), e);
         }
     }
+    /**
+     * PAY-005 支付闸门：开关开启且订单为「预付且未付」时返回业务拒绝码 402（非 500、非系统异常）。
+     *
+     * <p>口径统一由 {@link PayGate} 定义（D1=C：散客预付、签约月结+授信、无 COD）；开关关闭、订单为空
+     * 或非预付未付时返回 null 放行，由调用方继续原有校验与流程。</p>
+     *
+     * @param order  已加载的订单（调用方完成存在性/归属校验后传入）
+     * @param action 被拦截的动作，用于提示与日志（取件 / 签收 / 入自提点）
+     */
+    private Result payGateDeny(OrderDTO order, String action) {
+        if (!PayGate.isEnabled(dynamicConfigService) || order == null) {
+            return null;
+        }
+        if (!PayGate.isUnpaidPrepaid(order.getPaymentMethod(), order.getPaymentStatus())) {
+            return null;
+        }
+        log.warn("[PAY-005] 支付闸门拦截{}：orderId={}, paymentMethod={}, paymentStatus={}",
+                action, order.getId(), order.getPaymentMethod(), order.getPaymentStatus());
+        return Result.error(402, "订单尚未支付，无法" + action);
+    }
+
     private String serializeSignPictures(List<String> signPictures) {
         if (signPictures == null || signPictures.isEmpty()) {
             return null;
@@ -856,30 +906,26 @@ public class CourierController {
             return Result.error(400, "身份证号不符合要求");
         }
 
-        // 归属校验：按订单号查全部取派任务，当前快递员必须负责其中一个非取消任务
+        // 归属校验（唯一入口）：按订单号查全部取派任务，当前快递员必须负责其中一个非取消任务
         TaskPickupDispatchDTO taskQuery = new TaskPickupDispatchDTO();
         taskQuery.setOrderId(Long.valueOf(orderNumber));
         List<TaskPickupDispatchDTO> orderTasks = pickupDispatchTaskFeign.findAll(taskQuery);
         String currentUserId = RequestContext.getUserId();
-        String taskOwner = null;
+        boolean ownedByCurrentUser = false;
         if (orderTasks != null) {
             for (TaskPickupDispatchDTO task : orderTasks) {
                 if (PickupDispatchTaskStatus.CANCELLED.getCode().equals(task.getStatus())) {
                     continue;
                 }
                 if (currentUserId != null && currentUserId.equals(toIdString(task.getCourierId()))) {
-                    // 命中当前用户负责的任务，直接确定归属
-                    taskOwner = currentUserId;
+                    ownedByCurrentUser = true;
                     break;
-                }
-                if (taskOwner == null) {
-                    taskOwner = toIdString(task.getCourierId());
                 }
             }
         }
-        Result deny = OwnershipAssert.checkEquals(taskOwner, currentUserId, "无权操作该订单");
-        if (deny != null) {
-            return deny;
+        if (!ownedByCurrentUser) {
+            log.warn("[实名认证] 越权操作被拒绝: orderNumber={}, userId={}", orderNumber, currentUserId);
+            return Result.error(403, CourierTaskAccess.OP_DENY);
         }
 
         OrderDTO order = orderFeign.findById(orderNumber);
@@ -933,17 +979,21 @@ public class CourierController {
     @GetMapping("route")
     public Result route(String id) {
         log.info("路由信息 ID：{}", id);
+        TaskPickupDispatchDTO pickupDispatchTaskDTO;
         try {
-            TaskPickupDispatchDTO pickupDispatchTaskDTO = pickupDispatchTaskFeign.findById(Long.valueOf(id));
-            log.info("路由信息 TaskPickupDispatchDTO：{}", pickupDispatchTaskDTO);
-            if (pickupDispatchTaskDTO == null) {
-                return Result.error(404, "取派件任务不存在");
-            }
-            // 归属校验：取派任务必须属于当前登录快递员，防止越权拉取他人订单路由
-            Result deny = OwnershipAssert.checkEquals(toIdString(pickupDispatchTaskDTO.getCourierId()), RequestContext.getUserId(), "无权查看他人任务路由");
-            if (deny != null) {
-                return deny;
-            }
+            pickupDispatchTaskDTO = pickupDispatchTaskFeign.findById(Long.valueOf(id));
+        } catch (Exception e) {
+            log.error("路由查询失败 id={}", id, e);
+            return Result.error(400, "路由信息查询失败");
+        }
+        log.info("路由信息 TaskPickupDispatchDTO：{}", pickupDispatchTaskDTO);
+        if (pickupDispatchTaskDTO == null) {
+            return Result.error(404, "取派件任务不存在");
+        }
+        // 归属校验（唯一入口）：取派任务必须属于当前登录快递员，防止越权拉取他人订单路由。
+        // 必须放在下方 try 之外——那里的 catch(Exception) 会把异常吞成 400「路由信息查询失败」，越权应回 403。
+        courierTaskAccess.checkOwner(pickupDispatchTaskDTO.getCourierId(), true);
+        try {
             String orderId = String.valueOf(pickupDispatchTaskDTO.getOrderId());
 
             TransportOrderDTO transportOrderDTO = transportOrderFeign.findByOrderId(Long.valueOf(orderId));
@@ -1008,6 +1058,9 @@ public class CourierController {
      * 这里只用算价必需字段重建入参，并把「无 amount / 带 errorMsg」当失败上抛，不给假价格。</p>
      */
     private BigDecimal calculateTotalPrice(CourierMailingSaveDTO entity) {
+        // 归属校验（唯一入口，C4 Step 2.3）：已存在取件任务时必须是本人任务；
+        // 未分配任务的试算场景按放行处理（任务不存在不拒绝）
+        courierTaskAccess.checkOwnerByOrder(entity.getOrderNumber(), PickupDispatchTaskType.PICKUP.getCode(), false);
         OrderDTO source = orderFeign.findById(entity.getOrderNumber());
         if (source == null || source.getId() == null) {
             throw new XfException("订单不存在：" + entity.getOrderNumber(), 400);

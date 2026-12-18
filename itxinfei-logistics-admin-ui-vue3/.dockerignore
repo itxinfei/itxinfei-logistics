@@ -1,0 +1,17 @@
+# 构建上下文只需要 dist/ 与 nginx.conf，其余全部排除
+# node_modules 有 499MB，不排除的话每次 build 都要往 docker daemon 传一遍，慢到不可用
+node_modules
+.git
+.gitignore
+.husky
+src
+mock
+scripts
+types
+public
+dist-demo
+.env*
+*.md
+*.log
+deploy.example.mjs
+deploy.mjs

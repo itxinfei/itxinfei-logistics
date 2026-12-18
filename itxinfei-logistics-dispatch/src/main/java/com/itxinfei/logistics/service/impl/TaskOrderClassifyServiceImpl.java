@@ -5,6 +5,7 @@ import com.itxinfei.logistics.DTO.OrderClassifyGroupDTO;
 import com.itxinfei.logistics.DTO.OrderSearchDTO;
 import com.itxinfei.logistics.DTO.angency.AgencyScopeDto;
 import com.itxinfei.logistics.DTO.AreaDTO;
+import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import com.itxinfei.logistics.common.geo.GeoClient;
 import com.itxinfei.logistics.common.utils.EntCoordSyncJob;
 import com.itxinfei.logistics.common.utils.Result;
@@ -13,6 +14,7 @@ import com.itxinfei.logistics.DTO.OrderDTO;
 import com.itxinfei.logistics.common.loadplan.model.LoadCargoItem;
 import com.itxinfei.logistics.entity.OrderClassifyEntity;
 import com.itxinfei.logistics.entity.OrderClassifyOrderEntity;
+import com.itxinfei.logistics.common.pay.PayGate;
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.feign.CargoFeign;
 import com.itxinfei.logistics.feign.OrderFeign;
@@ -76,6 +78,12 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
     private TaskOrderClassifyRecordService taskOrderClassifyRecordService;
 
     /**
+     * 动态参数服务（PAY-008 / R1 dispatch 拉单支付闸门读取）。允许缺省：无库/单测场景按开关默认值 false 处理。
+     */
+    @Autowired(required = false)
+    private DynamicConfigService dynamicConfigService;
+
+    /**
      * 百度地理编码（地址→经纬度）本地缓存：10 分钟 TTL。
      * key=标准化地址字符串；value= "lng,lat"。仅缓存成功结果（null 不缓存，失败可重试）。
      * 同一地址在缓存命中时不再发起外网 HTTP，显著降低事务持锁时间。
@@ -107,6 +115,13 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
         // 1) 拉取本机构下的新订单与中转订单（远程调用，不持库事务）
         List<OrderDTO> newOrderList = orderFeign.list(buildOrderSearch(orgId, OrderStatus.OUTLETS_WAREHOUSE.getCode()));
         List<OrderDTO> transferOrderList = orderFeign.list(buildOrderSearch(orgId, OrderStatus.IN_TRANSIT.getCode()));
+        // PAY-008（R1，独立灰度开关 pay.gate.dispatch-enabled 默认 false）：dispatch 按 status=4/6 拉单建运输任务，
+        // 必须在拉单后立即剔除「预付且未付」订单，否则未付单会被直接建成运输任务，绕过 C1 的取件/签收闸门。
+        // 与 C1 的 pay.gate.enabled 同步灰度但开关独立；本开关关闭时不做任何过滤，候选与改造前完全一致。
+        if (isDispatchPayGateEnabled()) {
+            newOrderList = excludeUnpaidPrepaid(newOrderList, "新订单");
+            transferOrderList = excludeUnpaidPrepaid(transferOrderList, "中转订单");
+        }
         log.info("查询到新订单个数：{}，中转订单个数：{}", newOrderList.size(), transferOrderList.size());
 
         // 2) 扫描本批所有订单涉及的省/市/区 id，批量查询一次区划（仅一次 areaFeign 调用）
@@ -153,6 +168,47 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
         taskOrderClassifyRecordService.saveRecord(orderClassifyGroupDTOS, jobId, logId);
 
         return orderClassifyGroupDTOS;
+    }
+
+    /**
+     * dispatch 拉单支付闸门是否开启（PAY-008 / R1，键 {@code pay.gate.dispatch-enabled}），口径统一由
+     * {@link PayGate} 定义。读取 DynamicConfigService（sys_config → Environment，30s TTL 热生效）；
+     * 服务缺失或读取异常时按关闭处理，保证灰度开关默认 false 时对现有调度零影响。
+     */
+    private boolean isDispatchPayGateEnabled() {
+        return PayGate.isDispatchEnabled(dynamicConfigService);
+    }
+
+    /**
+     * 从调度候选中剔除「预付且未付」的订单（PAY-008 / R1）。返回新列表，不修改入参。
+     *
+     * @param orders 候选订单（可为 null/空）
+     * @param scene  日志场景（新订单 / 中转订单）
+     */
+    private List<OrderDTO> excludeUnpaidPrepaid(List<OrderDTO> orders, String scene) {
+        if (CollectionUtils.isEmpty(orders)) {
+            return new ArrayList<>();
+        }
+        List<OrderDTO> kept = new ArrayList<>(orders.size());
+        List<String> blockedIds = new ArrayList<>();
+        for (OrderDTO order : orders) {
+            if (order == null) {
+                continue;
+            }
+            if (PayGate.isUnpaidPrepaid(order.getPaymentMethod(), order.getPaymentStatus())) {
+                blockedIds.add(order.getId());
+            } else {
+                kept.add(order);
+            }
+        }
+        if (!blockedIds.isEmpty()) {
+            log.info("[PAY-008] dispatch 支付闸门开启，{}拦截预付未付订单 {} 单，放行 {} 单",
+                    scene, blockedIds.size(), kept.size());
+            if (log.isDebugEnabled()) {
+                log.debug("[PAY-008] {}被拦截订单: {}", scene, blockedIds);
+            }
+        }
+        return kept;
     }
 
     /**

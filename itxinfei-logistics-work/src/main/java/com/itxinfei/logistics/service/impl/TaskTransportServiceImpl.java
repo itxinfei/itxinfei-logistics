@@ -23,6 +23,8 @@ import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
 import com.itxinfei.logistics.feign.carrier.CarrierFeign;
 import com.itxinfei.logistics.feign.truck.TruckFeign;
+import com.itxinfei.logistics.common.context.TenantContextHolder;
+import com.itxinfei.logistics.mapper.DriverJobMapper;
 import com.itxinfei.logistics.mapper.TaskTransportMapper;
 import com.itxinfei.logistics.service.ITaskTransportService;
 import com.itxinfei.logistics.service.ITransportOrderTaskService;
@@ -78,6 +80,10 @@ public class TaskTransportServiceImpl extends
 
     @Autowired
     private IStatusTransitionHistoryService statusTransitionHistoryService;
+
+    /** 司机作业单（C4 Step 2.1：查「登录用户名下作业单对应车辆」） */
+    @Autowired
+    private DriverJobMapper driverJobMapper;
 
     @Autowired
     private com.itxinfei.logistics.service.statesync.StateSyncService stateSyncService;
@@ -415,6 +421,18 @@ public class TaskTransportServiceImpl extends
         }
         log.info("[ETA偏离扫描] 阈值{}分钟，命中{}条超期在途任务", safeThreshold, list.size());
         return list;
+    }
+
+    @Override
+    public List<Long> listTruckIdsByDriverUserId(Long userId) {
+        if (userId == null) {
+            return Collections.emptyList();
+        }
+        // C4 Step 3：内部端点是匿名放行（无登录线程上下文），租户只能来自网关注入的请求头；
+        // 走 TenantResolver 唯一入口，避免 TenantContextHolder 为空导致 SQL tenant_id=null 恒查空。
+        Long tenantId = com.itxinfei.logistics.common.context.TenantResolver.getTenantId();
+        List<Long> truckIds = driverJobMapper.selectTruckIdsByDriverUserId(tenantId, userId);
+        return truckIds == null ? Collections.emptyList() : truckIds;
     }
 
     @Override

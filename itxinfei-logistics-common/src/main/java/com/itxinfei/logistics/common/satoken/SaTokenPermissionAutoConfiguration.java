@@ -10,7 +10,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * 共享 Sa-Token 权限装配（#9 草稿）。
@@ -34,6 +36,29 @@ public class SaTokenPermissionAutoConfiguration {
     @ConditionalOnMissingBean(StpInterface.class)
     public StpInterface sharedSessionStpInterface() {
         return new SharedSessionStpInterface();
+    }
+
+    /**
+     * 严格租户拦截（C4 Step 3）：仅当 {@code xinfei.tenant.strict=true} 时注册。
+     *
+     * <p>在控制器执行前解析租户，缺失/非法即抛 {@code MissingTenantException}（业务 403），
+     * 避免异常从 MyBatis 租户插件深层抛出被包成 PersistenceException → 500「系统繁忙」。
+     * 匿名认证入口与探针必须排除，否则严格模式下登录/验证码请求无租户头会被一起拦死。</p>
+     */
+    @Bean
+    @ConditionalOnProperty(name = "xinfei.tenant.strict", havingValue = "true")
+    public WebMvcConfigurer tenantStrictInterceptorConfigurer() {
+        List<String> excludes = new ArrayList<>(Arrays.asList(RequiredRoleInterceptor.resolveExcludes(null)));
+        excludes.add("/mock/**");
+        String[] excludePatterns = excludes.toArray(new String[0]);
+        return new WebMvcConfigurer() {
+            @Override
+            public void addInterceptors(InterceptorRegistry registry) {
+                registry.addInterceptor(new TenantStrictInterceptor())
+                        .addPathPatterns("/**")
+                        .excludePathPatterns(excludePatterns);
+            }
+        };
     }
 
     /**

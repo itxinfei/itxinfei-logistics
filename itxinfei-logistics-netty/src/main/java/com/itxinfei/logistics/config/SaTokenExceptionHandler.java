@@ -73,11 +73,4 @@ public class SaTokenExceptionHandler {
         return Result.error(HttpStatus.NOT_FOUND.value(), "接口不存在");
     }
 
-    /** 兜底：其余未捕获异常返回 500 JSON，堆栈仅落日志 */
-    @ExceptionHandler(Exception.class)
-    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    public Result handleException(Exception e) {
-        log.error("itxinfei-logistics-netty 未捕获异常", e);
-        return Result.error(HttpStatus.INTERNAL_SERVER_ERROR.value(), "系统繁忙，请稍后再试");
-    }
 }

@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.handler.TenantLineHandler;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
+import com.itxinfei.logistics.common.context.TenantResolver;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.LongValue;
@@ -54,19 +55,7 @@ public class MybatisPlusConfig {
     }
 
     private static long resolveTenantId() {
-        ServletRequestAttributes attributes =
-                (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-        if (attributes != null) {
-            String headerTenantId = attributes.getRequest().getHeader("tenantId");
-            if (StringUtils.hasText(headerTenantId)) {
-                try {
-                    return Long.parseLong(headerTenantId.trim());
-                } catch (NumberFormatException ignored) {
-                    // 非法头值，落到下一级
-                }
-            }
-        }
-        Long contextTenantId = TenantContextHolder.getTenantId();
-        return contextTenantId != null ? contextTenantId : 0L;
+        // C4 Step 3：租户解析唯一入口在 common（严格模式下缺租户/非法租户直接抛 MissingTenantException）
+        return TenantResolver.getTenantId();
     }
 }

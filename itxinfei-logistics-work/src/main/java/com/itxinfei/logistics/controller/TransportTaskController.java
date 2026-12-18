@@ -228,6 +228,23 @@ public class TransportTaskController {
     }
 
     /**
+     * 司机本人车辆集合（C4 Step 2.1 轨迹归属，itxinfei-logistics-netty 专用，只读）。
+     *
+     * <p>netty 判定「这辆车的轨迹是不是这个司机本人的」时调本接口取归属车辆集合。
+     * 只回 truck_id 列表，不回订单、客户等业务字段——判定归属够用即止。</p>
+     *
+     * @param userId 当前登录用户ID（网关注入的 userid 头）
+     * @return truck_id 列表；userId 为空返回 400
+     */
+    @GetMapping("/internal/driver-truck-ids")
+    public Result driverTruckIds(@RequestParam(name = "userId") Long userId) {
+        if (userId == null) {
+            return Result.error(400, "userId不能为空");
+        }
+        return Result.ok().put("data", taskTransportService.listTruckIdsByDriverUserId(userId));
+    }
+
+    /**
      * 超期在途任务扫描（《79》卡 H-2 / DSP-05 ETA，itxinfei-logistics-dispatch 专用）
      *
      * <p>返回"计划到达时间已过、却还没到达"的在途任务，供 dispatch 定时任务逐条调 netty

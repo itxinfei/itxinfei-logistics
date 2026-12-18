@@ -49,6 +49,27 @@ public class GlobalExceptionHandler {
         return Result.error(HttpStatus.FORBIDDEN.value(), "无权访问该功能");
     }
 
+    /**
+     * 持久层异常：先剥壳再判类型。
+     *
+     * <p>严格模式下 {@code MissingTenantException} 从 MyBatis-Plus 租户插件里抛出，
+     * 会被包成 {@link PersistenceException}/{@code MyBatisSystemException}；
+     * 不剥壳就会落进兜底 500「系统繁忙」，前端看不出是缺租户被拒。</p>
+     */
+    @ExceptionHandler(org.apache.ibatis.exceptions.PersistenceException.class)
+    public Result handlePersistence(org.apache.ibatis.exceptions.PersistenceException e) {
+        Throwable cause = e;
+        while (cause != null) {
+            if (cause instanceof XfException xf) {
+                log.warn("[业务异常] code={}, msg={}", xf.getCode(), xf.getMessage());
+                return Result.error(xf.getCode(), xf.getMessage());
+            }
+            cause = cause.getCause();
+        }
+        log.error("[系统异常] 500: {}", e.getMessage(), e);
+        return Result.error(HttpStatus.INTERNAL_SERVER_ERROR.value(), "系统繁忙，请稍后重试");
+    }
+
     /** 业务异常：透传自带 code（默认 500），HTTP 200 走统一 Result 壳 */
     @ExceptionHandler(XfException.class)
     public Result handlePdException(XfException e) {

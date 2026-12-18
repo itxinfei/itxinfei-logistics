@@ -3,9 +3,8 @@ package com.itxinfei.logistics.controller;
 import com.itxinfei.logistics.DTO.OrderDTO;
 import com.itxinfei.logistics.DTO.TaskTransportDTO;
 import com.itxinfei.logistics.DTO.TransportOrderDTO;
-import com.itxinfei.logistics.common.utils.OwnershipAssert;
 import com.itxinfei.logistics.common.utils.Result;
-import com.itxinfei.logistics.component.MemberIdentityResolver;
+import com.itxinfei.logistics.component.OrderAccess;
 import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.TraceFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
@@ -41,18 +40,18 @@ public class OrderTraceController {
     private final TransportOrderFeign transportOrderFeign;
     private final TransportTaskFeign transportTaskFeign;
     private final TraceFeign traceFeign;
-    private final MemberIdentityResolver memberIdentityResolver;
+    private final OrderAccess orderAccess;
 
     public OrderTraceController(OrderFeign orderFeign,
                                 TransportOrderFeign transportOrderFeign,
                                 TransportTaskFeign transportTaskFeign,
                                 TraceFeign traceFeign,
-                                MemberIdentityResolver memberIdentityResolver) {
+                                OrderAccess orderAccess) {
         this.orderFeign = orderFeign;
         this.transportOrderFeign = transportOrderFeign;
         this.transportTaskFeign = transportTaskFeign;
         this.traceFeign = traceFeign;
-        this.memberIdentityResolver = memberIdentityResolver;
+        this.orderAccess = orderAccess;
     }
 
     @Operation(summary = "按订单查轨迹")
@@ -61,17 +60,8 @@ public class OrderTraceController {
         if (StringUtils.isBlank(orderId)) {
             return Result.error(400, "orderId不能为空");
         }
-        // 认证账号 ID 解析为会员雪花 ID（未登录/未绑手机号抛异常由全局 advice 处理）
-        String memberId = memberIdentityResolver.requireCurrentMemberId();
-        OrderDTO order = orderFeign.findById(orderId);
-        if (order == null) {
-            return Result.error(400, "订单不存在");
-        }
-        // 归属校验：只允许查本人订单，防止水平越权
-        Result deny = OwnershipAssert.checkEquals(order.getMemberId(), memberId, "无权查看他人订单");
-        if (deny != null) {
-            return deny;
-        }
+        // 归属校验唯一入口：非本人订单直接拒绝（订单不存在 400 / 越权 403）
+        OrderDTO order = orderAccess.requireOwned(orderId);
 
         Map<String, Object> data = new HashMap<>();
         data.put("orderId", orderId);

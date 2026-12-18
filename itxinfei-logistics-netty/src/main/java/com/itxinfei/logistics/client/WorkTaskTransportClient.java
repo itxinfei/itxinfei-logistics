@@ -2,6 +2,7 @@ package com.itxinfei.logistics.client;
 
 import cn.dev33.satoken.same.SaSameUtil;
 import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.itxinfei.logistics.common.context.AsyncRequestHeaders;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
@@ -79,8 +80,13 @@ public class WorkTaskTransportClient {
         // T-SEC-04：work 入站启用 Same-Token 校验，出站必须带凭证；tenantId 头供多租户 SQL 对齐
         this.restTemplate.getInterceptors().add((request, body, execution) -> {
             request.getHeaders().set(SaSameUtil.SAME_TOKEN, SaSameUtil.getToken());
+            // 系统态（MQ 消费线程）用 ThreadLocal；HTTP 请求线程网关注入了租户头，ThreadLocal 为空，
+            // 必须回落 TenantResolver，否则 /internal 端点拿不到租户、SQL tenant_id=null 恒查空（C4 Step 3）。
             Long tenantId = TenantContextHolder.getTenantId();
-            if (tenantId != null) {
+            if (tenantId == null) {
+                tenantId = com.itxinfei.logistics.common.context.TenantResolver.getTenantId();
+            }
+            if (tenantId != null && tenantId > 0) {
                 request.getHeaders().set(AsyncRequestHeaders.TENANT_ID, String.valueOf(tenantId));
             }
             return execution.execute(request, body);
@@ -162,6 +168,42 @@ public class WorkTaskTransportClient {
         } catch (Exception e) {
             log.warn("[GPS到场] 运输任务[{}]自动打卡调用失败（已降级）", taskId, e);
             return false;
+        }
+    }
+
+    /**
+     * 取某司机（登录用户）名下作业单对应的车辆ID集合（C4 Step 2.1 轨迹归属，只读）。
+     *
+     * <p>失败一律返回空列表：调用方按「判不了归属」处理（从严拒绝），不因为 work 抖动放行。</p>
+     *
+     * @param userId 当前登录用户ID
+     * @return truck_id 列表；userId 为空/work 不可用/解析失败均返回空列表
+     */
+    public List<Long> fetchDriverTruckIds(Long userId) {
+        if (userId == null) {
+            return java.util.Collections.emptyList();
+        }
+        String baseUrl = chooseInstanceUrl();
+        if (baseUrl == null) {
+            return java.util.Collections.emptyList();
+        }
+        String url = baseUrl + "/transport-task/internal/driver-truck-ids?userId={userId}";
+        try {
+            String body = restTemplate.getForObject(url, String.class, userId);
+            JSONObject json = JSON.parseObject(body);
+            Integer code = json == null ? null : json.getInteger("code");
+            if (code == null || code != 0) {
+                log.warn("[轨迹归属] work 拒绝查询司机[{}]车辆: body={}", userId, body);
+                return java.util.Collections.emptyList();
+            }
+            JSONArray data = json.getJSONArray("data");
+            if (data == null || data.isEmpty()) {
+                return java.util.Collections.emptyList();
+            }
+            return data.toJavaList(Long.class);
+        } catch (Exception e) {
+            log.warn("[轨迹归属] 查询司机[{}]车辆失败（按拒绝处理）", userId, e);
+            return java.util.Collections.emptyList();
         }
     }
 

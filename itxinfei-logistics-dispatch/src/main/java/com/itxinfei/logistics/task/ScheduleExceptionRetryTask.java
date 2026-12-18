@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.task;
 
+import com.itxinfei.logistics.common.context.TenantJobSupport;
 import com.itxinfei.logistics.DTO.ScheduleJobDTO;
 import com.itxinfei.logistics.entity.ScheduleExceptionOrder;
 import com.itxinfei.logistics.service.IScheduleExceptionOrderService;
@@ -39,6 +40,10 @@ public class ScheduleExceptionRetryTask {
      */
     @XxlJob("scheduleExceptionRetryTask")
     public void retryPendingExceptions() {
+        if (!TenantJobSupport.canRun("scheduleExceptionRetryTask")) {
+            XxlJobHelper.handleSuccess("无租户上下文，严格模式下跳过本轮");
+            return;
+        }
         List<ScheduleExceptionOrder> pending = scheduleExceptionOrderService.listPending();
         if (pending.isEmpty()) {
             XxlJobHelper.handleSuccess("无待处理异常订单");

@@ -71,9 +71,13 @@ public class TruckBaseClient {
             request.getHeaders().set(SaSameUtil.SAME_TOKEN, SaSameUtil.getToken());
             // 多租户：itxinfei-logistics-base 的心跳/查证 SQL 由多租户插件追加 tenant_id 条件，缺失该头时下游回落租户 0，
             // 车辆（tenant_id=1）会更新 0 行并返回「车辆不存在或已禁用」，心跳恒失败。
-            // 取值来源与 Feign 侧 RequestHeaderInterceptor 一致：MQ 消费线程已 setTenantId。
+            // 取值来源：系统态（MQ 消费线程）用 ThreadLocal；HTTP 请求线程网关注入了租户头，
+            // ThreadLocal 为空时回落 TenantResolver，否则下游按租户 0 处理会更新 0 行。
             Long tenantId = TenantContextHolder.getTenantId();
-            if (tenantId != null) {
+            if (tenantId == null) {
+                tenantId = com.itxinfei.logistics.common.context.TenantResolver.getTenantId();
+            }
+            if (tenantId != null && tenantId > 0) {
                 request.getHeaders().set(AsyncRequestHeaders.TENANT_ID, String.valueOf(tenantId));
             }
             return execution.execute(request, body);

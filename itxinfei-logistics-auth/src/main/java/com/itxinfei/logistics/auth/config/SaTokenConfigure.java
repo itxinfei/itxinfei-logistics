@@ -3,8 +3,10 @@ package com.itxinfei.logistics.auth.config;
 import cn.dev33.satoken.interceptor.SaInterceptor;
 import cn.dev33.satoken.same.SaSameUtil;
 import cn.dev33.satoken.stp.StpUtil;
+import com.itxinfei.logistics.auth.interceptor.MobileRoleIsolationInterceptor;
 import com.itxinfei.logistics.auth.interceptor.OperLogInterceptor;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -21,6 +23,10 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class SaTokenConfigure implements WebMvcConfigurer {
 
     private final OperLogInterceptor operLogInterceptor;
+
+    /** SEC-005 移动端角色清单（逗号分隔），缺省 ROLE_DRIVER,ROLE_COURIER,CUSTOMER */
+    @Value("${xinfei.auth.mobile-roles:" + MobileRoleIsolationInterceptor.DEFAULT_MOBILE_ROLES + "}")
+    private String mobileRoles;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
@@ -39,5 +45,13 @@ public class SaTokenConfigure implements WebMvcConfigurer {
         registry.addInterceptor(operLogInterceptor)
                 .addPathPatterns("/**")
                 .excludePathPatterns("/anno/**", "/internal/**", "/actuator/**", "/favicon.ico");
+
+        // SEC-005 移动端角色隔离：纯移动端角色（司机/快递员/客户）的 token 不得访问管理端接口。
+        // 放行清单仅限移动端自带能力：匿名登录入口、内部 Feign、健康探针、站内信（只操作登录人自己）、
+        // 区划查询（公共参照数据）；其余 /menus/**、/users/**、/roles/** 等一律 403。
+        registry.addInterceptor(new MobileRoleIsolationInterceptor(mobileRoles))
+                .addPathPatterns("/**")
+                .excludePathPatterns("/anno/**", "/internal/**", "/actuator/**", "/notify/**", "/area/**",
+                        "/favicon.ico", "/error");
     }
 }

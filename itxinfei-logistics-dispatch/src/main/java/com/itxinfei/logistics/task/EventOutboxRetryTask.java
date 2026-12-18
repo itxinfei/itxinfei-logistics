@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.task;
 
+import com.itxinfei.logistics.common.context.TenantJobSupport;
 import com.itxinfei.logistics.service.IEventOutboxService;
 import com.xxl.job.core.context.XxlJobHelper;
 import com.xxl.job.core.handler.annotation.XxlJob;
@@ -28,6 +29,10 @@ public class EventOutboxRetryTask {
      */
     @XxlJob("eventOutboxRetryTask")
     public void retryPending() {
+        if (!TenantJobSupport.canRun("eventOutboxRetryTask")) {
+            XxlJobHelper.handleSuccess("无租户上下文，严格模式下跳过本轮");
+            return;
+        }
         int ok;
         try {
             ok = eventOutboxService.retryPending();
