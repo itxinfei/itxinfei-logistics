@@ -10,7 +10,7 @@
 -->
 
 <template>
-  <div style="z-index: 999; border: 1px solid var(--el-border-color)">
+  <div class="wang-editor">
     <!-- 工具栏 -->
     <Toolbar
       v-if="editorRef"
@@ -18,7 +18,7 @@
       :editor="editorRef"
       mode="simple"
       :default-config="toolbarConfig"
-      style="border-bottom: 1px solid var(--el-border-color)"
+      class="wang-editor__toolbar"
     />
     <!-- 编辑器 -->
     <Editor
@@ -121,3 +121,14 @@ onBeforeUnmount(() => {
   editor.destroy();
 });
 </script>
+
+<style scoped>
+.wang-editor {
+  z-index: 999;
+  border: 1px solid var(--el-border-color);
+}
+
+.wang-editor__toolbar {
+  border-bottom: 1px solid var(--el-border-color);
+}
+</style>

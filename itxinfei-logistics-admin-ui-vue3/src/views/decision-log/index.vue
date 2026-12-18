@@ -29,7 +29,7 @@
       </el-form>
 
       <div class="page-table-wrapper">
-        <el-table v-loading="loading" :data="list" class="page-table" border>
+        <AppTable v-loading="loading" :data="list" class="page-table" border>
           <el-table-column label="决策类型" width="110" align="center">
             <template #default="scope">
               <el-tag :type="typeTagType(scope.row.businessType)" effect="plain">
@@ -56,7 +56,7 @@
             </el-empty>
             <el-empty v-else description="暂无决策日志" :image-size="60" />
           </template>
-        </el-table>
+        </AppTable>
       </div>
 
       <div class="page-pagination">

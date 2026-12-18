@@ -60,7 +60,7 @@
       />
 
       <div class="page-table-wrapper">
-        <el-table v-loading="loading" :data="list" class="page-table" border>
+        <AppTable v-loading="loading" :data="list" class="page-table" border>
           <template #empty>
             <el-empty v-if="loadError" description="加载失败">
               <el-button type="primary" @click="loadList">重试</el-button>
@@ -118,7 +118,7 @@
               <span v-if="scope.row.status === PayableStatus.WRITTEN_OFF" class="page-text-sub">已结清</span>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
 
       <div class="page-pagination">
@@ -203,7 +203,7 @@
             </el-col>
           </el-row>
 
-          <el-table :data="monthly.items" border size="small" max-height="420">
+          <AppTable :data="monthly.items" border size="small" max-height="420">
             <template #empty>
               <el-empty description="该承运商本月无应付" />
             </template>
@@ -222,7 +222,7 @@
             <el-table-column label="生成时间" min-width="150" show-overflow-tooltip align="center">
               <template #default="scope">{{ scope.row.createTime ?? "-" }}</template>
             </el-table-column>
-          </el-table>
+          </AppTable>
         </template>
         <el-empty v-else description="填承运商与月份后生成对账单" />
       </div>
@@ -504,13 +504,13 @@ function downloadCsv(rows: Record<string, string>[], carrierId: string, month: s
 }
 
 .monthly-card__label {
-  font-size: 13px;
+  font-size: var(--font-aux);
   color: var(--el-text-color-secondary);
 }
 
 .monthly-card__value {
   margin-top: var(--space-1);
-  font-size: 20px;
+  font-size: var(--font-title);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--el-text-color-primary);
@@ -526,7 +526,7 @@ function downloadCsv(rows: Record<string, string>[], carrierId: string, month: s
 
 .monthly-card__hint {
   margin-top: var(--space-1);
-  font-size: 12px;
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
 }
 </style>

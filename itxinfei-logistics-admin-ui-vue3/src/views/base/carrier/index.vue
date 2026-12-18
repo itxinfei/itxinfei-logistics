@@ -28,7 +28,7 @@
       </div>
 
       <div class="page-table-wrapper">
-        <el-table v-loading="loading" :data="list" class="page-table" border>
+        <AppTable v-loading="loading" :data="list" class="page-table" border>
           <!-- 名称+编码、联系人+电话各并一列，操作列去掉 fixed，1280 下不再横向滚动 -->
           <el-table-column label="承运商" min-width="160" show-overflow-tooltip align="center">
             <template #default="scope">
@@ -121,7 +121,7 @@
             </el-empty>
             <el-empty v-else description="暂无承运商" :image-size="60" />
           </template>
-        </el-table>
+        </AppTable>
       </div>
 
       <div class="page-pagination">
@@ -223,7 +223,7 @@
                 新增挂靠车辆
               </el-button>
             </div>
-            <el-table :data="detail.trucks" border size="small" max-height="380">
+            <AppTable :data="detail.trucks" border size="small" max-height="380">
               <el-table-column prop="licensePlate" label="车牌号" width="110" align="center"/>
               <el-table-column label="车型" min-width="100" align="center">
                 <template #default="scope">{{ truckTypeName(scope.row.truckTypeId) }}</template>
@@ -244,7 +244,7 @@
                   </el-button>
                 </template>
               </el-table-column>
-            </el-table>
+            </AppTable>
           </el-tab-pane>
           <el-tab-pane label="挂靠司机" name="drivers">
             <div class="tab-toolbar">
@@ -258,7 +258,7 @@
                 新增挂靠司机
               </el-button>
             </div>
-            <el-table :data="detail.drivers" border size="small" max-height="380">
+            <AppTable :data="detail.drivers" border size="small" max-height="380">
               <el-table-column prop="name" label="姓名" width="110" align="center"/>
               <el-table-column prop="phone" label="联系电话" width="130" align="center">
                 <template #default="scope">{{ maskPhone(scope.row.phone) }}</template>
@@ -278,7 +278,7 @@
                   </el-button>
                 </template>
               </el-table-column>
-            </el-table>
+            </AppTable>
           </el-tab-pane>
         </el-tabs>
       </template>
@@ -352,7 +352,7 @@
           <el-button type="primary" :loading="capacityLoading" @click="loadCapacity">查询</el-button>
         </el-form-item>
       </el-form>
-      <el-table v-loading="capacityLoading" :data="capacityList" border size="small">
+      <AppTable v-loading="capacityLoading" :data="capacityList" border size="small">
         <el-table-column prop="licensePlate" label="车牌号" width="110" align="center"/>
         <el-table-column prop="carrierName" label="所属承运商" min-width="140" show-overflow-tooltip align="center"/>
         <el-table-column label="车型" min-width="90" align="center">
@@ -369,7 +369,7 @@
             <span v-else>暂无符合条件的运力数据</span>
           </div>
         </template>
-      </el-table>
+      </AppTable>
     </el-drawer>
   </div>
 </template>

@@ -38,7 +38,7 @@
           <p class="ar-note">{{ aging?.scopeNote || "账龄基准取账单账期结束日；只有未核销金额参与账龄分桶。" }}</p>
 
           <div class="page-table-wrapper">
-            <el-table v-loading="agingLoading" :data="aging?.rows ?? []" class="page-table" border>
+            <AppTable v-loading="agingLoading" :data="aging?.rows ?? []" class="page-table" border>
               <template #empty>
                 <el-empty v-if="agingError" description="加载失败">
                   <el-button type="primary" @click="loadAging">重试</el-button>
@@ -74,7 +74,7 @@
               <el-table-column label="回款率" width="100" align="center">
                 <template #default="scope">{{ formatPercent(scope.row.repaymentRate) }}</template>
               </el-table-column>
-            </el-table>
+            </AppTable>
           </div>
         </el-tab-pane>
 
@@ -112,7 +112,7 @@
           <p class="ar-note">{{ badDebt?.scopeNote || "超过门槛天数仍未核销的账单挂坏账风险。" }}</p>
 
           <div class="page-table-wrapper">
-            <el-table v-loading="badLoading" :data="badDebt?.rows ?? []" class="page-table" border>
+            <AppTable v-loading="badLoading" :data="badDebt?.rows ?? []" class="page-table" border>
               <template #empty>
                 <el-empty v-if="badError" description="加载失败">
                   <el-button type="primary" @click="loadBadDebt">重试</el-button>
@@ -151,7 +151,7 @@
                   </el-button>
                 </template>
               </el-table-column>
-            </el-table>
+            </AppTable>
           </div>
         </el-tab-pane>
       </el-tabs>

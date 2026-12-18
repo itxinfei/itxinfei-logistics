@@ -48,7 +48,7 @@
         <span class="ops-sub">点一行查看这一次的阶段结果</span>
       </template>
       <div class="page-table-wrapper">
-        <el-table
+        <AppTable
           v-loading="logLoading"
           :data="logs"
           class="page-table"
@@ -81,7 +81,7 @@
           <el-table-column label="失败原因" min-width="320" show-overflow-tooltip align="center">
             <template #default="scope">{{ (scope.row as DispatchLogRow).error || "-" }}</template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
       <div class="page-pagination">
         <el-pagination
@@ -106,7 +106,7 @@
         </span>
       </template>
       <div class="page-table-wrapper">
-        <el-table :data="groups" class="page-table" border>
+        <AppTable :data="groups" class="page-table" border>
           <template #empty>
             <el-empty description="这次执行没有产生订单分组（本机构当次可能无待调度订单）" />
           </template>
@@ -138,7 +138,7 @@
           <el-table-column label="司机" min-width="110" show-overflow-tooltip align="center">
             <template #default="scope">{{ joinText((scope.row as ClassifyGroupRow).driverSet) }}</template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
     </el-card>
 
@@ -149,7 +149,7 @@
         <span class="ops-sub">待处理 {{ pendingCount }} 条 · 修完基础数据后可直接干预重跑</span>
       </template>
       <div class="page-table-wrapper">
-        <el-table v-loading="exceptionLoading" :data="exceptions" class="page-table" border>
+        <AppTable v-loading="exceptionLoading" :data="exceptions" class="page-table" border>
           <template #empty>
             <el-empty :description="query.orgId ? '该机构没有被排除的订单' : '先选择机构'" />
           </template>
@@ -172,7 +172,7 @@
           <el-table-column label="处理备注" min-width="160" show-overflow-tooltip align="center">
             <template #default="scope">{{ (scope.row as DispatchExceptionRow).remark || "-" }}</template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
     </el-card>
 
@@ -183,7 +183,7 @@
         <span class="ops-sub">写入合规台账（oms_decision_log，类型 DISPATCH_INTERVENE），留存不少于 3 年</span>
       </template>
       <div class="page-table-wrapper">
-        <el-table v-loading="recordLoading" :data="records" class="page-table" border>
+        <AppTable v-loading="recordLoading" :data="records" class="page-table" border>
           <template #empty>
             <el-empty description="该机构还没有人工干预记录" />
           </template>
@@ -199,7 +199,7 @@
           <el-table-column label="操作人ID" width="190" align="center">
             <template #default="scope">{{ (scope.row as InterveneRecord).operator ?? "-" }}</template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
     </el-card>
 
@@ -489,7 +489,7 @@ onMounted(async () => {
 
 .ops-sub {
   margin-left: var(--space-2);
-  font-size: 12px;
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
 }
 
@@ -500,7 +500,7 @@ onMounted(async () => {
 
 .ops-tip {
   margin-top: var(--space-1);
-  font-size: 12px;
+  font-size: var(--font-tip);
   line-height: 1.5;
   color: var(--el-text-color-secondary);
 }

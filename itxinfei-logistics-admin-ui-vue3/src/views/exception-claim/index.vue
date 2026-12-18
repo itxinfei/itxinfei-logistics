@@ -74,7 +74,7 @@
       </div>
 
       <div class="page-table-wrapper">
-        <el-table v-loading="loading" :data="list" class="page-table" border>
+        <AppTable v-loading="loading" :data="list" class="page-table" border>
           <el-table-column prop="id" label="理赔ID" min-width="170" show-overflow-tooltip align="center"/>
           <el-table-column prop="orderId" label="订单ID" min-width="140" show-overflow-tooltip align="center"/>
           <el-table-column label="异常类型" width="110" align="center">
@@ -158,7 +158,7 @@
             </el-empty>
             <el-empty v-else description="暂无理赔记录" :image-size="60" />
           </template>
-        </el-table>
+        </AppTable>
       </div>
 
       <div class="page-pagination">

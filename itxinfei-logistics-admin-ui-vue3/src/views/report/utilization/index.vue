@@ -48,7 +48,7 @@
       </p>
 
       <div class="page-table-wrapper">
-        <el-table v-loading="loading" :data="data?.rows ?? []" class="page-table" border>
+        <AppTable v-loading="loading" :data="data?.rows ?? []" class="page-table" border>
           <template #empty>
             <el-empty v-if="loadError" description="加载失败">
               <el-button type="primary" @click="load">重试</el-button>
@@ -78,7 +78,7 @@
               <span class="ut-muted">未采集</span>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
     </el-card>
   </div>

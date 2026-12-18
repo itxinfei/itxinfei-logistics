@@ -75,7 +75,7 @@
           </p>
 
           <div class="page-table-wrapper">
-            <el-table v-loading="reportLoading" :data="report?.rows ?? []" class="page-table" border>
+            <AppTable v-loading="reportLoading" :data="report?.rows ?? []" class="page-table" border>
               <template #empty>
                 <el-empty v-if="reportError" description="加载失败">
                   <el-button type="primary" @click="loadReport">重试</el-button>
@@ -102,7 +102,7 @@
                   </span>
                 </template>
               </el-table-column>
-            </el-table>
+            </AppTable>
           </div>
         </el-tab-pane>
 
@@ -142,7 +142,7 @@
           </div>
 
           <div class="page-table-wrapper">
-            <el-table v-loading="detailLoading" :data="detailList" class="page-table" border>
+            <AppTable v-loading="detailLoading" :data="detailList" class="page-table" border>
               <template #empty>
                 <el-empty v-if="detailError" description="加载失败">
                   <el-button type="primary" @click="loadDetail">重试</el-button>
@@ -192,7 +192,7 @@
                   </el-button>
                 </template>
               </el-table-column>
-            </el-table>
+            </AppTable>
           </div>
 
           <div class="page-pagination">

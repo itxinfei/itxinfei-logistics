@@ -46,7 +46,7 @@
       </p>
 
       <div class="page-table-wrapper">
-        <el-table v-loading="loading" :data="rows" class="page-table" border>
+        <AppTable v-loading="loading" :data="rows" class="page-table" border>
           <template #empty>
             <el-empty v-if="loadError" description="加载失败">
               <el-button type="primary" @click="handleSearch">重试</el-button>
@@ -80,7 +80,7 @@
               <span v-else class="ck-muted">正常</span>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
 
       <div class="page-pagination">

@@ -64,7 +64,7 @@
       </div>
 
       <div class="page-table-wrapper">
-        <el-table v-loading="loading" :data="list" class="page-table" border>
+        <AppTable v-loading="loading" :data="list" class="page-table" border>
           <template #empty>
             <el-empty v-if="loadError" description="加载失败">
               <el-button type="primary" @click="loadList">重试</el-button>
@@ -137,7 +137,7 @@
               </div>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
 
       <div class="page-pagination">
@@ -285,13 +285,13 @@
         </el-descriptions>
 
         <div class="detail-section-title">逐趟明细（{{ detail.details?.length ?? 0 }} 趟）</div>
-        <el-table :data="detail.details ?? []" border size="small" max-height="360">
+        <AppTable :data="detail.details ?? []" border size="small" max-height="360">
           <el-table-column prop="taskTransportId" label="运输任务" min-width="150" show-overflow-tooltip align="center"/>
           <el-table-column prop="driverJobId" label="司机作业单" min-width="150" show-overflow-tooltip align="center"/>
           <el-table-column label="金额(元)" width="100" align="center">
             <template #default="scope">{{ money(scope.row.amount) }}</template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
     </el-drawer>
   </div>

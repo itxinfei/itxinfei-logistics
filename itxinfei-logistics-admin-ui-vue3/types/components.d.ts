@@ -12,6 +12,7 @@ export {};
 declare module 'vue' {
   export interface GlobalComponents {
     AppLink: typeof import('./../src/components/AppLink/index.vue')['default']
+    AppTable: typeof import('./../src/components/AppTable/index.vue')['default']
     Breadcrumb: typeof import('./../src/components/Breadcrumb/index.vue')['default']
     CommandPalette: typeof import('./../src/components/CommandPalette/index.vue')['default']
     CopyButton: typeof import('./../src/components/CopyButton/index.vue')['default']

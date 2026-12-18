@@ -65,7 +65,7 @@
       </div>
 
       <div class="page-table-wrapper">
-        <el-table v-loading="loading" :data="list" class="page-table" border>
+        <AppTable v-loading="loading" :data="list" class="page-table" border>
           <template #empty>
             <el-empty v-if="loadError" description="加载失败">
               <el-button type="primary" @click="loadList">重试</el-button>
@@ -181,7 +181,7 @@
               </el-dropdown>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
 
       <div class="page-pagination">
@@ -340,7 +340,7 @@
             <el-descriptions-item label="账单总额(元)">{{ money(view.bill.totalAmount) }}</el-descriptions-item>
             <el-descriptions-item label="应收合计(元)">{{ money(view.sumReceivable) }}</el-descriptions-item>
             <el-descriptions-item label="差异(元)">
-              <span :style="{ color: view.diff === 0 ? 'var(--el-color-success)' : 'var(--el-color-danger)' }">
+              <span :class="view.diff === 0 ? 'text-success' : 'text-danger'">
                 {{ money(view.diff) }}
               </span>
             </el-descriptions-item>
@@ -461,7 +461,7 @@
             归集的应收结算单（{{ view.settlements.length }} 笔）<template v-if="claimDeductTotal > 0">
               · 赔付抵扣 ¥{{ money(claimDeductTotal) }}</template>
           </div>
-          <el-table :data="view.settlements" border size="small" max-height="420">
+          <AppTable :data="view.settlements" border size="small" max-height="420">
             <el-table-column prop="settlementNo" label="结算单号" min-width="170" show-overflow-tooltip align="center"/>
             <el-table-column prop="orderId" label="订单ID" min-width="120" show-overflow-tooltip align="center"/>
             <el-table-column label="应收金额(元)" width="120" align="center">
@@ -482,7 +482,7 @@
             <el-table-column prop="createTime" label="创建时间" width="170" align="center">
               <template #default="scope">{{ scope.row.createTime ?? "-" }}</template>
             </el-table-column>
-          </el-table>
+          </AppTable>
           <p class="detail-footnote">
             赔付抵扣为只读展示：已赔付理赔按订单归集，不冲减应收金额、不参与上方差异计算（金额调整口径随 C4 批次另定）。
           </p>
@@ -528,7 +528,7 @@
             </el-button>
             <el-button :loading="approvalExporting" @click="handleExportApprovals">导出留痕 CSV</el-button>
           </div>
-          <el-table v-loading="approvalsLoading" :data="approvals.rows" border size="small" max-height="300">
+          <AppTable v-loading="approvalsLoading" :data="approvals.rows" border size="small" max-height="300">
             <el-table-column label="状态" width="90" align="center">
               <template #default="scope">
                 <el-tag :type="approvalTagType(scope.row.status)" size="small" effect="light">
@@ -565,7 +565,7 @@
                 <span v-else>-</span>
               </template>
             </el-table-column>
-          </el-table>
+          </AppTable>
           <el-empty
             v-if="!approvalsLoading && approvals.rows.length === 0"
             description="暂无审批记录"
@@ -1386,7 +1386,7 @@ onMounted(() => {
 
   &__hint {
     margin-top: 4px;
-    font-size: 12px;
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
   }
 }
@@ -1427,7 +1427,7 @@ onMounted(() => {
 /* ---------- 对账抽屉 ---------- */
 .detail-header {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
 }
 
@@ -1454,7 +1454,7 @@ onMounted(() => {
   }
 
   &__sub {
-    font-size: 12px;
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
   }
 }
@@ -1487,18 +1487,18 @@ onMounted(() => {
 }
 
 .diff-cell__label {
-  font-size: 12px;
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
 }
 
 .diff-cell__value {
-  font-size: 16px;
+  font-size: var(--font-sub);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .diff-cell__hint {
-  font-size: 12px;
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
 }
 
@@ -1514,7 +1514,7 @@ onMounted(() => {
   }
 
   &__current {
-    font-size: 12px;
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
   }
 }
@@ -1535,21 +1535,21 @@ onMounted(() => {
 }
 
 .detail-footnote {
-  margin: 8px 0 0;
-  font-size: 12px;
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-tip);
   line-height: 1.6;
   color: var(--el-text-color-secondary);
 }
 
 .approval-title-tag {
-  margin-left: 8px;
+  margin-left: var(--space-2);
 }
 
 .approval-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .approval-actions__note {

@@ -57,7 +57,7 @@
       <el-tabs v-model="activeTab" class="kpi-tabs" @tab-change="handleTabChange">
         <el-tab-pane label="司机记分卡" name="scorecard">
           <div class="page-table-wrapper">
-            <el-table v-loading="loading" :data="rows" class="page-table" border>
+            <AppTable v-loading="loading" :data="rows" class="page-table" border>
               <template #empty>
                 <el-empty v-if="loadError" description="加载失败">
                   <el-button type="primary" @click="handleSearch">重试</el-button>
@@ -97,7 +97,7 @@
                   <span v-else class="kpi-muted">正常</span>
                 </template>
               </el-table-column>
-            </el-table>
+            </AppTable>
           </div>
 
           <div class="page-pagination">
@@ -131,7 +131,7 @@
               {{ timeliness?.scopeNote || "" }}
             </p>
 
-            <el-table :data="timeliness?.rows ?? []" class="page-table" border>
+            <AppTable :data="timeliness?.rows ?? []" class="page-table" border>
               <template #empty>
                 <el-empty description="该月没有可统计的派件任务（需有接单与妥投时间）" />
               </template>
@@ -147,7 +147,7 @@
               <el-table-column label="超时效占比" width="130" align="center">
                 <template #default="scope">{{ formatPercent(scope.row.overtimeRate) }}</template>
               </el-table-column>
-            </el-table>
+            </AppTable>
           </div>
         </el-tab-pane>
       </el-tabs>

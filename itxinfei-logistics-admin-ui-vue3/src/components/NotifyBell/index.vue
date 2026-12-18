@@ -242,7 +242,7 @@ onUnmounted(stopPolling);
   }
 
   &__title {
-    margin-top: 2px;
+    margin-top: var(--space-1);
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: var(--el-font-size-small);
@@ -252,7 +252,7 @@ onUnmounted(stopPolling);
 
   &__content {
     display: -webkit-box;
-    margin-top: 2px;
+    margin-top: var(--space-1);
     overflow: hidden;
     -webkit-line-clamp: 2;
     font-size: var(--el-font-size-extra-small);
