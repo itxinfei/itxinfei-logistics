@@ -49,7 +49,7 @@
         <el-button :loading="loading" @click="loadLinks">刷新列表</el-button>
       </div>
 
-      <el-table :data="links" size="small" empty-text="还没有生成分享链接" class="share-table">
+      <AppTable :data="links" size="small" empty-text="还没有生成分享链接" class="share-table">
         <el-table-column label="链接（相对路径）" min-width="240" show-overflow-tooltip align="center">
           <template #default="scope">
             <span class="page-cell-nowrap">{{ scope.row.sharePath || scope.row.token }}</span>
@@ -89,7 +89,7 @@
             </div>
           </template>
         </el-table-column>
-      </el-table>
+      </AppTable>
     </div>
   </el-dialog>
 </template>

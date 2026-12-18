@@ -67,7 +67,7 @@
       </div>
 
       <div class="page-table-wrapper">
-        <el-table
+        <AppTable
           ref="tableRef"
           v-loading="loading"
           :data="list"
@@ -127,7 +127,7 @@
               </el-button>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
     </el-card>
 

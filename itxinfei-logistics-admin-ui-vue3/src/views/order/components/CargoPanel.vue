@@ -27,7 +27,7 @@
       </div>
     </div>
 
-    <el-table v-loading="loading" :data="list" border size="small" empty-text="该订单暂无货物明细">
+    <AppTable v-loading="loading" :data="list" border size="small" empty-text="该订单暂无货物明细">
       <template #empty>
         <el-empty v-if="loadError" description="货物明细加载失败">
           <el-button type="primary" @click="loadList">重试</el-button>
@@ -84,7 +84,7 @@
           </el-button>
         </template>
       </el-table-column>
-    </el-table>
+    </AppTable>
 
     <!-- 新增/编辑弹窗 -->
     <el-dialog v-model="formVisible" :title="formTitle" width="560px" append-to-body @closed="resetForm">

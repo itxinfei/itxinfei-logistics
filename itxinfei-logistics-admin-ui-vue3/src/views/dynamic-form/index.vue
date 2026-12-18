@@ -70,7 +70,7 @@
       </div>
 
       <div class="page-table-wrapper">
-        <el-table
+        <AppTable
           v-loading="loading"
           highlight-current-row
           :data="list"
@@ -169,7 +169,7 @@
               </el-button>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
 
       <pagination

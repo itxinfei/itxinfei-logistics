@@ -29,7 +29,7 @@
 
         <pre v-else-if="detail.type === 'string'" class="cache-value__string">{{ prettyString }}</pre>
 
-        <el-table
+        <AppTable
           v-else-if="detail.type === 'hash'"
           :data="detail.entries ?? []"
           border
@@ -37,9 +37,9 @@
         >
           <el-table-column label="字段（field）" prop="field" min-width="180" show-overflow-tooltip align="center"/>
           <el-table-column label="值（value）" prop="value" min-width="240" show-overflow-tooltip align="center"/>
-        </el-table>
+        </AppTable>
 
-        <el-table
+        <AppTable
           v-else-if="detail.type === 'list'"
           :data="detail.entries ?? []"
           border
@@ -47,18 +47,18 @@
         >
           <el-table-column type="index" label="#" width="60" align="center" />
           <el-table-column label="值（value）" prop="value" min-width="320" show-overflow-tooltip align="center"/>
-        </el-table>
+        </AppTable>
 
-        <el-table
+        <AppTable
           v-else-if="detail.type === 'set'"
           :data="detail.entries ?? []"
           border
           max-height="60vh"
         >
           <el-table-column label="成员（member）" prop="member" min-width="320" show-overflow-tooltip align="center"/>
-        </el-table>
+        </AppTable>
 
-        <el-table
+        <AppTable
           v-else-if="detail.type === 'zset'"
           :data="detail.entries ?? []"
           border
@@ -66,7 +66,7 @@
         >
           <el-table-column label="成员（member）" prop="member" min-width="260" show-overflow-tooltip align="center"/>
           <el-table-column label="分数（score）" prop="score" width="140" align="center" />
-        </el-table>
+        </AppTable>
       </template>
 
       <el-empty v-else-if="!loading" description="暂无数据" />

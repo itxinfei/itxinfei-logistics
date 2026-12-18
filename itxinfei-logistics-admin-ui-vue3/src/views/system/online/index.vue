@@ -29,7 +29,7 @@
         </div>
       </div>
       <div class="page-table-wrapper">
-        <el-table
+        <AppTable
           v-loading="loading"
           class="page-table"
           :data="list"
@@ -64,7 +64,7 @@
               </el-popconfirm>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
       <Pagination
         v-if="total > 0"

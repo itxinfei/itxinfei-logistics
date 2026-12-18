@@ -26,7 +26,7 @@
       </div>
 
       <div class="page-table-wrapper">
-        <el-table v-loading="loading" :data="list" class="page-table" border>
+        <AppTable v-loading="loading" :data="list" class="page-table" border>
           <template #empty>
             <el-empty v-if="loadError" description="加载失败">
               <el-button type="primary" @click="loadList">重试</el-button>
@@ -92,7 +92,7 @@
               <el-button v-else v-hasPerm="'truckType:update'" type="success" link size="small" @click="handleEnable(scope.row as TruckTypeRecord)">启用</el-button>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
 
       <div class="page-pagination">

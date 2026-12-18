@@ -40,7 +40,7 @@
         </div>
       </div>
       <div class="page-table-wrapper">
-        <el-table
+        <AppTable
           v-loading="loading"
           :data="list"
           class="page-table"
@@ -86,7 +86,7 @@
               </el-button>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
 
       <pagination

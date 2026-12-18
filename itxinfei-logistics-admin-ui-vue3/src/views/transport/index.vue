@@ -29,7 +29,7 @@
       </el-form>
 
       <div class="page-table-wrapper">
-        <el-table
+        <AppTable
           v-loading="loading"
           :data="list"
           class="page-table"
@@ -95,7 +95,7 @@
             </el-empty>
             <el-empty v-else description="暂无运单" :image-size="60" />
           </template>
-        </el-table>
+        </AppTable>
       </div>
 
       <div class="page-toolbar">
@@ -202,7 +202,7 @@
 
           <div v-if="detail.taskTransports?.length" class="transport-detail__block">
             <div class="transport-detail__title">运输信息（{{ detail.taskTransports.length }}）</div>
-            <el-table :data="detail.taskTransports" border size="small">
+            <AppTable :data="detail.taskTransports" border size="small">
               <el-table-column label="任务号" prop="id" min-width="150" show-overflow-tooltip align="center"/>
               <el-table-column label="车次" min-width="120" show-overflow-tooltip align="center">
                 <template #default="scope">{{ scope.row.transportTrips?.name || "-" }}</template>
@@ -218,7 +218,7 @@
                 </template>
               </el-table-column>
               <el-table-column label="计划发车" prop="planDepartureTime" width="160" align="center"/>
-            </el-table>
+            </AppTable>
           </div>
         </template>
       </div>

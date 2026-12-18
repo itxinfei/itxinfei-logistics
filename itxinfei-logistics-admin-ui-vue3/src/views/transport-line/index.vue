@@ -35,7 +35,7 @@
       </div>
 
       <div class="page-table-wrapper">
-        <el-table v-loading="loading" :data="list" class="page-table" border>
+        <AppTable v-loading="loading" :data="list" class="page-table" border>
           <el-table-column prop="name" label="线路名称" min-width="150" show-overflow-tooltip align="center"/>
           <el-table-column prop="lineNumber" label="线路编号" min-width="110" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.lineNumber || "-" }}</template>
@@ -70,7 +70,7 @@
             </el-empty>
             <el-empty v-else description="暂无线路" :image-size="60" />
           </template>
-        </el-table>
+        </AppTable>
       </div>
 
       <div class="page-pagination">

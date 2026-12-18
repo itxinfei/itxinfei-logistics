@@ -24,7 +24,7 @@
     </div>
 
     <div class="page-table-wrapper">
-      <el-table v-loading="loading" :data="pagedList" class="page-table" border>
+      <AppTable v-loading="loading" :data="pagedList" class="page-table" border>
         <el-table-column prop="name" label="车次名称" min-width="140" show-overflow-tooltip align="center"/>
         <el-table-column label="所属线路" min-width="140" show-overflow-tooltip align="center">
           <template #default="scope">{{ scope.row.transportLine?.name || "-" }}</template>
@@ -86,7 +86,7 @@
           </el-empty>
           <el-empty v-else description="暂无数据" />
         </template>
-      </el-table>
+      </AppTable>
     </div>
 
     <div class="page-pagination">
@@ -144,7 +144,7 @@
         <el-button type="primary" plain :icon="Plus" @click="addBindRow">添加一行</el-button>
         <span class="page-text-sub">车辆与司机各自选填；空白行不提交</span>
       </div>
-      <el-table :data="bindRows" border>
+      <AppTable :data="bindRows" border>
         <el-table-column label="车辆" min-width="220" align="center">
           <template #default="scope">
             <el-select v-model="scope.row.truckId" placeholder="选择车辆" clearable filterable class="w-full">
@@ -177,7 +177,7 @@
         <template #empty>
           <el-empty description="暂无绑定，点击「添加一行」" :image-size="50" />
         </template>
-      </el-table>
+      </AppTable>
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="bindVisible = false">取消</el-button>
@@ -204,7 +204,7 @@
 
           <el-descriptions title="车辆 / 司机" :column="1" border class="trips-detail__block">
             <el-descriptions-item>
-              <el-table :data="detail.truckDrivers ?? []" border>
+              <AppTable :data="detail.truckDrivers ?? []" border>
                 <el-table-column label="车辆" min-width="160" align="center">
                   <template #default="scope">
                     {{ scope.row.truck?.licensePlate ? truckLabel(scope.row.truck) : "-" }}
@@ -219,7 +219,7 @@
                 <template #empty>
                   <el-empty description="未安排车辆 / 司机" :image-size="50" />
                 </template>
-              </el-table>
+              </AppTable>
             </el-descriptions-item>
           </el-descriptions>
         </template>

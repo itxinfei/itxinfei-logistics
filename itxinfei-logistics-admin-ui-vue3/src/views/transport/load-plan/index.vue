@@ -24,7 +24,7 @@
       </el-form>
 
       <div class="page-table-wrapper">
-        <el-table v-loading="loading" :data="list" class="page-table" border>
+        <AppTable v-loading="loading" :data="list" class="page-table" border>
           <el-table-column prop="planNo" label="方案号" min-width="160" show-overflow-tooltip align="center"/>
           <el-table-column prop="taskId" label="任务号" width="110" align="center" />
           <el-table-column prop="transportLineName" label="线路" min-width="150" show-overflow-tooltip align="center">
@@ -136,7 +136,7 @@
             </el-empty>
             <el-empty v-else description="暂无配载方案" :image-size="60" />
           </template>
-        </el-table>
+        </AppTable>
       </div>
 
       <div class="page-pagination">
@@ -214,7 +214,7 @@
 
           <div class="lp-detail__block">
             <div class="lp-detail__block-title">装车清单（{{ detail.orders?.length ?? 0 }}）</div>
-            <el-table :data="sortedOrders" border size="small">
+            <AppTable :data="sortedOrders" border size="small">
               <el-table-column prop="loadSeq" label="装车顺序" width="90" align="center" />
               <el-table-column prop="orderId" label="订单ID" min-width="120" show-overflow-tooltip align="center"/>
               <el-table-column prop="cargoName" label="货物" min-width="130" show-overflow-tooltip align="center">
@@ -253,7 +253,7 @@
               <template #empty>
                 <el-empty description="暂无装车清单" :image-size="48" />
               </template>
-            </el-table>
+            </AppTable>
           </div>
         </template>
       </div>

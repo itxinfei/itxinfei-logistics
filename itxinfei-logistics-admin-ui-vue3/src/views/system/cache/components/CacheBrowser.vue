@@ -64,7 +64,7 @@
       </div>
 
       <div class="page-table-wrapper">
-        <el-table
+        <AppTable
           ref="dataTableRef"
           v-loading="loading"
           class="page-table"
@@ -122,7 +122,7 @@
               </el-tooltip>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
 
       <pagination

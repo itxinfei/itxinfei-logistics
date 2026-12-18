@@ -12,7 +12,7 @@
     </div>
 
     <div class="page-table-wrapper">
-      <el-table v-loading="loading" :data="areas" class="page-table" border>
+      <AppTable v-loading="loading" :data="areas" class="page-table" border>
         <template #empty>
           <el-empty v-if="loadError" description="范围加载失败">
             <el-button type="primary" @click="loadAreas">重试</el-button>
@@ -36,7 +36,7 @@
             <el-button v-hasPerm="savePerm" type="danger" link size="small" @click="handleRemove(scope.row)">移除</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AppTable>
     </div>
 
     <!-- 新增/编辑围栏 -->

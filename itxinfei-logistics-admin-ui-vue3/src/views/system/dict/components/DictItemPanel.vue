@@ -38,7 +38,7 @@
     </div>
 
     <div class="page-table-wrapper">
-      <el-table
+      <AppTable
         v-loading="loading"
         highlight-current-row
         :data="list"
@@ -95,7 +95,7 @@
           </el-empty>
           <el-empty v-else description="暂无字典项" :image-size="60" />
         </template>
-      </el-table>
+      </AppTable>
     </div>
 
     <pagination

@@ -75,7 +75,7 @@
       </el-form>
 
       <div class="page-table-wrapper">
-        <el-table v-loading="loading" :data="list" class="page-table" border>
+        <AppTable v-loading="loading" :data="list" class="page-table" border>
           <!-- 订单号+类型、收件信息（人+电话+地址）、金额+付款方式各并一列，1280 下不再横向滚动 -->
           <el-table-column label="订单号" min-width="165" show-overflow-tooltip align="center">
             <template #default="scope">
@@ -164,7 +164,7 @@
             </el-empty>
             <el-empty v-else description="暂无订单" :image-size="60" />
           </template>
-        </el-table>
+        </AppTable>
       </div>
 
       <div class="page-pagination">

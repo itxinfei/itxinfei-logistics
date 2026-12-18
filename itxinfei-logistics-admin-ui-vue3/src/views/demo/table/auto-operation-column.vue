@@ -27,7 +27,7 @@
         <el-checkbox v-model="checked5" label="编辑" size="large" />
       </div>
 
-      <el-table :data="tableData" style="width: 100%" border>
+      <AppTable :data="tableData" style="width: 100%" border>
         <el-table-column prop="date" label="Date" align="center"/>
         <el-table-column prop="name" label="Name" align="center"/>
         <el-table-column prop="state" label="State" align="center"/>
@@ -46,7 +46,7 @@
             <el-button v-if="row.tag === 'Home'" link type="primary" size="small">默认</el-button>
           </template>
         </OperationColumn>
-      </el-table>
+      </AppTable>
     </div>
   </div>
 </template>

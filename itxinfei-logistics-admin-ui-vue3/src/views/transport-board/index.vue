@@ -64,7 +64,7 @@
     <el-drawer v-model="drillVisible" :title="drillTitle" size="860px" append-to-body>
       <div v-loading="drillLoading" element-loading-text="加载中…" class="drill-body">
         <!-- 运输任务列表 -->
-        <el-table v-if="drillStage?.drillType === 'task'" :data="taskRows" border size="default">
+        <AppTable v-if="drillStage?.drillType === 'task'" :data="taskRows" border size="default">
           <el-table-column prop="id" label="任务号" min-width="150" show-overflow-tooltip align="center"/>
           <el-table-column label="车次" min-width="120" show-overflow-tooltip align="center">
             <template #default="{ row }">{{ row.transportTrips?.name || "-" }}</template>
@@ -93,10 +93,10 @@
               <el-button type="primary" link size="small" @click="openTaskDetail(row as TaskTransportRecord)">详情</el-button>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
 
         <!-- 运单列表 -->
-        <el-table v-else :data="orderRows" border size="default">
+        <AppTable v-else :data="orderRows" border size="default">
           <el-table-column prop="id" label="运单号" min-width="170" show-overflow-tooltip align="center"/>
           <el-table-column label="寄件人" min-width="150" align="center">
             <template #default="{ row }">
@@ -123,7 +123,7 @@
               <el-button type="primary" link size="small" @click="openOrderDetail(row as TransportOrderRecord)">详情</el-button>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
 
         <div class="page-pagination drill-pagination">
           <el-pagination
@@ -176,12 +176,12 @@
 
           <div v-if="taskDetail.transportOrders?.length" class="detail-block">
             <div class="detail-block__title">关联运单（{{ taskDetail.transportOrders.length }}）</div>
-            <el-table :data="taskDetail.transportOrders" border size="small">
+            <AppTable :data="taskDetail.transportOrders" border size="small">
               <el-table-column prop="id" label="运单号" min-width="170" show-overflow-tooltip align="center"/>
               <el-table-column label="状态" width="120" align="center">
                 <template #default="{ row }">{{ orderStatusName(row.status) }}</template>
               </el-table-column>
-            </el-table>
+            </AppTable>
           </div>
         </template>
 

@@ -24,7 +24,7 @@
       </div>
 
       <div class="page-table-wrapper">
-        <el-table
+        <AppTable
           :key="tableKey"
           v-loading="loading"
           :data="tree"
@@ -87,7 +87,7 @@
               </el-button>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
     </el-card>
 

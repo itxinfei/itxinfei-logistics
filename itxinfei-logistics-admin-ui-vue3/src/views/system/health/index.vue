@@ -30,7 +30,7 @@
         </div>
       </div>
       <div class="page-table-wrapper">
-        <el-table
+        <AppTable
           v-loading="loading"
           class="page-table"
           :data="list"
@@ -57,7 +57,7 @@
             </el-empty>
             <el-empty v-else description="暂无服务实例" :image-size="60" />
           </template>
-        </el-table>
+        </AppTable>
       </div>
     </el-card>
   </div>

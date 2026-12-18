@@ -157,7 +157,7 @@
         </div>
 
         <div v-loading="childrenLoading" class="area-children__body">
-          <el-table v-if="childrenList.length > 0" :data="childrenList" class="page-table" border>
+          <AppTable v-if="childrenList.length > 0" :data="childrenList" class="page-table" border>
             <!-- 列宽预算：下级表格在 1280 档宽约 714px，各列下限之和需 <= 700，否则 Element Plus 会整列隐藏 -->
             <el-table-column label="名称" min-width="140" align="center">
               <template #default="scope">
@@ -191,7 +191,7 @@
                 <span v-else class="color-text-placeholder">末级</span>
               </template>
             </el-table-column>
-          </el-table>
+          </AppTable>
 
           <el-empty
             v-else-if="!childrenLoading && current"

@@ -61,7 +61,7 @@
       </div>
 
       <div class="page-table-wrapper">
-        <el-table
+        <AppTable
           ref="dataTableRef"
           v-loading="loading"
           :data="list"
@@ -175,7 +175,7 @@
               </div>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
 
       <pagination

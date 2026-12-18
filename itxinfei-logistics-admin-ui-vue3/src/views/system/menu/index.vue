@@ -47,7 +47,7 @@
       </div>
 
       <div class="page-table-wrapper">
-        <el-table
+        <AppTable
           ref="tableRef"
           v-loading="loading"
           class="page-table"
@@ -182,7 +182,7 @@
               </div>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
     </el-card>
 

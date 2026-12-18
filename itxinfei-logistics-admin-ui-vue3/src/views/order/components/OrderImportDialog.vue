@@ -47,7 +47,7 @@
       <!-- 步骤二：预检结果 -->
       <div v-show="step === 'preview'">
         <el-alert :type="summaryAlert.type" :title="summaryAlert.title" :closable="false" show-icon />
-        <el-table :data="displayRows" size="small" border max-height="420">
+        <AppTable :data="displayRows" size="small" border max-height="420">
           <el-table-column prop="rowNo" label="行号" width="70" align="center" />
           <el-table-column prop="externalNo" label="外部单号" min-width="150" show-overflow-tooltip align="center" />
           <el-table-column label="结果" width="90" align="center">
@@ -70,7 +70,7 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
     </div>
 

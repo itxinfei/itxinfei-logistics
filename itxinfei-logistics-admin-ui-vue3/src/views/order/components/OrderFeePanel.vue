@@ -17,7 +17,7 @@
       </div>
     </div>
 
-    <el-table v-loading="loading" :data="items" border size="small" empty-text="暂无附加费明细">
+    <AppTable v-loading="loading" :data="items" border size="small" empty-text="暂无附加费明细">
       <template #empty>
         <div v-if="error" class="order-fee-panel__empty">
           <span>费用明细加载失败</span>
@@ -43,7 +43,7 @@
         <template #default="scope">{{ scope.row.operatorName || "-" }}</template>
       </el-table-column>
       <el-table-column prop="createTime" label="时间" width="170" align="center"/>
-    </el-table>
+    </AppTable>
 
     <div class="order-fee-panel__total">
       合计：<span class="order-fee-panel__total-amount">{{ formatNumber(total) }}</span> 元

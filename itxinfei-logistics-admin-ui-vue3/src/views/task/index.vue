@@ -26,7 +26,7 @@
       </el-form>
 
       <div class="page-table-wrapper">
-        <el-table v-loading="loading" :data="list" class="page-table" border>
+        <AppTable v-loading="loading" :data="list" class="page-table" border>
           <template #empty>
             <el-empty v-if="loadError" description="加载失败">
               <el-button type="primary" @click="loadList">重试</el-button>
@@ -67,7 +67,7 @@
               </div>
             </template>
           </el-table-column>
-        </el-table>
+        </AppTable>
       </div>
 
       <div class="page-pagination">
@@ -141,7 +141,7 @@
 
           <div class="task-detail__block">
             <div class="task-detail__title">司机信息</div>
-            <el-table :data="detail.drivers ?? []" border size="small">
+            <AppTable :data="detail.drivers ?? []" border size="small">
               <el-table-column label="姓名" prop="name" min-width="100" align="center"/>
               <el-table-column label="手机号" min-width="130" align="center">
                 <template #default="scope">{{ maskPhone(scope.row.mobile) }}</template>
@@ -149,7 +149,7 @@
               <el-table-column label="岗位" min-width="90" align="center">
                 <template #default="scope">{{ scope.row.stationName || "-" }}</template>
               </el-table-column>
-            </el-table>
+            </AppTable>
           </div>
 
           <el-descriptions title="车次信息" :column="2" border class="task-detail__block">
@@ -174,11 +174,11 @@
 
           <div v-if="pointRows.length" class="task-detail__block">
             <div class="task-detail__title">途经点（{{ pointRows.length }}）</div>
-            <el-table :data="pointRows" border size="small">
+            <AppTable :data="pointRows" border size="small">
               <el-table-column label="途经点" prop="name" min-width="180" show-overflow-tooltip align="center"/>
               <el-table-column label="经度" prop="lng" width="150" align="center"/>
               <el-table-column label="纬度" prop="lat" width="150" align="center"/>
-            </el-table>
+            </AppTable>
             <ECharts :options="pointMapOption" width="100%" height="280px" class="task-detail__map" />
           </div>
 
@@ -217,7 +217,7 @@
                 </span>
               </div>
 
-              <el-table :data="planOrderRows" border size="small" class="task-detail__plan-table">
+              <AppTable :data="planOrderRows" border size="small" class="task-detail__plan-table">
                 <el-table-column label="装车顺序" prop="loadSeq" width="90" align="center" />
                 <el-table-column label="订单ID" min-width="150" show-overflow-tooltip align="center">
                   <template #default="scope">{{ scope.row.transportOrderId || scope.row.orderId || "-" }}</template>
@@ -235,7 +235,7 @@
                 <template #empty>
                   <el-empty description="暂无装车清单" :image-size="60" />
                 </template>
-              </el-table>
+              </AppTable>
             </template>
           </div>
 

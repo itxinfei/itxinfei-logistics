@@ -154,7 +154,7 @@
         </span>
         <span class="ai-diff-hint">点击行选中字段，可定位到字段配置</span>
       </div>
-      <el-table
+      <AppTable
         :data="changeRows"
         size="small"
         max-height="420"
@@ -179,7 +179,7 @@
             <span class="ai-diff-to">{{ row.to }}</span>
           </template>
         </el-table-column>
-      </el-table>
+      </AppTable>
       <template #footer>
         <el-button @click="aiDiffVisible = false">关闭</el-button>
         <el-button @click="undoFromDiff">撤销 AI 填充</el-button>

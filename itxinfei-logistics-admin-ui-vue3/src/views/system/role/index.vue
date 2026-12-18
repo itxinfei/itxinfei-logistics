@@ -153,7 +153,7 @@
         </div>
 
         <div class="page-table-wrapper">
-          <el-table
+          <AppTable
             v-loading="permLoading"
             class="page-table"
             :data="displayRows"
@@ -204,7 +204,7 @@
                 </div>
               </template>
             </el-table-column>
-          </el-table>
+          </AppTable>
         </div>
       </el-card>
 

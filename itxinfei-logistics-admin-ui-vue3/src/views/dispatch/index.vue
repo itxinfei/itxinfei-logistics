@@ -249,7 +249,7 @@
             <el-tag v-else type="danger" size="small">需人工处理</el-tag>
           </div>
           <!-- 520px 弹窗正文可用宽 ≈480px：车辆(含司机/件数)130 + 载重120 + 容积120 + 利用率90 = 460，避免弹窗底部横向滚动条 -->
-          <el-table :data="loadPreview.bins ?? []" border size="small" class="dispatch-board__preview-table">
+          <AppTable :data="loadPreview.bins ?? []" border size="small" class="dispatch-board__preview-table">
             <el-table-column label="车辆" min-width="130" align="center">
               <template #default="{ row }">
                 <div class="dispatch-board__preview-plate">{{ row.licensePlate || row.truckId || "-" }}</div>
@@ -270,7 +270,7 @@
             <template #empty>
               <el-empty description="无可装车车辆" :image-size="40" />
             </template>
-          </el-table>
+          </AppTable>
           <el-alert
             v-for="(item, idx) in loadPreview.issues ?? []"
             :key="idx"

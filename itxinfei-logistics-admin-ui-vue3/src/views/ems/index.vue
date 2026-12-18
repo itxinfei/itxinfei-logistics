@@ -33,7 +33,7 @@
           </div>
 
           <div class="page-table-wrapper">
-            <el-table v-loading="intakeLoading" :data="intakeList" class="page-table" border>
+            <AppTable v-loading="intakeLoading" :data="intakeList" class="page-table" border>
               <template #empty>
                 <el-empty v-if="intakeLoadError" description="加载失败" :image-size="56">
                   <el-button type="primary" @click="loadIntake">重试</el-button>
@@ -67,7 +67,7 @@
                   <span class="page-cell-nowrap">{{ formatTime(scope.row.createTime) }}</span>
                 </template>
               </el-table-column>
-            </el-table>
+            </AppTable>
           </div>
 
           <div class="page-pagination">
@@ -116,7 +116,7 @@
           </div>
 
           <div class="page-table-wrapper">
-            <el-table v-loading="ruleLoading" :data="ruleList" class="page-table" border>
+            <AppTable v-loading="ruleLoading" :data="ruleList" class="page-table" border>
               <template #empty>
                 <el-empty v-if="ruleLoadError" description="加载失败" :image-size="56">
                   <el-button type="primary" @click="loadRules">重试</el-button>
@@ -151,7 +151,7 @@
                   </el-button>
                 </template>
               </el-table-column>
-            </el-table>
+            </AppTable>
           </div>
 
           <div class="page-pagination">
@@ -169,7 +169,7 @@
 
           <el-divider content-position="left">装车清单（分拣结果）</el-divider>
           <div class="page-table-wrapper">
-            <el-table v-loading="loadLoading" :data="loadList" class="page-table" border>
+            <AppTable v-loading="loadLoading" :data="loadList" class="page-table" border>
               <template #empty>
                 <el-empty description="暂无装车清单，执行分拣后生成" :image-size="56" />
               </template>
@@ -181,7 +181,7 @@
                   <span class="page-cell-nowrap">{{ formatTime(scope.row.sortTime) }}</span>
                 </template>
               </el-table-column>
-            </el-table>
+            </AppTable>
           </div>
         </el-tab-pane>
 
@@ -217,7 +217,7 @@
         show-icon
         title="收件即建运单：逐行填写收发件信息，系统按站点自寄路径创建订单并生成收件清单"
       />
-      <el-table :data="intakeForm.items" border class="intake-form-table" max-height="320">
+      <AppTable :data="intakeForm.items" border class="intake-form-table" max-height="320">
         <el-table-column label="收件人" min-width="140" align="center">
           <template #default="scope">
             <el-input v-model="scope.row.receiverName" placeholder="收件人姓名" />
@@ -248,7 +248,7 @@
           <el-button link type="danger" size="small" @click="removeIntakeRow(scope.$index)">删除</el-button>
         </template>
         </el-table-column>
-      </el-table>
+      </AppTable>
       <div class="intake-form-actions">
         <el-button @click="addIntakeRow">增加一行</el-button>
       </div>
