@@ -274,7 +274,10 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         upd.setStatus(FreightBill.STATUS_CONFIRMED);
         upd.setUpdateBy(operatorId);
         upd.setUpdateTime(now);
-        baseMapper.updateById(upd);
+        if (baseMapper.updateById(upd) == 0) {
+            log.warn("[账单] 确认失败：状态写入未生效（并发冲突或账单已被变更）: billId={}", billId);
+            return false;
+        }
 
         // 联动：其下 待对账(0) 结算单 → 已对账(1)
         settlementOrderService.lambdaUpdate()
@@ -301,7 +304,10 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         upd.setStatus(FreightBill.STATUS_WRITTEN_OFF);
         upd.setUpdateBy(operatorId);
         upd.setUpdateTime(now);
-        baseMapper.updateById(upd);
+        if (baseMapper.updateById(upd) == 0) {
+            log.warn("[账单] 核销失败：状态写入未生效（并发冲突或账单已被变更）: billId={}", billId);
+            return false;
+        }
 
         // 联动：其下 已对账(1) 结算单 → 已结算(2)
         settlementOrderService.lambdaUpdate()
@@ -341,7 +347,10 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         upd.setVoidReason(StringUtils.left(reason, 200));
         upd.setUpdateBy(operatorId);
         upd.setUpdateTime(now);
-        baseMapper.updateById(upd);
+        if (baseMapper.updateById(upd) == 0) {
+            log.warn("[账单] 作废失败：状态写入未生效（并发冲突或账单已被变更）: billId={}", billId);
+            return false;
+        }
 
         // 释放其下结算单：bill_id 置空 + 状态回待对账，否则这批单永远挂在作废账单下无法重新归集
         boolean released = settlementOrderService.lambdaUpdate()
@@ -381,7 +390,10 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         upd.setDisputeReason(StringUtils.left(reason, 200));
         upd.setUpdateBy(operatorId);
         upd.setUpdateTime(now);
-        baseMapper.updateById(upd);
+        if (baseMapper.updateById(upd) == 0) {
+            log.warn("[账单] 转争议失败：状态写入未生效（并发冲突或账单已被变更）: billId={}", billId);
+            return false;
+        }
         log.info("[账单] 转争议成功: billNo={}, operator={}, reason={}", bill.getBillNo(), operatorId, reason);
         return true;
     }
@@ -396,14 +408,22 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
             return false;
         }
         LocalDateTime now = LocalDateTime.now();
-        FreightBill upd = new FreightBill();
-        upd.setId(billId);
-        // 回到已确认（可继续核销），清空争议原因
-        upd.setStatus(FreightBill.STATUS_CONFIRMED);
-        upd.setDisputeReason(null);
-        upd.setUpdateBy(operatorId);
-        upd.setUpdateTime(now);
-        baseMapper.updateById(upd);
+        // 回到已确认（可继续核销），清空争议原因。
+        // 必须用条件更新链显式 set(dispute_reason, null)：updateById 走 NOT_NULL 策略，
+        // null 字段不进 UPDATE，争议原因会残留，与「清空争议原因」的意图不符。
+        // 带 status=DISPUTED 条件，并发下被抢先变更时 update 返回 0，不会误覆盖。
+        boolean updated = lambdaUpdate()
+                .eq(FreightBill::getId, billId)
+                .eq(FreightBill::getStatus, FreightBill.STATUS_DISPUTED)
+                .set(FreightBill::getStatus, FreightBill.STATUS_CONFIRMED)
+                .set(FreightBill::getDisputeReason, null)
+                .set(FreightBill::getUpdateBy, operatorId)
+                .set(FreightBill::getUpdateTime, now)
+                .update();
+        if (!updated) {
+            log.warn("[账单] 解除争议失败：状态写入未生效（并发冲突或账单已被变更）: billId={}", billId);
+            return false;
+        }
         log.info("[账单] 解除争议成功: billNo={}, operator={} (4→1)", bill.getBillNo(), operatorId);
         return true;
     }
@@ -647,7 +667,10 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         upd.setDiffNote(StringUtils.isBlank(note) ? null : StringUtils.left(note, 200));
         upd.setUpdateBy(operatorId);
         upd.setUpdateTime(LocalDateTime.now());
-        baseMapper.updateById(upd);
+        if (baseMapper.updateById(upd) == 0) {
+            log.warn("[账单] 标记差异原因失败：写入未生效（并发冲突或账单已被变更）: billId={}", billId);
+            return false;
+        }
         log.info("[账单] 差异原因已标记: billNo={}, reason={}, operator={}", bill.getBillNo(), reason, operatorId);
         return true;
     }
