@@ -70,6 +70,7 @@
           <el-button type="primary" :loading="loading" @click="handleSearch">查询</el-button>
           <el-button @click="handleReset">重置</el-button>
           <el-button v-hasPerm="'order:create'" type="danger" plain @click="openCreate">新建订单</el-button>
+          <el-button v-hasPerm="'order:import'" plain @click="openImport">批量导入</el-button>
         </el-form-item>
       </el-form>
 
@@ -574,6 +575,8 @@
         </div>
       </template>
     </el-dialog>
+
+    <OrderImportDialog v-model="importVisible" @import-success="handleSearch" />
   </div>
 </template>
 
@@ -598,6 +601,7 @@ import CommonSimpleAPI, { type GoodsTypeSimple } from "@/api/common-simple";
 import CargoPanel from "./components/CargoPanel.vue";
 import OrderFeePanel from "./components/OrderFeePanel.vue";
 import ShareLinkDialog from "./components/ShareLinkDialog.vue";
+import OrderImportDialog from "./components/OrderImportDialog.vue";
 import { TransportOrderStatus, SchedulingStatus } from "@/api/transport-order";
 import {
   OrderType,
@@ -945,6 +949,13 @@ async function handleReprice() {
   } finally {
     repricing.value = false;
   }
+}
+
+// ===== 批量导入（FEAT-002） =====
+const importVisible = ref(false);
+
+function openImport() {
+  importVisible.value = true;
 }
 
 // ===== 新建订单（B 端录单） =====

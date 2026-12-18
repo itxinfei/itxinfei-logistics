@@ -202,6 +202,93 @@ export interface OrderPriceMsg {
   orderDto?: OrderRecord & { orderCargoDto?: OrderCargo };
 }
 
+/** 批量导入的货物明细（一行一货；比下单接口宽松，无货物类型必填约束） */
+export interface OrderImportCargo {
+  name?: string;
+  unit?: string;
+  quantity?: number;
+  weight?: number;
+  volume?: number;
+  totalWeight?: number;
+  remark?: string;
+}
+
+/**
+ * 批量导入的一行订单（FEAT-002）。
+ *
+ * 一行 = 一票货 = 一张订单；外部单号为幂等键，重复导入同一文件不会产生重复订单。
+ * 寄/收地址簿ID 可空：填了就用地址簿（BFF 解析并校验归属），留空按文本地址。
+ */
+export interface OrderImportOrder {
+  /** 外部单号（幂等键，同租户唯一，≤64） */
+  externalNo: string;
+  /** 货主会员ID */
+  memberId: string;
+  /** 订单类型：1同城 2城际（可空，由服务端按规则判定） */
+  orderType?: number;
+  /** 取件类型：1网点自寄 2上门取件（缺失时服务端报「不能为空」） */
+  pickupType?: number;
+  /** 付款方式：1预结 2到付（缺失时服务端报「不能为空」） */
+  paymentMethod?: number;
+  /** 投递方式：1送上门 2自提点自取（可空=1） */
+  deliveryMode?: number;
+  /** 自提点组织ID（deliveryMode=2 时必填） */
+  pickupOrgId?: string;
+  /** 寄件地址簿ID（可空） */
+  senderAddressId?: string;
+  /** 收件地址簿ID（可空） */
+  receiverAddressId?: string;
+  senderName?: string;
+  senderPhone?: string;
+  senderAddress?: string;
+  receiverName?: string;
+  receiverPhone?: string;
+  receiverAddress?: string;
+  orderCargoDto?: OrderImportCargo;
+}
+
+/** 导入请求的一行（rowNo 为 Excel 数据行号，不含表头，从 1 起） */
+export interface OrderImportRow {
+  rowNo: number;
+  order: OrderImportOrder;
+}
+
+/** 字段级错误：field 为模板列名，reason 可直接展示 */
+export interface OrderImportErrorItem {
+  field: string;
+  reason: string;
+}
+
+/** 单行处理结果（预检与提交同结构） */
+export interface OrderImportResult {
+  rowNo: number;
+  /** true=可入库（预检）/已成功或幂等命中（提交） */
+  success: boolean;
+  /** 幂等命中：外部单号已存在，未重复建单（不计失败） */
+  duplicated: boolean;
+  orderId?: string;
+  orderNo?: string;
+  amount?: number;
+  errors: OrderImportErrorItem[];
+}
+
+/** 批次汇总 */
+export interface OrderImportJob {
+  jobId?: string;
+  jobNo?: string;
+  filename?: string;
+  totalRows?: number;
+  successRows?: number;
+  duplicateRows?: number;
+  failRows?: number;
+}
+
+/** 提交结果 */
+export interface OrderImportSubmitResult {
+  job: OrderImportJob;
+  rows: OrderImportResult[];
+}
+
 const OrderAPI = {
   /** 订单分页（POST body 提交查询条件） */
   page(data: OrderPageQuery) {
@@ -267,6 +354,27 @@ const OrderAPI = {
   create(data: OrderCreateParams) {
     return request<unknown, OrderDetail | null>({
       url: `${ORDER_BASE_URL}/create`,
+      method: "post",
+      data,
+    });
+  },
+
+  /**
+   * 批量导入预检（FEAT-002）：解析+校验+试算，不落库。
+   * operatorId 由 BFF 从登录态注入，前端不传。
+   */
+  importPreview(data: { filename: string; rows: OrderImportRow[] }) {
+    return request<unknown, OrderImportResult[]>({
+      url: `${ORDER_BASE_URL}/import/preview`,
+      method: "post",
+      data,
+    });
+  },
+
+  /** 批量导入提交（FEAT-002）：落批次 + 逐行建单，允许部分成功 */
+  importSubmit(data: { filename: string; rows: OrderImportRow[] }) {
+    return request<unknown, OrderImportSubmitResult>({
+      url: `${ORDER_BASE_URL}/import/submit`,
       method: "post",
       data,
     });
