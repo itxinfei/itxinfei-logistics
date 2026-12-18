@@ -351,3 +351,5 @@ deploy/*.sql
 # Mac 部署包与本机部署配置（私有，整目录不入库；2026-12-18 用户定）
 # 含本机编译 jar、4 端静态产物、库/配置导出，以及 .env.apps / .env.infra / my.cnf 等敏感件
 deploy/mac/
+# 全库导出只在本地保存，禁止入库
+deploy/xinfei_tms_full_dump_*.sql
