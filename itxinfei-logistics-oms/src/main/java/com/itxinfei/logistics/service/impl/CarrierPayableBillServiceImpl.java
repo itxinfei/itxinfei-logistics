@@ -1,0 +1,290 @@
+package com.itxinfei.logistics.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.itxinfei.logistics.common.CustomIdGenerator;
+import com.itxinfei.logistics.common.utils.PageQuery;
+import com.itxinfei.logistics.entity.CarrierPayable;
+import com.itxinfei.logistics.entity.CarrierPayableBill;
+import com.itxinfei.logistics.entity.CarrierPayableBillDiff;
+import com.itxinfei.logistics.mapper.CarrierPayableBillDiffMapper;
+import com.itxinfei.logistics.mapper.CarrierPayableBillMapper;
+import com.itxinfei.logistics.mapper.CarrierPayableMapper;
+import com.itxinfei.logistics.service.ICarrierPayableBillService;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 承运商对账单实现（FEAT-015）
+ *
+ * <p>口径：账期按应付行 create_time 归属（运输任务交付月＝成本发生月），与 monthly-summary 一致；
+ * 归集「已确认且未归集」的应付行并回写 bill_id，生成后新确认的行不再自动纳入（需另开账期的账单或走差异补录）。</p>
+ */
+@Slf4j
+@Service
+public class CarrierPayableBillServiceImpl extends ServiceImpl<CarrierPayableBillMapper, CarrierPayableBill>
+        implements ICarrierPayableBillService {
+
+    @Autowired
+    private CustomIdGenerator idGenerator;
+
+    @Autowired
+    private CarrierPayableMapper payableMapper;
+
+    @Autowired
+    private CarrierPayableBillDiffMapper diffMapper;
+
+    /** 允许的差异原因（与 CarrierPayableBillDiff.REASON_* 对应） */
+    private static final Set<String> REASONS = Set.of(
+            CarrierPayableBillDiff.REASON_PRICE_DIFF,
+            CarrierPayableBillDiff.REASON_PAYABLE_MISSING,
+            CarrierPayableBillDiff.REASON_CLAIM_OPEN,
+            CarrierPayableBillDiff.REASON_OTHER);
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CarrierPayableBill generate(Long carrierId, String periodMonth, Long operatorId) {
+        if (carrierId == null) {
+            log.warn("[对账单] 承运商为空，跳过生成");
+            return null;
+        }
+        YearMonth ym = parseMonth(periodMonth);
+        String period = ym.toString();
+
+        CarrierPayableBill existed = lambdaQuery()
+                .eq(CarrierPayableBill::getCarrierId, carrierId)
+                .eq(CarrierPayableBill::getPeriodMonth, period)
+                .one();
+        if (existed != null) {
+            log.info("[对账单] 承运商[{}]账期[{}]已存在，幂等返回: billNo={}",
+                    carrierId, period, existed.getBillNo());
+            return existed;
+        }
+
+        LocalDateTime from = ym.atDay(1).atStartOfDay();
+        LocalDateTime to = ym.plusMonths(1).atDay(1).atStartOfDay();
+        List<CarrierPayable> items = payableMapper.selectList(new LambdaQueryWrapper<CarrierPayable>()
+                .eq(CarrierPayable::getCarrierId, carrierId)
+                .eq(CarrierPayable::getStatus, CarrierPayable.STATUS_CONFIRMED)
+                .isNull(CarrierPayable::getBillId)
+                .ge(CarrierPayable::getCreateTime, from)
+                .lt(CarrierPayable::getCreateTime, to)
+                .orderByAsc(CarrierPayable::getCreateTime));
+        if (items.isEmpty()) {
+            // 空账单进列表只会制造噪音：无已确认可归集的应付就不出单
+            log.warn("[对账单] 承运商[{}]账期[{}]无可归集的已确认应付，不出单", carrierId, period);
+            return null;
+        }
+
+        BigDecimal total = items.stream()
+                .map(p -> p.getAmount() == null ? BigDecimal.ZERO : p.getAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        Long id = idGenerator.nextId(new CarrierPayableBill());
+        LocalDateTime now = LocalDateTime.now();
+        CarrierPayableBill bill = new CarrierPayableBill();
+        bill.setId(id);
+        bill.setBillNo("PB" + id);
+        bill.setCarrierId(carrierId);
+        bill.setPeriodMonth(period);
+        bill.setTotalAmount(total);
+        bill.setDiffAmount(BigDecimal.ZERO);
+        bill.setStatus(CarrierPayableBill.STATUS_PENDING);
+        bill.setCreateBy(operatorId);
+        bill.setCreateTime(now);
+        bill.setUpdateBy(operatorId);
+        bill.setUpdateTime(now);
+        try {
+            baseMapper.insert(bill);
+        } catch (DuplicateKeyException e) {
+            log.info("[对账单] 承运商[{}]账期[{}]已由并发请求生成，幂等返回", carrierId, period);
+            return lambdaQuery()
+                    .eq(CarrierPayableBill::getCarrierId, carrierId)
+                    .eq(CarrierPayableBill::getPeriodMonth, period)
+                    .one();
+        }
+
+        // 回写 bill_id：把本单锁定的应付行标记为已归集，重复生成不再纳入
+        CarrierPayable upd = new CarrierPayable();
+        upd.setBillId(id);
+        upd.setUpdateBy(operatorId);
+        upd.setUpdateTime(now);
+        payableMapper.update(upd, new LambdaUpdateWrapper<CarrierPayable>()
+                .in(CarrierPayable::getId, items.stream().map(CarrierPayable::getId).toList()));
+
+        log.info("[对账单] 生成成功: billNo={}, 承运商={}, 账期={}, 归集{}行, 金额={}",
+                bill.getBillNo(), carrierId, period, items.size(), total);
+        return bill;
+    }
+
+    @Override
+    public IPage<CarrierPayableBill> page(Integer page, Integer pageSize, String billNo,
+                                          Long carrierId, Integer status) {
+        return lambdaQuery()
+                .like(StringUtils.isNotBlank(billNo), CarrierPayableBill::getBillNo, billNo)
+                .eq(carrierId != null, CarrierPayableBill::getCarrierId, carrierId)
+                .eq(status != null, CarrierPayableBill::getStatus, status)
+                .orderByDesc(CarrierPayableBill::getCreateTime)
+                .page(new Page<>(PageQuery.normalizePage(page, pageSize),
+                        PageQuery.normalizeSize(page, pageSize)));
+    }
+
+    @Override
+    public Map<String, Object> detail(Long id) {
+        CarrierPayableBill bill = baseMapper.selectById(id);
+        if (bill == null) {
+            return null;
+        }
+        List<CarrierPayable> items = payableMapper.selectList(new LambdaQueryWrapper<CarrierPayable>()
+                .eq(CarrierPayable::getBillId, id)
+                .orderByAsc(CarrierPayable::getCreateTime));
+        List<CarrierPayableBillDiff> diffs = diffMapper.selectList(
+                new LambdaQueryWrapper<CarrierPayableBillDiff>()
+                        .eq(CarrierPayableBillDiff::getBillId, id)
+                        .orderByAsc(CarrierPayableBillDiff::getCreateTime));
+        Map<String, Object> vo = new HashMap<>();
+        vo.put("bill", bill);
+        vo.put("items", items);
+        vo.put("diffs", diffs);
+        return vo;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean confirm(Long id, Long operatorId, String remark) {
+        CarrierPayableBill bill = baseMapper.selectById(id);
+        if (bill == null || bill.getStatus() == null
+                || bill.getStatus() != CarrierPayableBill.STATUS_PENDING) {
+            log.warn("[对账单] 确认失败：不存在或状态非待确认: id={}, status={}",
+                    id, bill == null ? null : bill.getStatus());
+            return false;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        CarrierPayableBill upd = new CarrierPayableBill();
+        upd.setId(id);
+        upd.setStatus(CarrierPayableBill.STATUS_CONFIRMED);
+        upd.setConfirmBy(operatorId);
+        upd.setConfirmTime(now);
+        upd.setUpdateBy(operatorId);
+        upd.setUpdateTime(now);
+        if (StringUtils.isNotBlank(remark)) {
+            upd.setRemark(remark);
+        }
+        baseMapper.updateById(upd);
+        log.info("[对账单] 确认成功: id={}, billNo={}, 操作人={}", id, bill.getBillNo(), operatorId);
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean addDiff(Long billId, Long payableId, BigDecimal amount, String reason,
+                           String remark, Long operatorId) {
+        CarrierPayableBill bill = baseMapper.selectById(billId);
+        if (bill == null || bill.getStatus() == null
+                || bill.getStatus() != CarrierPayableBill.STATUS_PENDING) {
+            log.warn("[对账单差异] 追加失败：账单不存在或状态非待确认: billId={}, status={}",
+                    billId, bill == null ? null : bill.getStatus());
+            return false;
+        }
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) == 0) {
+            log.warn("[对账单差异] 追加失败：差异金额不能为 0: billId={}", billId);
+            return false;
+        }
+        String normalizedReason = StringUtils.trimToEmpty(reason);
+        if (!REASONS.contains(normalizedReason)) {
+            log.warn("[对账单差异] 追加失败：原因不合法: billId={}, reason={}", billId, reason);
+            return false;
+        }
+        Long diffId = idGenerator.nextId(new CarrierPayableBillDiff());
+        LocalDateTime now = LocalDateTime.now();
+        CarrierPayableBillDiff diff = new CarrierPayableBillDiff();
+        diff.setId(diffId);
+        diff.setBillId(billId);
+        diff.setPayableId(payableId);
+        diff.setAmount(amount);
+        diff.setReason(normalizedReason);
+        diff.setRemark(StringUtils.trimToNull(remark));
+        diff.setCreateBy(operatorId);
+        diff.setCreateTime(now);
+        diffMapper.insert(diff);
+
+        recalcAmount(billId, operatorId, now);
+        log.info("[对账单差异] 追加成功: billId={}, diffId={}, 金额={}, 原因={}", billId, diffId, amount, normalizedReason);
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean removeDiff(Long diffId, Long operatorId) {
+        CarrierPayableBillDiff diff = diffMapper.selectById(diffId);
+        if (diff == null) {
+            log.warn("[对账单差异] 删除失败：差异行不存在: diffId={}", diffId);
+            return false;
+        }
+        CarrierPayableBill bill = baseMapper.selectById(diff.getBillId());
+        if (bill == null || bill.getStatus() == null
+                || bill.getStatus() != CarrierPayableBill.STATUS_PENDING) {
+            log.warn("[对账单差异] 删除失败：账单不存在或状态非待确认: billId={}", diff.getBillId());
+            return false;
+        }
+        diffMapper.deleteById(diffId);
+        recalcAmount(diff.getBillId(), operatorId, LocalDateTime.now());
+        log.info("[对账单差异] 删除成功: diffId={}, billId={}", diffId, diff.getBillId());
+        return true;
+    }
+
+    /**
+     * 重算账单总额：Σ(归集应付金额) + Σ(差异金额)。仅在待确认态调用，
+     * 保证账单一旦确认/付款后金额不再漂移。
+     */
+    private void recalcAmount(Long billId, Long operatorId, LocalDateTime now) {
+        BigDecimal payableSum = payableMapper.selectList(
+                        new LambdaQueryWrapper<CarrierPayable>().eq(CarrierPayable::getBillId, billId))
+                .stream()
+                .map(p -> p.getAmount() == null ? BigDecimal.ZERO : p.getAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal diffSum = diffMapper.selectList(
+                        new LambdaQueryWrapper<CarrierPayableBillDiff>().eq(CarrierPayableBillDiff::getBillId, billId))
+                .stream()
+                .map(d -> d.getAmount() == null ? BigDecimal.ZERO : d.getAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        CarrierPayableBill upd = new CarrierPayableBill();
+        upd.setId(billId);
+        upd.setTotalAmount(payableSum.add(diffSum));
+        upd.setDiffAmount(diffSum);
+        upd.setUpdateBy(operatorId);
+        upd.setUpdateTime(now);
+        baseMapper.updateById(upd);
+    }
+
+    /**
+     * 解析月份：空 = 当前月；非 yyyy-MM 格式直接拒绝（避免静默按当月出账）。
+     */
+    private YearMonth parseMonth(String month) {
+        if (StringUtils.isBlank(month)) {
+            return YearMonth.now();
+        }
+        try {
+            return YearMonth.parse(month.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("月份格式应为 yyyy-MM，例如 2026-12");
+        }
+    }
+}
