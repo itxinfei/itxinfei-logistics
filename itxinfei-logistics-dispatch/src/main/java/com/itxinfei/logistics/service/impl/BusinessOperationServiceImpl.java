@@ -353,7 +353,7 @@ public class BusinessOperationServiceImpl implements IBusinessOperationService {
         update.setAssignedStatus(assignment.getTripsTruckDriverDTO() != null
                         && assignment.getTripsTruckDriverDTO().getDriverId() != null
                 ? TransportTaskAssignedStatus.DISTRIBUTED.getCode()
-                : TransportTaskAssignedStatus.MANUAL_DISTRIBUTED.getCode());
+                : TransportTaskAssignedStatus.TO_BE_MANUAL_DISTRIBUTED.getCode());
         LocalDateTime departure = assignment.getDepartureTime();
         update.setPlanPickUpTime(departure);
         Long lineId = IdConvert.toLong(assignment.getTransportLineId());

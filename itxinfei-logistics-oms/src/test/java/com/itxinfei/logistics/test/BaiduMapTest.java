@@ -19,7 +19,7 @@ private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(Ba
         // AK 禁硬编码入库：本地调试传 -Dbaidu.map.ak=<服务端类型AK>，未传则跳过
         String ak = System.getProperty("baidu.map.ak", "");
         if (ak.isBlank()) {
-            log.info());
+            log.info("未传入百度地图 AK，已跳过（调试请加 -Dbaidu.map.ak=<服务端类型AK>）");
             return;
         }
         String address = "北京市育新花园小区";

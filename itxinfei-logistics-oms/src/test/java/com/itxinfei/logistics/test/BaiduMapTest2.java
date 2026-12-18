@@ -23,7 +23,7 @@ private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(Ba
         // AK 禁硬编码入库：本地调试传 -Dbaidu.map.ak=<服务端类型AK>，未传则跳过
         String ak = System.getProperty("baidu.map.ak", "");
         if (ak.isBlank()) {
-            log.info());
+            log.info("未传入百度地图 AK，已跳过（调试请加 -Dbaidu.map.ak=<服务端类型AK>）");
             return;
         }
         String origin = "40.01116,116.339303"; //起点经纬度，格式为：纬度,经度；小数点后不超过6位

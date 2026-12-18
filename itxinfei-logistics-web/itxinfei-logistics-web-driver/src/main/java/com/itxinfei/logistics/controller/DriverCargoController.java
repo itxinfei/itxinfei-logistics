@@ -791,7 +791,7 @@ public class DriverCargoController {
                     pickupDispatchTaskDTO.setOrderId(Long.valueOf(orderDTO.getId()));
                     pickupDispatchTaskDTO.setTaskType(PickupDispatchTaskType.DISPATCH.getCode());
                     pickupDispatchTaskDTO.setStatus(PickupDispatchTaskStatus.PENDING.getCode());
-                    pickupDispatchTaskDTO.setAssignedStatus(StringUtils.isNotBlank(courierId) ? PickupDispatchTaskAssignedStatus.DISTRIBUTED.getCode() : PickupDispatchTaskAssignedStatus.MANUAL_DISTRIBUTED.getCode());
+                    pickupDispatchTaskDTO.setAssignedStatus(StringUtils.isNotBlank(courierId) ? PickupDispatchTaskAssignedStatus.DISTRIBUTED.getCode() : PickupDispatchTaskAssignedStatus.TO_BE_MANUAL_DISTRIBUTED.getCode());
                     pickupDispatchTaskDTO.setCreateTime(LocalDateTime.now());
                     pickupDispatchTaskDTO.setOrgId(endOrgId);
                     // 网点可能没有在岗快递员：此时转人工分配，不能对空串做 Long.valueOf（会 500 打断交付）

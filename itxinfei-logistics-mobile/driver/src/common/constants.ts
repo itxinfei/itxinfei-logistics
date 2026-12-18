@@ -2,10 +2,11 @@
 // 修改点：由 courier 端 constants.ts 重写为本端枚举。
 // 禁止页面硬编码数字，一律走下方映射。
 //
-// ⚠️ 同名 CONFIRM 不同义：
-//   - DriverJobStatus.CONFIRM = 3 → 改派（司机作业单）
+// ⚠️ 同名 CONFIRM 不同义（后端已于 2026-12-18 消歧改名）：
+//   - 司机作业单 code 3 = 改派，后端枚举名为 DriverJobStatus.REASSIGNED（原名 CONFIRM，已改名消歧）
 //   - TransportTaskStatus.CONFIRM = 3 → 待确认（运输任务）
-// 两者按枚举类区分，切勿混用。
+//   - PickupDispatchTaskStatus.CONFIRM = 3 → 待确认（取派件任务）
+// 三者按枚举类区分，切勿混用；本端用 REASSIGN 表示改派。
 
 // ============ 司机作业单状态 DriverJobStatus ============
 // 页面判定用枚举，禁止在模板/逻辑里写裸数字（与后端 DriverJobStatus 同名同码）

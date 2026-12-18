@@ -1,8 +1,12 @@
 package com.itxinfei.logistics.state;
 
 import com.itxinfei.logistics.enums.OrderStatus;
+import com.itxinfei.logistics.enums.driverjob.DriverJobStatus;
+import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskAssignedStatus;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskStatus;
 import com.itxinfei.logistics.enums.transportorder.TransportOrderStatus;
+import com.itxinfei.logistics.enums.transporttask.TransportTaskAssignedStatus;
+import com.itxinfei.logistics.enums.transporttask.TransportTaskStatus;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -19,6 +23,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -107,6 +112,81 @@ public class OrderStatusContractTest {
         }
         assertNull(TransportOrderStatus.lookup(7));
         assertNull(TransportOrderStatus.lookup(null));
+    }
+
+    // ==================== 枚举命名一致性（2026-12-18 消歧守卫） ====================
+
+    /**
+     * 坑 1 守卫：司机作业单第 3 项原名 {@code CONFIRM}，与运输任务/取派件任务的
+     * {@code CONFIRM}（code 3 = 待确认）<b>同 code 不同义</b>。
+     * 2026-12-18 已更名为 {@code REASSIGNED}（code 不变），本断言锁死改名结果，
+     * 任何人把旧名改回来都会在这里红。
+     */
+    @Test
+    public void testDriverJobStatusHasNoAmbiguousConfirmConstant() {
+        for (DriverJobStatus s : DriverJobStatus.values()) {
+            assertNotEquals("CONFIRM", s.name(),
+                    "司机作业单不得再有与运输任务/取派件任务同名的 CONFIRM 常量（code 3 = 改派）");
+        }
+        DriverJobStatus reassigned = DriverJobStatus.lookup(3);
+        assertNotNull(reassigned, "司机作业单 code 3 必须存在");
+        assertEquals("REASSIGNED", reassigned.name(), "code 3 常量名应为 REASSIGNED（改派）");
+        assertEquals("改派", reassigned.getValue(), "code 3 中文含义应为改派");
+        assertEquals(5, DriverJobStatus.values().length, "司机作业单状态数量应为 5");
+    }
+
+    /**
+     * 坑 2 守卫：分配状态第 3 项原名 {@code MANUAL_DISTRIBUTED}，英文读作"已人工分配"，
+     * 中文却是"<b>待</b>人工分配"，<b>英文与中文语义相反</b>。
+     * 2026-12-18 已更名为 {@code TO_BE_MANUAL_DISTRIBUTED}（code 不变）。
+     */
+    @Test
+    public void testAssignedStatusConstantNamesMatchChineseMeaning() {
+        assertAssignedStatusNaming(TransportTaskAssignedStatus.values(), "运输任务");
+        assertAssignedStatusNaming(PickupDispatchTaskAssignedStatus.values(), "取派件任务");
+    }
+
+    /**
+     * 分配状态家族的通用命名规则：英文名以 {@code TO_BE_} 开头 ⇔ 中文以"待"开头。
+     * 这条规则把"英文与中文语义相反"这类缺陷变成可执行断言，防止同类反向命名复发。
+     */
+    private <E extends Enum<E> & com.itxinfei.logistics.common.base.BaseStatusEnum<Integer, String>> void assertAssignedStatusNaming(
+            E[] values, String domain) {
+        for (E s : values) {
+            boolean enIsPending = s.name().startsWith("TO_BE_");
+            boolean cnIsPending = s.getValue() != null && s.getValue().startsWith("待");
+            assertEquals(enIsPending, cnIsPending,
+                    domain + "分配状态 [" + s.name() + "] 的英文名与中文含义不同向：" + s.getValue());
+            assertNotEquals("MANUAL_DISTRIBUTED", s.name(),
+                    domain + "分配状态不得再用旧名 MANUAL_DISTRIBUTED（英文读作已人工分配，与中文相反）");
+        }
+        E manual = null;
+        for (E s : values) {
+            if (Integer.valueOf(3).equals(s.getCode())) {
+                manual = s;
+            }
+        }
+        assertNotNull(manual, domain + "分配状态必须有 code 3");
+        assertEquals("TO_BE_MANUAL_DISTRIBUTED", manual.name(), domain + "code 3 常量名应为 TO_BE_MANUAL_DISTRIBUTED");
+        assertEquals("待人工分配", manual.getValue(), domain + "code 3 中文含义应为待人工分配");
+    }
+
+    /**
+     * 坑 1 的"同 code 不同义"是<b>有意存在</b>的（三个业务域语义本就不同），
+     * 但必须靠枚举类区分。本断言把它固化为显式事实：谁想合并 code 3 的语义会先在这里看到提醒。
+     */
+    @Test
+    public void testCodeThreeSemanticsAreDistinctAcrossEnums() {
+        String driverJob = DriverJobStatus.lookup(3).getValue();
+        String transportTask = TransportTaskStatus.lookup(3).getValue();
+        String pickupTask = PickupDispatchTaskStatus.lookup(3).getValue();
+
+        assertNotEquals(driverJob, transportTask,
+                "司机作业单 code 3（改派）与运输任务 code 3（待确认）语义必须不同，按枚举类区分");
+        assertNotEquals(driverJob, pickupTask,
+                "司机作业单 code 3（改派）与取派件任务 code 3（待确认）语义必须不同，按枚举类区分");
+        assertEquals("待确认", transportTask);
+        assertEquals("待确认", pickupTask);
     }
 
     // ==================== 反幻觉扫描 ====================

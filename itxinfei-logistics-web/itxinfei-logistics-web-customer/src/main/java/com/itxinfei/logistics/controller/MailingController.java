@@ -392,7 +392,7 @@ public class MailingController {
         if (StringUtils.isNotBlank(courierId)) {
             pickupDispatchTaskDTO.setAssignedStatus(PickupDispatchTaskAssignedStatus.DISTRIBUTED.getCode());
         } else {
-            pickupDispatchTaskDTO.setAssignedStatus(PickupDispatchTaskAssignedStatus.MANUAL_DISTRIBUTED.getCode());
+            pickupDispatchTaskDTO.setAssignedStatus(PickupDispatchTaskAssignedStatus.TO_BE_MANUAL_DISTRIBUTED.getCode());
         }
 
         pickupDispatchTaskFeign.save(pickupDispatchTaskDTO);
@@ -883,7 +883,7 @@ public class MailingController {
                 if (StringUtils.isNotBlank(courierId)) {
                     pickupDispatchTaskDTO.setAssignedStatus(PickupDispatchTaskAssignedStatus.DISTRIBUTED.getCode());
                 } else {
-                    pickupDispatchTaskDTO.setAssignedStatus(PickupDispatchTaskAssignedStatus.MANUAL_DISTRIBUTED.getCode());
+                    pickupDispatchTaskDTO.setAssignedStatus(PickupDispatchTaskAssignedStatus.TO_BE_MANUAL_DISTRIBUTED.getCode());
                 }
 
                 pickupDispatchTaskFeign.save(pickupDispatchTaskDTO);
@@ -910,7 +910,7 @@ public class MailingController {
             if (StringUtils.isNotBlank(courierId)) {
                 pickupDispatchTaskDTO.setAssignedStatus(PickupDispatchTaskAssignedStatus.DISTRIBUTED.getCode());
             } else {
-                pickupDispatchTaskDTO.setAssignedStatus(PickupDispatchTaskAssignedStatus.MANUAL_DISTRIBUTED.getCode());
+                pickupDispatchTaskDTO.setAssignedStatus(PickupDispatchTaskAssignedStatus.TO_BE_MANUAL_DISTRIBUTED.getCode());
             }
 
             pickupDispatchTaskFeign.updateById(taskPickupDispatchDTO.getId(), pickupDispatchTaskDTO);
