@@ -65,61 +65,17 @@ public class OrderController {
     private OrderCargoConverter orderCargoConverter;
 
     /**
-     * 新增订单
+     * 新增订单（计费、落库、货物明细统一在 {@link IOrderService#placeOrder} 内完成）。
+     *
+     * <p>externalNo 非空时按「租户 + 外部单号」幂等：命中已有订单直接返回既有订单，
+     * 不重复建单。批量导入与手工录单共用此口径。</p>
      *
      * @param orderDTO 订单信息
-     * @return 订单信息
+     * @return 订单信息；参数缺失或地址不可解析时返回 null
      */
     @PostMapping("")
     public OrderDTO save(@Valid @RequestBody OrderDTO orderDTO, HttpServletResponse res) {
-        log.info("保存订单信息:{}", JSON.toJSONString(orderDTO));
-        if (orderDTO == null || orderDTO.getOrderCargoDto() == null) {
-            log.warn("[订单] 保存失败：orderDTO或orderCargoDto为空");
-            return null;
-        }
-        Map map = orderService.calculateAmount(orderDTO);
-        if (map == null || map.get("orderDto") == null) {
-            log.error("[订单] 计算运费失败，无法保存订单");
-            return null;
-        }
-        log.info("实时计算运费:{}", map);
-        orderDTO = (OrderDTO) map.get("orderDto");
-        if ("sender error msg".equals(orderDTO.getSenderAddress())
-                || "receiver error msg".equals(orderDTO.getReceiverAddress())) {
-            log.warn("[订单] 地址校验失败，订单未入库: senderAddr={}, receiverAddr={}",
-                orderDTO.getSenderAddress(), orderDTO.getReceiverAddress());
-            return orderDTO;
-        }
-        if (!map.containsKey("amount")) {
-            log.error("[订单] 价格计算异常，未返回金额: orderId={}", orderDTO.getId());
-            throw new XfException("运费计算结果异常，请稍后重试");
-        }
-        // DTO（String）转实体（Long/Integer），currentAgencyId→currentOrgId
-        Order order = orderConverter.toEntity(orderDTO);
-        // toEntity 之后再设置，确保预计到达时间不被空值覆盖
-        order.setEstimatedArrivalTime(LocalDateTime.now().plus(2, ChronoUnit.DAYS));
-        order.setAmount(new BigDecimal(map.get("amount").toString()));
-        orderService.saveOrder(order);
-        log.info("订单信息入库:{}", order);
-
-        // 订单入库后同步保存货物明细，避免订单缺少货物数据
-        OrderCargoDto cargoDto = orderDTO.getOrderCargoDto();
-        if (cargoDto != null) {
-            OrderCargo orderCargo = orderCargoConverter.toEntity(cargoDto);
-            orderCargo.setId(null);
-            orderCargo.setOrderId(order.getId());
-            orderCargo.setTransportOrderId(null);
-            // 缺失总重量时按 重量×数量 兜底计算
-            if (orderCargo.getTotalWeight() == null
-                    && orderCargo.getWeight() != null && orderCargo.getQuantity() != null) {
-                orderCargo.setTotalWeight(orderCargo.getWeight()
-                        .multiply(BigDecimal.valueOf(orderCargo.getQuantity())));
-            }
-            orderCargoService.saveSelective(orderCargo);
-            log.info("订单货物明细入库:{}", orderCargo);
-        }
-
-        return orderConverter.toDto(order);
+        return orderService.placeOrder(orderDTO);
     }
 
 

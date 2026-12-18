@@ -36,6 +36,11 @@ public class Order implements Serializable {
     private String orderNo;
 
     /**
+     * 外部单号（批量导入幂等键，FEAT-002；同租户唯一 uk_tenant_external_no，可为空）
+     */
+    private String externalNo;
+
+    /**
      * 订单类型，1同城 2城际
      */
     private Integer orderType;

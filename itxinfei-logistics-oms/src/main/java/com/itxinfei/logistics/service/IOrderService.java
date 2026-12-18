@@ -20,6 +20,25 @@ public interface IOrderService extends IService<Order> {
     Order saveOrder(Order order);
 
     /**
+     * 下单（含计费、落库、货物明细，事务），页面录单与批量导入共用同一下单口径（FEAT-002）。
+     *
+     * <p>幂等：{@code externalNo} 非空且同租户已存在同外部单号订单时，直接返回既有订单，不重复建单；
+     * 并发下唯一键冲突同样回读既有订单返回。</p>
+     *
+     * @param orderDTO 订单数据
+     * @return 订单 DTO（既有可能为 null：参数不全/计费失败）
+     */
+    OrderDTO placeOrder(OrderDTO orderDTO);
+
+    /**
+     * 按外部单号查订单（同租户；FEAT-002 幂等判定用）。
+     *
+     * @param externalNo 外部单号
+     * @return 订单；不存在或入参为空返回 null
+     */
+    Order getByExternalNo(String externalNo);
+
+    /**
      * 获取订单分页数据
      *
      * @param page     页码

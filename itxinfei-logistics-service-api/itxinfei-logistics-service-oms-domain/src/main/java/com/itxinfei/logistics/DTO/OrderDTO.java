@@ -29,6 +29,15 @@ public class OrderDTO implements Serializable {
     private String id;
 
     /**
+     * 外部单号（批量导入幂等键，FEAT-002）
+     *
+     * <p>同租户下唯一（uk_tenant_external_no）。导入下单时传入即保证「同一外部单号只建一单」；
+     * 为空表示线下/页面手工录单，不参与幂等约束（NULL 不受唯一索引约束）。</p>
+     */
+    @Size(max = 64, message = "外部单号超长")
+    private String externalNo;
+
+    /**
      * 订单类型，1为同城订单，2为城际订单
      */
     @NotNull(message = "订单类型不能为空")

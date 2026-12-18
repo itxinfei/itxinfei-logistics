@@ -2,6 +2,9 @@ package com.itxinfei.logistics.feign.fallback;
 
 import com.itxinfei.logistics.DTO.OrderCancelDTO;
 import com.itxinfei.logistics.DTO.OrderDTO;
+import com.itxinfei.logistics.DTO.OrderImportRequestDTO;
+import com.itxinfei.logistics.DTO.OrderImportResultDTO;
+import com.itxinfei.logistics.DTO.OrderImportSubmitResultDTO;
 import com.itxinfei.logistics.DTO.OrderLocationDto;
 import com.itxinfei.logistics.DTO.OrderSearchDTO;
 import com.itxinfei.logistics.DTO.dashboard.OrderOverviewDTO;
@@ -160,5 +163,17 @@ public class OrderFeignFallback implements OrderFeign {
     public List<PendingOrderDTO> dashboardPending(Integer limit) {
         log.warn("远程调用 itxinfei-logistics-oms 失败: dashboardPending({}), 返回空列表", limit);
         return Collections.emptyList();
+    }
+
+    @Override
+    public List<OrderImportResultDTO> importPreview(OrderImportRequestDTO request) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: importPreview(), 返回空列表");
+        return Collections.emptyList();
+    }
+
+    @Override
+    public OrderImportSubmitResultDTO importSubmit(OrderImportRequestDTO request) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: importSubmit(), 返回空结果");
+        return new OrderImportSubmitResultDTO();
     }
 }

@@ -2,6 +2,9 @@ package com.itxinfei.logistics.feign;
 
 import com.itxinfei.logistics.DTO.OrderCancelDTO;
 import com.itxinfei.logistics.DTO.OrderDTO;
+import com.itxinfei.logistics.DTO.OrderImportRequestDTO;
+import com.itxinfei.logistics.DTO.OrderImportResultDTO;
+import com.itxinfei.logistics.DTO.OrderImportSubmitResultDTO;
 import com.itxinfei.logistics.DTO.OrderLocationDto;
 import com.itxinfei.logistics.DTO.OrderSearchDTO;
 import com.itxinfei.logistics.DTO.dashboard.OrderOverviewDTO;
@@ -150,6 +153,24 @@ public interface OrderFeign {
 
     @PostMapping("orderMsg")
     Map getOrderMsg(@RequestBody OrderDTO orderAddDto);
+
+    /**
+     * 批量导入预检（FEAT-002 / ORD-01）：只校验+试算，不落库。
+     *
+     * @param request 导入请求（文件名 + 操作人 + 行数据）
+     * @return 逐行结果（行号 + 字段级错误 + 试算金额）
+     */
+    @PostMapping("/import/preview")
+    List<OrderImportResultDTO> importPreview(@RequestBody OrderImportRequestDTO request);
+
+    /**
+     * 批量导入提交（FEAT-002 / ORD-01）：落批次 + 逐行独立事务建单，允许部分成功。
+     *
+     * @param request 导入请求
+     * @return 批次汇总 + 逐行结果
+     */
+    @PostMapping("/import/submit")
+    OrderImportSubmitResultDTO importSubmit(@RequestBody OrderImportRequestDTO request);
 
     @PostMapping("location/saveOrUpdate")
     OrderLocationDto saveOrUpdateLoccation(@RequestBody OrderLocationDto orderLocationDto);

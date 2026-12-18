@@ -5,12 +5,14 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.itxinfei.logistics.DTO.OrderCargoDto;
 import com.itxinfei.logistics.DTO.OrderDTO;
 import com.itxinfei.logistics.DTO.OrderSearchDTO;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.geo.GeoClient;
 import com.itxinfei.logistics.common.utils.IdConverter;
 import com.itxinfei.logistics.entity.Order;
+import com.itxinfei.logistics.entity.OrderCargo;
 import com.itxinfei.logistics.entity.fact.AddressCheckResult;
 import com.itxinfei.logistics.entity.fact.AddressRule;
 import com.itxinfei.logistics.enums.OrderDeliveryMode;
@@ -34,6 +36,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +68,14 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     @Autowired
     @Lazy
     private com.itxinfei.logistics.service.IPriceAgreementService priceAgreementService;
+
+    // 下单落库时的货物明细写入（FEAT-002：页面录单与批量导入共用 placeOrder，口径收口到服务层）
+    @Autowired
+    private com.itxinfei.logistics.service.IOrderCargoService orderCargoService;
+    @Autowired
+    private com.itxinfei.logistics.converter.OrderCargoConverter orderCargoConverter;
+    @Autowired
+    private com.itxinfei.logistics.converter.OrderConverter orderConverter;
 
     /**
      * 修改订单（重写以接入状态流转校验）
@@ -149,6 +160,102 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         }
         save(order);
         return order;
+    }
+
+    /**
+     * 按外部单号查订单（FEAT-002 幂等判定；同租户由多租户插件自动收敛）
+     */
+    @Override
+    public Order getByExternalNo(String externalNo) {
+        if (org.apache.commons.lang3.StringUtils.isBlank(externalNo)) {
+            return null;
+        }
+        return lambdaQuery().eq(Order::getExternalNo, externalNo)
+                .last("limit 1").one();
+    }
+
+    /**
+     * 下单（含计费、落库、货物明细；页面录单与批量导入共用）
+     *
+     * <p>与原 OrderController#save 语义保持一致，仅把入口从控制器收口到服务层，
+     * 并追加 FEAT-002 的外部单号幂等（命中既有订单直接返回，不重复建单）。</p>
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public OrderDTO placeOrder(OrderDTO orderDTO) {
+        log.info("[订单] 保存订单信息:{}", com.alibaba.fastjson2.JSON.toJSONString(orderDTO));
+        if (orderDTO == null || orderDTO.getOrderCargoDto() == null) {
+            log.warn("[订单] 保存失败：orderDTO或orderCargoDto为空");
+            return null;
+        }
+
+        // FEAT-002 幂等：同租户同外部单号已存在 → 直接返回既有订单（唯一键并发冲突也回读）
+        if (org.apache.commons.lang3.StringUtils.isNotBlank(orderDTO.getExternalNo())) {
+            Order existing = getByExternalNo(orderDTO.getExternalNo());
+            if (existing != null) {
+                log.info("[订单] 外部单号[{}]已存在，幂等返回既有订单: id={}",
+                        orderDTO.getExternalNo(), existing.getId());
+                return orderConverter.toDto(existing);
+            }
+        }
+
+        Map map = calculateAmount(orderDTO);
+        if (map == null || map.get("orderDto") == null) {
+            log.error("[订单] 计算运费失败，无法保存订单");
+            return null;
+        }
+        log.info("实时计算运费:{}", map);
+        orderDTO = (OrderDTO) map.get("orderDto");
+        if ("sender error msg".equals(orderDTO.getSenderAddress())
+                || "receiver error msg".equals(orderDTO.getReceiverAddress())) {
+            log.warn("[订单] 地址校验失败，订单未入库: senderAddr={}, receiverAddr={}",
+                    orderDTO.getSenderAddress(), orderDTO.getReceiverAddress());
+            return orderDTO;
+        }
+        if (!map.containsKey("amount")) {
+            log.error("[订单] 价格计算异常，未返回金额: orderId={}", orderDTO.getId());
+            throw new XfException("运费计算结果异常，请稍后重试");
+        }
+        // DTO（String）转实体（Long/Integer），currentAgencyId→currentOrgId
+        Order order = orderConverter.toEntity(orderDTO);
+        // toEntity 之后再设置，确保预计到达时间不被空值覆盖
+        order.setEstimatedArrivalTime(LocalDateTime.now().plus(2, ChronoUnit.DAYS));
+        order.setAmount(new BigDecimal(map.get("amount").toString()));
+        try {
+            saveOrder(order);
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            // 并发下两个请求同外部单号抢跑：唯一键 uk_tenant_external_no 兜底，回读既有订单按幂等处理
+            if (org.apache.commons.lang3.StringUtils.isBlank(orderDTO.getExternalNo())) {
+                throw e;
+            }
+            Order concurrent = getByExternalNo(orderDTO.getExternalNo());
+            if (concurrent == null) {
+                throw e;
+            }
+            log.warn("[订单] 外部单号[{}]并发写入冲突，回读既有订单: id={}",
+                    orderDTO.getExternalNo(), concurrent.getId());
+            return orderConverter.toDto(concurrent);
+        }
+        log.info("订单信息入库:{}", order);
+
+        // 订单入库后同步保存货物明细，避免订单缺少货物数据
+        OrderCargoDto cargoDto = orderDTO.getOrderCargoDto();
+        if (cargoDto != null) {
+            OrderCargo orderCargo = orderCargoConverter.toEntity(cargoDto);
+            orderCargo.setId(null);
+            orderCargo.setOrderId(order.getId());
+            orderCargo.setTransportOrderId(null);
+            // 缺失总重量时按 重量×数量 兜底计算
+            if (orderCargo.getTotalWeight() == null
+                    && orderCargo.getWeight() != null && orderCargo.getQuantity() != null) {
+                orderCargo.setTotalWeight(orderCargo.getWeight()
+                        .multiply(BigDecimal.valueOf(orderCargo.getQuantity())));
+            }
+            orderCargoService.saveSelective(orderCargo);
+            log.info("订单货物明细入库:{}", orderCargo);
+        }
+
+        return orderConverter.toDto(order);
     }
 
     /**
