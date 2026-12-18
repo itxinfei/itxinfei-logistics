@@ -7,13 +7,16 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.common.CustomIdGenerator;
 import com.itxinfei.logistics.entity.CarrierPayable;
 import com.itxinfei.logistics.entity.FreightBill;
+import com.itxinfei.logistics.entity.ExportLog;
 import com.itxinfei.logistics.entity.FreightBillDiffReason;
 import com.itxinfei.logistics.entity.OmsExceptionClaim;
+import com.itxinfei.logistics.entity.OrderFee;
 import com.itxinfei.logistics.entity.SettlementOrder;
 import com.itxinfei.logistics.mapper.FreightBillMapper;
 import com.itxinfei.logistics.service.ICarrierPayableService;
 import com.itxinfei.logistics.service.IExceptionClaimService;
 import com.itxinfei.logistics.service.IFreightBillService;
+import com.itxinfei.logistics.service.IOrderFeeService;
 import com.itxinfei.logistics.service.ISettlementOrderService;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
@@ -56,11 +59,21 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
     private IExceptionClaimService exceptionClaimService;
 
     @Autowired
+    private IOrderFeeService orderFeeService;
+
+    @Autowired
+    private com.itxinfei.logistics.mapper.ExportLogMapper exportLogMapper;
+
+    @Autowired
     private CustomIdGenerator idGenerator;
 
     /** 毛利差额率告警阈值（默认 2%，可用 finance.reconcile.diff-threshold 覆盖） */
     @Value("${finance.reconcile.diff-threshold:0.02}")
     private BigDecimal diffThreshold;
+
+    /** 账单信用账期天数（到期日 = 账期结束 + 该值，默认 30，可用 finance.bill.due-days 覆盖） */
+    @Value("${finance.bill.due-days:30}")
+    private int billDueDays;
 
     /** 理赔"已赔付"状态（真源在 StateTransitionValidator#validateExceptionClaimTransition） */
     private static final int CLAIM_STATUS_COMPENSATED = 3;
@@ -68,6 +81,13 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
     @Override
     @Transactional(rollbackFor = Exception.class)
     public FreightBill generate(String customerId, LocalDate periodStart, LocalDate periodEnd, Long operatorId) {
+        return generate(customerId, periodStart, periodEnd, operatorId, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public FreightBill generate(String customerId, LocalDate periodStart, LocalDate periodEnd, Long operatorId,
+                                String counterparty) {
         if (customerId == null || customerId.isBlank() || periodStart == null || periodEnd == null) {
             throw new IllegalArgumentException("客户id与账期起止不能为空");
         }
@@ -89,14 +109,7 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         }
 
         // ② 归集：该客户 应收 且 status∈{待对账,已对账} 且未归账(bill_id 为空) 且签收日落在账期内的结算单
-        List<SettlementOrder> settlements = settlementOrderService.lambdaQuery()
-                .eq(SettlementOrder::getSettleObjectId, customerId)
-                .eq(SettlementOrder::getDirection, SettlementOrder.DIRECTION_RECEIVABLE)
-                .in(SettlementOrder::getStatus, SettlementOrder.STATUS_PENDING, SettlementOrder.STATUS_RECONCILED)
-                .isNull(SettlementOrder::getBillId)
-                .ge(SettlementOrder::getPeriodStart, periodStart)
-                .le(SettlementOrder::getPeriodStart, periodEnd)
-                .list();
+        List<SettlementOrder> settlements = listSettleableSettlements(customerId, periodStart, periodEnd);
         if (settlements.isEmpty()) {
             log.warn("[账单] 账期内无可归集的应收结算单: customerId={}, period={}~{}", customerId, periodStart, periodEnd);
             return null;
@@ -104,17 +117,33 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
 
         // ③ 落账单（雪花id预生成，bill_no 落库前确定）
         Long billId = idGenerator.nextId(new FreightBill());
-        BigDecimal total = settlements.stream()
+        BigDecimal freight = settlements.stream()
                 .map(s -> s.getReceivableAmount() == null ? BigDecimal.ZERO : s.getReceivableAmount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // FEAT-014：附加费按 oms_order_fee 归集三类（PICKUP/DELIVERY/其余），与基础运费合成总额。
+        // 口径：freight=Σ结算单应收；附加费=出账时点快照，落库后固化，不随后续补录变动。
+        Map<String, BigDecimal> feeSum = sumOrderFees(settlements);
+        BigDecimal pickup = nullToZero(feeSum.get(FreightBill.ITEM_PICKUP));
+        BigDecimal delivery = nullToZero(feeSum.get(FreightBill.ITEM_DELIVERY));
+        BigDecimal valueAdded = nullToZero(feeSum.get(VALUE_ADDED_KEY));
+        BigDecimal total = freight.add(pickup).add(delivery).add(valueAdded);
+
         LocalDateTime now = LocalDateTime.now();
         FreightBill bill = new FreightBill();
         bill.setId(billId);
         bill.setBillNo("FB" + billId);
+        bill.setBillType(FreightBill.BILL_TYPE_RECEIVABLE);
         bill.setCustomerId(customerId);
+        // 对手方名称由 BFF 带入；缺失时回落 customer_id，不臆造名称
+        bill.setCounterparty(StringUtils.isBlank(counterparty) ? customerId : StringUtils.left(counterparty, 128));
         bill.setPeriodStart(periodStart);
         bill.setPeriodEnd(periodEnd);
+        bill.setDueDate(periodEnd.plusDays(Math.max(0, billDueDays)));
         bill.setOrderCount(settlements.size());
+        bill.setFreightAmount(freight);
+        bill.setPickupAmount(pickup);
+        bill.setDeliveryAmount(delivery);
+        bill.setValueAddedAmount(valueAdded);
         bill.setTotalAmount(total);
         bill.setStatus(FreightBill.STATUS_PENDING);
         bill.setCreateBy(operatorId);
@@ -124,6 +153,31 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         baseMapper.insert(bill);
 
         // ④ 回写结算单 bill_id（只回写本次归集的、仍为待对账/已对账且未归账的，避免覆盖他人并发归集）
+        writeBackBillIds(settlements, billId, now);
+        log.info("[账单] 生成成功: billNo={}, customerId={}, 归集结算单={} 笔, 应收总额={}",
+                bill.getBillNo(), customerId, settlements.size(), total);
+        return bill;
+    }
+
+    /**
+     * 归集可出账的结算单（抽为独立方法便于单测覆写；生产语义见调用处注释）。
+     */
+    protected List<SettlementOrder> listSettleableSettlements(String customerId, LocalDate periodStart,
+                                                             LocalDate periodEnd) {
+        return settlementOrderService.lambdaQuery()
+                .eq(SettlementOrder::getSettleObjectId, customerId)
+                .eq(SettlementOrder::getDirection, SettlementOrder.DIRECTION_RECEIVABLE)
+                .in(SettlementOrder::getStatus, SettlementOrder.STATUS_PENDING, SettlementOrder.STATUS_RECONCILED)
+                .isNull(SettlementOrder::getBillId)
+                .ge(SettlementOrder::getPeriodStart, periodStart)
+                .le(SettlementOrder::getPeriodStart, periodEnd)
+                .list();
+    }
+
+    /**
+     * 回写结算单 bill_id（条件更新，未命中只告警不抛——可能已被并发归集）。
+     */
+    protected void writeBackBillIds(List<SettlementOrder> settlements, Long billId, LocalDateTime now) {
         for (SettlementOrder s : settlements) {
             SettlementOrder upd = new SettlementOrder();
             upd.setId(s.getId());
@@ -137,9 +191,6 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
                 log.warn("[账单] 结算单 bill_id 回写未命中(可能已被并发归集): settlementId={}", s.getId());
             }
         }
-        log.info("[账单] 生成成功: billNo={}, customerId={}, 归集结算单={} 笔, 应收总额={}",
-                bill.getBillNo(), customerId, settlements.size(), total);
-        return bill;
     }
 
     @Override
@@ -153,13 +204,37 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
                 .map(s -> s.getReceivableAmount() == null ? BigDecimal.ZERO : s.getReceivableAmount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal billAmount = bill.getTotalAmount() == null ? BigDecimal.ZERO : bill.getTotalAmount();
-        // 差异标记：账单应收 vs Σ结算单应收（应恒为 0；非 0 仅展示，不自动改）
-        BigDecimal diff = billAmount.subtract(sum);
+
+        // FEAT-014 分项口径：账单快照四类（freight 来自结算单汇总，三类附加来自 oms_order_fee）
+        BigDecimal freight = nullToZero(bill.getFreightAmount());
+        BigDecimal pickup = nullToZero(bill.getPickupAmount());
+        BigDecimal delivery = nullToZero(bill.getDeliveryAmount());
+        BigDecimal valueAdded = nullToZero(bill.getValueAddedAmount());
+
+        // 附加费实时重算：与账单快照不同说明"出账后又有补录/调整"，需人工确认差异原因
+        Map<String, BigDecimal> feeSum = sumOrderFees(settlements);
+        BigDecimal pickupNow = nullToZero(feeSum.get(FreightBill.ITEM_PICKUP));
+        BigDecimal deliveryNow = nullToZero(feeSum.get(FreightBill.ITEM_DELIVERY));
+        BigDecimal valueAddedNow = nullToZero(feeSum.get(VALUE_ADDED_KEY));
+        BigDecimal surchargeNow = pickupNow.add(deliveryNow).add(valueAddedNow);
+        BigDecimal surchargeSnapshot = pickup.add(delivery).add(valueAdded);
+        boolean surchargeChanged = surchargeNow.compareTo(surchargeSnapshot) != 0;
+
+        // 差异标记：账单应收 vs Σ(结算单应收 + 当前附加费)。
+        // 恒为 0 表示账单与单据一致；非 0 只展示不自动改，需人工标记差异原因（FEAT-014 验收②）。
+        BigDecimal diff = billAmount.subtract(sum).subtract(surchargeNow);
 
         Map<String, Object> vo = new HashMap<>();
         vo.put("bill", bill);
         vo.put("settlements", settlements);
         vo.put("sumReceivable", sum);
+        vo.put("freightAmount", freight);
+        vo.put("pickupAmount", pickup);
+        vo.put("deliveryAmount", delivery);
+        vo.put("valueAddedAmount", valueAdded);
+        vo.put("surchargeSnapshot", surchargeSnapshot);
+        vo.put("surchargeCurrent", surchargeNow);
+        vo.put("surchargeChanged", surchargeChanged);
         vo.put("diff", diff);
 
         // 卡 B ⑤（《79》EXC-01 与结算勾稽）：赔付抵扣列——**只读展示**。
@@ -172,10 +247,7 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
                 .filter(Objects::nonNull)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         if (!orderIds.isEmpty()) {
-            List<OmsExceptionClaim> claims = exceptionClaimService.lambdaQuery()
-                    .eq(OmsExceptionClaim::getStatus, CLAIM_STATUS_COMPENSATED)
-                    .in(OmsExceptionClaim::getOrderId, orderIds)
-                    .list();
+            List<OmsExceptionClaim> claims = listCompensatedClaims(orderIds);
             for (OmsExceptionClaim claim : claims) {
                 BigDecimal amount = claim.getCompensateAmount() == null
                         ? BigDecimal.ZERO : claim.getCompensateAmount();
@@ -344,6 +416,157 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
                 .list();
     }
 
+    /** 增值/其他附加费的归集键（非 PICKUP、非 DELIVERY 的 fee_code 全部并入） */
+    private static final String VALUE_ADDED_KEY = "VALUE_ADDED";
+
+    /** 对账单导出列白名单（FEAT-014；与前端/CSV 表头一致，改列须同步导出留痕快照） */
+    private static final List<String> STATEMENT_EXPORT_COLUMNS = List.of(
+            "行类型", "账单号", "结算单号", "订单id", "账期起", "账期止",
+            "基础运费(元)", "取件费(元)", "派送费(元)", "增值/其他(元)", "应收合计(元)",
+            "状态", "差异(元)", "差异原因", "差异说明");
+
+    /** 账单状态文案（对外导出用，与前端标签一致） */
+    private static final Map<Integer, String> BILL_STATUS_LABELS = Map.of(
+            FreightBill.STATUS_PENDING, "待确认",
+            FreightBill.STATUS_CONFIRMED, "已确认",
+            FreightBill.STATUS_WRITTEN_OFF, "已核销",
+            FreightBill.STATUS_VOIDED, "已作废",
+            FreightBill.STATUS_DISPUTED, "争议中");
+
+    @Override
+    public List<Map<String, Object>> exportRows(Long billId, Long operatorId) {
+        FreightBill bill = baseMapper.selectById(billId);
+        if (bill == null) {
+            log.warn("[对账单] 导出失败：账单不存在: billId={}", billId);
+            return null;
+        }
+        List<SettlementOrder> settlements = listSettlements(billId);
+
+        BigDecimal freight = nullToZero(bill.getFreightAmount());
+        BigDecimal pickup = nullToZero(bill.getPickupAmount());
+        BigDecimal delivery = nullToZero(bill.getDeliveryAmount());
+        BigDecimal valueAdded = nullToZero(bill.getValueAddedAmount());
+        BigDecimal surcharge = pickup.add(delivery).add(valueAdded);
+        // 差异 = 账单总额 − Σ(结算单应收 + 当前附加费)；非 0 说明出账后附加费有变动
+        Map<String, BigDecimal> feeSum = sumOrderFees(settlements);
+        BigDecimal surchargeNow = nullToZero(feeSum.get(FreightBill.ITEM_PICKUP))
+                .add(nullToZero(feeSum.get(FreightBill.ITEM_DELIVERY)))
+                .add(nullToZero(feeSum.get(VALUE_ADDED_KEY)));
+        BigDecimal sumReceivable = settlements.stream()
+                .map(s -> s.getReceivableAmount() == null ? BigDecimal.ZERO : s.getReceivableAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal diff = nullToZero(bill.getTotalAmount()).subtract(sumReceivable).subtract(surchargeNow);
+        boolean hasDiff = diff.compareTo(BigDecimal.ZERO) != 0 || surcharge.compareTo(surchargeNow) != 0;
+
+        List<Map<String, Object>> rows = new java.util.ArrayList<>();
+        // ① 账单头行：承载分项、总额、状态与差异标记（差异原因人工标记后随导出下发）
+        Map<String, Object> head = new java.util.LinkedHashMap<>();
+        head.put("行类型", "账单头");
+        head.put("账单号", bill.getBillNo() == null ? "" : bill.getBillNo());
+        head.put("结算单号", "");
+        head.put("订单id", "");
+        head.put("账期起", bill.getPeriodStart() == null ? "" : bill.getPeriodStart().toString());
+        head.put("账期止", bill.getPeriodEnd() == null ? "" : bill.getPeriodEnd().toString());
+        head.put("基础运费(元)", freight.toPlainString());
+        head.put("取件费(元)", pickup.toPlainString());
+        head.put("派送费(元)", delivery.toPlainString());
+        head.put("增值/其他(元)", valueAdded.toPlainString());
+        head.put("应收合计(元)", nullToZero(bill.getTotalAmount()).toPlainString());
+        head.put("状态", BILL_STATUS_LABELS.getOrDefault(
+                bill.getStatus() == null ? -1 : bill.getStatus(), String.valueOf(bill.getStatus())));
+        head.put("差异(元)", hasDiff ? diff.toPlainString() : "0.00");
+        head.put("差异原因", hasDiff ? StringUtils.defaultString(bill.getDiffReason(), "") : "");
+        head.put("差异说明", hasDiff ? StringUtils.defaultString(bill.getDiffNote(), "") : "");
+        rows.add(head);
+
+        // ② 明细行：每张结算单一笔应收；差异属性随账单头（行级无独立口径，不伪造行级差异）
+        for (SettlementOrder s : settlements) {
+            Map<String, Object> row = new java.util.LinkedHashMap<>();
+            row.put("行类型", "结算单");
+            row.put("账单号", bill.getBillNo() == null ? "" : bill.getBillNo());
+            row.put("结算单号", s.getSettlementNo() == null ? "" : s.getSettlementNo());
+            row.put("订单id", s.getOrderId() == null ? "" : String.valueOf(s.getOrderId()));
+            row.put("账期起", s.getPeriodStart() == null ? "" : s.getPeriodStart().toString());
+            row.put("账期止", s.getPeriodEnd() == null ? "" : s.getPeriodEnd().toString());
+            row.put("基础运费(元)", nullToZero(s.getReceivableAmount()).toPlainString());
+            row.put("取件费(元)", "");
+            row.put("派送费(元)", "");
+            row.put("增值/其他(元)", "");
+            row.put("应收合计(元)", nullToZero(s.getReceivableAmount()).toPlainString());
+            row.put("状态", "");
+            row.put("差异(元)", hasDiff ? diff.toPlainString() : "0.00");
+            row.put("差异原因", hasDiff ? StringUtils.defaultString(bill.getDiffReason(), "") : "");
+            row.put("差异说明", hasDiff ? StringUtils.defaultString(bill.getDiffNote(), "") : "");
+            rows.add(row);
+        }
+
+        // ③ 导出留痕：谁、何时、什么条件、哪几列、多少行
+        Long logId = idGenerator.nextId(new ExportLog());
+        ExportLog exportLog = new ExportLog();
+        exportLog.setId(logId);
+        exportLog.setExportNo("EX" + logId);
+        exportLog.setBizType(ExportLog.BIZ_FREIGHT_BILL_STATEMENT);
+        exportLog.setQueryParams(StringUtils.left("billId=" + billId + "&billNo=" + bill.getBillNo(), 500));
+        exportLog.setColumnWhitelist(StringUtils.left(String.join(",", STATEMENT_EXPORT_COLUMNS), 500));
+        exportLog.setRowCount(rows.size());
+        exportLog.setOperatorId(operatorId);
+        exportLog.setCreateTime(LocalDateTime.now());
+        exportLogMapper.insert(exportLog);
+        log.info("[对账单] 导出完成: billNo={}, 行数={}, 操作人={}, 留痕号={}",
+                bill.getBillNo(), rows.size(), operatorId, exportLog.getExportNo());
+        return rows;
+    }
+
+    /**
+     * 按费用项编码归集订单附加费（FEAT-014）。
+     *
+     * <p>PICKUP → 取件费；DELIVERY → 派送费；其余 fee_code（燃油/超重/等待/过路/装卸/空返…）→ 增值/其他。
+     * 数据源唯一：{@code oms_order_fee}（订单级费用快照），不读 oms_fee_item 配置，
+     * 因此补录、比例项、停用的历史明细都能被如实计入。</p>
+     *
+     * @return key ∈ {PICKUP, DELIVERY, VALUE_ADDED} → 金额；无数据返回空 Map
+     */
+    private Map<String, BigDecimal> sumOrderFees(List<SettlementOrder> settlements) {
+        List<String> orderIds = settlements.stream()
+                .map(SettlementOrder::getOrderId)
+                .filter(Objects::nonNull)
+                .map(String::valueOf)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<String, BigDecimal> result = new HashMap<>();
+        if (orderIds.isEmpty()) {
+            return result;
+        }
+        List<OrderFee> fees = listOrderFees(orderIds);
+        for (OrderFee fee : fees) {
+            BigDecimal amount = fee.getAmount() == null ? BigDecimal.ZERO : fee.getAmount();
+            String key = FreightBill.ITEM_PICKUP.equals(fee.getFeeCode()) ? FreightBill.ITEM_PICKUP
+                    : FreightBill.ITEM_DELIVERY.equals(fee.getFeeCode()) ? FreightBill.ITEM_DELIVERY
+                    : VALUE_ADDED_KEY;
+            result.merge(key, amount, BigDecimal::add);
+        }
+        return result;
+    }
+
+    /**
+     * 查这批订单的"已赔付"理赔（抽为独立方法便于单测覆写；只读展示，不参与 diff）。
+     */
+    protected List<OmsExceptionClaim> listCompensatedClaims(Set<Long> orderIds) {
+        return exceptionClaimService.lambdaQuery()
+                .eq(OmsExceptionClaim::getStatus, CLAIM_STATUS_COMPENSATED)
+                .in(OmsExceptionClaim::getOrderId, orderIds)
+                .list();
+    }
+
+    /**
+     * 查这批订单的附加费明细（抽为独立方法便于单测覆写；生产走 oms_order_fee 全量，不按 source 过滤）。
+     */
+    protected List<OrderFee> listOrderFees(List<String> orderIds) {
+        return orderFeeService.lambdaQuery()
+                .in(OrderFee::getOrderId, orderIds)
+                .list();
+    }
+
     @Override
     public Map<String, Object> diffDetail(Long billId) {
         FreightBill bill = baseMapper.selectById(billId);
@@ -430,11 +653,28 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
     }
 
     @Override
-    public IPage<FreightBill> page(Integer page, Integer pageSize, String billNo, String customerId, Integer status) {
+    public IPage<FreightBill> page(Integer page, Integer pageSize, String billNo, String customerId, Integer status,
+                                   String billType, String counterparty) {
         return lambdaQuery()
                 .like(StringUtils.isNotBlank(billNo), FreightBill::getBillNo, billNo)
                 .eq(StringUtils.isNotBlank(customerId), FreightBill::getCustomerId, customerId)
                 .eq(status != null, FreightBill::getStatus, status)
+                .eq(StringUtils.isNotBlank(billType), FreightBill::getBillType, billType)
+                .like(StringUtils.isNotBlank(counterparty), FreightBill::getCounterparty, counterparty)
+                .orderByDesc(FreightBill::getCreateTime)
+                .page(new Page<>(PageQuery.normalizePage(page, pageSize),
+                        PageQuery.normalizeSize(page, pageSize)));
+    }
+
+    @Override
+    public IPage<FreightBill> statementPage(Integer page, Integer pageSize, String customerId, Integer status,
+                                           String billType, String counterparty) {
+        return lambdaQuery()
+                .eq(FreightBill::getCustomerId, customerId)
+                .ne(FreightBill::getStatus, FreightBill.STATUS_VOIDED)
+                .eq(status != null, FreightBill::getStatus, status)
+                .eq(StringUtils.isNotBlank(billType), FreightBill::getBillType, billType)
+                .like(StringUtils.isNotBlank(counterparty), FreightBill::getCounterparty, counterparty)
                 .orderByDesc(FreightBill::getCreateTime)
                 .page(new Page<>(PageQuery.normalizePage(page, pageSize),
                         PageQuery.normalizeSize(page, pageSize)));

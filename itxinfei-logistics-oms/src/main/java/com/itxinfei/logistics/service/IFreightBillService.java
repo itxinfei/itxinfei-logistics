@@ -32,6 +32,17 @@ public interface IFreightBillService extends IService<FreightBill> {
     FreightBill generate(String customerId, LocalDate periodStart, LocalDate periodEnd, Long operatorId);
 
     /**
+     * 生成账单（带对手方名称，FEAT-014）。
+     *
+     * <p>oms 无会员/客户查询能力，{@code counterparty} 由 web-manager 解析客户名后传入；
+     * 为空时回落 {@code customerId}（页面显示为 id，不臆造名称）。</p>
+     *
+     * @param counterparty 对手方名称快照，可空
+     */
+    FreightBill generate(String customerId, LocalDate periodStart, LocalDate periodEnd, Long operatorId,
+                         String counterparty);
+
+    /**
      * 对账视图：账单头 + 归集的结算单列表 + 差异标记（账单 total_amount vs Σ结算单 receivable_amount）。
      *
      * @param billId 账单id
@@ -129,6 +140,28 @@ public interface IFreightBillService extends IService<FreightBill> {
     List<SettlementOrder> listSettlements(Long billId);
 
     /**
+     * 客户对账单列表（FEAT-014）：限本客户、排除已作废。
+     *
+     * <p>与 {@link #page} 的区别：{@code customerId} 必填（不允许不传查全部）、
+     * 过滤掉已作废账单（作废对客户不可见）。归属校验由 BFF 完成，本方法只按传入的 customerId 收敛。</p>
+     */
+    com.baomidou.mybatisplus.core.metadata.IPage<FreightBill> statementPage(Integer page, Integer pageSize,
+                                                                         String customerId, Integer status,
+                                                                         String billType, String counterparty);
+
+    /**
+     * 对账单导出行（FEAT-014 验收②：可导出 + 差异行带原因标记）。
+     *
+     * <p>首行为账单头（账期/分项/总额/状态/差异/差异原因），其后每张归集结算单一明细行；
+     * 列白名单固定并落 {@code oms_export_log} 留痕（谁、何时、什么条件、哪几列、多少行）。</p>
+     *
+     * @param billId     账单id
+     * @param operatorId 操作人id（客户端=会员对应账号；管理端=登录用户）
+     * @return 导出行（LinkedHashMap 保序）；账单不存在返回 null
+     */
+    List<Map<String, Object>> exportRows(Long billId, Long operatorId);
+
+    /**
      * 账单分页列表（管理端列表页，2026-10-19 前端收口补齐）。
      *
      * @param page       页码（1 起）
@@ -136,9 +169,12 @@ public interface IFreightBillService extends IService<FreightBill> {
      * @param billNo     账单号（模糊，可空）
      * @param customerId 客户id（精确，可空）
      * @param status     状态（可空）
+     * @param billType   账单类型（精确，可空；FEAT-014）
+     * @param counterparty 对手方名称（模糊，可空；FEAT-014）
      * @return 分页结果，createTime 倒序
      */
-    IPage<FreightBill> page(Integer page, Integer pageSize, String billNo, String customerId, Integer status);
+    IPage<FreightBill> page(Integer page, Integer pageSize, String billNo, String customerId, Integer status,
+                            String billType, String counterparty);
 
     /**
      * RPT-04 账期回款：按客户统计应收账龄四桶与回款率（《79》卡 E ②）。

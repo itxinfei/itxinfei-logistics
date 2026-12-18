@@ -45,11 +45,12 @@ public class FreightBillController {
         return null;
     }
 
-    @Operation(summary = "生成账单（归集应收结算单）")
+    @Operation(summary = "生成账单（归集应收结算单，含附加费分项）")
     @PostMapping("/generate")
     public Result generate(@RequestParam("customerId") String customerId,
                            @RequestParam("periodStart") LocalDate periodStart,
-                           @RequestParam("periodEnd") LocalDate periodEnd) {
+                           @RequestParam("periodEnd") LocalDate periodEnd,
+                           @RequestParam(value = "counterparty", required = false) String counterparty) {
         Result deny = denyIfNoIdentity();
         if (deny != null) {
             return deny;
@@ -58,7 +59,8 @@ public class FreightBillController {
             return Result.error(400, "客户id与账期起止不能为空");
         }
         try {
-            FreightBill bill = freightBillService.generate(customerId, periodStart, periodEnd, currentOperator());
+            FreightBill bill = freightBillService.generate(customerId, periodStart, periodEnd, currentOperator(),
+                    counterparty);
             if (bill == null) {
                 return Result.error(400, "无可归集的应收结算单，或同客户同账期账单已存在（幂等拒绝）");
             }
@@ -74,12 +76,15 @@ public class FreightBillController {
                        @RequestParam(value = "pageSize", required = false) Integer pageSize,
                        @RequestParam(value = "billNo", required = false) String billNo,
                        @RequestParam(value = "customerId", required = false) String customerId,
-                       @RequestParam(value = "status", required = false) Integer status) {
+                       @RequestParam(value = "status", required = false) Integer status,
+                       @RequestParam(value = "billType", required = false) String billType,
+                       @RequestParam(value = "counterparty", required = false) String counterparty) {
         Result deny = denyIfNoIdentity();
         if (deny != null) {
             return deny;
         }
-        return Result.ok().put("data", freightBillService.page(page, pageSize, billNo, customerId, status));
+        return Result.ok().put("data",
+                freightBillService.page(page, pageSize, billNo, customerId, status, billType, counterparty));
     }
 
     @Operation(summary = "对账视图（账单头+结算单列表+差异标记）")

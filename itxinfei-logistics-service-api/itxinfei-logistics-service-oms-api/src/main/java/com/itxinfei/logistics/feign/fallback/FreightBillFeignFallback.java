@@ -13,15 +13,16 @@ import org.springframework.stereotype.Component;
 public class FreightBillFeignFallback implements FreightBillFeign {
 
     @Override
-    public Result generate(String customerId, String periodStart, String periodEnd) {
+    public Result generate(String customerId, String periodStart, String periodEnd, String counterparty) {
         log.warn("远程调用 itxinfei-logistics-oms 失败: generate(customerId={}, period={}~{})", customerId, periodStart, periodEnd);
         return Result.error("服务降级，账单生成失败");
     }
 
     @Override
-    public Result page(Integer page, Integer pageSize, String billNo, String customerId, Integer status) {
-        log.warn("远程调用 itxinfei-logistics-oms 失败: page(page={}, pageSize={}, billNo={}, customerId={}, status={})",
-                page, pageSize, billNo, customerId, status);
+    public Result page(Integer page, Integer pageSize, String billNo, String customerId, Integer status,
+                       String billType, String counterparty) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: page(page={}, pageSize={}, billNo={}, customerId={}, status={}, billType={}, counterparty={})",
+                page, pageSize, billNo, customerId, status, billType, counterparty);
         return Result.error("服务降级，账单列表获取失败");
     }
 

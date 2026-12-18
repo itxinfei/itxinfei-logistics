@@ -82,6 +82,8 @@ const load = async () => {
 const goAddress = () => uni.navigateTo({ url: '/pages/customer/address/list' });
 // 标签页用 switchTab，保留页面栈与筛选状态；其余页面用 navigateTo
 const goMailingList = () => uni.switchTab({ url: '/pages/customer/mailing/list' });
+// 账单页是普通页面（非 tab），用 navigateTo 保留「我的」页面栈
+const goStatement = () => uni.navigateTo({ url: '/pages/customer/statement/list' });
 const goAgency = () => uni.navigateTo({ url: '/pages/customer/agency/list' });
 const goAbout = () => uni.showToast({ title: '心飞物流 v1.0', icon: 'none' });
 const goService = () => uni.showToast({ title: '客服热线即将开放', icon: 'none' });
@@ -92,6 +94,7 @@ const menuGroups = [
     title: '寄件服务',
     items: [
       { text: '我的运单', icon: 'order', click: goMailingList },
+      { text: '我的账单', icon: 'rmb', click: goStatement },
       { text: '网点查询', icon: 'map', click: goAgency },
     ],
   },

@@ -21,14 +21,17 @@ public interface FreightBillFeign {
     @PostMapping("/generate")
     Result generate(@RequestParam("customerId") String customerId,
                     @RequestParam("periodStart") String periodStart,
-                    @RequestParam("periodEnd") String periodEnd);
+                    @RequestParam("periodEnd") String periodEnd,
+                    @RequestParam(value = "counterparty", required = false) String counterparty);
 
     @GetMapping("/page")
     Result page(@RequestParam(value = "page", required = false) Integer page,
                 @RequestParam(value = "pageSize", required = false) Integer pageSize,
                 @RequestParam(value = "billNo", required = false) String billNo,
                 @RequestParam(value = "customerId", required = false) String customerId,
-                @RequestParam(value = "status", required = false) Integer status);
+                @RequestParam(value = "status", required = false) Integer status,
+                @RequestParam(value = "billType", required = false) String billType,
+                @RequestParam(value = "counterparty", required = false) String counterparty);
 
     @GetMapping("/{id}")
     Result reconcile(@PathVariable("id") Long id);

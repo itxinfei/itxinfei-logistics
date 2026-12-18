@@ -47,7 +47,7 @@
       <u-button type="primary" plain size="mini" text="立即补传" :loading="flushing" @click="manualFlush" />
     </view>
 
-    <!-- 次要入口：三宫格图标卡，不做下划线文字链 -->
+    <!-- 次要入口：图标宫格卡，不做下划线文字链 -->
     <view class="quick-grid">
       <view
         v-for="q in quickLinks"
@@ -166,11 +166,13 @@ const goMailing = () => uni.navigateTo({ url: '/pages/customer/mailing/create' }
 const goAddress = () => uni.navigateTo({ url: '/pages/customer/address/list' });
 const goAgency = () => uni.navigateTo({ url: '/pages/customer/agency/list' });
 const goPriceQuery = () => uni.navigateTo({ url: '/pages/customer/price/query' });
+const goStatement = () => uni.navigateTo({ url: '/pages/customer/statement/list' });
 
 const quickLinks = [
   { text: '地址簿', icon: 'map', click: goAddress },
   { text: '网点查询', icon: 'home', click: goAgency },
   { text: '运费查询', icon: 'rmb', click: goPriceQuery },
+  { text: '我的账单', icon: 'order', click: goStatement },
 ];
 
 const goSearch = () => {

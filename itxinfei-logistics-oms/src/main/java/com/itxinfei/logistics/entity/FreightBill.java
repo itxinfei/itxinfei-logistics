@@ -47,6 +47,16 @@ public class FreightBill implements Serializable {
     /** 状态：争议中（客户对金额有异议，暂停流转，不进核销统计） */
     public static final int STATUS_DISPUTED = 4;
 
+    // ===== FEAT-014 账单类型与分项口径（用户 2026-12-18 拍板 A：附加费计入总额）=====
+
+    /** 账单类型：应收（本期唯一值，预留应付/调整单） */
+    public static final String BILL_TYPE_RECEIVABLE = "RECEIVABLE";
+
+    /** 分项费用编码：取件费（对齐 oms_fee_item.fee_code） */
+    public static final String ITEM_PICKUP = "PICKUP";
+    /** 分项费用编码：派送费 */
+    public static final String ITEM_DELIVERY = "DELIVERY";
+
     /**
      * ID
      */
@@ -57,6 +67,16 @@ public class FreightBill implements Serializable {
      * 账单号（FB+雪花）
      */
     private String billNo;
+
+    /**
+     * 账单类型：RECEIVABLE 应收（本期唯一值，见 {@link #BILL_TYPE_RECEIVABLE}）
+     */
+    private String billType;
+
+    /**
+     * 对手方名称快照（客户名；oms 无会员查询能力，由 BFF 生成时带入，缺省=customerId）
+     */
+    private String counterparty;
 
     /**
      * 客户id（对齐 oms_settlement_order.settle_object_id，散客=GUEST）
@@ -74,14 +94,32 @@ public class FreightBill implements Serializable {
     private LocalDate periodEnd;
 
     /**
+     * 付款到期日（= 账期结束 + finance.bill.due-days，默认 30 天；客户端账单页按此提示账期）
+     */
+    private LocalDate dueDate;
+
+    /**
      * 结算单数（归集的应收结算单条数）
      */
     private Integer orderCount;
 
     /**
-     * 应收总额（=Σ归集结算单 receivable_amount）
+     * 应收总额（= freightAmount + pickupAmount + deliveryAmount + valueAddedAmount；
+     * 生成时按账单快照固化，账期内不随后续附加费变动而变）
      */
     private BigDecimal totalAmount;
+
+    /** 基础运费分项（= Σ归集结算单 receivable_amount，与 oms_freight_detail.FREIGHT 同值） */
+    private BigDecimal freightAmount;
+
+    /** 取件费分项（Σ oms_order_fee fee_code=PICKUP） */
+    private BigDecimal pickupAmount;
+
+    /** 派送费分项（Σ oms_order_fee fee_code=DELIVERY） */
+    private BigDecimal deliveryAmount;
+
+    /** 其他增值/附加费分项（Σ oms_order_fee 其余 fee_code：燃油/超重/等待/过路/装卸/空返等） */
+    private BigDecimal valueAddedAmount;
 
     /**
      * 状态：0待确认 1已确认 2已核销 3已作废 4争议中

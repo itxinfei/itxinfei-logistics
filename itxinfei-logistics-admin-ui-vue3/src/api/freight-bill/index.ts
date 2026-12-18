@@ -52,16 +52,37 @@ export const SETTLEMENT_STATUS_LABELS: Record<number, string> = {
 export interface FreightBillRecord {
   id: string;
   billNo: string;
+  /** 账单类型：RECEIVABLE 应收（本期唯一值，预留应付/调整单） */
+  billType?: string;
+  /** 对手方名称快照（客户名；生成时由管理端带入，缺省=customerId） */
+  counterparty?: string;
   /** 客户id（对齐结算单 settle_object_id，散客=GUEST） */
   customerId: string;
   periodStart: string;
   periodEnd: string;
+  /** 付款到期日（= 账期结束 + finance.bill.due-days，默认 30 天） */
+  dueDate?: string;
   /** 归集结算单条数 */
   orderCount: number;
-  /** 应收总额（=Σ归集结算单 receivable_amount） */
+  /**
+   * 应收总额（FEAT-014 拍板 A：= 基础运费 + 取件费 + 派送费 + 增值/其他；
+   * 出账时按账单快照固化，不随后续附加费变动而变）
+   */
   totalAmount: number;
+  /** 基础运费分项（Σ归集结算单 receivable_amount） */
+  freightAmount?: number;
+  /** 取件费分项（Σ oms_order_fee fee_code=PICKUP） */
+  pickupAmount?: number;
+  /** 派送费分项（Σ oms_order_fee fee_code=DELIVERY） */
+  deliveryAmount?: number;
+  /** 增值/其他分项（Σ oms_order_fee 其余 fee_code） */
+  valueAddedAmount?: number;
   status: FreightBillStatus;
   remark?: string;
+  /** 差异原因枚举（FreightBillDiffReason，人工标记） */
+  diffReason?: string;
+  /** 差异补充说明（人工填写，最多 200 字） */
+  diffNote?: string;
   /** 作废操作人id / 时间 / 原因（status=3 时必填项） */
   voidBy?: string;
   voidTime?: string;
@@ -89,7 +110,18 @@ export interface ReconcileView {
   settlements: SettlementOrderRecord[];
   /** Σ结算单应收 */
   sumReceivable: number;
-  /** 差异 = 账单总额 - Σ应收（0 为平） */
+  /** 四个分项快照（与 bill 同值，单独下发便于前端不必重算） */
+  freightAmount?: number;
+  pickupAmount?: number;
+  deliveryAmount?: number;
+  valueAddedAmount?: number;
+  /** 附加费快照合计（pickup+delivery+valueAdded） */
+  surchargeSnapshot?: number;
+  /** 附加费当前实时合计（出账后补录/调整会与之不符） */
+  surchargeCurrent?: number;
+  /** 附加费快照与当前不一致 → 账单金额可能需人工核对 */
+  surchargeChanged?: boolean;
+  /** 差异 = 账单总额 - Σ应收 - 当前附加费（0 为平；非 0 只展示，需人工标记原因） */
   diff: number;
   /**
    * 赔付抵扣（《79》卡 B ⑤，只读展示）：按订单ID归集的已赔付金额，键是订单ID字符串。
@@ -100,12 +132,38 @@ export interface ReconcileView {
   claimDeductTotal?: number;
 }
 
+/** 对账单导出行（oms exportRows：首行账单头 + 每张结算单一行；键即列白名单，值为字符串） */
+export type StatementRow = Record<string, string>;
+
+/** 对账单导出列白名单（与后端 STATEMENT_EXPORT_COLUMNS 一致，顺序即导出顺序） */
+export const STATEMENT_EXPORT_COLUMNS = [
+  "行类型",
+  "账单号",
+  "结算单号",
+  "订单id",
+  "账期起",
+  "账期止",
+  "基础运费(元)",
+  "取件费(元)",
+  "派送费(元)",
+  "增值/其他(元)",
+  "应收合计(元)",
+  "状态",
+  "差异(元)",
+  "差异原因",
+  "差异说明",
+] as const;
+
 export interface FreightBillQuery {
   page: number;
   pageSize: number;
   billNo?: string;
   customerId?: string;
   status?: number;
+  /** 账单类型：RECEIVABLE（本期唯一值） */
+  billType?: string;
+  /** 对手方名称（模糊） */
+  counterparty?: string;
 }
 
 /** 差异原因枚举（后端 FreightBillDiffReason，白名单，禁自由文本） */
@@ -153,12 +211,25 @@ const FreightBillAPI = {
     });
   },
 
-  /** 生成账单（归集该客户该账期应收结算单） */
-  generate(customerId: string, periodStart: string, periodEnd: string) {
+  /**
+   * 生成账单（归集该客户该账期应收结算单）
+   *
+   * counterparty 可选：账单「对手方」名称快照。不传时由 oms 回落 customerId；
+   * 管理端拿到会员名后一并带上，客户端账单与导出更好读（FEAT-014）。
+   */
+  generate(customerId: string, periodStart: string, periodEnd: string, counterparty?: string) {
     return request<unknown, unknown>({
       url: `${BASE_URL}/generate`,
       method: "post",
-      params: { customerId, periodStart, periodEnd },
+      params: { customerId, periodStart, periodEnd, counterparty },
+    });
+  },
+
+  /** 对账单导出行（GET /statement/{id}/export，列白名单 + 差异行原因标记） */
+  statementExport(id: string) {
+    return request<unknown, StatementRow[]>({
+      url: `/api/manager/statement/${id}/export`,
+      method: "get",
     });
   },
 

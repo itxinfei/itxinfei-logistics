@@ -1,8 +1,10 @@
 package com.itxinfei.logistics.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.itxinfei.logistics.DTO.MemberDTO;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.FreightBillFeign;
+import com.itxinfei.logistics.feign.MemberFeign;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ManagerFreightBillController {
 
     private final FreightBillFeign freightBillFeign;
+    private final MemberFeign memberFeign;
 
     @Operation(summary = "账单分页列表")
     @GetMapping("/page")
@@ -36,17 +39,36 @@ public class ManagerFreightBillController {
                        @RequestParam(value = "pageSize", required = false) Integer pageSize,
                        @RequestParam(value = "billNo", required = false) String billNo,
                        @RequestParam(value = "customerId", required = false) String customerId,
-                       @RequestParam(value = "status", required = false) Integer status) {
-        return freightBillFeign.page(page, pageSize, billNo, customerId, status);
+                       @RequestParam(value = "status", required = false) Integer status,
+                       @RequestParam(value = "billType", required = false) String billType,
+                       @RequestParam(value = "counterparty", required = false) String counterparty) {
+        return freightBillFeign.page(page, pageSize, billNo, customerId, status, billType, counterparty);
     }
 
-    @Operation(summary = "生成账单（归集应收结算单）")
+    @Operation(summary = "生成账单（归集应收结算单，含附加费分项）")
     @PostMapping("/generate")
     @SaCheckPermission("finance:freight-bill:generate")
     public Result generate(@RequestParam("customerId") String customerId,
                            @RequestParam("periodStart") String periodStart,
-                           @RequestParam("periodEnd") String periodEnd) {
-        return freightBillFeign.generate(customerId, periodStart, periodEnd);
+                           @RequestParam("periodEnd") String periodEnd,
+                           @RequestParam(value = "counterparty", required = false) String counterparty) {
+        return freightBillFeign.generate(customerId, periodStart, periodEnd, resolveCounterparty(customerId, counterparty));
+    }
+
+    /**
+     * 对手方名称解析：优先用前端显式传入；为空时按 customerId（= member_info.id）查会员名。
+     * 查不到/远程失败一律回落 null，由 oms 侧再回落 customerId——不臆造名称、不因解析失败阻断出账。
+     */
+    private String resolveCounterparty(String customerId, String counterparty) {
+        if (org.apache.commons.lang3.StringUtils.isNotBlank(counterparty)) {
+            return counterparty;
+        }
+        try {
+            MemberDTO member = memberFeign.detail(customerId);
+            return member == null ? null : member.getName();
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     @Operation(summary = "对账视图（账单头+结算单列表+差异标记）")

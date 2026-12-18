@@ -83,14 +83,24 @@
           </el-table-column>
           <el-table-column prop="billNo" label="账单号" min-width="170" show-overflow-tooltip align="center"/>
           <el-table-column prop="customerId" label="客户ID" min-width="140" show-overflow-tooltip align="center"/>
+          <el-table-column label="对手方" min-width="140" show-overflow-tooltip align="center">
+            <template #default="scope">{{ (scope.row as FreightBillRecord).counterparty || (scope.row as FreightBillRecord).customerId }}</template>
+          </el-table-column>
           <el-table-column label="账期" min-width="190" align="center">
             <template #default="scope">{{ periodRange(scope.row as FreightBillRecord) }}</template>
+          </el-table-column>
+          <el-table-column label="付款到期日" width="110" align="center">
+            <template #default="scope">{{ (scope.row as FreightBillRecord).dueDate ?? "-" }}</template>
           </el-table-column>
           <el-table-column prop="orderCount" label="结算单数" width="90" align="center" />
           <el-table-column label="应收总额(元)" width="130" align="center">
             <template #default="scope">
               <span class="amount-strong">{{ money(scope.row.totalAmount) }}</span>
             </template>
+          </el-table-column>
+          <!-- FEAT-014：总额口径 = 基础运费 + 取件 + 派送 + 增值/其他，列里直接摊开，避免只看到总数 -->
+          <el-table-column label="费用分项(元)" min-width="190" show-overflow-tooltip align="center">
+            <template #default="scope">{{ itemBreakdown(scope.row as FreightBillRecord) }}</template>
           </el-table-column>
           <el-table-column label="状态" width="90" align="center">
             <template #default="scope">
@@ -99,7 +109,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="190" align="center">
+          <el-table-column label="操作" width="250" align="center">
             <template #default="scope">
               <el-button
                 v-hasPerm="'finance:freight-bill:detail'"
@@ -108,6 +118,14 @@
                 @click="openReconcile(scope.row as FreightBillRecord)"
               >
                 对账
+              </el-button>
+              <el-button
+                v-hasPerm="'finance:freight-bill:detail'"
+                link
+                type="primary"
+                @click="handleExportStatement(scope.row as FreightBillRecord)"
+              >
+                导出
               </el-button>
               <el-button
                 v-if="scope.row.status === FreightBillStatus.PENDING"
@@ -296,7 +314,7 @@
             type="success"
             :closable="false"
             show-icon
-            title="账实相符：账单总额与结算单应收合计一致"
+            title="账实相符：账单总额 = Σ结算单应收 + 当前附加费"
             class="mb-3"
           />
           <el-alert
@@ -304,13 +322,15 @@
             type="warning"
             :closable="false"
             show-icon
-            :title="`存在差异：账单总额比结算单应收合计${view.diff > 0 ? '多' : '少'} ${money(Math.abs(view.diff))} 元，请核实`"
+            :title="diffAlertTitle"
             class="mb-3"
           />
 
           <el-descriptions :column="2" border size="small">
             <el-descriptions-item label="账单号">{{ view.bill.billNo }}</el-descriptions-item>
+            <el-descriptions-item label="对手方">{{ view.bill.counterparty || view.bill.customerId }}</el-descriptions-item>
             <el-descriptions-item label="客户ID">{{ view.bill.customerId }}</el-descriptions-item>
+            <el-descriptions-item label="付款到期日">{{ view.bill.dueDate ?? "-" }}</el-descriptions-item>
             <el-descriptions-item label="账期">{{ periodRange(view.bill) }}</el-descriptions-item>
             <el-descriptions-item label="状态">
               <el-tag :type="statusTagType(view.bill.status)" effect="plain">
@@ -327,6 +347,37 @@
             <el-descriptions-item label="创建时间">{{ view.bill.createTime ?? "-" }}</el-descriptions-item>
             <el-descriptions-item label="备注" :span="2">{{ view.bill.remark || "-" }}</el-descriptions-item>
           </el-descriptions>
+
+          <!-- FEAT-014：总额 = 四类分项之和，摊开看；附加费出账后变动时给出提示 -->
+          <div class="detail-section-title">费用分项（出账快照）</div>
+          <div class="diff-grid">
+            <div class="diff-cell">
+              <span class="diff-cell__label">基础运费</span>
+              <span class="diff-cell__value">{{ feeMoney(view.freightAmount ?? view.sumReceivable) }}</span>
+            </div>
+            <div class="diff-cell">
+              <span class="diff-cell__label">取件费</span>
+              <span class="diff-cell__value">{{ feeMoney(view.pickupAmount) }}</span>
+            </div>
+            <div class="diff-cell">
+              <span class="diff-cell__label">派送费</span>
+              <span class="diff-cell__value">{{ feeMoney(view.deliveryAmount) }}</span>
+            </div>
+            <div class="diff-cell">
+              <span class="diff-cell__label">增值/其他</span>
+              <span class="diff-cell__value">{{ feeMoney(view.valueAddedAmount) }}</span>
+            </div>
+          </div>
+          <el-alert
+            v-if="view.surchargeChanged"
+            type="warning"
+            :closable="false"
+            show-icon
+            class="mb-3"
+            :title="`出账后附加费有变动（快照 ${feeMoney(view.surchargeSnapshot)} → 当前 ${feeMoney(
+              view.surchargeCurrent
+            )}），账单金额未同步，差异需人工核实`"
+          />
 
           <div class="detail-section-title">账期毛利口径（应收 − 应付 − 赔付）</div>
           <div v-loading="diffLoading" class="diff-block">
@@ -572,10 +623,12 @@ import FreightBillAPI, {
   DIFF_REASON_LABELS,
   FREIGHT_BILL_STATUS_LABELS,
   SETTLEMENT_STATUS_LABELS,
+  STATEMENT_EXPORT_COLUMNS,
   FreightBillStatus,
   type FreightBillDiffView,
   type FreightBillRecord,
   type ReconcileView,
+  type StatementRow,
 } from "@/api/freight-bill";
 import FreightApprovalAPI, {
   FREIGHT_APPROVAL_STATUS_LABELS,
@@ -653,6 +706,21 @@ function money(value: number | null | undefined): string {
 function periodRange(row: FreightBillRecord): string {
   if (!row.periodStart && !row.periodEnd) return "-";
   return `${row.periodStart ?? "?"} ~ ${row.periodEnd ?? "?"}`;
+}
+
+/** 列表「费用分项」文案：四分项摊开，缺数据回落 '-'，直接核对总额口径（FEAT-014） */
+function itemBreakdown(row: FreightBillRecord): string {
+  return [
+    `运费 ${money(row.freightAmount)}`,
+    `取件 ${money(row.pickupAmount)}`,
+    `派送 ${money(row.deliveryAmount)}`,
+    `增值 ${money(row.valueAddedAmount)}`,
+  ].join(" / ");
+}
+
+/** 金额带 ¥ 前缀；无数据给 '-'，避免出现 "¥-" */
+function feeMoney(value: number | null | undefined): string {
+  return value == null ? "-" : `¥${money(value)}`;
 }
 
 function statusTagType(status: number): "warning" | "success" | "info" | "danger" {
@@ -823,6 +891,17 @@ async function handleGenerate() {
 const reconcileVisible = ref(false);
 const reconcileLoading = ref(false);
 const view = ref<ReconcileView | null>(null);
+
+/**
+ * 差异提示口径（FEAT-014）：diff = 账单总额 − Σ应收 − 当前附加费。
+ * 附加费出账后变动时明确点出"账单未同步"，避免被读成结算单漏算。
+ */
+const diffAlertTitle = computed(() => {
+  const v = view.value;
+  if (!v) return "";
+  const base = `存在差异：账单总额 − Σ结算单应收 − 当前附加费 = ${money(v.diff)} 元`;
+  return v.surchargeChanged ? `${base}；出账后附加费有变动，账单未同步` : `${base}，请人工核实`;
+});
 
 /** ---------- 赔付抵扣（卡 B ⑤，只读展示，不冲减应收） ---------- */
 /** 本账单已赔付合计，供明细表标题提示；后端口径按订单归集 */
@@ -998,6 +1077,37 @@ async function handleExportApprovals() {
     ElMessage.success(`已导出 ${rows.length} 条审批留痕`);
   } finally {
     approvalExporting.value = false;
+  }
+}
+
+/** ---------- 对账单导出（FEAT-014，GET /statement/{id}/export） ---------- */
+const statementExporting = ref(false);
+
+/**
+ * 对账单 CSV 下载：列顺序/表头与后端 STATEMENT_EXPORT_COLUMNS 白名单一致，
+ * 带 BOM 头防 Excel 中文乱码；行内差异原因/说明由后端填充。
+ */
+async function handleExportStatement(row: FreightBillRecord) {
+  if (statementExporting.value) return;
+  statementExporting.value = true;
+  try {
+    const res: StatementRow[] = (await FreightBillAPI.statementExport(row.id)) ?? [];
+    const lines = res.map((item) =>
+      STATEMENT_EXPORT_COLUMNS.map((col) => `"${String(item[col] ?? "").replace(/"/g, '""')}"`).join(",")
+    );
+    const csv = `\uFEFF${STATEMENT_EXPORT_COLUMNS.join(",")}\n${lines.join("\n")}`;
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `对账单_${row.billNo}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    ElMessage.success(`已导出 ${res.length} 行对账单`);
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
+  } finally {
+    statementExporting.value = false;
   }
 }
 

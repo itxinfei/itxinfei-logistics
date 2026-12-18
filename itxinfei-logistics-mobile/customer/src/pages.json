@@ -82,6 +82,19 @@
 			}
 		},
 		{
+			"path": "pages/customer/statement/list",
+			"style": {
+				"navigationBarTitleText": "我的账单",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/customer/statement/detail",
+			"style": {
+				"navigationBarTitleText": "对账单详情"
+			}
+		},
+		{
 			"path": "pages/customer/profile/index",
 			"style": {
 				"navigationBarTitleText": "我的"

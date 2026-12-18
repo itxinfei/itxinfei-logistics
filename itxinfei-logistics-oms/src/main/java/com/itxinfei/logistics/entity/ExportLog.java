@@ -23,6 +23,9 @@ public class ExportLog implements Serializable {
     /** 业务类型：承运商月结对账单 */
     public static final String BIZ_CARRIER_PAYABLE_MONTHLY = "CARRIER_PAYABLE_MONTHLY";
 
+    /** 业务类型：客户运费对账单（FEAT-014） */
+    public static final String BIZ_FREIGHT_BILL_STATEMENT = "FREIGHT_BILL_STATEMENT";
+
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
