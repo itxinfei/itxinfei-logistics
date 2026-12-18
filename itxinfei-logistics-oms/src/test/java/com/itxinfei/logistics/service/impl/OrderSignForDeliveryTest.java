@@ -1,3 +1,9 @@
+/**
+ * 作者：心飞为你飞
+ * 主页：https://gitee.com/itxinfei
+ * 仓库：https://gitee.com/itxinfei/itxinfei-logistics.git
+ * 描述：妥投状态写入 signForDelivery 守卫测试（C2/SIG-006）
+ */
 package com.itxinfei.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
