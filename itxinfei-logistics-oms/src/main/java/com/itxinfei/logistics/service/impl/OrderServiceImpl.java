@@ -278,17 +278,32 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 || OrderStatus.CANCELLED.getCode().equals(current)) {
             throw new XfException("订单已是终态[" + current + "]，不能" + (signed ? "签收" : "拒收"), 409);
         }
-        // 前置流转：非派送中(9) 时先补中间态；状态机矩阵对 7→9、8→9 均放行
+        // 前置流转：仅 网点出库(7)/待派送(8) 允许补「派送中(9)」（状态机矩阵 7→9、8→9 放行）；
+        // 其余非派送中状态（1~6）跨级写终态必被状态机拒绝，必须显式报错，不能静默返回成功
         if (!OrderStatus.DISPATCHING.getCode().equals(current)) {
-            Order advance = new Order();
-            advance.setId(order.getId());
-            advance.setStatus(OrderStatus.DISPATCHING.getCode());
-            updateById(advance);
+            if (!OrderStatus.OUTLETS_EX_WAREHOUSE.getCode().equals(current)
+                    && !OrderStatus.TO_BE_DISPATCHED.getCode().equals(current)) {
+                throw new XfException("订单当前状态[" + current + "]不支持妥投", 409);
+            }
+            if (!updateById(newStatusUpdate(order.getId(), OrderStatus.DISPATCHING.getCode()))) {
+                throw new XfException("订单状态推进到派送中失败（当前[" + current + "]）", 409);
+            }
         }
-        Order statusUpdate = new Order();
-        statusUpdate.setId(order.getId());
-        statusUpdate.setStatus(target);
-        updateById(statusUpdate);
+        // 终态写入同样必须校验结果：updateById 对非法流转/并发冲突返回 false 或抛异常，
+        // 忽略返回值会让上游（work 签收编排）把「订单没写进去」误判为成功，造成三方不一致
+        if (!updateById(newStatusUpdate(order.getId(), target))) {
+            throw new XfException("订单状态写入失败（当前[" + current + "]→目标[" + target + "]）", 409);
+        }
+    }
+
+    /**
+     * 构造只带 id + 目标状态的订单更新体（状态机与条件写的最小入参）。
+     */
+    private Order newStatusUpdate(Long id, Integer status) {
+        Order update = new Order();
+        update.setId(id);
+        update.setStatus(status);
+        return update;
     }
 
     @Override

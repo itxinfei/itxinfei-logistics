@@ -21,8 +21,10 @@ import java.util.Map;
  * （网关无此路由），入站凭证由调用方 Feign 出站拦截器注入 Same-Token（同 itxinfei-logistics-dispatch
  * InternalEventController 口径）。</p>
  *
- * <p>仅承载「跨模块写编排」中属于 oms 自己的那一笔写（自提点入库标记），不代理 work/其它域，
- * 与《12》「oms 只写订单」的模块边界一致。</p>
+ * <p>承载「跨模块写编排」中属于 oms 自己的那几笔写：自提点入库标记（pickup/arrive）、
+ * 妥投签收/拒收（sign）、自提核销（pickup/verify）。不代理 work/其它域，
+ * 与《12》「oms 只写订单」的模块边界一致；其中 sign 由 work 的妥投补偿编排调用
+ * （C2/SIG-006），失败经本地消息表重试，不在此处补偿。</p>
  */
 @Slf4j
 @RestController
