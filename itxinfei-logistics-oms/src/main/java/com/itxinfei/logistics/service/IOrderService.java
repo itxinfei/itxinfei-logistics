@@ -79,4 +79,19 @@ public interface IOrderService extends IService<Order> {
      * @param pickupCode 取件码（入库时生成，须一致；VLG-03 补强）
      */
     void verifyPickupArrive(String orderId, String verifierId, String pickupCode);
+
+    /**
+     * 妥投状态写入（C2 / SIG-006 内部端点）：把订单推进到 已签收(10)/拒收(11)。
+     *
+     * <p>供 itxinfei-logistics-work 的签收编排调用（BFF 不再自己跨服务写订单）：
+     * 先按需补「派送中(9)」中间态，再写终态；复用 {@link #updateById(Order)} 的状态机与签收结算。</p>
+     *
+     * <p>幂等：已到本次目标终态直接返回成功。
+     * 不可重试的非法态（已签收/已拒收/已取消）抛 {@code XfException(code=409)}，
+     * 由调用方直接判定失败，不做补偿重试。</p>
+     *
+     * @param orderId 订单id（String 遗留口径）
+     * @param signed  true=签收(10)，false=拒收(11)
+     */
+    void signForDelivery(String orderId, boolean signed);
 }

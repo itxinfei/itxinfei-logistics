@@ -251,6 +251,46 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 .update();
     }
 
+    /**
+     * 妥投状态写入（C2 / SIG-006）：订单推进到 已签收(10)/拒收(11)，幂等且可重入。
+     *
+     * <p>与 {@link #verifyPickupArrive} 的区别：那条只允许 9→10，本条要兼容快递员在
+     * 网点直接签收/拒收时订单仍停在 网点出库(7)/待派送(8) 的情况——先补「派送中(9)」
+     * 中间态再写终态，避免跨级写入被状态机拒绝。两次写都在同一事务内，失败整体回滚，
+     * 补偿重试时重新读当前状态再决定，不会重复触发结算（settle 自身亦幂等）。</p>
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void signForDelivery(String orderId, boolean signed) {
+        Order order = getById(Long.valueOf(orderId));
+        if (order == null) {
+            throw new XfException("订单不存在");
+        }
+        Integer current = order.getStatus();
+        int target = signed ? OrderStatus.RECEIVED.getCode() : OrderStatus.REJECTION.getCode();
+        // 幂等：已到本次目标终态直接返回（补偿重试命中已成功的写入）
+        if (target == current) {
+            return;
+        }
+        // 不可重试：已到其它终态（含对方终态），状态不可逆，交人工处理
+        if (OrderStatus.RECEIVED.getCode().equals(current)
+                || OrderStatus.REJECTION.getCode().equals(current)
+                || OrderStatus.CANCELLED.getCode().equals(current)) {
+            throw new XfException("订单已是终态[" + current + "]，不能" + (signed ? "签收" : "拒收"), 409);
+        }
+        // 前置流转：非派送中(9) 时先补中间态；状态机矩阵对 7→9、8→9 均放行
+        if (!OrderStatus.DISPATCHING.getCode().equals(current)) {
+            Order advance = new Order();
+            advance.setId(order.getId());
+            advance.setStatus(OrderStatus.DISPATCHING.getCode());
+            updateById(advance);
+        }
+        Order statusUpdate = new Order();
+        statusUpdate.setId(order.getId());
+        statusUpdate.setStatus(target);
+        updateById(statusUpdate);
+    }
+
     @Override
     public IPage<Order> findByPage(Integer page, Integer pageSize, Order order) {
         Page<Order> iPage = new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize));

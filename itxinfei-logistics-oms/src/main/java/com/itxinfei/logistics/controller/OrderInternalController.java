@@ -60,6 +60,32 @@ public class OrderInternalController {
     }
 
     /**
+     * 妥投状态写入（C2 / SIG-006）：订单推进到 已签收(10)/拒收(11)。
+     *
+     * <p>供 itxinfei-logistics-work 的签收编排调用（写编排下沉 work，详见
+     * {@code SignApplyDTO} 注释）。幂等；不可重试的终态冲突返回业务码 409，
+     * 由调用方直接判定失败，避免无意义补偿重试。</p>
+     */
+    @Operation(summary = "妥投状态写入（C2/SIG-006 内部端点）")
+    @PutMapping("/{id}/sign")
+    public Result sign(@PathVariable("id") String id, @RequestBody(required = false) Map<String, Object> body) {
+        if (body == null || body.get("signed") == null) {
+            return Result.error(400, "signed 不能为空");
+        }
+        boolean signed = Boolean.parseBoolean(String.valueOf(body.get("signed")));
+        try {
+            orderService.signForDelivery(id, signed);
+            return Result.ok();
+        } catch (XfException e) {
+            log.warn("妥投状态写入被拒 orderId={}, code={}, msg={}", id, e.getCode(), e.getMessage());
+            return Result.error(e.getCode(), e.getMessage());
+        } catch (Exception e) {
+            log.error("妥投状态写入失败 orderId={}", id, e);
+            return Result.error(500, "妥投状态写入失败");
+        }
+    }
+
+    /**
      * 自取核销：已入库的自提件由客户确认取件，订单 9→10 并留痕；幂等。
      */
     @Operation(summary = "自取核销（VLG-03 批3）")

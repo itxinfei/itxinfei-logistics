@@ -98,6 +98,13 @@ spring:
 sa-token:
   token-name: token
 
+# 妥投本地消息补偿（C2/SIG-006）：开关默认 false，随版本灰度后在 Nacos 打开
+sign:
+  compensation:
+    enabled: ${SIGN_COMPENSATION_ENABLED:false}
+    # 补偿扫描间隔（毫秒）
+    interval-ms: ${SIGN_COMPENSATION_INTERVAL_MS:30000}
+
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
   type-aliases-package: com.itxinfei.logistics.entity

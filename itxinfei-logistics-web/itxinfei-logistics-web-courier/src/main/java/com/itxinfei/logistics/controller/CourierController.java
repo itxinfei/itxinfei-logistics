@@ -106,13 +106,26 @@ public class CourierController {
     private final CourierTaskAccess courierTaskAccess;
 
     /**
+     * 妥投写编排 Feign（C2/SIG-006）：把运单/订单/派件任务三方写下沉到 work，失败由本地消息表补偿
+     */
+    private final SignFeign signFeign;
+
+    /**
+     * 妥投编排开关（C2/SIG-006）：默认 false 走原有 BFF 三连写，Nacos 打开后走 work 补偿编排。
+     * 字段默认值保证单测直接 new 本控制器时仍为关闭态，不依赖 Spring 注入。
+     */
+    @org.springframework.beans.factory.annotation.Value("${sign.compensation.enabled:false}")
+    private boolean signCompensationEnabled = false;
+
+    /**
      * 动态参数服务（PAY-005 支付闸门灰度开关读取）。允许缺省：无库/单测场景按关闭处理。
      */
     @Autowired(required = false)
     private DynamicConfigService dynamicConfigService;
 
     public CourierController(AppCourierFeign appCourierFeign, MemberFeign memberFeign, OrgFeign orgFeign, TransportTaskFeign transportTaskFeign, TransportOrderFeign transportOrderFeign, GoodsTypeFeign goodsTypeFeign, PickupDispatchTaskFeign pickupDispatchTaskFeign, OrderFeign orderFeign, CargoFeign cargoFeign, AreaFeign areaFeign, CourierDispatchEventFeign dispatchEventFeign, EventPublishGateway eventPublishGateway, ExceptionReportFeign exceptionReportFeign,
-                             @Qualifier("jacksonJsonMapper") ObjectMapper jacksonJsonMapper, CourierTaskAccess courierTaskAccess) {
+                             @Qualifier("jacksonJsonMapper") ObjectMapper jacksonJsonMapper, CourierTaskAccess courierTaskAccess,
+                             SignFeign signFeign) {
         this.appCourierFeign = appCourierFeign;
         this.memberFeign = memberFeign;
         this.pickupDispatchTaskFeign = pickupDispatchTaskFeign;
@@ -128,6 +141,7 @@ public class CourierController {
         this.exceptionReportFeign = exceptionReportFeign;
         this.jacksonJsonMapper = jacksonJsonMapper;
         this.courierTaskAccess = courierTaskAccess;
+        this.signFeign = signFeign;
     }
 
     @SneakyThrows
@@ -605,52 +619,66 @@ public class CourierController {
                 return payDeny;
             }
         }
-        // ===== 校验通过，开始三连写：运单 → 订单 → 派件任务 =====
-        TransportOrderDTO transportOrderDtoUpdate = new TransportOrderDTO();
-        transportOrderDtoUpdate.setStatus(state ? TransportOrderStatus.RECEIVED.getCode() : TransportOrderStatus.REJECTED.getCode());
-        TransportOrderDTO tranOrderUpdateResult = transportOrderFeign.updateById(transportOrderDto.getId(), transportOrderDtoUpdate);
-        if (tranOrderUpdateResult == null || tranOrderUpdateResult.getId() == null) {
-            log.error("妥投失败：运单状态更新未生效 transportOrderId={}", transportOrderDto.getId());
-            return Result.error(500, "运单状态更新失败");
+        // ===== 校验通过，写三方状态：开关开 → work 补偿编排；关 → BFF 本地三连写（灰度回退口径） =====
+        if (signCompensationEnabled) {
+            Result signResult = signFeign.apply(buildSignApplyDTO(transportOrderDto, orderId,
+                    pickupDispatchTaskDto, state, body, pictureUrls));
+            if (signResult == null || !isSuccess(signResult)) {
+                String msg = signResult == null ? "签收编排服务无响应" : String.valueOf(signResult.get("msg"));
+                log.error("妥投失败：work 签收编排未确认成功 tranOrderId={}, result={}", transportOrderDto.getId(), signResult);
+                return Result.error(500, StringUtils.isBlank(msg) ? "签收提交失败" : msg);
+            }
+            log.info("妥投 work 签收编排完成：orderId={}, taskId={}, signed={}", orderId, pickupDispatchTaskDto.getId(), state);
+        } else {
+            // 以下为开关关闭时的原有实现（BFF 顺序发起三次跨服务写，无补偿；SIG-006 记录在案的缺陷口径）
+            TransportOrderDTO transportOrderDtoUpdate = new TransportOrderDTO();
+            transportOrderDtoUpdate.setStatus(state ? TransportOrderStatus.RECEIVED.getCode() : TransportOrderStatus.REJECTED.getCode());
+            TransportOrderDTO tranOrderUpdateResult = transportOrderFeign.updateById(transportOrderDto.getId(), transportOrderDtoUpdate);
+            if (tranOrderUpdateResult == null || tranOrderUpdateResult.getId() == null) {
+                log.error("妥投失败：运单状态更新未生效 transportOrderId={}", transportOrderDto.getId());
+                return Result.error(500, "运单状态更新失败");
+            }
+            log.info("妥投 获取运单信息：{} ,{}", transportOrderDto.getId(), transportOrderDtoUpdate);
+            // 签收/拒收前置流转：订单可能停在 网点出库(7) 或 待派送(8)，状态机只允许 7→8→9→10，
+            // 此处先补「派送中(9)」中间态，不做跨级写入（拒收同样先进入派送中再判拒收）
+            Result preAdvance = advanceToDispatching(orderDto, orderId);
+            if (preAdvance != null) {
+                return preAdvance;
+            }
+            OrderDTO orderDTOUpdate = new OrderDTO();
+            orderDTOUpdate.setStatus(state ? OrderStatus.RECEIVED.getCode() : OrderStatus.REJECTION.getCode());
+            OrderDTO orderUpdateResult = orderFeign.updateById(orderDto.getId(), orderDTOUpdate);
+            // Feign 会把 OMS 的业务错误体（{code:500,...}）反序列化成空 DTO 而不是抛异常，
+            // 必须按 id 判空，否则状态机拦截会被当成成功（2026-12-09 签收实测：订单停在 7）
+            if (orderUpdateResult == null || orderUpdateResult.getId() == null) {
+                log.error("妥投失败：订单状态更新未生效 orderId={}", orderId);
+                return Result.error(500, "订单状态更新失败");
+            }
+            log.info("妥投 修改订单状态：{} ,{}", orderDto.getId(), orderDTOUpdate);
+            TaskPickupDispatchDTO pickupDispatchTaskDtoUpdate = new TaskPickupDispatchDTO();
+            pickupDispatchTaskDtoUpdate.setStatus(PickupDispatchTaskStatus.COMPLETED.getCode());
+            pickupDispatchTaskDtoUpdate.setSignStatus(state ? PickupDispatchTaskSignStatus.RECEIVED.getCode() : PickupDispatchTaskSignStatus.REJECTION.getCode());
+            pickupDispatchTaskDtoUpdate.setActualEndTime(LocalDateTime.now());
+            pickupDispatchTaskDtoUpdate.setConfirmTime(LocalDateTime.now());
+            // 签收凭证持久化（B2）：照片 List 序列化为 JSON 数组字符串（null/空 -> null，不写空串），
+            // 签名图、备注空白归一为 null（防裸调传空串绕过 NOT_NULL 策略覆盖既有凭证），未传字段不覆盖原值
+            pickupDispatchTaskDtoUpdate.setSignPictures(serializeSignPictures(pictureUrls));
+            if (body != null) {
+                pickupDispatchTaskDtoUpdate.setSignSignature(StringUtils.trimToNull(body.getSignSignature()));
+                pickupDispatchTaskDtoUpdate.setSignRemark(StringUtils.trimToNull(body.getSignRemark()));
+            }
+            TaskPickupDispatchDTO taskUpdateResult = pickupDispatchTaskFeign.updateById(pickupDispatchTaskDto.getId(), pickupDispatchTaskDtoUpdate);
+            if (taskUpdateResult == null || taskUpdateResult.getId() == null) {
+                log.error("妥投失败：派件任务更新未生效 taskId={}", pickupDispatchTaskDto.getId());
+                return Result.error(500, "派件任务更新失败");
+            }
+            log.info("妥投 修改派送任务状态：{} ,{}", pickupDispatchTaskDto.getId(), pickupDispatchTaskDtoUpdate);
         }
-        log.info("妥投 获取运单信息：{} ,{}", transportOrderDto.getId(), transportOrderDtoUpdate);
-        // 签收/拒收前置流转：订单可能停在 网点出库(7) 或 待派送(8)，状态机只允许 7→8→9→10，
-        // 此处先补「派送中(9)」中间态，不做跨级写入（拒收同样先进入派送中再判拒收）
-        Result preAdvance = advanceToDispatching(orderDto, orderId);
-        if (preAdvance != null) {
-            return preAdvance;
-        }
-        OrderDTO orderDTOUpdate = new OrderDTO();
-        orderDTOUpdate.setStatus(state ? OrderStatus.RECEIVED.getCode() : OrderStatus.REJECTION.getCode());
-        OrderDTO orderUpdateResult = orderFeign.updateById(orderDto.getId(), orderDTOUpdate);
-        // Feign 会把 OMS 的业务错误体（{code:500,...}）反序列化成空 DTO 而不是抛异常，
-        // 必须按 id 判空，否则状态机拦截会被当成成功（2026-12-09 签收实测：订单停在 7）
-        if (orderUpdateResult == null || orderUpdateResult.getId() == null) {
-            log.error("妥投失败：订单状态更新未生效 orderId={}", orderId);
-            return Result.error(500, "订单状态更新失败");
-        }
-        log.info("妥投 修改订单状态：{} ,{}", orderDto.getId(), orderDTOUpdate);
-        TaskPickupDispatchDTO pickupDispatchTaskDtoUpdate = new TaskPickupDispatchDTO();
-        pickupDispatchTaskDtoUpdate.setStatus(PickupDispatchTaskStatus.COMPLETED.getCode());
-        pickupDispatchTaskDtoUpdate.setSignStatus(state ? PickupDispatchTaskSignStatus.RECEIVED.getCode() : PickupDispatchTaskSignStatus.REJECTION.getCode());
-        pickupDispatchTaskDtoUpdate.setActualEndTime(LocalDateTime.now());
-        pickupDispatchTaskDtoUpdate.setConfirmTime(LocalDateTime.now());
-        // 签收凭证持久化（B2）：照片 List 序列化为 JSON 数组字符串（null/空 -> null，不写空串），
-        // 签名图、备注空白归一为 null（防裸调传空串绕过 NOT_NULL 策略覆盖既有凭证），未传字段不覆盖原值
-        pickupDispatchTaskDtoUpdate.setSignPictures(serializeSignPictures(pictureUrls));
-        if (body != null) {
-            pickupDispatchTaskDtoUpdate.setSignSignature(StringUtils.trimToNull(body.getSignSignature()));
-            pickupDispatchTaskDtoUpdate.setSignRemark(StringUtils.trimToNull(body.getSignRemark()));
-        }
-        TaskPickupDispatchDTO taskUpdateResult = pickupDispatchTaskFeign.updateById(pickupDispatchTaskDto.getId(), pickupDispatchTaskDtoUpdate);
-        if (taskUpdateResult == null || taskUpdateResult.getId() == null) {
-            log.error("妥投失败：派件任务更新未生效 taskId={}", pickupDispatchTaskDto.getId());
-            return Result.error(500, "派件任务更新失败");
-        }
-        log.info("妥投 修改派送任务状态：{} ,{}", pickupDispatchTaskDto.getId(), pickupDispatchTaskDtoUpdate);
 
         // 【P1优化】发布订单交付事件（异步处理）
         // 触发后续业务逻辑：结算流程、消息通知等
+        // C2/SIG-006 边界：事件只在编排被确认为成功后发布；走 work 补偿路径时若首次响应为
+        // 「已登记补偿」，本次不补发事件（三方状态仍会由 work 补偿对齐），详见设计文档待办项。
         try {
             OrderDeliveredEvent event = new OrderDeliveredEvent(
                 orderId,
@@ -668,6 +696,33 @@ public class CourierController {
         }
 
         return Result.ok();
+    }
+
+    /**
+     * 构造妥投编排入参（C2/SIG-006）：幂等键固定为「运单ID:状态码」，用户重复点击/重试命中同一单据。
+     */
+    private SignApplyDTO buildSignApplyDTO(TransportOrderDTO transportOrderDto, String orderId,
+                                           TaskPickupDispatchDTO task, boolean signed,
+                                           DeliveredSignDTO body, List<String> pictureUrls) {
+        SignApplyDTO dto = new SignApplyDTO();
+        dto.setRequestNo(transportOrderDto.getId() + ":" + (signed ? "1" : "0"));
+        dto.setOrderId(orderId);
+        dto.setTransportOrderId(transportOrderDto.getId());
+        dto.setTaskId(task.getId());
+        dto.setSigned(signed);
+        dto.setSignPictures(serializeSignPictures(pictureUrls));
+        dto.setSignSignature(body == null ? null : StringUtils.trimToNull(body.getSignSignature()));
+        dto.setSignRemark(body == null ? null : StringUtils.trimToNull(body.getSignRemark()));
+        dto.setCourierId(RequestContext.getUserId());
+        return dto;
+    }
+
+    /**
+     * 判断 Feign 返回体是否为成功（Result 的 code 键，0=成功）。
+     */
+    private boolean isSuccess(Result result) {
+        Object code = result.get("code");
+        return code instanceof Number number && number.intValue() == 0;
     }
 
     /**

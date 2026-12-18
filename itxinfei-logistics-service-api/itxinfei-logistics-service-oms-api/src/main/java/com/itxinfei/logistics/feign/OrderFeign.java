@@ -88,6 +88,18 @@ public interface OrderFeign {
     Result verifyPickupArrive(@PathVariable(name = "id") String id, @RequestBody Map<String, String> body);
 
     /**
+     * 妥投状态写入（内部端点，work 签收编排专用；C2/SIG-006）
+     *
+     * <p>把订单推进到 已签收(10)/拒收(11)，幂等；终态冲突返回业务码 409（不可重试）。</p>
+     *
+     * @param id  订单id
+     * @param body 含 signed（true=签收 / false=拒收）
+     * @return 处理结果（code=0 成功；409=终态冲突不可重试）
+     */
+    @PutMapping("/internal/{id}/sign")
+    Result signForDelivery(@PathVariable(name = "id") String id, @RequestBody Map<String, Object> body);
+
+    /**
      * 订单取消（专用端点，原因必填，状态矩阵由 itxinfei-logistics-oms 校验）
      *
      * @param id        订单id

@@ -97,7 +97,8 @@ public class CourierControllerPayGateTest {
         controller = new CourierController(appCourierFeign, memberFeign, orgFeign, transportTaskFeign,
                 transportOrderFeign, goodsTypeFeign, pickupDispatchTaskFeign, orderFeign, cargoFeign, areaFeign,
                 mock(com.itxinfei.logistics.feign.CourierDispatchEventFeign.class), eventPublishGateway,
-                exceptionReportFeign, jacksonJsonMapper, courierTaskAccess);
+                exceptionReportFeign, jacksonJsonMapper, courierTaskAccess,
+                mock(com.itxinfei.logistics.feign.SignFeign.class));
         Field field = CourierController.class.getDeclaredField("dynamicConfigService");
         field.setAccessible(true);
         field.set(controller, dynamicConfigService);

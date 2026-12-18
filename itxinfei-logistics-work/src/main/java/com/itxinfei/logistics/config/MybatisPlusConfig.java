@@ -31,9 +31,18 @@ public class MybatisPlusConfig {
     }
 
     /**
-     * work 域租户处理器：6 张 work_ 表全部带 tenant_id，不排除任何表。
+     * work 域租户处理器：work_ 表全部带 tenant_id。
+     *
+     * <p>唯一例外 {@code work_sign_compensation}（C2/SIG-006）：本地消息表自带 tenant_id 且由代码
+     * 显式落库，补偿任务在 Job 线程执行、没有请求头也没有线程租户，若按线程租户过滤将永远
+     * 扫不到待处理行（与 itxinfei-logistics-dispatch 的 event_outbox 同一口径）。</p>
      */
     private static class WorkTenantLineHandler implements TenantLineHandler {
+
+        /**
+         * 妥投本地消息补偿表名（C2/SIG-006）：不按线程租户过滤。
+         */
+        private static final String TABLE_SIGN_COMPENSATION = "work_sign_compensation";
 
         @Override
         public Expression getTenantId() {
@@ -47,7 +56,8 @@ public class MybatisPlusConfig {
 
         @Override
         public boolean ignoreTable(String tableName) {
-            return false;
+            // 补偿表按 requestNo 幂等、租户由代码显式落库（见 WorkSignCompensation 注释）
+            return TABLE_SIGN_COMPENSATION.equals(tableName);
         }
     }
 
