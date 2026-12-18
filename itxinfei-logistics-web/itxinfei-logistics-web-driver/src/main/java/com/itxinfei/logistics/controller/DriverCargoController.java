@@ -95,7 +95,12 @@ public class DriverCargoController {
     /** C8《77》配载方案 Feign：发运前校验封签并走 WORK departure 权威推进 */
     private final LoadPlanFeign loadPlanFeign;
 
-    public DriverCargoController(PickupDispatchTaskFeign pickupDispatchTaskFeign, AgencyScopeFeign agencyScopeFeign, OrderFeign orderFeign, TransportTaskFeign transportTaskFeign, DriverJobFeign driverJobFeign, OrgFeign orgFeign, AreaFeign areaFeign, TransportOrderFeign transportOrderFeign, TransportTripsFeign transportTripsFeign, UserFeign userFeign,CourierScopeFeign courierScopeFeign, DriverExceptionReportFeign driverExceptionReportFeign, LoadPlanFeign loadPlanFeign) {
+    /**
+     * 运输任务归属校验唯一入口（C4 Step 2.4）：按 transportTaskId 的读写先过这里
+     */
+    private final com.itxinfei.logistics.util.DriverTaskAccess driverTaskAccess;
+
+    public DriverCargoController(PickupDispatchTaskFeign pickupDispatchTaskFeign, AgencyScopeFeign agencyScopeFeign, OrderFeign orderFeign, TransportTaskFeign transportTaskFeign, DriverJobFeign driverJobFeign, OrgFeign orgFeign, AreaFeign areaFeign, TransportOrderFeign transportOrderFeign, TransportTripsFeign transportTripsFeign, UserFeign userFeign,CourierScopeFeign courierScopeFeign, DriverExceptionReportFeign driverExceptionReportFeign, LoadPlanFeign loadPlanFeign, com.itxinfei.logistics.util.DriverTaskAccess driverTaskAccess) {
         this.pickupDispatchTaskFeign = pickupDispatchTaskFeign;
         this.agencyScopeFeign = agencyScopeFeign;
         this.orderFeign = orderFeign;
@@ -109,6 +114,7 @@ public class DriverCargoController {
         this.courierScopeFeign = courierScopeFeign;
         this.driverExceptionReportFeign = driverExceptionReportFeign;
         this.loadPlanFeign = loadPlanFeign;
+        this.driverTaskAccess = driverTaskAccess;
     }
 
     @SneakyThrows
@@ -907,6 +913,9 @@ public class DriverCargoController {
         }
         // 服务端覆盖上报人：绝不相信前端传入的 reporterId（防冒名上报）
         dto.setReporterId(driverId);
+        // 归属校验（唯一入口，C4 Step 2.4）：transportTaskId 必须落在本人作业单覆盖的运输任务上，
+        // 否则可用他人 taskId 对他人任务写异常记录。taskId 为空时按「无归属资源」放行。
+        driverTaskAccess.checkTaskOwned(dto.getTransportTaskId());
         // 上报人姓名从 BFF 自身 token-session 取（网关不注入 name 头，避免 HTTP 头 ISO-8859-1 乱码），
         // 经 body 透传给 netty（netty 侧无登录态，取该值落库）
         dto.setReporterName(currentUserName());
