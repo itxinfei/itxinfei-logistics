@@ -6,7 +6,7 @@
  *   <AppTable v-loading="loading" :data="list" row-key="id">
  *     <el-table-column prop="name" label="名称" align="center" />
  *   </AppTable>
- */
+-->
 <template>
   <el-table v-bind="$attrs">
     <slot />
