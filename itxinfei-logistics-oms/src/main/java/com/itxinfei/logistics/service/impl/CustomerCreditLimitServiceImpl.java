@@ -1,0 +1,197 @@
+package com.itxinfei.logistics.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.itxinfei.logistics.common.exception.XfException;
+import com.itxinfei.logistics.entity.CustomerCreditLimit;
+import com.itxinfei.logistics.mapper.CustomerCreditLimitMapper;
+import com.itxinfei.logistics.service.ICustomerCreditLimitService;
+import com.itxinfei.logistics.service.ICustomerCreditLimitService.CustomerCreditLimitSummary;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 客户授信额度实现。
+ *
+ * <p>已用额度实时汇总 oms_freight_bill（未核销、未作废），不做本地缓存：
+ * 额度判定直接决定能否调度，宁可与账单库多一次聚合，也不要用陈旧快照放行超额单。</p>
+ */
+@Slf4j
+@Service
+public class CustomerCreditLimitServiceImpl
+        extends ServiceImpl<CustomerCreditLimitMapper, CustomerCreditLimit>
+        implements ICustomerCreditLimitService {
+
+    /** 默认账期（天）：与 N2「授信 5 万 / 30 天」的默认账期一致 */
+    private static final int DEFAULT_TERM_DAYS = 30;
+
+    @Override
+    public CustomerCreditLimitSummary summarize(String clientId) {
+        Map<String, CustomerCreditLimitSummary> map = summarize(List.of(clientId));
+        return map.getOrDefault(clientId,
+                new CustomerCreditLimitSummary(clientId, null, BigDecimal.ZERO));
+    }
+
+    @Override
+    public Map<String, CustomerCreditLimitSummary> summarize(Collection<String> clientIds) {
+        Map<String, CustomerCreditLimitSummary> result = new LinkedHashMap<>();
+        if (clientIds == null || clientIds.isEmpty()) {
+            return result;
+        }
+        List<String> ids = clientIds.stream()
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) {
+            return result;
+        }
+
+        Map<String, BigDecimal> usedMap = new LinkedHashMap<>();
+        for (Map<String, Object> row : baseMapper.sumUsedGroupByClients(ids)) {
+            Object cid = row.get("clientId");
+            Object used = row.get("usedAmount");
+            if (cid != null) {
+                usedMap.put(String.valueOf(cid), toAmount(used));
+            }
+        }
+
+        List<CustomerCreditLimit> limits = list(new LambdaQueryWrapper<CustomerCreditLimit>()
+                .in(CustomerCreditLimit::getClientId, ids));
+        Map<String, CustomerCreditLimit> limitMap = new LinkedHashMap<>();
+        for (CustomerCreditLimit limit : limits) {
+            // 唯一键 uk_tenant_client 保证同租户同客户一行；仍做一次防御，避免脏数据放大成多条占用
+            limitMap.putIfAbsent(limit.getClientId(), limit);
+        }
+
+        for (String clientId : ids) {
+            CustomerCreditLimit limit = limitMap.get(clientId);
+            BigDecimal creditAmount = limit == null ? null : limit.getCreditAmount();
+            BigDecimal used = usedMap.getOrDefault(clientId, BigDecimal.ZERO);
+            result.put(clientId, new CustomerCreditLimitSummary(clientId, creditAmount, used));
+        }
+        return result;
+    }
+
+    @Override
+    public IPage<CustomerCreditLimit> page(Integer page, Integer pageSize, String clientId) {
+        Page<CustomerCreditLimit> p = new Page<>(page == null ? 1 : page, pageSize == null ? 10 : pageSize);
+        return page(p, new LambdaQueryWrapper<CustomerCreditLimit>()
+                .eq(StringUtils.isNotBlank(clientId), CustomerCreditLimit::getClientId, clientId)
+                .orderByDesc(CustomerCreditLimit::getUpdateTime)
+                .orderByDesc(CustomerCreditLimit::getId));
+    }
+
+    @Override
+    public CustomerCreditLimit getByClientId(String clientId) {
+        if (StringUtils.isBlank(clientId)) {
+            return null;
+        }
+        // 直接走 mapper 而非 ServiceImpl#getOne：后者在本项目 MP 版本下会退化为 selectList 语义，
+        // 单测里既不好断言也不保证只取一条
+        return baseMapper.selectOne(new LambdaQueryWrapper<CustomerCreditLimit>()
+                .eq(CustomerCreditLimit::getClientId, clientId)
+                .last("LIMIT 1"));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean save(CustomerCreditLimit limit, Long operatorId) {
+        requireValid(limit);
+        if (getByClientId(limit.getClientId()) != null) {
+            throw new XfException("该客户已有授信额度配置，请直接修改");
+        }
+        limit.setId(null);
+        limit.setTermDays(limit.getTermDays() == null ? DEFAULT_TERM_DAYS : limit.getTermDays());
+        limit.setStatus(limit.getStatus() == null ? CustomerCreditLimit.STATUS_ENABLED : limit.getStatus());
+        limit.setCreateBy(operatorId);
+        limit.setCreateTime(LocalDateTime.now());
+        limit.setUpdateBy(operatorId);
+        limit.setUpdateTime(LocalDateTime.now());
+        return save(limit);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean update(CustomerCreditLimit limit, Long operatorId) {
+        if (limit == null || limit.getId() == null) {
+            throw new XfException("缺少额度配置id");
+        }
+        CustomerCreditLimit exist = getById(limit.getId());
+        if (exist == null) {
+            throw new XfException("额度配置不存在");
+        }
+        if (limit.getClientId() != null && !limit.getClientId().equals(exist.getClientId())) {
+            if (getByClientId(limit.getClientId()) != null) {
+                throw new XfException("目标客户已有授信额度配置");
+            }
+        }
+        CustomerCreditLimit upd = new CustomerCreditLimit();
+        upd.setId(exist.getId());
+        upd.setClientId(limit.getClientId() == null ? exist.getClientId() : limit.getClientId());
+        upd.setCreditAmount(limit.getCreditAmount());
+        upd.setTermDays(limit.getTermDays() == null ? exist.getTermDays() : limit.getTermDays());
+        upd.setRemark(limit.getRemark());
+        upd.setUpdateBy(operatorId);
+        upd.setUpdateTime(LocalDateTime.now());
+        return updateById(upd);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean changeStatus(Long id, Integer status, Long operatorId) {
+        if (id == null || status == null) {
+            throw new XfException("缺少id或状态");
+        }
+        if (status != CustomerCreditLimit.STATUS_ENABLED && status != CustomerCreditLimit.STATUS_FROZEN) {
+            throw new XfException("状态取值非法");
+        }
+        CustomerCreditLimit upd = new CustomerCreditLimit();
+        upd.setId(id);
+        upd.setStatus(status);
+        upd.setUpdateBy(operatorId);
+        upd.setUpdateTime(LocalDateTime.now());
+        return updateById(upd);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean remove(Long id, Long operatorId) {
+        if (id == null) {
+            throw new XfException("缺少id");
+        }
+        return removeById(id);
+    }
+
+    private void requireValid(CustomerCreditLimit limit) {
+        if (limit == null || StringUtils.isBlank(limit.getClientId())) {
+            throw new XfException("客户不能为空");
+        }
+        if (limit.getCreditAmount() == null || limit.getCreditAmount().signum() < 0) {
+            throw new XfException("授信额度必须大于等于 0");
+        }
+        if (limit.getTermDays() != null && limit.getTermDays() <= 0) {
+            throw new XfException("账期必须大于 0 天");
+        }
+    }
+
+    private BigDecimal toAmount(Object value) {
+        if (value == null) {
+            return BigDecimal.ZERO;
+        }
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        return new BigDecimal(String.valueOf(value));
+    }
+}
