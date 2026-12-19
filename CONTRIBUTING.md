@@ -6,9 +6,9 @@
 
 | 依赖 | 版本要求 | 说明 |
 | --- | --- | --- |
-| JDK | 21 LTS | 后端编译运行 |
+| JDK | 25 LTS | 后端编译运行（根 `pom.xml` `java.version=25`，实测） |
 | Maven | 3.9+ | `mvn compile` 全模块构建 |
-| Node / pnpm | 20+ / 10+ | 管理端与移动端构建 |
+| Node / pnpm | 24 / 10+ | 管理端与移动端构建（`.nvmrc` 24.16.0，实测） |
 | Docker | 24+ | `docker-compose up -d` 一键起中间件 |
 
 > 数据库建库与种子脚本随配套虚拟机镜像内置，不随本仓库分发，获取方式见 README「快速了解」。

@@ -92,12 +92,12 @@
 
 | 指标 | 结果 | 口径 |
 | --- | --- | --- |
-| 微服务 | **15 个** | 11 个业务服务 + 4 个端 BFF |
-| 管理端视图文件 | **140 个** | `src/views/**/*.vue` 实测（2026-12-09）：86 页面 + 54 组件 |
-| 数据表 | **86 张** | dev 库 `xinfei_tms` 实测（2026-12-09） |
-| 功能需求 | **103 条** | 《55-功能需求详细规格》正文条目实测（2026-12-09） |
+| 模块 | **15 个** | 根 `pom.xml` `<module>` 实测（2026-12-19）：11 个业务服务 + 1 个 BFF 聚合模块（内含 4 个端）+ 3 个支撑库 |
+| 管理端视图文件 | **164 个** | `src/views/**/*.vue` 实测（2026-12-19）；另有 `src/components/` 共享组件 32 个 |
+| 数据表 | **待复核** | dev 库实测为 2026-12-09 的 86 张；建表脚本未入库、库不可达，本轮未复核 |
+| 功能需求 | **102 条** | 基线 101 条 + PAY-008（2026-12-19 实测） |
 | 技术栈 | **27 项** | 后端 / 中间件 / 前端合计 |
-| 单体版 | **1 个进程** | 内嵌网关 + Feign 回环，业务代码零复制 |
+| 单体版 | **已移出本仓库** | 2026-12-16 起独立为 `itxinfei-logistics-monolith`；本仓库只保留微服务 |
 
 <sub>演示站不在上面的数字里：它只证明界面，不证明后端。</sub>
 
@@ -111,7 +111,7 @@
 | **业务自己实现，不是壳** | 订单、调度、作业、运单、轨迹、告警都有状态机和实现，不是把第三方页面套个皮 |
 | **规则外置** | 调度与计费走 Drools，改规则改配置，不用动 Java 代码重新发版 |
 | **轨迹自己扛** | Netty 长连接接设备上报，不依赖第三方轨迹平台，费用和数据都在自己手里 |
-| **单体与微服务并存** | `itxinfei-logistics-monolith` 只做装配，复用全部业务模块；小客户一台机器就能跑，客户变大再切微服务 |
+| **微服务为主，单体独立成仓** | 本仓库只保留微服务；单机部署用的单体装配层已于 2026-12-16 移出，独立为 `itxinfei-logistics-monolith` |
 | **技术栈是当前版本** | JDK 25 + Spring Boot 4.0.10 + Vue 3.5，没有 JDK 8 历史包袱，也不用面对二次升级 |
 
 <details>
@@ -196,14 +196,14 @@
 ```text
 展示层   管理端 Vue3 + 移动三端 uni-app
 网关层   Spring Cloud Gateway（Sa-Token 鉴权 + Same-Token 防直连）
-服务层   15 个微服务（Nacos 注册与配置）
+服务层   15 个可部署进程（11 个业务服务 + 4 个 BFF 端；Nacos 注册与配置），另有 3 个支撑库不单独部署
 数据层   MySQL 8.4 单库分域 + Redis 缓存会话 + RabbitMQ 消息
 ```
 
 <p align="center"><img src="docs/system-arch.png" alt="系统架构" width="92%"/></p>
 
 <details>
-<summary>展开：模块划分与单体版装配方式</summary>
+<summary>展开：模块划分</summary>
 
 ```text
 itxinfei-logistics-gateway/      统一网关          itxinfei-logistics-base/      基础数据（机构/车辆/线路/货物）
@@ -212,16 +212,11 @@ itxinfei-logistics-dispatch/     智能调度          itxinfei-logistics-work/ 
 itxinfei-logistics-user/         用户与会员        itxinfei-logistics-file-server/ 附件服务
 itxinfei-logistics-netty/        轨迹接入          itxinfei-logistics-aggregation/ 数据聚合
 itxinfei-logistics-optimizer/    智能配载          itxinfei-logistics-web/       BFF（4 个端各一层）
-itxinfei-logistics-monolith/     单体装配层        itxinfei-logistics-common/ + itxinfei-logistics-service-api/  支撑库
 ```
 
-单体版怎么做到“零复制”：
+公共模块：`itxinfei-logistics-common/`、`itxinfei-logistics-service-api/`、`itxinfei-logistics-service-state/`（被各服务依赖，不单独部署）。
 
-- 业务代码不复制，`itxinfei-logistics-monolith` 只做装配，Controller/Service/Mapper 全复用微服务模块；
-- 内嵌网关 `GatewayRoutingFilter` 复刻路由表与 StripPrefix，并注入 Same-Token、userid、tenantId；
-- Feign 回环：不连 Nacos，用 SimpleDiscoveryClient 把约 49 个 Feign 客户端指向本进程；
-- 统一收口登录拦截与异常语义，兼容老版本 Redis（< 6.0）的 KEEPTTL 写法；
-- 默认端口 8080（Tomcat）+ 8192（Netty TCP），单库单 Redis，一台机器可跑。
+> 单体装配层已于 2026-12-16 移出本仓库，独立为 `itxinfei-logistics-monolith`；本仓库不再包含单体版。
 
 </details>
 
@@ -246,29 +241,15 @@ itxinfei-logistics-monolith/     单体装配层        itxinfei-logistics-commo
 
 ## 启动
 
-**方式一：单体版（最快，无需 Nacos）**
+**方式一：微服务版**
 
 ```bash
-# 前置：MySQL 8 建库 xinfei_tms 并导入建表脚本；Redis 可连
-mvn -pl itxinfei-logistics-monolith package -DskipTests
-java -jar itxinfei-logistics-monolith/target/itxinfei-logistics-monolith-1.0.0-SNAPSHOT.jar
-# Tomcat 8080（HTTP）+ Netty 8192（TCP）
-# 前端代理指向 http://localhost:8080
-```
-
-本地覆盖连接：`MYSQL_HOST`、`REDIS_HOST`、`REDIS_PASSWORD`、`SERVER_PORT`。
-
-**方式二：微服务版**
-
-```bash
-git clone https://gitee.com/itxinfei/itxinfei-logistics.git
-cd itxinfei-logistics
 docker-compose up -d          # MySQL / Redis / RabbitMQ / Nacos
 # 依次启动 itxinfei-logistics-auth → itxinfei-logistics-gateway → 业务微服务
 cd itxinfei-logistics-admin-ui-vue3 && pnpm i && pnpm dev
 ```
 
-**方式三：只看界面（不需要后端）**
+**方式二：只看界面（不需要后端）**
 
 ```bash
 cd itxinfei-logistics-admin-ui-vue3
