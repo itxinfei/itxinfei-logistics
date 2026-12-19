@@ -2,6 +2,7 @@ package com.itxinfei.logistics.auth.interceptor;
 
 import cn.dev33.satoken.exception.NotRoleException;
 import cn.dev33.satoken.stp.StpUtil;
+import com.itxinfei.logistics.common.security.DataScopeGuard;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -31,8 +32,11 @@ import java.util.Set;
 @Slf4j
 public class MobileRoleIsolationInterceptor implements HandlerInterceptor {
 
-    /** 默认移动端角色（逗号分隔），可经 {@code xinfei.auth.mobile-roles} 覆盖 */
-    public static final String DEFAULT_MOBILE_ROLES = "ROLE_DRIVER,ROLE_COURIER,CUSTOMER";
+    /**
+     * 默认移动端角色（逗号分隔），可经 {@code xinfei.auth.mobile-roles} 覆盖。
+     * 唯一来源为 common 的 {@link DataScopeGuard#DEFAULT_MOBILE_ROLES_CSV}，此处只引用不复制，避免两套口径漂移。
+     */
+    public static final String DEFAULT_MOBILE_ROLES = DataScopeGuard.DEFAULT_MOBILE_ROLES_CSV;
 
     private final Set<String> mobileRoles;
 

@@ -697,9 +697,9 @@ loadList();
 }
 
 .drawer-footer {
-  margin-top: var(--space-4);
   display: flex;
-  justify-content: flex-end;
   gap: var(--space-2);
+  justify-content: flex-end;
+  margin-top: var(--space-4);
 }
 </style>

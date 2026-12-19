@@ -7,6 +7,7 @@ import com.itxinfei.logistics.common.utils.Result;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -40,8 +41,17 @@ public final class DataScopeGuard {
     /** 客户端角色（客户小程序，dev 库暂未分配，预留） */
     public static final String CUSTOMER = "CUSTOMER";
 
-    /** 已知的移动端角色集合，供配置校验与测试断言使用 */
-    public static final Set<String> MOBILE_ROLES = Set.of(DRIVER, COURIER, CUSTOMER);
+    /** 移动端角色有序清单（全仓唯一来源；顺序与 sys_role.code 口径一致），供配置校验与测试断言使用 */
+    public static final List<String> MOBILE_ROLE_LIST = List.of(DRIVER, COURIER, CUSTOMER);
+
+    /** 已知的移动端角色集合，由 {@link #MOBILE_ROLE_LIST} 派生 */
+    public static final Set<String> MOBILE_ROLES = Set.copyOf(MOBILE_ROLE_LIST);
+
+    /**
+     * 逗号分隔的默认移动端角色，供配置占位符与文档引用（auth SEC-005 直接复用）。
+     * 必须是编译期常量表达式（{@code @Value} 占位符拼接要求），不得改成方法调用。
+     */
+    public static final String DEFAULT_MOBILE_ROLES_CSV = DRIVER + "," + COURIER + "," + CUSTOMER;
 
     private DataScopeGuard() {
     }
