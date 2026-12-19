@@ -217,7 +217,8 @@ public class CustomerCreditLimitController {
      * 批量汇总（内部，供 dispatch 候选过滤）：已用额度 + 是否超额判定所需字段。
      *
      * <p>入站凭证 Same-Token 由调用方 Feign 出站拦截器注入；tenantId 头透传自调度线程上下文。
-     * 未配置额度的客户返回 creditAmount=null、configured=false。</p>
+     * 未配置额度的客户返回 N2 默认额度（{@code credit.default-amount}，缺省 5 万）与
+     * {@code configured=false}；调度侧据此按默认额度判定超额。</p>
      */
     @Operation(summary = "批量额度汇总（内部）")
     @GetMapping("/internal/summary")

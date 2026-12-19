@@ -149,7 +149,7 @@
         </el-form-item>
         <el-form-item label="授信额度" prop="creditAmount">
           <el-input-number v-model="form.creditAmount" :min="0" :precision="2" :step="1000" class="w-full" />
-          <div class="form-tip">0 表示不给予赊销额度；未配置额度的客户视为不限额。</div>
+          <div class="form-tip">0 表示不给予赊销额度；未配置的客户按 N2 默认 5 万 / 30 天执行。</div>
         </el-form-item>
         <el-form-item label="账期(天)" prop="termDays">
           <el-input-number v-model="form.termDays" :min="1" :precision="0" :step="15" class="w-full" />
@@ -172,7 +172,7 @@
               已用 <b class="amount-num">{{ money(summary.usedAmount) }}</b> 元 / 额度
               <b class="amount-num">{{ money(summary.creditAmount) }}</b> 元
             </template>
-            <span v-else class="muted-text">尚未配置额度（按不限额处理）</span>
+            <span v-else class="muted-text">尚未配置额度（按默认 5 万 / 30 天执行）</span>
           </div>
         </template>
         <div v-else class="gen-preview__line muted-text">输入客户ID后自动带出该客户当前已用额度。</div>
@@ -364,7 +364,7 @@ async function handleChangeStatus(row: CustomerCreditLimitRecord, status: Credit
 async function handleRemove(row: CustomerCreditLimitRecord) {
   try {
     await ElMessageBox.confirm(
-      `确认删除客户 ${row.clientId} 的授信额度配置？删除后该客户按不限额处理。`,
+      `确认删除客户 ${row.clientId} 的授信额度配置？删除后该客户按默认 5 万 / 30 天执行。`,
       "删除确认",
       { type: "warning", confirmButtonText: "确认删除", cancelButtonText: "取消" },
     );

@@ -16,7 +16,10 @@ import java.util.Map;
 public interface ICustomerCreditLimitService {
 
     /**
-     * 单客户额度视图：未配置额度的客户 creditAmount 为 null（视为不限额、不拦）。
+     * 单客户额度视图。
+     *
+     * <p>未显式配置额度的月结客户按 N2 默认「5 万 / 30 天」返回（{@code configured=false}），
+     * 调度侧据此拦截，不再视为不限额；只有额度服务不可用时调用方拿不到本视图才 fail-open 放行。</p>
      *
      * @param clientId 客户id
      * @return 额度视图；clientId 必填
@@ -47,22 +50,24 @@ public interface ICustomerCreditLimitService {
     boolean remove(Long id, Long operatorId);
 
     /**
-     * 单客户额度视图：creditAmount 为 null 表示未配置额度。
+     * 单客户额度视图。
+     *
+     * @param configured false 表示该行是 N2 默认「5 万 / 30 天」回落值，不是客户显式配置；
+     *                   管理端展示为「默认额度」，调度侧判定口径与显式配置一致
      */
-    record CustomerCreditLimitSummary(String clientId, BigDecimal creditAmount, BigDecimal usedAmount) {
-
-        /** 未配置额度视为不限额，不拦。 */
-        public boolean configured() {
-            return creditAmount != null;
-        }
+    record CustomerCreditLimitSummary(String clientId, BigDecimal creditAmount, BigDecimal usedAmount,
+                                      boolean configured) {
 
         /**
          * 加上本单金额后是否超授信。
          *
+         * <p>未配置客户已按默认额度填入 {@code creditAmount}，因此只要视图存在即参与判定；
+         * 调用方拿不到视图（额度服务不可用）时才 fail-open 放行。</p>
+         *
          * @param amount 本单金额（null 按 0 处理）
          */
         public boolean exceeds(BigDecimal amount) {
-            if (!configured()) {
+            if (creditAmount == null) {
                 return false;
             }
             BigDecimal base = usedAmount == null ? BigDecimal.ZERO : usedAmount;

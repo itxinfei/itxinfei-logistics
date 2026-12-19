@@ -4,6 +4,9 @@ import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -48,6 +51,36 @@ public class PayGateTest {
         DynamicConfigService config = mock(DynamicConfigService.class);
         when(config.getBoolean("pay.gate.enabled", false)).thenThrow(new RuntimeException("sys_config unavailable"));
         assertFalse(PayGate.isEnabled(config));
+    }
+
+    @Test
+    @DisplayName("默认额度（N2 5 万）：无服务/无键回落常量，配置优先，非法值回落")
+    public void defaultCreditAmountFallback() {
+        assertEquals(0, PayGate.DEFAULT_CREDIT_AMOUNT.compareTo(PayGate.defaultCreditAmount(null)));
+
+        DynamicConfigService config = mock(DynamicConfigService.class);
+        when(config.get("credit.default-amount")).thenReturn(null);
+        assertEquals(0, new BigDecimal("50000").compareTo(PayGate.defaultCreditAmount(config)));
+        when(config.get("credit.default-amount")).thenReturn("8000");
+        assertEquals(0, new BigDecimal("8000").compareTo(PayGate.defaultCreditAmount(config)));
+        when(config.get("credit.default-amount")).thenReturn("-1");
+        assertEquals(0, new BigDecimal("50000").compareTo(PayGate.defaultCreditAmount(config)));
+        when(config.get("credit.default-amount")).thenThrow(new RuntimeException("db down"));
+        assertEquals(0, new BigDecimal("50000").compareTo(PayGate.defaultCreditAmount(config)));
+    }
+
+    @Test
+    @DisplayName("默认账期（N2 30 天）：无服务回落常量，配置优先，<=0 回落")
+    public void defaultTermDaysFallback() {
+        assertEquals(30, PayGate.defaultTermDays(null));
+
+        DynamicConfigService config = mock(DynamicConfigService.class);
+        when(config.getInt("credit.default-term-days", 30)).thenReturn(45);
+        assertEquals(45, PayGate.defaultTermDays(config));
+        when(config.getInt("credit.default-term-days", 30)).thenReturn(0);
+        assertEquals(30, PayGate.defaultTermDays(config));
+        when(config.getInt("credit.default-term-days", 30)).thenThrow(new RuntimeException("db down"));
+        assertEquals(30, PayGate.defaultTermDays(config));
     }
 
     @Test

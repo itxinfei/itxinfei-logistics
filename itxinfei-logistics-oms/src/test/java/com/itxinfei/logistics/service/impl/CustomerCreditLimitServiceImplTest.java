@@ -3,6 +3,7 @@ package com.itxinfei.logistics.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.itxinfei.logistics.common.exception.XfException;
+import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import com.itxinfei.logistics.entity.CustomerCreditLimit;
 import com.itxinfei.logistics.mapper.CustomerCreditLimitMapper;
 import com.itxinfei.logistics.service.ICustomerCreditLimitService.CustomerCreditLimitSummary;
@@ -24,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -34,20 +36,25 @@ import static org.mockito.Mockito.when;
 /**
  * 客户授信额度服务单测。
  *
- * <p>重点守三条口径：未配置额度=不限额不拦；已用额度只统计未核销未作废账单；
- * 超额判定含等号边界（用满不算超）。</p>
+ * <p>重点守三条口径：未配置额度的月结客户按 N2 默认「5 万 / 30 天」执行（configured=false）；
+ * 已用额度只统计未核销未作废账单；超额判定含等号边界（用满不算超）。</p>
  */
 @DisplayName("客户授信额度服务")
 public class CustomerCreditLimitServiceImplTest {
 
     private CustomerCreditLimitMapper mapper;
+    private DynamicConfigService dynamicConfigService;
     private CustomerCreditLimitServiceImpl service;
 
     @BeforeEach
     public void setUp() {
         mapper = mock(CustomerCreditLimitMapper.class);
+        dynamicConfigService = mock(DynamicConfigService.class);
+        when(dynamicConfigService.get(anyString())).thenReturn(null);
+        when(dynamicConfigService.getInt(anyString(), anyInt())).thenAnswer(inv -> inv.getArgument(1));
         service = new CustomerCreditLimitServiceImpl();
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
+        ReflectionTestUtils.setField(service, "dynamicConfigService", dynamicConfigService);
     }
 
     private CustomerCreditLimit limit(String clientId, String amount) {
@@ -65,18 +72,46 @@ public class CustomerCreditLimitServiceImplTest {
     }
 
     @Test
-    @DisplayName("未配置额度：creditAmount 为 null、已用为 0，且不算超额")
-    public void summarizeUnconfiguredClientIsNotLimited() {
+    @DisplayName("未配置额度：回落 N2 默认 5 万，不算不限额，超过默认额度仍拦截")
+    public void summarizeUnconfiguredClientFallsBackToDefault() {
         when(mapper.sumUsedGroupByClients(any())).thenReturn(List.of());
         when(mapper.selectList(any())).thenReturn(List.of());
 
         CustomerCreditLimitSummary summary = service.summarize("c1");
 
         assertEquals("c1", summary.clientId());
-        assertNull(summary.creditAmount());
-        assertEquals(BigDecimal.ZERO, summary.usedAmount());
         assertFalse(summary.configured());
-        assertFalse(summary.exceeds(new BigDecimal("999999")));
+        assertEquals(0, new BigDecimal("50000").compareTo(summary.creditAmount()));
+        assertEquals(BigDecimal.ZERO, summary.usedAmount());
+        assertFalse(summary.exceeds(new BigDecimal("50000")));
+        assertTrue(summary.exceeds(new BigDecimal("50000.01")));
+    }
+
+    @Test
+    @DisplayName("未配置额度时默认值取自 credit.default-amount 配置键")
+    public void summarizeUsesConfiguredDefaultAmount() {
+        when(dynamicConfigService.get("credit.default-amount")).thenReturn("8000");
+        when(mapper.sumUsedGroupByClients(any())).thenReturn(List.of());
+        when(mapper.selectList(any())).thenReturn(List.of());
+
+        CustomerCreditLimitSummary summary = service.summarize("c1");
+
+        assertEquals(0, new BigDecimal("8000").compareTo(summary.creditAmount()));
+        assertFalse(summary.configured());
+        assertTrue(summary.exceeds(new BigDecimal("8001")));
+    }
+
+    @Test
+    @DisplayName("已配置额度优先于默认值，不回退 5 万")
+    public void configuredLimitTakesPrecedenceOverDefault() {
+        when(dynamicConfigService.get("credit.default-amount")).thenReturn("8000");
+        when(mapper.sumUsedGroupByClients(any())).thenReturn(List.of());
+        when(mapper.selectList(any())).thenReturn(List.of(limit("c1", "3000")));
+
+        CustomerCreditLimitSummary summary = service.summarize("c1");
+
+        assertTrue(summary.configured());
+        assertEquals(0, new BigDecimal("3000").compareTo(summary.creditAmount()));
     }
 
     @Test
@@ -106,7 +141,9 @@ public class CustomerCreditLimitServiceImplTest {
         assertEquals(0, new BigDecimal("10").compareTo(result.get("c1").usedAmount()));
         assertEquals(0, new BigDecimal("20").compareTo(result.get("c2").usedAmount()));
         assertEquals(BigDecimal.ZERO, result.get("c3").usedAmount());
-        assertNull(result.get("c3").creditAmount());
+        // 未配置额度的客户回落 N2 默认 5 万，且标记为非显式配置
+        assertFalse(result.get("c3").configured());
+        assertEquals(0, new BigDecimal("50000").compareTo(result.get("c3").creditAmount()));
         // 同客户重复行只保留第一条，避免额度被读成多份
         assertEquals(0, new BigDecimal("5000").compareTo(result.get("c1").creditAmount()));
     }
@@ -115,7 +152,7 @@ public class CustomerCreditLimitServiceImplTest {
     @DisplayName("超额边界：已用+本单=额度不算超，超过才算超")
     public void exceedsBoundaryIsInclusive() {
         CustomerCreditLimitSummary summary =
-                new CustomerCreditLimitSummary("c1", new BigDecimal("5000"), new BigDecimal("4900"));
+                new CustomerCreditLimitSummary("c1", new BigDecimal("5000"), new BigDecimal("4900"), true);
 
         assertFalse(summary.exceeds(new BigDecimal("100")));
         assertTrue(summary.exceeds(new BigDecimal("100.01")));
@@ -160,6 +197,20 @@ public class CustomerCreditLimitServiceImplTest {
         assertEquals(Integer.valueOf(CustomerCreditLimit.STATUS_ENABLED), saved.getStatus());
         assertEquals(Integer.valueOf(30), saved.getTermDays());
         assertNotNull(saved.getCreateTime());
+    }
+
+    @Test
+    @DisplayName("新增未填账期：取 credit.default-term-days 配置键")
+    public void saveUsesConfiguredDefaultTermDays() {
+        when(dynamicConfigService.getInt("credit.default-term-days", 30)).thenReturn(45);
+        when(mapper.selectOne(any())).thenReturn(null);
+        when(mapper.insert(any(CustomerCreditLimit.class))).thenReturn(1);
+
+        assertTrue(service.save(limit("c1", "5000"), 7L));
+
+        ArgumentCaptor<CustomerCreditLimit> captor = ArgumentCaptor.forClass(CustomerCreditLimit.class);
+        verify(mapper).insert(captor.capture());
+        assertEquals(Integer.valueOf(45), captor.getValue().getTermDays());
     }
 
     @Test

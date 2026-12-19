@@ -3,6 +3,8 @@ package com.itxinfei.logistics.common.pay;
 import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import lombok.extern.slf4j.Slf4j;
 
+import java.math.BigDecimal;
+
 /**
  * 支付闸门（C1 取件签收 / R1 dispatch 拉单）：全仓唯一口径。
  *
@@ -31,6 +33,23 @@ public final class PayGate {
      * 独立于上两个开关，便于单独回退额度过滤而不影响预付未付拦截。
      */
     public static final String CREDIT_ENABLED_KEY = "pay.gate.credit-enabled";
+
+    /**
+     * 动态参数键：未配置额度客户的默认授信额度（元）。
+     *
+     * <p>口径 N2「授信 5 万 / 30 天」（已签字 locked）：月结客户没有显式额度配置时按此默认执行，
+     * 不是「不限额」。库中无该键或值非法时回落 {@link #DEFAULT_CREDIT_AMOUNT}。</p>
+     */
+    public static final String CREDIT_DEFAULT_AMOUNT_KEY = "credit.default-amount";
+
+    /** 动态参数键：默认账期（天），口径同 N2，缺省回落 {@link #DEFAULT_CREDIT_TERM_DAYS} */
+    public static final String CREDIT_DEFAULT_TERM_DAYS_KEY = "credit.default-term-days";
+
+    /** N2 默认授信额度（元）：5 万 */
+    public static final BigDecimal DEFAULT_CREDIT_AMOUNT = new BigDecimal("50000");
+
+    /** N2 默认账期（天）：30 天 */
+    public static final int DEFAULT_CREDIT_TERM_DAYS = 30;
 
     /** 付款方式：1=预结（预付） */
     private static final int PAYMENT_METHOD_PREPAID = 1;
@@ -77,6 +96,42 @@ public final class PayGate {
         } catch (Exception e) {
             log.warn("[支付闸门] 读取开关[{}]失败，按关闭处理: {}", key, e.getMessage());
             return false;
+        }
+    }
+
+    /**
+     * 未配置额度客户的默认授信额度（N2：5 万）。配置服务缺失 / 无该键 / 值非法时回落常量。
+     */
+    public static BigDecimal defaultCreditAmount(DynamicConfigService dynamicConfigService) {
+        if (dynamicConfigService == null) {
+            return DEFAULT_CREDIT_AMOUNT;
+        }
+        try {
+            String raw = dynamicConfigService.get(CREDIT_DEFAULT_AMOUNT_KEY);
+            if (raw == null || raw.isBlank()) {
+                return DEFAULT_CREDIT_AMOUNT;
+            }
+            BigDecimal value = new BigDecimal(raw.trim());
+            return value.signum() < 0 ? DEFAULT_CREDIT_AMOUNT : value;
+        } catch (Exception e) {
+            log.warn("[授信额度] 读取默认额度[{}]失败，按 {} 处理: {}",
+                    CREDIT_DEFAULT_AMOUNT_KEY, DEFAULT_CREDIT_AMOUNT, e.getMessage());
+            return DEFAULT_CREDIT_AMOUNT;
+        }
+    }
+
+    /** 默认账期（N2：30 天）。配置服务缺失或值非法 / <=0 时回落常量。 */
+    public static int defaultTermDays(DynamicConfigService dynamicConfigService) {
+        if (dynamicConfigService == null) {
+            return DEFAULT_CREDIT_TERM_DAYS;
+        }
+        try {
+            int days = dynamicConfigService.getInt(CREDIT_DEFAULT_TERM_DAYS_KEY, DEFAULT_CREDIT_TERM_DAYS);
+            return days > 0 ? days : DEFAULT_CREDIT_TERM_DAYS;
+        } catch (Exception e) {
+            log.warn("[授信额度] 读取默认账期[{}]失败，按 {} 天处理: {}",
+                    CREDIT_DEFAULT_TERM_DAYS_KEY, DEFAULT_CREDIT_TERM_DAYS, e.getMessage());
+            return DEFAULT_CREDIT_TERM_DAYS;
         }
     }
 

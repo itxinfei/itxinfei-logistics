@@ -284,7 +284,7 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
             CreditSummary summary = summaries.get(order.getMemberId());
             BigDecimal credit = summary == null ? null : summary.creditAmount;
             if (credit == null) {
-                // 未配置额度 = 不限额
+                // 拿不到汇总（额度服务不可用/降级返回空 Map）：fail-open 放行，不阻断调度
                 kept.add(order);
                 result.releasedNoLimit++;
                 continue;

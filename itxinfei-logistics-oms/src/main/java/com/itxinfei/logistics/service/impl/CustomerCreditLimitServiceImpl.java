@@ -4,13 +4,16 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import com.itxinfei.logistics.common.exception.XfException;
+import com.itxinfei.logistics.common.pay.PayGate;
 import com.itxinfei.logistics.entity.CustomerCreditLimit;
 import com.itxinfei.logistics.mapper.CustomerCreditLimitMapper;
 import com.itxinfei.logistics.service.ICustomerCreditLimitService;
 import com.itxinfei.logistics.service.ICustomerCreditLimitService.CustomerCreditLimitSummary;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +29,9 @@ import java.util.Map;
  *
  * <p>已用额度实时汇总 oms_freight_bill（未核销、未作废），不做本地缓存：
  * 额度判定直接决定能否调度，宁可与账单库多一次聚合，也不要用陈旧快照放行超额单。</p>
+ *
+ * <p>未显式配置额度的月结客户按 N2 默认「5 万 / 30 天」参与判定（口径见
+ * {@link PayGate#CREDIT_DEFAULT_AMOUNT_KEY}）；只有本服务不可用时调用方才 fail-open 放行。</p>
  */
 @Slf4j
 @Service
@@ -33,14 +39,18 @@ public class CustomerCreditLimitServiceImpl
         extends ServiceImpl<CustomerCreditLimitMapper, CustomerCreditLimit>
         implements ICustomerCreditLimitService {
 
-    /** 默认账期（天）：与 N2「授信 5 万 / 30 天」的默认账期一致 */
-    private static final int DEFAULT_TERM_DAYS = 30;
+    /**
+     * 动态参数服务（sys_config 热读取）。单测/无上下文场景允许缺失，
+     * 缺失时按 N2 常量默认值执行，不改变额度判定链路可用性。
+     */
+    @Autowired(required = false)
+    private DynamicConfigService dynamicConfigService;
 
     @Override
     public CustomerCreditLimitSummary summarize(String clientId) {
         Map<String, CustomerCreditLimitSummary> map = summarize(List.of(clientId));
-        return map.getOrDefault(clientId,
-                new CustomerCreditLimitSummary(clientId, null, BigDecimal.ZERO));
+        return map.getOrDefault(clientId, new CustomerCreditLimitSummary(clientId,
+                PayGate.defaultCreditAmount(dynamicConfigService), BigDecimal.ZERO, false));
     }
 
     @Override
@@ -74,11 +84,17 @@ public class CustomerCreditLimitServiceImpl
             limitMap.putIfAbsent(limit.getClientId(), limit);
         }
 
+        BigDecimal defaultCredit = PayGate.defaultCreditAmount(dynamicConfigService);
         for (String clientId : ids) {
             CustomerCreditLimit limit = limitMap.get(clientId);
-            BigDecimal creditAmount = limit == null ? null : limit.getCreditAmount();
             BigDecimal used = usedMap.getOrDefault(clientId, BigDecimal.ZERO);
-            result.put(clientId, new CustomerCreditLimitSummary(clientId, creditAmount, used));
+            if (limit == null) {
+                // N2：未配置额度的月结客户按默认 5 万执行，不是不限额
+                result.put(clientId, new CustomerCreditLimitSummary(clientId, defaultCredit, used, false));
+                continue;
+            }
+            BigDecimal creditAmount = limit.getCreditAmount() == null ? defaultCredit : limit.getCreditAmount();
+            result.put(clientId, new CustomerCreditLimitSummary(clientId, creditAmount, used, true));
         }
         return result;
     }
@@ -112,7 +128,8 @@ public class CustomerCreditLimitServiceImpl
             throw new XfException("该客户已有授信额度配置，请直接修改");
         }
         limit.setId(null);
-        limit.setTermDays(limit.getTermDays() == null ? DEFAULT_TERM_DAYS : limit.getTermDays());
+        limit.setTermDays(limit.getTermDays() == null
+                ? PayGate.defaultTermDays(dynamicConfigService) : limit.getTermDays());
         limit.setStatus(limit.getStatus() == null ? CustomerCreditLimit.STATUS_ENABLED : limit.getStatus());
         limit.setCreateBy(operatorId);
         limit.setCreateTime(LocalDateTime.now());

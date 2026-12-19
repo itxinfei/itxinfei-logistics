@@ -256,7 +256,7 @@ public class TaskOrderClassifyPayGateTest {
         when(dynamicConfigService.getBoolean("pay.gate.credit-enabled", false)).thenReturn(enabled);
     }
 
-    /** value = [creditAmount, usedAmount]；creditAmount 为 null 表示该客户未配置额度 */
+    /** value = [creditAmount, usedAmount]；creditAmount 为 null 表示额度服务降级未返回，不是「不限额」 */
     private void stubCreditSummary(Map<String, Object[]> summaries) {
         List<Map<String, Object>> data = new ArrayList<>();
         for (Map.Entry<String, Object[]> entry : summaries.entrySet()) {
@@ -287,7 +287,7 @@ public class TaskOrderClassifyPayGateTest {
     }
 
     @Test
-    @DisplayName("PAY-004 开闸：未配置额度的月结客户视为不限额，放行")
+    @DisplayName("PAY-004 开闸：额度汇总缺失（null）按 fail-open 放行，不阻断调度")
     public void creditOn_unconfiguredClientPasses() {
         stubCreditSwitch(true);
         stubCreditSummary(Map.of("c1", new Object[]{null, new BigDecimal("9999")}));
@@ -295,7 +295,20 @@ public class TaskOrderClassifyPayGateTest {
         Set<String> ids = dispatchCandidates(false,
                 new ArrayList<>(List.of(monthlyOrder("M1", "c1", "500"))));
 
-        assertEquals(Set.of("M1"), ids, "未配置额度不得拦单");
+        assertEquals(Set.of("M1"), ids, "拿不到额度汇总时不得拦单");
+    }
+
+    @Test
+    @DisplayName("PAY-004 开闸：oms 返回 N2 默认 5 万时已用+本单超额要剔除候选")
+    public void creditOn_defaultAmountFromOmsIsEnforced() {
+        stubCreditSwitch(true);
+        // oms 对未显式配置的客户返回默认额度 5 万（configured=false）
+        stubCreditSummary(Map.of("c1", new Object[]{new BigDecimal("50000"), new BigDecimal("49800")}));
+
+        Set<String> ids = dispatchCandidates(false,
+                new ArrayList<>(List.of(monthlyOrder("M1", "c1", "300"))));
+
+        assertFalse(ids.contains("M1"), "超过默认额度应剔除候选: " + ids);
     }
 
     @Test
