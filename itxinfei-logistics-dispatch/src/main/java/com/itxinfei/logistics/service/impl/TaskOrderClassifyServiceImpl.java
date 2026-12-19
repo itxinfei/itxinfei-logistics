@@ -11,12 +11,15 @@ import com.itxinfei.logistics.common.utils.EntCoordSyncJob;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.DTO.OrderCargoDto;
 import com.itxinfei.logistics.DTO.OrderDTO;
+import com.itxinfei.logistics.DTO.AuditLogDTO;
 import com.itxinfei.logistics.common.loadplan.model.LoadCargoItem;
 import com.itxinfei.logistics.entity.OrderClassifyEntity;
 import com.itxinfei.logistics.entity.OrderClassifyOrderEntity;
 import com.itxinfei.logistics.common.pay.PayGate;
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.feign.CargoFeign;
+import com.itxinfei.logistics.feign.CustomerCreditLimitFeign;
+import com.itxinfei.logistics.feign.LogFeign;
 import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.AreaFeign;
 import com.itxinfei.logistics.feign.agency.AgencyScopeFeign;
@@ -60,6 +63,10 @@ import java.util.stream.Collectors;
 @Slf4j
 @SuppressWarnings({"rawtypes", "unchecked"})
 public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
+
+    /** 付款方式：1=预结（预付），镜像 PayGate 口径（common 的常量私有） */
+    private static final int PAYMENT_METHOD_PREPAID = 1;
+
     @Autowired
     private OrderFeign orderFeign;
     @Autowired
@@ -82,6 +89,19 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
      */
     @Autowired(required = false)
     private DynamicConfigService dynamicConfigService;
+
+    /**
+     * 客户授信额度（PAY-004）：允许缺省——单测/未引入 oms-api 的场景不做额度过滤。
+     */
+    @Autowired(required = false)
+    private CustomerCreditLimitFeign customerCreditLimitFeign;
+
+    /**
+     * 审计上报（SYS-06，复用 auth /internal/log 通道）：支付闸门拦截与放行留痕。
+     * 允许缺省——无数据源场景/单测不阻断调度主流程。
+     */
+    @Autowired(required = false)
+    private LogFeign logFeign;
 
     /**
      * 百度地理编码（地址→经纬度）本地缓存：10 分钟 TTL。
@@ -121,6 +141,15 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
         if (isDispatchPayGateEnabled()) {
             newOrderList = excludeUnpaidPrepaid(newOrderList, "新订单");
             transferOrderList = excludeUnpaidPrepaid(transferOrderList, "中转订单");
+        }
+        // PAY-004「超授信进 HOLD」：独立开关 pay.gate.credit-enabled（默认 false）。
+        // 只对签约月结客户生效，超额单不进调度候选——留痕而非静默丢弃，人工可凭审计还原。
+        if (isCreditGateEnabled()) {
+            CreditFilterResult newResult = excludeOverCredit(newOrderList, "新订单");
+            CreditFilterResult transferResult = excludeOverCredit(transferOrderList, "中转订单");
+            newOrderList = newResult.kept;
+            transferOrderList = transferResult.kept;
+            auditGate(newResult, transferResult);
         }
         log.info("查询到新订单个数：{}，中转订单个数：{}", newOrderList.size(), transferOrderList.size());
 
@@ -209,6 +238,203 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
             }
         }
         return kept;
+    }
+
+    /**
+     * 超授信拦截是否开启（PAY-004，键 {@code pay.gate.credit-enabled}），口径统一由 {@link PayGate} 定义。
+     */
+    private boolean isCreditGateEnabled() {
+        return PayGate.isCreditEnabled(dynamicConfigService);
+    }
+
+    /**
+     * 从调度候选中剔除「月结且加上本单后超授信」的订单（PAY-004）。返回新列表，不修改入参。
+     *
+     * <p>只对签约月结（付款方式 2 等非预付值）客户生效；散客预付归 {@link #excludeUnpaidPrepaid} 管。
+     * 未配置额度的客户视为不限额，直接放行（不因额度服务缺配置而拦单）。</p>
+     *
+     * <p>fail-open：额度 Feign 不可用/降级/异常时按「无额度数据」全量放行并告警——
+     * 额度校验是风险提示，不应让 oms 抖动把整批月结单卡死在闸门外。</p>
+     */
+    private CreditFilterResult excludeOverCredit(List<OrderDTO> orders, String scene) {
+        CreditFilterResult result = new CreditFilterResult();
+        result.scene = scene;
+        if (CollectionUtils.isEmpty(orders)) {
+            result.kept = new ArrayList<>();
+            return result;
+        }
+        List<String> monthlyClientIds = new ArrayList<>();
+        for (OrderDTO order : orders) {
+            if (order != null && isMonthlySettlement(order)) {
+                monthlyClientIds.add(order.getMemberId());
+            }
+        }
+        Map<String, CreditSummary> summaries = loadCreditSummaries(monthlyClientIds);
+
+        List<OrderDTO> kept = new ArrayList<>(orders.size());
+        for (OrderDTO order : orders) {
+            if (order == null) {
+                continue;
+            }
+            if (!isMonthlySettlement(order)) {
+                kept.add(order);
+                result.releasedNonMonthly++;
+                continue;
+            }
+            CreditSummary summary = summaries.get(order.getMemberId());
+            BigDecimal credit = summary == null ? null : summary.creditAmount;
+            if (credit == null) {
+                // 未配置额度 = 不限额
+                kept.add(order);
+                result.releasedNoLimit++;
+                continue;
+            }
+            BigDecimal used = summary.usedAmount == null ? BigDecimal.ZERO : summary.usedAmount;
+            BigDecimal amount = order.getAmount() == null ? BigDecimal.ZERO : order.getAmount();
+            if (used.add(amount).compareTo(credit) > 0) {
+                result.blockedCount++;
+                result.blockedDetail.append(order.getId())
+                        .append("(客户").append(order.getMemberId())
+                        .append(" 已用").append(used.stripTrailingZeros().toPlainString())
+                        .append("+本单").append(amount.stripTrailingZeros().toPlainString())
+                        .append(">额度").append(credit.stripTrailingZeros().toPlainString()).append(") ");
+                log.info("[PAY-004] dispatch 超授信拦截 {}：订单{} 客户{} 已用{} + 本单{} > 额度{}",
+                        scene, order.getId(), order.getMemberId(), used, amount, credit);
+            } else {
+                kept.add(order);
+                result.releasedWithinLimit++;
+            }
+        }
+        result.kept = kept;
+        return result;
+    }
+
+    /** 签约月结判定：付款方式非空且非 1（预结/预付）即视作月结，与 D1=C 无 COD 口径一致 */
+    private boolean isMonthlySettlement(OrderDTO order) {
+        Integer method = order.getPaymentMethod();
+        return method != null && method != PAYMENT_METHOD_PREPAID;
+    }
+
+    /**
+     * 批量取额度汇总（一次 Feign，禁止逐单调用）。
+     * key=clientId；不可用时返回空 Map（调用方按未配置额度放行）。
+     */
+    private Map<String, CreditSummary> loadCreditSummaries(Collection<String> clientIds) {
+        Map<String, CreditSummary> empty = new HashMap<>();
+        if (customerCreditLimitFeign == null || CollectionUtils.isEmpty(clientIds)) {
+            return empty;
+        }
+        List<String> ids = clientIds.stream()
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return empty;
+        }
+        try {
+            Result response = customerCreditLimitFeign.summarize(String.join(",", ids));
+            if (response == null || !Integer.valueOf(0).equals(response.get("code"))
+                    || !(response.get("data") instanceof List<?> list)) {
+                log.warn("[PAY-004] 额度汇总返回异常，本批按未配置额度放行: {}", response == null ? "null" : response.get("msg"));
+                return empty;
+            }
+            Map<String, CreditSummary> map = new HashMap<>();
+            for (Object item : list) {
+                if (!(item instanceof Map<?, ?> row)) {
+                    continue;
+                }
+                Object clientId = row.get("clientId");
+                if (clientId == null) {
+                    continue;
+                }
+                map.put(String.valueOf(clientId), new CreditSummary(toAmount(row.get("creditAmount")),
+                        toAmount(row.get("usedAmount"))));
+            }
+            return map;
+        } catch (Exception e) {
+            log.warn("[PAY-004] 额度汇总调用失败，本批按未配置额度放行: {}", e.getMessage());
+            return empty;
+        }
+    }
+
+    private BigDecimal toAmount(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (value instanceof Number number) {
+            return BigDecimal.valueOf(number.doubleValue());
+        }
+        try {
+            return new BigDecimal(String.valueOf(value).trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
+     * 闸门审计留痕（SYS-06，复用 LogFeign → auth /internal/log → sys_operation_log）：
+     * 拦截逐单一条（可凭订单号还原判定依据），放行当批每条通道一条汇总（避免逐单刷库）。
+     */
+    private void auditGate(CreditFilterResult newOrders, CreditFilterResult transferOrders) {
+        for (CreditFilterResult result : List.of(newOrders, transferOrders)) {
+            if (result.blockedDetail.length() > 0) {
+                audit("支付闸门拦截", "dispatch·超授信拦截",
+                        truncate(result.scene + " 拦截 " + result.blockedCount + " 单：" + result.blockedDetail, 2000));
+            }
+            if (result.releasedNonMonthly + result.releasedNoLimit + result.releasedWithinLimit > 0) {
+                audit("支付闸门放行", "dispatch·超授信放行",
+                        truncate(result.scene + " 放行 "
+                                + (result.releasedNonMonthly + result.releasedNoLimit + result.releasedWithinLimit)
+                                + " 单（额度内 " + result.releasedWithinLimit
+                                + " / 未配置额度 " + result.releasedNoLimit
+                                + " / 非月结 " + result.releasedNonMonthly + "）", 2000));
+            }
+        }
+    }
+
+    private void audit(String actionType, String title, String errorMsg) {
+        if (logFeign == null) {
+            return;
+        }
+        try {
+            AuditLogDTO dto = new AuditLogDTO();
+            dto.setLogType("OPER");
+            dto.setModule("dispatch");
+            dto.setActionType(actionType);
+            dto.setTitle(title);
+            dto.setRequestUri("/dispatch/task-order-classify");
+            dto.setRequestMethod("SCHEDULE");
+            dto.setStatus(1);
+            dto.setErrorMsg(errorMsg);
+            logFeign.record(dto);
+        } catch (Exception e) {
+            log.warn("[支付闸门] 审计上报失败（不影响业务）: {}", e.getMessage());
+        }
+    }
+
+    private String truncate(String text, int max) {
+        if (text == null) {
+            return "";
+        }
+        return text.length() <= max ? text : text.substring(0, max);
+    }
+
+    /** 单条通道（新订单/中转订单）的超授信过滤结果 */
+    private static final class CreditFilterResult {
+        private String scene = "";
+        private List<OrderDTO> kept = new ArrayList<>();
+        private int blockedCount;
+        private int releasedWithinLimit;
+        private int releasedNoLimit;
+        private int releasedNonMonthly;
+        private final StringBuilder blockedDetail = new StringBuilder();
+    }
+
+    /** 额度汇总视图（creditAmount 为 null 表示未配置额度） */
+    private record CreditSummary(BigDecimal creditAmount, BigDecimal usedAmount) {
     }
 
     /**

@@ -26,6 +26,12 @@ public final class PayGate {
     /** 动态参数键：R1 dispatch 拉单灰度开关（PAY-008），默认 false；与 C1 同步灰度但独立控制 */
     public static final String DISPATCH_ENABLED_KEY = "pay.gate.dispatch-enabled";
 
+    /**
+     * 动态参数键：超授信拦截灰度开关（PAY-004「超授信进 HOLD」），默认 false。
+     * 独立于上两个开关，便于单独回退额度过滤而不影响预付未付拦截。
+     */
+    public static final String CREDIT_ENABLED_KEY = "pay.gate.credit-enabled";
+
     /** 付款方式：1=预结（预付） */
     private static final int PAYMENT_METHOD_PREPAID = 1;
 
@@ -50,6 +56,16 @@ public final class PayGate {
      */
     public static boolean isDispatchEnabled(DynamicConfigService dynamicConfigService) {
         return readBoolean(dynamicConfigService, DISPATCH_ENABLED_KEY);
+    }
+
+    /**
+     * 超授信拦截是否开启（PAY-004）。默认 false，关闭时不做任何额度过滤。
+     *
+     * <p>只对签约月结（付款方式 2）客户生效；散客预付由 {@link #isUnpaidPrepaid} 那条口径负责。
+     * oms 侧额度服务不可用时按「未配置额度」放行（fail-open），避免额度服务抖动阻断全量调度。</p>
+     */
+    public static boolean isCreditEnabled(DynamicConfigService dynamicConfigService) {
+        return readBoolean(dynamicConfigService, CREDIT_ENABLED_KEY);
     }
 
     private static boolean readBoolean(DynamicConfigService dynamicConfigService, String key) {

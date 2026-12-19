@@ -7,8 +7,12 @@ import com.itxinfei.logistics.DTO.OrderSearchDTO;
 import com.itxinfei.logistics.DTO.angency.AgencyScopeDto;
 import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import com.itxinfei.logistics.common.geo.GeoClient;
+import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.DTO.AuditLogDTO;
 import com.itxinfei.logistics.feign.AreaFeign;
 import com.itxinfei.logistics.feign.CargoFeign;
+import com.itxinfei.logistics.feign.CustomerCreditLimitFeign;
+import com.itxinfei.logistics.feign.LogFeign;
 import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.agency.AgencyScopeFeign;
 import com.itxinfei.logistics.service.IOrderClassifyOrderService;
@@ -16,11 +20,15 @@ import com.itxinfei.logistics.service.IOrderClassifyService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.lang.reflect.Field;
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,9 +36,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -58,6 +70,8 @@ public class TaskOrderClassifyPayGateTest {
     private CargoFeign cargoFeign;
     private TaskOrderClassifyRecordService taskOrderClassifyRecordService;
     private DynamicConfigService dynamicConfigService;
+    private CustomerCreditLimitFeign customerCreditLimitFeign;
+    private LogFeign logFeign;
 
     @BeforeEach
     public void setUp() throws Exception {
@@ -71,6 +85,8 @@ public class TaskOrderClassifyPayGateTest {
         cargoFeign = mock(CargoFeign.class);
         taskOrderClassifyRecordService = mock(TaskOrderClassifyRecordService.class);
         dynamicConfigService = mock(DynamicConfigService.class);
+        customerCreditLimitFeign = mock(CustomerCreditLimitFeign.class);
+        logFeign = mock(LogFeign.class);
         inject("orderFeign", orderFeign);
         inject("geoClient", geoClient);
         inject("agencyScopeFeign", agencyScopeFeign);
@@ -80,6 +96,8 @@ public class TaskOrderClassifyPayGateTest {
         inject("cargoFeign", cargoFeign);
         inject("taskOrderClassifyRecordService", taskOrderClassifyRecordService);
         inject("dynamicConfigService", dynamicConfigService);
+        inject("customerCreditLimitFeign", customerCreditLimitFeign);
+        inject("logFeign", logFeign);
 
         when(areaFeign.findAll(isNull(), any())).thenReturn(List.of(
                 area(420000L, "湖北省"), area(420100L, "武汉市"), area(420102L, "江岸区")));
@@ -223,5 +241,120 @@ public class TaskOrderClassifyPayGateTest {
 
         assertFalse(ids.contains("REFUNDED"), "已退款的预付订单不应进入调度候选: " + ids);
         assertTrue(ids.contains("PAID"));
+    }
+
+    // ==================== PAY-004 超授信（独立开关 pay.gate.credit-enabled，默认 false） ====================
+
+    private OrderDTO monthlyOrder(String id, String memberId, String amount) {
+        OrderDTO dto = order(id, 2, 1);
+        dto.setMemberId(memberId);
+        dto.setAmount(new BigDecimal(amount));
+        return dto;
+    }
+
+    private void stubCreditSwitch(boolean enabled) {
+        when(dynamicConfigService.getBoolean("pay.gate.credit-enabled", false)).thenReturn(enabled);
+    }
+
+    /** value = [creditAmount, usedAmount]；creditAmount 为 null 表示该客户未配置额度 */
+    private void stubCreditSummary(Map<String, Object[]> summaries) {
+        List<Map<String, Object>> data = new ArrayList<>();
+        for (Map.Entry<String, Object[]> entry : summaries.entrySet()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("clientId", entry.getKey());
+            row.put("creditAmount", entry.getValue()[0]);
+            row.put("usedAmount", entry.getValue()[1]);
+            row.put("configured", entry.getValue()[0] != null);
+            data.add(row);
+        }
+        when(customerCreditLimitFeign.summarize(anyString())).thenReturn(Result.ok().put("data", data));
+    }
+
+    private List<AuditLogDTO> auditRecords() {
+        ArgumentCaptor<AuditLogDTO> captor = ArgumentCaptor.forClass(AuditLogDTO.class);
+        verify(logFeign, atLeastOnce()).record(captor.capture());
+        return captor.getAllValues();
+    }
+
+    @Test
+    @DisplayName("PAY-004 开关缺省 false：不查额度，月结单照原样进入候选")
+    public void creditOff_doesNotQueryCredit() {
+        Set<String> ids = dispatchCandidates(false,
+                new ArrayList<>(List.of(monthlyOrder("M1", "c1", "100"))));
+
+        assertEquals(Set.of("M1"), ids);
+        verify(customerCreditLimitFeign, never()).summarize(anyString());
+    }
+
+    @Test
+    @DisplayName("PAY-004 开闸：未配置额度的月结客户视为不限额，放行")
+    public void creditOn_unconfiguredClientPasses() {
+        stubCreditSwitch(true);
+        stubCreditSummary(Map.of("c1", new Object[]{null, new BigDecimal("9999")}));
+
+        Set<String> ids = dispatchCandidates(false,
+                new ArrayList<>(List.of(monthlyOrder("M1", "c1", "500"))));
+
+        assertEquals(Set.of("M1"), ids, "未配置额度不得拦单");
+    }
+
+    @Test
+    @DisplayName("PAY-004 开闸：已用+本单 > 额度时剔除候选，并逐单写拦截留痕")
+    public void creditOn_overCreditExcludedWithAudit() {
+        stubCreditSwitch(true);
+        stubCreditSummary(Map.of(
+                "c1", new Object[]{new BigDecimal("5000"), new BigDecimal("4900")},
+                "c2", new Object[]{new BigDecimal("5000"), new BigDecimal("100")}));
+
+        Set<String> ids = dispatchCandidates(false, new ArrayList<>(List.of(
+                monthlyOrder("OVER", "c1", "200"),
+                monthlyOrder("WITHIN", "c2", "200"))));
+
+        assertFalse(ids.contains("OVER"), "超授信订单不应进入调度候选: " + ids);
+        assertTrue(ids.contains("WITHIN"), "额度内订单应进入调度候选: " + ids);
+
+        List<AuditLogDTO> audits = auditRecords();
+        assertTrue(audits.stream().anyMatch(a -> "支付闸门拦截".equals(a.getActionType())
+                        && a.getErrorMsg().contains("OVER")),
+                "应有 OVER 的拦截留痕: " + audits);
+        assertTrue(audits.stream().anyMatch(a -> "dispatch".equals(a.getModule())),
+                "留痕模块应为 dispatch: " + audits);
+    }
+
+    @Test
+    @DisplayName("PAY-004 边界：已用+本单恰等于额度不算超，放行")
+    public void creditOn_exactLimitPasses() {
+        stubCreditSwitch(true);
+        stubCreditSummary(Map.of("c1", new Object[]{new BigDecimal("5000"), new BigDecimal("4800")}));
+
+        Set<String> ids = dispatchCandidates(false,
+                new ArrayList<>(List.of(monthlyOrder("EXACT", "c1", "200"))));
+
+        assertEquals(Set.of("EXACT"), ids, "用满额度不算超额");
+    }
+
+    @Test
+    @DisplayName("PAY-004 额度服务降级：按未配置额度全量放行，不阻断调度")
+    public void creditOn_creditServiceDownFailsOpen() {
+        stubCreditSwitch(true);
+        when(customerCreditLimitFeign.summarize(anyString())).thenReturn(null);
+
+        Set<String> ids = dispatchCandidates(false, new ArrayList<>(List.of(
+                monthlyOrder("M1", "c1", "100"),
+                monthlyOrder("M2", "c2", "200"))));
+
+        assertEquals(Set.of("M1", "M2"), ids, "额度服务不可用不得拦单");
+    }
+
+    @Test
+    @DisplayName("PAY-004 只对月结生效：纯预付批次不调用额度服务")
+    public void creditOn_prepaidOnlyBatchSkipsCreditQuery() {
+        stubCreditSwitch(true);
+
+        Set<String> ids = dispatchCandidates(false,
+                new ArrayList<>(List.of(order("PAID-PREPAID", 1, 2))));
+
+        assertEquals(Set.of("PAID-PREPAID"), ids);
+        verify(customerCreditLimitFeign, never()).summarize(anyString());
     }
 }
