@@ -14,3 +14,11 @@ export function maskName(name?: string | null): string {
   if (s.length === 2) return s[0] + '*'
   return s[0] + '*'.repeat(s.length - 2) + s[s.length - 1]
 }
+
+// 车牌脱敏：保留前 2 位与末位，中间打码（粤B****9）
+export function maskPlate(plate?: string | null): string {
+  if (!plate) return ''
+  const s = String(plate)
+  if (s.length <= 4) return s
+  return s.slice(0, 2) + '****' + s.slice(-1)
+}

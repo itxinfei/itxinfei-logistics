@@ -58,6 +58,7 @@ import { carInfo } from '@/common/api/driver'
 import { onLoad } from '@dcloudio/uni-app'
 import { requestSafe, RequestState } from '@/common/request/safe'
 import StatusBlock from '@/components/StatusBlock.vue'
+import { maskPlate } from '@/common/utils/desensitive'
 
 const id = ref('')
 const car = ref<any>(null)
@@ -67,14 +68,6 @@ const error = ref(false)
 const errorMsg = ref('')
 // 入口未传车辆 id：司机当前无在途任务（车辆随运输任务关联，非常驻绑定）
 const noBind = ref(false)
-
-// 车牌脱敏：粤B****9
-function maskPlate(plate?: string): string {
-  if (!plate) return ''
-  const s = String(plate)
-  if (s.length <= 4) return s
-  return s.slice(0, 2) + '****' + s.slice(-1)
-}
 
 // 监控状态原始值：CarInfoDTO 当前未返回该字段，在线/离线以后由车辆状态数据源（见《76》B8）补齐
 const monitorRaw = computed(() => car.value?.monitorStatus ?? car.value?.status)
