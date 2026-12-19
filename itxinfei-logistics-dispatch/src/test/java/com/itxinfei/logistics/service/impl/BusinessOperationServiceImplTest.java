@@ -107,6 +107,10 @@ class BusinessOperationServiceImplTest {
         when(loadPlanFeign.confirm(any())).thenReturn(workConfirmed());
         when(transportOrderFeign.findByOrderIds(anyList())).thenReturn(Collections.emptyList());
         when(orderFeign.updateById(eq(ORDER_ID), any())).thenReturn(new com.itxinfei.logistics.DTO.OrderDTO());
+        // 正常路径必须把「运输任务计划信息回写」mock 成成功：G-5 起该调用返回 null 会抛错转人工，
+        // 漏 mock 会让本用例走进补偿分支（见 c18019c7）
+        when(transportTaskFeign.updateById(anyLong(), any()))
+                .thenReturn(new com.itxinfei.logistics.DTO.TaskTransportDTO());
 
         assertDoesNotThrow(() -> service.confirmLoadPlans(List.of(assignment()), ORG_ID));
 
