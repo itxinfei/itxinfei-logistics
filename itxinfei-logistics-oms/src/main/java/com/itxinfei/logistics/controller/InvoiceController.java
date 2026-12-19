@@ -89,6 +89,24 @@ public class InvoiceController {
         return Result.ok().put("data", inv);
     }
 
+    @Operation(summary = "红冲（出一张红字发票，金额=-原票）")
+    @PostMapping("/{id}/red")
+    public Result redIssue(@PathVariable("id") Long id, @RequestParam("reason") String reason) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        try {
+            Invoice inv = invoiceService.redIssue(id, reason, currentOperator());
+            if (inv == null) {
+                return Result.error(400, "红冲失败：原票不存在、状态非已开具/已邮寄、红票不可再红冲，或该票已有未作废红票");
+            }
+            return Result.ok().put("data", inv);
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        }
+    }
+
     @Operation(summary = "邮寄（3→4）")
     @PostMapping("/{id}/mail")
     public Result mail(@PathVariable("id") Long id) {

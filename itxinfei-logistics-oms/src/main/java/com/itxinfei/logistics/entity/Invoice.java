@@ -32,11 +32,18 @@ public class Invoice implements Serializable {
     public static final int STATUS_MAILED = 4;
     /** 状态：已作废（void，必填原因） */
     public static final int STATUS_VOIDED = 5;
+    /** 状态：已红冲（蓝票被红字发票冲销，金额不改，仅状态迁移） */
+    public static final int STATUS_RED = 6;
 
     /** 票种：增值税普票 */
     public static final int TYPE_GENERAL = 1;
     /** 票种：增值税专票 */
     public static final int TYPE_SPECIAL = 2;
+
+    /** 发票性质：蓝字发票（正常开具） */
+    public static final int KIND_BLUE = 1;
+    /** 发票性质：红字发票（红冲，金额为负） */
+    public static final int KIND_RED = 2;
 
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
@@ -70,6 +77,15 @@ public class Invoice implements Serializable {
 
     /** 作废原因（status=5 必填） */
     private String voidReason;
+
+    /** 发票性质：1蓝字 2红字（红冲票，金额为负） */
+    private Integer invoiceKind;
+
+    /** 红字发票关联的原蓝票 id（invoiceKind=2 必填，一张蓝票只允许红冲一次） */
+    private Long originalInvoiceId;
+
+    /** 红冲原因（invoiceKind=2 必填） */
+    private String redReason;
 
     /** 备注 */
     private String remark;

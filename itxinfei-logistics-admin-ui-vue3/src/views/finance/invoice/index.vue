@@ -69,6 +69,12 @@
                 <span v-if="scope.row.status === InvoiceStatus.VOIDED" class="expand-row__item">
                   作废原因 <b>{{ (scope.row as InvoiceRecord).voidReason || "-" }}</b>
                 </span>
+                <span v-if="scope.row.invoiceKind === InvoiceKind.RED" class="expand-row__item">
+                  红冲原因 <b>{{ (scope.row as InvoiceRecord).redReason || "-" }}</b>
+                </span>
+                <span v-if="scope.row.invoiceKind === InvoiceKind.RED" class="expand-row__item">
+                  冲销原票 <b>{{ (scope.row as InvoiceRecord).originalInvoiceId || "-" }}</b>
+                </span>
                 <span class="expand-row__item">备注 <b>{{ (scope.row as InvoiceRecord).remark || "-" }}</b></span>
               </div>
             </template>
@@ -101,7 +107,7 @@
           <el-table-column prop="invoiceTime" label="开具时间" width="170" align="center">
             <template #default="scope">{{ (scope.row as InvoiceRecord).invoiceTime ?? "-" }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="190" align="center">
+          <el-table-column label="操作" width="240" align="center">
             <template #default="scope">
               <el-button
                 v-if="scope.row.status === InvoiceStatus.APPLIED"
@@ -131,7 +137,19 @@
                 邮寄
               </el-button>
               <el-button
-                v-if="scope.row.status !== InvoiceStatus.VOIDED"
+                v-if="
+                  scope.row.invoiceKind !== InvoiceKind.RED &&
+                  (scope.row.status === InvoiceStatus.ISSUED || scope.row.status === InvoiceStatus.MAILED)
+                "
+                v-hasPerm="'finance:invoice:red'"
+                link
+                type="danger"
+                @click="handleRed(scope.row as InvoiceRecord)"
+              >
+                红冲
+              </el-button>
+              <el-button
+                v-if="scope.row.status !== InvoiceStatus.VOIDED && scope.row.status !== InvoiceStatus.RED"
                 v-hasPerm="'finance:invoice:void'"
                 link
                 type="danger"
@@ -236,6 +254,7 @@ import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "elem
 import InvoiceAPI, {
   INVOICE_STATUS_LABELS,
   INVOICE_TYPE_LABELS,
+  InvoiceKind,
   InvoiceStatus,
   InvoiceType,
   type InvoiceRecord,
@@ -305,6 +324,7 @@ function statusTagType(status: number): "warning" | "success" | "danger" | "info
   if (status === InvoiceStatus.APPLIED || status === InvoiceStatus.REQUESTED) return "warning";
   if (status === InvoiceStatus.ISSUED || status === InvoiceStatus.MAILED) return "success";
   if (status === InvoiceStatus.VOIDED) return "danger";
+  if (status === InvoiceStatus.RED) return "info";
   return "info";
 }
 
@@ -324,11 +344,13 @@ async function loadStats() {
   try {
     const res = await InvoiceAPI.page({ page: 1, pageSize: STATS_PAGE_SIZE });
     const rows = res?.records ?? [];
+    // 红票是冲销凭证，张数口径只算蓝票；金额口径按净额（蓝票 - 红票，已红冲的一蓝一红自然相抵为 0）
     const valid = rows.filter((r) => r.status !== InvoiceStatus.VOIDED);
+    const blue = valid.filter((r) => r.invoiceKind !== InvoiceKind.RED);
     // 累计字段必须显式归零：{...stats} 会带入上次快照，否则每次刷新在上次结果上叠加（2026-12-10 修复）
     const acc = {
       ...stats,
-      total: valid.length,
+      total: blue.length,
       totalAmount: 0,
       appliedCount: 0,
       appliedAmount: 0,
@@ -338,8 +360,10 @@ async function loadStats() {
       issuedAmount: 0,
     };
     for (const r of valid) {
+      acc.totalAmount += Number(r.amount ?? 0);
+    }
+    for (const r of blue) {
       const amount = Number(r.amount ?? 0);
-      acc.totalAmount += amount;
       if (r.status === InvoiceStatus.APPLIED) {
         acc.appliedCount += 1;
         acc.appliedAmount += amount;
@@ -399,7 +423,7 @@ const statCards = computed<StatCard[]>(() => [
     key: "totalAmount",
     label: "开票总额",
     value: `¥${money(stats.totalAmount)}`,
-    hint: `共 ${stats.total} 张（不含作废）`,
+    hint: `共 ${stats.total} 张（不含作废/红票）`,
     tone: "info",
   },
 ]);
@@ -566,6 +590,35 @@ async function handleVoid(row: InvoiceRecord) {
   try {
     await InvoiceAPI.void(row.id, value);
     ElMessage.success("发票已作废");
+    loadList();
+    loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出，静默返回
+  }
+}
+
+/** 红冲（出一张红字发票，金额=-原票；原票转「已红冲」，金额与发票号不改） */
+async function handleRed(row: InvoiceRecord) {
+  let value: string;
+  try {
+    const result = await ElMessageBox.prompt(
+      `将按原票金额 ¥${money(row.amount)} 生成一张等额红字发票（¥${money(-Number(row.amount ?? 0))}），原票转为「已红冲」且金额不可修改。红冲原因（必填）：`,
+      `红冲发票 ${row.invoiceNo || row.id}`,
+      {
+        type: "warning",
+        inputValidator: (v: string) => (v && v.trim() ? true : "红冲原因不能为空"),
+        confirmButtonText: "确认红冲",
+        cancelButtonText: "取消",
+      },
+    );
+    value = result.value.trim();
+  } catch {
+    // 用户取消
+    return;
+  }
+  try {
+    await InvoiceAPI.red(row.id, value);
+    ElMessage.success("红字发票已生成");
     loadList();
     loadStats();
   } catch {

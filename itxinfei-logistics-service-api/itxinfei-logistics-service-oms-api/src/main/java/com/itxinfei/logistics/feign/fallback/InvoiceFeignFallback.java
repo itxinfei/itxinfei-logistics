@@ -31,6 +31,12 @@ public class InvoiceFeignFallback implements InvoiceFeign {
     }
 
     @Override
+    public Result redIssue(Long id, String reason) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: redIssue(id={})", id);
+        return Result.error("服务降级，红冲失败");
+    }
+
+    @Override
     public Result mail(Long id) {
         log.warn("远程调用 itxinfei-logistics-oms 失败: mail(id={})", id);
         return Result.error("服务降级，邮寄登记失败");

@@ -42,6 +42,24 @@ public interface IInvoiceService extends IService<Invoice> {
     Invoice issue(Long id, Long operatorId);
 
     /**
+     * 红冲（P0-6c「数电票 + 红冲」的冲销半边）：为已开具/已邮寄的蓝票出一张红字发票。
+     *
+     * <p>规则：</p>
+     * <ol>
+     *   <li><b>金额不改原票</b>：红票金额 = -原蓝票金额，原票金额列一律不动（单据不可变红线），
+     *       原票只做状态迁移 3/4 → 6（已红冲）。</li>
+     *   <li><b>一蓝一红</b>：同一蓝票只允许红冲一次，已存在未作废红票则幂等拒绝。</li>
+     *   <li><b>红票不可再红冲</b>：invoiceKind=2 的票只能作废，不能再出红票。</li>
+     * </ol>
+     *
+     * @param originalId 原蓝票 id
+     * @param reason     红冲原因（必填）
+     * @param operatorId 操作人 id
+     * @return 新建红字发票；原票不存在/状态不合法/已红冲返回 null
+     */
+    Invoice redIssue(Long originalId, String reason, Long operatorId);
+
+    /**
      * 邮寄（3→4）。
      *
      * @return 是否成功（含状态合法性校验）

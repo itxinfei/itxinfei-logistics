@@ -81,6 +81,13 @@ public class ManagerInvoiceController {
         return invoiceFeign.issue(id);
     }
 
+    @Operation(summary = "红冲（出一张红字发票，金额=-原票）")
+    @PostMapping("/{id}/red")
+    @SaCheckPermission("finance:invoice:red")
+    public Result redIssue(@PathVariable("id") Long id, @RequestParam("reason") String reason) {
+        return invoiceFeign.redIssue(id, reason);
+    }
+
     @Operation(summary = "邮寄（3→4）")
     @PostMapping("/{id}/mail")
     @SaCheckPermission("finance:invoice:mail")

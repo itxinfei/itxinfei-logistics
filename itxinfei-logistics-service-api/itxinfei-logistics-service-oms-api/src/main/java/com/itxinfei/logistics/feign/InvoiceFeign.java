@@ -28,6 +28,9 @@ public interface InvoiceFeign {
     @PostMapping("/{id}/issue")
     Result issue(@PathVariable("id") Long id);
 
+    @PostMapping("/{id}/red")
+    Result redIssue(@PathVariable("id") Long id, @RequestParam("reason") String reason);
+
     @PostMapping("/{id}/mail")
     Result mail(@PathVariable("id") Long id);
 

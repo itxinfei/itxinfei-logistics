@@ -59,6 +59,7 @@ public class InvoiceServiceImpl extends ServiceImpl<InvoiceMapper, Invoice>
         inv.setAmount(bill.getTotalAmount());
         inv.setType(type == null ? Invoice.TYPE_GENERAL : type);
         inv.setStatus(Invoice.STATUS_APPLIED);
+        inv.setInvoiceKind(Invoice.KIND_BLUE);
         inv.setTaxNo(taxNo);
         inv.setMailAddress(mailAddress);
         inv.setCreateBy(operatorId);
@@ -121,6 +122,74 @@ public class InvoiceServiceImpl extends ServiceImpl<InvoiceMapper, Invoice>
         inv.setInvoiceTime(now);
         log.info("[发票] 开具成功: id={}, invoiceNo={}", id, upd.getInvoiceNo());
         return inv;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Invoice redIssue(Long originalId, String reason, Long operatorId) {
+        if (originalId == null) {
+            throw new IllegalArgumentException("原发票 id 必填");
+        }
+        if (StringUtils.isBlank(reason)) {
+            throw new IllegalArgumentException("红冲原因必填");
+        }
+        Invoice origin = baseMapper.selectById(originalId);
+        if (origin == null) {
+            log.warn("[发票] 红冲失败：原发票不存在 originalId={}", originalId);
+            return null;
+        }
+        // 红票不可再红冲：红字发票只能作废，冲销链到此为止
+        if (origin.getInvoiceKind() != null && origin.getInvoiceKind() == Invoice.KIND_RED) {
+            log.warn("[发票] 红冲失败：红字发票不能再红冲 originalId={}", originalId);
+            return null;
+        }
+        // 只有已开具/已邮寄的蓝票可冲；待申请/已作废/已红冲都没有可冲的税务事实
+        if (origin.getStatus() == null
+                || (origin.getStatus() != Invoice.STATUS_ISSUED && origin.getStatus() != Invoice.STATUS_MAILED)) {
+            log.warn("[发票] 红冲失败：原票状态非已开具/已邮寄 originalId={}, status={}", originalId, origin.getStatus());
+            return null;
+        }
+        // 一蓝一红：同一蓝票只允许一张未作废红票，重复点击幂等拒绝
+        Long redExist = baseMapper.selectCount(new LambdaQueryWrapper<Invoice>()
+                .eq(Invoice::getOriginalInvoiceId, originalId)
+                .ne(Invoice::getStatus, Invoice.STATUS_VOIDED));
+        if (redExist != null && redExist > 0) {
+            log.warn("[发票] 原票已有未作废红票，红冲幂等拒绝: originalId={}", originalId);
+            return null;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        Invoice red = new Invoice();
+        red.setId(idGenerator.nextId(new Invoice()));
+        red.setBillId(origin.getBillId());
+        red.setCustomerId(origin.getCustomerId());
+        // 金额口径唯一：红票 = -原票金额。原票金额列一律不改（单据不可变红线）
+        red.setAmount(origin.getAmount() == null ? null : origin.getAmount().negate());
+        red.setType(origin.getType());
+        red.setStatus(Invoice.STATUS_ISSUED);
+        red.setInvoiceKind(Invoice.KIND_RED);
+        red.setOriginalInvoiceId(originalId);
+        red.setRedReason(reason.trim());
+        red.setTaxNo(origin.getTaxNo());
+        red.setMailAddress(origin.getMailAddress());
+        red.setInvoiceNo("TEST-R-" + now.format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS")));
+        red.setInvoiceTime(now);
+        red.setCreateBy(operatorId);
+        red.setCreateTime(now);
+        red.setUpdateBy(operatorId);
+        red.setUpdateTime(now);
+        baseMapper.insert(red);
+
+        // 原票只做状态迁移，金额/发票号保持原样
+        Invoice upd = new Invoice();
+        upd.setId(originalId);
+        upd.setStatus(Invoice.STATUS_RED);
+        upd.setUpdateBy(operatorId);
+        upd.setUpdateTime(now);
+        baseMapper.updateById(upd);
+        origin.setStatus(Invoice.STATUS_RED);
+
+        log.info("[发票] 红冲成功: originalId={}, redId={}, redAmount={}", originalId, red.getId(), red.getAmount());
+        return red;
     }
 
     @Override

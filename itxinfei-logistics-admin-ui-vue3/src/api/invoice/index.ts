@@ -11,10 +11,11 @@ const BASE_URL = "/api/manager/invoice";
  * - POST /invoice/apply         申请开票（按账单，金额与客户取自账单）
  * - POST /invoice/{id}/submit   提交申请（1待申请→2已申请）
  * - POST /invoice/{id}/issue    开具（测试环境自编发票号 TEST-+ts）
+ * - POST /invoice/{id}/red      红冲（出一张红字发票，金额=-原票；原因必填）
  * - POST /invoice/{id}/mail     邮寄（3→4）
  * - POST /invoice/{id}/void     作废（→5，原因必填）
  *
- * 权限码：finance:invoice:apply|submit|issue|mail|void|page（具体码禁通配）
+ * 权限码：finance:invoice:apply|submit|issue|red|mail|void|page（具体码禁通配）
  */
 
 /** 发票状态（后端 Invoice 常量口径，禁硬编码扩展） */
@@ -29,6 +30,8 @@ export enum InvoiceStatus {
   MAILED = 4,
   /** 已作废 */
   VOIDED = 5,
+  /** 已红冲（蓝票被红字发票冲销，金额列不变） */
+  RED = 6,
 }
 
 export const INVOICE_STATUS_LABELS: Record<number, string> = {
@@ -37,6 +40,20 @@ export const INVOICE_STATUS_LABELS: Record<number, string> = {
   [InvoiceStatus.ISSUED]: "已开具",
   [InvoiceStatus.MAILED]: "已邮寄",
   [InvoiceStatus.VOIDED]: "已作废",
+  [InvoiceStatus.RED]: "已红冲",
+};
+
+/** 发票性质（后端 Invoice 常量口径） */
+export enum InvoiceKind {
+  /** 蓝字发票（正常开具） */
+  BLUE = 1,
+  /** 红字发票（红冲，金额为负） */
+  RED = 2,
+}
+
+export const INVOICE_KIND_LABELS: Record<number, string> = {
+  [InvoiceKind.BLUE]: "蓝票",
+  [InvoiceKind.RED]: "红票",
 };
 
 /** 票种（后端 Invoice 常量口径） */
@@ -77,6 +94,12 @@ export interface InvoiceRecord {
   invoiceTime?: string;
   /** 作废原因（status=5 必填） */
   voidReason?: string;
+  /** 发票性质：1蓝字 2红字（红冲票，金额为负） */
+  invoiceKind?: InvoiceKind;
+  /** 红字发票关联的原蓝票 id */
+  originalInvoiceId?: number | string;
+  /** 红冲原因（invoiceKind=2 必填） */
+  redReason?: string;
   remark?: string;
   createTime?: string;
 }
@@ -120,6 +143,15 @@ const InvoiceAPI = {
     return request<unknown, InvoiceRecord>({
       url: `${BASE_URL}/${id}/issue`,
       method: "post",
+    });
+  },
+
+  /** 红冲（出一张红字发票，金额=-原票；一蓝一红，后端幂等拒绝重复红冲） */
+  red(id: string, reason: string) {
+    return request<unknown, InvoiceRecord>({
+      url: `${BASE_URL}/${id}/red`,
+      method: "post",
+      params: { reason },
     });
   },
 
