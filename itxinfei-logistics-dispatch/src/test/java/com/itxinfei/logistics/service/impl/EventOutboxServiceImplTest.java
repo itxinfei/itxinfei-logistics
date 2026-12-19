@@ -33,7 +33,7 @@ import static org.mockito.Mockito.*;
  * <p>覆盖：参数校验、首次发送成功/失败退避、重试超限转失败、幂等、补偿扫描、人工重发。
  * 纯 Mockito，不启 Spring 上下文；lambda 条件需先初始化 MP 表信息缓存。</p>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-12-09
  */
 @ExtendWith(MockitoExtension.class)

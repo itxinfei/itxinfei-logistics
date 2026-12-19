@@ -12,7 +12,7 @@ import java.math.BigDecimal;
  * 比率字段由调用方算好传入（百分数，两位小数），base 不做二次换算，
  * 避免同一指标两处口径。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 @Data

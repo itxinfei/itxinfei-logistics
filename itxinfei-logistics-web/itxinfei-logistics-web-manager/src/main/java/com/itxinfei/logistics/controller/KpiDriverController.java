@@ -20,7 +20,7 @@ import java.util.ArrayList;
  * <p>权限拆开：看数 {@code kpi:driver:page}，重算 {@code kpi:driver:rebuild}（会写快照表），
  * 末端时效单独 {@code kpi:courier:page}（数据源是派件任务，和司机作业不是一批人）。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 @RestController

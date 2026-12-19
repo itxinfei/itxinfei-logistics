@@ -25,7 +25,7 @@ import java.util.Map;
  * <p>网关不对外开放 /work；管理端经 web-manager {@code /api/manager/kpi/driver/*} 访问，
  * 权限校验在 web-manager 侧（kpi:driver:page / kpi:driver:rebuild）。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 @Slf4j

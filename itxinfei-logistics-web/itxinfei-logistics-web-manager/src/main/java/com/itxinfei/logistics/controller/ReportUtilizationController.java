@@ -35,7 +35,7 @@ import java.util.Map;
  * <p>诚实留白：有效运营里程无数据源（work_task_transport 无 GPS 里程字段），返回 null，
  * 页面显示"未采集"，不进验收闸口（《79》卡 E 原文允许）。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 @RestController

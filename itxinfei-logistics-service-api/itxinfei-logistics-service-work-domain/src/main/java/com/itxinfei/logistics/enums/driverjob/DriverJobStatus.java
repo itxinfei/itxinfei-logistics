@@ -15,7 +15,7 @@ import com.itxinfei.logistics.common.base.BaseStatusEnum;
  * <p>⚠️ 现状提示：本枚举第 3 项（改派）目前<b>全仓无写入路径</b>（2026-12-18 实测 grep 无引用），
  * 即"改派"作业状态尚未接线，属功能缺口而非枚举缺陷；详见《83-状态枚举消歧与并发守卫修复报告》。</p>
  *
- * @author xinfei
+ * @author itxinfei
  */
 
 public enum DriverJobStatus implements BaseStatusEnum<Integer, String> {

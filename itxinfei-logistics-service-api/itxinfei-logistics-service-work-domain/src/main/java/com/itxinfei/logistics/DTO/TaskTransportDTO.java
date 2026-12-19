@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * 运输任务
  *
- * @author jpfss
+ * @author itxinfei
  */
 @Data
 public class TaskTransportDTO implements Serializable {

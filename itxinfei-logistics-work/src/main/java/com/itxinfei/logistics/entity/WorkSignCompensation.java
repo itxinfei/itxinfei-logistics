@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
  * {@link #tenantId} 由代码显式落库；补偿线程没有请求头，靠处理单行前绑定
  * {@code TenantContextHolder} 保证对 oms 的 Feign 调用带对租户头。</p>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-12-18
  */
 @Data

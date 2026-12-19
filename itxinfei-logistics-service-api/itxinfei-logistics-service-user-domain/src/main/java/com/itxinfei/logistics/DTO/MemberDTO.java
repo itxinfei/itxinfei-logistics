@@ -8,7 +8,7 @@ import java.io.Serializable;
 /**
  * 会员 DTO（跨服务传输模型，R2④ 替代直接暴露 Member 实体）。
  *
- * @author diesel
+ * @author itxinfei
  * @since 2020-3-30
  */
 @Data

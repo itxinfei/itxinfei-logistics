@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Configuration;
  * <p>admin 控制台：http://192.168.20.88:8086（admin/123456）；执行器 appname 默认 {@code xinfei-base}，
  * 需在控制台建执行器分组并按 {@code licenseReminderScanTask} 配置任务，见《56-中间件信息总表》。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-09
  */
 @Slf4j

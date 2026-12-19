@@ -9,7 +9,7 @@ import lombok.EqualsAndHashCode;
  * 触发时机: 快递员完成派送，客户签收或拒收
  * 事件标识: ORDER_DELIVERED
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-07-01
  */
 @Data

@@ -6,7 +6,7 @@ package com.itxinfei.logistics.common.enums;
  * <p>阈值天数配置化（{@code itxinfei-logistics.license-reminder.threshold-days}），禁硬编码；
  * 本常量仅表示"已过期"这一特殊档与默认三档语义。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-09
  */
 public final class LicenseReminderLevel {

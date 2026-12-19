@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>语义约定：上报参数 businessId 即车辆主键 id；HTTP 查询参数名保留为
  * {@code deviceGpsId} 以与 itxinfei-logistics-base {@code TruckController} 的线上接口保持兼容。</p>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-10-07
  */
 @Slf4j

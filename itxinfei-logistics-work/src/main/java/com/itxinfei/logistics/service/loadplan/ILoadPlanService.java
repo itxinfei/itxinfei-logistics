@@ -19,7 +19,7 @@ import java.util.Map;
  * <p>所有写操作均在 WORK 本地事务内推进运输任务/运单/清单/方案，
  * 状态校验统一走 {@code StateTransitionValidator}。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 public interface ILoadPlanService {

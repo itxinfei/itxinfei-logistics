@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  *
  * <p>日期走 String（yyyy-MM-dd），由 itxinfei-logistics-work 侧绑定为 LocalDate。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 @FeignClient(name = "itxinfei-logistics-work")

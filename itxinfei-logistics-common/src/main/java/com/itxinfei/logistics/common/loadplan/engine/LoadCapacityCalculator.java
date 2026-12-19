@@ -19,7 +19,7 @@ import java.util.stream.Stream;
  *
  * <p>纯函数、无状态，全部可被单元测试直接断言。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 public final class LoadCapacityCalculator {

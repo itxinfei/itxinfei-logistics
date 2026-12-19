@@ -53,7 +53,7 @@ import java.util.stream.Collectors;
  *
  * <p>所有远程读取失败按"不可自动配载"处理：占用查询失败时全部标记占用，避免带病自动派车。</p>
  *
- * @author catpaw
+ * @author itxinfei
  */
 @Slf4j
 @Component

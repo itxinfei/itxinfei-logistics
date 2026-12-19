@@ -13,7 +13,7 @@ import java.util.List;
  * <p>前端把预览选中的某一车方案回传，BFF 补齐线路起止机构后转 WORK confirm；
  * WORK 会按真实申报货量重算容量并强校验，前端禁用按钮只是体验优化。</p>
  *
- * @author catpaw
+ * @author itxinfei
  */
 @Data
 public class LoadPlanConfirmForm implements Serializable {

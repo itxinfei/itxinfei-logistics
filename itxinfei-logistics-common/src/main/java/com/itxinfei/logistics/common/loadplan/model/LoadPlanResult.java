@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * 配载求解结果（《77》§5.3）
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 @Data

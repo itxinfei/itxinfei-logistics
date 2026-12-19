@@ -17,7 +17,7 @@ import java.util.Map;
 /**
  * 证照到期提醒 Feign（CMP-01，见《81-CMP 合规实施任务卡》T4）。
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-09
  */
 @FeignClient(name = "itxinfei-logistics-base")

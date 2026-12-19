@@ -8,7 +8,7 @@ import java.lang.management.RuntimeMXBean;
 /**
  * 运行时工具类
  *
- * @author: zhangdongjiang
+ * @author itxinfei
  * @date: 2019-05-17 18:51
  */
 @SuppressWarnings("unused")

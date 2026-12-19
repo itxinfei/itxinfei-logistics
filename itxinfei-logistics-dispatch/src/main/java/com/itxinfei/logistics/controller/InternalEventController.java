@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>发布接口不把「暂未送达」当错误返回——只要已落待发箱即视为接收成功，
  * 投递可靠性由 outbox 补偿保证，避免上游因抖动重推造成重复消费。</p>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-12-09
  */
 @RestController

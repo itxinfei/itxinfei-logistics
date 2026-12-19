@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 /**
  * 配载方案装车清单行（《77》§7.3）
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 @Data

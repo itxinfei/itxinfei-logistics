@@ -29,7 +29,7 @@ import java.util.Map;
  * <p>属于报表域（RPT），权限码用 {@code report:fuel:*}，与车辆基础档案的 {@code base:truck:*} 分开：
  * 看报表不需要改车档案，改油耗登记也不该顺带拿到档案写权限。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 @RestController

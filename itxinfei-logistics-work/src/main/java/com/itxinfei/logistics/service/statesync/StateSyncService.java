@@ -11,7 +11,7 @@ import java.util.List;
  *
  * <p>语义化方法名，每个方法对应一个业务触发点；内部统一 Feign 调用、错误处理、指标打点口径。</p>
  *
- * @author 心飞为你飞
+ * @author itxinfei
  * @since 2026-12-13
  */
 public interface StateSyncService {

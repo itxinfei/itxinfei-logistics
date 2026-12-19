@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
  * 使用RabbitMQ发送领域事件
  * 支持异步处理，提高系统响应速度
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-07-01
  */
 @Slf4j

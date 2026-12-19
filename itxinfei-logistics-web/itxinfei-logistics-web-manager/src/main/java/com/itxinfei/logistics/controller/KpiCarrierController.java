@@ -47,7 +47,7 @@ import java.util.Map;
  *   <li>±2σ：准时率相对本月全部承运商分布，样本 &lt; 3 或 σ=0 不标记。</li>
  * </ul></p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 @Slf4j

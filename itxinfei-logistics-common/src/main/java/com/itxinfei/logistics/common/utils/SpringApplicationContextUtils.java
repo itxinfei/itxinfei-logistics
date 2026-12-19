@@ -10,7 +10,7 @@ import jakarta.annotation.PostConstruct;
 /**
  * Spring上下文工具类
  *
- * @author: zhangdongjiang
+ * @author itxinfei
  * @date: 2019-06-26 14:34
  */
 @Primary

@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * 证照到期提醒服务（CMP-01）。
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-09
  */
 public interface IPdLicenseReminderService extends IService<XfLicenseReminder> {

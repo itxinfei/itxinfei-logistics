@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * 缓冲线路子表
  *
- * @author
+ * @author itxinfei
  */
 public interface ICacheLineDetailService extends IService<CacheLineDetailEntity> {
 

@@ -15,7 +15,7 @@ import java.io.Serializable;
  * <p>幂等键 {@link #requestNo} 由 BFF 生成（建议 {@code 运单ID:状态码}），重复提交同一单据
  * 命中同一行，不会二次写三方状态。</p>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-12-18
  */
 @Data

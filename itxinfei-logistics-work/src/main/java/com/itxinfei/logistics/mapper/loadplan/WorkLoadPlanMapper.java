@@ -7,7 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 /**
  * 配载方案主表 Mapper
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 @Mapper

@@ -7,7 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 /**
  * 妥投本地消息补偿表 Mapper（C2 / SIG-006）
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-12-18
  */
 @Mapper

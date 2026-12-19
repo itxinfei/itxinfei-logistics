@@ -11,7 +11,7 @@ import java.math.BigDecimal;
  * 触发时机: 客户下单成功后
  * 事件标识: ORDER_CONFIRMED
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-07-01
  */
 @Data

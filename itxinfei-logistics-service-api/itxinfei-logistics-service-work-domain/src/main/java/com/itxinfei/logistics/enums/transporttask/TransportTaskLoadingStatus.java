@@ -5,7 +5,7 @@ import com.itxinfei.logistics.common.base.BaseStatusEnum;
 /**
  * 运输任务满载状态
  *
- * @author xinfei
+ * @author itxinfei
  */
 
 public enum TransportTaskLoadingStatus implements BaseStatusEnum<Integer, String> {

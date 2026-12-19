@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  *   <li>收窄到中国境内：本系统是国内物流 TMS，境外坐标直接拒绝。</li>
  * </ul>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-10-07
  */
 public final class GpsLocationValidator {

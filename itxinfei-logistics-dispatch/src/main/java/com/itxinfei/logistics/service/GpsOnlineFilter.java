@@ -20,7 +20,7 @@ import java.util.Set;
  * <p>车辆最近 GPS 心跳距现在 ≤ gps.offline.timeout.minutes 视为在线；查询异常时降级为全放行，
  * 不阻断调度主流程。从 {@code TaskTripsSchedulingServiceImpl} 抽出，供候选装配与旧链路复用。</p>
  *
- * @author catpaw
+ * @author itxinfei
  */
 @Slf4j
 @Component

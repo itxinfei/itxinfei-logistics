@@ -15,7 +15,7 @@ import java.io.StringWriter;
 /**
  * Exception工具类
  *
- * @author
+ * @author itxinfei
  */
 public class ExceptionUtils {
 

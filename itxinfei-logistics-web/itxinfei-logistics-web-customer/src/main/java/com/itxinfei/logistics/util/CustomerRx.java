@@ -11,7 +11,7 @@ import java.util.List;
  * Feign 直接返回裸数据，在超时、熔断或服务异常时可能返回 null，
  * 直接 {@code list.stream()} 等调用会触发 NPE。统一通过本工具取数，避免 HTTP 500。
  *
- * @author code-review
+ * @author itxinfei
  */
 public final class CustomerRx {
     private CustomerRx() {

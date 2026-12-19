@@ -24,7 +24,7 @@ import java.util.Map;
  *
  * <p>权限码与 base 侧接口一一对应；处理人取当前登录账号（Sa-Token），前端无需传。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-09
  */
 @RestController

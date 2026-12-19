@@ -18,7 +18,7 @@ import java.util.Set;
  *
  * <p>装载率与装载状态由 {@link LoadCapacityCalculator} 重算，禁止外部手工 set 覆盖。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 @Data

@@ -13,7 +13,7 @@ import java.util.List;
  * <p>一条线路的待配载货量可按容量拆分为多个分配项，每个分配项对应一辆车/一个运输任务；
  * 供 {@code BusinessOperationServiceImpl} 调用 WORK confirm 落库。</p>
  *
- * @author catpaw
+ * @author itxinfei
  */
 @Data
 public class OrderLineTripsTruckDriverDTO {

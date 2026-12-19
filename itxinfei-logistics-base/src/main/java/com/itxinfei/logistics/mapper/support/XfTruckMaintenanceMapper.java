@@ -7,7 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 /**
  * 车辆维保/保险/违章登记 Mapper。
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-09
  */
 @Mapper

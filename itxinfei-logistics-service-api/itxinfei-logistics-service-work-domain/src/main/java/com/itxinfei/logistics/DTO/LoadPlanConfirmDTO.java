@@ -13,7 +13,7 @@ import java.util.List;
  *
  * <p>后端必须按真实货量重算重量/体积/件数并重做容量硬约束，不信任本入参中的汇总值。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 @Data

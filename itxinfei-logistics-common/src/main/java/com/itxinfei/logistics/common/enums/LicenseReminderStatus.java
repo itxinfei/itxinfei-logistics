@@ -3,7 +3,7 @@ package com.itxinfei.logistics.common.enums;
 /**
  * 证照到期提醒处理状态（《07》§11.9）。
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-09
  */
 public final class LicenseReminderStatus {

@@ -22,7 +22,7 @@ import org.springframework.context.annotation.Configuration;
  * 配置消息转换器
  * 配置监听器容器
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-07-01
  */
 @Slf4j

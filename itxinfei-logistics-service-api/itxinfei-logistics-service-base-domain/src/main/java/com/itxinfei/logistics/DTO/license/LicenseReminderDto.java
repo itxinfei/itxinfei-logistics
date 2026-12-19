@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
  * <p>对外 ID 一律 String；{@code remainingDays} 由服务端按当前日期实时计算，
  * 前端不得自行按字符串推算。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-09
  */
 @Data

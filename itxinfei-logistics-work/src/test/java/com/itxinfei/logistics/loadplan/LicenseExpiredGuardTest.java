@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>纯 POJO，不依赖 Spring / 数据库。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-09
  */
 class LicenseExpiredGuardTest {

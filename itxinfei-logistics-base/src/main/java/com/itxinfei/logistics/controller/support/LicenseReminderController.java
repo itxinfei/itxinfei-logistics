@@ -27,7 +27,7 @@ import java.util.Map;
  * <p>权限：由网关注入租户；本服务接口沿用 base 域 Same-Token 校验，未额外挂资源级注解
  * （CLAUDE.md 硬事实 4：无资源级关卡）。管理端经 itxinfei-logistics-web-manager 薄转发访问。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-09
  */
 @RestController

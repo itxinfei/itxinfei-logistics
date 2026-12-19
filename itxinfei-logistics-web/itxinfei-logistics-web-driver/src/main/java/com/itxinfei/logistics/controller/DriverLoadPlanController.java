@@ -21,7 +21,7 @@ import java.util.Map;
  * 封签、异常件人工豁免。所有写操作先做「方案绑定司机 = 当前登录用户」归属校验，再透传 WORK；
  * WORK 返回 {@code Result}（含业务 code/msg），失败原样返回，不允许静默提示成功。</p>
  *
- * @author catpaw
+ * @author itxinfei
  */
 @Slf4j
 @RestController

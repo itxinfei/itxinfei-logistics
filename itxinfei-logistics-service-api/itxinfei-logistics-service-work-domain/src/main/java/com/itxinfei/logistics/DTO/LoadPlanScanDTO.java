@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 /**
  * 装车/卸车扫码入参（《77》§8.5）
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 @Data

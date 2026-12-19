@@ -26,7 +26,7 @@ import java.util.List;
  * 接收整批统计结果落库（{@code POST /batch}）、分页读（{@code GET /page}）。
  * 页面经 web-manager {@code /api/manager/kpi/carrier/*} 访问，权限也在那边校验。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 @Slf4j

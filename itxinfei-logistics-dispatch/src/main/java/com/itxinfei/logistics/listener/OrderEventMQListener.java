@@ -37,7 +37,7 @@ import org.springframework.stereotype.Component;
  * 下游多租户插件才能命中数据（D4：此前恒回落租户0，三端短信永不发送）。
  * finally 清理防线程复用串租户。</p>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-07-01
  */
 @Slf4j

@@ -8,7 +8,7 @@ import com.itxinfei.logistics.DTO.SignApplyDTO;
  * <p>把妥投的三方状态写（运单 / 订单 / 派件任务）从 BFF 下沉到本服务，失败靠
  * {@code work_sign_compensation} 表续跑，保证「任一步失败后，补偿窗口内三方状态一致」。</p>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-12-18
  */
 public interface IWorkSignCompensationService {

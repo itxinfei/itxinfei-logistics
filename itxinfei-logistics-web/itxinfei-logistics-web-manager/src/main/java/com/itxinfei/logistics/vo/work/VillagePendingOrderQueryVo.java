@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 按村查询待派订单入参（VLG-04 按村批量派单）
  *
- * @author itxinfei-logistics
+ * @author itxinfei
  */
 @Data
 @Schema(description = "按村查询待派订单入参")

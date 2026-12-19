@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * 运单相关Api
  *
- * @author jpfss
+ * @author itxinfei
  */
 // 不要在接口上加类级 @RequestMapping（会与 fallback 同时被 MVC 注册，报 Ambiguous mapping）。
 @FeignClient(value = "itxinfei-logistics-work", fallback = TransportOrderFeignFallback.class)

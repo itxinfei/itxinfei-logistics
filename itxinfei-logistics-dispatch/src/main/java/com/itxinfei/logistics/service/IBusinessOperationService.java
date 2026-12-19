@@ -10,7 +10,7 @@ import java.util.List;
  * <p>原「先建无资源运输任务再找车」的两段式流程已废弃：现在由配载引擎产出可行分配项后，
  * 再调用 WORK 本地事务 confirm 一次性落库。</p>
  *
- * @author catpaw
+ * @author itxinfei
  */
 public interface IBusinessOperationService {
 

@@ -11,7 +11,7 @@ import java.util.stream.Collectors;
  * <p>枚举真源《07》§11.8：REGISTERED(1) 登记 → RESPONSIBILITY_CONFIRMED(2) 已定责 → COMPENSATED(3) 已赔付；
  * CANCELLED(4) 已取消（仅登记态可取消）。流转由 {@code StateTransitionValidator} 统一校验，禁止另建状态机。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-13
  */
 public enum ExceptionClaimStatus {

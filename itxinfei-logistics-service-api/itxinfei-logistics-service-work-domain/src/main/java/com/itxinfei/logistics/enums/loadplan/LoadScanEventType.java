@@ -5,7 +5,7 @@ import com.itxinfei.logistics.common.base.BaseStatusEnum;
 /**
  * 配载扫码事件类型（《77》§6.3 / §7.4）
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 public enum LoadScanEventType implements BaseStatusEnum<Integer, String> {

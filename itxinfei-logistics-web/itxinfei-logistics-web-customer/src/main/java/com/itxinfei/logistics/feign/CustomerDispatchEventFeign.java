@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
  * <p>BFF 无数据源，不能自建待发箱；统一经此内部端点交由 itxinfei-logistics-dispatch
  * 「先落箱再投递」，投递可靠性由 outbox 补偿保证。</p>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-12-09
  */
 @FeignClient(name = "${xinfei.feign.dispatch:itxinfei-logistics-dispatch}", path = "/internal/event")

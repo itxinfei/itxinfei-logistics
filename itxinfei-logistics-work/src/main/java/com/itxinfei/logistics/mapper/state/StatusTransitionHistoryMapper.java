@@ -7,7 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 /**
  * 状态流转历史Mapper接口
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-07-01
  */
 @Mapper

@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>权限拆两个：看数 {@code report:customer-credit:page}；
  * 归集会重写整张快照（覆盖式），单独收 {@code report:customer-credit:rebuild}。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 @RestController

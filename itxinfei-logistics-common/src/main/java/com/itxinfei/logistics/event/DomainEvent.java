@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
  * 所有领域事件都继承此类
  * 实现Serializable以支持消息队列传输
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-07-01
  */
 @Data

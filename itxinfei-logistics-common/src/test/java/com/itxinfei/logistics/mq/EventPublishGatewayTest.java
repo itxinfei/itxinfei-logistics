@@ -24,7 +24,7 @@ import static org.mockito.Mockito.when;
  * ③ 服务端确定性拒绝（code != 0）不重试不直发；④ 降级直发亦失败返回 false。
  * 纯 Mockito，不启 Spring 上下文；{@code Thread.sleep} 走真实 300ms 间隔。</p>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-12-09
  */
 @ExtendWith(MockitoExtension.class)

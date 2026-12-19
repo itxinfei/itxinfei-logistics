@@ -11,7 +11,7 @@ import com.itxinfei.logistics.common.base.BaseStatusEnum;
  * 本项已更名为 {@link #TO_BE_MANUAL_DISTRIBUTED}，与同族 {@link #TO_BE_DISTRIBUTED}（待分配）
  * 命名风格一致。<b>code 仍为 3</b>（DB 零迁移、无需刷数）。</p>
  *
- * @author xinfei
+ * @author itxinfei
  */
 
 public enum PickupDispatchTaskAssignedStatus implements BaseStatusEnum<Integer, String> {

@@ -59,7 +59,7 @@ import java.util.stream.Collectors;
  * <p><b>±2σ 标记</b>：只看准时率，样本 ≥ 3 且总体标准差 &gt; 0 才计算 z 分数；
  * σ=0（所有人完全一样）不产生标记，否则会把全体标成异常。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 @Slf4j

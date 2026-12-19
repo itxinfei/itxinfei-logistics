@@ -50,7 +50,7 @@ import java.util.stream.Collectors;
  * <p>已删除原「先建无资源任务」逻辑，不再固定 {@code setLoadingStatus(HALF)}：装载状态由
  * WORK confirm 按真实货量利用率计算回写。</p>
  *
- * @author catpaw
+ * @author itxinfei
  */
 @Slf4j
 @Service

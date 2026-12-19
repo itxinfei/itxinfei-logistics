@@ -14,7 +14,7 @@ import java.util.Set;
  *
  * <p>P0 申报口径：重量/体积为订单申报总值，非 DWS 实测；件数为一票申报件数。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 @Data

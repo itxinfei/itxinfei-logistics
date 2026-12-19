@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  *
  * <p>仅供调度侧候选过滤批量取汇总；管理端 CRUD 由 web-manager 聚合，不走本 Feign。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-19
  */
 @FeignClient(name = "itxinfei-logistics-oms", path = "/customer-credit-limit",

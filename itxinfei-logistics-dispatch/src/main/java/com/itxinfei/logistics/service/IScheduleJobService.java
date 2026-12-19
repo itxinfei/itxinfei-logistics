@@ -20,7 +20,7 @@ import java.util.Map;
 /**
  * 定时任务
  *
- * @author
+ * @author itxinfei
  */
 public interface IScheduleJobService extends IService<ScheduleJobEntity> {
 

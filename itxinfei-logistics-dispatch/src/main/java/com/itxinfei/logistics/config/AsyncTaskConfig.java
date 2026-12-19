@@ -20,7 +20,7 @@ import java.util.concurrent.Executor;
  * - 队列容量: 100（缓冲待执行任务）
  * - 线程存活时间: 60秒（空闲线程超时回收）
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-07-23
  */
 @Configuration

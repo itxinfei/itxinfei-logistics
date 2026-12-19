@@ -12,7 +12,7 @@ import java.math.BigDecimal;
  *
  * <p>默认值即《77》§5.2 指定值；生产由动态配置覆盖，禁止在调用处写死字面量。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 @Data

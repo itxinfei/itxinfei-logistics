@@ -9,7 +9,7 @@ import org.apache.ibatis.annotations.Mapper;
  * 线路表  Mapper 接口
  * </p>
  *
- * @author xinfei
+ * @author itxinfei
  * @since 2019-12-20
  */
 @Mapper

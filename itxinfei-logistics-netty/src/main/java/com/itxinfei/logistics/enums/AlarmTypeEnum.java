@@ -12,7 +12,7 @@ package com.itxinfei.logistics.enums;
  *   <li>10-19：一线人员主动上报（货物破损/客户拒收/地址错误/车辆故障/货物损失/延误/其他）。</li>
  * </ul>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-10-10
  */
 public enum AlarmTypeEnum {

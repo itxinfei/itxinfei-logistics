@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
  * 2. PickupCompletedEvent - 揽收完成事件
  * 3. OrderDeliveredEvent - 订单交付事件
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-07-01
  */
 @Slf4j

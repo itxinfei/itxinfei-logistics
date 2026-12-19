@@ -10,7 +10,7 @@ import java.math.BigDecimal;
  *
  * <p>WORK 分页只回 id，名称由 BFF 批量补齐（线路/车次/车牌/司机/起止机构），避免逐行远程查询。</p>
  *
- * @author catpaw
+ * @author itxinfei
  */
 @Data
 public class LoadPlanListVO implements Serializable {

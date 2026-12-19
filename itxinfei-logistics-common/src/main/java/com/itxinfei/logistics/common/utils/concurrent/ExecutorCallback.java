@@ -3,7 +3,7 @@ package com.itxinfei.logistics.common.utils.concurrent;
 /**
  * 执行器回调
  *
- * @author: zhangdongjiang
+ * @author itxinfei
  * @date: 2019-06-26 14:43
  */
 @SuppressWarnings("unused")

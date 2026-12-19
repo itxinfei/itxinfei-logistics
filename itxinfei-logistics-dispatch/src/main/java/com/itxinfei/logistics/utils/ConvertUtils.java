@@ -19,7 +19,7 @@ import java.util.*;
 /**
  * 转换工具类
  *
- * @author
+ * @author itxinfei
  */
 public class ConvertUtils {
     private static Logger logger = LoggerFactory.getLogger(ConvertUtils.class);

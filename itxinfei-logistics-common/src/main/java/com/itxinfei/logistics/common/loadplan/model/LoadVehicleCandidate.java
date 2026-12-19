@@ -16,7 +16,7 @@ import java.util.Set;
  *
  * <p>由调度侧从车次/车辆/车型/司机批量装配，引擎只做硬约束判定，不做资源查询。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 @Data

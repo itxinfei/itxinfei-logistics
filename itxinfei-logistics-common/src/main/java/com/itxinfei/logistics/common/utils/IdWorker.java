@@ -25,7 +25,7 @@ import org.apache.commons.lang3.StringUtils;
  * <p>
  * 64位ID (42(毫秒)+5(机器ID)+5(业务编码)+12(重复累加))
  *
- * @author Polim
+ * @author itxinfei
  */
 @Slf4j
 public class IdWorker {

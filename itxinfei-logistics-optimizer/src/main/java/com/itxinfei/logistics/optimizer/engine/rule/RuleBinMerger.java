@@ -13,7 +13,7 @@ import java.util.List;
  * <p>optimizer 模块当前未依赖 itxinfei-logistics-common（两套引擎独立演进），
  * 此处对 BinAssignment 做同构合并：装载率低于 30% 的车辆，货物尽量挪到其他车。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-13
  */
 public final class RuleBinMerger {

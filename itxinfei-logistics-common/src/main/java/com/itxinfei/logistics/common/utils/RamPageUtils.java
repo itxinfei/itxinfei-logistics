@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * 内存分页工具列
- * @author jpfss
+ * @author itxinfei
  */
 public class RamPageUtils {
 

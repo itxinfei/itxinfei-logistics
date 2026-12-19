@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 /**
  * 待派订单行（VLG-04 按村批量派单）
  *
- * @author itxinfei-logistics
+ * @author itxinfei
  */
 @Data
 @Schema(description = "待派订单行")

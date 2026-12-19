@@ -42,7 +42,7 @@ import java.util.Map;
  * （WHERE 条件含「已到期」），同一行同一时刻只有一个实例能抢到；实例崩溃后租约到期
  * （5 分钟）可被重新领取。</p>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-12-18
  */
 @Slf4j

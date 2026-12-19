@@ -9,7 +9,7 @@ import org.apache.ibatis.annotations.Mapper;
  * 取件、派件任务信息表 Mapper 接口
  * </p>
  *
- * @author jpf
+ * @author itxinfei
  * @since 2019-12-30
  */
 @Mapper

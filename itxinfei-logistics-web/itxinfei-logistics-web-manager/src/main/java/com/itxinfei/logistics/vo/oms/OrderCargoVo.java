@@ -12,7 +12,7 @@ import java.math.BigDecimal;
  * 货品总重量
  * </p>
  *
- * @author jpf
+ * @author itxinfei
  * @since 2019-12-26
  */
 @Data

@@ -19,7 +19,7 @@ import java.util.List;
  * </ul>
  * 装配侧（T2 禁派）与扫描 Job（T1）共用本类，避免两处口径漂移。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-09
  */
 public final class LicenseDueCalculator {

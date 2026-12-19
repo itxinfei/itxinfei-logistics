@@ -30,7 +30,7 @@ import java.util.*;
  * 3. 运输任务状态流转
  * 4. 取派件任务 / 配载方案 / 异常理赔（EXC_CLAIM）流转
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-07-01
  */
 @Slf4j

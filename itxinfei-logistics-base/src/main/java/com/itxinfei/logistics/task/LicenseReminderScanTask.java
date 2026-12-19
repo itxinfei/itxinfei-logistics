@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
  * <p>每日一次（cron 在 xxl-job-admin 控制台按 JobHandler {@code licenseReminderScanTask} 配置）；
  * 阈值来自配置 {@code itxinfei-logistics.license-reminder.threshold-days}，禁硬编码。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-09
  */
 @Slf4j

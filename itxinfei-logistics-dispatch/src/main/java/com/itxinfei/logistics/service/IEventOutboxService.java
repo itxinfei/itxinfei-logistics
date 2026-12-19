@@ -11,7 +11,7 @@ import java.util.List;
  * <p>发布语义：先落库（待发送）再尝试投递，投递结果回写状态；失败由
  * {@link #retryPending()} 定时补发，超限转「发送失败」并可经 {@link #resend(Long)} 人工重发。</p>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-12-09
  */
 public interface IEventOutboxService {

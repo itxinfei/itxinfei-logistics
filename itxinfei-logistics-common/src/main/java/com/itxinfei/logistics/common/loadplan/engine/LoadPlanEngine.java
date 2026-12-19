@@ -26,7 +26,7 @@ import java.util.Set;
  *
  * <p>纯 POJO 输入输出，不依赖 Spring 与业务域 DTO，相同输入必然得到相同输出。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 public class LoadPlanEngine {

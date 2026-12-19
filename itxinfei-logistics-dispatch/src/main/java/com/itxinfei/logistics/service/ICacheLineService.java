@@ -14,7 +14,7 @@ import com.itxinfei.logistics.entity.CacheLineEntity;
 /**
  * 缓冲线路
  *
- * @author
+ * @author itxinfei
  */
 public interface ICacheLineService extends IService<CacheLineEntity> {
 

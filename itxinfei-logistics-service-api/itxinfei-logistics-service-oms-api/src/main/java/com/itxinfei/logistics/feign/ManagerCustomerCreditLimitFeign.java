@@ -18,7 +18,7 @@ import java.util.Map;
  * web-manager 再经本 Feign 聚合 oms 数据。调度侧取汇总走
  * {@link CustomerCreditLimitFeign#summarize(String)}，两条链路分开。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-19
  */
 @FeignClient(value = "itxinfei-logistics-oms", path = "/customer-credit-limit",

@@ -19,7 +19,7 @@ import java.time.LocalDateTime;
  * <p>主键雪花 Long；tenant_id 显式声明并赋值（事件自带租户，不能依赖多租户插件按请求线程填充，
  * 补发走 Job 线程没有租户上下文）。</p>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-12-09
  */
 @Data

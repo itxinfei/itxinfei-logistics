@@ -70,7 +70,7 @@ import java.util.stream.Collectors;
  * <p>与 {@code itxinfei-logistics-dispatch} 的自动调度装配同口径（硬约束、原因码、GPS 离线判定全部复用
  * common 引擎与动态配置），差异只在本服务额外富化车牌/车型/司机名称供前端展示。</p>
  *
- * @author catpaw
+ * @author itxinfei
  */
 @Slf4j
 @Service

@@ -15,7 +15,7 @@ import java.util.List;
  * <p>三个能力：按月归集司机绩效、读快照、按任务批量取计划/实际到达时间
  * （第三个给 web-manager 组装承运商绩效用）。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 @FeignClient(name = "itxinfei-logistics-work")

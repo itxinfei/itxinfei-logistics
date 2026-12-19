@@ -43,7 +43,7 @@ import java.util.List;
  * 写操作一律透传 WORK 的 {@link Result}（含 code/msg/data），由前端按 code 判成败；
  * BFF 不做"失败当成功"的兜底。</p>
  *
- * @author catpaw
+ * @author itxinfei
  */
 @Slf4j
 @RestController

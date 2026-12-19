@@ -14,7 +14,7 @@ import java.util.List;
  * 承运商归属跨 work（任务准时）/oms（应付、理赔）/base（档案）三方数据，
  * 放在聚合层才不会让三个域互相依赖。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 public interface ICarrierKpiService extends IService<CarrierKpiMonth> {

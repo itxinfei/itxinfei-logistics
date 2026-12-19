@@ -25,7 +25,7 @@ import java.util.function.Function;
  * 调用方传入 weights 映射，缺省按等权 0.25/0.25/0.25/0.25；任一维度未配置时，
  * 会自动把剩余权重均匀分配给已配置维度（如只配了 distance 和 transfer，各拿 0.5）。
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-13
  */
 @Slf4j

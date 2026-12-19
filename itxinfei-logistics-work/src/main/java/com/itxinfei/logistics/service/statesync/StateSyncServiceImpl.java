@@ -20,7 +20,7 @@ import java.util.List;
  * （OMS 状态机拒绝非法流转时会把业务错误体解析成空 DTO）。这点此前散落各处各自处理，
  * 现在统一在 {@link #updateOrderStatus} / {@link #updateTransportOrderStatus}。</p>
  *
- * @author 心飞为你飞
+ * @author itxinfei
  * @since 2026-12-13
  */
 @Slf4j

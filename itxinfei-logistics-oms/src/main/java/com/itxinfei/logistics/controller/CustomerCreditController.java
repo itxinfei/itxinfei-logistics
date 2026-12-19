@@ -28,7 +28,7 @@ import java.util.Map;
  *
  * <p>这是只读报表 + 一次性归集动作，不改任何结算单；归集结果落 customer_credit 快照。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 @RestController

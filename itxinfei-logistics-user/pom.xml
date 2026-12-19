@@ -100,7 +100,7 @@
 			<artifactId>sa-token-redis-jackson</artifactId>
 		</dependency>
 		<!-- J2Cache 已移除（2026-10-10 R3）：Boot3 下官方 boot2 starter 自动装配失效、
-		     CacheChannel 无 Bean；原二级缓存仅课程演示用途，主键查询代价低，不再保留。 -->
+		     CacheChannel 无 Bean；原二级缓存仅早期演示用途，主键查询代价低，不再保留。 -->
 	</dependencies>
 
 	<build>

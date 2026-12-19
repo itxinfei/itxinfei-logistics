@@ -13,7 +13,7 @@ import java.util.List;
  * <p>只读试算视图：不落库、不改任何状态。前端据此渲染候选车辆卡片、多车拆分方案与异常原因；
  * 用户确认时把选中的 {@link Bin} 回传给 confirm 接口，由 WORK 侧重算容量并强校验。</p>
  *
- * @author catpaw
+ * @author itxinfei
  */
 @Data
 public class LoadPlanPreviewVO implements Serializable {

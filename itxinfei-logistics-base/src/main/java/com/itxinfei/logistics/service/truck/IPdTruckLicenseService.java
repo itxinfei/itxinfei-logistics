@@ -10,7 +10,7 @@ import java.util.List;
  * 车辆行驶证表  服务类
  * </p>
  *
- * @author xinfei
+ * @author itxinfei
  * @since 2019-12-20
  */
 public interface IPdTruckLicenseService extends IService<XfTruckLicense> {

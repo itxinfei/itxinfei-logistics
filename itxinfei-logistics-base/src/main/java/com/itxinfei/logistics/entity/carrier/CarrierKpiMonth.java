@@ -19,7 +19,7 @@ import java.time.LocalDateTime;
  *
  * <p>口径见建表脚本 {@code sql/base/V20261215_3500_base_carrier_kpi_month.sql}。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 @Data

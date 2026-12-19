@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
  * <p>触发由 xxl-job-admin 控制台任务 {@code eventOutboxRetryTask} 驱动（建议 Cron 每 5 分钟）；
  * 只补发「待发送」且已到下次重试时间的事件，单轮上限 50 条，超次数的失败件转人工。</p>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-12-09
  */
 @Slf4j

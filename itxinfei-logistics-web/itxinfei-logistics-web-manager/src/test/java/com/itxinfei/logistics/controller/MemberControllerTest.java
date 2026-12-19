@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
  *
  * <p>纯 Mockito，不启 Spring 上下文、不触达 user 服务。</p>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-12-12
  */
 @ExtendWith(MockitoExtension.class)

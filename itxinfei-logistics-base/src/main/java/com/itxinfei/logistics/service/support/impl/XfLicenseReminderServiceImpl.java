@@ -34,7 +34,7 @@ import java.util.Map;
  *
  * <p>扫描口径：证照"是否过期"由权威到期日实时计算，不落 status；换证导致到期日变化时旧记录自动关闭留痕。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-09
  */
 @Slf4j

@@ -5,7 +5,7 @@ import com.itxinfei.logistics.common.base.BaseStatusEnum;
 /**
  * 装车/卸车扫码状态（《77》§6.2）
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 public enum LoadScanStatus implements BaseStatusEnum<Integer, String> {

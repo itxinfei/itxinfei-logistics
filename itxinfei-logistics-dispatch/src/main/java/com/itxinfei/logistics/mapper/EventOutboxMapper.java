@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 /**
  * 领域事件待发箱 Mapper（event_outbox，D13）
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-12-09
  */
 @Component

@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
  * SUBMITTED(0) 待审批 → APPROVED(1) 已通过 / REJECTED(2) 已驳回 / WITHDRAWN(3) 已撤回；
  * 1/2/3 均为终态，禁止回退（重复申请请新开一单，历史才可审计）。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-16
  */
 public enum FreightApprovalStatus {

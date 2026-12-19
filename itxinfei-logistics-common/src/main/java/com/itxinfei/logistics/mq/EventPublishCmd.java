@@ -15,7 +15,7 @@ import java.io.Serializable;
  * <p>字段口径：{@code payload} 必须与 {@code DomainEvent} 的 JSON 序列化契约一致，
  * 消费端按原契约解析，发布链路改造对下游透明。</p>
  *
- * @author Claude Code
+ * @author itxinfei
  * @since 2026-12-09
  */
 @Data

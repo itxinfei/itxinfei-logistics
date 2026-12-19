@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 /**
  * 客户价值报表内部 Feign（《79》卡 E ⑤ RPT-07），对接 itxinfei-logistics-oms /customer-credit。
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 @FeignClient(name = "itxinfei-logistics-oms", path = "/customer-credit")

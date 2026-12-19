@@ -5,7 +5,7 @@ import com.itxinfei.logistics.common.base.BaseStatusEnum;
 /**
  * 配载方案来源（《77》§7.2）
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 public enum LoadPlanSource implements BaseStatusEnum<Integer, String> {

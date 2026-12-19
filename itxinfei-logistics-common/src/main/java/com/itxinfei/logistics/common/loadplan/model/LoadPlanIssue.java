@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 /**
  * 配载异常项（《77》§5.3/§5.4）
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 @Data

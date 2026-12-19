@@ -11,7 +11,7 @@ import java.util.List;
  * <p>调度看板选中一批待调度订单后，按线路聚合车辆资源并调用 common 引擎试算，结果不落库；
  * 用户确认后再调 {@code /dispatch/load-plan/confirm} 走 WORK confirm。</p>
  *
- * @author catpaw
+ * @author itxinfei
  */
 @Data
 public class LoadPlanPreviewForm implements Serializable {

@@ -13,7 +13,7 @@ import java.util.Map;
  * <p>只有两种动作：{@link #rebuild} 按月覆盖式重算快照，{@link #page} 读快照。
  * 读侧不做任何聚合，保证同一月份反复查看结果稳定、可对账。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-12-15
  */
 public interface IDriverKpiService extends IService<DriverKpiMonth> {

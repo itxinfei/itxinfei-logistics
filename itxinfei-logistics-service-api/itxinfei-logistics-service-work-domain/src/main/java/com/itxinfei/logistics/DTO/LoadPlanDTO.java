@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * 配载方案（《77》§7.2）
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 @Data

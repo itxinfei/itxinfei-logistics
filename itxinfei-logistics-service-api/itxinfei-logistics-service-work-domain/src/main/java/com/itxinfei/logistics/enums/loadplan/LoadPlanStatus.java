@@ -11,7 +11,7 @@ import com.itxinfei.logistics.common.base.BaseStatusEnum;
  * <p>注：DEPARTED 的编码取 7 而不是 5，是为了不改动历史数据里已落库的
  * UNLOADED(5)/CANCELLED(6)，新增状态只追加不重排。</p>
  *
- * @author catpaw
+ * @author itxinfei
  * @since 2026-11-26
  */
 public enum LoadPlanStatus implements BaseStatusEnum<Integer, String> {

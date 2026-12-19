@@ -13,7 +13,7 @@ import java.util.List;
  * 车辆行驶证表  Mapper 接口
  * </p>
  *
- * @author xinfei
+ * @author itxinfei
  * @since 2019-12-20
  */
 @Mapper

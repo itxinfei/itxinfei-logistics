@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 /**
  * 字符串工具类
  *
- * @author: zhangdongjiang
+ * @author itxinfei
  * @date: 2019-06-06 11:04
  */
 public class StringGenius {
