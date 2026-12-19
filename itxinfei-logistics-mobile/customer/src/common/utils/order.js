@@ -1,23 +1,25 @@
 /* 心飞物流TMS 客户端 · 订单状态/枚举映射（禁硬编码数字）
    状态码 =《07》§一 紧凑口径 1~12（旧 23xxx 已全线作废，勿回填）
-   状态色映射（UI规范 §2.1）：待处理=warning / 进行中=primary / 已完成=success / 异常=error */
+   状态色映射（UI规范 §2.1）：待处理=warning / 进行中=primary / 已完成=success / 异常=error
 
-export const ORDER_STATUS_MAP = {
-  1: { label: '待取件', type: 'warning' },
-  2: { label: '已取件', type: 'primary' },
-  3: { label: '网点自寄', type: 'primary' },
-  4: { label: '网点入库', type: 'primary' },
-  5: { label: '待装车', type: 'primary' },
-  6: { label: '运输中', type: 'primary' },
-  7: { label: '网点出库', type: 'primary' },
-  8: { label: '待派送', type: 'primary' },
-  9: { label: '派送中', type: 'primary' },
-  10: { label: '已签收', type: 'success' },
-  11: { label: '拒收', type: 'error' },
-  12: { label: '已取消', type: 'info' },
+   ⚠ 单一真源：状态表只在 `../constants.ts`（D-48 客户 7 档视图）维护一次，
+   本文件仅把视图档派生为 {label,type} 形态，禁止在此重复写状态码表（UI-007 同源）。
+   曾因两处各写一份，导致 7=「网点出库」/「运输中」、11=「拒收」/「已拒收」在同一端
+   不同页面显示不一致（2026-12-19 收敛）。 */
+
+import { ORDER_STATUS_MAP as ORDER_STATUS_VIEW, orderStatusView } from '../constants';
+
+export const ORDER_STATUS_MAP = Object.fromEntries(
+  Object.entries(ORDER_STATUS_VIEW).map(([code, view]) => [
+    Number(code),
+    { label: view.text, type: view.type, level: view.level },
+  ]),
+);
+
+export const statusInfo = (status) => {
+  const view = orderStatusView(status);
+  return { label: view.text, type: view.type, level: view.level };
 };
-
-export const statusInfo = (status) => ORDER_STATUS_MAP[status] || { label: '未知', type: 'info' };
 
 /**
  * 展示档（VLG-03）：后端下发的 customerStatus（如「待自取」）优先于订单状态。
