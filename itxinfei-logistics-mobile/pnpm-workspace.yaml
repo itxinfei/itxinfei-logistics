@@ -2,3 +2,12 @@ packages:
   - 'driver'
   - 'courier'
   - 'customer'
+
+# 允许这些依赖执行构建脚本（与 admin-ui-vue3/pnpm-workspace.yaml 同一口径）：
+# vitest/vite 的 esbuild、文件监听 @parcel/watcher，以及 core-js/vue-demi 的补丁脚本。
+allowBuilds:
+  '@parcel/watcher': true
+  core-js-pure: true
+  core-js: true
+  esbuild: true
+  vue-demi: true

@@ -5,11 +5,12 @@
 
 /**
  * 手机号脱敏：138****1234
+ * 口径与 driver/courier/admin 统一：非 11 位手机号原样返回，空值 '-'
  */
 export function maskPhone(phone) {
   if (!phone) return '-';
   const p = String(phone).trim();
-  if (p.length < 7) return p;
+  if (!/^1[3-9]\d{9}$/.test(p)) return p;
   return p.slice(0, 3) + '****' + p.slice(-4);
 }
 
@@ -24,10 +25,14 @@ export function maskName(name) {
 }
 
 /**
- * 详细地址脱敏：隐去门牌号（去掉数字结尾段）
+ * 详细地址脱敏：隐去门牌等收尾信息
+ * 口径与管理端 src/utils/sensitive.ts 对齐（2026-12-19）：保留前 6 字便于辨认大致位置，
+ * 其余以省略号 + 圆点遮掩；过短地址（≤8 字）整段打码，避免前缀即全文。
  */
 export function maskAddress(address) {
   if (!address) return '-';
   const a = String(address).trim();
-  return a.replace(/[\d]+(号|栋|楼|室|单元)?$/g, '**');
+  const DOTS = '********';
+  if (a.length <= 8) return DOTS;
+  return `${a.slice(0, 6)}…${DOTS}`;
 }
