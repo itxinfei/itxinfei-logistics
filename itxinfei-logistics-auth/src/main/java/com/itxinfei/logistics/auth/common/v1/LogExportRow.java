@@ -23,6 +23,14 @@ public class LogExportRow implements Serializable {
     @ColumnWidth(30)
     private String title;
 
+    @ExcelProperty("对象类型")
+    @ColumnWidth(18)
+    private String objectType;
+
+    @ExcelProperty("对象ID")
+    @ColumnWidth(24)
+    private String objectId;
+
     @ExcelProperty("操作人")
     private String operatorName;
 

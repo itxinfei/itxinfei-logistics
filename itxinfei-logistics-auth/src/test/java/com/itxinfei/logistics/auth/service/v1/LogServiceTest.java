@@ -3,6 +3,7 @@ package com.itxinfei.logistics.auth.service.v1;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.itxinfei.logistics.auth.common.v1.LogQuery;
 import com.itxinfei.logistics.auth.common.v1.LogVO;
 import com.itxinfei.logistics.auth.common.v1.PageResult;
 import com.itxinfei.logistics.auth.common.v1.VisitOverviewDetail;
@@ -113,7 +114,7 @@ class LogServiceTest {
         when(page.getTotal()).thenReturn(2L);
         when(logMapper.selectPage(any(), any())).thenReturn(page);
 
-        PageResult<LogVO> result = service.page(1, 10, null, null, null, null);
+        PageResult<LogVO> result = service.page(1, 10, LogQuery.empty());
 
         assertEquals(2L, result.getTotal());
         LogVO first = result.getList().get(0);
@@ -131,8 +132,28 @@ class LogServiceTest {
         List<SysOperationLog> rows = List.of(logRow("a", "/a", null), logRow("b", "/b", null));
         when(logMapper.selectList(any())).thenReturn(rows);
 
-        assertEquals(2, service.listForExport(null, null, null, null).size());
+        assertEquals(2, service.listForExport(LogQuery.empty()).size());
         assertEquals(50_000, LogService.EXPORT_MAX_ROWS);
+    }
+
+    @Test
+    @DisplayName("page：对象类型/业务ID/模块/动作筛选条件进入查询包装器（FEAT-023）")
+    void testPageAppliesObjectFilters() {
+        IPage<SysOperationLog> page = mock(IPage.class);
+        when(page.getRecords()).thenReturn(List.of(logRow("a", "/orders/123", null)));
+        when(page.getTotal()).thenReturn(1L);
+        ArgumentCaptor<com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysOperationLog>> captor =
+                ArgumentCaptor.forClass(com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper.class);
+        when(logMapper.selectPage(any(), captor.capture())).thenReturn(page);
+
+        LogQuery query = new LogQuery(null, null, null, null, "orders", "修改", "orders", "123");
+        service.page(1, 10, query);
+
+        String sql = captor.getValue().getSqlSegment();
+        assertTrue(sql.contains("object_type"), "应按对象类型过滤: " + sql);
+        assertTrue(sql.contains("object_id"), "应按业务对象ID过滤: " + sql);
+        assertTrue(sql.contains("module"), "应按模块过滤: " + sql);
+        assertTrue(sql.contains("action_type"), "应按动作类型过滤: " + sql);
     }
 
     // ---------- trend ----------

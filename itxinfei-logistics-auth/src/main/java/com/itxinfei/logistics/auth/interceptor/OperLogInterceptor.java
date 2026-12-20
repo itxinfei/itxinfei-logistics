@@ -86,6 +86,10 @@ public class OperLogInterceptor implements HandlerInterceptor {
             row.setModule(moduleOf(uri));
             row.setActionType(actionType);
             row.setTitle(row.getModule() + "·" + row.getActionType());
+            // 对象类型/业务ID：从服务内 URI 推导（FEAT-023），供按单/按客户检索
+            String[] auditObject = com.itxinfei.logistics.common.audit.AuditObjects.parse(uri);
+            row.setObjectType(auditObject[0]);
+            row.setObjectId(auditObject[1]);
             row.setRequestUri(SensitiveMasker.mask(uri));
             row.setRequestMethod(method.toUpperCase());
             row.setIp(ClientIps.resolve(request));

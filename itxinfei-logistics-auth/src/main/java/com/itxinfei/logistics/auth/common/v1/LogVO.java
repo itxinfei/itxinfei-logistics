@@ -16,7 +16,15 @@ public class LogVO implements Serializable {
     private String module;
     private String actionType;
     private String title;
+    /** 对象类型（URI 资源段，FEAT-023） */
+    private String objectType;
+    /** 业务对象ID（FEAT-023） */
+    private String objectId;
     private String content;
+    /** 变更前值快照（FEAT-023） */
+    private String beforeValue;
+    /** 变更后值快照（FEAT-023） */
+    private String afterValue;
     private Long operatorId;
     private String operatorName;
     private String requestUri;

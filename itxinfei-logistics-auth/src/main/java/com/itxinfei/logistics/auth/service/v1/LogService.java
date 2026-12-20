@@ -3,6 +3,7 @@ package com.itxinfei.logistics.auth.service.v1;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.itxinfei.logistics.auth.common.v1.LogQuery;
 import com.itxinfei.logistics.auth.common.v1.LogVO;
 import com.itxinfei.logistics.auth.common.v1.PageResult;
 import com.itxinfei.logistics.auth.common.v1.VisitOverviewDetail;
@@ -56,33 +57,38 @@ public class LogService {
         logMapper.insert(row);
     }
 
-    public PageResult<LogVO> page(long pageNum, long pageSize, String keywords,
-                                  String startTime, String endTime, String logType) {
+    public PageResult<LogVO> page(long pageNum, long pageSize, LogQuery query) {
+        LogQuery q = query == null ? LogQuery.empty() : query;
         IPage<SysOperationLog> res = logMapper.selectPage(new Page<>(PageQuery.normalizePage(pageNum, pageSize), PageQuery.normalizeSize(pageNum, pageSize)),
-                Wrappers.<SysOperationLog>lambdaQuery()
-                        .and(StringUtils.hasText(keywords), w -> w
-                                .like(SysOperationLog::getIp, keywords)
-                                .or().like(SysOperationLog::getOperatorName, keywords))
-                        .ge(StringUtils.hasText(startTime), SysOperationLog::getCreateTime, parse(startTime))
-                        .le(StringUtils.hasText(endTime), SysOperationLog::getCreateTime, parse(endTime))
-                        .eq(StringUtils.hasText(logType), SysOperationLog::getLogType, logType)
-                        .orderByDesc(SysOperationLog::getId));
+                buildWrapper(q).orderByDesc(SysOperationLog::getId));
         List<LogVO> list = res.getRecords().stream().map(this::toVO).toList();
         return new PageResult<>(list, res.getTotal());
     }
 
     /** 导出：与分页同筛选条件，封顶 {@link #EXPORT_MAX_ROWS}，按 id 倒序 */
-    public List<SysOperationLog> listForExport(String keywords, String startTime,
-                                               String endTime, String logType) {
-        return logMapper.selectList(Wrappers.<SysOperationLog>lambdaQuery()
-                .and(StringUtils.hasText(keywords), w -> w
-                        .like(SysOperationLog::getIp, keywords)
-                        .or().like(SysOperationLog::getOperatorName, keywords))
-                .ge(StringUtils.hasText(startTime), SysOperationLog::getCreateTime, parse(startTime))
-                .le(StringUtils.hasText(endTime), SysOperationLog::getCreateTime, parse(endTime))
-                .eq(StringUtils.hasText(logType), SysOperationLog::getLogType, logType)
+    public List<SysOperationLog> listForExport(LogQuery query) {
+        LogQuery q = query == null ? LogQuery.empty() : query;
+        return logMapper.selectList(buildWrapper(q)
                 .orderByDesc(SysOperationLog::getId)
                 .last("LIMIT " + EXPORT_MAX_ROWS));
+    }
+
+    /**
+     * 统一筛选：关键字（IP/操作人）、时间区间、日志类型、模块、动作类型、对象类型、业务对象ID。
+     * objectType/objectId 为 FEAT-023 新增维度，用于定位「哪个资源被谁动过」。
+     */
+    private com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysOperationLog> buildWrapper(LogQuery q) {
+        return Wrappers.<SysOperationLog>lambdaQuery()
+                .and(StringUtils.hasText(q.keywords()), w -> w
+                        .like(SysOperationLog::getIp, q.keywords())
+                        .or().like(SysOperationLog::getOperatorName, q.keywords()))
+                .ge(StringUtils.hasText(q.startTime()), SysOperationLog::getCreateTime, parse(q.startTime()))
+                .le(StringUtils.hasText(q.endTime()), SysOperationLog::getCreateTime, parse(q.endTime()))
+                .eq(StringUtils.hasText(q.logType()), SysOperationLog::getLogType, q.logType())
+                .eq(StringUtils.hasText(q.module()), SysOperationLog::getModule, q.module())
+                .eq(StringUtils.hasText(q.actionType()), SysOperationLog::getActionType, q.actionType())
+                .eq(StringUtils.hasText(q.objectType()), SysOperationLog::getObjectType, q.objectType())
+                .eq(StringUtils.hasText(q.objectId()), SysOperationLog::getObjectId, q.objectId());
     }
 
     /** 访问趋势：按天 PV/UV，日期区间内缺失的天补 0 */
@@ -188,8 +194,13 @@ public class LogService {
         v.setModule(l.getModule());
         v.setActionType(l.getActionType());
         v.setTitle(l.getTitle());
+        v.setObjectType(l.getObjectType());
+        v.setObjectId(l.getObjectId());
         // 读路径再兜底脱敏一次：历史行入库时未脱敏（mask 幂等，重复调用无副作用）
         v.setContent(SensitiveMasker.mask(l.getContent()));
+        // 变更前后值可能含敏感字段，读路径与 content 同口径脱敏（FEAT-023）
+        v.setBeforeValue(SensitiveMasker.mask(l.getBeforeValue()));
+        v.setAfterValue(SensitiveMasker.mask(l.getAfterValue()));
         v.setOperatorId(l.getOperatorId());
         v.setOperatorName(l.getOperatorName());
         v.setRequestUri(SensitiveMasker.mask(l.getRequestUri()));

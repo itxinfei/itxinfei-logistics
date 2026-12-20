@@ -24,6 +24,52 @@
           </el-select>
         </el-form-item>
 
+        <el-form-item prop="module" label="模块">
+          <el-input
+            v-model="params.module"
+            placeholder="如 users/oms"
+            clearable
+            class="field-w120"
+            @keyup.enter="handleQuery"
+          />
+        </el-form-item>
+
+        <el-form-item prop="actionType" label="动作类型">
+          <el-select
+            v-model="params.actionType"
+            placeholder="全部"
+            clearable
+            class="field-w120"
+            @change="handleQuery"
+          >
+            <el-option label="新增" value="新增" />
+            <el-option label="修改" value="修改" />
+            <el-option label="删除" value="删除" />
+            <el-option label="导出" value="导出" />
+            <el-option label="查看明文" value="查看明文" />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item prop="objectType" label="对象类型">
+          <el-input
+            v-model="params.objectType"
+            placeholder="如 orders"
+            clearable
+            class="field-w120"
+            @keyup.enter="handleQuery"
+          />
+        </el-form-item>
+
+        <el-form-item prop="objectId" label="对象ID">
+          <el-input
+            v-model="params.objectId"
+            placeholder="业务对象ID"
+            clearable
+            class="field-w120"
+            @keyup.enter="handleQuery"
+          />
+        </el-form-item>
+
         <el-form-item prop="createTime" label="操作时间">
           <el-date-picker
             v-model="params.createTime"
@@ -162,11 +208,23 @@
         <el-descriptions-item label="请求路径" :span="2">
           {{ detailData.requestUri }}
         </el-descriptions-item>
+        <el-descriptions-item label="对象类型">
+          {{ detailData.objectType || "-" }}
+        </el-descriptions-item>
+        <el-descriptions-item label="对象ID">
+          {{ detailData.objectId || "-" }}
+        </el-descriptions-item>
         <el-descriptions-item label="浏览器">{{ detailData.browser }}</el-descriptions-item>
         <el-descriptions-item label="操作系统">{{ detailData.os }}</el-descriptions-item>
         <el-descriptions-item label="自定义内容" :span="2">
           <div v-if="detailData.content" class="whitespace-pre-wrap">{{ detailData.content }}</div>
           <span v-else class="color-text-placeholder">无</span>
+        </el-descriptions-item>
+        <el-descriptions-item v-if="detailData.beforeValue" label="变更前值" :span="2">
+          <div class="whitespace-pre-wrap">{{ detailData.beforeValue }}</div>
+        </el-descriptions-item>
+        <el-descriptions-item v-if="detailData.afterValue" label="变更后值" :span="2">
+          <div class="whitespace-pre-wrap">{{ detailData.afterValue }}</div>
         </el-descriptions-item>
         <el-descriptions-item v-if="detailData.errorMsg" label="错误信息" :span="2">
           <span class="color-danger">{{ detailData.errorMsg }}</span>
@@ -205,6 +263,10 @@ const { loading, error, list, total, params, fetchData, handleQuery, handleReset
       keywords: "",
       createTime: undefined,
       logType: undefined,
+      module: "",
+      actionType: "",
+      objectType: "",
+      objectId: "",
     },
     request: LogAPI.getPage,
     onBeforeReset: () => queryFormRef.value?.resetFields(),

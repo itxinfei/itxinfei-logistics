@@ -32,6 +32,8 @@ public class AuditLogInternalController {
             row.setModule(dto.getModule());
             row.setActionType(dto.getActionType());
             row.setTitle(dto.getTitle());
+            row.setObjectType(dto.getObjectType());
+            row.setObjectId(dto.getObjectId());
             row.setRequestUri(dto.getRequestUri());
             row.setRequestMethod(dto.getRequestMethod());
             row.setIp(dto.getIp());
@@ -40,6 +42,9 @@ public class AuditLogInternalController {
             row.setStatus(dto.getStatus() == null ? 1 : dto.getStatus());
             row.setExecutionTime(dto.getExecutionTime());
             row.setErrorMsg(dto.getErrorMsg() == null ? "" : dto.getErrorMsg());
+            // 变更前后值只在有内容时落库，避免空串占位（FEAT-023）
+            row.setBeforeValue(StringUtils.hasText(dto.getBeforeValue()) ? dto.getBeforeValue() : null);
+            row.setAfterValue(StringUtils.hasText(dto.getAfterValue()) ? dto.getAfterValue() : null);
             logService.record(row);
         } catch (Exception e) {
             // 审计上报失败只记日志，绝不影响调用方业务

@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.alibaba.excel.EasyExcel;
 import com.itxinfei.logistics.auth.common.v1.ApiResult;
 import com.itxinfei.logistics.auth.common.v1.LogExportRow;
+import com.itxinfei.logistics.auth.common.v1.LogQuery;
 import com.itxinfei.logistics.auth.common.v1.LogVO;
 import com.itxinfei.logistics.auth.common.v1.PageResult;
 import com.itxinfei.logistics.auth.common.v1.VisitOverviewDetail;
@@ -47,10 +48,15 @@ public class LogController {
             @RequestParam(value = "pageSize", defaultValue = "10") long pageSize,
             @RequestParam(value = "keywords", required = false) String keywords,
             @RequestParam(value = "createTime", required = false) List<String> createTime,
-            @RequestParam(value = "logType", required = false) String logType) {
+            @RequestParam(value = "logType", required = false) String logType,
+            @RequestParam(value = "module", required = false) String module,
+            @RequestParam(value = "actionType", required = false) String actionType,
+            @RequestParam(value = "objectType", required = false) String objectType,
+            @RequestParam(value = "objectId", required = false) String objectId) {
         String start = (createTime != null && !createTime.isEmpty()) ? createTime.get(0) : null;
         String end = (createTime != null && createTime.size() > 1) ? createTime.get(1) : null;
-        return ApiResult.success(logService.page(pageNum, pageSize, keywords, start, end, logType));
+        LogQuery query = new LogQuery(keywords, start, end, logType, module, actionType, objectType, objectId);
+        return ApiResult.success(logService.page(pageNum, pageSize, query));
     }
 
     /**
@@ -63,14 +69,21 @@ public class LogController {
             @RequestParam(value = "keywords", required = false) String keywords,
             @RequestParam(value = "createTime", required = false) List<String> createTime,
             @RequestParam(value = "logType", required = false) String logType,
+            @RequestParam(value = "module", required = false) String module,
+            @RequestParam(value = "actionType", required = false) String actionType,
+            @RequestParam(value = "objectType", required = false) String objectType,
+            @RequestParam(value = "objectId", required = false) String objectId,
             HttpServletResponse response) throws IOException {
         String start = (createTime != null && !createTime.isEmpty()) ? createTime.get(0) : null;
         String end = (createTime != null && createTime.size() > 1) ? createTime.get(1) : null;
-        List<LogExportRow> rows = logService.listForExport(keywords, start, end, logType).stream()
+        LogQuery query = new LogQuery(keywords, start, end, logType, module, actionType, objectType, objectId);
+        List<LogExportRow> rows = logService.listForExport(query).stream()
                 .map(l -> {
                     LogExportRow r = new LogExportRow();
                     r.setType(SysOperationLog.TYPE_LOGIN.equals(l.getLogType()) ? "登录" : "操作");
                     r.setTitle(l.getTitle());
+                    r.setObjectType(l.getObjectType());
+                    r.setObjectId(l.getObjectId());
                     r.setOperatorName(l.getOperatorName());
                     r.setIp(l.getIp());
                     r.setRequestUri(l.getRequestUri());

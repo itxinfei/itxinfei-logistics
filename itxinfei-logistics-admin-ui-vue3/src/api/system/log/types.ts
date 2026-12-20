@@ -12,6 +12,14 @@ export interface LogQueryParams extends BaseQueryParams {
   createTime?: [string, string];
   /** 日志类型：OPER 操作 / LOGIN 登录，空=全部 */
   logType?: string;
+  /** 模块（如 users/order/oms），空=全部 */
+  module?: string;
+  /** 动作类型（新增/修改/删除/导出…），空=全部 */
+  actionType?: string;
+  /** 对象类型（URI 资源段，如 orders/customers），空=全部 */
+  objectType?: string;
+  /** 业务对象ID，空=全部 */
+  objectId?: string;
 }
 
 /**
@@ -26,8 +34,16 @@ export interface LogItem {
   actionType?: string;
   /** 操作标题 */
   title?: string;
+  /** 对象类型（URI 资源段，FEAT-023） */
+  objectType?: string;
+  /** 业务对象ID（FEAT-023） */
+  objectId?: string;
   /** 自定义日志内容 */
   content?: string;
+  /** 变更前值快照（FEAT-023） */
+  beforeValue?: string;
+  /** 变更后值快照（FEAT-023） */
+  afterValue?: string;
   /** 操作人 ID */
   operatorId?: number;
   /** 操作人名称 */

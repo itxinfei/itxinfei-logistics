@@ -27,7 +27,15 @@ public class SysOperationLog {
     private String module;
     private String actionType;
     private String title;
+    /** 对象类型（URI 资源段，如 orders/customers；FEAT-023） */
+    private String objectType;
+    /** 业务对象ID（URI 末尾数字段，字符串兼容加密 ID/雪花 ID；FEAT-023） */
+    private String objectId;
     private String content;
+    /** 变更前值快照（显式埋点填写，JSON/文本；FEAT-023） */
+    private String beforeValue;
+    /** 变更后值快照（显式埋点填写，JSON/文本；FEAT-023） */
+    private String afterValue;
     private Long operatorId;
     private String operatorName;
     private String requestUri;

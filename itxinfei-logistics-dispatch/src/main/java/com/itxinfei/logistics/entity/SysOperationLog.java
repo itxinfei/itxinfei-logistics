@@ -31,7 +31,19 @@ public class SysOperationLog {
 
     private String title;
 
+    /** 对象类型（URI 资源段，FEAT-023） */
+    private String objectType;
+
+    /** 业务对象ID（URI 末尾数字段，FEAT-023） */
+    private String objectId;
+
     private String content;
+
+    /** 变更前值快照（显式埋点填写，FEAT-023） */
+    private String beforeValue;
+
+    /** 变更后值快照（显式埋点填写，FEAT-023） */
+    private String afterValue;
 
     private Long operatorId;
 

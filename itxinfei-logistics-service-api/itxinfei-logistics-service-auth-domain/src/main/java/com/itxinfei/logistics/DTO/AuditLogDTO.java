@@ -25,6 +25,18 @@ public class AuditLogDTO implements Serializable {
     /** 日志标题（module·action） */
     private String title;
 
+    /** 对象类型（URI 资源段，如 orders/customers；FEAT-023） */
+    private String objectType;
+
+    /** 业务对象ID（字符串兼容加密 ID/雪花 ID；FEAT-023） */
+    private String objectId;
+
+    /** 变更前值快照（JSON/文本，可空；FEAT-023） */
+    private String beforeValue;
+
+    /** 变更后值快照（JSON/文本，可空；FEAT-023） */
+    private String afterValue;
+
     private String requestUri;
 
     private String requestMethod;
