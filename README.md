@@ -264,10 +264,26 @@ node node_modules/vite/bin/vite.js preview --mode demo --port 4173
 
 ---
 
+## AI 接入（MCP）
+
+仓库内置只读 MCP server（[`mcp-server/`](mcp-server/)），把订单、运单、运输轨迹、人工排线查询暴露成 MCP 工具，可直接接进 Claude Desktop / Cursor / 妙手等客户端，用自然语言查业务数据。
+
+- 7 个工具全部只读，不写库、不改单；
+- 配置只需两项：后端地址 + 你的登录 token；
+- 安装与客户端配置见 [mcp-server/README.md](mcp-server/README.md)。
+
+```bash
+uv pip install ./mcp-server        # 或 uvx --from ./mcp-server itxinfei-logistics-mcp
+export XINFEI_TOKEN=<管理端登录后的 token>
+```
+
+---
+
 ## 文档与资源
 
 | 内容 | 位置 |
 | --- | --- |
+| MCP server（只读订单/运单/轨迹/排线查询） | [`mcp-server/`](mcp-server/) |
 | 架构视图源文件（.dot 与脚本） | [`docs/architecture/`](docs/architecture/) |
 | 部署资产（Compose、CI/CD、脚本、脱敏 .env 示例） | [`deploy/`](deploy/) |
 | 行政区划数据与坐标/拼音工具链 | [`docs/sql/区划数据/`](docs/sql/区划数据/) |
