@@ -71,6 +71,14 @@ public class OrgInternalController {
         return orgQueryService.pageLike(pageSize, page, keyword, cityId, latitude, longitude);
     }
 
+    /**
+     * FEAT-022：用户的可见机构集合（主机构 + 全部下级），供各服务做组织行级隔离。
+     */
+    @GetMapping("/scope-org-ids")
+    public List<Long> scopeOrgIds(@RequestParam("userId") Long userId) {
+        return orgQueryService.scopeOrgIds(userId);
+    }
+
     @GetMapping("/list-by-county")
     public List<OrgDTO> listByCountyIds(@RequestParam(value = "orgType") Integer orgType,
                                         @RequestParam(value = "countyIds") List<Long> countyIds) {

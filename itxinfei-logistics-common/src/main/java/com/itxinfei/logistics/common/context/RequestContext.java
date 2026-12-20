@@ -12,6 +12,8 @@ public class RequestContext {
     private static final String USER_ID = "userid";
     private static final String USER_NAME = "name";
     private static final String STATION_ID = "stationid";
+    /** 网关注入的操作人主机构（sys_org.id）请求头，FEAT-022 组织行级隔离用 */
+    public static final String ORG_ID = "orgid";
 
     private static HttpServletRequest getCurrentRequest() {
         ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
@@ -74,6 +76,38 @@ public class RequestContext {
             return Long.valueOf(stationId);
         } catch (NumberFormatException e) {
             log.warn("解析岗位ID失败：{}", stationId);
+            return null;
+        }
+    }
+
+    /**
+     * 获取当前操作人主机构ID（sys_org.id）。
+     *
+     * <p>FEAT-022 组织行级隔离：网关按 token-session 注入 {@code orgid} 请求头，Feign 出站透传同一头，
+     * 下游服务据此得到「数据归属机构」；头缺失时回退共享 token-session（与 stationId 同范式）。</p>
+     *
+     * <p>注意这是<b>主机构</b>，不等于可见范围；可见范围（本机构+下级）由 auth 侧
+     * {@code /internal/org/scope-org-ids} 计算，不要自行用主机构推导。</p>
+     *
+     * @return 主机构ID；非 Web 上下文、未登录或格式非法时返回 null（null 表示不做机构限制）
+     */
+    public static Long getOrgId() {
+        HttpServletRequest request = getCurrentRequest();
+        if (request == null) {
+            return null;
+        }
+        String orgId = request.getHeader(ORG_ID);
+        if (orgId == null || orgId.trim().isEmpty()) {
+            // 网关注入失败（如直连服务）时回退 token-session，登录时由 auth 写入 orgId
+            orgId = getSessionValue(ORG_ID);
+        }
+        if (orgId == null || orgId.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return Long.valueOf(orgId.trim());
+        } catch (NumberFormatException e) {
+            log.warn("解析机构ID失败：{}", orgId);
             return null;
         }
     }

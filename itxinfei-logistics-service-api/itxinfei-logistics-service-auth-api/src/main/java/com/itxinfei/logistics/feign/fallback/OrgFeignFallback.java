@@ -60,6 +60,14 @@ public class OrgFeignFallback implements OrgFeign {
         return Collections.emptyList();
     }
 
+    @Override
+    public List<Long> scopeOrgIds(Long userId) {
+        // FEAT-022：降级返回 null＝「不可判定」，调用方按不加条件放行并告警（fail-open）；
+        // 不返回空列表，避免 auth 抖动时把业务列表全过滤成空导致大面积不可用。
+        log.warn("远程调用 itxinfei-logistics-auth 失败: OrgFeign.scopeOrgIds({}), 返回null(不做机构过滤)", userId);
+        return null;
+    }
+
     private PageResponse<OrgDTO> emptyPage() {
         return PageResponse.<OrgDTO>builder()
                 .counts(0L)

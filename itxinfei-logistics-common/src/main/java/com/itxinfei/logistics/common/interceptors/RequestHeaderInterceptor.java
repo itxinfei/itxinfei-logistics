@@ -37,6 +37,11 @@ public class RequestHeaderInterceptor implements RequestInterceptor {
             if (StringUtils.isNotBlank(tenantId)) {
                 template.header(AsyncRequestHeaders.TENANT_ID, tenantId);
             }
+            // FEAT-022：透传操作人主机构，供下游服务做组织行级隔离
+            String orgId = resolveHeader(AsyncRequestHeaders.ORG_ID);
+            if (StringUtils.isNotBlank(orgId)) {
+                template.header(AsyncRequestHeaders.ORG_ID, orgId);
+            }
             // 透传 token：monolith GatewayRoutingFilter 需从 token 解析 tenantId/userId 注入内部路径
             String token = resolveHeader("token");
             if (StringUtils.isNotBlank(token)) {

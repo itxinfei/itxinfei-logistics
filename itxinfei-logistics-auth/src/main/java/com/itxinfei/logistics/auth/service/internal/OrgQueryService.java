@@ -13,11 +13,15 @@ import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -55,6 +59,52 @@ public class OrgQueryService {
             return null;
         }
         return orgMapper.selectTenantIdByOrgId(orgId);
+    }
+
+    /**
+     * FEAT-022：计算用户的可见机构集合 = 主机构（sys_user.org_id）+ 其全部下级机构。
+     *
+     * <p>用于各业务服务的数据行级隔离：只按 parentId 树做广度优先收集，不依赖 tree_path 字符串格式
+     * （tree_path 由组织保存链路维护，历史数据可能为空或不规范）。</p>
+     *
+     * <p>结果按 {@code orgScope} 缓存；用户调岗由 {@code UserService} 显式清缓存并刷新 token-session，
+     * 保证「调岗即时生效」。返回空列表＝该用户没有可用数据范围（未登录/未挂机构/机构被删）。</p>
+     */
+    @Cacheable(cacheNames = "orgScope", key = "#userId", unless = "#result == null")
+    public List<Long> scopeOrgIds(Long userId) {
+        if (userId == null) {
+            return List.of();
+        }
+        AuthUser user = userMapper.selectById(userId);
+        if (user == null || user.getOrgId() == null) {
+            return List.of();
+        }
+        Long rootId = user.getOrgId();
+        List<CoreOrg> all = orgMapper.selectList(Wrappers.<CoreOrg>lambdaQuery()
+                .orderByAsc(CoreOrg::getId));
+        Map<Long, List<CoreOrg>> byParent = all.stream()
+                .collect(Collectors.groupingBy(o -> o.getParentId() == null ? 0L : o.getParentId()));
+        Set<Long> ids = new LinkedHashSet<>();
+        ids.add(rootId);
+        Deque<Long> queue = new ArrayDeque<>();
+        queue.add(rootId);
+        while (!queue.isEmpty()) {
+            Long current = queue.poll();
+            for (CoreOrg child : byParent.getOrDefault(current, List.of())) {
+                if (ids.add(child.getId())) {
+                    queue.add(child.getId());
+                }
+            }
+        }
+        return new ArrayList<>(ids);
+    }
+
+    /**
+     * FEAT-022：清除某用户的可见机构缓存（调岗/改主机构时调用），保证数据范围即时生效。
+     */
+    @CacheEvict(cacheNames = "orgScope", key = "#userId")
+    public void evictScopeCache(Long userId) {
+        // 仅作缓存清理入口，无业务逻辑
     }
 
     /**

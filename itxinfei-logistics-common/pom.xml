@@ -104,6 +104,18 @@
             <artifactId>mybatis-plus-core</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- FEAT-022 组织行级隔离：OrgScopeInnerInterceptor 编译期需要 MP 扩展与 jsqlparser；
+             optional 不向下传递，运行时由各业务模块自带的 mybatis-plus starter 提供 -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-extension</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-jsqlparser</artifactId>
+            <optional>true</optional>
+        </dependency>
         <!-- Sa-Token 核心：仅编译期需要，用于跨服务共享 StpInterface（从 token-session 读
              roles/perms）；optional 不向下传递，引了 sa-token starter 的 BFF 才条件装配 -->
         <dependency>

@@ -29,6 +29,16 @@ public interface OrgFeign {
     Long getTenantIdByOrgId(@PathVariable("orgId") Long orgId);
 
     /**
+     * FEAT-022：计算某用户的可见机构集合（主机构 + 全部下级机构），供各服务做组织行级隔离。
+     *
+     * <p>返回三态：非空＝可见机构集合；空列表＝该用户确实没有可用数据范围（未挂机构/机构被删），
+     * 调用方过滤为恒假；null＝无法判定（auth 不可用等降级），调用方按「不加条件」放行并告警。
+     * 任何情况下都不要自行推导或放大范围。</p>
+     */
+    @GetMapping("/internal/org/scope-org-ids")
+    List<Long> scopeOrgIds(@RequestParam("userId") Long userId);
+
+    /**
      * 多条件查询组织列表
      *
      * @param orgType   组织类型

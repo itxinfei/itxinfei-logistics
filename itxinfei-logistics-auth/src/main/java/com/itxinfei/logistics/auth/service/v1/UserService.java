@@ -25,6 +25,7 @@ import com.itxinfei.logistics.auth.mapper.CoreStationMapper;
 import com.itxinfei.logistics.auth.mapper.RoleMapper;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -49,6 +50,7 @@ import java.util.stream.Collectors;
  * <p>字段适配：前端 username/nickname/gender/deptId ↔ 实体 account/name/sex/orgId。
  * 多租户、逻辑删除、审计由插件/处理器统一处理。</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserService {
@@ -61,6 +63,7 @@ public class UserService {
     private final StpInterfaceImpl stpInterface;
     private final StringRedisTemplate stringRedisTemplate;
     private final DispatchSmsFeign dispatchSmsFeign;
+    private final com.itxinfei.logistics.auth.service.internal.OrgQueryService orgQueryService;
 
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
@@ -184,14 +187,50 @@ public class UserService {
         if (form.getStatus() != null) {
             exist.setStatus(form.getStatus());
         }
+        Long oldOrgId = exist.getOrgId();
         exist.setOrgId(parseLong(form.getDeptId()));
         exist.setStationId(parseLong(form.getStationId()));
         // 密码不在此修改；账号唯一性校验在上方
         userMapper.updateById(exist);
+        // FEAT-022：调岗（主机构变更）后让数据范围即时生效——
+        // ① 清 auth 侧「可见机构」缓存；② 刷新该用户所有 token-session 的 orgId，
+        // 否则网关仍按旧机构注入 orgid 头，用户不重登就还是老范围。
+        if (!java.util.Objects.equals(oldOrgId, exist.getOrgId())) {
+            orgQueryService.evictScopeCache(id);
+            refreshTokenSessionOrg(id, exist.getOrgId());
+            log.info("用户[{}]主机构变更：{} -> {}，已刷新会话与数据范围缓存", id, oldOrgId, exist.getOrgId());
+        }
         if (form.getRoleIds() != null) {
             guardSuperAdmin(id, form.getStatus() == null ? exist.getStatus() : form.getStatus(),
                     form.getRoleIds());
             replaceRoles(id, form.getRoleIds());
+        }
+    }
+
+    /**
+     * FEAT-022：刷新某用户所有 token-session 里的 orgId，让网关下一次请求注入新主机构。
+     *
+     * <p>调岗后旧会话仍在，若不刷新则用户不重新登录就还按老机构做数据隔离（验收要求即时生效）。
+     * 机构置空时删除该键（SaSession 不接受 null 值），与登录写入口径一致。</p>
+     */
+    private void refreshTokenSessionOrg(Long userId, Long orgId) {
+        try {
+            List<String> tokens = StpUtil.getTokenValueListByLoginId(userId);
+            if (tokens == null || tokens.isEmpty()) {
+                return;
+            }
+            for (String token : tokens) {
+                cn.dev33.satoken.session.SaSession session =
+                        StpUtil.getTokenSessionByToken(token);
+                if (orgId == null) {
+                    session.delete("orgId");
+                } else {
+                    session.set("orgId", orgId);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("刷新用户[{}]token-session机构失败（数据范围缓存已清，最多延迟到重登）: {}",
+                    userId, e.getMessage());
         }
     }
 

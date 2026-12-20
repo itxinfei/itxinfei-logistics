@@ -37,9 +37,11 @@ public final class AsyncRequestHeaders {
     public static final String USER_ID = "userid";
     /** 网关注入的租户 ID 头 */
     public static final String TENANT_ID = "tenantId";
+    /** 网关注入的操作人主机构头（FEAT-022） */
+    public static final String ORG_ID = "orgid";
 
-    /** 需要跨线程透传的头白名单（仅身份/租户，勿在此塞业务头） */
-    private static final String[] PROPAGATED_HEADERS = {USER_ID, TENANT_ID};
+    /** 需要跨线程透传的头白名单（仅身份/租户/机构，勿在此塞业务头） */
+    private static final String[] PROPAGATED_HEADERS = {USER_ID, TENANT_ID, ORG_ID};
 
     private static final ThreadLocal<Map<String, String>> CONTEXT = new ThreadLocal<>();
 
