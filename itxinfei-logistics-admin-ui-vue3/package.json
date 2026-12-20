@@ -135,7 +135,7 @@
     "node": ">=24.16.0",
     "npm": ">=11.0.0"
   },
-  "repository": "https://gitee.com/itxinfei/logistics.git",
+  "repository": "https://gitee.com/itxinfei/itxinfei-logistics.git",
   "author": "itxinfei",
-  "license": "MIT"
+  "license": "AGPL-3.0"
 }

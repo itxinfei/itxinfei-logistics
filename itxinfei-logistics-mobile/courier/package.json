@@ -1,6 +1,7 @@
 {
   "name": "itxinfei-logistics-mobile-courier",
   "version": "1.0.0",
+  "license": "AGPL-3.0",
   "scripts": {
     "dev:custom": "uni -p",
     "dev:h5": "uni",
