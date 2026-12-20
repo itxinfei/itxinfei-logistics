@@ -9,6 +9,8 @@ import request from "@/utils/request";
  * - GET  /route-plan/page     排线分页（status / lineId 过滤）
  * - GET  /route-plan/{id}     排线详情（含按 seq 升序的执行顺序）
  * - PUT  /route-plan/{id}/cancel  取消排线（仅草稿态）
+ * - PUT  /route-plan/{id}/assign  整批指派（草稿 → 配载确认，产出方案/任务并回填）
+ * - PUT  /route-plan/{id}/withdraw  整批撤回（清下游 + 回退草稿）
  */
 const BASE_URL = "/api/manager/route-plan";
 
@@ -28,6 +30,10 @@ export interface RoutePlanRow {
   totalDistance?: number;
   assignTruckId?: string;
   assignTime?: string;
+  /** 整批指派产出的配载方案 id（work_load_plan.id） */
+  workPlanId?: string;
+  /** 整批指派产出的运输任务 id（task_transport.id） */
+  workTaskId?: string;
   remark?: string;
   createTime?: string;
   updateTime?: string;
@@ -68,6 +74,25 @@ export interface RoutePlanPage {
   pages?: number;
 }
 
+/** 整批指派入参 */
+export interface RoutePlanAssignParams {
+  /** 承运车辆 id（必填） */
+  truckId: string;
+  /** 车次 id（可选；不传用车辆任一可用绑定的车次） */
+  tripsId?: string;
+}
+
+/** 整批指派结果 */
+export interface RoutePlanAssignResult {
+  planId?: string;
+  workPlanId?: string;
+  taskId?: string;
+  waveNo?: string;
+  orderCount: number;
+  startOrgId?: string;
+  endOrgId?: string;
+}
+
 const RoutePlanAPI = {
   /** 生成排线 */
   generate(data: RoutePlanGenerateParams) {
@@ -99,6 +124,24 @@ const RoutePlanAPI = {
   cancel(id: string, reason?: string) {
     return request<unknown, unknown>({
       url: `${BASE_URL}/${id}/cancel`,
+      method: "put",
+      params: { reason },
+    });
+  },
+
+  /** 整批指派（草稿排线 → 配载确认，产出方案/任务并回填排线） */
+  assign(id: string, data: RoutePlanAssignParams) {
+    return request<unknown, RoutePlanAssignResult>({
+      url: `${BASE_URL}/${id}/assign`,
+      method: "put",
+      data,
+    });
+  },
+
+  /** 整批撤回（清下游 + 排线回退草稿，幂等可重试） */
+  withdraw(id: string, reason?: string) {
+    return request<unknown, unknown>({
+      url: `${BASE_URL}/${id}/withdraw`,
       method: "put",
       params: { reason },
     });

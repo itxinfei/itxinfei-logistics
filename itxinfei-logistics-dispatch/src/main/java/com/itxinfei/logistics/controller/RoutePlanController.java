@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 /**
  * 人工排线 / 波次（FEAT-006）
  *
@@ -67,5 +69,46 @@ public class RoutePlanController {
                          @RequestParam(value = "reason", required = false) String reason) {
         routePlanService.cancel(id, StringUtils.hasText(reason) ? reason.trim() : "调度取消排线");
         return Result.ok();
+    }
+
+    @Operation(summary = "回填整批指派结果（管理端配载确认成功后回调）")
+    @PutMapping("/{id}/assign-status")
+    public Result assignStatus(@PathVariable("id") Long id,
+                               @RequestBody(required = false) Map<String, Object> body) {
+        if (body == null) {
+            return Result.error(400, "缺少指派结果");
+        }
+        Long workPlanId = longValue(body.get("workPlanId"));
+        Long workTaskId = longValue(body.get("workTaskId"));
+        Long truckId = longValue(body.get("truckId"));
+        routePlanService.markAssigned(id, workPlanId, workTaskId, truckId);
+        return Result.ok();
+    }
+
+    @Operation(summary = "整批撤回（排线侧状态回退为草稿并清空指派产出）")
+    @PutMapping("/{id}/withdraw")
+    public Result withdraw(@PathVariable("id") Long id,
+                           @RequestParam(value = "reason", required = false) String reason) {
+        routePlanService.markWithdrawn(id, reason);
+        return Result.ok();
+    }
+
+    /** Feign 反序列化后数值可能是 Integer/Long，统一转 Long；空白非法返回 null */
+    private Long longValue(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        if (value == null) {
+            return null;
+        }
+        String text = String.valueOf(value).trim();
+        if (!StringUtils.hasText(text)) {
+            return null;
+        }
+        try {
+            return Long.valueOf(text);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }

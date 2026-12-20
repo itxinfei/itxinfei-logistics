@@ -91,4 +91,18 @@ public interface DispatchOpsFeign {
     @PutMapping("/routePlan/{id}/cancel")
     Result routePlanCancel(@PathVariable("id") Long id,
                            @RequestParam(value = "reason", required = false) String reason);
+
+    /**
+     * 回填整批指派结果（配载方案已确认、OMS 订单已回写后调用）。
+     *
+     * <p>body：{@code {workPlanId, workTaskId, truckId}}。dispatch 侧只更新排线自身状态
+     * （草稿→已指派 + 产出回写），不碰配载与订单，失败时由 BFF 抛业务异常提示重试。</p>
+     */
+    @PutMapping("/routePlan/{id}/assign-status")
+    Result routePlanAssignStatus(@PathVariable("id") Long id, @RequestBody Map<String, Object> body);
+
+    /** 整批撤回（排线侧回退为草稿并清空指派产出；配载/作业单由 BFF 先处理完） */
+    @PutMapping("/routePlan/{id}/withdraw")
+    Result routePlanWithdraw(@PathVariable("id") Long id,
+                             @RequestParam(value = "reason", required = false) String reason);
 }

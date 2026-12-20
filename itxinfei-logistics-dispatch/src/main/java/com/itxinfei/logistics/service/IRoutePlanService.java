@@ -36,4 +36,26 @@ public interface IRoutePlanService extends IService<RoutePlanEntity> {
      * 取消排线（仅草稿态；已指派走整批撤回）
      */
     void cancel(Long id, String reason);
+
+    /**
+     * 回填整批指派结果（仅草稿态可指派）：状态→已指派，记录车辆/方案/任务 id。
+     *
+     * <p>由管理端聚合层在完成配载确认后回调；重复指派被拒（状态不为草稿），避免一物多派。</p>
+     *
+     * @param id          排线id
+     * @param workPlanId  配载方案id（work_load_plan.id）
+     * @param workTaskId  运输任务id（task_transport.id）
+     * @param truckId     承运车辆id
+     */
+    void markAssigned(Long id, Long workPlanId, Long workTaskId, Long truckId);
+
+    /**
+     * 整批撤回（仅已指派态）：状态回草稿，清空指派产出，使排线可重新指派。
+     *
+     * <p>配载方案的取消与司机作业单作废由调用方（管理端聚合层）完成，本方法只负责排线侧状态与产出清理。</p>
+     *
+     * @param id     排线id
+     * @param reason 撤回原因（写进备注）
+     */
+    void markWithdrawn(Long id, String reason);
 }

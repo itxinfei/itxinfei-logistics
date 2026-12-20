@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.DTO.OrderCargoDto;
@@ -180,6 +181,62 @@ public class RoutePlanServiceImpl extends ServiceImpl<RoutePlanMapper, RoutePlan
         update.setUpdateTime(new Date());
         this.updateById(update);
         log.info("[排线] 排线[{}]已取消：{}", plan.getPlanNo(), reason);
+    }
+
+    @Override
+    public void markAssigned(Long id, Long workPlanId, Long workTaskId, Long truckId) {
+        RoutePlanEntity plan = this.getById(id);
+        if (plan == null) {
+            throw new XfException("排线不存在或已删除");
+        }
+        if (RoutePlanEntity.STATUS_ASSIGNED == plan.getStatus()) {
+            throw new XfException("排线[" + plan.getPlanNo() + "]已指派，请勿重复指派");
+        }
+        if (RoutePlanEntity.STATUS_CANCELLED == plan.getStatus()) {
+            throw new XfException("排线[" + plan.getPlanNo() + "]已取消，不能指派");
+        }
+        if (workPlanId == null || truckId == null) {
+            throw new XfException("指派结果缺少配载方案或承运车辆，无法回填排线");
+        }
+        LambdaUpdateWrapper<RoutePlanEntity> update = new LambdaUpdateWrapper<>();
+        update.eq(RoutePlanEntity::getId, id)
+                .eq(RoutePlanEntity::getStatus, RoutePlanEntity.STATUS_DRAFT)
+                .set(RoutePlanEntity::getStatus, RoutePlanEntity.STATUS_ASSIGNED)
+                .set(RoutePlanEntity::getAssignTruckId, truckId)
+                .set(RoutePlanEntity::getWorkPlanId, workPlanId)
+                .set(workTaskId != null, RoutePlanEntity::getWorkTaskId, workTaskId)
+                .set(RoutePlanEntity::getAssignTime, new Date())
+                .set(RoutePlanEntity::getUpdateTime, new Date());
+        if (!this.update(update)) {
+            throw new XfException("排线状态已变化，请刷新后重试");
+        }
+        log.info("[排线] 排线[{}]整批指派完成: 车辆={}, 配载方案={}, 运输任务={}",
+                plan.getPlanNo(), truckId, workPlanId, workTaskId);
+    }
+
+    @Override
+    public void markWithdrawn(Long id, String reason) {
+        RoutePlanEntity plan = this.getById(id);
+        if (plan == null) {
+            throw new XfException("排线不存在或已删除");
+        }
+        if (RoutePlanEntity.STATUS_ASSIGNED != plan.getStatus()) {
+            throw new XfException("只有已指派的排线才能整批撤回，当前状态：" + plan.getStatus());
+        }
+        LambdaUpdateWrapper<RoutePlanEntity> update = new LambdaUpdateWrapper<>();
+        update.eq(RoutePlanEntity::getId, id)
+                .eq(RoutePlanEntity::getStatus, RoutePlanEntity.STATUS_ASSIGNED)
+                .set(RoutePlanEntity::getStatus, RoutePlanEntity.STATUS_DRAFT)
+                .set(RoutePlanEntity::getAssignTruckId, null)
+                .set(RoutePlanEntity::getAssignTime, null)
+                .set(RoutePlanEntity::getWorkPlanId, null)
+                .set(RoutePlanEntity::getWorkTaskId, null)
+                .set(RoutePlanEntity::getRemark, "整批撤回：" + (StringUtils.hasText(reason) ? reason.trim() : "调度撤回"))
+                .set(RoutePlanEntity::getUpdateTime, new Date());
+        if (!this.update(update)) {
+            throw new XfException("排线状态已变化，请刷新后重试");
+        }
+        log.info("[排线] 排线[{}]已整批撤回：{}", plan.getPlanNo(), reason);
     }
 
     /**

@@ -5,7 +5,7 @@
       type="info"
       :closable="false"
       show-icon
-      title="排线是把同一方向的多张待调度订单定成一条执行顺序：按「时效紧的在前、大件在前」排序，并带上线路预计里程。生成后是草稿，可取消；要发车再走整批指派（后续版本接入）。"
+      title="排线是把同一方向的多张待调度订单定成一条执行顺序：按「时效紧的在前、大件在前」排序，并带上线路预计里程。生成后是草稿，可取消；确认派车时点「指派」，会把整批明细按该顺序灌进配载确认并生成波次；已指派的排线可「撤回」，订单与司机作业单一并清干净。"
     />
 
     <el-card class="page-search" shadow="never">
@@ -82,9 +82,27 @@
           <el-table-column label="创建时间" width="170" align="center">
             <template #default="scope">{{ formatTime((scope.row as RoutePlanRow).createTime) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="150" align="center">
+          <el-table-column label="操作" width="230" align="center">
             <template #default="scope">
               <el-button link type="primary" @click="openDetail((scope.row as RoutePlanRow).id)">详情</el-button>
+              <el-button
+                v-if="(scope.row as RoutePlanRow).status === 1"
+                v-hasPerm="'dispatch:route:assign'"
+                link
+                type="primary"
+                @click="openAssign(scope.row as RoutePlanRow)"
+              >
+                指派
+              </el-button>
+              <el-button
+                v-if="(scope.row as RoutePlanRow).status === 2"
+                v-hasPerm="'dispatch:route:withdraw'"
+                link
+                type="warning"
+                @click="handleWithdraw(scope.row as RoutePlanRow)"
+              >
+                撤回
+              </el-button>
               <el-button
                 v-if="(scope.row as RoutePlanRow).status === 1"
                 v-hasPerm="'dispatch:route:cancel'"
@@ -181,6 +199,53 @@
       </template>
     </el-dialog>
 
+    <!-- 整批指派：选一辆已绑定司机的车，把整条排线按顺序灌进配载确认 -->
+    <el-dialog
+      v-model="assignVisible"
+      title="整批指派"
+      width="560px"
+      append-to-body
+      :close-on-click-modal="false"
+    >
+      <el-alert
+        class="route-hint"
+        type="info"
+        :closable="false"
+        show-icon
+        :title="`排线 ${assignRow?.planNo ?? "-"} · 共 ${assignRow?.orderCount ?? 0} 单。指派后按排线顺序生成配载方案与波次，司机端按该顺序执行；已封签/发车的方案不能撤回。`"
+      />
+      <el-form class="route-assign" label-width="92px" @submit.prevent>
+        <el-form-item label="承运车辆">
+          <el-select
+            v-model="selectedTruckId"
+            class="route-truck-select"
+            filterable
+            remote
+            reserve-keyword
+            :remote-method="searchTrucks"
+            :loading="assignLoading"
+            placeholder="输入车牌搜索"
+          >
+            <el-option
+              v-for="truck in truckOptions"
+              :key="truck.id"
+              :label="`${truck.licensePlate || truck.id}（准载 ${formatLoad(truck.allowableLoad)}）`"
+              :value="truck.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="取车提示">
+          <span class="route-sub">必须先在「车次管理」给该车辆绑定司机，否则指派会被拒绝。</span>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="assignVisible = false">取消</el-button>
+        <el-button type="primary" :loading="assignSubmitting" :disabled="!selectedTruckId" @click="submitAssign">
+          确定指派
+        </el-button>
+      </template>
+    </el-dialog>
+
     <!-- 排线详情：顺序即执行顺序 -->
     <el-drawer v-model="detailVisible" title="排线详情" size="640px">
       <div v-loading="detailLoading" class="route-detail">
@@ -198,6 +263,8 @@
             </el-descriptions-item>
             <el-descriptions-item label="指派车辆">{{ detail.plan?.assignTruckId || "-" }}</el-descriptions-item>
             <el-descriptions-item label="指派时间">{{ formatTime(detail.plan?.assignTime) }}</el-descriptions-item>
+            <el-descriptions-item label="配载方案">{{ detail.plan?.workPlanId || "-" }}</el-descriptions-item>
+            <el-descriptions-item label="运输任务">{{ detail.plan?.workTaskId || "-" }}</el-descriptions-item>
             <el-descriptions-item label="创建时间">{{ formatTime(detail.plan?.createTime) }}</el-descriptions-item>
             <el-descriptions-item label="备注">{{ detail.plan?.remark || "-" }}</el-descriptions-item>
           </el-descriptions>
@@ -233,6 +300,7 @@ import { onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Plus, Refresh } from "@element-plus/icons-vue";
 import DispatchAPI, { type DispatchOrderPoint } from "@/api/dispatch";
+import TruckAPI, { type TruckRecord } from "@/api/truck";
 import RoutePlanAPI, {
   type RoutePlanDetail,
   type RoutePlanOrderRow,
@@ -265,6 +333,13 @@ const submitting = ref(false);
 const detailVisible = ref(false);
 const detailLoading = ref(false);
 const detail = ref<RoutePlanDetail | null>(null);
+
+const assignVisible = ref(false);
+const assignRow = ref<RoutePlanRow | null>(null);
+const assignLoading = ref(false);
+const assignSubmitting = ref(false);
+const selectedTruckId = ref("");
+const truckOptions = ref<TruckRecord[]>([]);
 
 function statusLabel(status?: RoutePlanStatus): string {
   return statusOptions.find((item) => item.value === status)?.label ?? "未知";
@@ -386,6 +461,72 @@ async function handleCancel(row: RoutePlanRow) {
   }
 }
 
+/** 准载重量展示：后端落库 kg，超过 1000 折吨，避免出现「8000」这种要心算的数字 */
+function formatLoad(value?: number): string {
+  if (value === undefined || value === null) return "-";
+  return value >= 1000 ? `${(value / 1000).toFixed(1)}t` : `${value}kg`;
+}
+
+async function openAssign(row: RoutePlanRow) {
+  assignRow.value = row;
+  selectedTruckId.value = "";
+  truckOptions.value = [];
+  assignVisible.value = true;
+  await searchTrucks("");
+}
+
+/** 车辆下拉远程搜索（车牌模糊），与调度工作台同口径 */
+async function searchTrucks(keyword: string) {
+  assignLoading.value = true;
+  try {
+    const res = await TruckAPI.page({
+      page: 1,
+      pageSize: 50,
+      licensePlate: keyword?.trim() || undefined,
+    });
+    truckOptions.value = res?.items ?? [];
+  } catch {
+    // 搜索失败由拦截器统一提示，选项清空避免残留上次结果
+    truckOptions.value = [];
+  } finally {
+    assignLoading.value = false;
+  }
+}
+
+async function submitAssign() {
+  if (!assignRow.value || !selectedTruckId.value) return;
+  assignSubmitting.value = true;
+  try {
+    const result = await RoutePlanAPI.assign(assignRow.value.id, { truckId: selectedTruckId.value });
+    ElMessage.success(`已整批指派：波次 ${result?.waveNo ?? "-"}，共 ${result?.orderCount ?? 0} 单`);
+    assignVisible.value = false;
+    await loadPlans();
+  } catch {
+    // 失败提示由 request 拦截器统一弹出（含后端给出的重试/人工处理指引）
+  } finally {
+    assignSubmitting.value = false;
+  }
+}
+
+async function handleWithdraw(row: RoutePlanRow) {
+  const reason = await ElMessageBox.prompt("撤回原因（写进排线备注）", "整批撤回", {
+    confirmButtonText: "确定撤回",
+    cancelButtonText: "关闭",
+    inputPlaceholder: "如：车辆临时故障",
+    inputValue: "",
+  })
+    .then((value) => value.value)
+    .catch(() => null);
+  if (reason === null) return;
+  try {
+    await RoutePlanAPI.withdraw(row.id, reason.trim());
+    ElMessage.success("已整批撤回：司机作业单已作废、订单回到网点入库、排线回到草稿");
+    await loadPlans();
+  } catch {
+    // 失败提示由 request 拦截器统一弹出
+  }
+}
+
 onMounted(loadPlans);
 </script>
 
@@ -422,6 +563,10 @@ onMounted(loadPlans);
 
 .route-remark {
   margin-top: var(--space-3);
+}
+
+.route-truck-select {
+  width: 260px;
 }
 
 .route-detail__table {

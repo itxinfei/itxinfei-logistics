@@ -85,6 +85,16 @@ public class RoutePlanEntity implements Serializable {
     private Date assignTime;
 
     /**
+     * 整批指派产出的配载方案id（work_load_plan.id；撤回时定位用）
+     */
+    private Long workPlanId;
+
+    /**
+     * 整批指派产出的运输任务id（task_transport.id；撤回时定位司机作业单用）
+     */
+    private Long workTaskId;
+
+    /**
      * 备注
      */
     private String remark;
