@@ -277,6 +277,13 @@ node node_modules/vite/bin/vite.js preview --mode demo --port 4173
 
 ---
 
+- [04-部署与二次开发指南.md](docs/04-部署与二次开发指南.md)
+- [Docker部署指南.md](docs/Docker部署指南.md)
+- [api.html](docs/guide/guide/api.html)
+- [00-接口清单.md](docs/测试/00-接口清单.md)
+- [08-后端接口文档.md](docs/需求文档/08-后端接口文档.md)
+- [100-百度API与SSE安全规格_20261220.md](docs/需求文档/100-百度API与SSE安全规格_20261220.md)
+
 ## 配套虚拟机镜像
 
 学习与部署都依赖配套镜像：MySQL（全部表与演示数据）、Redis、RabbitMQ、Nacos（各服务配置已发布）、XXL-Job、Nginx、Gitea + Runner 都已预置并持久化，导入即用，不用另外灌数据。
