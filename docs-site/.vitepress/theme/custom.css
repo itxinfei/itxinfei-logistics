@@ -1,0 +1,51 @@
+/* 品牌主题：覆盖 VitePress 默认变量，去掉默认的紫蓝渐变 */
+:root {
+  --vp-c-brand-1: #c8102e;
+  --vp-c-brand-2: #e0002e;
+  --vp-c-brand-3: #ff0033;
+  --vp-c-brand-soft: rgba(255, 0, 51, 0.14);
+
+  /* 行内代码用中性色，避免全篇红色代码块太吵 */
+  --vp-code-color: var(--vp-c-text-1);
+  --vp-code-bg: var(--vp-c-default-soft);
+
+  /* Hero 标题：默认是紫蓝渐变文字，改为品牌纯色 */
+  --vp-home-hero-name-color: var(--vp-c-brand-1);
+  --vp-home-hero-name-background: none;
+
+  /* Hero 右侧图标底：默认紫蓝渐变光晕，改为品牌淡红 */
+  --vp-home-hero-image-background-image: none;
+  --vp-home-hero-image-filter: none;
+
+  /* 按钮：主按钮用品牌色，去掉渐变 */
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-text: #fff;
+  --vp-button-brand-bg: var(--vp-c-brand-1);
+  --vp-button-brand-hover-border: transparent;
+  --vp-button-brand-hover-text: #fff;
+  --vp-button-brand-hover-bg: var(--vp-c-brand-2);
+  --vp-button-brand-active-border: transparent;
+  --vp-button-brand-active-text: #fff;
+  --vp-button-brand-active-bg: var(--vp-c-brand-1);
+}
+
+.dark {
+  --vp-c-brand-1: #ff5a75;
+  --vp-c-brand-2: #ff0033;
+  --vp-c-brand-3: #e0002e;
+  --vp-c-brand-soft: rgba(255, 0, 51, 0.2);
+}
+
+/* 主按钮不要渐变 */
+.VPButton.brand {
+  background-image: none;
+}
+
+/* Hero 图标容器：保留圆角方图，不加渐变光圈 */
+.VPHomeHero .image-bg {
+  display: none;
+}
+
+.VPHomeHero .image-container {
+  filter: none;
+}

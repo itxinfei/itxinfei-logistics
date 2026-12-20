@@ -313,6 +313,9 @@ tmp-verify/
 !/docs/screenshots/**
 !/docs/wiki/
 !/docs/wiki/**
+# 开发文档站产物（VitePress 构建，源工程在 docs-site/）需入库才能随 Pages 发布
+!/docs/guide/
+!/docs/guide/**
 !/docs/index.html
 !/docs/favicon.svg
 !/docs/README.md

@@ -1,0 +1,17 @@
+{
+  "name": "itxinfei-logistics-docs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "心飞物流 TMS 开发文档站",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "mermaid": "^11.17.2",
+    "vitepress": "^1.6.4",
+    "vitepress-plugin-mermaid": "^2.0.17"
+  }
+}

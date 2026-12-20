@@ -10,6 +10,7 @@
 <p align="center">
   <b>GitHub Pages</b>　
   <a href="https://itxinfei.github.io/itxinfei-logistics/"><b>🌐 官网</b></a> ·
+  <a href="https://itxinfei.github.io/itxinfei-logistics/guide/"><b>📚 开发文档</b></a> ·
   <a href="https://itxinfei.github.io/itxinfei-logistics/demo/admin/"><b>🖥 后台演示</b></a> ·
   <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/customer/"><b>📱 客户端 H5</b></a> ·
   <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/courier/"><b>📦 快递员端</b></a> ·
@@ -19,6 +20,7 @@
 <p align="center">
   <b>Cloudflare</b>　
   <a href="https://itxinfei-logistics.pages.dev/"><b>🌐 官网</b></a> ·
+  <a href="https://itxinfei-logistics.pages.dev/guide/"><b>📚 开发文档</b></a> ·
   <a href="https://itxinfei-logistics.pages.dev/demo/admin/"><b>🖥 后台演示</b></a> ·
   <a href="https://itxinfei-logistics.pages.dev/demo/app/customer/"><b>📱 客户端 H5</b></a> ·
   <a href="https://itxinfei-logistics.pages.dev/demo/app/courier/"><b>📦 快递员端</b></a> ·
