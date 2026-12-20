@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""心飞物流 TMS —— 12 张「正式 Excel 报表」定义（数据文件，由 seed_formal_report.py 消费）。
+"""心飞物流 TMS —— 13 张「正式 Excel 报表」定义（数据文件，由 seed_formal_report.py 消费）。
 
 字段结构：
     "key": {
@@ -273,6 +273,40 @@ REPORTS = {
             ("累计载重(kg)", "total_loaded_weight", 110),
             ("平均延误(分)", "avg_delay_minutes", 100),
             ("最近到达", "last_arrival_time", 140),
+        ],
+    },
+    # FEAT-003：报价单台账。口径见 v_rpt_quotation——只出报价单头 + total_amount（明细合计快照），
+    # 明细行不参与计费，不在报表里重复展开。已转协议的透出 agreement_id 便于和协议价对账。
+    "quotation": {
+        "tpl_code": "XFTMS_RPT_QUOTATION_F",
+        "tpl_name": "报价单台账(正式)",
+        "title": "报价单台账",
+        "ds_name": "quotation",
+        "sql": (
+            "SELECT quotation_no, customer_name, "
+            "COALESCE(line_name,'不限') AS line_name, COALESCE(goods_type_name,'不限') AS goods_type_name, "
+            "price_type_name, "
+            "CASE WHEN weight_min IS NULL AND weight_max IS NULL THEN '不限' "
+            "ELSE CONCAT(COALESCE(CAST(weight_min AS CHAR),''),'~',COALESCE(CAST(weight_max AS CHAR),'')) END AS weight_range, "
+            "price, discount, effective_from, effective_to, total_amount, status_name, agreement_id, "
+            "DATE_FORMAT(create_time,'%Y-%m-%d %H:%i') AS create_time "
+            "FROM v_rpt_quotation ORDER BY create_time DESC"
+        ),
+        "columns": [
+            ("报价单号", "quotation_no", 150),
+            ("客户", "customer_name", 140),
+            ("线路", "line_name", 130),
+            ("货物类型", "goods_type_name", 100),
+            ("计价方式", "price_type_name", 84),
+            ("重量段(kg)", "weight_range", 96),
+            ("单价(元)", "price", 88),
+            ("折扣", "discount", 72),
+            ("生效日期", "effective_from", 96, "yyyy-MM-dd"),
+            ("失效日期", "effective_to", 96, "yyyy-MM-dd"),
+            ("报价总额(元)", "total_amount", 100),
+            ("状态", "status_name", 84),
+            ("协议ID", "agreement_id", 90),
+            ("创建时间", "create_time", 140),
         ],
     },
 }

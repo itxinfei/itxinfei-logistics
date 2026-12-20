@@ -45,7 +45,7 @@ ADMIN_PASS_PLAIN = open("/home/itxinfei/springreport/conf/admin.pass").read().st
 PW_MD5 = __import__("hashlib").md5(ADMIN_PASS_PLAIN.encode()).hexdigest()
 DATASOURCE_ID = 2132684241364766721  # 心飞物流业务库 XFTMS
 
-# 12 张报表定义见同目录 seed_formal_reports.py（数据与流程分离，便于增删报表）
+# 13 张报表定义见同目录 seed_formal_reports.py（数据与流程分离，便于增删报表）
 from seed_formal_reports import REPORTS
 
 
