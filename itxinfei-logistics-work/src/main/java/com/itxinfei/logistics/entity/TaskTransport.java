@@ -32,6 +32,11 @@ public class TaskTransport implements Serializable {
     private Long tripsId;
 
     /**
+     * 承运商 ID（FEAT-007：外协车落 base_carrier.id；null=自有车队，应付不走承运商结算）
+     */
+    private Long carrierId;
+
+    /**
      * 起始机构
      */
     private Long startOrgId;

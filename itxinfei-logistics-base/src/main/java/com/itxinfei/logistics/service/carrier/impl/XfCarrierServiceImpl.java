@@ -5,10 +5,12 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.entity.carrier.XfCarrier;
+import com.itxinfei.logistics.entity.carrier.XfCarrierDriver;
 import com.itxinfei.logistics.entity.carrier.XfCarrierTruck;
 import com.itxinfei.logistics.mapper.carrier.XfCarrierMapper;
 import com.itxinfei.logistics.service.carrier.IPdCarrierService;
 import com.itxinfei.logistics.service.carrier.IPdCarrierTruckService;
+import com.itxinfei.logistics.service.carrier.IPdCarrierDriverService;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -18,9 +20,12 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -33,6 +38,9 @@ public class XfCarrierServiceImpl extends ServiceImpl<XfCarrierMapper, XfCarrier
 
     @Autowired
     private IPdCarrierTruckService carrierTruckService;
+
+    @Autowired
+    private IPdCarrierDriverService carrierDriverService;
 
     @Override
     public XfCarrier saveCarrier(XfCarrier carrier, Long operator) {
@@ -126,6 +134,8 @@ public class XfCarrierServiceImpl extends ServiceImpl<XfCarrierMapper, XfCarrier
         }
         Map<Long, XfCarrier> carrierMap = carriers.stream()
                 .collect(Collectors.toMap(XfCarrier::getId, c -> c, (a, b) -> a, LinkedHashMap::new));
+        // FEAT-007：随车给出该承运商在职司机池，供调度侧按车分配（无在职司机=不可派）
+        Map<Long, List<Map<String, Object>>> driversByCarrier = queryActiveDrivers(carrierMap.keySet());
         // 正常状态挂靠车辆（黑名单/暂停/资质过期承运商的车辆不进池）
         List<XfCarrierTruck> trucks = carrierTruckService.lambdaQuery()
                 .in(XfCarrierTruck::getCarrierId, carrierMap.keySet())
@@ -149,6 +159,7 @@ public class XfCarrierServiceImpl extends ServiceImpl<XfCarrierMapper, XfCarrier
             // 是否过期由调用方按当日判定，避免 base 与 dispatch 各自算日期口径分叉。
             row.put("licenseExpiry", carrier == null ? null : carrier.getLicenseExpiry());
             row.put("contractExpiry", carrier == null ? null : carrier.getContractExpiry());
+            row.put("drivers", carrier == null ? List.of() : driversByCarrier.getOrDefault(carrier.getId(), List.of()));
             return row;
         }).collect(Collectors.toList());
     }
@@ -165,5 +176,40 @@ public class XfCarrierServiceImpl extends ServiceImpl<XfCarrierMapper, XfCarrier
      */
     static boolean admissionAllowed(LocalDate licenseExpiry, LocalDate today) {
         return licenseExpiry == null || today == null || !licenseExpiry.isBefore(today);
+    }
+
+    /**
+     * 批量查各承运商的在职司机（FEAT-007：调度侧按车分配用）。
+     *
+     * <p>只取 status=1 正常；查询失败降级为空 Map，装配侧会把这些车当作「无可用司机」不派。</p>
+     */
+    private Map<Long, List<Map<String, Object>>> queryActiveDrivers(Set<Long> carrierIds) {
+        if (carrierIds == null || carrierIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        try {
+            List<XfCarrierDriver> drivers = carrierDriverService.lambdaQuery()
+                    .in(XfCarrierDriver::getCarrierId, carrierIds)
+                    .eq(XfCarrierDriver::getStatus, XfCarrierDriver.STATUS_NORMAL)
+                    .list();
+            if (drivers == null || drivers.isEmpty()) {
+                return Collections.emptyMap();
+            }
+            Map<Long, List<Map<String, Object>>> grouped = new LinkedHashMap<>();
+            for (XfCarrierDriver d : drivers) {
+                if (d == null || d.getCarrierId() == null) {
+                    continue;
+                }
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("id", d.getId());
+                row.put("name", d.getName());
+                row.put("phone", d.getPhone());
+                grouped.computeIfAbsent(d.getCarrierId(), k -> new ArrayList<>()).add(row);
+            }
+            return grouped;
+        } catch (Exception e) {
+            log.warn("[FEAT-007] 外协在职司机查询失败，运力池车辆按无司机处理: {}", e.getMessage());
+            return Collections.emptyMap();
+        }
     }
 }

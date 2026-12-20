@@ -230,6 +230,8 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
         if (task == null) {
             TaskTransport entity = new TaskTransport();
             entity.setTripsId(dto.getTripsId());
+            // FEAT-007：外协车把承运商落到任务上，供应付归集与结算（自有车为 null）
+            entity.setCarrierId(dto.getCarrierId());
             entity.setStartOrgId(dto.getStartOrgId());
             entity.setEndOrgId(dto.getEndOrgId());
             entity.setTruckId(dto.getTruckId());
@@ -257,6 +259,16 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
             task.setDeliverLatitude(dto.getDeliverLatitude());
             log.info("运输任务[{}]补写终点坐标: lng={}, lat={}",
                     task.getId(), dto.getDeliverLongitude(), dto.getDeliverLatitude());
+        }
+        // FEAT-007：复用旧任务时补写承运商（自动调度首建任务可能早于本功能，carrier_id 为空）。
+        // 只补空值不覆盖，避免把人工改派的自有车/其他承运商冲掉。
+        if (dto.getCarrierId() != null && task.getCarrierId() == null) {
+            TaskTransport carrierPatch = new TaskTransport();
+            carrierPatch.setId(task.getId());
+            carrierPatch.setCarrierId(dto.getCarrierId());
+            taskTransportMapper.updateById(carrierPatch);
+            task.setCarrierId(dto.getCarrierId());
+            log.info("运输任务[{}]补写承运商: carrierId={}", task.getId(), dto.getCarrierId());
         }
         Long taskId = task.getId();
 
@@ -291,6 +303,8 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
         plan.setClassifyId(dto.getClassifyId());
         plan.setTransportLineId(dto.getTransportLineId());
         plan.setTripsId(dto.getTripsId());
+        // FEAT-007：外协车把承运商落到方案主表，自有车队为 null（口径同 TaskTransport.carrierId）
+        plan.setCarrierId(dto.getCarrierId());
         plan.setTruckId(dto.getTruckId());
         plan.setTruckTypeId(dto.getTruckTypeId());
         plan.setDriverId(dto.getDriverId());

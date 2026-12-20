@@ -57,6 +57,9 @@ public class WorkLoadPlan implements Serializable {
     /** 车次ID base_transport_trips.id */
     private Long tripsId;
 
+    /** 承运商ID（FEAT-007：外协车才有，base_carrier.id；null=自有车队） */
+    private Long carrierId;
+
     /** 车辆ID base_truck.id */
     private Long truckId;
 

@@ -116,7 +116,7 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
 
         // 批量装配（跨线路共享的车辆/司机/证照只查一次 Feign）
         Map<Long, List<LoadVehicleCandidate>> candidatesByLineId =
-                loadCandidateAssembler.assembleBatch(allLineIds, now);
+                loadCandidateAssembler.assembleBatch(allLineIds, now, ruleConfig);
         log.info("[C8] 批量装配完成: 线路数={}, 候选池按线路分布已就绪", allLineIds.size());
 
         // ========== 阶段 2：全局运力平衡排序 + 串行 BFD ==========
@@ -125,19 +125,22 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
 
         // 识别"共享车辆"：同一 truckId 出现在多条线路候选池里 → 后续按配额分配
         // 先扫一次候选池，算出每个 truckId 被多少条线路引用
-        Map<Long, Integer> truckRefCount = new HashMap<>();
+        Map<String, Integer> truckRefCount = new HashMap<>();
         for (List<LoadVehicleCandidate> cands : candidatesByLineId.values()) {
             if (CollectionUtils.isEmpty(cands)) continue;
-            Set<Long> seenInLine = new HashSet<>();
+            Set<String> seenInLine = new HashSet<>();
             for (LoadVehicleCandidate c : cands) {
-                if (c.getTruckId() != null) seenInLine.add(c.getTruckId());
+                // FEAT-007：外协车 id 在 base_carrier_truck，与自有 base_truck 是两套 id 空间，
+                // 必须带承运商标识做 key，否则会出现「id 相同即视为同一台车」的误判
+                String key = vehicleKey(c);
+                if (key != null) seenInLine.add(key);
             }
-            for (Long tid : seenInLine) {
-                truckRefCount.merge(tid, 1, Integer::sum);
+            for (String key : seenInLine) {
+                truckRefCount.merge(key, 1, Integer::sum);
             }
         }
-        Set<Long> sharedTruckIds = new HashSet<>();
-        for (Map.Entry<Long, Integer> e : truckRefCount.entrySet()) {
+        Set<String> sharedTruckIds = new HashSet<>();
+        for (Map.Entry<String, Integer> e : truckRefCount.entrySet()) {
             if (e.getValue() > 1) sharedTruckIds.add(e.getKey());
         }
         if (!sharedTruckIds.isEmpty()) {
@@ -162,7 +165,7 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
                 "dispatch.load.max-shared-per-line", 0); // 0=不限制，向后兼容
 
         // 全局已占用车辆（跨线路防止重复占用）
-        Set<Long> reservedTruckIds = new HashSet<>();
+        Set<String> reservedTruckIds = new HashSet<>();
         // 每条线路已用共享车数统计（Risk C 配额控制）
         Map<Long, Integer> sharedUsedPerLine = new HashMap<>();
 
@@ -180,7 +183,10 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
 
             // 从全局候选池过滤出"未被其他线路占用"的车
             List<LoadVehicleCandidate> candidates = new ArrayList<>(allCandidates);
-            candidates.removeIf(c -> c.getTruckId() != null && reservedTruckIds.contains(c.getTruckId()));
+            candidates.removeIf(c -> {
+                String key = vehicleKey(c);
+                return key != null && reservedTruckIds.contains(key);
+            });
             if (candidates.isEmpty()) {
                 registerManual(items, agencyId, LoadPlanIssueType.NO_FEASIBLE_VEHICLE,
                         "全部候选车辆已被同批次其他线路占用");
@@ -199,8 +205,8 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
                 }
 
                 // Risk C 配额控制：如果是共享车 + 超过配额 → 不占 reserved（让后续线路还有机会用）
-                long tid = vehicle.getTruckId();
-                boolean isShared = sharedTruckIds.contains(tid);
+                String vehicleKey = vehicleKey(vehicle);
+                boolean isShared = vehicleKey != null && sharedTruckIds.contains(vehicleKey);
                 if (isShared && maxSharedPerLine > 0
                         && sharedUsedThisLine >= maxSharedPerLine) {
                     // 超配额，不占 reserved；但 reservedTruckIds 的目的是防重复派车，
@@ -211,7 +217,9 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
                                     "后续线路若需此车将看到 reserved=true",
                             lineId, sharedUsedThisLine, maxSharedPerLine);
                 }
-                reservedTruckIds.add(tid);
+                if (vehicleKey != null) {
+                    reservedTruckIds.add(vehicleKey);
+                }
                 if (isShared) sharedUsedThisLine++;
 
                 for (LoadCargoItem item : bin.getOrders()) {
@@ -221,9 +229,12 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
                 TripsTruckDriverDTO tripsTruckDriver = new TripsTruckDriverDTO(
                         IdConvert.toStr(vehicle.getTripsId()),
                         IdConvert.toStr(vehicle.getTruckId()),
-                        vehicle.getDriverId());
+                        vehicle.getDriverId(),
+                        vehicle.getCarrierId());
                 OrderLineTripsTruckDriverDTO assignment = new OrderLineTripsTruckDriverDTO(
                         tripsTruckDriver, IdConvert.toStr(cache.getTransportLineId()), groups);
+                // FEAT-007：外协车把承运商带到确认链，最终落任务 carrier_id 供应付归集
+                assignment.setCarrierId(vehicle.getCarrierId());
                 assignment.setClassifyId(firstGroupId(groups));
                 assignment.setStartOrgId(cache.getStartOrgId());
                 assignment.setEndOrgId(cache.getEndOrgId());
@@ -277,6 +288,21 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
     private static String safeExceptionName(Exception e) {
         if (e == null || e.getClass() == null) return "unknown";
         return e.getClass().getSimpleName().replaceAll("[^a-zA-Z0-9_-]", "_");
+    }
+
+    /**
+     * FEAT-007：候选车的跨线路唯一键。
+     *
+     * <p>自有车 id 在 base_truck、外协车 id 在 base_carrier_truck，两套雪花 id 空间可能撞号，
+     * 直接用 truckId 做占用/共享判断会把不同实体误判成同一台车，因此外协必须带承运商标识。</p>
+     */
+    private static String vehicleKey(LoadVehicleCandidate c) {
+        if (c == null || c.getTruckId() == null) {
+            return null;
+        }
+        return c.getCarrierId() == null
+                ? "own:" + c.getTruckId()
+                : "carrier:" + c.getCarrierId() + ":truck:" + c.getTruckId();
     }
 
     /** 格式化日志里的"货量吨数/候选车数 ratio"，保留一位小数。 */

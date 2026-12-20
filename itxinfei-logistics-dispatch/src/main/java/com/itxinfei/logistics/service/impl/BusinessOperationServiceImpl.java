@@ -159,6 +159,8 @@ public class BusinessOperationServiceImpl implements IBusinessOperationService {
             dto.setTruckId(IdConvert.toLong(assignment.getTripsTruckDriverDTO().getTruckId()));
             dto.setDriverId(assignment.getTripsTruckDriverDTO().getDriverId());
         }
+        // FEAT-007：外协车把承运商落进任务，供应付归集（自有车为 null）
+        dto.setCarrierId(assignment.getCarrierId());
         dto.setTruckTypeId(assignment.getTruckTypeId());
         dto.setSource(LoadPlanSource.AUTO_DISPATCH.getCode());
         dto.setPlanDepartureTime(assignment.getDepartureTime());

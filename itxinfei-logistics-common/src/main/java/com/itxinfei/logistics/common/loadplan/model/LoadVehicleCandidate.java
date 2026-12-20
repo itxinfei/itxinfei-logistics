@@ -108,6 +108,24 @@ public class LoadVehicleCandidate {
      */
     private Integer driverStatus;
 
+    // ---- FEAT-007 外协运力标识（carrierId 为空即自有车队，与历史候选完全兼容） ----
+
+    /**
+     * 承运商 ID（外协车才有；null=自有车队）
+     */
+    private Long carrierId;
+
+    /**
+     * 承运商名称（仅展示/日志用，如「XX物流」）
+     */
+    private String carrierName;
+
+    /**
+     * 承运商道路运输许可证到期日（base_carrier.license_expiry）。
+     * <p>由装配侧填充；null 视为未登记不拦截。引擎把它与车辆/司机证照取最早到期日一并判过期。</p>
+     */
+    private LocalDate carrierLicenseExpiry;
+
     /**
      * 是否存在未完成任务/本批次已被预留
      */

@@ -169,6 +169,22 @@ class LoadCapacityCalculatorTest {
     }
 
     @Test
+    @DisplayName("checkVehicleEligibility：外协车仅 licenseValidUntil 为空时，按最早证照判过期")
+    void testEligibilityCarrierLicenseExpired() {
+        // FEAT-007：外协候选只有 carrierLicenseExpiry，其余自有证照字段全空。
+        // 已过期的外协许可证同样要禁派（CMP-02），不能因为"没有自有证照数据"就放行。
+        LoadVehicleCandidate v = modifiedVehicle(v2 -> v2.setCarrierLicenseExpiry(LocalDate.of(2026, 12, 1)));
+        assertEquals(Optional.of(LoadPlanIssueType.LICENSE_EXPIRED),
+                LoadCapacityCalculator.checkVehicleEligibility(v, NOW, LoadPlanRuleConfig.defaults()));
+
+        // 到期日当天仍可用（口径同 base 侧 admissionAllowed：!isBefore(today)）
+        LoadVehicleCandidate today = modifiedVehicle(
+                v2 -> v2.setCarrierLicenseExpiry(NOW.toLocalDate()));
+        assertFalse(LoadCapacityCalculator.checkVehicleEligibility(today, NOW, LoadPlanRuleConfig.defaults())
+                .isPresent());
+    }
+
+    @Test
     @DisplayName("checkVehicleEligibility：无发车时间 → NO_TRIP_BINDING")
     void testEligibilityNoDeparture() {
         LoadVehicleCandidate v = modifiedVehicle(v2 -> v2.setDepartureTime(null));

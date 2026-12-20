@@ -2,8 +2,11 @@ package com.itxinfei.logistics.service;
 
 import com.itxinfei.logistics.DTO.base.GoodsTypeDto;
 import com.itxinfei.logistics.common.loadplan.constant.GoodsCategoryCode;
+import com.itxinfei.logistics.common.loadplan.engine.LoadCapacityCalculator;
+import com.itxinfei.logistics.common.loadplan.model.LoadPlanRuleConfig;
 import com.itxinfei.logistics.common.loadplan.model.LoadVehicleCandidate;
 import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.feign.carrier.CarrierFeign;
 import com.itxinfei.logistics.DTO.UserDTO;
 import com.itxinfei.logistics.DTO.truck.TruckDto;
 import com.itxinfei.logistics.DTO.truck.TruckLicenseDto;
@@ -89,6 +92,10 @@ public class LoadCandidateAssembler {
     @Autowired
     private TransportLineFeign transportLineFeign;
 
+    /** FEAT-007：外协运力池（base:carrier:capacity，已按「合作中+许可证未过期」过滤） */
+    @Autowired
+    private CarrierFeign carrierFeign;
+
     /**
      * P2-⑤ GoodsTypeFeign 降级熔断计数：车型→类别资格反查失败时 +1。
      * Prometheus/Grafana 可按 tag location=vehicle-categories 配置告警规则。
@@ -128,6 +135,20 @@ public class LoadCandidateAssembler {
      * @return key = transportLineId，value = 该线路候选车辆列表；装配失败的线路不进 Map
      */
     public Map<Long, List<LoadVehicleCandidate>> assembleBatch(List<Long> transportLineIds, LocalDateTime now) {
+        return assembleBatch(transportLineIds, now, new LoadPlanRuleConfig());
+    }
+
+    /**
+     * 批量装配（含 FEAT-007 外协兜底）。
+     *
+     * <p>ruleConfig 用于判定「自有候选是否合格」：某线路没有任何合格自有候选时，
+     * 才把外协运力池（base:carrier:capacity）补进该线路候选，落实「自有车优先、不够时外协补」。</p>
+     *
+     * @param ruleConfig 配载规则（最短发车提前量等），为空时用默认值
+     */
+    public Map<Long, List<LoadVehicleCandidate>> assembleBatch(List<Long> transportLineIds, LocalDateTime now,
+                                                              LoadPlanRuleConfig ruleConfig) {
+        LoadPlanRuleConfig config = ruleConfig == null ? new LoadPlanRuleConfig() : ruleConfig;
         Map<Long, List<LoadVehicleCandidate>> result = new HashMap<>();
         if (transportLineIds == null || transportLineIds.isEmpty()) {
             return result;
@@ -351,7 +372,174 @@ public class LoadCandidateAssembler {
             result.put(lineId, lineCandidates);
             log.info("[C8-batch] 线路[{}]候选车辆装配完成：{} 台", lineId, lineCandidates.size());
         }
+        // FEAT-007：没有任何合格自有候选的线路才补外协运力池（「自有车优先、不够时外协补」）
+        appendCarrierFallback(result, lineIds, typeMap, typeGoodsTypeIds, typeAllowedCategories, now, config);
         return result;
+    }
+
+    /**
+     * FEAT-007 外协兜底装配。
+     *
+     * <p>逐线路判断是否已有「合格自有候选」（复用引擎同一套 {@link LoadCapacityCalculator#checkVehicleEligibility}），
+     * 只在完全没有合格自有车时才把 base 运力池的外协车转成候选，避免外协抢走本可给自有车的货。</p>
+     *
+     * <p>外协车默认口径（已与业务确认）：无 GPS 设备视为在线；司机取该承运商在职司机并跨线路去重；
+     * 无车次绑定，发车时间按「即时可派＋规则最短提前量」；任务侧落 carrier_id 用于应付归集。</p>
+     */
+    private void appendCarrierFallback(Map<Long, List<LoadVehicleCandidate>> result,
+                                       Set<Long> allLineIds,
+                                       Map<String, TruckTypeDto> typeMap,
+                                       Map<String, List<String>> typeGoodsTypeIds,
+                                       Map<String, Set<String>> typeAllowedCategories,
+                                       LocalDateTime now,
+                                       LoadPlanRuleConfig config) {
+        // 无车次但自有候选为空的线路同样需要外协兜底（外协不依赖班次）
+        List<Long> needFallbackLines = new ArrayList<>();
+        for (Long lineId : allLineIds) {
+            List<LoadVehicleCandidate> own = result.get(lineId);
+            boolean hasOwnCandidate = own != null && own.stream()
+                    .anyMatch(c -> c.getCarrierId() == null
+                            && LoadCapacityCalculator.checkVehicleEligibility(c, now, config).isEmpty());
+            if (!hasOwnCandidate) {
+                needFallbackLines.add(lineId);
+            }
+        }
+        if (needFallbackLines.isEmpty()) {
+            return;
+        }
+        List<Map<String, Object>> pool = queryCarrierCapacity();
+        if (pool.isEmpty()) {
+            log.info("[FEAT-007] 外协兜底：{}条线路无合格自有车，但运力池为空", needFallbackLines.size());
+            return;
+        }
+        // 司机跨线路去重：一个外协司机同批次只能上一辆车
+        Set<Long> usedDriverIds = new HashSet<>();
+        int appended = 0;
+        for (Long lineId : needFallbackLines) {
+            int before = result.getOrDefault(lineId, Collections.emptyList()).size();
+            for (Map<String, Object> row : pool) {
+                Long truckId = IdConvert.toLong(String.valueOf(row.get("id")));
+                Long carrierId = IdConvert.toLong(String.valueOf(row.get("carrierId")));
+                Long driverId = pickCarrierDriver(row.get("drivers"), usedDriverIds);
+                if (truckId == null || carrierId == null || driverId == null) {
+                    continue;
+                }
+                String truckTypeIdStr = row.get("truckTypeId") == null ? null : String.valueOf(row.get("truckTypeId"));
+                TruckTypeDto type = truckTypeIdStr == null ? null : typeMap.get(truckTypeIdStr);
+                BigDecimal allowableLoad = toBigDecimal(row.get("allowableLoad"));
+                BigDecimal allowableVolume = toBigDecimal(row.get("allowableVolume"));
+                LocalDate licenseExpiry = toLocalDate(row.get("licenseExpiry"));
+                result.computeIfAbsent(lineId, k -> new ArrayList<>()).add(LoadVehicleCandidate.builder()
+                        .tripsId(null)
+                        .truckId(truckId)
+                        .truckTypeId(IdConvert.toLong(truckTypeIdStr))
+                        .driverId(driverId)
+                        .transportLineId(lineId)
+                        // 即时可派：按规则最短提前量预留，避免被 DEPARTURE_TOO_SOON 直接淘汰
+                        .departureTime(now.plusMinutes(leadMinutes(config)))
+                        .estimatedTravelMinutes(null)
+                        .maxArrivalMinutes(null)
+                        .allowableLoad(allowableLoad != null ? allowableLoad
+                                : (type == null ? null : type.getAllowableLoad()))
+                        .allowableVolume(allowableVolume != null ? allowableVolume
+                                : (type == null ? null : type.getAllowableVolume()))
+                        .measureLong(type == null ? null : type.getMeasureLong())
+                        .measureWidth(type == null ? null : type.getMeasureWidth())
+                        .measureHigh(type == null ? null : type.getMeasureHigh())
+                        // 外协车无 GPS 终端，不存在离线概念，视为在线
+                        .truckStatus(1)
+                        .onlineStatus(1)
+                        .driverStatus(1)
+                        .occupied(false)
+                        .carrierId(carrierId)
+                        .carrierName(row.get("carrierName") == null ? null : String.valueOf(row.get("carrierName")))
+                        .carrierLicenseExpiry(licenseExpiry)
+                        .allowedGoodsTypeIds(typeGoodsTypeIds.get(truckTypeIdStr))
+                        .allowedCategories(typeAllowedCategories.get(truckTypeIdStr))
+                        .build());
+                appended++;
+            }
+            int added = result.getOrDefault(lineId, Collections.emptyList()).size() - before;
+            log.info("[FEAT-007] 线路[{}]无合格自有候选，补外协兜底车 {} 台", lineId, added);
+        }
+        log.info("[FEAT-007] 外协兜底完成：{}条线路共补{}台外协车", needFallbackLines.size(), appended);
+    }
+
+    /**
+     * 拉取 base 运力池（已按「合作中 + 许可证未过期」过滤）；异常/空结果降级为空列表。
+     */
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> queryCarrierCapacity() {
+        try {
+            Result r = carrierFeign.capacity(null, null, null);
+            Object data = r == null ? null : r.get("data");
+            if (data instanceof List) {
+                List<Map<String, Object>> rows = new ArrayList<>();
+                for (Object o : (List<Object>) data) {
+                    if (o instanceof Map) {
+                        rows.add((Map<String, Object>) o);
+                    }
+                }
+                return rows;
+            }
+            log.warn("[FEAT-007] 运力池查询无结果，外协兜底跳过");
+            return Collections.emptyList();
+        } catch (Exception e) {
+            log.warn("[FEAT-007] 运力池查询失败，外协兜底跳过: {}", safeExceptionName(e));
+            return Collections.emptyList();
+        }
+    }
+
+    /**
+     * 从运力池行的 drivers 里挑一个未被占用的在职司机；都被占用则返回 null（这辆车本轮不参与）。
+     */
+    private Long pickCarrierDriver(Object drivers, Set<Long> usedDriverIds) {
+        if (!(drivers instanceof List)) {
+            return null;
+        }
+        for (Object o : (List<?>) drivers) {
+            if (!(o instanceof Map)) {
+                continue;
+            }
+            Long id = IdConvert.toLong(String.valueOf(((Map<String, Object>) o).get("id")));
+            if (id != null && usedDriverIds.add(id)) {
+                return id;
+            }
+        }
+        return null;
+    }
+
+    /** 规则最短发车提前量（分钟），配置为空时按默认 30，避免外协即时派单被直接淘汰。 */
+    private static long leadMinutes(LoadPlanRuleConfig config) {
+        return config.getMinDepartureLeadMinutes() == null ? 30L : config.getMinDepartureLeadMinutes();
+    }
+
+    private static BigDecimal toBigDecimal(Object v) {
+        if (v == null) {
+            return null;
+        }
+        if (v instanceof BigDecimal) {
+            return (BigDecimal) v;
+        }
+        try {
+            return new BigDecimal(String.valueOf(v));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static LocalDate toLocalDate(Object v) {
+        if (v == null) {
+            return null;
+        }
+        if (v instanceof LocalDate) {
+            return (LocalDate) v;
+        }
+        try {
+            return LocalDate.parse(String.valueOf(v));
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**

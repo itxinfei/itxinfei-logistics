@@ -138,7 +138,9 @@ public final class LoadCapacityCalculator {
                         vehicle.getMandatoryScrap(),
                         vehicle.getTransportCertificateValidUntil(),
                         vehicle.getLicenseValidUntil(),
-                        vehicle.getQualificationValidUntil())
+                        vehicle.getQualificationValidUntil(),
+                        // FEAT-007：外协承运商的道路运输许可证同样参与过期禁派（CMP-02）
+                        vehicle.getCarrierLicenseExpiry())
                 .filter(Objects::nonNull)
                 .min(LocalDate::compareTo);
     }

@@ -79,6 +79,9 @@ public class OrderLineTripsTruckDriverDTO {
      */
     private List<LoadCargoItem> cargoItems;
 
+    /** FEAT-007：承运商 ID（外协车才有，null=自有车队），随确认链传到 work 落 carrier_id */
+    private Long carrierId;
+
     public OrderLineTripsTruckDriverDTO(TripsTruckDriverDTO tripsTruckDriverDTO, String transportLineId, List<OrderClassifyGroupDTO> orders) {
         this.tripsTruckDriverDTO = tripsTruckDriverDTO;
         this.transportLineId = transportLineId;

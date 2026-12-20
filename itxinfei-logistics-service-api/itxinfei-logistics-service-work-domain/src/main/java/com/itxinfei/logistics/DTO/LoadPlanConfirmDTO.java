@@ -42,6 +42,9 @@ public class LoadPlanConfirmDTO implements Serializable {
     @Schema(description = "司机ID")
     private Long driverId;
 
+    /** FEAT-007：承运商 ID（外协车才有，null=自有车队），落 transport_task.carrier_id / work_load_plan.carrier_id */
+    private Long carrierId;
+
     @Schema(description = "起始机构ID")
     private Long startOrgId;
 
