@@ -29,6 +29,9 @@ public class Order implements Serializable {
     /** 计价依据：默认计费规则引擎 */
     public static final String PRICE_BASIS_RULE = "RULE";
 
+    /** 计价依据：平台费率卡（FEAT-004；优先级＝客户协议价 &gt; 费率卡 &gt; 默认规则） */
+    public static final String PRICE_BASIS_RATE_CARD = "RATE_CARD";
+
     /** 回落原因：客户有协议但未命中（过期/未生效/重量段不符） */
     public static final String FALLBACK_AGREEMENT_NOT_MATCHED = "AGREEMENT_NOT_MATCHED";
 

@@ -9,6 +9,7 @@ import com.itxinfei.logistics.mapper.OrderFeeMapper;
 import com.itxinfei.logistics.mapper.OrderMapper;
 import com.itxinfei.logistics.service.IFeeItemService;
 import com.itxinfei.logistics.service.IOrderFeeService;
+import com.itxinfei.logistics.service.dto.RateCardPriceResult;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -137,6 +138,65 @@ public class OrderFeeServiceImpl extends ServiceImpl<OrderFeeMapper, OrderFee> i
         }
         log.info("[附加费] 自动生成 orderId={} 运费={} 生成 {} 项（启用 {} 项）",
                 orderId, order.getAmount(), created.size(), items.size());
+        return created;
+    }
+
+    @Override
+    public List<OrderFee> addAutoFees(Long orderId, List<RateCardPriceResult.FeeAmount> fees,
+                                      Long operatorId, String operatorName) {
+        if (orderId == null) {
+            throw new IllegalArgumentException("订单id不能为空");
+        }
+        if (fees == null || fees.isEmpty()) {
+            return new ArrayList<>();
+        }
+        Order order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new IllegalArgumentException("订单不存在：" + orderId);
+        }
+        List<OrderFee> existing = listByOrderId(String.valueOf(orderId));
+        List<OrderFee> created = new ArrayList<>();
+        LocalDateTime now = LocalDateTime.now();
+        for (RateCardPriceResult.FeeAmount fee : fees) {
+            if (fee == null || StringUtils.isBlank(fee.getFeeCode())) {
+                continue;
+            }
+            if (fee.getAmount() == null || fee.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+                log.warn("[附加费] 费率卡分项金额非法，跳过 orderId={} feeCode={}", orderId, fee.getFeeCode());
+                continue;
+            }
+            if (existing.stream().anyMatch(f -> fee.getFeeCode().equals(f.getFeeCode()))
+                    || created.stream().anyMatch(f -> fee.getFeeCode().equals(f.getFeeCode()))) {
+                continue;
+            }
+            FeeItem item = feeItemService.getOne(new LambdaQueryWrapper<FeeItem>()
+                    .eq(FeeItem::getFeeCode, fee.getFeeCode())
+                    .eq(FeeItem::getStatus, FeeItem.STATUS_ENABLED)
+                    .last("LIMIT 1"));
+            if (item == null) {
+                log.warn("[附加费] 费率卡分项费用项未启用，跳过 orderId={} feeCode={}", orderId, fee.getFeeCode());
+                continue;
+            }
+            OrderFee entity = new OrderFee();
+            entity.setOrderId(String.valueOf(orderId));
+            entity.setFeeCode(item.getFeeCode());
+            // 名称以费用项配置为准；计费结果携带的名称仅作配置缺失时的兜底快照
+            entity.setFeeName(StringUtils.isNotBlank(item.getFeeName()) ? item.getFeeName() : fee.getFeeName());
+            entity.setAmount(fee.getAmount());
+            entity.setSource(OrderFee.SOURCE_AUTO);
+            entity.setCalcBasis(fee.getCalcBasis());
+            entity.setOperatorId(operatorId);
+            entity.setOperatorName(operatorName);
+            entity.setCreateBy(operatorId);
+            entity.setCreateTime(now);
+            entity.setUpdateBy(operatorId);
+            entity.setUpdateTime(now);
+            this.save(entity);
+            created.add(entity);
+        }
+        if (!created.isEmpty()) {
+            log.info("[附加费] 费率卡自动写入 orderId={} 生成 {} 项", orderId, created.size());
+        }
         return created;
     }
 }

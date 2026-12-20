@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.DTO.OrderCargoDto;
 import com.itxinfei.logistics.DTO.OrderDTO;
 import com.itxinfei.logistics.DTO.OrderSearchDTO;
+import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.geo.GeoClient;
 import com.itxinfei.logistics.common.utils.IdConverter;
@@ -21,8 +22,11 @@ import com.itxinfei.logistics.enums.OrderPickupType;
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.enums.OrderStatusTransitions;
 import com.itxinfei.logistics.mapper.OrderMapper;
+import com.itxinfei.logistics.service.IRateCardService;
+import com.itxinfei.logistics.service.IOrderFeeService;
 import com.itxinfei.logistics.service.IOrderService;
 import com.itxinfei.logistics.service.SettlementService;
+import com.itxinfei.logistics.service.dto.RateCardPriceResult;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import org.kie.api.runtime.KieContainer;
 import org.kie.api.runtime.KieSession;
@@ -76,6 +80,16 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     private com.itxinfei.logistics.converter.OrderCargoConverter orderCargoConverter;
     @Autowired
     private com.itxinfei.logistics.converter.OrderConverter orderConverter;
+
+    // FEAT-004 费率卡：协议价未命中后、Drools 之前匹配平台标准费率卡（fail-open，异常回落默认规则）
+    @Autowired
+    @Lazy
+    private IRateCardService rateCardService;
+
+    // FEAT-004：费率卡附加费分项下单落 oms_order_fee（source=自动）
+    @Autowired
+    @Lazy
+    private IOrderFeeService orderFeeService;
 
     /**
      * 修改订单（重写以接入状态流转校验）
@@ -255,7 +269,31 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             log.info("订单货物明细入库:{}", orderCargo);
         }
 
+        // FEAT-004：费率卡附加费分项落 oms_order_fee（写入失败不回滚订单）
+        writeRateCardFees(order.getId(), map);
+
         return orderConverter.toDto(order);
+    }
+
+    /**
+     * FEAT-004：把费率卡算出的附加费分项落到 oms_order_fee（source=自动，同 fee_code 幂等）。
+     *
+     * <p>仅 placeOrder 调用；写入异常只记日志、不抛——主运费金额不受影响，缺失分项可人工补录。</p>
+     */
+    @SuppressWarnings("unchecked")
+    private void writeRateCardFees(Long orderId, Map feeMap) {
+        Object feesObj = feeMap == null ? null : feeMap.get("fees");
+        if (!(feesObj instanceof List<?>) || ((List<?>) feesObj).isEmpty()) {
+            return;
+        }
+        String userId = RequestContext.getUserId();
+        Long operatorId = org.apache.commons.lang3.StringUtils.isBlank(userId) ? null : IdConverter.toLong(userId);
+        try {
+            orderFeeService.addAutoFees(orderId, (List<RateCardPriceResult.FeeAmount>) feesObj,
+                    operatorId, RequestContext.getUserName());
+        } catch (Exception e) {
+            log.error("[订单] 费率卡附加费写入失败 orderId={}: {}", orderId, e.getMessage());
+        }
     }
 
     /**
@@ -558,6 +596,13 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             return agreementMap;
         }
 
+        // FEAT-004：协议价未命中后尝试平台费率卡（区域+重量段），同样 fail-open 回落 Drools。
+        // 附加费分项随结果带回，由 placeOrder 落 oms_order_fee；其余调用方忽略该键不受影响。
+        Map rateCardMap = tryCalculateByRateCard(orderDTO);
+        if (rateCardMap != null) {
+            return rateCardMap;
+        }
+
         KieContainer container = reloadDroolsRulesService.getKieContainer();
         if (container == null) {
             log.error("[订单价格计算] Drools规则引擎未初始化，无法计算订单价格");
@@ -650,6 +695,43 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         } catch (Exception e) {
             log.warn("[订单价格计算] 协议价匹配异常，回落默认规则计费: {}", e.getMessage());
             orderDTO.setFallbackReason(com.itxinfei.logistics.entity.Order.FALLBACK_AGREEMENT_ERROR);
+            return null;
+        }
+    }
+
+    /**
+     * FEAT-004 平台费率卡计费（协议价之后、Drools 之前）。
+     *
+     * <p>命中已发布费率卡 → 基础运费写 orderDto.amount，price_basis=RATE_CARD、
+     * rule_version=CARD:{cardNo}（账单可追溯）；附加费分项放进结果 Map 的 {@code fees} 键，
+     * 由 placeOrder 落 oms_order_fee（source=自动）。未命中/无重量/匹配异常一律返回 null
+     * fail-open 回落 Drools，不影响存量计价。</p>
+     */
+    private Map tryCalculateByRateCard(OrderDTO orderDTO) {
+        try {
+            if (orderDTO.getOrderCargoDto() == null
+                    || orderDTO.getOrderCargoDto().getTotalWeight() == null) {
+                return null;
+            }
+            RateCardPriceResult result = rateCardService.matchAndCalc(orderDTO);
+            if (result == null || result.getAmount() == null) {
+                return null;
+            }
+            orderDTO.setAmount(result.getAmount());
+            orderDTO.setPriceBasis(com.itxinfei.logistics.entity.Order.PRICE_BASIS_RATE_CARD);
+            // 无客户协议走费率卡属正常计价；清空协议回落诊断，避免客户端误提示
+            if (com.itxinfei.logistics.entity.Order.FALLBACK_NO_AGREEMENT.equals(orderDTO.getFallbackReason())) {
+                orderDTO.setFallbackReason(null);
+            }
+            Map map = new HashMap();
+            map.put("orderDto", orderDTO);
+            map.put("amount", result.getAmount().toString());
+            if (result.getFees() != null && !result.getFees().isEmpty()) {
+                map.put("fees", result.getFees());
+            }
+            return map;
+        } catch (Exception e) {
+            log.warn("[订单价格计算] 费率卡匹配异常，回落默认规则计费: {}", e.getMessage());
             return null;
         }
     }
