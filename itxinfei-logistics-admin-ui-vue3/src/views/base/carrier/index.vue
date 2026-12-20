@@ -55,6 +55,16 @@
               </span>
             </template>
           </el-table-column>
+          <el-table-column label="合同到期日" width="120" align="center">
+            <template #default="scope">
+              <span
+                class="page-cell-nowrap"
+                :class="{ 'license-expiring': isExpiringDate(scope.row.contractExpiry) }"
+              >
+                {{ scope.row.contractExpiry ?? "-" }}
+              </span>
+            </template>
+          </el-table-column>
           <el-table-column label="结算方式" width="85" align="center">
             <template #default="scope">{{ SETTLE_TYPE_LABELS[scope.row.settleType] ?? scope.row.settleType }}</template>
           </el-table-column>
@@ -153,6 +163,12 @@
         <el-form-item label="许可证有效期" prop="licenseExpiry">
           <el-date-picker v-model="form.licenseExpiry" type="date" value-format="YYYY-MM-DD" class="w-full" />
         </el-form-item>
+        <el-form-item label="合同编号" prop="contractNo">
+          <el-input v-model="form.contractNo" placeholder="运输服务合同编号" maxlength="64" />
+        </el-form-item>
+        <el-form-item label="合同到期日" prop="contractExpiry">
+          <el-date-picker v-model="form.contractExpiry" type="date" value-format="YYYY-MM-DD" class="w-full" />
+        </el-form-item>
         <el-form-item label="联系人" prop="contactName">
           <el-input v-model="form.contactName" />
         </el-form-item>
@@ -189,6 +205,12 @@
           <el-descriptions-item label="运输许可证号">{{ detail.carrier.licenseNo || "-" }}</el-descriptions-item>
           <el-descriptions-item label="许可证有效期">
             <span :class="{ 'license-expiring': isExpiring(detail.carrier) }">{{ detail.carrier.licenseExpiry ?? "-" }}</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="合同编号">{{ detail.carrier.contractNo || "-" }}</el-descriptions-item>
+          <el-descriptions-item label="合同到期日">
+            <span :class="{ 'license-expiring': isExpiringDate(detail.carrier.contractExpiry) }">
+              {{ detail.carrier.contractExpiry ?? "-" }}
+            </span>
           </el-descriptions-item>
           <el-descriptions-item label="结算方式">
             {{ SETTLE_TYPE_LABELS[detail.carrier.settleType] ?? detail.carrier.settleType }}
@@ -470,12 +492,16 @@ function memberStatusTagType(status?: number): "success" | "warning" | "info" {
   return "info";
 }
 
-function isExpiring(row: CarrierRecord): boolean {
-  if (!row.licenseExpiry) return false;
-  const expiry = new Date(row.licenseExpiry).getTime();
+/** 任意证照/合同到期日是否已进入预警窗口（不足 30 天，含已过期；仅提示不阻断） */
+function isExpiringDate(date?: string | null): boolean {
+  if (!date) return false;
+  const expiry = new Date(date).getTime();
   if (Number.isNaN(expiry)) return false;
-  const diffDays = (expiry - Date.now()) / 86400000;
-  return diffDays < LICENSE_EXPIRY_WARN_DAYS;
+  return (expiry - Date.now()) / 86400000 < LICENSE_EXPIRY_WARN_DAYS;
+}
+
+function isExpiring(row: CarrierRecord): boolean {
+  return isExpiringDate(row.licenseExpiry);
 }
 
 function truckTypeName(typeId: number | string | null | undefined): string {

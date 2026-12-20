@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -102,21 +103,30 @@ public class XfCarrierServiceImpl extends ServiceImpl<XfCarrierMapper, XfCarrier
         return updateById(update);
     }
 
+    /**
+     * 运力池查询（FEAT-007 准入口径）。
+     *
+     * <p>只返回「合作中 + 道路运输许可证未过期」承运商的正常车辆；许可证未登记（null）不拦截，
+     * 与引擎侧 {@code LoadCapacityCalculator} 的「缺失视为未登记不拦截」保持一致。
+     * 合同到期只做档案预警，不作为准入条件。</p>
+     */
     @Override
     public List<Map<String, Object>> capacity(String keyword, Long truckTypeId, BigDecimal minLoad) {
-        // 合作中的承运商
+        LocalDate today = LocalDate.now();
         List<XfCarrier> carriers = lambdaQuery()
                 .eq(XfCarrier::getStatus, XfCarrier.STATUS_ACTIVE)
                 .and(StringUtils.isNotBlank(keyword), w -> w
                         .like(XfCarrier::getName, keyword)
                         .or().like(XfCarrier::getCode, keyword))
                 .list();
+        // 合作中但许可证已过期的承运商不进运力池（口径见 admissionAllowed）
+        carriers.removeIf(c -> !admissionAllowed(c.getLicenseExpiry(), today));
         if (carriers.isEmpty()) {
             return List.of();
         }
         Map<Long, XfCarrier> carrierMap = carriers.stream()
                 .collect(Collectors.toMap(XfCarrier::getId, c -> c, (a, b) -> a, LinkedHashMap::new));
-        // 正常状态挂靠车辆（黑名单/暂停承运商的车辆不进池）
+        // 正常状态挂靠车辆（黑名单/暂停/资质过期承运商的车辆不进池）
         List<XfCarrierTruck> trucks = carrierTruckService.lambdaQuery()
                 .in(XfCarrierTruck::getCarrierId, carrierMap.keySet())
                 .eq(XfCarrierTruck::getStatus, XfCarrierTruck.STATUS_NORMAL)
@@ -125,17 +135,35 @@ public class XfCarrierServiceImpl extends ServiceImpl<XfCarrierMapper, XfCarrier
                 .like(StringUtils.isNotBlank(keyword), XfCarrierTruck::getLicensePlate, keyword)
                 .list();
         return trucks.stream().map(t -> {
+            XfCarrier carrier = carrierMap.get(t.getCarrierId());
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("id", t.getId());
             row.put("carrierId", t.getCarrierId());
-            row.put("carrierName", carrierMap.containsKey(t.getCarrierId())
-                    ? carrierMap.get(t.getCarrierId()).getName() : null);
+            row.put("carrierName", carrier == null ? null : carrier.getName());
             row.put("licensePlate", t.getLicensePlate());
             row.put("truckTypeId", t.getTruckTypeId());
             row.put("allowableLoad", t.getAllowableLoad());
             row.put("allowableVolume", t.getAllowableVolume());
             row.put("status", t.getStatus());
+            // FEAT-007：把承运商资质到期日一并给到调用方（调度侧硬判定 / 前端展示），
+            // 是否过期由调用方按当日判定，避免 base 与 dispatch 各自算日期口径分叉。
+            row.put("licenseExpiry", carrier == null ? null : carrier.getLicenseExpiry());
+            row.put("contractExpiry", carrier == null ? null : carrier.getContractExpiry());
             return row;
         }).collect(Collectors.toList());
+    }
+
+    /**
+     * 承运商准入判定（FEAT-007，调度池唯一口径）。
+     *
+     * <p>许可证到期日为空 = 未登记，不拦截（与 {@code LoadCapacityCalculator} 一致）；
+     * 非空且早于今日 = 已过期，禁止进入运力池。合同到期日不参与本判定。</p>
+     *
+     * @param licenseExpiry 道路运输许可证到期日，可为 null
+     * @param today         基准日期（由调用方传入，便于测试）
+     * @return true=允许进池
+     */
+    static boolean admissionAllowed(LocalDate licenseExpiry, LocalDate today) {
+        return licenseExpiry == null || today == null || !licenseExpiry.isBefore(today);
     }
 }

@@ -71,6 +71,10 @@ export interface CarrierRecord {
   name: string;
   licenseNo?: string | null;
   licenseExpiry?: string | null;
+  /** 合同编号（FEAT-007） */
+  contractNo?: string | null;
+  /** 合同到期日（FEAT-007，仅预警展示，不阻断接单） */
+  contractExpiry?: string | null;
   contactName?: string | null;
   contactPhone?: string | null;
   settleType: number;
@@ -120,6 +124,10 @@ export interface CapacityItem {
   allowableLoad?: number | null;
   allowableVolume?: number | null;
   status: number;
+  /** 承运商许可证有效期（FEAT-007，base 已过滤过期，此处用于展示） */
+  licenseExpiry?: string | null;
+  /** 承运商合同到期日（FEAT-007） */
+  contractExpiry?: string | null;
 }
 
 const CarrierAPI = {

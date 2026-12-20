@@ -43,8 +43,14 @@ public class XfCarrier {
     /** 道路运输许可证号 */
     private String licenseNo;
 
-    /** 许可证有效期（第一期仅展示，自动排除调度后置） */
+    /** 许可证有效期（调度池准入判定口径：早于今日不进 base:carrier:capacity） */
     private LocalDate licenseExpiry;
+
+    /** 合同编号（FEAT-007 补，仅档案展示与到期预警，不参与准入判定） */
+    private String contractNo;
+
+    /** 合同到期日（FEAT-007 补，仅档案展示与到期预警） */
+    private LocalDate contractExpiry;
 
     /** 联系人 */
     private String contactName;
