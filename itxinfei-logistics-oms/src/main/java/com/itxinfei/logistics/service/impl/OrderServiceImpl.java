@@ -271,6 +271,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
 
         // FEAT-004：费率卡附加费分项落 oms_order_fee（写入失败不回滚订单）
         writeRateCardFees(order.getId(), map);
+        // FEAT-024：超区自动落 OUT_AREA 附加费（金额取费用项配置；未配置/0 元只记日志）
+        writeOutAreaFee(order.getId(), orderDTO.getOutArea(), order.getAmount());
 
         return orderConverter.toDto(order);
     }
@@ -293,6 +295,25 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                     operatorId, RequestContext.getUserName());
         } catch (Exception e) {
             log.error("[订单] 费率卡附加费写入失败 orderId={}: {}", orderId, e.getMessage());
+        }
+    }
+
+    /**
+     * FEAT-024：超区费自动落库（写入失败不回滚订单）。
+     *
+     * <p>仅在下单 BFF 判定发件或收件地址超出机构作业范围时触发；金额取 oms_fee_item 的
+     * OUT_AREA 配置，未配置/停用/0 元时不落明细（订单 out_area 标记仍保留，供人工复核）。</p>
+     */
+    private void writeOutAreaFee(Long orderId, Integer outArea, java.math.BigDecimal freightAmount) {
+        if (!Integer.valueOf(1).equals(outArea)) {
+            return;
+        }
+        String userId = RequestContext.getUserId();
+        Long operatorId = org.apache.commons.lang3.StringUtils.isBlank(userId) ? null : IdConverter.toLong(userId);
+        try {
+            orderFeeService.writeOutAreaFee(orderId, freightAmount, operatorId, RequestContext.getUserName());
+        } catch (Exception e) {
+            log.error("[订单] 超区费写入失败 orderId={}: {}", orderId, e.getMessage());
         }
     }
 

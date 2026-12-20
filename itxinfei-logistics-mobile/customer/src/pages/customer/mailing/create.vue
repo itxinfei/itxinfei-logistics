@@ -340,7 +340,10 @@ const calcPrice = async () => {
     if (priceState.value === 'fail') {
       priceError.value = '报价服务未返回金额，请点重试';
     } else {
-      priceHint.value = fallbackHint(data && data.fallbackReason);
+      // FEAT-024：试算阶段后端判定超区时同步提示（附加费金额以账单为准）
+      const hints = [fallbackHint(data && data.fallbackReason)];
+      if (data && data.outArea) hints.push('地址超出服务范围，可能产生超区费');
+      priceHint.value = hints.filter(Boolean).join('；');
     }
   } catch (e) {
     if (seq !== priceSeq) return;
@@ -487,6 +490,10 @@ const handleSubmit = async () => {
     // 协议未命中/异常时后端会在结果里回传回落原因，先提示再报成功，避免用户误以为按协议价成交
     const hint = fallbackHint(res && res.fallbackReason);
     if (hint) uni.showToast({ title: hint, icon: 'none', duration: 2500 });
+    // FEAT-024：超区单先提示再报成功，避免客户事后看到超区费才发现
+    if (res && res.outArea) {
+      uni.showToast({ title: '地址超出服务范围，本单按超区单计费', icon: 'none', duration: 2500 });
+    }
     uni.showToast({ title: '下单成功', icon: 'success' });
     setTimeout(() => {
       // 运单列表已是原生 tabBar 页，必须用 switchTab，不能 reLaunch 清栈

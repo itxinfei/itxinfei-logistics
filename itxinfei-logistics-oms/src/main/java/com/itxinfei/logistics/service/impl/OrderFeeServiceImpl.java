@@ -129,6 +129,11 @@ public class OrderFeeServiceImpl extends ServiceImpl<OrderFeeMapper, OrderFee> i
             } else {
                 continue;
             }
+            // 金额为 0/负数的费用项不生成明细（如尚未配置金额的 OUT_AREA），避免 0 元行污染账单
+            if (fee.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+                log.warn("[附加费] 费用项金额为 0，跳过 orderId={} feeCode={}", orderId, item.getFeeCode());
+                continue;
+            }
             fee.setCreateBy(operatorId);
             fee.setCreateTime(now);
             fee.setUpdateBy(operatorId);
@@ -198,5 +203,90 @@ public class OrderFeeServiceImpl extends ServiceImpl<OrderFeeMapper, OrderFee> i
             log.info("[附加费] 费率卡自动写入 orderId={} 生成 {} 项", orderId, created.size());
         }
         return created;
+    }
+
+    @Override
+    public OrderFee writeOutAreaFee(Long orderId, BigDecimal freightAmount, Long operatorId, String operatorName) {
+        if (orderId == null) {
+            throw new IllegalArgumentException("订单id不能为空");
+        }
+        // 幂等：已存在 OUT_AREA 明细（自动或人工）不再重复写
+        boolean exists = this.count(new LambdaQueryWrapper<OrderFee>()
+                .eq(OrderFee::getOrderId, String.valueOf(orderId))
+                .eq(OrderFee::getFeeCode, FeeItem.CODE_OUT_AREA)) > 0;
+        if (exists) {
+            log.info("[附加费] 超区费已存在，跳过 orderId={}", orderId);
+            return null;
+        }
+        FeeItem item = feeItemService.getOne(new LambdaQueryWrapper<FeeItem>()
+                .eq(FeeItem::getFeeCode, FeeItem.CODE_OUT_AREA)
+                .eq(FeeItem::getStatus, FeeItem.STATUS_ENABLED)
+                .last("LIMIT 1"));
+        if (item == null) {
+            log.warn("[附加费] 超区费费用项未配置或未启用，跳过 orderId={}", orderId);
+            return null;
+        }
+        BigDecimal amount;
+        String basis;
+        if (item.getCalcType() != null && item.getCalcType() == FeeItem.CALC_TYPE_RATIO
+                && item.getRatio() != null) {
+            if (freightAmount == null || freightAmount.compareTo(BigDecimal.ZERO) <= 0) {
+                log.warn("[附加费] 超区费按比例计费但订单无有效运费，跳过 orderId={}", orderId);
+                return null;
+            }
+            amount = freightAmount.multiply(item.getRatio()).setScale(2, RoundingMode.HALF_UP);
+            basis = "运费 " + freightAmount + " × " + item.getRatio().stripTrailingZeros().toPlainString()
+                    + " = " + amount;
+        } else if (item.getCalcType() != null && item.getCalcType() == FeeItem.CALC_TYPE_FIXED
+                && item.getFixedAmount() != null) {
+            amount = item.getFixedAmount();
+            basis = "固定金额 " + amount + " 元";
+        } else {
+            log.warn("[附加费] 超区费费用项配置不完整，跳过 orderId={}", orderId);
+            return null;
+        }
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+            log.warn("[附加费] 超区费金额为 0，不落明细 orderId={}（费用项默认 0 元需财务先配置）", orderId);
+            return null;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        OrderFee entity = new OrderFee();
+        entity.setOrderId(String.valueOf(orderId));
+        entity.setFeeCode(item.getFeeCode());
+        entity.setFeeName(item.getFeeName());
+        entity.setAmount(amount);
+        entity.setSource(OrderFee.SOURCE_AUTO);
+        entity.setCalcBasis(basis);
+        entity.setOperatorId(operatorId);
+        entity.setOperatorName(operatorName);
+        entity.setCreateBy(operatorId);
+        entity.setCreateTime(now);
+        entity.setUpdateBy(operatorId);
+        entity.setUpdateTime(now);
+        this.save(entity);
+        log.info("[附加费] 超区费自动写入 orderId={} amount={} 操作人={}", orderId, amount, operatorName);
+        return entity;
+    }
+
+    @Override
+    public int cancelAutoFee(String orderId, String feeCode, Long operatorId, String operatorName) {
+        if (StringUtils.isBlank(orderId) || StringUtils.isBlank(feeCode)) {
+            throw new IllegalArgumentException("订单id与费用项编码不能为空");
+        }
+        // 复核入口只开放超区费：费率卡自动分项有计价依据，误判需走商务流程而非页面删除
+        if (!FeeItem.CODE_OUT_AREA.equals(feeCode)) {
+            throw new IllegalArgumentException("仅支持撤销超区费（OUT_AREA）");
+        }
+        List<OrderFee> autos = this.list(new LambdaQueryWrapper<OrderFee>()
+                .eq(OrderFee::getOrderId, orderId)
+                .eq(OrderFee::getFeeCode, feeCode)
+                .eq(OrderFee::getSource, OrderFee.SOURCE_AUTO));
+        if (autos.isEmpty()) {
+            return 0;
+        }
+        this.removeByIds(autos.stream().map(OrderFee::getId).collect(java.util.stream.Collectors.toList()));
+        log.info("[附加费] 撤销自动明细 orderId={} feeCode={} 共 {} 条 操作人={}",
+                orderId, feeCode, autos.size(), operatorName);
+        return autos.size();
     }
 }

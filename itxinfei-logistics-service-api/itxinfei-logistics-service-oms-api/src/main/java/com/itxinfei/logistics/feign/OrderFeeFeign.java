@@ -32,4 +32,8 @@ public interface OrderFeeFeign {
 
     @PostMapping("/calculate/{orderId}")
     Result calculate(@PathVariable("orderId") Long orderId);
+
+    /** FEAT-024：撤销超区费自动明细（人工复核入口） */
+    @PostMapping("/cancel")
+    Result cancelAuto(@RequestBody Map<String, Object> body);
 }

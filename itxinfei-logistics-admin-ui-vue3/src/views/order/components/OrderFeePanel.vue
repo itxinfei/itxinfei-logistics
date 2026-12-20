@@ -43,6 +43,22 @@
         <template #default="scope">{{ scope.row.operatorName || "-" }}</template>
       </el-table-column>
       <el-table-column prop="createTime" label="时间" width="170" align="center"/>
+      <el-table-column label="操作" width="90" align="center">
+        <template #default="scope">
+          <el-button
+            v-if="scope.row.source === 1 && scope.row.feeCode === FeeCode.OUT_AREA"
+            v-hasPerm="'finance:order-fee:add'"
+            link
+            type="danger"
+            size="small"
+            :loading="revokingId === scope.row.id"
+            @click="handleRevoke(scope.row)"
+          >
+            撤销
+          </el-button>
+          <span v-else>-</span>
+        </template>
+      </el-table-column>
     </AppTable>
 
     <div class="order-fee-panel__total">
@@ -76,9 +92,9 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
-import { ElMessage, type FormInstance, type FormRules } from "element-plus";
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import OrderFeeAPI, { type OrderFeeRecord } from "@/api/order-fee";
-import { FEE_CODE_LABELS } from "@/api/fee-item";
+import { FeeCode, FEE_CODE_LABELS } from "@/api/fee-item";
 import { formatNumber } from "@/utils/format";
 
 /**
@@ -138,6 +154,34 @@ async function handleCalculate() {
     // 失败已由请求拦截器统一提示，按钮恢复可重试
   } finally {
     calculating.value = false;
+  }
+}
+
+/**
+ * FEAT-024 人工复核：撤销超区费自动明细。
+ * 只对「来源=自动 + 费用项=OUT_AREA」的行显示入口；撤销后账单按剩余明细重新归集。
+ */
+const revokingId = ref("");
+
+async function handleRevoke(row: OrderFeeRecord) {
+  try {
+    await ElMessageBox.confirm(
+      `确认撤销该笔超区费（${formatNumber(row.amount)} 元）？撤销后本单不再收取超区费。`,
+      "撤销超区费",
+      { confirmButtonText: "撤销", cancelButtonText: "取消", type: "warning" }
+    );
+  } catch {
+    return; // 用户取消
+  }
+  revokingId.value = row.id;
+  try {
+    const count = await OrderFeeAPI.cancelAutoOutArea({ orderId: props.orderId, feeCode: row.feeCode });
+    ElMessage.success(count > 0 ? `已撤销 ${count} 条超区费` : "没有可撤销的超区费");
+    loadList();
+  } catch {
+    // 失败已由请求拦截器统一提示，保留当前列表供重试
+  } finally {
+    revokingId.value = "";
   }
 }
 

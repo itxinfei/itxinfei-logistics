@@ -37,4 +37,10 @@ public class OrderFeeFeignFallback implements OrderFeeFeign {
         log.warn("远程调用 itxinfei-logistics-oms 失败: order-fee.calculate(orderId={})", orderId);
         return Result.error("服务降级，附加费生成失败");
     }
+
+    @Override
+    public Result cancelAuto(Map<String, Object> body) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: order-fee.cancelAuto");
+        return Result.error("服务降级，撤销超区费失败");
+    }
 }

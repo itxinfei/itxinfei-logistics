@@ -268,6 +268,10 @@ public class MailingController {
             result.put("priceBasis", org.apache.commons.lang3.StringUtils.defaultString(orderAddDto.getPriceBasis()));
             result.put("fallbackReason", orderAddDto.getFallbackReason());
         }
+        // FEAT-024：试算阶段同步判超区（fail-open），供客户端在下单前提示
+        if (detectOutArea(orderAddDto)) {
+            result.put("outArea", true);
+        }
         log.info("返回结果：{}", result);
         return result;
     }
@@ -314,6 +318,10 @@ public class MailingController {
         }
         String receiveAgencyId = resultReceive.get("agencyId").toString();
         String receiveAgentLocation = resultReceive.get("location").toString();
+
+        // FEAT-024：发件或收件任一侧未命中机构作业范围即标记超区，随订单落库并触发 OUT_AREA 附加费
+        boolean outArea = Boolean.TRUE.equals(result.get("outArea")) || Boolean.TRUE.equals(resultReceive.get("outArea"));
+        orderDTO.setOutArea(outArea ? 1 : 0);
 
         OrderCargoDto cargoDto = buildOrderCargo(entity);
         orderDTO.setOrderCargoDto(cargoDto);
@@ -409,6 +417,10 @@ public class MailingController {
             saveResult.put("priceBasis", org.apache.commons.lang3.StringUtils.defaultString(orderDTO.getPriceBasis()));
             saveResult.put("fallbackReason", orderDTO.getFallbackReason());
         }
+        // FEAT-024：超区标记回传客户端提示（附加费金额以订单详情/账单为准，此处只提示事实）
+        if (outArea) {
+            saveResult.put("outArea", true);
+        }
         return saveResult;
     }
 
@@ -487,6 +499,8 @@ public class MailingController {
         Result result = new Result();
         result.put("agencyId", res.get("agencyId").toString());
         result.put("location", location);
+        // FEAT-024：透传超区标记（未命中任何作业范围=true）
+        result.put("outArea", !Boolean.TRUE.equals(res.get("matched")));
         return result;
     }
 
@@ -616,6 +630,8 @@ public class MailingController {
         Result result = new Result();
         result.put("agencyId", res.get("agencyId").toString());
         result.put("location", location);
+        // FEAT-024：透传超区标记（未命中任何作业范围=true）
+        result.put("outArea", !Boolean.TRUE.equals(res.get("matched")));
         return result;
     }
 
@@ -634,6 +650,8 @@ public class MailingController {
         Result result = Result.ok();
         result.put("agencyId", scope.getAgencyId());
         result.put("location", center == null ? "" : center);
+        // FEAT-024：地图不可用无法判定超区，一律不标记（宁可不收，不可误判）
+        result.put("outArea", false);
         return result;
     }
 
@@ -672,6 +690,73 @@ public class MailingController {
             return null;
         }
         return (minLon + maxLon) / 2 + "," + (minLat + maxLat) / 2;
+    }
+
+    /**
+     * FEAT-024：试算阶段的超区判定（fail-open）。
+     *
+     * <p>复用下单链「geocode → reverseGeocode → 机构作业范围 → isInScope」；
+     * 任一步不可用或抛异常一律返回 false——试算不因超区判定失败而中断，也不误标。</p>
+     */
+    private boolean detectOutArea(OrderDTO orderDTO) {
+        try {
+            if (isOutOfScope(orderDTO.getSenderCountyId(), senderFullAddress(orderDTO))) {
+                return true;
+            }
+            return isOutOfScope(orderDTO.getReceiverCountyId(), receiverFullAddress(orderDTO));
+        } catch (Exception e) {
+            log.warn("[超区判定] 试算阶段判定失败，按未超区处理: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * 单侧地址是否超出该区域所有机构作业范围。
+     *
+     * @return true=超区；false=在范围内 / 地图不可用 / 行政区不一致 / 无范围配置（无法可靠判定）
+     */
+    private boolean isOutOfScope(String countyId, String fullAddress) {
+        if (StringUtils.isBlank(countyId) || StringUtils.isBlank(fullAddress)) {
+            return false;
+        }
+        String location = geoClient.geocode(fullAddress);
+        if (StringUtils.isBlank(location)) {
+            // 百度地图不可用（AK 未配置或外网不通）：不做判定，避免误判
+            return false;
+        }
+        Map map = geoClient.reverseGeocode(location);
+        if (ObjectUtils.isEmpty(map)) {
+            return false;
+        }
+        String adcode = map.getOrDefault("adcode", "").toString();
+        AreaDTO area = areaFeign.getByCode(adcode + "000000");
+        if (area == null) {
+            return false;
+        }
+        // 坐标反解区域与地址簿行政区域不一致：数据不可靠，不判定为超区
+        if (!countyId.equals(String.valueOf(area.getId()))) {
+            return false;
+        }
+        List<AgencyScopeDto> agencyScopes = agencyScopeFeign.findAllAgencyScope(area.getId() + "", null, null, null);
+        if (agencyScopes == null || agencyScopes.isEmpty()) {
+            return false;
+        }
+        String[] originArray = location.split(",");
+        double lng = Double.parseDouble(originArray[0]);
+        double lat = Double.parseDouble(originArray[1]);
+        for (AgencyScopeDto scope : agencyScopes) {
+            List<List<Map>> mutiPoints = scope.getMutiPoints();
+            if (mutiPoints == null || mutiPoints.isEmpty()) {
+                continue;
+            }
+            for (List<Map> ring : mutiPoints) {
+                if (EntCoordSyncJob.isInScope(ring, lng, lat)) {
+                    return false;
+                }
+            }
+        }
+        log.info("[超区判定] 区域[{}]地址未落入任何机构作业范围: {}", countyId, fullAddress);
+        return true;
     }
 
     @SneakyThrows
@@ -727,7 +812,10 @@ public class MailingController {
             log.error("获取所属网点异常", e);
             return Result.error(5000, "获取所属网点失败");
         }
-        return Result.error(5000, "获取所属网点失败");
+        // FEAT-024：未命中任何机构作业范围 = 超区。不再直接拒单——兜底分配该区域首个网点并打标，
+        // 由 oms 自动落 OUT_AREA 附加费、客户端提示、管理端可复核撤销（避免误判直接丢单）。
+        log.warn("地址未落入任何机构作业范围，按超区处理并兜底分配首个网点: location={}", location);
+        return Result.ok().put("agencyId", agencyScopes.get(0).getAgencyId()).put("matched", false);
     }
 
 

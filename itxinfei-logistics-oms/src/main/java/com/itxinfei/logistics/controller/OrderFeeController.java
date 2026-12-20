@@ -100,6 +100,26 @@ public class OrderFeeController {
         }
     }
 
+    @Operation(summary = "撤销超区费自动明细（FEAT-024 人工复核入口，仅 OUT_AREA）")
+    @PostMapping("/cancel")
+    public Result cancelAuto(@RequestBody Map<String, Object> body) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        Object orderId = body == null ? null : body.get("orderId");
+        Object feeCode = body == null ? null : body.get("feeCode");
+        try {
+            int count = orderFeeService.cancelAutoFee(
+                    orderId == null ? null : orderId.toString(),
+                    feeCode == null ? null : feeCode.toString(),
+                    currentOperator(), currentOperatorName());
+            return Result.ok().put("data", count);
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        }
+    }
+
     @Operation(summary = "按配置自动生成附加费明细（幂等）")
     @PostMapping("/calculate/{orderId}")
     public Result calculate(@PathVariable("orderId") Long orderId) {

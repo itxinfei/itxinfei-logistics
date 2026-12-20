@@ -251,6 +251,12 @@ public class OrderDTO implements Serializable {
     private String fallbackReason;
 
     /**
+     * 超区标记（FEAT-024）：1=发件或收件地址未落入任何机构作业范围；0/null=未超区或未判定。
+     * 由下单 BFF 判定后随订单落库，并触发 OUT_AREA 附加费自动写入。
+     */
+    private Integer outArea;
+
+    /**
      * 订单状态（紧凑码 1~12，见 OrderStatus）：
      * 1待取件 2已取件 3网点自寄 4网点入库 5待装车 6运输中 7网点出库 8待派送 9派送中 10已签收 11拒收 12已取消
      */

@@ -227,6 +227,10 @@
             <el-descriptions-item label="付款状态">{{ paymentStatusLabel(detail.paymentStatus) }}</el-descriptions-item>
             <el-descriptions-item label="金额(元)">{{ formatAmount(detail.amount) }}</el-descriptions-item>
             <el-descriptions-item label="距离(公里)">{{ formatNumber(detail.distance) }}</el-descriptions-item>
+            <!-- FEAT-024：超区单在详情显式标记，复核入口在下方附加费明细面板（撤销超区费） -->
+            <el-descriptions-item v-if="detail.outArea === 1" label="服务范围">
+              <el-tag type="warning" size="small" effect="plain">超出服务范围</el-tag>
+            </el-descriptions-item>
             <el-descriptions-item label="预计到达">{{ detail.estimatedArrivalTime || "-" }}</el-descriptions-item>
             <el-descriptions-item label="客户ID">
               <template v-if="detail.memberId">

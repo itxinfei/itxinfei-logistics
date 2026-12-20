@@ -122,6 +122,8 @@ export interface OrderRecord {
   cancelReason?: string;
   /** 取消时间（status=12 时有值，yyyy-MM-dd HH:mm:ss） */
   cancelTime?: string;
+  /** 超区标记（FEAT-024）：1=超出机构作业范围；0/undefined=未超区或未判定 */
+  outArea?: number;
 }
 
 /** 订单详情：含取件/派件任务与运单 */

@@ -28,6 +28,8 @@ export enum FeeCode {
   FUEL = "FUEL",
   /** 返空费 */
   EMPTY_RETURN = "EMPTY_RETURN",
+  /** 超区费（FEAT-024） */
+  OUT_AREA = "OUT_AREA",
 }
 
 export const FEE_CODE_LABELS: Record<string, string> = {
@@ -37,6 +39,7 @@ export const FEE_CODE_LABELS: Record<string, string> = {
   [FeeCode.OVERWEIGHT]: "超重附加费",
   [FeeCode.FUEL]: "燃油附加费",
   [FeeCode.EMPTY_RETURN]: "返空费",
+  [FeeCode.OUT_AREA]: "超区费",
 };
 
 /** 计费方式（第一期口径：1固定金额 2按运费比例） */

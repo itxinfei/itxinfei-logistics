@@ -41,4 +41,20 @@ public interface IOrderFeeService extends IService<OrderFee> {
      */
     List<OrderFee> addAutoFees(Long orderId, List<RateCardPriceResult.FeeAmount> fees,
                                Long operatorId, String operatorName);
+
+    /**
+     * FEAT-024：超区费自动落库。金额取 oms_fee_item 中启用的 OUT_AREA 配置
+     * （固定金额原额 / 按运费比例=运费×ratio），来源强制=自动，同订单已有 OUT_AREA 幂等跳过。
+     *
+     * @param freightAmount 订单基础运费（比例计费基数）
+     * @return 落库明细；费用项未配置/停用/金额非法时返回 null（只记日志，不影响下单）
+     */
+    OrderFee writeOutAreaFee(Long orderId, BigDecimal freightAmount, Long operatorId, String operatorName);
+
+    /**
+     * FEAT-024 人工复核入口：撤销某订单指定费用项的「自动」明细（仅 source=自动，人工补录不可撤）。
+     *
+     * @return 撤销条数
+     */
+    int cancelAutoFee(String orderId, String feeCode, Long operatorId, String operatorName);
 }

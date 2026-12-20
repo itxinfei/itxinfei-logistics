@@ -251,6 +251,12 @@ public class Order implements Serializable {
     private String fallbackReason;
 
     /**
+     * 超区标记（FEAT-024）：1=发件或收件地址未落入任何机构作业范围；0/null=未超区或未判定。
+     * 由下单 BFF 判定后随订单落库，并触发 OUT_AREA 附加费自动写入。
+     */
+    private Integer outArea;
+
+    /**
      * 预计到达时间
      */
     private LocalDateTime estimatedArrivalTime;

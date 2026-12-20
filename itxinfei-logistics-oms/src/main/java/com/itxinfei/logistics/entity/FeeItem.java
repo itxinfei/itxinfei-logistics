@@ -39,6 +39,8 @@ public class FeeItem implements Serializable {
     public static final String CODE_OVERWEIGHT = "OVERWEIGHT";
     public static final String CODE_FUEL = "FUEL";
     public static final String CODE_EMPTY_RETURN = "EMPTY_RETURN";
+    /** 超区费（FEAT-024）：下单试算判定点不在任何机构作业范围内时自动写入 */
+    public static final String CODE_OUT_AREA = "OUT_AREA";
 
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;

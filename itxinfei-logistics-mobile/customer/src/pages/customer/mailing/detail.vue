@@ -27,6 +27,11 @@
           </view>
         </view>
         <view class="info-row"><text class="info-label">计划取件</text><text class="info-value">{{ fmtTime(detail.planPickUpTime) }}</text></view>
+        <!-- FEAT-024：超区单显式提示；超区费金额以账单/附加费明细为准，此处不展示内部费用 -->
+        <view v-if="detail.outArea" class="info-row">
+          <text class="info-label">服务范围</text>
+          <u-tag text="超出服务范围" type="warning" size="mini" :plain="true" />
+        </view>
         <view v-if="canPickup && detail.pickupCode" class="info-row">
           <text class="info-label">取件码</text>
           <text class="info-value pickup-code">{{ detail.pickupCode }}</text>

@@ -57,4 +57,11 @@ public class ManagerOrderFeeController {
     public Result calculate(@PathVariable("orderId") Long orderId) {
         return orderFeeFeign.calculate(orderId);
     }
+
+    @Operation(summary = "撤销超区费自动明细（FEAT-024 人工复核入口，仅 OUT_AREA）")
+    @PostMapping("/cancel")
+    @SaCheckPermission("finance:order-fee:add")
+    public Result cancelAuto(@RequestBody Map<String, Object> body) {
+        return orderFeeFeign.cancelAuto(body);
+    }
 }

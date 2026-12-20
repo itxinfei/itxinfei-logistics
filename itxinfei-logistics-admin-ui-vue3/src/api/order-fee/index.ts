@@ -53,6 +53,11 @@ const OrderFeeAPI = {
   calculate(orderId: string) {
     return request<unknown, OrderFeeRecord[]>({ url: `${BASE_URL}/calculate/${orderId}`, method: "post" });
   },
+
+  /** FEAT-024：撤销超区费自动明细（人工复核入口，仅 OUT_AREA），返回撤销条数 */
+  cancelAutoOutArea(data: { orderId: string; feeCode: string }) {
+    return request<unknown, number>({ url: `${BASE_URL}/cancel`, method: "post", data });
+  },
 };
 
 export default OrderFeeAPI;
