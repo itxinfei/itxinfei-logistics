@@ -1,8 +1,11 @@
 package com.itxinfei.logistics.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.itxinfei.logistics.DTO.UserDTO;
+import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.DispatchOpsFeign;
+import com.itxinfei.logistics.feign.UserFeign;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +40,28 @@ import java.util.Map;
 public class DispatchOpsController {
 
     private final DispatchOpsFeign dispatchOpsFeign;
+    private final UserFeign userFeign;
+
+    /**
+     * 机构缺省补全：dispatch 侧 page 在未传 jobId 时强制要求 orgId，
+     * 而前端「调度执行记录」页面按当前登录机构查看，不显式传参；
+     * 因此这里统一按登录用户反查所属机构（口径同 TransforCenterBusinessController#saveAgency 的缺省回退）。
+     */
+    private Long resolveOrgId(Long orgId) {
+        if (orgId != null) {
+            return orgId;
+        }
+        String userId = RequestContext.getUserId();
+        if (userId == null || userId.isBlank()) {
+            return null;
+        }
+        try {
+            UserDTO currentUser = userFeign.get(Long.valueOf(userId));
+            return currentUser == null ? null : currentUser.getOrgId();
+        } catch (Exception e) {
+            return null;
+        }
+    }
 
     @Operation(summary = "执行记录分页（按机构）")
     @GetMapping("/page")
@@ -45,7 +70,7 @@ public class DispatchOpsController {
                        @RequestParam(value = "pageSize", required = false) Integer pageSize,
                        @RequestParam(value = "orgId", required = false) Long orgId,
                        @RequestParam(value = "jobId", required = false) Long jobId) {
-        return Result.ok().put("data", dispatchOpsFeign.logPage(page, pageSize, orgId, jobId));
+        return Result.ok().put("data", dispatchOpsFeign.logPage(page, pageSize, resolveOrgId(orgId), jobId));
     }
 
     @Operation(summary = "单次执行详情（分组/线路/车次车辆司机）")
@@ -66,7 +91,7 @@ public class DispatchOpsController {
                                 @RequestParam(value = "pageSize", required = false) Integer pageSize,
                                 @RequestParam(value = "status", required = false) Integer status,
                                 @RequestParam(value = "orgId", required = false) Long orgId) {
-        return dispatchOpsFeign.exceptionPage(page, pageSize, status, orgId);
+        return dispatchOpsFeign.exceptionPage(page, pageSize, status, resolveOrgId(orgId));
     }
 
     @Operation(summary = "干预理由枚举（白名单）")

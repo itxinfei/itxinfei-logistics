@@ -90,7 +90,15 @@ public class ScheduleJobLogController {
             }
             ScheduleJobDTO scheduleJobDto = scheduleJobService.getByOrgId(orgId);
             if (scheduleJobDto == null) {
-                throw new XfException("该机构无调度任务");
+                // 该机构尚未配置调度任务（新环境/未开调度）：返回空页而不是 500，
+                // 管理端「调度执行记录」在未配置机构应显示空列表，而非整页报错。
+                return PageResponse.<ScheduleJobLogDTO>builder()
+                        .page(Integer.valueOf(String.valueOf(params.get("page"))))
+                        .pagesize(Integer.valueOf(String.valueOf(params.get("pageSize"))))
+                        .pages(0L)
+                        .counts(0L)
+                        .items(List.of())
+                        .build();
             }
             params.put("jobId", scheduleJobDto.getId());
         }
