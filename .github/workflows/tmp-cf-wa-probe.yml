@@ -1,0 +1,22 @@
+name: tmp-cf-wa-probe
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: probe-permissions
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          echo "== verify =="
+          curl -s -H "Authorization: Bearer $T" https://api.cloudflare.com/client/v4/user/tokens/verify
+          echo
+          echo "== rum site_info GET =="
+          curl -s -H "Authorization: Bearer $T" "https://api.cloudflare.com/client/v4/accounts/$A/rum/site_info"
+          echo
+          echo "== pages project itxinfei-hub build_config =="
+          curl -s -H "Authorization: Bearer $T" "https://api.cloudflare.com/client/v4/accounts/$A/pages/projects/itxinfei-hub" \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); print('success',d.get('success')); b=(d.get('result') or {}).get('build_config') or {}; print({k:b.get(k) for k in ('web_analytics_tag','web_analytics_token')})"
