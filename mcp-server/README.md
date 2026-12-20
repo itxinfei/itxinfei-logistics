@@ -32,16 +32,24 @@
 - 浏览器登录管理端后，F12 → Network → 任一 `/api/**` 请求 → 请求头里的 `token` 字段；
 - 或在登录页响应里取（`/api/auth/anno/login` 成功返回体的 `data.token`）。
 
-token 过期后重新取一次即可，不需要重启服务（下次工具调用会用新环境变量）。
+token 过期后重新取一次即可，不需要重启服务。
 
 ## 安装
 
-需要 Python ≥ 3.11，推荐 [uv](https://docs.astral.sh/uv/)：
+Node.js ≥ 18，从 npm 装：
 
 ```bash
-uv tool install git+https://gitee.com/itxinfei/itxinfei-logistics.git#subdirectory=mcp-server
-# 或克隆后本地装
-uv pip install ./mcp-server
+npm install -g itxinfei-logistics-mcp      # 全局
+# 或免安装直接跑
+npx itxinfei-logistics-mcp
+```
+
+本地开发（克隆本仓）：
+
+```bash
+cd mcp-server
+npm install && npm run build
+node dist/index.js
 ```
 
 ## 配置
@@ -62,15 +70,15 @@ Claude Desktop / Cursor 的 MCP 配置（stdio）：
 {
   "mcpServers": {
     "itxinfei-logistics": {
-      "command": "uvx",
-      "args": ["--from", "git+https://gitee.com/itxinfei/itxinfei-logistics.git#subdirectory=mcp-server", "itxinfei-logistics-mcp"],
+      "command": "npx",
+      "args": ["-y", "itxinfei-logistics-mcp"],
       "env": { "XINFEI_TOKEN": "粘贴你的token" }
     }
   }
 }
 ```
 
-本地已安装时可直接用命令 `itxinfei-logistics-mcp`（entry point 由 `pyproject.toml` 定义）。
+全局安装后也可以直接用命令 `itxinfei-logistics-mcp`。
 
 ## 安全边界
 

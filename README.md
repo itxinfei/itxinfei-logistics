@@ -273,7 +273,7 @@ node node_modules/vite/bin/vite.js preview --mode demo --port 4173
 - 安装与客户端配置见 [mcp-server/README.md](mcp-server/README.md)。
 
 ```bash
-uv pip install ./mcp-server        # 或 uvx --from ./mcp-server itxinfei-logistics-mcp
+npm install -g itxinfei-logistics-mcp   # 或 npx itxinfei-logistics-mcp
 export XINFEI_TOKEN=<管理端登录后的 token>
 ```
 
