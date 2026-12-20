@@ -30,6 +30,12 @@ public class ReloadDroolsRulesService {
     private final Object reloadLock = new Object();
 
     /**
+     * 当前生效规则的版本标识（由规则内容推导，仅用于订单快照追溯"按哪版规则计的价"）。
+     * 每次 reload 成功后刷新；null=尚未加载或规则已清空。
+     */
+    private volatile String ruleVersion;
+
+    /**
      * 查询系统计费规则（rule_key='tms'）。
      * 显式限定 tenant_id=0（平台级规则），不依赖多租户插件——管理端请求头带 tenantId=1 时
      * 若交给插件补条件会查不到规则，导致重载把容器置空。
@@ -57,6 +63,7 @@ public class ReloadDroolsRulesService {
         if (ruleList == null || ruleList.isEmpty()) {
             log.warn("未查到 rule_key=tms 的计费规则（oms_charge_rule 为空），跳过 Drools 容器加载，服务继续启动");
             this.kieContainer = null;
+            this.ruleVersion = null;
             return false;
         }
         KieContainer newContainer;
@@ -71,8 +78,18 @@ public class ReloadDroolsRulesService {
             return false;
         }
         this.kieContainer = newContainer;
-        log.info("计费规则加载成功: rule_key=tms 共 {} 条，Drools 容器已就绪", ruleList.size());
+        // 容器先写、版本后写：读到新版本的调用方必然已能看到新容器（volatile 顺序）
+        this.ruleVersion = buildRuleVersion(ruleList);
+        log.info("计费规则加载成功: rule_key=tms 共 {} 条，Drools 容器已就绪, ruleVersion={}",
+                ruleList.size(), this.ruleVersion);
         return true;
+    }
+
+    /**
+     * 获取当前生效规则的版本标识（null=未加载）
+     */
+    public String getRuleVersion() {
+        return ruleVersion;
     }
 
     /**
@@ -80,6 +97,18 @@ public class ReloadDroolsRulesService {
      */
     public KieContainer getKieContainer() {
         return kieContainer;
+    }
+
+    /**
+     * 由规则集合推导稳定版本标识：按 id 排序后拼接 主键:版本:内容哈希，再取哈希的十六进制。
+     * 只用于"同一份规则 = 同一个标识"的追溯场景，不作安全性用途。
+     */
+    private String buildRuleVersion(List<ChargeRule> ruleList) {
+        String sig = ruleList.stream()
+                .map(r -> r.getId() + ":" + r.getVersion() + ":" + java.util.Objects.hashCode(r.getContent()))
+                .sorted()
+                .collect(java.util.stream.Collectors.joining("|"));
+        return Integer.toHexString(sig.hashCode());
     }
 
     /**

@@ -592,7 +592,13 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         if (addressCheckResult.isPostCodeResult()) {
             log.info("规则匹配成功,订单价格为：{}", addressCheckResult.getResult());
             orderDTO.setAmount(new BigDecimal(addressCheckResult.getResult()));
-
+            // FEAT-003：默认规则计价快照（版本标识用于账单追溯"按哪版规则计的价"）
+            orderDTO.setPriceBasis(com.itxinfei.logistics.entity.Order.PRICE_BASIS_RULE);
+            orderDTO.setRuleVersion(reloadDroolsRulesService.getRuleVersion());
+            // 无协议走规则属正常计价，不算回落；有协议未命中/异常才保留提示
+            if (com.itxinfei.logistics.entity.Order.FALLBACK_NO_AGREEMENT.equals(orderDTO.getFallbackReason())) {
+                orderDTO.setFallbackReason(null);
+            }
             Map map = new HashMap();
             map.put("orderDto", orderDTO);
             map.put("amount", addressCheckResult.getResult());
@@ -613,6 +619,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     private Map tryCalculateByAgreement(OrderDTO orderDTO) {
         try {
             if (orderDTO.getMemberId() == null || orderDTO.getMemberId().isEmpty()) {
+                // 无客户身份（散客）：正常走规则，不记回落
                 return null;
             }
             Long memberId = IdConverter.toLong(orderDTO.getMemberId());
@@ -625,16 +632,24 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             com.itxinfei.logistics.entity.PriceAgreement agreement =
                     priceAgreementService.matchAgreement(memberId, totalWeight, businessTime.toLocalDate());
             if (agreement == null) {
+                // 回落诊断：有协议但未命中（过期/未生效/重量段不符）才提示客户；没签协议是正常规则计价
+                orderDTO.setFallbackReason(priceAgreementService.hasAnyAgreement(memberId)
+                        ? com.itxinfei.logistics.entity.Order.FALLBACK_AGREEMENT_NOT_MATCHED
+                        : com.itxinfei.logistics.entity.Order.FALLBACK_NO_AGREEMENT);
                 return null;
             }
             BigDecimal amount = priceAgreementService.calcAgreementAmount(agreement, totalWeight);
             orderDTO.setAmount(amount);
+            // FEAT-003：订单落价格来源快照，供账单追溯与客户端提示
+            orderDTO.setPriceBasis(com.itxinfei.logistics.entity.Order.PRICE_BASIS_AGREEMENT);
+            orderDTO.setHitAgreementId(agreement.getId());
             Map map = new HashMap();
             map.put("orderDto", orderDTO);
             map.put("amount", amount.toString());
             return map;
         } catch (Exception e) {
             log.warn("[订单价格计算] 协议价匹配异常，回落默认规则计费: {}", e.getMessage());
+            orderDTO.setFallbackReason(com.itxinfei.logistics.entity.Order.FALLBACK_AGREEMENT_ERROR);
             return null;
         }
     }

@@ -148,6 +148,16 @@ public class PriceAgreementServiceImpl extends ServiceImpl<PriceAgreementMapper,
     }
 
     @Override
+    public boolean hasAnyAgreement(Long memberId) {
+        if (memberId == null) {
+            return false;
+        }
+        // 只判存在性，不限 status/生效期：用于区分"客户没签协议"与"协议过期/未生效"
+        return this.count(new LambdaQueryWrapper<PriceAgreement>()
+                .eq(PriceAgreement::getMemberId, String.valueOf(memberId))) > 0;
+    }
+
+    @Override
     public BigDecimal calcAgreementAmount(PriceAgreement agreement, BigDecimal totalWeight) {
         BigDecimal amount;
         if (agreement.getPriceType() != null && agreement.getPriceType() == PriceAgreement.PRICE_TYPE_PER_TON) {

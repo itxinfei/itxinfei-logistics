@@ -40,6 +40,15 @@ public interface IPriceAgreementService extends IService<PriceAgreement> {
     PriceAgreement matchAgreement(Long memberId, BigDecimal totalWeight, LocalDate businessDate);
 
     /**
+     * 回落诊断：该客户是否存在任何价格协议（不限状态与生效期）。
+     * 用于区分"无协议"（正常规则计价）与"有协议但未命中"（过期/未生效，需提示客户）。
+     *
+     * @param memberId 客户id
+     * @return true=存在协议记录（可能已停用/已过期）
+     */
+    boolean hasAnyAgreement(Long memberId);
+
+    /**
      * 协议价计算：按票 = price×discount；按吨 = price×totalWeight×discount；按方暂同按票。
      * 结果保留 2 位小数（HALF_UP）。
      */

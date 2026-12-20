@@ -23,6 +23,21 @@ public class Order implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    /** 计价依据：命中客户价格协议价 */
+    public static final String PRICE_BASIS_AGREEMENT = "AGREEMENT";
+
+    /** 计价依据：默认计费规则引擎 */
+    public static final String PRICE_BASIS_RULE = "RULE";
+
+    /** 回落原因：客户有协议但未命中（过期/未生效/重量段不符） */
+    public static final String FALLBACK_AGREEMENT_NOT_MATCHED = "AGREEMENT_NOT_MATCHED";
+
+    /** 回落原因：协议匹配过程异常，fail-open 走默认规则 */
+    public static final String FALLBACK_AGREEMENT_ERROR = "AGREEMENT_ERROR";
+
+    /** 内部诊断用：客户无协议（不落库，正常规则计价不记回落） */
+    public static final String FALLBACK_NO_AGREEMENT = "NO_AGREEMENT";
+
     /**
      * 订单ID（雪花，即业务单号）
      */
@@ -209,6 +224,28 @@ public class Order implements Serializable {
      * 距离(km)
      */
     private BigDecimal distance;
+
+    /**
+     * 计价依据：AGREEMENT=客户价格协议价；RULE=默认计费规则引擎。
+     * null=历史单据（快照上线前），未知不编造。
+     */
+    private String priceBasis;
+
+    /**
+     * 命中的客户价格协议ID（price_basis=AGREEMENT 时有值，用于账单追溯协议条款）
+     */
+    private Long hitAgreementId;
+
+    /**
+     * 命中的默认规则版本标识（price_basis=RULE 时有值，由 ReloadDroolsRulesService 生成）
+     */
+    private String ruleVersion;
+
+    /**
+     * 协议回落原因：AGREEMENT_NOT_MATCHED=有协议但未命中（过期/未生效/重量段不符）；
+     * AGREEMENT_ERROR=协议匹配异常。null=未发生回落（无协议走规则属正常计价）。
+     */
+    private String fallbackReason;
 
     /**
      * 预计到达时间

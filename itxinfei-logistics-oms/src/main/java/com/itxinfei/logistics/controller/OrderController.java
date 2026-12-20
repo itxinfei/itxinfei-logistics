@@ -204,6 +204,15 @@ public class OrderController {
         Order orderUpdate = new Order();
         orderUpdate.setId(orderId);
         orderUpdate.setAmount(amount);
+        // FEAT-003：改价会换计价路径（协议/规则），快照一并刷新，避免账单仍指向上一次来源
+        Object pricedDto = map.get("orderDto");
+        if (pricedDto instanceof com.itxinfei.logistics.DTO.OrderDTO) {
+            com.itxinfei.logistics.DTO.OrderDTO dto = (com.itxinfei.logistics.DTO.OrderDTO) pricedDto;
+            orderUpdate.setPriceBasis(dto.getPriceBasis());
+            orderUpdate.setHitAgreementId(dto.getHitAgreementId());
+            orderUpdate.setRuleVersion(dto.getRuleVersion());
+            orderUpdate.setFallbackReason(dto.getFallbackReason());
+        }
         if (!orderService.updateById(orderUpdate)) {
             log.error("[订单] 改价更新失败: id={}", id);
             return Result.error(500, "改价更新失败");

@@ -231,6 +231,26 @@ public class OrderDTO implements Serializable {
     private BigDecimal distance;
 
     /**
+     * 计价依据：AGREEMENT=客户价格协议价；RULE=默认计费规则引擎（见 Order.PRICE_BASIS_*）
+     */
+    private String priceBasis;
+
+    /**
+     * 命中的客户价格协议ID（price_basis=AGREEMENT 时有值）
+     */
+    private Long hitAgreementId;
+
+    /**
+     * 命中的默认规则版本标识（price_basis=RULE 时有值）
+     */
+    private String ruleVersion;
+
+    /**
+     * 协议回落原因（见 Order.FALLBACK_*）；null=未发生回落
+     */
+    private String fallbackReason;
+
+    /**
      * 订单状态（紧凑码 1~12，见 OrderStatus）：
      * 1待取件 2已取件 3网点自寄 4网点入库 5待装车 6运输中 7网点出库 8待派送 9派送中 10已签收 11拒收 12已取消
      */
