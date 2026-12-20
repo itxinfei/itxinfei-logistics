@@ -12,6 +12,7 @@ import com.itxinfei.logistics.entity.Order;
 import com.itxinfei.logistics.entity.SettlementOrder;
 import com.itxinfei.logistics.service.IFreightDetailService;
 import com.itxinfei.logistics.service.IOrderService;
+import com.itxinfei.logistics.service.IReceiptSuspenseService;
 import com.itxinfei.logistics.service.ISettlementOrderService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -57,6 +58,7 @@ public class SettlementServiceImplTest {
     private IFreightDetailService freightDetailService;
     private IOrderService orderService;
     private CustomIdGenerator idGenerator;
+    private IReceiptSuspenseService receiptSuspenseService;
     private SettlementServiceImpl service;
 
     @BeforeEach
@@ -65,11 +67,15 @@ public class SettlementServiceImplTest {
         freightDetailService = mock(IFreightDetailService.class);
         orderService = mock(IOrderService.class);
         idGenerator = mock(CustomIdGenerator.class);
+        receiptSuspenseService = mock(IReceiptSuspenseService.class);
+        // 默认无回单挂账：既有用例聚焦结算口径本身，阻断路径用专门用例覆盖
+        when(receiptSuspenseService.hasBlocking(ORDER_ID)).thenReturn(false);
         service = new SettlementServiceImpl();
         ReflectionTestUtils.setField(service, "settlementOrderService", settlementOrderService);
         ReflectionTestUtils.setField(service, "freightDetailService", freightDetailService);
         ReflectionTestUtils.setField(service, "orderService", orderService);
         ReflectionTestUtils.setField(service, "idGenerator", idGenerator);
+        ReflectionTestUtils.setField(service, "receiptSuspenseService", receiptSuspenseService);
     }
 
     @Test
@@ -104,6 +110,19 @@ public class SettlementServiceImplTest {
         assertEquals(BigDecimal.ZERO, settlement.getPayableAmount(), "应付为 0");
         assertEquals(BigDecimal.ZERO, settlement.getSettledAmount(), "已结为 0");
         assertEquals(1, settlement.getOrderCount(), "单数 1");
+    }
+
+    @Test
+    @DisplayName("回单挂账未清：不落应收、不写明细与结算单（FEAT-028）")
+    void receiptSuspenseBlocking_skipsSettlement() {
+        when(settlementOrderService.getOne(any())).thenReturn(null);
+        when(receiptSuspenseService.hasBlocking(ORDER_ID)).thenReturn(true);
+
+        service.settle(String.valueOf(ORDER_ID), String.valueOf(TRANSPORT_ORDER_ID));
+
+        verify(freightDetailService, never()).save(any());
+        verify(settlementOrderService, never()).save(any());
+        verify(orderService, never()).getById(any(java.io.Serializable.class));
     }
 
     @Test

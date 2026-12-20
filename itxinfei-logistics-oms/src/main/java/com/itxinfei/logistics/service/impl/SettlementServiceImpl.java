@@ -8,6 +8,7 @@ import com.itxinfei.logistics.entity.Order;
 import com.itxinfei.logistics.entity.SettlementOrder;
 import com.itxinfei.logistics.service.IFreightDetailService;
 import com.itxinfei.logistics.service.IOrderService;
+import com.itxinfei.logistics.service.IReceiptSuspenseService;
 import com.itxinfei.logistics.service.ISettlementOrderService;
 import com.itxinfei.logistics.service.SettlementService;
 import lombok.extern.slf4j.Slf4j;
@@ -49,6 +50,9 @@ public class SettlementServiceImpl implements SettlementService {
     @Autowired
     private CustomIdGenerator idGenerator;
 
+    @Autowired
+    private IReceiptSuspenseService receiptSuspenseService;
+
     /**
      * 订单签收结算
      *
@@ -84,6 +88,12 @@ public class SettlementServiceImpl implements SettlementService {
                         .eq(SettlementOrder::getOrderId, orderIdValue));
         if (existing != null) {
             log.info("[结算] 订单[{}]结算单已存在，幂等跳过: settlementNo={}", orderId, existing.getSettlementNo());
+            return;
+        }
+
+        // FEAT-028：回单缺失未清（挂账 status=待补传且仍阻断）时不落应收，进挂账清单等补传/核销
+        if (receiptSuspenseService.hasBlocking(orderIdValue)) {
+            log.warn("[结算] 订单[{}]存在未处理回单挂账，暂不落应收；补传/核销后再次触发可恢复", orderId);
             return;
         }
 

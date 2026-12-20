@@ -23,6 +23,7 @@ import com.itxinfei.logistics.mapper.TaskTransportMapper;
 import com.itxinfei.logistics.mapper.TransportOrderMapper;
 import com.itxinfei.logistics.mapper.loadplan.WorkLoadPlanMapper;
 import com.itxinfei.logistics.mapper.loadplan.WorkLoadPlanOrderMapper;
+import com.itxinfei.logistics.service.station.IStationOpsService;
 import com.itxinfei.logistics.state.StateTransitionValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,7 +50,7 @@ import static org.mockito.Mockito.when;
 /**
  * 配载方案「发运门禁」单元测试（C8《77》§8.7 / §11.2 WORK 集成测试）
  *
- * <p>被测方法 {@link LoadPlanServiceImpl#departure(Long)}：必须 SEALED(4) 才能发运；
+ * <p>被测方法 {@link LoadPlanServiceImpl#departure(Long)}：必须 SEALED(4) 且交接单双方已确认才能发运；
  * DEPARTED(7) 拒绝重复；随后推进运输任务 → 司机作业单 → 运单 LOADED → 订单 5→6 → 方案 DEPARTED。</p>
  *
  * <p>纯 Mockito + 反射注入，不依赖 Spring 容器与数据库；状态机用真实 {@link StateTransitionValidator}
@@ -73,6 +74,7 @@ class LoadPlanServiceImplDepartureTest {
     private DriverJobMapper driverJobMapper;
     private TransportOrderFeign transportOrderFeign;
     private OrderFeign orderFeign;
+    private IStationOpsService stationOpsService;
 
     @BeforeEach
     void setUp() {
@@ -83,6 +85,9 @@ class LoadPlanServiceImplDepartureTest {
         driverJobMapper = mock(DriverJobMapper.class);
         transportOrderFeign = mock(TransportOrderFeign.class);
         orderFeign = mock(OrderFeign.class);
+        stationOpsService = mock(IStationOpsService.class);
+        // 默认已交接双方确认：既有用例聚焦发运链路本身，交接门禁用专门用例覆盖
+        when(stationOpsService.isHandoverConfirmed(anyLong())).thenReturn(true);
 
         service = new LoadPlanServiceImpl();
         ReflectionTestUtils.setField(service, "baseMapper", baseMapper);
@@ -92,6 +97,7 @@ class LoadPlanServiceImplDepartureTest {
         ReflectionTestUtils.setField(service, "driverJobMapper", driverJobMapper);
         ReflectionTestUtils.setField(service, "transportOrderFeign", transportOrderFeign);
         ReflectionTestUtils.setField(service, "orderFeign", orderFeign);
+        ReflectionTestUtils.setField(service, "stationOpsService", stationOpsService);
         // 真实状态机（静态初始化），保证门禁判定与生产一致
         ReflectionTestUtils.setField(service, "stateTransitionValidator", new StateTransitionValidator());
         // MyBatis-Plus lambda 列缓存：无 Spring 容器时需手动初始化，否则 wrapper.set(实体::getField) 报
@@ -139,6 +145,20 @@ class LoadPlanServiceImplDepartureTest {
         assertTrue(ex.getMsg().contains("方案已发车"), ex.getMsg());
         // 门禁在最前，不得触碰任务
         verify(taskTransportMapper, never()).selectById(anyLong());
+    }
+
+    @Test
+    void departure_未交接双确认_拒绝() {
+        WorkLoadPlan plan = sealedPlan();
+        when(baseMapper.selectById(PLAN_ID)).thenReturn(plan);
+        when(stationOpsService.isHandoverConfirmed(PLAN_ID)).thenReturn(false);
+
+        XfException ex = assertThrows(XfException.class, () -> service.departure(PLAN_ID));
+        assertEquals(400, ex.getCode());
+        assertTrue(ex.getMsg().contains("未完成交接双方确认"), ex.getMsg());
+        // 交接门禁在任务推进之前，不得触碰任务
+        verify(taskTransportMapper, never()).selectById(anyLong());
+        verify(taskTransportMapper, never()).update(isNull(), any());
     }
 
     private void assertRejectedWhenNotSealed(Integer status) {

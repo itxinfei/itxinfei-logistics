@@ -112,6 +112,14 @@ public class CourierController {
     private final SignFeign signFeign;
 
     /**
+     * FEAT-028 回单齐备校验（fail-open）与缺失挂账登记：
+     * 签收链在发布交付事件前调用，缺失则登记 oms 挂账、阻断应收结算。
+     */
+    private final ReceiptFeign receiptFeign;
+
+    private final ReceiptSuspenseFeign receiptSuspenseFeign;
+
+    /**
      * 妥投编排开关（C2/SIG-006）：默认 false 走原有 BFF 三连写，Nacos 打开后走 work 补偿编排。
      * 字段默认值保证单测直接 new 本控制器时仍为关闭态，不依赖 Spring 注入。
      */
@@ -135,7 +143,8 @@ public class CourierController {
 
     public CourierController(AppCourierFeign appCourierFeign, MemberFeign memberFeign, OrgFeign orgFeign, TransportTaskFeign transportTaskFeign, TransportOrderFeign transportOrderFeign, GoodsTypeFeign goodsTypeFeign, PickupDispatchTaskFeign pickupDispatchTaskFeign, OrderFeign orderFeign, CargoFeign cargoFeign, AreaFeign areaFeign, CourierDispatchEventFeign dispatchEventFeign, EventPublishGateway eventPublishGateway, ExceptionReportFeign exceptionReportFeign,
                              @Qualifier("jacksonJsonMapper") ObjectMapper jacksonJsonMapper, CourierTaskAccess courierTaskAccess,
-                             SignFeign signFeign) {
+                             SignFeign signFeign, ReceiptFeign receiptFeign,
+                             ReceiptSuspenseFeign receiptSuspenseFeign) {
         this.appCourierFeign = appCourierFeign;
         this.memberFeign = memberFeign;
         this.pickupDispatchTaskFeign = pickupDispatchTaskFeign;
@@ -152,6 +161,8 @@ public class CourierController {
         this.jacksonJsonMapper = jacksonJsonMapper;
         this.courierTaskAccess = courierTaskAccess;
         this.signFeign = signFeign;
+        this.receiptFeign = receiptFeign;
+        this.receiptSuspenseFeign = receiptSuspenseFeign;
     }
 
     @SneakyThrows
@@ -696,6 +707,16 @@ public class CourierController {
             log.info("妥投 修改派送任务状态：{} ,{}", pickupDispatchTaskDto.getId(), pickupDispatchTaskDtoUpdate);
         }
 
+        // FEAT-028：POD 现场照片先登记为回单（source=1）；有照片即视为回单齐备，避免下面的缺失校验误挂账
+        if (state && pictureUrls != null && !pictureUrls.isEmpty()) {
+            registerPodReceipt(orderId, transportOrderDto.getId(), pictureUrls);
+        }
+
+        // FEAT-028：签收链回单齐备校验——缺失则登记挂账阻断应收结算（判定失败按齐备处理，不阻塞妥投）
+        if (state) {
+            registerReceiptSuspenseIfNeeded(orderId, transportOrderDto.getId());
+        }
+
         // 【P1优化】发布订单交付事件（异步处理）
         // 触发后续业务逻辑：结算流程、消息通知等
         // C2/SIG-006 边界：事件只在编排被确认为成功后发布；走 work 补偿路径时若首次响应为
@@ -717,6 +738,80 @@ public class CourierController {
         }
 
         return Result.ok();
+    }
+
+    /**
+     * FEAT-028 回单缺失登记（fail-open）。
+     *
+     * <p>口径：按运单反查运输任务，逐任务经 work {@link ReceiptFeign} 判定回单是否齐备
+     * （state&gt;=已传）；任一任务缺失即向 oms {@link ReceiptSuspenseFeign} 登记挂账，
+     * 结算守卫据此跳过应收。任何异常（含 Feign 降级）一律视为齐备并告警，绝不阻塞妥投。</p>
+     */
+    private void registerReceiptSuspenseIfNeeded(String orderId, Long transportOrderId) {
+        try {
+            List<TaskTransportDTO> tasks = transportTaskFeign.findAllByOrderIdOrTaskId(transportOrderId, null);
+            if (tasks == null || tasks.isEmpty()) {
+                log.warn("[回单挂账] 运单[{}]未找到运输任务，按回单缺失登记", transportOrderId);
+                receiptSuspenseFeign.register(buildSuspenseBody(orderId, null));
+                return;
+            }
+            for (TaskTransportDTO task : tasks) {
+                Result status = receiptFeign.status(task.getId());
+                Object data = status == null ? null : status.get("data");
+                boolean present = Boolean.TRUE.equals(data);
+                if (!present) {
+                    log.warn("[回单挂账] 运输任务[{}]回单缺失，登记挂账：orderId={}", task.getId(), orderId);
+                    receiptSuspenseFeign.register(buildSuspenseBody(orderId, task.getId()));
+                    return;
+                }
+            }
+        } catch (Exception e) {
+            // fail-open：查询/登记失败不阻断妥投，回单事后补传即可
+            log.warn("[回单挂账] 判定或登记失败，按齐备处理：orderId={}, err={}", orderId, e.getMessage());
+        }
+    }
+
+    /**
+     * FEAT-028 POD 照片登记回单（fail-open）。
+     *
+     * <p>口径：签收时若快递员上传了现场照片，按运输任务逐条写入回单（source=1 POD照片），
+     * 后续缺失校验即可查到 state&gt;=已传，不再重复登记挂账。任何异常仅告警，不阻塞妥投。</p>
+     */
+    private void registerPodReceipt(String orderId, Long transportOrderId, List<String> pictureUrls) {
+        try {
+            List<TaskTransportDTO> tasks = transportTaskFeign.findAllByOrderIdOrTaskId(transportOrderId, null);
+            if (tasks == null || tasks.isEmpty()) {
+                log.warn("[回单登记] 运单[{}]未找到运输任务，跳过 POD 回单登记", transportOrderId);
+                return;
+            }
+            String fileUrl = pictureUrls.get(0);
+            for (TaskTransportDTO task : tasks) {
+                ReceiptUploadDTO dto = new ReceiptUploadDTO();
+                dto.setTaskTransportId(task.getId());
+                dto.setTransportOrderId(transportOrderId);
+                dto.setOrderId(Long.valueOf(orderId));
+                // 来源常量见 work 侧 WorkReceipt：1=POD照片
+                dto.setSource(1);
+                dto.setFileUrl(fileUrl);
+                dto.setRemark("POD签收照片");
+                Result result = receiptFeign.upload(dto);
+                if (result == null || !Integer.valueOf(0).equals(result.get("code"))) {
+                    log.warn("[回单登记] POD 回单登记失败 taskId={}, msg={}",
+                            task.getId(), result == null ? "work 无响应" : result.get("msg"));
+                }
+            }
+        } catch (Exception e) {
+            // fail-open：登记失败不阻断妥投，后续缺失校验会照常登记挂账
+            log.warn("[回单登记] POD 回单登记异常：orderId={}, err={}", orderId, e.getMessage());
+        }
+    }
+
+    private Map<String, Object> buildSuspenseBody(String orderId, Long transportTaskId) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("orderId", Long.valueOf(orderId));
+        body.put("transportTaskId", transportTaskId);
+        body.put("remark", "签收时回单缺失");
+        return body;
     }
 
     /**

@@ -95,12 +95,15 @@ public class DriverCargoController {
     /** C8《77》配载方案 Feign：发运前校验封签并走 WORK departure 权威推进 */
     private final LoadPlanFeign loadPlanFeign;
 
+    /** FEAT-028 场站回单 Feign：交付凭证登记为回单，供结算链判定齐备 */
+    private final ReceiptFeign receiptFeign;
+
     /**
      * 运输任务归属校验唯一入口（C4 Step 2.4）：按 transportTaskId 的读写先过这里
      */
     private final com.itxinfei.logistics.util.DriverTaskAccess driverTaskAccess;
 
-    public DriverCargoController(PickupDispatchTaskFeign pickupDispatchTaskFeign, AgencyScopeFeign agencyScopeFeign, OrderFeign orderFeign, TransportTaskFeign transportTaskFeign, DriverJobFeign driverJobFeign, OrgFeign orgFeign, AreaFeign areaFeign, TransportOrderFeign transportOrderFeign, TransportTripsFeign transportTripsFeign, UserFeign userFeign,CourierScopeFeign courierScopeFeign, DriverExceptionReportFeign driverExceptionReportFeign, LoadPlanFeign loadPlanFeign, com.itxinfei.logistics.util.DriverTaskAccess driverTaskAccess) {
+    public DriverCargoController(PickupDispatchTaskFeign pickupDispatchTaskFeign, AgencyScopeFeign agencyScopeFeign, OrderFeign orderFeign, TransportTaskFeign transportTaskFeign, DriverJobFeign driverJobFeign, OrgFeign orgFeign, AreaFeign areaFeign, TransportOrderFeign transportOrderFeign, TransportTripsFeign transportTripsFeign, UserFeign userFeign,CourierScopeFeign courierScopeFeign, DriverExceptionReportFeign driverExceptionReportFeign, LoadPlanFeign loadPlanFeign, ReceiptFeign receiptFeign, com.itxinfei.logistics.util.DriverTaskAccess driverTaskAccess) {
         this.pickupDispatchTaskFeign = pickupDispatchTaskFeign;
         this.agencyScopeFeign = agencyScopeFeign;
         this.orderFeign = orderFeign;
@@ -114,6 +117,7 @@ public class DriverCargoController {
         this.courierScopeFeign = courierScopeFeign;
         this.driverExceptionReportFeign = driverExceptionReportFeign;
         this.loadPlanFeign = loadPlanFeign;
+        this.receiptFeign = receiptFeign;
         this.driverTaskAccess = driverTaskAccess;
     }
 
@@ -713,6 +717,9 @@ public class DriverCargoController {
 
         log.info("到达机构：{}.运输任务更新状态：{}", endOrgId, taskTransportUpdate);
 
+        // FEAT-028：司机交付凭证登记为回单（source=2）；缺失时结算链会按回单挂账处理。失败仅告警，不阻塞交付
+        registerDeliverReceipt(taskTransportId, taskTransportUpdate.getDeliverPicture());
+
         List<Long> transportOrderIds = taskTransport.getTransportOrderIds();
 
         // 判断送达网点是否是终点  如果是终点 更改订单状态
@@ -935,6 +942,33 @@ public class DriverCargoController {
             return name == null ? null : String.valueOf(name);
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    /**
+     * FEAT-028 司机交付凭证登记回单（fail-open）。
+     *
+     * <p>口径：送达提交的签收照片即「司机交付凭证」（source=2），按运输任务写入回单，
+     * 结算链据此判定回单齐备；没有照片或登记失败仅告警，不影响交付结果。</p>
+     */
+    private void registerDeliverReceipt(Long taskTransportId, String fileUrl) {
+        if (taskTransportId == null || StringUtils.isBlank(fileUrl)) {
+            return;
+        }
+        try {
+            ReceiptUploadDTO dto = new ReceiptUploadDTO();
+            dto.setTaskTransportId(taskTransportId);
+            // 来源常量见 work 侧 WorkReceipt：2=司机交付凭证
+            dto.setSource(2);
+            dto.setFileUrl(StringUtils.trim(fileUrl));
+            dto.setRemark("司机交付凭证");
+            Result result = receiptFeign.upload(dto);
+            if (result == null || !Integer.valueOf(0).equals(result.get("code"))) {
+                log.warn("[回单登记] 司机交付凭证登记失败 taskId={}, msg={}",
+                        taskTransportId, result == null ? "work 无响应" : result.get("msg"));
+            }
+        } catch (Exception e) {
+            log.warn("[回单登记] 司机交付凭证登记异常 taskId={}, err={}", taskTransportId, e.getMessage());
         }
     }
 }

@@ -46,6 +46,7 @@ import com.itxinfei.logistics.mapper.loadplan.WorkLoadScanEventMapper;
 import com.itxinfei.logistics.service.ITransportOrderService;
 import com.itxinfei.logistics.service.ITransportOrderTaskService;
 import com.itxinfei.logistics.service.loadplan.ILoadPlanService;
+import com.itxinfei.logistics.service.station.IStationOpsService;
 import com.itxinfei.logistics.state.StateTransitionValidator;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
@@ -109,6 +110,8 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
     private DriverJobFeign driverJobFeign;
     @Autowired
     private StateTransitionValidator stateTransitionValidator;
+    @Autowired
+    private IStationOpsService stationOpsService;
 
     /**
      * 当前操作人ID：解析 userid 头为 Long；系统态无上下文返回 null
@@ -771,6 +774,10 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
         }
         if (!LoadPlanStatus.SEALED.getCode().equals(plan.getStatus())) {
             throw new XfException("请先完成装车核验并封签，当前状态: " + plan.getStatus(), 400);
+        }
+        // FEAT-027/028 发车门禁：已封签之外还要求交接单双方确认（交方+接方都已签字）
+        if (!stationOpsService.isHandoverConfirmed(id)) {
+            throw new XfException("未完成交接双方确认，禁止发车", 400);
         }
         TaskTransport task = taskTransportMapper.selectById(plan.getTaskId());
         if (task == null) {
