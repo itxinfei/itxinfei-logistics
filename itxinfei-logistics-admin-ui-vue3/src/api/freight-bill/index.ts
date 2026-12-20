@@ -104,9 +104,35 @@ export interface SettlementOrderRecord {
   createTime?: string;
 }
 
+/**
+ * 订单计价依据快照（FEAT-003，oms_order 直出，按结算单归集）
+ *
+ * priceBasis：AGREEMENT=客户价格协议价 / RULE=默认规则引擎 / null=历史单据未知
+ */
+export interface PriceSourceRecord {
+  orderId: number;
+  orderNo?: string;
+  amount?: number;
+  priceBasis?: string | null;
+  hitAgreementId?: number | null;
+  ruleVersion?: string | null;
+  fallbackReason?: string | null;
+}
+
+/** 计价依据标签（与后端 Order.PRICE_BASIS_* 同口径） */
+export const PRICE_BASIS_LABELS: Record<string, string> = {
+  AGREEMENT: "协议价",
+  RULE: "标准规则",
+};
+
+/** 协议回落原因标签（与后端 Order.FALLBACK_* 同口径；null/空=未回落） */
+export const FALLBACK_REASON_LABELS: Record<string, string> = {
+  AGREEMENT_NOT_MATCHED: "客户协议未生效或已过期",
+  AGREEMENT_ERROR: "协议匹配异常",
+};
+
 /** 对账视图（itxinfei-logistics-oms reconcile 返回结构） */
-export interface ReconcileView {
-  bill: FreightBillRecord;
+export interface ReconcileView {  bill: FreightBillRecord;
   settlements: SettlementOrderRecord[];
   /** Σ结算单应收 */
   sumReceivable: number;
@@ -130,6 +156,11 @@ export interface ReconcileView {
   claimDeductByOrder?: Record<string, number>;
   /** 本账单赔付抵扣合计（与 claimDeductByOrder 同源） */
   claimDeductTotal?: number;
+  /**
+   * 各订单计价依据快照（FEAT-003，按结算单归集，顺序与 settlements 对应）：
+   * 用于对账时回答"这单按协议价还是标准规则算的、命中哪版规则"
+   */
+  priceSources?: PriceSourceRecord[];
 }
 
 /** 对账单导出行（oms exportRows：首行账单头 + 每张结算单一行；键即列白名单，值为字符串） */

@@ -14,7 +14,7 @@ function withOfflineQueue(promise, item) {
   });
 }
 
-/** 运费试算 POST /mailing/totalPrice → { amount: "800.00" } */
+/** 运费试算 POST /mailing/totalPrice → { amount, priceBasis?, fallbackReason? }（FEAT-003：协议未命中时回传回落原因） */
 export const totalPrice = (data) => request({ url: '/web-customer/mailing/totalPrice', method: 'POST', data });
 
 /** 创建寄件 POST /mailing（断网入离线队列，恢复后补传；后端防重保证不重复建单） */

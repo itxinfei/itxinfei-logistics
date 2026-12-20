@@ -130,6 +130,7 @@
           <u-button v-if="priceState === 'fail'" size="mini" :plain="true" text="重试" @click="calcPrice" />
         </view>
         <view v-if="priceState === 'fail'" class="price-error t-tip" role="alert">{{ priceError }}</view>
+        <view v-else-if="priceHint" class="price-hint t-tip" role="status">{{ priceHint }}</view>
       </view>
     </u-form>
 
@@ -209,6 +210,8 @@ const goodsError = ref('');
 const price = ref(null);
 const priceState = ref('idle'); // idle / loading / ok / fail
 const priceError = ref('');
+/** FEAT-003：客户协议未命中/异常时后端回传回落原因，客户端提示已按标准规则计价 */
+const priceHint = ref('');
 const submitting = ref(false);
 const errorMsg = ref('');
 const showTimePicker = ref(false);
@@ -262,6 +265,16 @@ const priceText = computed(() => {
   if (priceState.value === 'fail') return '暂无法计算';
   return '填写完整后自动计算';
 });
+
+// 回落原因文案（与 admin 账单详情同口径，键来自 oms Order.FALLBACK_*）
+const FALLBACK_HINTS = {
+  AGREEMENT_NOT_MATCHED: '客户协议未生效或已过期，已按标准规则计价',
+  AGREEMENT_ERROR: '协议匹配异常，已按标准规则计价',
+};
+function fallbackHint(reason) {
+  if (!reason) return '';
+  return FALLBACK_HINTS[reason] || '未能按协议价计费，已按标准规则计价';
+}
 
 const timeColumns = computed(() => {
   const hours = [];
@@ -318,12 +331,17 @@ const calcPrice = async () => {
   const seq = ++priceSeq;
   priceState.value = 'loading';
   priceError.value = '';
+  priceHint.value = '';
   try {
     const data = await totalPrice({ ...form });
     if (seq !== priceSeq) return; // 丢弃过期响应
     price.value = data && data.amount !== undefined ? data.amount : null;
     priceState.value = price.value !== null ? 'ok' : 'fail';
-    if (priceState.value === 'fail') priceError.value = '报价服务未返回金额，请点重试';
+    if (priceState.value === 'fail') {
+      priceError.value = '报价服务未返回金额，请点重试';
+    } else {
+      priceHint.value = fallbackHint(data && data.fallbackReason);
+    }
   } catch (e) {
     if (seq !== priceSeq) return;
     priceState.value = 'fail';
@@ -465,7 +483,10 @@ const handleSubmit = async () => {
   }
   submitting.value = true;
   try {
-    await createOrder({ ...form });
+    const res = await createOrder({ ...form });
+    // 协议未命中/异常时后端会在结果里回传回落原因，先提示再报成功，避免用户误以为按协议价成交
+    const hint = fallbackHint(res && res.fallbackReason);
+    if (hint) uni.showToast({ title: hint, icon: 'none', duration: 2500 });
     uni.showToast({ title: '下单成功', icon: 'success' });
     setTimeout(() => {
       // 运单列表已是原生 tabBar 页，必须用 switchTab，不能 reLaunch 清栈
@@ -571,6 +592,7 @@ onLoad((options) => {
 .price-left { display: flex; flex-direction: column; }
 .price-value { color: var(--c-primary); font-weight: var(--fw-semibold); margin-top: var(--s-1); }
 .price-error { color: var(--c-error); margin-top: var(--s-2); }
+.price-hint { color: var(--c-warning); margin-top: var(--s-2); }
 .picker-panel { padding: var(--s-6) var(--s-5) var(--s-8); }
 .picker-title { display: block; margin-bottom: var(--s-4); }
 .picker-state { padding: var(--s-9) 0; text-align: center; }

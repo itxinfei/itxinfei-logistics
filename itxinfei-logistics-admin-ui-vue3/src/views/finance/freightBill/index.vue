@@ -379,6 +379,48 @@
             )}），账单金额未同步，差异需人工核实`"
           />
 
+          <!-- FEAT-003：订单计价依据快照——回答"这单按协议价还是标准规则算的、命中哪版规则" -->
+          <div class="detail-section-title">计价依据（订单快照）</div>
+          <el-table :data="priceSources" size="small" border>
+            <el-table-column prop="orderNo" label="订单号" min-width="150" show-overflow-tooltip align="center" />
+            <el-table-column label="金额(元)" width="110" align="right">
+              <template #default="{ row }">{{ feeMoney(row.amount) }}</template>
+            </el-table-column>
+            <el-table-column label="计价方式" width="110" align="center">
+              <template #default="{ row }">
+                <el-tag
+                  v-if="row.priceBasis"
+                  size="small"
+                  :type="priceBasisTagType(row.priceBasis)"
+                >
+                  {{ priceBasisLabel(row.priceBasis) }}
+                </el-tag>
+                <span v-else class="text-muted">历史未知</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="协议ID" width="100" align="center">
+              <template #default="{ row }">{{ row.hitAgreementId ?? "-" }}</template>
+            </el-table-column>
+            <el-table-column label="规则版本" width="120" align="center">
+              <template #default="{ row }">{{ row.ruleVersion ?? "-" }}</template>
+            </el-table-column>
+            <el-table-column label="回落原因" min-width="190" align="center">
+              <template #default="{ row }">
+                <el-tag
+                  v-if="row.fallbackReason"
+                  size="small"
+                  type="warning"
+                >
+                  {{ fallbackReasonLabel(row.fallbackReason) }}
+                </el-tag>
+                <span v-else class="text-muted">-</span>
+              </template>
+            </el-table-column>
+          </el-table>
+          <p class="detail-footnote">
+            快照随下单写入；历史单据无快照显示"历史未知"。回落原因表示下单时客户协议未命中或匹配异常，已按标准规则计价。
+          </p>
+
           <div class="detail-section-title">账期毛利口径（应收 − 应付 − 赔付）</div>
           <div v-loading="diffLoading" class="diff-block">
             <template v-if="diff">
@@ -621,7 +663,9 @@ import { Plus } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import FreightBillAPI, {
   DIFF_REASON_LABELS,
+  FALLBACK_REASON_LABELS,
   FREIGHT_BILL_STATUS_LABELS,
+  PRICE_BASIS_LABELS,
   SETTLEMENT_STATUS_LABELS,
   STATEMENT_EXPORT_COLUMNS,
   FreightBillStatus,
@@ -902,6 +946,21 @@ const diffAlertTitle = computed(() => {
   const base = `存在差异：账单总额 − Σ结算单应收 − 当前附加费 = ${money(v.diff)} 元`;
   return v.surchargeChanged ? `${base}；出账后附加费有变动，账单未同步` : `${base}，请人工核实`;
 });
+
+/** ---------- FEAT-003：订单计价依据快照（协议价 / 标准规则 + 回落原因） ---------- */
+const priceSources = computed(() => view.value?.priceSources ?? []);
+
+function priceBasisLabel(basis: string): string {
+  return PRICE_BASIS_LABELS[basis] ?? basis;
+}
+
+function fallbackReasonLabel(reason: string): string {
+  return FALLBACK_REASON_LABELS[reason] ?? reason;
+}
+
+function priceBasisTagType(basis: string): "success" | "info" {
+  return basis === "AGREEMENT" ? "success" : "info";
+}
 
 /** ---------- 赔付抵扣（卡 B ⑤，只读展示，不冲减应收） ---------- */
 /** 本账单已赔付合计，供明细表标题提示；后端口径按订单归集 */
@@ -1538,6 +1597,10 @@ onMounted(() => {
   margin: var(--space-2) 0 0;
   font-size: var(--font-tip);
   line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+
+.text-muted {
   color: var(--el-text-color-secondary);
 }
 
