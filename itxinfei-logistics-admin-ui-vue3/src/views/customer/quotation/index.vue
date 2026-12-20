@@ -834,7 +834,7 @@ onMounted(() => {
 
   &__title {
     margin: 0 0 var(--space-1);
-    font-size: 22px;
+    font-size: calc(var(--font-title) + 2px);
     font-weight: 700;
   }
 
@@ -907,7 +907,7 @@ onMounted(() => {
   &__sign {
     margin: var(--space-5) 0 0;
     font-size: var(--el-font-size-small);
-    color: #4b5563;
+    color: var(--text-body);
     text-align: right;
   }
 }
@@ -930,6 +930,7 @@ onMounted(() => {
 
   @page {
     size: A4;
+    /* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- 纸张物理边距，mm 不属于间距 token 阶梯 */
     margin: 12mm;
   }
 }

@@ -883,7 +883,7 @@ onMounted(() => {
 }
 
 .stat-card {
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   background: var(--content-bg);
   border: 1px solid var(--card-border);
   border-radius: var(--card-radius);
@@ -909,13 +909,13 @@ onMounted(() => {
   }
 
   &__label {
-    font-size: 13px;
+    font-size: var(--font-aux);
     color: var(--el-text-color-secondary);
   }
 
   &__value {
-    margin-top: 6px;
-    font-size: 24px;
+    margin-top: calc(var(--space-1) * 1.5);
+    font-size: var(--font-hero);
     font-weight: var(--font-weight-bold);
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
@@ -939,8 +939,8 @@ onMounted(() => {
   }
 
   &__hint {
-    margin-top: 4px;
-    font-size: 12px;
+    margin-top: var(--space-1);
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
   }
 }
@@ -949,14 +949,14 @@ onMounted(() => {
 .expand-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
+  gap: var(--space-2) var(--space-6);
   align-items: center;
-  padding: 4px 16px;
-  font-size: 13px;
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--font-aux);
   color: var(--el-text-color-regular);
 
   &__item b {
-    margin-left: 4px;
+    margin-left: var(--space-1);
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
@@ -967,8 +967,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 16px 0 12px;
-  font-size: 14px;
+  margin: var(--space-4) 0 var(--space-3);
+  font-size: var(--font-body);
   font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 
@@ -977,7 +977,7 @@ onMounted(() => {
   }
 
   .section-action {
-    font-size: 13px;
+    font-size: var(--font-aux);
   }
 }
 
@@ -995,24 +995,24 @@ onMounted(() => {
 
 .cell-tip {
   display: block;
-  margin-top: 2px;
-  font-size: 12px;
+  margin-top: calc(var(--space-1) / 2);
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
 }
 
 .form-tip {
-  font-size: 12px;
+  font-size: var(--font-tip);
   line-height: 1.4;
   color: var(--el-text-color-secondary);
 }
 
 .rate-rule-tip {
-  margin-top: 12px;
+  margin-top: var(--space-3);
 }
 
 .dialog-footer {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   justify-content: flex-end;
 }
 </style>
