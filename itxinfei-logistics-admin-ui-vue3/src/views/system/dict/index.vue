@@ -410,7 +410,7 @@ onMounted(() => {
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 14px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
     white-space: nowrap;
   }
@@ -424,7 +424,7 @@ onMounted(() => {
   }
 
   &__item.is-active &__name {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-color-primary);
   }
 

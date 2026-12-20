@@ -325,7 +325,7 @@ onMounted(loadAging);
 
 .ar-summary__value {
   font-size: var(--font-title);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--text-title);
 }
@@ -337,7 +337,7 @@ onMounted(loadAging);
 }
 
 .ar-danger {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--state-danger);
 }
 </style>

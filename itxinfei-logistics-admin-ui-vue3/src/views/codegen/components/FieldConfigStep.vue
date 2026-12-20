@@ -357,7 +357,7 @@ onBeforeUnmount(() => {
     border-radius: 10px;
 
     b {
-      font-weight: 600;
+      font-weight: var(--font-weight-semibold);
       color: var(--el-text-color-primary);
     }
 
@@ -417,7 +417,7 @@ onBeforeUnmount(() => {
       overflow: hidden;
       text-overflow: ellipsis;
       font-size: 14px;
-      font-weight: 600;
+      font-weight: var(--font-weight-semibold);
       color: var(--el-text-color-primary);
       white-space: nowrap;
     }

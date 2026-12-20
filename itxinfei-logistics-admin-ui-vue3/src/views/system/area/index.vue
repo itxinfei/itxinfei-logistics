@@ -510,7 +510,7 @@ onMounted(async () => {
   }
 
   &.is-current {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
     cursor: default;
   }
@@ -559,7 +559,7 @@ onMounted(async () => {
   gap: 8px;
   align-items: center;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }
 

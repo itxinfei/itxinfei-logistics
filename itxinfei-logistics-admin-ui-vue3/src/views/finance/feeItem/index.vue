@@ -498,7 +498,7 @@ onMounted(() => {
   &__value {
     margin-top: 6px;
     font-size: 24px;
-    font-weight: 700;
+    font-weight: var(--font-weight-bold);
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
     color: var(--el-text-color-primary);
@@ -539,7 +539,7 @@ onMounted(() => {
 
   &__item b {
     margin-left: 4px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 }
@@ -548,7 +548,7 @@ onMounted(() => {
 .gen-section-title {
   margin: 16px 0 12px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 
   &:first-child {
@@ -577,7 +577,7 @@ onMounted(() => {
     b {
       margin-left: 4px;
       font-size: 18px;
-      font-weight: 700;
+      font-weight: var(--font-weight-bold);
       font-variant-numeric: tabular-nums;
       color: var(--el-color-primary);
     }
@@ -602,7 +602,7 @@ onMounted(() => {
 }
 
 .amount-num {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--el-text-color-primary);
 }

@@ -803,7 +803,7 @@ onMounted(() => {
     width: 24px;
     height: 24px;
     font-size: 12px;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     color: var(--el-color-primary);
     background: var(--el-color-primary-light-9);
     border-radius: 50%;

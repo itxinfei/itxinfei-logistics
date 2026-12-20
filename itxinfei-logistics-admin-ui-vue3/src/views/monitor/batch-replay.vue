@@ -198,29 +198,29 @@ const batchMapRef = ref<InstanceType<typeof TrackBatchMap> | null>(null);
 .batch-replay {
   display: flex;
   gap: 16px;
-  padding: 16px;
   height: calc(100vh - 56px);
+  padding: 16px;
 
   &__side {
-    width: 360px;
     flex-shrink: 0;
+    width: 360px;
     padding: 16px;
-    background: #fff;
-    border-radius: 8px;
-    border: 1px solid #eef0f3;
     overflow-y: auto;
+    background: #fff;
+    border: 1px solid #eef0f3;
+    border-radius: 8px;
   }
 
   &__title {
-    font-size: 16px;
-    font-weight: 600;
     margin: 0 0 16px;
+    font-size: 16px;
+    font-weight: var(--font-weight-semibold);
     small {
       display: block;
-      font-size: 12px;
-      color: #86909c;
-      font-weight: 400;
       margin-top: 4px;
+      font-size: 12px;
+      font-weight: var(--font-weight-regular);
+      color: #86909c;
     }
   }
 
@@ -229,41 +229,41 @@ const batchMapRef = ref<InstanceType<typeof TrackBatchMap> | null>(null);
   &__label {
     display: flex;
     justify-content: space-between;
-    font-size: 13px;
-    font-weight: 500;
-    color: #333;
     margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: var(--font-weight-medium);
+    color: #333;
   }
 
   &__count {
     font-family: ui-monospace, monospace;
     font-size: 12px;
+    font-weight: var(--font-weight-semibold);
     color: #14b8a6;
-    font-weight: 600;
   }
 
   &__hint {
+    margin-top: 4px;
     font-size: 12px;
     color: #86909c;
-    margin-top: 4px;
   }
 
   &__btn {
     width: 100%;
     padding: 10px 16px;
     font-size: 14px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
+    color: #333;
     cursor: pointer;
+    background: #f7f8fa;
     border: 1px solid #d0d3d8;
     border-radius: 6px;
-    background: #f7f8fa;
-    color: #333;
     transition: all 0.15s;
 
     &.is-primary {
-      border-color: #14b8a6;
-      background: #14b8a6;
       color: #fff;
+      background: #14b8a6;
+      border-color: #14b8a6;
       &:hover { background: #0fa095; }
     }
 
@@ -271,21 +271,21 @@ const batchMapRef = ref<InstanceType<typeof TrackBatchMap> | null>(null);
   }
 
   &__footer {
+    padding-top: 12px;
     margin-top: 16px;
     font-size: 12px;
     color: #86909c;
-    padding-top: 12px;
     border-top: 1px dashed #eef0f3;
   }
 
   &__map {
+    position: relative;
     flex: 1;
     min-width: 0;
-    background: #fff;
-    border-radius: 8px;
-    border: 1px solid #eef0f3;
     overflow: hidden;
-    position: relative;
+    background: #fff;
+    border: 1px solid #eef0f3;
+    border-radius: 8px;
   }
 
   &__empty {
@@ -297,7 +297,7 @@ const batchMapRef = ref<InstanceType<typeof TrackBatchMap> | null>(null);
     justify-content: center;
     color: #86909c;
     text-align: center;
-    p { font-size: 15px; margin: 0 0 8px; }
+    p { margin: 0 0 8px; font-size: 15px; }
     small { font-size: 12px; }
   }
 }

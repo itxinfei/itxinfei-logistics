@@ -127,7 +127,7 @@ onMounted(fetchInfo);
 }
 
 .cache-monitor__title {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .cache-monitor__sub {

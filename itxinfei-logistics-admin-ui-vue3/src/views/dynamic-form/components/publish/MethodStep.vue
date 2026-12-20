@@ -97,7 +97,7 @@ const emit = defineEmits<{
     gap: 10px;
     align-items: center;
     font-size: 15px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 
@@ -109,7 +109,7 @@ const emit = defineEmits<{
 
   &__name-en {
     font-size: 11px;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     color: var(--el-text-color-placeholder);
     letter-spacing: 1px;
   }

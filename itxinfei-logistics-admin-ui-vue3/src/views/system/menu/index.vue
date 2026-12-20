@@ -1447,7 +1447,7 @@ onMounted(() => {
 
 /* 目录是最外层的结构节点，加粗以突出层级 */
 .menu-name-cell__text.is-catalog {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .menu-form {

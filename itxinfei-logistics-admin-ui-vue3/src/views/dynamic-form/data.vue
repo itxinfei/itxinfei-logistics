@@ -355,7 +355,7 @@ async function handleExport(): Promise<void> {
 <style lang="scss" scoped>
 .data-toolbar__title {
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }
 

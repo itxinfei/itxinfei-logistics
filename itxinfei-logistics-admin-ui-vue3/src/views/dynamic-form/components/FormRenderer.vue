@@ -102,7 +102,7 @@ function handleSubmit(): void {
 
   &__title {
     font-size: 16px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 

@@ -370,7 +370,7 @@ onMounted(loadScorecard);
 
 .kpi-summary__value {
   font-size: var(--font-sub);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-title);
 }
 
@@ -420,7 +420,7 @@ onMounted(loadScorecard);
 
 .kpi-buckets__value {
   font-size: var(--font-sub);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-title);
 }
 

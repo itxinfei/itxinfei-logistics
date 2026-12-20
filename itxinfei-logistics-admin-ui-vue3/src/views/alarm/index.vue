@@ -483,7 +483,7 @@ onMounted(() => {
 }
 
 .alarm-page__loc-address {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .alarm-page__loc-coords {

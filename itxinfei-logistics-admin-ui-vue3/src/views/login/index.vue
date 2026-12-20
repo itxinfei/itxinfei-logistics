@@ -406,7 +406,7 @@ onMounted(() => getCaptcha());
 
 .lp-scene__name {
   font-size: var(--login-brand-name-size);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   line-height: 1.2;
   color: var(--login-scene-title);
   letter-spacing: 0.1em;
@@ -432,7 +432,7 @@ onMounted(() => getCaptcha());
 .lp-scene__title {
   margin: 0;
   font-size: var(--font-display);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   line-height: 1.25;
   color: var(--login-scene-title);
   letter-spacing: -0.01em;
@@ -507,7 +507,7 @@ onMounted(() => getCaptcha());
 .login-card__title {
   margin: 0 0 var(--space-6);
   font-size: var(--font-title);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   line-height: 28px;
   color: var(--el-text-color-primary);
   text-wrap: balance;
@@ -618,7 +618,7 @@ onMounted(() => getCaptcha());
   width: 100%;
   /* 覆盖 Element large 档的 40px，统一到 44px 触控最小值 */
   height: var(--el-component-size-large);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   /* 圆角沿用 Element 默认 6px（= 规范 radius-md「标准按钮」档），高于输入框 4px 保留层级差 */
   transition: transform 0.12s var(--ease-out);
 }

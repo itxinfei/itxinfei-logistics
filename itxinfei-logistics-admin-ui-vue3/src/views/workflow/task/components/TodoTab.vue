@@ -385,7 +385,7 @@ onMounted(() => {
       justify-content: space-between;
       margin-bottom: 8px;
       font-size: 14px;
-      font-weight: 600;
+      font-weight: var(--font-weight-semibold);
       color: var(--el-text-color-primary);
     }
   }

@@ -48,7 +48,7 @@ defineProps<{
     display: flex;
     gap: 8px;
     align-items: center;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 

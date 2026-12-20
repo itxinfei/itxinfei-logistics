@@ -484,7 +484,7 @@ onMounted(async () => {
 }
 
 .ops-title {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .ops-sub {

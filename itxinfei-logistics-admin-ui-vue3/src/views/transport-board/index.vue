@@ -445,7 +445,7 @@ onMounted(loadBoard);
 
 .board-title {
   font-size: 18px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }
 
@@ -500,7 +500,7 @@ onMounted(loadBoard);
     width: 20px;
     height: 20px;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-color-white);
     background: var(--el-color-primary);
     border-radius: 50%;
@@ -508,14 +508,14 @@ onMounted(loadBoard);
 
   &__name {
     font-size: 14px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 
   &__count {
     margin-top: 10px;
     font-size: 26px;
-    font-weight: 700;
+    font-weight: var(--font-weight-bold);
     font-variant-numeric: tabular-nums;
     line-height: 1;
     color: var(--el-color-primary);
@@ -563,7 +563,7 @@ onMounted(loadBoard);
   &__title {
     margin: 16px 0 12px;
     font-size: 14px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 }

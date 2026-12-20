@@ -144,12 +144,12 @@ function describe(stage: ProcessStageItem): string {
     align-items: center;
     justify-content: space-between;
     min-height: 24px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
 
     /* 未经过环节整体弱化，与已办/进行中形成层级差 */
     &.is-skipped {
-      font-weight: 400;
+      font-weight: var(--font-weight-regular);
       color: var(--el-text-color-secondary);
     }
   }

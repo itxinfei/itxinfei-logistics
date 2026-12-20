@@ -280,7 +280,7 @@ function handleSave() {
   color: var(--el-text-color-secondary);
 }
 .subject-name {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 .form-tip {
   width: 100%;

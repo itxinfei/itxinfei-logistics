@@ -184,7 +184,7 @@ const dirReady = computed(() => {
       padding-bottom: 8px;
       margin-bottom: 12px;
       font-size: 14px;
-      font-weight: 600;
+      font-weight: var(--font-weight-semibold);
       color: var(--el-text-color-primary);
       border-bottom: 1px solid var(--el-border-color-lighter);
 
@@ -257,7 +257,7 @@ const dirReady = computed(() => {
 
         .progress-title {
           font-size: 13px;
-          font-weight: 500;
+          font-weight: var(--font-weight-medium);
           color: var(--el-text-color-primary);
         }
 

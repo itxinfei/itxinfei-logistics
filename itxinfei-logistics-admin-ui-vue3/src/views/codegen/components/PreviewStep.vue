@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
           gap: 4px;
           align-items: center;
           font-size: 13px;
-          font-weight: 500;
+          font-weight: var(--font-weight-medium);
           color: var(--el-text-color-secondary);
         }
       }
@@ -362,7 +362,7 @@ onBeforeUnmount(() => {
 
         .header-title {
           font-size: 14px;
-          font-weight: 600;
+          font-weight: var(--font-weight-semibold);
           color: var(--el-text-color-primary);
         }
 
@@ -406,7 +406,7 @@ onBeforeUnmount(() => {
         }
 
         .el-tree-node.is-current > .el-tree-node__content {
-          font-weight: 500;
+          font-weight: var(--font-weight-medium);
           color: var(--el-color-primary);
           background: var(--el-color-primary-light-9);
         }

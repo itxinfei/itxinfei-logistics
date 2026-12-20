@@ -758,7 +758,7 @@ onMounted(loadList);
 .pickup-dispatch-detail__title {
   margin: 0 0 12px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }
 

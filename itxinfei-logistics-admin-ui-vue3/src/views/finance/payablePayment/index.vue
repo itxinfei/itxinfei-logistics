@@ -333,7 +333,7 @@ loadList();
 }
 
 .amount-strong {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--el-color-danger);
 }

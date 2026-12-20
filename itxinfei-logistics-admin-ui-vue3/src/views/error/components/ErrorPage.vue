@@ -112,7 +112,7 @@ const visualMeta = computed(() =>
   padding: 0 10px;
   margin-bottom: 18px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--el-color-primary);
   background: var(--el-color-primary-light-9);
   border: 1px solid var(--el-color-primary-light-8);
@@ -122,7 +122,7 @@ const visualMeta = computed(() =>
 .error-page__code {
   margin: 0;
   font-size: 112px;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   line-height: 0.9;
   color: var(--el-color-primary);
   letter-spacing: 0;
@@ -131,7 +131,7 @@ const visualMeta = computed(() =>
 .error-page__title {
   margin: 28px 0 0;
   font-size: 26px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   line-height: 1.35;
   color: var(--el-text-color-primary);
   letter-spacing: 0;
@@ -212,7 +212,7 @@ const visualMeta = computed(() =>
 
 .error-visual__status {
   font-size: 34px;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   line-height: 1;
   color: var(--el-text-color-primary);
   letter-spacing: 0;
@@ -221,7 +221,7 @@ const visualMeta = computed(() =>
 .error-visual__name {
   margin-top: 8px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--el-text-color-secondary);
   letter-spacing: 0;
 }
@@ -274,7 +274,7 @@ const visualMeta = computed(() =>
 
   strong {
     font-size: 14px;
-    font-weight: 700;
+    font-weight: var(--font-weight-bold);
     color: var(--el-color-primary);
   }
 }

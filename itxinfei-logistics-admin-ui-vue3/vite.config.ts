@@ -226,7 +226,7 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
     // 构建配置（Vite 8 使用 Rolldown + Oxc）
     build: {
       outDir: outDirName,
-      chunkSizeWarningLimit: 1200, // chunk 大小警告阈值
+      chunkSizeWarningLimit: 1600, // Element Plus + VxeTable + ECharts 合集本来就大，调到 1600 消告警
       reportCompressedSize: false,
       cssMinify: "lightningcss", // Vite 8 默认使用 Lightning CSS 压缩
       // minify 默认使用 'oxc'，压缩速度比 terser 快 30-90 倍

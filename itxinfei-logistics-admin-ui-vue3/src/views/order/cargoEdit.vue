@@ -49,7 +49,7 @@ function reload() {
   margin-right: 12px;
 
   &__tag {
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
   }
 }
 </style>

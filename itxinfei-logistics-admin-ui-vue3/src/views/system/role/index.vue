@@ -911,7 +911,7 @@ onMounted(() => {
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 14px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
     white-space: nowrap;
   }
@@ -970,7 +970,7 @@ onMounted(() => {
 
   &__title {
     font-size: 14px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 
@@ -980,7 +980,7 @@ onMounted(() => {
     align-items: center;
 
     &.is-group {
-      font-weight: 600;
+      font-weight: var(--font-weight-semibold);
     }
 
     .el-checkbox {

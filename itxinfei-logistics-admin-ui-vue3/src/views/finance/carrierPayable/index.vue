@@ -471,7 +471,7 @@ function downloadCsv(rows: Record<string, string>[], carrierId: string, month: s
 
 // 金额强调：等宽数字，避免列内数字抖动（与 freightBill/driverSettlement 同款口径）
 .amount-strong {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--el-color-danger);
 }
@@ -485,7 +485,7 @@ function downloadCsv(rows: Record<string, string>[], carrierId: string, month: s
   display: flex;
   gap: var(--space-2);
   align-items: center;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .monthly-form {
@@ -511,7 +511,7 @@ function downloadCsv(rows: Record<string, string>[], carrierId: string, month: s
 .monthly-card__value {
   margin-top: var(--space-1);
   font-size: var(--font-title);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--el-text-color-primary);
 }

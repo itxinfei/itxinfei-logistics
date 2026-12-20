@@ -528,7 +528,7 @@ onMounted(() => {
 
 .fuel-summary__value {
   font-size: var(--font-title);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--text-title);
 }
@@ -536,7 +536,7 @@ onMounted(() => {
 .fuel-summary__value em {
   font-size: var(--font-tip);
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   color: var(--text-caption);
 }
 

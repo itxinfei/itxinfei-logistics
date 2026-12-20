@@ -799,7 +799,7 @@ watch(mode, (next) => {
 }
 
 .vehicle-item__plate {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }
 
@@ -891,7 +891,7 @@ watch(mode, (next) => {
 
 .batch-bar__title {
   font-size: var(--font-aux);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-title);
 }
 

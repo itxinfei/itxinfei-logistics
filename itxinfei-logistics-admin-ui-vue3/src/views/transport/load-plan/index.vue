@@ -591,14 +591,14 @@ onMounted(loadList);
 
 .lp-detail__title {
   font-size: var(--font-sub);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-title);
 }
 
 .lp-detail__block-title {
   margin-bottom: var(--space-2);
   font-size: var(--font-body);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-title);
 }
 </style>

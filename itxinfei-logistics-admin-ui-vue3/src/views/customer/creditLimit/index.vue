@@ -398,7 +398,7 @@ onMounted(loadList);
 }
 
 .amount-num {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--el-text-color-primary);
 
@@ -411,7 +411,7 @@ onMounted(loadList);
 .gen-section-title {
   margin: var(--space-4) 0 var(--space-3);
   font-size: var(--font-sub);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-title);
 
   &:first-child {

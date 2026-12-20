@@ -1172,7 +1172,7 @@ onBeforeUnmount(() => {
 .profile-hero__name {
   margin: 0;
   font-size: 22px;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   line-height: 30px;
   color: var(--el-text-color-primary);
 }
@@ -1245,7 +1245,7 @@ onBeforeUnmount(() => {
 .profile-card__title {
   margin: 0;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   line-height: 22px;
   color: var(--el-text-color-primary);
 }
@@ -1344,7 +1344,7 @@ onBeforeUnmount(() => {
   margin-left: 2px;
   font-size: 12px;
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   color: var(--el-text-color-secondary);
 }
 
@@ -1420,7 +1420,7 @@ onBeforeUnmount(() => {
   gap: 8px;
   align-items: center;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }
 

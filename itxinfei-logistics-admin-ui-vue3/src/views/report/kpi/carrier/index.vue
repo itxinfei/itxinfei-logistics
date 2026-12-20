@@ -221,7 +221,7 @@ onMounted(loadList);
 
 .ck-summary__value {
   font-size: var(--font-sub);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-title);
 }
 

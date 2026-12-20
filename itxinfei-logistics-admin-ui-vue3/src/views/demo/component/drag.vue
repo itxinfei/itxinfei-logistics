@@ -91,7 +91,7 @@ const userList = ref([
   .drag-item {
     padding: 12px;
     margin-bottom: 8px;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     text-align: center;
     cursor: grab;
     border-radius: 6px;

@@ -163,7 +163,7 @@ $code-font: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
   &__title {
     margin: 0;
     font-size: 20px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     line-height: 28px;
     color: var(--el-text-color-primary);
   }
@@ -236,7 +236,7 @@ $code-font: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
   &__title {
     margin: 0;
     font-size: 15px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     line-height: 22px;
     color: var(--el-text-color-primary);
   }
@@ -277,7 +277,7 @@ $code-font: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
 
   &__label {
     font-size: 12px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-regular);
   }
 

@@ -115,7 +115,7 @@ const submit = async () => {
 }
 
 .reset-alert :deep(.el-alert__title) {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--el-text-color-regular);
 }
 

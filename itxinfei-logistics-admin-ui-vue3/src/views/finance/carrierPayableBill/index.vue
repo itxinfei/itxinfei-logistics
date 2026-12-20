@@ -618,13 +618,13 @@ loadList();
 }
 
 .amount-strong {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--el-color-danger);
 }
 
 .amount-diff {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--el-color-warning);
 }
@@ -649,7 +649,7 @@ loadList();
   display: flex;
   gap: var(--space-2);
   align-items: center;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .bill-cards {
@@ -671,7 +671,7 @@ loadList();
 .bill-card__value {
   margin-top: var(--space-1);
   font-size: var(--font-title);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--el-text-color-primary);
 }
@@ -684,7 +684,7 @@ loadList();
 .section-title {
   margin: var(--space-4) 0 var(--space-2);
   font-size: var(--font-sub);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-title);
 }
 

@@ -1388,7 +1388,7 @@ onMounted(loadList);
 .order-detail__title {
   margin: 16px 0 12px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }
 
@@ -1449,7 +1449,7 @@ onMounted(loadList);
 .order-create__amount {
   margin-right: auto;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--el-color-danger);
 }

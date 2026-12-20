@@ -89,6 +89,12 @@
   --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   --font-num: ui-monospace, "SF Mono", Consolas, monospace;
 
+  /* 字重阶梯：与 font-size 配合形成视觉层级 */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
   /* 登录左栏满铺主视觉（亮色主题：顶部降遮罩让实景透出，文字带保持高遮盖保证可读；仅登录页使用，token 定义文件允许字面量） */
   --login-scene-overlay: linear-gradient(
     180deg,

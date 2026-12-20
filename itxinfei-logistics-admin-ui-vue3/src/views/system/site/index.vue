@@ -291,7 +291,7 @@ onMounted(() => {
   &__title {
     margin: 0 0 var(--space-1);
     font-size: var(--font-sub);
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--text-title);
   }
 

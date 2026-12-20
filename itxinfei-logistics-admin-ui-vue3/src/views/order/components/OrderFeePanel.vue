@@ -213,7 +213,7 @@ async function handleSave() {
 }
 
 .order-fee-panel__total-amount {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--el-color-danger);
 }
 </style>

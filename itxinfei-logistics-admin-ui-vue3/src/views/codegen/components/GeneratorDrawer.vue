@@ -574,13 +574,13 @@ defineExpose({ open });
     gap: 8px;
     align-items: center;
     font-size: 14px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 
   .ai-bar-state {
     font-size: 12px;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     color: var(--el-text-color-secondary);
   }
 
@@ -590,7 +590,7 @@ defineExpose({ open });
     color: var(--el-text-color-secondary);
 
     b {
-      font-weight: 600;
+      font-weight: var(--font-weight-semibold);
       color: var(--el-color-primary);
     }
   }
@@ -625,7 +625,7 @@ defineExpose({ open });
 }
 .ai-diff-field {
   margin-right: 6px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 .ai-diff-from {
   padding: 1px 6px;
@@ -640,7 +640,7 @@ defineExpose({ open });
 }
 .ai-diff-to {
   padding: 1px 6px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--el-color-primary);
   background: var(--el-color-primary-light-9);
   border-radius: 4px;

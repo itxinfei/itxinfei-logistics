@@ -965,7 +965,7 @@ onMounted(() => {
 
 .detail-section-title {
   font-size: var(--el-font-size-base);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }
 

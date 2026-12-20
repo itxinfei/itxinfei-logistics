@@ -1315,7 +1315,7 @@ onBeforeUnmount(() => {
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 13px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -1429,7 +1429,7 @@ onBeforeUnmount(() => {
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 13px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     white-space: nowrap;
   }
 
@@ -1505,7 +1505,7 @@ onBeforeUnmount(() => {
 
   &__title {
     flex-shrink: 0;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     white-space: nowrap;
   }
 
@@ -1574,7 +1574,7 @@ onBeforeUnmount(() => {
     &-plate {
       overflow: hidden;
       text-overflow: ellipsis;
-      font-weight: 600;
+      font-weight: var(--font-weight-semibold);
       white-space: nowrap;
     }
 

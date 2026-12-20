@@ -227,7 +227,7 @@ function formatTs(ts?: number | null): string {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .machine-box {
