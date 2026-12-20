@@ -5,6 +5,7 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
@@ -67,4 +68,27 @@ public interface DispatchOpsFeign {
     @GetMapping("/dispatch-intervene/records")
     Result interveneRecords(@RequestParam("orgId") Long orgId,
                             @RequestParam(value = "limit", required = false) Integer limit);
+
+    // ---------- FEAT-006 人工排线 / 波次 ----------
+    // 口径：一张排线即一波，生成时定执行顺序 seq + 预计里程；整批指派/撤回复用配载链路（批3）。
+
+    /** 生成排线（订单ids + 线路id可空 + 备注） */
+    @PostMapping("/routePlan/generate")
+    Result routePlanGenerate(@RequestBody Map<String, Object> body);
+
+    /** 排线分页 */
+    @GetMapping("/routePlan/page")
+    Result routePlanPage(@RequestParam(value = "page", required = false) Integer page,
+                         @RequestParam(value = "pageSize", required = false) Integer pageSize,
+                         @RequestParam(value = "status", required = false) Integer status,
+                         @RequestParam(value = "lineId", required = false) Long lineId);
+
+    /** 排线详情（含按 seq 升序的执行顺序） */
+    @GetMapping("/routePlan/{id}")
+    Result routePlanDetail(@PathVariable("id") Long id);
+
+    /** 取消排线（仅草稿态） */
+    @PutMapping("/routePlan/{id}/cancel")
+    Result routePlanCancel(@PathVariable("id") Long id,
+                           @RequestParam(value = "reason", required = false) String reason);
 }
