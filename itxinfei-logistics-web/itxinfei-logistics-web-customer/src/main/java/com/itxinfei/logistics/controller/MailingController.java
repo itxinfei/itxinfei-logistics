@@ -263,6 +263,11 @@ public class MailingController {
         OrderDTO orderAddDto = buildOrderAndPrice(entity, memberId);
         log.info("结果：{}", orderAddDto);
         Result result = Result.ok().put("amount", orderAddDto.getAmount().toString());
+        // FEAT-003：协议过期/未命中回落时把原因回给客户端提示（无回落不回传）
+        if (org.apache.commons.lang3.StringUtils.isNotBlank(orderAddDto.getFallbackReason())) {
+            result.put("priceBasis", org.apache.commons.lang3.StringUtils.defaultString(orderAddDto.getPriceBasis()));
+            result.put("fallbackReason", orderAddDto.getFallbackReason());
+        }
         log.info("返回结果：{}", result);
         return result;
     }
@@ -398,7 +403,13 @@ public class MailingController {
         }
 
         pickupDispatchTaskFeign.save(pickupDispatchTaskDTO);
-        return Result.ok().put("amount", orderDTO.getAmount());
+        Result saveResult = Result.ok().put("amount", orderDTO.getAmount());
+        // FEAT-003：下单结果同样回传计价依据与回落原因，客户端可提示"协议未生效已按标准价"
+        if (org.apache.commons.lang3.StringUtils.isNotBlank(orderDTO.getFallbackReason())) {
+            saveResult.put("priceBasis", org.apache.commons.lang3.StringUtils.defaultString(orderDTO.getPriceBasis()));
+            saveResult.put("fallbackReason", orderDTO.getFallbackReason());
+        }
+        return saveResult;
     }
 
     /**

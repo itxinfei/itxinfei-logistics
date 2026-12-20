@@ -31,6 +31,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +68,9 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
     @Autowired
     private CustomIdGenerator idGenerator;
 
+    /** FEAT-003：订单快照只读查询（用于账单详情展示各订单计价依据） */
+    @Autowired
+    private com.itxinfei.logistics.mapper.OrderMapper orderMapper;
     /** 毛利差额率告警阈值（默认 2%，可用 finance.reconcile.diff-threshold 覆盖） */
     @Value("${finance.reconcile.diff-threshold:0.02}")
     private BigDecimal diffThreshold;
@@ -257,6 +261,23 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         }
         vo.put("claimDeductByOrder", claimDeductByOrder);
         vo.put("claimDeductTotal", claimDeductTotal);
+
+        // FEAT-003：账单详情展示各订单的计价依据（协议价/规则价）与规则版本，便于对账追溯
+        List<Map<String, Object>> priceSources = new java.util.ArrayList<>();
+        if (!orderIds.isEmpty()) {
+            for (com.itxinfei.logistics.entity.Order order : orderMapper.selectBatchIds(orderIds)) {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("orderId", order.getId());
+                item.put("orderNo", order.getOrderNo());
+                item.put("amount", order.getAmount());
+                item.put("priceBasis", order.getPriceBasis());
+                item.put("hitAgreementId", order.getHitAgreementId());
+                item.put("ruleVersion", order.getRuleVersion());
+                item.put("fallbackReason", order.getFallbackReason());
+                priceSources.add(item);
+            }
+        }
+        vo.put("priceSources", priceSources);
         return vo;
     }
 
