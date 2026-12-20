@@ -3,6 +3,16 @@
   "version": "0.1.0",
   "description": "心飞物流 TMS 只读 MCP server：订单 / 运单 / 运输轨迹 / 人工排线查询",
   "type": "module",
+  "mcpName": "io.github.itxinfei/itxinfei-logistics-mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/itxinfei/itxinfei-logistics.git",
+    "directory": "mcp-server"
+  },
+  "homepage": "https://github.com/itxinfei/itxinfei-logistics/tree/master/mcp-server#readme",
+  "bugs": {
+    "url": "https://github.com/itxinfei/itxinfei-logistics/issues"
+  },
   "bin": {
     "itxinfei-logistics-mcp": "dist/index.js"
   },

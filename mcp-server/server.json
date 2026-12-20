@@ -1,0 +1,44 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.itxinfei/itxinfei-logistics-mcp",
+  "title": "心飞物流 TMS（只读查询）",
+  "description": "心飞物流 TMS 只读 MCP server：订单/运单/运输轨迹/人工排线查询",
+  "repository": {
+    "url": "https://github.com/itxinfei/itxinfei-logistics",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "itxinfei-logistics-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "XINFEI_BASE_URL",
+          "description": "TMS 网关地址（含 /api），默认 http://localhost:8760/api",
+          "isRequired": false,
+          "format": "string",
+          "default": "http://localhost:8760/api"
+        },
+        {
+          "name": "XINFEI_TOKEN",
+          "description": "登录后获取的 Sa-Token 令牌（token 请求头值），仅保存在本机环境变量中",
+          "isRequired": true,
+          "format": "string",
+          "isSecret": true
+        },
+        {
+          "name": "XINFEI_TIMEOUT",
+          "description": "单次请求超时秒数",
+          "isRequired": false,
+          "format": "number",
+          "default": "15"
+        }
+      ]
+    }
+  ]
+}
