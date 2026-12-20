@@ -821,8 +821,8 @@ onMounted(() => {
 /* ---------- 打印视图（A4 版式，@media print 只输出本区域） ---------- */
 .print-area {
   padding: var(--space-5);
-  color: #1f2329;
-  background: #fff;
+  color: var(--text-title);
+  background: var(--surface-card);
 
   &__head {
     display: flex;
@@ -841,12 +841,12 @@ onMounted(() => {
   &__no {
     margin: 0;
     font-size: var(--el-font-size-small);
-    color: #4b5563;
+    color: var(--text-body);
   }
 
   &__meta {
     font-size: var(--el-font-size-small);
-    color: #4b5563;
+    color: var(--text-body);
     text-align: right;
 
     p {
@@ -869,7 +869,7 @@ onMounted(() => {
 
     th {
       width: 18%;
-      background: #f2f4f7;
+      background: var(--surface-page);
     }
   }
 
@@ -886,7 +886,7 @@ onMounted(() => {
     }
 
     thead th {
-      background: #f2f4f7;
+      background: var(--surface-page);
     }
 
     tfoot td {
@@ -894,7 +894,7 @@ onMounted(() => {
     }
 
     .print-area__empty {
-      color: #6b7280;
+      color: var(--text-caption);
       text-align: center;
     }
   }
