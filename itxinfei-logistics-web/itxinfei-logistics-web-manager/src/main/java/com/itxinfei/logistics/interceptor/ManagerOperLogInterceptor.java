@@ -19,6 +19,11 @@ import java.util.Map;
  * itxinfei-logistics-auth /internal/log 统一落 sys_operation_log（本服务为纯 BFF 无数据源）。
  * 操作人优先 token 会话账号（manager 有 sa-token），回退网关 userid 头。
  * 上报失败静默吞掉（fallback 只告警），绝不打断业务请求。
+ *
+ * <p>GET 仅两类关键动作入审计：①「查看明文」URI 以 {@code /plaintext} 结尾（会员身份证、承运商/车辆/司机证件等
+ * reveal 端点）；②「导出」URI 以 {@code /export} 或 {@code -export} 结尾（KPI、决策日志、索赔、运费审批、
+ * 对账单、承运商月结等）。打码字段的明文查看与数据导出都属敏感动作，必须按人留痕；
+ * 其余 GET 不入审计，避免日志被打爆。</p>
  */
 @Slf4j
 @Component
@@ -45,17 +50,32 @@ public class ManagerOperLogInterceptor implements HandlerInterceptor {
         try {
             String method = request.getMethod().toUpperCase();
             String uri = request.getRequestURI();
-            if (!ACTION_BY_METHOD.containsKey(method) || uri.startsWith("/internal/")
-                    || uri.startsWith("/actuator/") || uri.startsWith("/error")) {
+            if (uri.startsWith("/internal/") || uri.startsWith("/actuator/") || uri.startsWith("/error")) {
                 return;
+            }
+            // GET 只有「查看明文」与「导出」入审计；写请求按方法归类
+            String actionType;
+            if ("GET".equals(method)) {
+                if (uri.endsWith("/plaintext")) {
+                    actionType = "查看明文";
+                } else if (uri.endsWith("/export") || uri.endsWith("-export")) {
+                    actionType = "导出";
+                } else {
+                    return;
+                }
+            } else {
+                actionType = ACTION_BY_METHOD.get(method);
+                if (actionType == null) {
+                    return;
+                }
             }
 
             Long start = (Long) request.getAttribute(ManagerOperLogInterceptor.class.getName() + ".start");
             AuditLogDTO dto = new AuditLogDTO();
             dto.setLogType("OPER");
             dto.setModule("manager");
-            dto.setActionType(ACTION_BY_METHOD.get(method));
-            dto.setTitle("manager·" + dto.getActionType());
+            dto.setActionType(actionType);
+            dto.setTitle("manager·" + actionType);
             dto.setRequestUri(uri);
             dto.setRequestMethod(method);
             dto.setIp(clientIp(request));

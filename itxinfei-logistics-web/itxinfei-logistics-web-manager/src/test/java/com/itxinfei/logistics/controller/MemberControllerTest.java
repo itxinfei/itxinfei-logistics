@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 /**
  * 管理端会员 BFF 单测（CMP-01③ / R6-4 / member:reveal）。
  *
- * <p>锁死本轮修复的两条口径：① 列表/详情的手机号与证件号必须展示脱敏；
+ * <p>锁死本轮修复的两条口径：① 列表/详情手机号明文展示（内部后台业务需要）、证件号仍展示脱敏；
  * ② 明文端点 {@code /{id}/plaintext} 必须原样返回明文（否则 reveal 权限形同虚设）；
  * ③ 编辑保存时若前端回传的是打码串，必须用库中现值回填，避免把打码串写回库。</p>
  *
@@ -60,10 +60,10 @@ class MemberControllerTest {
         return dto;
     }
 
-    // ---------- 分页 / 详情：展示脱敏 ----------
+    // ---------- 分页 / 详情：手机号明文，证件号脱敏 ----------
 
     @Test
-    void page_手机号与证件号均脱敏() {
+    void page_手机号明文_证件号脱敏() {
         List<MemberDTO> items = new ArrayList<>();
         items.add(member(MOBILE, ID_CARD));
         PageResponse<MemberDTO> resp = PageResponse.<MemberDTO>builder()
@@ -73,7 +73,7 @@ class MemberControllerTest {
 
         PageResponse<MemberDTO> result = controller.page(1, 10, null, null);
 
-        assertEquals(MOBILE_MASKED, result.getItems().get(0).getPhone());
+        assertEquals(MOBILE, result.getItems().get(0).getPhone());
         assertEquals(ID_CARD_MASKED, result.getItems().get(0).getIdCardNo());
         // 姓名等非敏感字段不应被改动
         assertEquals("韩雪宁", result.getItems().get(0).getName());
@@ -95,12 +95,12 @@ class MemberControllerTest {
     }
 
     @Test
-    void detail_手机号与证件号均脱敏() {
+    void detail_手机号明文_证件号脱敏() {
         when(memberFeign.detail(ID)).thenReturn(member(MOBILE, ID_CARD));
 
         MemberDTO result = controller.detail(ID);
 
-        assertEquals(MOBILE_MASKED, result.getPhone());
+        assertEquals(MOBILE, result.getPhone());
         assertEquals(ID_CARD_MASKED, result.getIdCardNo());
     }
 

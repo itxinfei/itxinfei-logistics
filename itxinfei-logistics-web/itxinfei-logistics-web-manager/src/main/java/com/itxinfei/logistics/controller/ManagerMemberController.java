@@ -32,13 +32,10 @@ public class ManagerMemberController {
                                         @RequestParam(name = "phone", required = false) String phone,
                                         @RequestParam(name = "status", required = false) Integer status) {
         PageResponse<MemberDTO> resp = memberFeign.page(page, pageSize, phone, status);
-        // CMP-01③：身份证号展示脱敏；明文经 /{id}/plaintext 授权获取
-        // R6-4：手机号为个人信息，列表同样脱敏（原先仅证件号脱敏，手机号漏口）
+        // 内部后台手机号按业务需要明文展示（客服联系/核对）；
+        // CMP-01③：身份证号仍展示脱敏，明文经 /{id}/plaintext 授权获取
         if (resp != null && resp.getItems() != null) {
-            resp.getItems().forEach(m -> {
-                m.setIdCardNo(SensitiveMasker.maskCertNo(m.getIdCardNo()));
-                m.setPhone(SensitiveMasker.maskPhone(m.getPhone()));
-            });
+            resp.getItems().forEach(m -> m.setIdCardNo(SensitiveMasker.maskCertNo(m.getIdCardNo())));
         }
         return resp;
     }
@@ -50,7 +47,6 @@ public class ManagerMemberController {
         MemberDTO dto = memberFeign.detail(id);
         if (dto != null) {
             dto.setIdCardNo(SensitiveMasker.maskCertNo(dto.getIdCardNo()));
-            dto.setPhone(SensitiveMasker.maskPhone(dto.getPhone()));
         }
         return dto;
     }
