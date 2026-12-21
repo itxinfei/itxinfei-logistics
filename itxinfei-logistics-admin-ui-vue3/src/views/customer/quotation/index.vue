@@ -68,32 +68,32 @@
             </el-empty>
             <el-empty v-else description="暂无报价单" />
           </template>
-          <el-table-column prop="quotationNo" label="报价单号" min-width="170" show-overflow-tooltip align="center" />
-          <el-table-column label="客户" min-width="150" align="center">
+          <el-table-column prop="quotationNo" label="报价单号" min-width="163" show-overflow-tooltip align="center" />
+          <el-table-column label="客户" min-width="145" align="center">
             <template #default="scope">
               <span>{{ scope.row.memberName || "-" }}</span>
               <span class="cell-sub">{{ scope.row.memberId }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="计价方式" width="100" align="center">
+          <el-table-column label="计价方式" width="98" align="center">
             <template #default="scope">{{ PRICE_TYPE_LABELS[scope.row.priceType] ?? scope.row.priceType }}</template>
           </el-table-column>
-          <el-table-column label="单价(元)" width="110" align="center">
+          <el-table-column label="单价(元)" width="107" align="center">
             <template #default="scope"><span class="amount-num">{{ money(scope.row.price) }}</span></template>
           </el-table-column>
-          <el-table-column label="有效期" min-width="200" align="center">
+          <el-table-column label="有效期" min-width="191" align="center">
             <template #default="scope">
               {{ scope.row.effectiveFrom }} ~ {{ scope.row.effectiveTo ?? "长期" }}
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="90" align="center">
+          <el-table-column label="状态" width="89" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)" effect="plain">
                 {{ QUOTATION_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="210" align="center">
+          <el-table-column label="操作" width="205" align="center">
             <template #default="scope">
               <el-button
                 v-if="scope.row.status === QuotationStatus.DRAFT"

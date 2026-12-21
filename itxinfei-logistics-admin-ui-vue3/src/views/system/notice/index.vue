@@ -114,7 +114,7 @@
             </template>
           </el-table-column>
           <!-- 创建时间与发布/撤回时间堆成两行，省一列宽度 -->
-          <el-table-column label="时间" width="175" align="center">
+          <el-table-column label="时间" width="148" align="center">
             <template #default="scope">
               <div class="page-cell-nowrap">{{ scope.row.createTime || "-" }}</div>
               <div

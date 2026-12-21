@@ -65,7 +65,7 @@
             <template #default="scope">
               <div class="expand-row">
                 <span class="expand-row__item">税号 <b>{{ (scope.row as InvoiceRecord).taxNo || "-" }}</b></span>
-                <span class="expand-row__item">邮寄地址 <b>{{ maskAddress((scope.row as InvoiceRecord).mailAddress) }}</b></span>
+                <span class="expand-row__item">邮寄地址 <b>{{ (scope.row as InvoiceRecord).mailAddress || "-" }}</b></span>
                 <span v-if="scope.row.status === InvoiceStatus.VOIDED" class="expand-row__item">
                   作废原因 <b>{{ (scope.row as InvoiceRecord).voidReason || "-" }}</b>
                 </span>
@@ -79,35 +79,35 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="发票号" min-width="170" show-overflow-tooltip align="center">
+          <el-table-column label="发票号" min-width="140" show-overflow-tooltip align="center">
             <template #default="scope">{{ (scope.row as InvoiceRecord).invoiceNo || "-" }}</template>
           </el-table-column>
-          <el-table-column label="客户" min-width="150" show-overflow-tooltip align="center">
+          <el-table-column label="客户" min-width="124" show-overflow-tooltip align="center">
             <template #default="scope">
               {{ (scope.row as InvoiceRecord).customerName
                 ? `${(scope.row as InvoiceRecord).customerName}（${(scope.row as InvoiceRecord).customerId}）`
                 : (scope.row as InvoiceRecord).customerId }}
             </template>
           </el-table-column>
-          <el-table-column label="开票金额(元)" width="130" align="center">
+          <el-table-column label="开票金额(元)" width="118" align="center">
             <template #default="scope">
               <span class="amount-strong">{{ money(scope.row.amount) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="票种" width="110" align="center">
+          <el-table-column label="票种" width="110" align="center" show-overflow-tooltip>
             <template #default="scope">{{ INVOICE_TYPE_LABELS[scope.row.type] ?? scope.row.type }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="90" align="center">
+          <el-table-column label="状态" width="86" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)" effect="plain">
                 {{ INVOICE_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="invoiceTime" label="开具时间" width="170" align="center">
+          <el-table-column prop="invoiceTime" label="开具时间" width="148" align="center">
             <template #default="scope">{{ (scope.row as InvoiceRecord).invoiceTime ?? "-" }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="240" align="center">
+          <el-table-column label="操作" width="216" align="center">
             <template #default="scope">
               <el-button
                 v-if="scope.row.status === InvoiceStatus.APPLIED"
@@ -260,7 +260,6 @@ import InvoiceAPI, {
   type InvoiceRecord,
 } from "@/api/invoice";
 import FreightBillAPI, { FreightBillStatus, type FreightBillRecord } from "@/api/freight-bill";
-import { maskAddress } from "@/utils/sensitive";
 
 defineOptions({ name: "Invoice" });
 

@@ -73,22 +73,22 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column prop="cardNo" label="编号" width="150" show-overflow-tooltip align="center" />
-          <el-table-column prop="cardName" label="名称" min-width="140" show-overflow-tooltip align="center" />
-          <el-table-column label="目的区域" min-width="180" show-overflow-tooltip align="center">
+          <el-table-column prop="cardNo" label="编号" width="138" show-overflow-tooltip align="center" />
+          <el-table-column prop="cardName" label="名称" min-width="130" show-overflow-tooltip align="center" />
+          <el-table-column label="目的区域" min-width="164" show-overflow-tooltip align="center">
             <template #default="scope">{{ regionText(scope.row as RateCardRecord) }}</template>
           </el-table-column>
-          <el-table-column label="生效区间" min-width="180" align="center">
+          <el-table-column label="生效区间" min-width="164" align="center">
             <template #default="scope">{{ effectiveRange(scope.row as RateCardRecord) }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="90" align="center">
+          <el-table-column label="状态" width="87" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)" effect="plain">
                 {{ RATE_CARD_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="220" align="center">
+          <el-table-column label="操作" width="208" align="center">
             <template #default="scope">
               <el-button
                 v-hasPerm="'finance:rate-card:save'"

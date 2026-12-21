@@ -65,35 +65,35 @@
             </el-empty>
             <el-empty v-else description="暂无对账单（点右上角「生成对账单」按承运商+账期归集）" />
           </template>
-          <el-table-column prop="billNo" label="对账单号" min-width="170" show-overflow-tooltip align="center"/>
-          <el-table-column prop="carrierId" label="承运商ID" min-width="140" show-overflow-tooltip align="center"/>
-          <el-table-column prop="periodMonth" label="账期" width="100" align="center"/>
-          <el-table-column label="账单总额(元)" width="130" align="center">
+          <el-table-column prop="billNo" label="对账单号" min-width="153" show-overflow-tooltip align="center"/>
+          <el-table-column prop="carrierId" label="承运商ID" min-width="129" show-overflow-tooltip align="center"/>
+          <el-table-column prop="periodMonth" label="账期" width="95" align="center"/>
+          <el-table-column label="账单总额(元)" width="121" align="center">
             <template #default="scope">
               <span class="amount-strong">{{ money(scope.row.totalAmount) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="差异合计(元)" width="120" align="center">
+          <el-table-column label="差异合计(元)" width="112" align="center">
             <template #default="scope">
               <span :class="scope.row.diffAmount ? 'amount-diff' : 'page-text-sub'">
                 {{ scope.row.diffAmount ? money(scope.row.diffAmount) : "0.00" }}
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="100" align="center">
+          <el-table-column label="状态" width="95" align="center">
             <template #default="scope">
               <el-tag :type="billStatusTagType(scope.row.status)" effect="plain">
                 {{ PAYABLE_BILL_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="确认时间" min-width="160" show-overflow-tooltip align="center">
+          <el-table-column label="确认时间" min-width="146" show-overflow-tooltip align="center">
             <template #default="scope">
               <span v-if="scope.row.confirmTime">{{ scope.row.confirmTime }}</span>
               <span v-else class="page-text-sub">-</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="150" align="center">
+          <el-table-column label="操作" width="149" align="center">
             <template #default="scope">
               <el-button link type="primary" @click="openDetail(scope.row as CarrierPayableBillRecord)">
                 详情

@@ -62,28 +62,28 @@
             </el-empty>
             <el-empty v-else description="暂无付款单（在对账单详情里申请付款）" />
           </template>
-          <el-table-column prop="paymentNo" label="付款单号" min-width="170" show-overflow-tooltip align="center"/>
-          <el-table-column prop="billId" label="对账单id" min-width="170" show-overflow-tooltip align="center"/>
-          <el-table-column prop="carrierId" label="承运商ID" min-width="140" show-overflow-tooltip align="center"/>
-          <el-table-column label="付款金额(元)" width="130" align="center">
+          <el-table-column prop="paymentNo" label="付款单号" min-width="140" show-overflow-tooltip align="center"/>
+          <el-table-column prop="billId" label="对账单id" min-width="140" show-overflow-tooltip align="center"/>
+          <el-table-column prop="carrierId" label="承运商ID" min-width="110" show-overflow-tooltip align="center"/>
+          <el-table-column label="付款金额(元)" width="110" align="center">
             <template #default="scope">
               <span class="amount-strong">{{ money(scope.row.amount) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="100" align="center">
+          <el-table-column label="状态" width="90" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)" effect="plain">
                 {{ PAYABLE_PAYMENT_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="申请时间" min-width="160" show-overflow-tooltip align="center">
+          <el-table-column label="申请时间" min-width="120" show-overflow-tooltip align="center">
             <template #default="scope">
               <span v-if="scope.row.applyTime">{{ scope.row.applyTime }}</span>
               <span v-else class="page-text-sub">-</span>
             </template>
           </el-table-column>
-          <el-table-column label="打款登记" min-width="200" show-overflow-tooltip align="center">
+          <el-table-column label="打款登记" min-width="140" show-overflow-tooltip align="center">
             <template #default="scope">
               <template v-if="scope.row.status === PayablePaymentStatus.PAID">
                 <div>{{ scope.row.payTime }}</div>
@@ -92,7 +92,7 @@
               <span v-else class="page-text-sub">-</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="160" align="center">
+          <el-table-column label="操作" width="150" align="center">
             <template #default="scope">
               <el-button
                 v-if="scope.row.status === PayablePaymentStatus.APPLYING"

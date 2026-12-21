@@ -49,7 +49,7 @@
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column label="字典标签" prop="label" show-overflow-tooltip align="center"/>
         <el-table-column label="字典值" prop="value" show-overflow-tooltip align="center"/>
-        <el-table-column label="标签类型" align="center" width="120">
+        <el-table-column label="标签类型" align="center" width="116">
           <template #default="scope">
             <el-tag v-if="scope.row.tagType" :type="scope.row.tagType">
               {{ scope.row.label }}
@@ -57,7 +57,7 @@
             <span v-else class="dict-item-panel__plain">文本</span>
           </template>
         </el-table-column>
-        <el-table-column label="排序" prop="sort" align="center" width="80" />
+        <el-table-column label="排序" prop="sort" width="80" align="center" />
         <el-table-column label="状态" align="center" width="100">
           <template #default="scope">
             <el-tag :type="scope.row.status === CommonStatus.ENABLED ? 'success' : 'info'">
@@ -103,7 +103,6 @@
       v-model:total="total"
       v-model:page="params.pageNum"
       v-model:limit="params.pageSize"
-      class="page-pagination"
       @pagination="fetchData"
     />
   </el-card>

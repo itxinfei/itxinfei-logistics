@@ -30,22 +30,22 @@
       <div class="page-table-wrapper">
         <AppTable v-loading="loading" :data="list" class="page-table" border>
           <!-- 名称+编码、联系人+电话各并一列，操作列去掉 fixed，1280 下不再横向滚动 -->
-          <el-table-column label="承运商" min-width="160" show-overflow-tooltip align="center">
+          <el-table-column label="承运商" min-width="150" show-overflow-tooltip align="center">
             <template #default="scope">
               <div>{{ scope.row.name }}</div>
               <div class="page-text-sub">{{ scope.row.code }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="联系人" min-width="120" align="center">
+          <el-table-column label="联系人" min-width="110" align="center">
             <template #default="scope">
               <div>{{ scope.row.contactName || "-" }}</div>
-              <div v-if="scope.row.contactPhone" class="page-text-sub">{{ maskPhone(scope.row.contactPhone) }}</div>
+              <div v-if="scope.row.contactPhone" class="page-text-sub">{{ scope.row.contactPhone }}</div>
             </template>
           </el-table-column>
-          <el-table-column prop="licenseNo" label="运输许可证号" min-width="125" show-overflow-tooltip align="center">
+          <el-table-column prop="licenseNo" label="运输许可证号" min-width="110" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.licenseNo || "-" }}</template>
           </el-table-column>
-          <el-table-column label="许可证有效期" width="120" align="center">
+          <el-table-column label="许可证有效期" width="105" align="center">
             <template #default="scope">
               <span
                 class="page-cell-nowrap"
@@ -55,7 +55,7 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="合同到期日" width="120" align="center">
+          <el-table-column label="合同到期日" width="105" align="center">
             <template #default="scope">
               <span
                 class="page-cell-nowrap"
@@ -65,22 +65,22 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="结算方式" width="85" align="center">
+          <el-table-column label="结算方式" width="80" align="center">
             <template #default="scope">{{ SETTLE_TYPE_LABELS[scope.row.settleType] ?? scope.row.settleType }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="85" align="center">
+          <el-table-column label="状态" width="80" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)" effect="plain">
                 {{ CARRIER_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="createTime" label="创建时间" width="145" align="center">
+          <el-table-column prop="createTime" label="创建时间" width="110" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ scope.row.createTime || "-" }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="170" align="center">
+          <el-table-column label="操作" width="150" align="center">
             <template #default="scope">
               <div class="table-actions">
                 <el-button
@@ -201,7 +201,7 @@
             </el-tag>
           </el-descriptions-item>
           <el-descriptions-item label="联系人">{{ detail.carrier.contactName || "-" }}</el-descriptions-item>
-          <el-descriptions-item label="联系电话">{{ maskPhone(detail.carrier.contactPhone) }}</el-descriptions-item>
+          <el-descriptions-item label="联系电话">{{ detail.carrier.contactPhone }}</el-descriptions-item>
           <el-descriptions-item label="运输许可证号">{{ detail.carrier.licenseNo || "-" }}</el-descriptions-item>
           <el-descriptions-item label="许可证有效期">
             <span :class="{ 'license-expiring': isExpiring(detail.carrier) }">{{ detail.carrier.licenseExpiry ?? "-" }}</span>
@@ -283,7 +283,7 @@
             <AppTable :data="detail.drivers" border size="small" max-height="380">
               <el-table-column prop="name" label="姓名" width="110" align="center"/>
               <el-table-column prop="phone" label="联系电话" width="130" align="center">
-                <template #default="scope">{{ maskPhone(scope.row.phone) }}</template>
+                <template #default="scope">{{ scope.row.phone }}</template>
               </el-table-column>
               <el-table-column prop="licenseNo" label="驾驶证号" min-width="160" show-overflow-tooltip align="center"/>
               <el-table-column label="状态" width="80" align="center">
@@ -411,7 +411,6 @@ import CarrierAPI, {
   type CarrierTruckRecord,
 } from "@/api/carrier";
 import TruckTypeAPI, { type TruckTypeRecord } from "@/api/truck-type";
-import { maskPhone } from "@/utils/sensitive";
 
 /** 许可证到期预警天数（默认 30 天，仅前端提示，不阻断） */
 const LICENSE_EXPIRY_WARN_DAYS = 30;

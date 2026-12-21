@@ -40,29 +40,29 @@
                 </el-empty>
                 <el-empty v-else description="暂无收件记录" :image-size="56" />
               </template>
-              <el-table-column prop="waybillNo" label="运单号" min-width="150" show-overflow-tooltip align="center"/>
-              <el-table-column prop="pieceCount" label="件数" width="80" align="center" />
-              <el-table-column label="称重复核(kg)" width="120" align="center">
+              <el-table-column prop="waybillNo" label="运单号" min-width="139" show-overflow-tooltip align="center"/>
+              <el-table-column prop="pieceCount" label="件数" width="79" align="center" />
+              <el-table-column label="称重复核(kg)" width="113" align="center">
                 <template #default="scope">{{ money(scope.row.grossWeight) }}</template>
               </el-table-column>
-              <el-table-column prop="receiverName" label="收件人" min-width="110" show-overflow-tooltip align="center"/>
-              <el-table-column prop="receiverPhone" label="收件电话" width="130" show-overflow-tooltip align="center"/>
-              <el-table-column prop="destinationText" label="目的地" min-width="120" show-overflow-tooltip align="center"/>
-              <el-table-column label="分拣状态" width="100" align="center">
+              <el-table-column prop="receiverName" label="收件人" min-width="105" show-overflow-tooltip align="center"/>
+              <el-table-column prop="receiverPhone" label="收件电话" width="121" show-overflow-tooltip align="center"/>
+              <el-table-column prop="destinationText" label="目的地" min-width="114" show-overflow-tooltip align="center"/>
+              <el-table-column label="分拣状态" width="96" align="center">
                 <template #default="scope">
                   <el-tag :type="scope.row.sortStatus === IntakeSortStatus.SORTED ? 'success' : 'info'" size="small">
                     {{ INTAKE_SORT_STATUS_LABELS[scope.row.sortStatus] }}
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column label="交接" width="80" align="center">
+              <el-table-column label="交接" width="79" align="center">
                 <template #default="scope">
                   <el-tag :type="scope.row.handoverStatus === 1 ? 'success' : 'info'" size="small" effect="plain">
                     {{ scope.row.handoverStatus === 1 ? "已交接" : "未交接" }}
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column prop="createTime" label="收件时间" width="168" align="center">
+              <el-table-column prop="createTime" label="收件时间" width="154" align="center">
                 <template #default="scope">
                   <span class="page-cell-nowrap">{{ formatTime(scope.row.createTime) }}</span>
                 </template>

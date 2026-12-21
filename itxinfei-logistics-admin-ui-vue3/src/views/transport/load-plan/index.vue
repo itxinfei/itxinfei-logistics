@@ -25,109 +25,93 @@
 
       <div class="page-table-wrapper">
         <AppTable v-loading="loading" :data="list" class="page-table" border>
-          <el-table-column prop="planNo" label="方案号" min-width="160" show-overflow-tooltip align="center"/>
-          <el-table-column prop="taskId" label="任务号" width="110" align="center" />
-          <el-table-column prop="transportLineName" label="线路" min-width="150" show-overflow-tooltip align="center">
-            <template #default="{ row }">{{ row.transportLineName || row.transportLineId || "-" }}</template>
-          </el-table-column>
-          <el-table-column prop="tripsName" label="车次" min-width="120" show-overflow-tooltip align="center">
-            <template #default="{ row }">{{ row.tripsName || row.tripsId || "-" }}</template>
-          </el-table-column>
-          <el-table-column label="车辆" min-width="130" align="center">
-            <template #default="{ row }">
-              <div>{{ row.licensePlate || row.truckId || "-" }}</div>
-              <div class="page-text-sub">{{ row.truckTypeName }}</div>
+          <!-- 展开行：装载明细（原 10 个宽列下沉，主表只留 8 列） -->
+          <el-table-column type="expand">
+            <template #default="scope">
+              <div class="lp-expand">
+                <div class="lp-expand__grid">
+                  <span class="lp-expand__item">任务号 <b>{{ scope.row.taskId || "-" }}</b></span>
+                  <span class="lp-expand__item">
+                    起 → 止
+                    <b>{{ orgText(scope.row.startOrgName, scope.row.startOrgId) }} → {{ orgText(scope.row.endOrgName, scope.row.endOrgId) }}</b>
+                  </span>
+                  <span class="lp-expand__item">车型 <b>{{ scope.row.truckTypeName || "-" }}</b></span>
+                  <span class="lp-expand__item">司机 <b>{{ scope.row.driverName || scope.row.driverId || "-" }}</b></span>
+                  <span class="lp-expand__item">
+                    件数 已装/计划
+                    <b>{{ scope.row.loadedQuantity ?? 0 }} / {{ scope.row.plannedQuantity ?? 0 }}</b>
+                  </span>
+                  <span class="lp-expand__item">
+                    重量 kg 已装/计划
+                    <b>{{ num(scope.row.loadedWeight) }} / {{ num(scope.row.plannedWeight) }}</b>
+                  </span>
+                  <span class="lp-expand__item">
+                    体积 m³ 已装/计划
+                    <b>{{ num(scope.row.loadedVolume) }} / {{ num(scope.row.plannedVolume) }}</b>
+                  </span>
+                  <span class="lp-expand__item">
+                    载重利用率 <b>{{ percent(scope.row.weightUtilization) }}</b>
+                  </span>
+                  <span class="lp-expand__item">
+                    容积利用率 <b>{{ percent(scope.row.volumeUtilization) }}</b>
+                  </span>
+                  <span class="lp-expand__item">封签号 <b>{{ scope.row.sealNo || "-" }}</b></span>
+                  <span class="lp-expand__item">
+                    装载状态
+                    <b v-if="scope.row.loadingStatus">{{ loadingLabel(scope.row.loadingStatus) }}</b>
+                    <b v-else>-</b>
+                  </span>
+                  <span class="lp-expand__item">调度来源 <b>{{ sourceLabel(scope.row.source) }}</b></span>
+                </div>
+                <div v-if="scope.row.failReason" class="lp-expand__fail">
+                  失败原因：{{ scope.row.failReason }}
+                </div>
+              </div>
             </template>
           </el-table-column>
-          <el-table-column prop="driverName" label="司机" width="100" align="center">
-            <template #default="{ row }">{{ row.driverName || row.driverId || "-" }}</template>
+          <el-table-column prop="planNo" label="方案号" min-width="180" show-overflow-tooltip align="center"/>
+          <el-table-column prop="transportLineName" label="线路" min-width="120" show-overflow-tooltip align="center">
+            <template #default="{ row }">{{ row.transportLineName || row.transportLineId || "-" }}</template>
           </el-table-column>
-          <el-table-column label="起 → 止" min-width="170" show-overflow-tooltip align="center">
-            <template #default="{ row }">{{ orgText(row.startOrgName, row.startOrgId) }} → {{ orgText(row.endOrgName, row.endOrgId) }}</template>
+          <el-table-column prop="tripsName" label="车次" min-width="72" show-overflow-tooltip align="center">
+            <template #default="{ row }">{{ row.tripsName || row.tripsId || "-" }}</template>
           </el-table-column>
-          <el-table-column prop="status" label="状态" width="100" align="center">
+          <el-table-column label="车辆" min-width="124" show-overflow-tooltip align="center">
+            <template #default="{ row }">{{ row.licensePlate || row.truckId || "-" }}</template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态" width="96" align="center">
             <template #default="{ row }">
               <el-tag :type="statusTagType(row.status)" effect="plain">{{ statusLabel(row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="loadingStatus" label="装载状态" width="90" align="center">
-            <template #default="{ row }">
-              <el-tag v-if="row.loadingStatus" :type="loadingTagType(row.loadingStatus)" size="small">
-                {{ loadingLabel(row.loadingStatus) }}
-              </el-tag>
-              <span v-else>-</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="计划/已装件数" width="120" align="center">
-            <template #default="{ row }">{{ row.loadedQuantity ?? 0 }} / {{ row.plannedQuantity ?? 0 }}</template>
-          </el-table-column>
-          <el-table-column label="重量 kg（已装/计划）" width="140" align="center">
-            <template #default="{ row }">{{ num(row.loadedWeight) }} / {{ num(row.plannedWeight) }}</template>
-          </el-table-column>
-          <el-table-column label="体积 m³（已装/计划）" width="140" align="center">
-            <template #default="{ row }">{{ num(row.loadedVolume) }} / {{ num(row.plannedVolume) }}</template>
-          </el-table-column>
-          <el-table-column label="载重利用率" width="110" align="center">
-            <template #default="{ row }">{{ percent(row.weightUtilization) }}</template>
-          </el-table-column>
-          <el-table-column label="容积利用率" width="110" align="center">
-            <template #default="{ row }">{{ percent(row.volumeUtilization) }}</template>
-          </el-table-column>
-          <el-table-column prop="sealNo" label="封签号" width="120" show-overflow-tooltip align="center">
-            <template #default="{ row }">{{ row.sealNo || "-" }}</template>
-          </el-table-column>
-          <el-table-column prop="planDepartureTime" label="计划发车" width="160" align="center">
+          <el-table-column prop="planDepartureTime" label="计划发车" width="148" align="center">
             <template #default="{ row }">{{ formatTime(row.planDepartureTime) }}</template>
           </el-table-column>
-          <el-table-column label="异常" width="110" align="center">
+          <el-table-column label="异常" width="72" align="center">
             <template #default="{ row }">
-              <el-tag v-if="row.failReason" type="danger" size="small">{{ row.failReason }}</el-tag>
+              <el-tag v-if="row.failReason" type="danger" size="small">异常</el-tag>
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="200" align="center">
+          <el-table-column label="操作" width="130" align="center">
             <template #default="{ row }">
               <el-button type="primary" link size="small" @click="openDetail(row as LoadPlan)">详情</el-button>
-              <el-button
-                v-if="canSeal(row as LoadPlan)"
-                v-hasPerm="['loadplan:operate']"
-                type="primary"
-                link
-                size="small"
-                @click="handleSeal(row as LoadPlan)"
-              >封签</el-button>
-              <el-button
-                v-if="row.status === LoadPlanStatus.SEALED"
-                v-hasPerm="['loadplan:operate']"
-                type="warning"
-                link
-                size="small"
-                @click="handleUnseal(row as LoadPlan)"
-              >解封</el-button>
-              <el-button
-                v-if="row.status === LoadPlanStatus.SEALED"
-                v-hasPerm="['loadplan:operate']"
-                type="primary"
-                link
-                size="small"
-                @click="handleDeparture(row as LoadPlan)"
-              >发车</el-button>
-              <el-button
-                v-if="row.status === LoadPlanStatus.DEPARTED"
-                v-hasPerm="['loadplan:operate']"
-                type="success"
-                link
-                size="small"
-                @click="handleArrival(row as LoadPlan)"
-              >到车</el-button>
-              <el-button
-                v-if="canCancel(row as LoadPlan)"
-                v-hasPerm="['loadplan:operate']"
-                type="danger"
-                link
-                size="small"
-                @click="handleCancel(row as LoadPlan)"
-              >取消</el-button>
+              <el-dropdown
+                v-if="hasRowActions(row as LoadPlan)"
+                trigger="click"
+                @command="(cmd: string) => handleRowCommand(cmd, row as LoadPlan)"
+              >
+                <el-button type="primary" link size="small">更多</el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item v-if="canSeal(row as LoadPlan)" command="seal">封签</el-dropdown-item>
+                    <el-dropdown-item v-if="row.status === LoadPlanStatus.SEALED" command="unseal">解封</el-dropdown-item>
+                    <el-dropdown-item v-if="row.status === LoadPlanStatus.SEALED" command="departure">发车</el-dropdown-item>
+                    <el-dropdown-item v-if="row.status === LoadPlanStatus.DEPARTED" command="arrival">到车</el-dropdown-item>
+                    <el-dropdown-item v-if="canCancel(row as LoadPlan)" command="cancel" divided>取消方案</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
             </template>
           </el-table-column>
           <template #empty>
@@ -264,6 +248,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { overlayDict } from "@/utils/dict-overlay";
+import { hasPerm } from "@/utils/auth";
 import { ElMessage, ElMessageBox } from "element-plus";
 import LoadPlanAPI, {
   LoadPlanStatus,
@@ -324,6 +309,33 @@ const canCancel = (row: LoadPlan) =>
 /** 已确认/装车中可封签；封签是发运门禁 */
 const canSeal = (row: LoadPlan) =>
   [LoadPlanStatus.CONFIRMED, LoadPlanStatus.LOADING].includes(row.status as LoadPlanStatus);
+
+/** 行内「更多」是否有可用动作（无权限时整列不渲染下拉，避免空按钮） */
+const hasRowActions = (row: LoadPlan) =>
+  hasPerm("loadplan:operate") &&
+  (canSeal(row) || row.status === LoadPlanStatus.SEALED || row.status === LoadPlanStatus.DEPARTED || canCancel(row));
+
+/** 操作列下拉统一分发；每个动作都复校验权限，等价于原按钮上的 v-hasPerm */
+const handleRowCommand = (command: string, row: LoadPlan) => {
+  if (!hasPerm("loadplan:operate")) return;
+  switch (command) {
+    case "seal":
+      handleSeal(row);
+      break;
+    case "unseal":
+      handleUnseal(row);
+      break;
+    case "departure":
+      handleDeparture(row);
+      break;
+    case "arrival":
+      handleArrival(row);
+      break;
+    case "cancel":
+      handleCancel(row);
+      break;
+  }
+};
 
 const query = ref<LoadPlanQuery>({ page: 1, pageSize: 10 });
 const list = ref<LoadPlan[]>([]);
@@ -600,5 +612,33 @@ onMounted(loadList);
   font-size: var(--font-body);
   font-weight: var(--font-weight-semibold);
   color: var(--text-title);
+}
+
+/* 主表展开行：原 10 个宽列下沉到此，键值成对栅格 */
+.lp-expand {
+  padding: var(--space-2) var(--space-4);
+}
+
+.lp-expand__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--field-w-220), 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+
+.lp-expand__item {
+  font-size: var(--font-aux);
+  color: var(--el-text-color-secondary);
+}
+
+.lp-expand__item b {
+  margin-left: var(--space-1);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-title);
+}
+
+.lp-expand__fail {
+  margin-top: var(--space-2);
+  font-size: var(--font-aux);
+  color: var(--el-color-danger);
 }
 </style>

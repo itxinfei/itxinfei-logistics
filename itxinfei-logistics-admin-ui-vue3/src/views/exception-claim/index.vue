@@ -75,16 +75,22 @@
 
       <div class="page-table-wrapper">
         <AppTable v-loading="loading" :data="list" class="page-table" border>
-          <el-table-column prop="id" label="理赔ID" min-width="170" show-overflow-tooltip align="center"/>
-          <el-table-column prop="orderId" label="订单ID" min-width="140" show-overflow-tooltip align="center"/>
-          <el-table-column label="异常类型" width="110" align="center">
+          <!-- 登记时间并进理赔 ID 第二行：10 列平铺在 1280 下会溢出一屏，操作列被挤到可视区外 -->
+          <el-table-column prop="id" label="理赔ID / 登记时间" min-width="130" show-overflow-tooltip align="center">
+            <template #default="scope">
+              <div>{{ scope.row.id }}</div>
+              <div class="page-text-sub">{{ scope.row.registerTime || "-" }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column prop="orderId" label="订单ID" min-width="100" show-overflow-tooltip align="center"/>
+          <el-table-column label="异常类型" width="96" align="center">
             <template #default="scope">
               <el-tag :type="exceptionTypeTagType(scope.row.exceptionType)" effect="plain">
                 {{ exceptionTypeLabel(scope.row.exceptionType) }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="130" align="center">
+          <el-table-column label="状态" width="100" align="center">
             <template #default="scope">
               <div class="status-cell gap-1">
                 <el-tag :type="statusTagType(scope.row.status)" effect="light">
@@ -98,22 +104,19 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="责任方" width="90" align="center">
+          <el-table-column label="责任方" width="72" align="center">
             <template #default="scope">{{ scope.row.responsiblePartyName ?? "-" }}</template>
           </el-table-column>
-          <el-table-column label="定责理由" min-width="150" show-overflow-tooltip align="center">
+          <el-table-column label="定责理由" min-width="96" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.responsibilityReasonName ?? "-" }}</template>
           </el-table-column>
-          <el-table-column label="赔付金额" width="110" align="center">
+          <el-table-column label="赔付金额" width="88" align="center">
             <template #default="scope">{{ formatMoney(scope.row.compensateAmount) }}</template>
           </el-table-column>
-          <el-table-column label="赔付方式" width="120" align="center">
+          <el-table-column label="赔付方式" width="96" align="center">
             <template #default="scope">{{ scope.row.compensateTypeName ?? "-" }}</template>
           </el-table-column>
-          <el-table-column prop="registerTime" label="登记时间" width="160" align="center">
-            <template #default="scope">{{ scope.row.registerTime || "-" }}</template>
-          </el-table-column>
-          <el-table-column label="操作" width="230" align="center">
+          <el-table-column label="操作" width="190" align="center">
             <template #default="scope">
               <div class="table-actions">
                 <el-button type="primary" link size="small" @click="openDetail(scope.row)">

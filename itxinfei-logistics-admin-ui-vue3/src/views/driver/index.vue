@@ -38,15 +38,15 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column prop="name" label="姓名" min-width="100" show-overflow-tooltip align="center"/>
-          <el-table-column prop="workNumber" label="工号" min-width="110" show-overflow-tooltip align="center"/>
-          <el-table-column label="手机号" min-width="130" show-overflow-tooltip align="center">
-            <template #default="scope">{{ maskPhone(scope.row.mobile) }}</template>
+          <el-table-column prop="name" label="姓名" min-width="96" show-overflow-tooltip align="center"/>
+          <el-table-column prop="workNumber" label="工号" min-width="104" show-overflow-tooltip align="center"/>
+          <el-table-column label="手机号" min-width="124" show-overflow-tooltip align="center">
+            <template #default="scope">{{ scope.row.mobile }}</template>
           </el-table-column>
-          <el-table-column label="车队" min-width="120" show-overflow-tooltip align="center">
+          <el-table-column label="车队" min-width="110" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.fleet?.name || "-" }}</template>
           </el-table-column>
-          <el-table-column label="使用车辆" min-width="140" align="center">
+          <el-table-column label="使用车辆" min-width="132" align="center">
             <template #default="scope">
               <template v-if="scope.row.truck?.licensePlate">
                 <span>{{ scope.row.truck.licensePlate }}</span>
@@ -61,11 +61,11 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="线路" min-width="160" show-overflow-tooltip align="center">
+          <el-table-column label="线路" min-width="152" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.transportLine?.name || scope.row.truckTransportLine?.name || "-" }}</template>
           </el-table-column>
-          <el-table-column prop="age" label="年龄" min-width="80" align="center" />
-          <el-table-column label="操作" width="200" align="center">
+          <el-table-column prop="age" label="年龄" min-width="76" align="center" />
+          <el-table-column label="操作" width="196" align="center">
             <template #default="scope">
               <div class="table-actions">
                 <el-button type="primary" link size="small" @click="openDetail(scope.row as DriverRecord)">详情</el-button>
@@ -121,7 +121,7 @@
           <el-descriptions title="基本信息" :column="2" border>
             <el-descriptions-item label="姓名">{{ detail.name || "-" }}</el-descriptions-item>
             <el-descriptions-item label="工号">{{ detail.workNumber || "-" }}</el-descriptions-item>
-            <el-descriptions-item label="手机号">{{ maskPhone(detail.mobile) }}</el-descriptions-item>
+            <el-descriptions-item label="手机号">{{ detail.mobile }}</el-descriptions-item>
             <el-descriptions-item label="年龄">{{ detail.age ?? "-" }}</el-descriptions-item>
             <el-descriptions-item label="所属机构">{{ detail.agency?.name || "-" }}</el-descriptions-item>
             <el-descriptions-item label="所属车队">{{ detail.fleet?.name || "-" }}</el-descriptions-item>
@@ -272,7 +272,6 @@ import DriverAPI from "@/api/driver";
 import CommonSimpleAPI from "@/api/common-simple";
 import type { DriverRecord, DriverLicenseRecord, DriverPageQuery } from "@/api/driver";
 import type { FleetSimple } from "@/api/common-simple";
-import { maskPhone } from "@/utils/sensitive";
 import { truckOnlineLabel, truckOnlineTagType } from "@/api/truck";
 
 /** 车队下拉 */

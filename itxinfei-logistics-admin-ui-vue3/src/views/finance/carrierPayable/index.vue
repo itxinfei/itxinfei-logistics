@@ -67,29 +67,29 @@
             </el-empty>
             <el-empty v-else description="暂无承运商应付（外协任务交付后自动生成）" />
           </template>
-          <el-table-column prop="payableNo" label="应付单号" min-width="170" show-overflow-tooltip align="center"/>
-          <el-table-column prop="tranOrderId" label="运输任务" min-width="170" show-overflow-tooltip align="center"/>
-          <el-table-column prop="carrierId" label="承运商ID" min-width="150" show-overflow-tooltip align="center"/>
-          <el-table-column label="金额(元)" width="120" align="center">
+          <el-table-column prop="payableNo" label="应付单号" min-width="147" show-overflow-tooltip align="center"/>
+          <el-table-column prop="tranOrderId" label="运输任务" min-width="147" show-overflow-tooltip align="center"/>
+          <el-table-column prop="carrierId" label="承运商ID" min-width="131" show-overflow-tooltip align="center"/>
+          <el-table-column label="金额(元)" width="109" align="center">
             <template #default="scope">
               <span class="amount-strong">{{ money(scope.row.amount) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="口径" width="110" align="center">
+          <el-table-column label="口径" width="101" align="center">
             <template #default="scope">
               <el-tag size="small" effect="plain" :type="scope.row.priceSource === 'RATE_CARD' ? 'success' : 'info'">
                 {{ scope.row.priceSource === "RATE_CARD" ? "费率卡" : "固定价" }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="100" align="center">
+          <el-table-column label="状态" width="93" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)" effect="plain">
                 {{ PAYABLE_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="确认" min-width="150" show-overflow-tooltip align="center">
+          <el-table-column label="确认" min-width="132" show-overflow-tooltip align="center">
             <template #default="scope">
               <span v-if="scope.row.confirmTime">{{ scope.row.confirmTime }}</span>
               <span v-else class="page-text-sub">-</span>

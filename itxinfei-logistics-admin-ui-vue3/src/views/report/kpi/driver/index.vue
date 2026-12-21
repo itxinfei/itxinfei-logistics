@@ -71,26 +71,26 @@
                   {{ scope.row.driverName || `司机 ${scope.row.driverId}` }}
                 </template>
               </el-table-column>
-              <el-table-column prop="jobCount" label="作业数" width="90" align="center" />
-              <el-table-column prop="completedCount" label="已完成" width="90" align="center" />
-              <el-table-column prop="onTimeCount" label="准时" width="80" align="center" />
-              <el-table-column prop="lateCount" label="晚到" width="80" align="center" />
-              <el-table-column label="准时率" width="110" align="center">
+              <el-table-column prop="jobCount" label="作业数" width="72" align="center" />
+              <el-table-column prop="completedCount" label="已完成" width="72" align="center" />
+              <el-table-column prop="onTimeCount" label="准时" width="68" align="center" />
+              <el-table-column prop="lateCount" label="晚到" width="68" align="center" />
+              <el-table-column label="准时率" width="92" align="center">
                 <template #default="scope">{{ formatPercent(scope.row.onTimeRate) }}</template>
               </el-table-column>
-              <el-table-column label="晚到均值(分)" width="120" align="center">
+              <el-table-column label="晚到均值(分)" width="100" align="center">
                 <template #default="scope">
                   {{ scope.row.avgDelayMinutes == null ? "-" : scope.row.avgDelayMinutes }}
                 </template>
               </el-table-column>
-              <el-table-column prop="exceptionCount" label="责任异常" width="100" align="center" />
-              <el-table-column label="赔付(元)" width="110" align="center">
+              <el-table-column prop="exceptionCount" label="责任异常" width="84" align="center" />
+              <el-table-column label="赔付(元)" width="92" align="center">
                 <template #default="scope">{{ formatMoney(scope.row.claimAmount) }}</template>
               </el-table-column>
-              <el-table-column label="投诉(待接入)" width="120" align="center">
+              <el-table-column label="投诉(待接入)" width="100" align="center">
                 <template #default="scope">{{ scope.row.complaintCount ?? 0 }}</template>
               </el-table-column>
-              <el-table-column label="波动" width="110" align="center">
+              <el-table-column label="波动" width="92" align="center">
                 <template #default="scope">
                   <el-tag v-if="scope.row.sigmaFlag === 1" type="success" effect="plain">显著偏高</el-tag>
                   <el-tag v-else-if="scope.row.sigmaFlag === 2" type="danger" effect="plain">显著偏低</el-tag>

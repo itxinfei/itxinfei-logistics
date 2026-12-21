@@ -59,33 +59,33 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="licenseType" label="证照类型" min-width="110" show-overflow-tooltip align="center"/>
-          <el-table-column label="车辆/司机" min-width="140" show-overflow-tooltip align="center">
+          <el-table-column prop="licenseType" label="证照类型" min-width="106" show-overflow-tooltip align="center"/>
+          <el-table-column label="车辆/司机" min-width="134" show-overflow-tooltip align="center">
             <template #default="scope">{{ ownerText(scope.row) }}</template>
           </el-table-column>
-          <el-table-column prop="dueDate" label="到期日" width="120" align="center" />
-          <el-table-column label="剩余天数" width="110" align="center">
+          <el-table-column prop="dueDate" label="到期日" width="115" align="center" />
+          <el-table-column label="剩余天数" width="107" align="center">
             <template #default="scope">
               <span :class="{ 'license-reminder-overdue': scope.row.remainingDays < 0 }">
                 {{ remainingText(scope.row) }}
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="预警档位" width="100" align="center">
+          <el-table-column label="预警档位" width="98" align="center">
             <template #default="scope">
               <el-tag :type="levelTagType(scope.row.level)" effect="plain">
                 {{ REMINDER_LEVEL_LABELS[scope.row.level] ?? scope.row.level }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="100" align="center">
+          <el-table-column label="状态" width="98" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)" effect="plain">
                 {{ REMINDER_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="remindTime" label="最近提醒时间" width="170" align="center">
+          <el-table-column prop="remindTime" label="最近提醒时间" width="162" align="center">
             <template #default="scope">{{ scope.row.remindTime || "-" }}</template>
           </el-table-column>
           <el-table-column label="操作" width="100" align="center">

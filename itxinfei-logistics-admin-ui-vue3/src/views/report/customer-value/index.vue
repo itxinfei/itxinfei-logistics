@@ -49,28 +49,28 @@
               <el-button type="primary" :loading="rebuilding" @click="handleRebuild">立即归集</el-button>
             </el-empty>
           </template>
-          <el-table-column prop="clientId" label="客户" min-width="140" show-overflow-tooltip align="center" />
-          <el-table-column label="等级" width="90" align="center">
+          <el-table-column prop="clientId" label="客户" min-width="134" show-overflow-tooltip align="center" />
+          <el-table-column label="等级" width="89" align="center">
             <template #default="scope">
               <el-tag effect="plain" :type="levelTag(scope.row.level)">L{{ scope.row.level }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="应收合计(元)" width="140" align="center">
+          <el-table-column label="应收合计(元)" width="134" align="center">
             <template #default="scope">{{ formatMoney(scope.row.totalAmount) }}</template>
           </el-table-column>
-          <el-table-column prop="orderCount" label="单数" width="90" align="center" />
-          <el-table-column label="单均(元)" width="120" align="center">
+          <el-table-column prop="orderCount" label="单数" width="89" align="center" />
+          <el-table-column label="单均(元)" width="115" align="center">
             <template #default="scope">{{ formatMoney(scope.row.avgAmount) }}</template>
           </el-table-column>
-          <el-table-column label="统计区间" width="200" align="center">
+          <el-table-column label="统计区间" width="189" align="center">
             <template #default="scope">
               {{ scope.row.statStart || "-" }} ~ {{ scope.row.statEnd || "-" }}
             </template>
           </el-table-column>
-          <el-table-column label="归集时间" width="170" align="center">
+          <el-table-column label="归集时间" width="161" align="center">
             <template #default="scope">{{ formatTime(scope.row.computeTime) }}</template>
           </el-table-column>
-          <el-table-column label="" width="90" align="center">
+          <el-table-column label="" width="89" align="center">
             <template #default="scope">
               <el-button type="primary" link @click.stop="openTrend(scope.row as CustomerCreditRow)">
                 趋势
@@ -101,7 +101,16 @@
           <div v-for="p in trend.points" :key="p.month" class="cv-trend__row">
             <span class="cv-trend__month">{{ p.month }}</span>
             <div class="cv-trend__bar-wrap">
-              <div class="cv-trend__bar" :style="{ width: barWidth(p.amount) }" />
+              <!-- 宽度用 SVG 的 width 呈现属性表达任意百分比，避免逐行写内联 style -->
+              <svg
+                class="cv-trend__bar"
+                :width="barWidth(p.amount)"
+                height="100%"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <rect width="100%" height="100%" rx="5" fill="var(--brand)" />
+              </svg>
             </div>
             <span class="cv-trend__amount">{{ formatMoney(p.amount) }}</span>
             <span class="cv-trend__count">{{ p.orderCount }} 单</span>
@@ -325,6 +334,7 @@ onMounted(loadList);
 }
 
 .cv-trend__bar {
+  display: block;
   height: 100%;
   background: var(--brand);
   border-radius: var(--radius-round);

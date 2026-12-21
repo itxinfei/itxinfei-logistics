@@ -33,34 +33,34 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column prop="id" label="作业单号" min-width="150" show-overflow-tooltip align="center"/>
-          <el-table-column label="司机" min-width="110" align="center">
+          <el-table-column prop="id" label="作业单号" min-width="144" show-overflow-tooltip align="center"/>
+          <el-table-column label="司机" min-width="107" align="center">
             <template #default="scope">
               <div>{{ scope.row.driver?.name || "-" }}</div>
-              <div class="page-text-sub">{{ maskPhone(scope.row.driver?.mobile) }}</div>
+              <div class="page-text-sub">{{ scope.row.driver?.mobile }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="起始 → 目的机构" min-width="200" show-overflow-tooltip align="center">
+          <el-table-column label="起始 → 目的机构" min-width="191" show-overflow-tooltip align="center">
             <template #default="scope">
               {{ scope.row.startAgency?.name || "-" }} → {{ scope.row.endAgency?.name || "-" }}
             </template>
           </el-table-column>
-          <el-table-column label="运输任务" min-width="110" show-overflow-tooltip align="center">
+          <el-table-column label="运输任务" min-width="108" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.taskTransport?.id || "-" }}</template>
           </el-table-column>
-          <el-table-column label="调度指令" width="100" align="center">
+          <el-table-column label="调度指令" width="98" align="center">
             <template #default="scope">
               <el-tag :type="dispatchStatusOf(scope.row as DriverJobRecord).type" size="small">
                 {{ dispatchStatusOf(scope.row as DriverJobRecord).label }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="status" label="状态" width="90" align="center">
+          <el-table-column prop="status" label="状态" width="89" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)" size="small">{{ statusLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="planDepartureTime" label="计划发车" width="165" align="center">
+          <el-table-column prop="planDepartureTime" label="计划发车" width="158" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ scope.row.planDepartureTime || "-" }}</span>
             </template>
@@ -111,7 +111,7 @@
 
         <el-descriptions title="司机与运输任务" :column="2" border class="driver-job-detail__block">
           <el-descriptions-item label="司机">{{ detail.driver?.name || "-" }}</el-descriptions-item>
-          <el-descriptions-item label="手机号">{{ maskPhone(detail.driver?.mobile) }}</el-descriptions-item>
+          <el-descriptions-item label="手机号">{{ detail.driver?.mobile }}</el-descriptions-item>
           <el-descriptions-item label="关联运输任务" :span="2">{{ detail.taskTransport?.id || "-" }}</el-descriptions-item>
           <el-descriptions-item label="车次">{{ detail.taskTransport?.transportTrips?.name || "-" }}</el-descriptions-item>
           <el-descriptions-item label="车牌">{{ detail.taskTransport?.truck?.licensePlate || "-" }}</el-descriptions-item>
@@ -167,7 +167,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { overlayDict } from "@/utils/dict-overlay";
-import { maskPhone } from "@/utils/sensitive";
 import { FormInstance, ElMessage } from "element-plus";
 import DriverJobAPI from "@/api/driver-job";
 import NotifyAPI, { type NotifyStatusRow } from "@/api/notify";
