@@ -1,6 +1,6 @@
 <template>
   <el-scrollbar>
-    <div :class="{ 'is-hidden': hidden }" class="pagination-container">
+    <div :class="{ 'is-hidden': hidden }" class="pagination-container page-pagination">
       <el-pagination
         v-model:current-page="currentPage"
         v-model:page-size="pageSize"
@@ -87,10 +87,10 @@ function handleCurrentChange(val: number) {
 </script>
 
 <style lang="scss" scoped>
+/* 与表格的间距统一由全局 .page-pagination 提供（--page-gap），组件内不再自带 padding-top */
 .pagination-container {
   display: flex;
   justify-content: flex-end;
-  padding-top: 14px;
   overflow: visible;
 }
 

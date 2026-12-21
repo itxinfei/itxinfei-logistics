@@ -1,6 +1,6 @@
 # 前端技术栈定版与升级台账
 
-> 全局定版真源：`D:\MyCode\部署手册-中间件与数据.md` §2.2（2026-12-02 冻结，npm registry 逐项实测）
+> 全局定版真源：以仓库内各模块 `pom.xml` / `package.json` 为准（npm registry 逐项实测，2026-12-02 冻结）。原引用的 `D:\MyCode\部署手册-中间件与数据.md` §2.2 是维护者本机绝对路径、仅本机可见，读者不可核，不再作为真源。
 > 本文件记录：本项目当前版本 -> 基线差距 -> 升级进度。做一半失忆时先读这份。
 
 ## 一、定版基线（全系列 Vue 3 前端唯一口径）
@@ -47,4 +47,4 @@
 
 - 13 项依赖已升精确基准版（vue 3.5.46 / vite 8.4.1 / pinia 4.1.0 / vue-router 5.6.0 / plugin-vue 6.1.1 / element-plus 2.14.9 / eslint 10.16.0 / typescript-eslint 8.74.0 / stylelint 18.2.0 / sass 1.108.2 / prettier 3.10.1 / @types/node 26.6.11 / typescript 6.0.3），lock 已核验对齐。
 - 存量 3 个 `src/demo/mock.ts` 类型错误（TS7053/TS7006）顺手修掉，构建全绿。
-- **vue-tsc 偏差**：基线表定 3.3.14，实测 3.3.14 对 `reactive()` 顶层对象模板访问误报 27 条 `Property 'value' does not exist`（模板里根本无 `.value` 写法，业务代码无误）。3.3.11 下 0 新增错误。钉 **3.3.11** 待上游修回归后再对齐。
+- **vue-tsc 偏差（已解决）**：基线表定 3.3.14，曾实测 3.3.14 对 `reactive()` 顶层对象模板访问误报 27 条 `Property 'value' does not exist`（模板里根本无 `.value` 写法，业务代码无误），一度回退 3.3.11 规避。该回归已修复，现按定版表定版 **3.3.14**（对齐 package.json 与第一节定版表），不再钉旧版。

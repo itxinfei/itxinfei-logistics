@@ -66,7 +66,7 @@
             </el-empty>
           </el-scrollbar>
 
-          <div class="flex items-center justify-between gap-2 pt-2">
+          <div class="page-pagination flex items-center justify-between gap-2">
             <span class="text-12px text-[var(--el-text-color-secondary)]">共 {{ total }} 个</span>
             <el-pagination
               v-model:current-page="params.pageNum"
@@ -165,8 +165,7 @@
               <template #default="{ row }">
                 <div
                   class="role-perm__cell"
-                  :class="{ 'is-group': row.group }"
-                  :style="{ paddingLeft: `${row.depth * 16}px` }"
+                  :class="[resolveDepthClass(row.depth), { 'is-group': row.group }]"
                 >
                   <el-icon
                     v-if="row.group"
@@ -552,6 +551,15 @@ async function loadMenuTree(): Promise<void> {
  */
 function resolveRowClass({ row }: { row: PermRow }): string {
   return row.group ? "role-perm__row--group" : "";
+}
+
+/**
+ * 树形层级缩进类名：按深度出固定档位（0–8 档，超出封顶），样式里用 --space-4 递增。
+ * 模板不能直接算 Math，收口到这里，也便于以后调档位数。
+ */
+function resolveDepthClass(depth: number): string {
+  const level = Number.isFinite(depth) ? Math.max(0, Math.min(depth, 8)) : 0;
+  return `role-perm__cell--d${level}`;
 }
 
 /**
@@ -982,6 +990,14 @@ onMounted(() => {
 
     .el-checkbox {
       margin-right: 0;
+    }
+
+    // 树形层级缩进：按深度出固定档位，模板只挂 --d<n>，不再逐行算内联 padding
+    // 每档一个 --space-4（16px），不写字面量
+    @for $i from 0 through 8 {
+      &--d#{$i} {
+        padding-left: calc(var(--space-4) * #{$i});
+      }
     }
   }
 

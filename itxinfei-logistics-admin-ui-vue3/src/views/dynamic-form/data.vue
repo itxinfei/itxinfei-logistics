@@ -54,7 +54,7 @@
             </template>
           </el-table-column>
           <!-- 弹性列：吸收剩余宽度，避免表格右侧留白 -->
-          <el-table-column label="提交人" min-width="120" align="center" show-overflow-tooltip>
+          <el-table-column label="提交人" min-width="120" show-overflow-tooltip align="center">
             <template #default="scope">
               {{ (scope.row as FormDataItem).createByName || "匿名" }}
             </template>

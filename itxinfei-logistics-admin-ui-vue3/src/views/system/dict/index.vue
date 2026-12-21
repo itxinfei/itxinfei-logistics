@@ -65,7 +65,7 @@
             </el-empty>
           </el-scrollbar>
 
-          <div class="flex items-center justify-between gap-2 pt-2">
+          <div class="page-pagination flex items-center justify-between gap-2">
             <span class="text-12px text-[var(--el-text-color-secondary)]">共 {{ total }} 个</span>
             <el-pagination
               v-model:current-page="params.pageNum"

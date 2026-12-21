@@ -1,6 +1,9 @@
 import request from "@/utils/request";
 
 const OUTLET_BASE_URL = "/api/auth/outlet";
+// summary 经聚合层收口在 web-manager（网关 /api/manager 前缀 → 薄转发 aggregation OutletAggregator），
+// auth 本身无 /outlet/summary，勿用 OUTLET_BASE_URL 拼（原误指 /api/auth/outlet/summary 会 404）
+const MANAGER_OUTLET_BASE_URL = "/api/manager/outlet";
 
 /** 三级网点库存汇总节点（K1《107》§SPEC-4.1，内部端点 /internal/outlet/summary 经聚合层透出） */
 export interface OutletSummaryNode {
@@ -46,9 +49,9 @@ export interface OutletRelocateForm {
 }
 
 const OutletAPI = {
-  /** 三级网点库存汇总树（大屏用，节点取该机构自身登记容量/库存，父不累加子孙） */
+  /** 三级网点库存汇总树（大屏/看板用，权限 sys:outlet:list；节点取该机构自身登记容量/库存，父不累加子孙） */
   summary() {
-    return request<unknown, OutletSummaryNode[]>({ url: `${OUTLET_BASE_URL}/summary`, method: "get" });
+    return request<unknown, OutletSummaryNode[]>({ url: `${MANAGER_OUTLET_BASE_URL}/summary`, method: "get" });
   },
   /** 某网点直属下级 */
   children(id: number) {

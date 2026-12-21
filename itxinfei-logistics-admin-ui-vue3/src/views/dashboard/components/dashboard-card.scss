@@ -111,6 +111,20 @@ $pad: 8px;
     flex-shrink: 0;
     width: 96px;
     height: 24px;
+
+    // 趋势线颜色跟卡片语义走，色值留在样式里，模板只挂 --<tone> 后缀 class
+    &--order,
+    &--truck {
+      --spark-color: var(--el-color-primary);
+    }
+
+    &--alert {
+      --spark-color: var(--el-color-danger);
+    }
+
+    &--rate {
+      --spark-color: var(--el-color-success);
+    }
   }
 
   &__badge {

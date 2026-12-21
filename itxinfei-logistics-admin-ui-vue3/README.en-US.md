@@ -1,15 +1,14 @@
 <div align="center">
 
-<img alt="logo" width="40" valign="middle" src="./src/assets/images/logo.png"> vue3-element-admin
+<img alt="logo" width="40" valign="middle" src="./src/assets/images/logo.png"> Xinfei Logistics TMS Admin
 
-**Vue3 + Vite + TypeScript Enterprise Admin Frontend**
+**Vue3 + Vite + TypeScript Enterprise Admin Frontend (Xinfei Logistics TMS)**
 
-[![Vue](https://img.shields.io/badge/Vue-3.5.30-brightgreen.svg)](https://vuejs.org/)
-[![Element Plus](https://img.shields.io/badge/Element%20Plus-2.13.6-blue.svg)](https://element-plus.org/)
-[![Gitee Star](https://gitee.com/youlaiorg/vue3-element-admin/badge/star.svg)](https://gitee.com/youlaiorg/vue3-element-admin/stargazers)
-[![GitHub Star](https://img.shields.io/github/stars/youlaitech/vue3-element-admin?style=social)](https://github.com/youlaitech/vue3-element-admin)
-[![GitCode Star](https://gitcode.com/youlai/vue3-element-admin/star/badge.svg)](https://gitcode.com/youlai/vue3-element-admin/stargazers)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Vue](https://img.shields.io/badge/Vue-3.5.46-brightgreen.svg)](https://vuejs.org/)
+[![Element Plus](https://img.shields.io/badge/Element%20Plus-2.14.9-blue.svg)](https://element-plus.org/)
+[![Gitee](https://img.shields.io/badge/Gitee-itxinfei%2Fitxinfei-logistics-orange.svg)](https://gitee.com/itxinfei/itxinfei-logistics)
+[![GitHub](https://img.shields.io/badge/GitHub-itxinfei%2Fitxinfei-logistics-blue.svg)](https://github.com/itxinfei/itxinfei-logistics)
+[![License](https://img.shields.io/badge/License-AGPL-3.0-green.svg)](../../LICENSE)
 
 </div>
 
@@ -17,17 +16,16 @@
 
 <div align="center">
 
-[![Online Preview](https://img.shields.io/badge/Online%20Preview-2D8CF0?style=for-the-badge&logo=google-chrome&logoColor=white)](https://vue.youlai.tech)
-[![Mobile Preview](https://img.shields.io/badge/Mobile%20Preview-19BE6B?style=for-the-badge&logo=android&logoColor=white)](https://app.youlai.tech)
-[![Documentation](https://img.shields.io/badge/Documentation-8B5CF6?style=for-the-badge&logo=gitbook&logoColor=white)](https://www.youlai.tech/docs/web/)
-[![Official Site](https://img.shields.io/badge/Official%20Site-FF9F1C?style=for-the-badge&logo=safari&logoColor=white)](https://www.youlai.tech/docs/web/)
+[![Online Preview](https://img.shields.io/badge/Online%20Preview-2D8CF0?style=for-the-badge&logo=google-chrome&logoColor=white)](https://itxinfei.github.io/itxinfei-logistics/demo/admin/)
 [![中文](https://img.shields.io/badge/中文-00B4D8?style=for-the-badge&logo=google-translate&logoColor=white)](./README.md)
 
 </div>
 
 ## Introduction
 
-[vue3-element-admin](https://gitcode.com/youlai/vue3-element-admin) is an enterprise-level admin frontend built with Vue 3, Vite, TypeScript, and Element Plus, paired with [9 mainstream backends + derivatives](#ecosystem) (covering Java / Node.js / Go / Python / PHP / C# / Rust 7 languages) and the mobile app [youlai-app](https://gitee.com/youlaiorg/youlai-app). Other frontend versions: [JavaScript](https://gitee.com/youlaiorg/vue3-element-admin-js) · [Lite](https://gitee.com/youlaiorg/vue3-element-template) · [NaiveUI](https://gitee.com/youlaiorg/vue3-naiveui-admin).
+This directory is the admin frontend of [Xinfei Logistics TMS](https://gitee.com/itxinfei/itxinfei-logistics), built with Vue 3, Vite, TypeScript, and Element Plus. It serves dispatchers, operations, finance, and administrators with order, scheduling, capacity, monitoring, settlement, and system-configuration capabilities. The backend is reached through the gateway at `http://localhost:8760` (see the repository-root `README.md`). It originates from the vue3-element-admin template and has been adapted to Xinfei Logistics business.
+
+> **UI constraints**: Before building pages, read `DESIGN.md` and `AGENTS.md` at the repository root for the UI rules — use design tokens only, never hard-coded color literals; brand color is `#CC0029`; project conventions take precedence on conflicts.
 
 ## Project Features
 
@@ -70,105 +68,69 @@
 
 ## Quick Start
 
-**Environment Requirements**: Node.js `^20.19.0` or `>=22.12.0` · pnpm `>=8.0.0`
+**Environment Requirements**: Node.js `>=24.16.0` · npm `>=11.0.0`
 
 | Environment Type | Version Requirement | Notes |
 | -------- | -------- | ---- |
-| **Node.js** | `^20.19.0` or `>=22.12.0` | LTS is recommended (even major versions) |
-| **Package Manager** | `pnpm >= 8.0.0` | This project uses pnpm as the package manager |
+| **Node.js** | `>=24.16.0` | See package.json `engines` |
+| **Package Manager** | `npm >= 11.0.0` | See package.json `engines`, ships with Node 24 |
 | **IDE** | [Visual Studio Code](https://code.visualstudio.com/Download) | Vue and TypeScript extensions recommended |
 
 ```bash
-# Clone repository
-git clone https://gitee.com/youlaiorg/vue3-element-admin.git
-cd vue3-element-admin
-
-# Install pnpm (skip if already installed)
-npm install pnpm -g
-
-# Set mirror source (optional)
-pnpm config set registry https://registry.npmmirror.com
+# Clone repository (repo root is the Xinfei Logistics TMS multi-module project)
+git clone https://gitee.com/itxinfei/itxinfei-logistics.git
+cd itxinfei-logistics/itxinfei-logistics-admin-ui-vue3
 
 # Install dependencies
-pnpm install
+npm install
 
-# Start development server
-pnpm run dev
+# Start development server (default port 5173)
+npm run dev
 ```
 
-After starting, visit http://localhost:3000 and log in with `admin` / `123456`.
+After starting, visit http://localhost:5173 and log in with `admin` / `123456` (account subject to the actual backend seed data).
 
-> For more, see the official docs: [Quick Start](https://www.youlai.tech/docs/web/) · [Deployment Guide](https://www.youlai.tech/docs/web/deployment/deploy.html)
+> For more, see the repository-root `README.md` and this directory's `FRONTEND-STACK.md`.
 
-## AI Programming
+## AI Collaboration
 
-This project ships with an [Agent Skill](https://skills.sh/youlaitech/youlai-skills). Once installed, the AI coding assistant automatically follows this project's Vue3 development conventions (naming, directory structure, BEM + UnoCSS, component and API conventions). It supports 70+ agents including CodeBuddy, Claude Code, Cursor, Codex, and GitHub Copilot.
+This repo uses its in-repo conventions as the source of truth for AI coding assistants: the root `AGENTS.md` and `DESIGN.md` define the UI rules (specs before pages, design tokens only, brand color `#CC0029`), with additional `AGENTS.md` / `CLAUDE.md` per module. When using CodeBuddy, Claude Code, Cursor, Codex, etc., follow these files rather than generic upstream-template conventions.
 
-```bash
-npx skills add https://github.com/youlaitech/youlai-skills --skill vue-admin
-```
+## Tech Stack
 
-## Ecosystem Matrix
+Xinfei Logistics TMS is a transportation management system shared by four clients; this admin frontend is one of them. The table below lists the pinned versions (from each module's `pom.xml` / `package.json` in the repo; see the repository-root `README.md` "Tech Stack" and this directory's `FRONTEND-STACK.md`).
 
-**Frontend**
+| Layer | Selection (pinned) |
+|:---|:---|
+| Frontend (this directory) | Vue 3.5.46 · Vite 8.4.1 · TypeScript · Element Plus 2.14.9 · Pinia · Vue Router |
+| Mobile (three clients) | uni-app (Vue 3) · uview-plus |
+| Gateway | Spring Cloud Gateway · Sa-Token auth · unified entry on 8760 |
+| Backend | JDK 25 · Spring Boot 4.0.10 · Spring Cloud 2025.1.5 · MyBatis-Plus 3.5.18.1 |
+| Database / Cache | MySQL 8.4.13 · Redis 8.10.3 · Nacos v3.3.1 |
+| Service scale | 15 Maven modules / microservices shared by all four clients |
 
-| Project | Tech Stack | Description | Status |
-|:-----|:-------|:-----|:---------|
-| [vue3-element-admin](https://gitee.com/youlaiorg/vue3-element-admin) | Vue 3 + Vite + TS + Element Plus | PC Admin (Main) | ✅️ |
-| [vue3-element-admin-js](https://gitee.com/youlaiorg/vue3-element-admin-js) | Vue 3 + Vite + JS + Element Plus | JavaScript Version | ✅️ |
-| [vue3-element-template](https://gitee.com/youlaiorg/vue3-element-template) | Vue 3 + Vite + TS + Element Plus | Lite Template | ✅️ |
-| [vue3-naiveui-admin](https://gitee.com/youlaiorg/vue3-naiveui-admin) | Vue 3 + Vite + TS + Naive UI | Naive UI Version | ✅️ |
-| [youlai-app](https://gitee.com/youlaiorg/youlai-app) | Vue 3 + UniApp | Mobile App | ✅️ |
-
-**Backend**
-
-| Project | Tech Stack | Description | Status |
-|:-----|:-------|:-----|:---------|
-| [youlai-boot](https://gitee.com/youlaiorg/youlai-boot) | Spring Boot + MyBatis-Plus | Java (Main) | ✅️ |
-| [youlai-nest](https://gitee.com/youlaiorg/youlai-nest) | NestJS + TypeORM | Node.js | ✅️ |
-| [youlai-gin](https://gitee.com/youlaiorg/youlai-gin) | Go + Gorm | Go | ✅️ |
-| [youlai-django](https://gitee.com/youlaiorg/youlai-django) | Django + DRF | Python | ✅️ |
-| [youlai-fastapi](https://gitee.com/youlaiorg/youlai-fastapi) | FastAPI + SQLAlchemy | Python | ✅️ |
-| [youlai-think](https://gitee.com/youlaiorg/youlai-think) | ThinkPHP + ThinkORM | PHP | ✅️ |
-| [youlai-aspnet](https://gitee.com/youlaiorg/youlai-aspnet) | ASP.NET Core + EF Core | C# | ✅️ |
-| [youlai-axum](https://gitee.com/youlaiorg/youlai-axum) | Axum + SeaORM | Rust | ✅️ |
-| [youlai-laravel](https://gitee.com/youlaiorg/youlai-laravel) | Laravel + Eloquent | PHP | ❌️ |
-
-> All nine backends share the same **RESTful API** and **database schema**, frontends can switch seamlessly.
-
-**Derivatives**
-
-| Project | Based On | Type | Description | Status |
-|:-----|:-----|:-----|:-----|:---------|
-| [youlai-boot-tenant](https://gitee.com/youlaiorg/youlai-boot-tenant) | youlai-boot | Repo | Multi-tenant SaaS, tenant isolation and tenant config | ✅️ |
-| [youlai-nest (multi-tenant)](https://gitee.com/youlaiorg/youlai-nest/tree/multi-tenant) | youlai-nest | Branch | Multi-tenant SaaS, tenant isolation and tenant config | ✅️ |
-| [youlai-boot-flex](https://gitee.com/youlaiorg/youlai-boot-flex) | youlai-boot | Repo | Switched to MyBatis-Flex | ✅️ |
-| [youlai-boot (db-pg)](https://gitee.com/youlaiorg/youlai-boot/tree/db-pg) | youlai-boot | Branch | PostgreSQL database branch | ✅️ |
-| [youlai-boot (multi-module)](https://gitee.com/youlaiorg/youlai-boot/tree/multi-module) | youlai-boot | Branch | Multi-module project split | ✅️ |
-| [youlai-boot (spring-boot-3)](https://gitee.com/youlaiorg/youlai-boot/tree/spring-boot-3) | youlai-boot | Branch | Spring Boot 3 compatible branch | ❌️ |
+> The backend is a single microservice system (not multiple language implementations); the frontend connects through gateway `8760`, and contracts/routes are defined by the code in this repo (see `deploy/apps/route-inventory.md`).
 
 ## Development Guide
 
 | Name | Link |
 | -------- | -------- |
-| Video Tutorial | [https://www.bilibili.com/video/BV1eFUuYyEFj](https://www.bilibili.com/video/BV1eFUuYyEFj) |
-| Project Setup | [Building a Backend Management System from Scratch with Vue3, Vite, TypeScript, and Element-Plus](https://blog.csdn.net/u013737132/article/details/130191394) |
-| Official Documentation | [https://www.youlai.tech/docs/web/](https://www.youlai.tech/docs/web/) |
-| Deployment Guide | [https://www.youlai.tech/docs/web/deployment/deploy.html](https://www.youlai.tech/docs/web/deployment/deploy.html) |
-| FAQ | [https://www.youlai.tech/docs/faq/](https://www.youlai.tech/docs/faq/) |
-| Code Standards | [ESLint V9 + Prettier + Stylelint + EditorConfig for Standardized and Unified Frontend Code Style](https://youlai.blog.csdn.net/article/details/145608723) |
-| Commit Standards | [Husky + Lint-staged + Commitlint + Commitizen + cz-git for Git Commit Standards](https://youlai.blog.csdn.net/article/details/145615236) |
-| API Documentation | [https://www.apifox.cn](https://www.apifox.cn/apidoc/shared-195e783f-4d85-4235-a038-eec696de4ea5) |
+| Overview / Getting Started | repository-root `README.md` |
+| Frontend version ledger | this directory's `FRONTEND-STACK.md` |
+| UI specs and rules | repository-root `DESIGN.md` · `AGENTS.md` |
+| Feature specification | `docs/wiki/项目功能说明书.md` |
+| Gateway route inventory | `deploy/apps/route-inventory.md` |
+| API contracts | per-service Controllers and DTOs in this repo |
 
 ## Project Deployment
 
-Run `pnpm run build` to bundle and generate the `dist` directory, upload it to the server and configure Nginx reverse proxy.
+Run `npm run build` to bundle and generate the `dist` directory, upload it to the server and configure Nginx reverse proxy.
 
 ```bash
-pnpm run build
+npm run build
 ```
 
-For the detailed deployment flow (Nginx config, reverse proxy, HTTPS, etc.), see the [Deployment Guide](https://www.youlai.tech/docs/web/deployment/deploy.html).
+In deployment the frontend reaches the backend through gateway `8760`; routes and forwarding are documented in the repository-root `deploy/apps/route-inventory.md`.
 
 ## Data Interface
 
@@ -176,35 +138,16 @@ The frontend uses the online API by default, and can also switch to local Mock o
 
 **Local Mock**: Set `VITE_MOCK_ENABLED` in `.env.development` to `true` to enable local Mock interfaces, allowing standalone development without a backend.
 
-**Connect to Backend**: All nine backends use the default port `8000`. Change `VITE_PROXY_TARGET` in `.env.development` to `http://localhost:8000` and start the corresponding backend (the recommended Java backend is [youlai-boot](https://gitee.com/youlaiorg/youlai-boot.git); see each repo's README for the rest).
+**Connect to Backend**: The backend is fronted by Spring Cloud Gateway on default port `8760`. Change `VITE_PROXY_TARGET` in `.env.development` to `http://localhost:8760` and start the gateway plus microservices (service and route inventory: `deploy/apps/route-inventory.md`; startup order: repository-root `README.md`). The login response field is `token`, not `access_token`.
 
 ## Commit Conventions
 
-Run `pnpm run commit` to invoke the interactive git commit and complete the information input and selection according to the prompts.
+Run `npm run commit` to invoke the interactive git commit and complete the information input and selection according to the prompts (commit conventions are defined in the repository-root `AGENTS.md`).
 
 ![](https://foruda.gitee.com/images/1687755823165218215/c1705416_716974.png)
 
 ## Technical Cooperation
 
-This project is open-sourced under the [MIT](LICENSE) license and free for commercial use. Feel free to submit issues or feedback in [Issue](https://gitee.com/youlaiorg/vue3-element-admin/issues), and pull requests in [Pull Request](https://gitee.com/youlaiorg/vue3-element-admin/pulls) are also welcome. For technical support, business cooperation, secondary development, or project customization, contact the author via WeChat (see QR code below).
+This project is open-sourced under the [AGPL-3.0](../../LICENSE) license (network-served deployments must publish modified source; closed-source commercial use requires a commercial license). Feel free to submit issues or feedback in [Issue](https://gitee.com/itxinfei/itxinfei-logistics/issues), and pull requests in [Pull Request](https://gitee.com/itxinfei/itxinfei-logistics/pulls) are also welcome.
 
-<table align="center">
-  <tr>
-    <td align="center">
-      <img src="./public/images/qrcode/wechat-official.jpg" height="180" alt="WeChat Official Account"><br>
-      <sub>WeChat Official Account</sub>
-    </td>
-    <td>&nbsp;&nbsp;&nbsp;&nbsp;</td>
-    <td align="center">
-      <img src="./public/images/qrcode/wechat-mp.jpg" height="180" alt="Mini Program"><br>
-      <sub>Mini Program</sub>
-    </td>
-    <td>&nbsp;&nbsp;&nbsp;&nbsp;</td>
-    <td align="center">
-      <img src="./public/images/qrcode/wechat-personal.png" height="180" alt="Add Author WeChat"><br>
-      <sub>Add Author WeChat</sub>
-    </td>
-  </tr>
-</table>
-
-<p align="center"><em>Technical Exchange · Issue Feedback · Business Cooperation</em></p>
+<p align="center"><em>Issue Feedback · Co-building · See repository-root README.md "License & Contact" for licensing</em></p>

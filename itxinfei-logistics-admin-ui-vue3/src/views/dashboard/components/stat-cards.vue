@@ -26,9 +26,9 @@
             <svg
               v-if="card.spark && sparkPath(card.spark)"
               class="stat-card__spark"
+              :class="`stat-card__spark--${card.tone}`"
               viewBox="0 0 100 24"
               preserveAspectRatio="none"
-              :style="{ '--spark-color': SPARK_COLORS[card.tone] }"
               :aria-label="`近 7 日${card.label}趋势`"
             >
               <defs>
@@ -81,14 +81,9 @@ defineProps<{
 
 /**
  * spark 迷你线颜色跟卡片语义走（原全用品牌红，签收率/告警曲线与下单混色难辨）：
- * 签收率=success 绿、告警=danger、订单/在途车辆=品牌主色
+ * 签收率=success 绿、告警=danger、订单/在途车辆=品牌主色。
+ * 色值下沉到样式里的 .stat-card__spark--<tone>，模板只挂 class，不再写内联 CSS 变量。
  */
-const SPARK_COLORS: Record<StatCardItem["tone"], string> = {
-  order: "var(--el-color-primary)",
-  truck: "var(--el-color-primary)",
-  alert: "var(--el-color-danger)",
-  rate: "var(--el-color-success)",
-};
 
 const emit = defineEmits<{ retry: [] }>();
 

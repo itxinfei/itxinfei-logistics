@@ -45,7 +45,7 @@
           border
           max-height="60vh"
         >
-          <el-table-column type="index" label="#" width="60" align="center" />
+          <el-table-column type="index" label="#" width="60" />
           <el-table-column label="值（value）" prop="value" min-width="320" show-overflow-tooltip align="center"/>
         </AppTable>
 

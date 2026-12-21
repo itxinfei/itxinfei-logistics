@@ -72,7 +72,7 @@
             prop="publishTime"
             width="150"
           />
-          <el-table-column align="center" label="发布人" prop="publisherName" width="150" />
+          <el-table-column label="发布人" prop="publisherName" width="150" align="center" />
           <el-table-column align="center" label="状态" width="100">
             <template #default="scope">
               <el-tag v-if="scope.row.isRead === NOTICE_READ" type="success">已读</el-tag>

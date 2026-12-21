@@ -131,7 +131,7 @@
             show-overflow-tooltip
             prop="perm"
           />
-          <el-table-column v-if="showMenuScope" label="范围" align="center" width="85">
+          <el-table-column v-if="showMenuScope" label="范围" width="85" align="center">
             <template #default="scope">
               <el-tag v-if="scope.row.scope === MenuScopeEnum.PLATFORM" type="danger">平台</el-tag>
               <el-tag v-else type="success">业务</el-tag>
@@ -144,7 +144,7 @@
               <el-tag v-else type="info">隐藏</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="排序" align="center" width="70" prop="sort" />
+          <el-table-column label="排序" width="70" prop="sort" align="center" />
           <el-table-column align="center" label="操作" width="170">
             <template #default="scope">
               <div class="table-actions">

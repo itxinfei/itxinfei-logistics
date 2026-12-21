@@ -162,7 +162,6 @@
         v-model:total="total"
         v-model:page="params.pageNum"
         v-model:limit="params.pageSize"
-        class="page-pagination"
         @pagination="fetchData"
       />
     </el-card>

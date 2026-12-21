@@ -55,7 +55,7 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column type="index" label="#" width="50" align="center" />
+          <el-table-column type="index" label="#" width="50" />
           <el-table-column prop="name" label="车队名称" min-width="150" show-overflow-tooltip align="center"/>
           <el-table-column prop="fleetNumber" label="车队编号" min-width="130" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.fleetNumber || "-" }}</template>

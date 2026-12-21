@@ -34,7 +34,7 @@
         </el-empty>
         <span v-else>该订单暂无货物明细</span>
       </template>
-      <el-table-column type="index" label="#" width="45" align="center" />
+      <el-table-column type="index" label="#" width="45" />
       <el-table-column prop="name" label="货物名称" min-width="140" show-overflow-tooltip align="center">
         <template #default="scope">{{ scope.row.name || "-" }}</template>
       </el-table-column>

@@ -1,16 +1,14 @@
 <div align="center">
 
-# <img alt="logo" width="40" valign="middle" src="./src/assets/images/logo.png"> vue3-element-admin
+# <img alt="logo" width="40" valign="middle" src="./src/assets/images/logo.png"> 心飞物流 TMS 管理端
 
-**Vue3 + Vite + TypeScript 企业级中后台前端**
+**Vue3 + Vite + TypeScript 企业级中后台前端（心飞物流 TMS）**
 
-[![Vue](https://img.shields.io/badge/Vue-3.5.30-brightgreen.svg)](https://vuejs.org/)
-[![Element Plus](https://img.shields.io/badge/Element%20Plus-2.13.6-blue.svg)](https://element-plus.org/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Gitee Star](https://gitee.com/youlaiorg/vue3-element-admin/badge/star.svg)](https://gitee.com/youlaiorg/vue3-element-admin)
-[![GitHub Star](https://img.shields.io/github/stars/youlaitech/vue3-element-admin?style=social)](https://github.com/youlaitech/vue3-element-admin)
-[![GitCode Star](https://atomgit.com/youlai/vue3-element-admin/star/badge.svg)](https://gitcode.com/youlai/vue3-element-admin)
-[![GitCode Star 2025](https://atomgit.com/youlai/vue3-element-admin/star/2025top.svg?style=flat-square&logoSize=14)](https://gitcode.com/youlai/vue3-element-admin)
+[![Vue](https://img.shields.io/badge/Vue-3.5.46-brightgreen.svg)](https://vuejs.org/)
+[![Element Plus](https://img.shields.io/badge/Element%20Plus-2.14.9-blue.svg)](https://element-plus.org/)
+[![License](https://img.shields.io/badge/License-AGPL-3.0-green.svg)](../../LICENSE)
+[![Gitee](https://img.shields.io/badge/Gitee-itxinfei%2Fitxinfei-logistics-orange.svg)](https://gitee.com/itxinfei/itxinfei-logistics)
+[![GitHub](https://img.shields.io/badge/GitHub-itxinfei%2Fitxinfei-logistics-blue.svg)](https://github.com/itxinfei/itxinfei-logistics)
 
 </div>
 
@@ -18,17 +16,16 @@
 
 <div align="center">
 
-[![在线预览](https://img.shields.io/badge/在线预览-2D8CF0?style=for-the-badge&logo=google-chrome&logoColor=white)](https://vue.youlai.tech)
-[![移动端预览](https://img.shields.io/badge/移动端预览-19BE6B?style=for-the-badge&logo=android&logoColor=white)](https://app.youlai.tech)
-[![阅读文档](https://img.shields.io/badge/阅读文档-8B5CF6?style=for-the-badge&logo=gitbook&logoColor=white)](https://www.youlai.tech/docs/web/)
-[![官网](https://img.shields.io/badge/官网-FF9F1C?style=for-the-badge&logo=safari&logoColor=white)](https://www.youlai.tech/docs/web/)
+[![在线预览](https://img.shields.io/badge/在线预览-2D8CF0?style=for-the-badge&logo=google-chrome&logoColor=white)](https://itxinfei.github.io/itxinfei-logistics/demo/admin/)
 [![English](https://img.shields.io/badge/English-00B4D8?style=for-the-badge&logo=google-translate&logoColor=white)](./README.en-US.md)
 
 </div>
 
 ## 项目简介
 
-[vue3-element-admin](https://gitcode.com/youlai/vue3-element-admin) 基于 Vue 3、Vite、TypeScript、Element Plus 构建的企业级中后台前端，配套 [9 种主后端 + 衍生版本](#生态矩阵)（覆盖 Java / Node.js / Go / Python / PHP / C# / Rust 7 种语言）及移动端 [youlai-app](https://gitee.com/youlaiorg/youlai-app)。其他前端版本：[JS 版](https://gitee.com/youlaiorg/vue3-element-admin-js) · [精简版](https://gitee.com/youlaiorg/vue3-element-template) · [NaiveUI 版](https://gitee.com/youlaiorg/vue3-naiveui-admin) · [Electron 桌面版](https://gitee.com/haoxr/youlai-electron)。
+本目录是[心飞物流 TMS](https://gitee.com/itxinfei/itxinfei-logistics) 的管理端前端，基于 Vue 3、Vite、TypeScript、Element Plus 构建，为调度、运营、财务、管理员提供订单、调度、运力、监控、结算与系统配置能力；后端经网关 `http://localhost:8760` 统一接入（见仓库根 `README.md`）。前端源自 vue3-element-admin 模板，已按心飞物流业务改造。
+
+> **UI 约束**：开发页面前先读仓库根 `DESIGN.md` 与 `AGENTS.md` 的 UI 铁律——只用 token、不写字面量色值，品牌色 `#CC0029`，冲突以项目规范为准。
 
 ## 项目特色
 
@@ -71,106 +68,69 @@
 
 ## 快速开始
 
-**环境要求**：Node.js `^20.19.0` 或 `>=22.12.0` · pnpm `>=8.0.0`
+**环境要求**：Node.js `>=24.16.0` · npm `>=11.0.0`
 
 | 环境类型 | 版本要求 | 备注 |
 | -------- | -------- | ---- |
-| **Node.js** | `^20.19.0` 或 `>=22.12.0` | 推荐 LTS 版本（主版本为偶数） |
-| **包管理器** | `pnpm >= 8.0.0` | 项目使用 pnpm 作为包管理器 |
+| **Node.js** | `>=24.16.0` | 见 package.json `engines` |
+| **包管理器** | `npm >= 11.0.0` | 见 package.json `engines`，随 Node 24 提供 |
 | **开发工具** | [Visual Studio Code](https://code.visualstudio.com/Download) | 推荐安装 Vue、TypeScript 相关插件 |
 
 ```bash
-# 克隆代码
-git clone https://gitee.com/youlaiorg/vue3-element-admin.git
-cd vue3-element-admin
-
-# 安装 pnpm（已安装可跳过）
-npm install pnpm -g
-
-# 设置镜像源（可忽略）
-pnpm config set registry https://registry.npmmirror.com
+# 克隆代码（仓库根即心飞物流 TMS 多模块工程）
+git clone https://gitee.com/itxinfei/itxinfei-logistics.git
+cd itxinfei-logistics/itxinfei-logistics-admin-ui-vue3
 
 # 安装依赖
-pnpm install
+npm install
 
-# 启动运行
-pnpm run dev
+# 启动运行（默认端口 5173）
+npm run dev
 ```
 
-启动后访问 [http://localhost:3000](http://localhost:3000)，使用 `admin` / `123456` 登录。
+启动后访问 [http://localhost:5173](http://localhost:5173)，使用 `admin` / `123456` 登录（账号以实际后端种子数据为准）。
 
-> 更多内容详见官方文档：[快速开始](https://www.youlai.tech/docs/web/) · [部署指南](https://www.youlai.tech/docs/web/deployment/deploy.html)
+> 更多内容见仓库根 `README.md` 与本目录 `FRONTEND-STACK.md`。
 
-## AI 编程
+## AI 编程协作
 
-本项目配套 [Agent Skill](https://skills.sh/youlaitech/youlai-skills)，安装后 AI 编程助手会自动遵循本项目的 Vue3 开发规范（命名、目录结构、BEM + UnoCSS、组件与 API 约定）。支持 CodeBuddy、Claude Code、Cursor、Codex、GitHub Copilot 等 70+ Agent。
+本项目以仓库内规范作为 AI 编程助手的约定来源：根目录 `AGENTS.md` 与 `DESIGN.md` 明确 UI 铁律（先规范后页面、只用 token、品牌色 `#CC0029`），各模块另附 `AGENTS.md` / `CLAUDE.md`。使用 CodeBuddy、Claude Code、Cursor、Codex 等工具时，请以这些文件为准，不要套用上游模板的通用约定。
 
-```bash
-npx skills add https://github.com/youlaitech/youlai-skills --skill vue-admin
-```
+## 技术栈
 
-## 生态矩阵
+心飞物流 TMS 是一套四端共用的运输管理系统，本管理端只是其中一个前端。下表为全栈定版版本（取自仓库内各模块 `pom.xml` / `package.json`，详见仓库根 `README.md`「技术栈」与本目录 `FRONTEND-STACK.md`）。
 
-**前端**
+| 层 | 选型（定版） |
+|:---|:---|
+| 前端（本目录） | Vue 3.5.46 · Vite 8.4.1 · TypeScript · Element Plus 2.14.9 · Pinia · Vue Router |
+| 移动三端 | uni-app（Vue 3）· uview-plus |
+| 网关 | Spring Cloud Gateway · Sa-Token 鉴权 · 统一入口 8760 |
+| 后端 | JDK 25 · Spring Boot 4.0.10 · Spring Cloud 2025.1.5 · MyBatis-Plus 3.5.18.1 |
+| 数据库 / 缓存 | MySQL 8.4.13 · Redis 8.10.3 · Nacos v3.3.1 |
+| 服务规模 | 15 个 Maven 模块 / 微服务，四端共用同一后端 |
 
-| 项目 | 技术栈 | 说明 | 更新状态 |
-|:-----|:-------|:-----|:---------|
-| [vue3-element-admin](https://gitee.com/youlaiorg/vue3-element-admin) | Vue 3 + Vite + TS + Element Plus | PC 管理前端（主推） | ✅️ |
-| [vue3-element-admin-js](https://gitee.com/youlaiorg/vue3-element-admin-js) | Vue 3 + Vite + JS + Element Plus | JavaScript 版本 | ✅️ |
-| [vue3-element-template](https://gitee.com/youlaiorg/vue3-element-template) | Vue 3 + Vite + TS + Element Plus | 精简模板 | ✅️ |
-| [vue3-naiveui-admin](https://gitee.com/youlaiorg/vue3-naiveui-admin) | Vue 3 + Vite + TS + Naive UI | Naive UI 版本 | ✅️ |
-| [youlai-app](https://gitee.com/youlaiorg/youlai-app) | Vue 3 + UniApp | 移动端 App | ✅️ |
-| [youlai-electron](https://gitee.com/haoxr/youlai-electron) | Electron + Vue 3 | 桌面版 | ✅️ |
-
-**后端**
-
-| 项目 | 技术栈 | 说明 | 更新状态 |
-|:-----|:-------|:-----|:---------|
-| [youlai-boot](https://gitee.com/youlaiorg/youlai-boot) | Spring Boot + MyBatis-Plus | Java（主推） | ✅️ |
-| [youlai-nest](https://gitee.com/youlaiorg/youlai-nest) | NestJS + TypeORM | Node.js | ✅️ |
-| [youlai-gin](https://gitee.com/youlaiorg/youlai-gin) | Go + Gorm | Go | ✅️ |
-| [youlai-django](https://gitee.com/youlaiorg/youlai-django) | Django + DRF | Python | ✅️ |
-| [youlai-fastapi](https://gitee.com/youlaiorg/youlai-fastapi) | FastAPI + SQLAlchemy | Python | ✅️ |
-| [youlai-think](https://gitee.com/youlaiorg/youlai-think) | ThinkPHP + ThinkORM | PHP | ✅️ |
-| [youlai-aspnet](https://gitee.com/youlaiorg/youlai-aspnet) | ASP.NET Core + EF Core | C# | ✅️ |
-| [youlai-axum](https://gitee.com/youlaiorg/youlai-axum) | Axum + SeaORM | Rust | ✅️ |
-| [youlai-laravel](https://gitee.com/youlaiorg/youlai-laravel) | Laravel + Eloquent | PHP | ❌️ |
-
-> 九种后端共享同一套 **RESTful API 规范** 和 **数据库结构**，前端可无缝切换。
-
-**衍生版本**
-
-| 项目 | 基于 | 类型 | 说明 | 更新状态 |
-|:-----|:-----|:-----|:-----|:---------|
-| [youlai-boot-tenant](https://gitee.com/youlaiorg/youlai-boot-tenant) | youlai-boot | 独立仓库 | 多租户 SaaS，租户隔离与租户配置 | ✅️ |
-| [youlai-nest (multi-tenant)](https://gitee.com/youlaiorg/youlai-nest/tree/multi-tenant) | youlai-nest | 分支 | 多租户 SaaS，租户隔离与租户配置 | ✅️ |
-| [youlai-boot-flex](https://gitee.com/youlaiorg/youlai-boot-flex) | youlai-boot | 独立仓库 | 改用 MyBatis-Flex | ✅️ |
-| [youlai-boot (db-pg)](https://gitee.com/youlaiorg/youlai-boot/tree/db-pg) | youlai-boot | 分支 | PostgreSQL 数据库分支 | ✅️ |
-| [youlai-boot (multi-module)](https://gitee.com/youlaiorg/youlai-boot/tree/multi-module) | youlai-boot | 分支 | 多模块工程拆分 | ✅️ |
-| [youlai-boot (spring-boot-3)](https://gitee.com/youlaiorg/youlai-boot/tree/spring-boot-3) | youlai-boot | 分支 | Spring Boot 3 兼容分支 | ❌️ |
+> 后端为单一微服务体系（非多语言多实现），前端经网关 `8760` 接入，契约与路由以仓库内代码为准（见 `deploy/apps/route-inventory.md`）。
 
 ## 开发指南
 
 | 名称 | 地址 |
 | -------- | -------- |
-| 视频教程 | [https://www.bilibili.com/video/BV1eFUuYyEFj](https://www.bilibili.com/video/BV1eFUuYyEFj) |
-| 项目搭建 | [基于 Vue3 + Vite + TypeScript + Element-Plus 从0到1搭建后台管理系统](https://blog.csdn.net/u013737132/article/details/130191394) |
-| 官方文档 | [https://www.youlai.tech/docs/web/](https://www.youlai.tech/docs/web/) |
-| 部署指南 | [https://www.youlai.tech/docs/web/deployment/deploy.html](https://www.youlai.tech/docs/web/deployment/deploy.html) |
-| 常见问题 | [https://www.youlai.tech/docs/faq/](https://www.youlai.tech/docs/faq/) |
-| 代码规范 | [ESLint V9 + Prettier + Stylelint + EditorConfig 约束和统一前端代码规范](https://youlai.blog.csdn.net/article/details/145608723) |
-| 提交规范 | [Husky + Lint-staged + Commitlint + Commitizen + cz-git 配置 Git 提交规范](https://youlai.blog.csdn.net/article/details/145615236) |
-| 接口文档 | [https://www.apifox.cn](https://www.apifox.cn/apidoc/shared-195e783f-4d85-4235-a038-eec696de4ea5) |
+| 项目总览 / 启动 | 仓库根 `README.md` |
+| 前端版本台账 | 本目录 `FRONTEND-STACK.md` |
+| UI 规范与铁律 | 仓库根 `DESIGN.md` · `AGENTS.md` |
+| 功能说明书 | 仓库 `docs/wiki/项目功能说明书.md` |
+| 网关路由清单 | 仓库 `deploy/apps/route-inventory.md` |
+| 接口契约 | 以仓库内各服务 Controller 与 DTO 为准 |
 
 ## 项目部署
 
-执行 `pnpm run build` 打包生成 `dist` 目录，上传至服务器并配置 Nginx 反向代理。
+执行 `npm run build` 打包生成 `dist` 目录，上传至服务器并配置 Nginx 反向代理。
 
 ```bash
-pnpm run build
+npm run build
 ```
 
-详细部署流程（Nginx 配置、反向代理、HTTPS 等）见 [部署指南](https://www.youlai.tech/docs/web/deployment/deploy.html)。
+部署时前端经网关 `8760` 访问后端；路由与转发见仓库根 `deploy/apps/route-inventory.md`。
 
 ## 数据接口
 
@@ -178,36 +138,17 @@ pnpm run build
 
 **本地 Mock**：将 `.env.development` 的 `VITE_MOCK_ENABLED` 设为 `true` 即启用本地 Mock 接口，无需后端即可独立开发。
 
-**对接后端**：九种后端默认端口均为 `8000`，将 `.env.development` 的 `VITE_PROXY_TARGET` 改为 `http://localhost:8000` 并启动对应后端即可（主推 Java 后端 [youlai-boot](https://gitee.com/youlaiorg/youlai-boot.git)，其余见各自仓库 README）。
+**对接后端**：本项目后端由 Spring Cloud Gateway 统一接入，网关默认端口 `8760`，将 `.env.development` 的 `VITE_PROXY_TARGET` 改为 `http://localhost:8760` 并启动网关与各微服务即可（服务与路由清单见仓库根 `deploy/apps/route-inventory.md`、启动顺序见根 `README.md`）。登录接口返回字段为 `token`，不存在 `access_token`。
 
 ## 提交规范
 
-执行 `pnpm run commit` 唤起 git commit 交互，根据提示完成信息的输入和选择。
+执行 `npm run commit` 唤起 git commit 交互，根据提示完成信息的输入和选择（提交规范以仓库根 `AGENTS.md` 为准）。
 
 ![](https://foruda.gitee.com/images/1687755823165218215/c1705416_716974.png)
 
 ## 技术合作
 
-本项目采用 [MIT](LICENSE) 协议开源，可免费商用。欢迎在 [Issue](https://gitee.com/youlaiorg/vue3-element-admin/issues) 提交问题或反馈，也欢迎提交 [Pull Request](https://gitee.com/youlaiorg/vue3-element-admin/pulls) 共建。如需技术支持、商务合作、二次开发或项目定制，可联系作者微信（见下方二维码）。
+本项目采用 [AGPL-3.0](../../LICENSE) 协议开源（网络提供服务须公开修改源码；闭源商用需商业许可）。欢迎在 [Issue](https://gitee.com/itxinfei/itxinfei-logistics/issues) 提交问题或反馈，也欢迎提交 [Pull Request](https://gitee.com/itxinfei/itxinfei-logistics/pulls) 共建。
 
-<table align="center">
-  <tr>
-    <td align="center">
-      <img src="./public/images/qrcode/wechat-official.jpg" height="180" alt="公众号「有来技术」"><br>
-      <sub>公众号「有来技术」</sub>
-    </td>
-    <td>&nbsp;&nbsp;&nbsp;&nbsp;</td>
-    <td align="center">
-      <img src="./public/images/qrcode/wechat-mp.jpg" height="180" alt="小程序「有来技术」"><br>
-      <sub>小程序「有来技术」</sub>
-    </td>
-    <td>&nbsp;&nbsp;&nbsp;&nbsp;</td>
-    <td align="center">
-      <img src="./public/images/qrcode/wechat-personal.png" height="180" alt="添加作者微信"><br>
-      <sub>添加作者微信</sub>
-    </td>
-  </tr>
-</table>
-
-<p align="center"><em>技术交流 · 问题反馈 · 商务合作</em></p>
+<p align="center"><em>问题反馈 · 共建协作 · 授权详见仓库根 README.md「授权与联系」</em></p>
 
