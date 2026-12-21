@@ -106,6 +106,11 @@ public class DemoDataGenerator {
         // 档案类演示数据（报价单/价格协议/费率卡/客户授信/公告）与当天订单量无关，每次执行都检查补齐
         List<Long> memberIds = ensureDemoMembers(tenantId, today);
         ensureBusinessArchives(tenantId, memberIds, today);
+        // 运营类档案（承运商对账单/付款单/人工排线/应急处置）同样只建一次，与当天订单量无关
+        ensureOperationsArchives(tenantId, today);
+        // 司机结算单与明细按天补齐，与当天订单是否已达标无关（结算单幂等，明细缺失会自愈）
+        List<Long> driverIds = loadDriverIds(tenantId);
+        refreshDailySettlement(tenantId, today, driverIds);
         int need = targetCount - existing;
         if (need <= 0) {
             log.info("[演示数据] 当天已有 {} 条，达到目标 {} 条，跳过", existing, targetCount);
@@ -115,7 +120,6 @@ public class DemoDataGenerator {
         List<Long> orgIds = loadLongIds("SELECT id FROM sys_org WHERE tenant_id = ? AND status = 1 ORDER BY id", FALLBACK_ORG_IDS, tenantId);
         List<Long> truckIds = loadLongIds("SELECT id FROM base_truck WHERE tenant_id = ? AND status = 1 ORDER BY id", FALLBACK_TRUCK_IDS, tenantId);
         List<Long> goodsTypeIds = loadLongIds("SELECT id FROM base_goods_type WHERE tenant_id = ? AND status = 1 ORDER BY id", FALLBACK_GOODS_TYPE_IDS, tenantId);
-        List<Long> driverIds = loadDriverIds(tenantId);
         List<Long> carrierIds = loadLongIds("SELECT id FROM base_carrier WHERE tenant_id = ? AND deleted = 0 ORDER BY id", new long[0], tenantId);
 
         // 同一批数据用当天日期做随机种子，同一天重复生成结果一致，便于复盘
@@ -180,7 +184,6 @@ public class DemoDataGenerator {
             }
         }
 
-        refreshDailySettlement(tenantId, today, driverIds);
         refreshDailyFreightBill(tenantId, today, memberIds);
 
         log.info("[演示数据] 新增 {} 条订单，运单 {} 条，任务 {} 个", created, transportOrderIds.size(), createdTasks);
@@ -322,6 +325,203 @@ public class DemoDataGenerator {
         log.info("[演示数据] 报价单 / 价格协议 / 费率卡 / 客户授信 / 公告 已就绪（已存在的跳过）");
     }
 
+    // ================= 运营类档案数据（承运商对账单 / 付款单 / 人工排线 / 应急处置） =================
+
+    /** 运营类档案主键基数（98 开头 13 位，与 97 档案段、92 订单段、19 位雪花隔离，不参与按天清理） */
+    private static final long OPS_ID_BASE = 9800000000000L;
+
+    /**
+     * 补齐运营类演示数据：承运商月度对账单 + 差异行、应付付款单、人工排线、应急处置。
+     *
+     * <p>这些表后台都有菜单（承运商应付 / 承运商对账单 / 应付付款单 / 人工排线 / 应急处置），
+     * 但订单造数覆盖不到，页面打开是空白。全部按单号幂等，只建一次。</p>
+     */
+    private void ensureOperationsArchives(long tenantId, LocalDate today) {
+        List<Long> carrierIds = loadLongIds(
+                "SELECT id FROM base_carrier WHERE tenant_id = ? AND deleted = 0 AND status = 1 ORDER BY id",
+                new long[0], tenantId);
+        if (!carrierIds.isEmpty()) {
+            ensureCarrierPayables(tenantId, carrierIds, today);
+        } else {
+            log.warn("[演示数据] 没有可用承运商，跳过承运商应付/付款单演示数据");
+        }
+        ensureRoutePlans(tenantId, today);
+        ensureEmergencyDisposals(tenantId, today);
+        log.info("[演示数据] 承运商对账单 / 应付付款单 / 人工排线 / 应急处置 已就绪（已存在的跳过）");
+    }
+
+    /** 承运商月度对账单（上月 3 家：已付款/已确认/待确认，本月 3 家：全待确认）+ 差异行 + 付款单 */
+    private void ensureCarrierPayables(long tenantId, List<Long> carrierIds, LocalDate today) {
+        LocalDateTime now = LocalDateTime.now();
+        String[] months = {"2026-11", "2026-12"};
+        int seq = 0;
+        for (int m = 0; m < months.length; m++) {
+            for (int i = 0; i < carrierIds.size() && i < 3; i++) {
+                seq++;
+                String billNo = "DEMOPB" + months[m].replace("-", "") + String.format("%02d", i + 1);
+                Integer exists = jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM oms_carrier_payable_bill WHERE tenant_id = ? AND bill_no = ?",
+                        Integer.class, tenantId, billNo);
+                if (exists != null && exists > 0) {
+                    continue;
+                }
+                long billId = OPS_ID_BASE + seq;
+                // 上月：第 1 家已付款、第 2 家已确认、第 3 家待确认；本月：全部待确认
+                int status = m == 0 ? (i == 0 ? 2 : (i == 1 ? 1 : 0)) : 0;
+                BigDecimal total = new BigDecimal(m == 0 ? 12800 + i * 3200 : 9600 + i * 2600)
+                        .setScale(2, java.math.RoundingMode.HALF_UP);
+                BigDecimal diffAmount = m == 0 && i == 1 ? new BigDecimal("40.00") : BigDecimal.ZERO;
+                jdbc.update("INSERT INTO oms_carrier_payable_bill (id, tenant_id, bill_no, carrier_id, period_month, "
+                                + "total_amount, diff_amount, status, confirm_by, confirm_time, remark, create_by, create_time, deleted) "
+                                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '演示月度对账单', 0, ?, 0)",
+                        billId, tenantId, billNo, carrierIds.get(i), months[m], total, diffAmount, status,
+                        status >= 1 ? 1000L : null, status >= 1 ? now.minusDays(m == 0 ? 20 : 3) : null, now);
+
+                // 已确认的账单挂 2 条差异（正数补付、负数扣回），对应 diff_amount = +120 - 80
+                if (m == 0 && i == 1) {
+                    jdbc.update("INSERT INTO oms_carrier_payable_bill_diff (id, tenant_id, bill_id, amount, reason, remark, "
+                                    + "create_by, create_time) VALUES (?, ?, ?, ?, 'PRICE_DIFF', '单价口径差异：实际按 0.35 元/吨公里结算', 0, ?)",
+                            OPS_ID_BASE + 100 + 1, tenantId, billId, new BigDecimal("120.00"), now);
+                    jdbc.update("INSERT INTO oms_carrier_payable_bill_diff (id, tenant_id, bill_id, amount, reason, remark, "
+                                    + "create_by, create_time) VALUES (?, ?, ?, ?, 'CLAIM_OPEN', '理赔未结案先扣回', 0, ?)",
+                            OPS_ID_BASE + 100 + 2, tenantId, billId, new BigDecimal("-80.00"), now);
+                }
+                if (m == 0 && i == 0) {
+                    jdbc.update("INSERT INTO oms_carrier_payable_bill_diff (id, tenant_id, bill_id, amount, reason, remark, "
+                                    + "create_by, create_time) VALUES (?, ?, ?, ?, 'PAYABLE_MISSING', '任务完成后漏触发，事后补录', 0, ?)",
+                            OPS_ID_BASE + 100 + 3, tenantId, billId, new BigDecimal("-150.00"), now);
+                }
+            }
+        }
+
+        // 应付付款单：已付款账单 1 张已支付、已确认账单 1 张已批准、本月账单 1 张待审批
+        Object[][] payments = {
+                {1, "DEMOPP202611001", 2},
+                {2, "DEMOPP202611002", 1},
+                {4, "DEMOPP202612001", 0}
+        };
+        for (int k = 0; k < payments.length; k++) {
+            int billSeq = (Integer) payments[k][0];
+            String paymentNo = (String) payments[k][1];
+            int status = (Integer) payments[k][2];
+            Integer exists = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM oms_payable_payment WHERE tenant_id = ? AND payment_no = ?",
+                    Integer.class, tenantId, paymentNo);
+            if (exists != null && exists > 0) {
+                continue;
+            }
+            long billId = OPS_ID_BASE + billSeq;
+            List<Map<String, Object>> rows = jdbc.queryForList(
+                    "SELECT carrier_id, total_amount FROM oms_carrier_payable_bill WHERE id = ?", billId);
+            if (rows.isEmpty()) {
+                continue;
+            }
+            long carrierId = ((Number) rows.get(0).get("carrier_id")).longValue();
+            BigDecimal amount = (BigDecimal) rows.get(0).get("total_amount");
+            jdbc.update("INSERT INTO oms_payable_payment (id, tenant_id, payment_no, bill_id, carrier_id, amount, status, "
+                            + "apply_by, apply_time, approve_by, approve_time, pay_by, pay_time, pay_voucher, remark, "
+                            + "create_by, create_time, deleted) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, 1000, ?, ?, ?, ?, ?, ?, '演示付款单', 0, ?, 0)",
+                    OPS_ID_BASE + 200 + k, tenantId, paymentNo, billId, carrierId, amount, status,
+                    now.minusDays(5),
+                    status >= 1 ? 1000L : null,
+                    status >= 1 ? now.minusDays(4) : null,
+                    status >= 2 ? 1000L : null,
+                    status >= 2 ? now.minusDays(2) : null,
+                    status >= 2 ? "DEMO-PAY-VOUCHER-" + (k + 1) : null,
+                    now);
+        }
+    }
+
+    /** 人工排线：2 个计划（1 已指派 / 1 草稿），各带 3 张当天演示订单 */
+    private void ensureRoutePlans(long tenantId, LocalDate today) {
+        LocalDateTime now = LocalDateTime.now();
+        String[] planNos = {"DEMORP202612001", "DEMORP202612002"};
+        int[] planStatus = {2, 1};
+        List<Long> orgIds = loadLongIds("SELECT id FROM sys_org WHERE tenant_id = ? AND status = 1 ORDER BY id",
+                new long[]{100L, 201L, 202L}, tenantId);
+        List<Long> truckIds = loadLongIds("SELECT id FROM base_truck WHERE tenant_id = ? AND status = 1 ORDER BY id",
+                new long[0], tenantId);
+        List<Map<String, Object>> orders = jdbc.queryForList(
+                "SELECT id, order_no, receiver_name, receiver_address FROM oms_order "
+                        + "WHERE tenant_id = ? AND order_no LIKE 'DEMO%' AND deleted = 0 ORDER BY id DESC LIMIT 6",
+                tenantId);
+        if (orders.size() < 3) {
+            return;
+        }
+        for (int p = 0; p < planNos.length; p++) {
+            Integer exists = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM disp_route_plan WHERE tenant_id = ? AND plan_no = ?",
+                    Integer.class, tenantId, planNos[p]);
+            if (exists != null && exists > 0) {
+                continue;
+            }
+            long planId = OPS_ID_BASE + 300 + p;
+            long startOrg = orgIds.isEmpty() ? 100L : orgIds.get(0);
+            long endOrg = orgIds.size() > 1 ? orgIds.get(Math.min(1 + p, orgIds.size() - 1)) : startOrg;
+            jdbc.update("INSERT INTO disp_route_plan (id, tenant_id, plan_no, start_org_id, end_org_id, status, order_count, "
+                            + "total_distance, assign_truck_id, assign_time, remark, create_by, create_time, deleted) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, 3, ?, ?, ?, '演示人工排线', 0, ?, 0)",
+                    planId, tenantId, planNos[p], startOrg, endOrg, planStatus[p],
+                    new BigDecimal("186.50").add(new BigDecimal(p * 42)), truckIds.isEmpty() ? null : truckIds.get(p % truckIds.size()),
+                    planStatus[p] == 2 ? now.minusHours(6) : null, now);
+            for (int s = 0; s < 3; s++) {
+                Map<String, Object> order = orders.get(p * 3 + s);
+                jdbc.update("INSERT INTO disp_route_plan_order (id, tenant_id, plan_id, seq, order_id, order_no, "
+                                + "receiver_name, receiver_address, create_time, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+                        OPS_ID_BASE + 3100 + p * 10 + s, tenantId, planId, s + 1,
+                        ((Number) order.get("id")).longValue(), (String) order.get("order_no"),
+                        (String) order.get("receiver_name"), (String) order.get("receiver_address"), now);
+            }
+        }
+    }
+
+    /** 应急处置：3 条（待处置 / 处置中 / 已闭环），关联当天已有的运输任务与司机作业 */
+    private void ensureEmergencyDisposals(long tenantId, LocalDate today) {
+        LocalDateTime now = LocalDateTime.now();
+        String[][] cases = {
+                {"DEMOED202612001", "BREAKDOWN", "0", "G4 京港澳高速 K1234 附近", "右后轮爆胎，车辆无法继续行驶，已联系高速救援", "待处置"},
+                {"DEMOED202612002", "CARGO_DAMAGE", "1", "襄阳市樊城区货运站", "卸货发现 2 箱电子配件外箱压塌，内件待清点", "处置中"},
+                {"DEMOED202612003", "ACCIDENT", "2", "宜昌市西陵区沿江大道", "轻微追尾，无人员受伤，货物完好", "已闭环"}
+        };
+        List<Map<String, Object>> tasks = jdbc.queryForList(
+                "SELECT t.id AS task_id, t.truck_id, bk.license_plate, j.driver_id "
+                        + "FROM work_task_transport t "
+                        + "LEFT JOIN work_driver_job j ON j.task_transport_id = t.id "
+                        + "LEFT JOIN base_truck bk ON bk.id = t.truck_id "
+                        + "WHERE t.tenant_id = ? AND t.deleted = 0 ORDER BY t.id DESC LIMIT 3", tenantId);
+        for (int i = 0; i < cases.length; i++) {
+            String disposalNo = cases[i][0];
+            Integer exists = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM oms_emergency_disposal WHERE tenant_id = ? AND disposal_no = ?",
+                    Integer.class, tenantId, disposalNo);
+            if (exists != null && exists > 0) {
+                continue;
+            }
+            int status = Integer.parseInt(cases[i][2]);
+            Map<String, Object> task = tasks.isEmpty() ? null : tasks.get(i % tasks.size());
+            jdbc.update("INSERT INTO oms_emergency_disposal (id, tenant_id, disposal_no, transport_task_id, truck_id, "
+                            + "truck_plate, driver_id, driver_name, longitude, latitude, location_desc, emergency_type, "
+                            + "description, cargo_summary, status, handle_remark, handler_id, handler_name, handle_time, "
+                            + "create_by, create_time, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0)",
+                    OPS_ID_BASE + 400 + i, tenantId, disposalNo,
+                    task == null ? null : ((Number) task.get("task_id")).longValue(),
+                    task == null ? null : (task.get("truck_id") == null ? null : ((Number) task.get("truck_id")).longValue()),
+                    task == null ? null : (String) task.get("license_plate"),
+                    task == null ? null : (task.get("driver_id") == null ? null : ((Number) task.get("driver_id")).longValue()),
+                    task == null ? null : "演示司机",
+                    new BigDecimal("114.30539200").add(new BigDecimal(i).multiply(new BigDecimal("0.12000000"))),
+                    new BigDecimal("30.59309900").add(new BigDecimal(i).multiply(new BigDecimal("0.31000000"))),
+                    cases[i][3], cases[i][1], cases[i][4],
+                    "电子配件 12 件 / 日用百货 8 箱 / 共 1.8 吨", status,
+                    status == 2 ? cases[i][5] + "：现场已处理完毕，货物转运至就近网点" : null,
+                    status >= 1 ? 1000L : null,
+                    status >= 1 ? "演示调度" : null,
+                    status == 2 ? now.minusHours(2) : null,
+                    now.minusHours(8 - i));
+        }
+    }
+
     private long memberIdAt(List<Long> memberIds, int i) {
         return memberIds.isEmpty() ? 8620260101001L : memberIds.get(i % memberIds.size());
     }
@@ -363,6 +563,9 @@ public class DemoDataGenerator {
                 + "AND CAST(id AS CHAR) LIKE '90%' AND CAST(id AS CHAR) < ?", tenantId, PREFIX_EXCEPTION + limit);
         total += jdbc.update("DELETE FROM payment_order WHERE tenant_id = ? AND CHAR_LENGTH(CAST(id AS CHAR)) = 10 "
                 + "AND CAST(id AS CHAR) LIKE '89%' AND CAST(id AS CHAR) < ?", tenantId, PREFIX_PAYMENT + limit);
+        total += jdbc.update("DELETE FROM work_driver_settlement_detail WHERE tenant_id = ? "
+                + "AND CHAR_LENGTH(CAST(id AS CHAR)) = 15 AND CAST(id AS CHAR) LIKE '88%' "
+                + "AND CAST(id AS CHAR) < ?", tenantId, PREFIX_SETTLEMENT + limit);
         total += jdbc.update("DELETE FROM work_driver_settlement WHERE tenant_id = ? AND settle_no LIKE 'DEMOJS%' "
                 + "AND settle_no < ?", tenantId, "DEMOJS" + limit);
         total += jdbc.update("DELETE FROM oms_freight_bill WHERE tenant_id = ? AND bill_no LIKE 'DEMOBL%' "
@@ -551,16 +754,24 @@ public class DemoDataGenerator {
         for (int i = 0; i < driverIds.size(); i++) {
             long driverId = driverIds.get(i);
             String settleNo = "DEMOJS" + datePart + (i + 1);
-            Integer exists = jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM work_driver_settlement WHERE tenant_id = ? AND settle_no = ?",
-                    Integer.class, tenantId, settleNo);
-            if (exists != null && exists > 0) {
-                continue;
-            }
+            long settleId = Long.parseLong(PREFIX_SETTLEMENT + datePart + String.format("%03d", i + 1));
             Integer trips = jdbc.queryForObject(
                     "SELECT COUNT(*) FROM work_driver_job WHERE tenant_id = ? AND driver_id = ? AND DATE(create_time) = ?",
                     Integer.class, tenantId, driverId, today);
             int tripCount = trips == null ? 0 : trips;
+            Integer exists = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM work_driver_settlement WHERE tenant_id = ? AND settle_no = ?",
+                    Integer.class, tenantId, settleNo);
+            if (exists != null && exists > 0) {
+                // 结算单已在：明细可能是只建了主单的旧数据，缺就补一次
+                Integer details = jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM work_driver_settlement_detail WHERE tenant_id = ? AND settlement_id = ?",
+                        Integer.class, tenantId, settleId);
+                if ((details == null || details == 0) && tripCount > 0) {
+                    insertSettlementDetails(tenantId, settleId, driverId, today, tripCount);
+                }
+                continue;
+            }
             if (tripCount == 0) {
                 continue;
             }
@@ -572,9 +783,36 @@ public class DemoDataGenerator {
             jdbc.update("INSERT INTO work_driver_settlement (id, tenant_id, settle_no, driver_id, period_start, period_end, "
                             + "trip_count, base_wage, trip_fee, allowance, deduction, total_amount, status, create_time, deleted) "
                             + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 0)",
-                    Long.parseLong(PREFIX_SETTLEMENT + datePart + String.format("%03d", i + 1)),
+                    settleId,
                     tenantId, settleNo, driverId, today, today, tripCount, baseWage, tripFee, allowance, deduction, total,
                     LocalDateTime.now());
+            insertSettlementDetails(tenantId, settleId, driverId, today, tripCount);
+        }
+    }
+
+    /**
+     * 补司机结算明细：按当天该司机的司机作业逐条落，金额合计等于结算单的行程补贴。
+     *
+     * <p>明细主键 = 结算单主键 × 100 + 序号（15 位，仍在 88 段内），随结算单一同按天清理。</p>
+     */
+    private void insertSettlementDetails(long tenantId, long settleId, long driverId, LocalDate today, int tripCount) {
+        List<Map<String, Object>> jobs = jdbc.queryForList(
+                "SELECT id, task_transport_id FROM work_driver_job WHERE tenant_id = ? AND driver_id = ? "
+                        + "AND DATE(create_time) = ? ORDER BY id", tenantId, driverId, today);
+        if (jobs.isEmpty() || tripCount <= 0) {
+            return;
+        }
+        BigDecimal perTrip = new BigDecimal("35.00");
+        int rows = Math.min(tripCount, jobs.size());
+        LocalDateTime now = LocalDateTime.now();
+        for (int j = 0; j < rows; j++) {
+            Map<String, Object> job = jobs.get(j);
+            jdbc.update("INSERT INTO work_driver_settlement_detail (id, tenant_id, settlement_id, task_transport_id, "
+                            + "driver_job_id, amount, remark, create_by, create_time, deleted) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, '演示结算明细', 0, ?, 0)",
+                    settleId * 100L + j + 1, tenantId, settleId,
+                    ((Number) job.get("task_transport_id")).longValue(),
+                    ((Number) job.get("id")).longValue(), perTrip, now);
         }
     }
 
