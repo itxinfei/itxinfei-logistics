@@ -103,13 +103,15 @@ public class DemoDataGenerator {
         String orderNoPattern = "DEMO" + datePart + "%";
 
         int existing = countOrders(tenantId, orderNoPattern);
+        // 档案类演示数据（报价单/价格协议/费率卡/客户授信/公告）与当天订单量无关，每次执行都检查补齐
+        List<Long> memberIds = ensureDemoMembers(tenantId, today);
+        ensureBusinessArchives(tenantId, memberIds, today);
         int need = targetCount - existing;
         if (need <= 0) {
             log.info("[演示数据] 当天已有 {} 条，达到目标 {} 条，跳过", existing, targetCount);
             return 0;
         }
 
-        List<Long> memberIds = ensureDemoMembers(tenantId, today);
         List<Long> orgIds = loadLongIds("SELECT id FROM sys_org WHERE tenant_id = ? AND status = 1 ORDER BY id", FALLBACK_ORG_IDS, tenantId);
         List<Long> truckIds = loadLongIds("SELECT id FROM base_truck WHERE tenant_id = ? AND status = 1 ORDER BY id", FALLBACK_TRUCK_IDS, tenantId);
         List<Long> goodsTypeIds = loadLongIds("SELECT id FROM base_goods_type WHERE tenant_id = ? AND status = 1 ORDER BY id", FALLBACK_GOODS_TYPE_IDS, tenantId);
@@ -189,6 +191,144 @@ public class DemoDataGenerator {
     private boolean existsById(String table, long id) {
         Integer c = jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE id = ?", Integer.class, id);
         return c != null && c > 0;
+    }
+
+    /** 档案类演示数据主键基数（97 开头 13 位，与订单 92 段、雪花 19 位都隔离，不参与按天清理） */
+    private static final long ARCHIVE_ID_BASE = 9700000000000L;
+
+    /**
+     * 补齐财务与档案类演示数据：报价单、客户价格协议、费率卡、客户授信额度、通知公告。
+     *
+     * <p>这几张表后台都有对应菜单，但订单造数覆盖不到，页面打开是空白。它们属于长期有效的档案数据：
+     * 单号/卡片编号/公告标题固定，主键按固定号段分配，已存在就跳过，只建一次、不随天累积，
+     * 也不参与 7 天清理。</p>
+     */
+    private void ensureBusinessArchives(long tenantId, List<Long> memberIds, LocalDate today) {
+        LocalDateTime now = LocalDateTime.now();
+
+        // ---------- 1. 报价单 3 张（1 草稿 / 2 已转协议 / 3 已作废），每张 2 行明细 ----------
+        String[] qNos = {"DEMOQ2026001", "DEMOQ2026002", "DEMOQ2026003"};
+        int[] qStatus = {1, 2, 3};
+        for (int i = 0; i < qNos.length; i++) {
+            Integer exists = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM oms_quotation WHERE tenant_id = ? AND quotation_no = ?",
+                    Integer.class, tenantId, qNos[i]);
+            if (exists != null && exists > 0) {
+                continue;
+            }
+            long qid = ARCHIVE_ID_BASE + 100L * (i + 1);
+            BigDecimal basePrice = new BigDecimal(80 + i * 30).setScale(2, java.math.RoundingMode.HALF_UP);
+            BigDecimal insured = new BigDecimal("15.00");
+            jdbc.update("INSERT INTO oms_quotation (id, tenant_id, quotation_no, member_id, member_name, price_type, "
+                            + "price, discount, effective_from, effective_to, total_amount, status, remark, "
+                            + "create_by, create_time, update_by, update_time, deleted) "
+                            + "VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, '演示报价单', 0, ?, 0, ?, 0)",
+                    qid, tenantId, qNos[i], String.valueOf(memberIdAt(memberIds, i)),
+                    memberNameAt(memberIds, i), basePrice, new BigDecimal("0.9500"),
+                    today.minusDays(10), today.plusDays(80), basePrice.add(insured), qStatus[i], now, now);
+            jdbc.update("INSERT INTO oms_quotation_item (id, tenant_id, quotation_id, item_name, fee_type, amount, sort_no, remark, deleted) "
+                            + "VALUES (?, ?, ?, '基础运费', 1, ?, 1, '演示明细', 0)",
+                    qid + 1, tenantId, qid, basePrice);
+            jdbc.update("INSERT INTO oms_quotation_item (id, tenant_id, quotation_id, item_name, fee_type, amount, sort_no, remark, deleted) "
+                            + "VALUES (?, ?, ?, '保价费', 2, ?, 2, '演示明细', 0)",
+                    qid + 2, tenantId, qid, insured);
+        }
+
+        // ---------- 2. 客户价格协议 3 条（按票 / 按吨 / 重量段封顶） ----------
+        for (int i = 0; i < 3 && i < memberIds.size(); i++) {
+            String memberId = String.valueOf(memberIds.get(i));
+            Integer exists = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM oms_price_agreement WHERE tenant_id = ? AND member_id = ? AND deleted = 0",
+                    Integer.class, tenantId, memberId);
+            if (exists != null && exists > 0) {
+                continue;
+            }
+            boolean byTon = i == 1;
+            jdbc.update("INSERT INTO oms_price_agreement (id, tenant_id, member_id, weight_min, weight_max, price_type, "
+                            + "price, discount, effective_from, status, remark, create_by, create_time, deleted) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, '演示价格协议', 0, ?, 0)",
+                    ARCHIVE_ID_BASE + 200L + i, tenantId, memberId,
+                    byTon ? new BigDecimal("0.00") : null,
+                    byTon ? new BigDecimal("5000.00") : null,
+                    byTon ? 2 : 1,
+                    byTon ? new BigDecimal("260.00") : new BigDecimal("120.00").add(new BigDecimal(i * 20)),
+                    new BigDecimal("0.9000"), today.minusDays(30), now);
+        }
+
+        // ---------- 3. 费率卡 2 张（2 已发布 / 1 草稿），每张 3 个重量段 ----------
+        String[] cardNos = {"DEMORC001", "DEMORC002"};
+        int[] cardStatus = {2, 1};
+        String[] cardNames = {"武汉同城标准费率（演示）", "湖北省内城际费率（演示）"};
+        for (int i = 0; i < cardNos.length; i++) {
+            Integer exists = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM oms_rate_card WHERE tenant_id = ? AND card_no = ?",
+                    Integer.class, tenantId, cardNos[i]);
+            if (exists != null && exists > 0) {
+                continue;
+            }
+            long cardId = ARCHIVE_ID_BASE + 300L + i;
+            jdbc.update("INSERT INTO oms_rate_card (id, tenant_id, card_no, card_name, effective_from, status, remark, "
+                            + "create_by, create_time, deleted) VALUES (?, ?, ?, ?, ?, ?, '演示费率卡', 0, ?, 0)",
+                    cardId, tenantId, cardNos[i], cardNames[i], today.minusDays(30), cardStatus[i], now);
+            BigDecimal[][] bands = {
+                    {new BigDecimal("0.000"), new BigDecimal("30.000"), new BigDecimal("25.00")},
+                    {new BigDecimal("30.001"), new BigDecimal("100.000"), new BigDecimal("45.00")},
+                    {new BigDecimal("100.001"), null, new BigDecimal("75.00")}
+            };
+            for (int j = 0; j < bands.length; j++) {
+                jdbc.update("INSERT INTO oms_rate_card_item (id, tenant_id, card_id, item_type, seq, weight_min, weight_max, "
+                                + "price_type, price, discount, remark, create_by, create_time, deleted) "
+                                + "VALUES (?, ?, ?, 1, ?, ?, ?, 1, ?, ?, '演示重量段', 0, ?, 0)",
+                        cardId * 100L + j + 1, tenantId, cardId, j + 1, bands[j][0], bands[j][1], bands[j][2],
+                        new BigDecimal("1.0000"), now);
+            }
+        }
+
+        // ---------- 4. 客户授信额度 3 条（正常 / 正常低额 / 冻结） ----------
+        for (int i = 0; i < 3 && i < memberIds.size(); i++) {
+            String clientId = String.valueOf(memberIds.get(i));
+            Integer exists = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM oms_customer_credit_limit WHERE tenant_id = ? AND client_id = ? AND deleted = 0",
+                    Integer.class, tenantId, clientId);
+            if (exists != null && exists > 0) {
+                continue;
+            }
+            BigDecimal credit = i == 0 ? new BigDecimal("100000.00")
+                    : (i == 1 ? new BigDecimal("20000.00") : new BigDecimal("0.00"));
+            jdbc.update("INSERT INTO oms_customer_credit_limit (id, tenant_id, client_id, credit_amount, term_days, status, "
+                            + "remark, create_by, create_time, deleted) VALUES (?, ?, ?, ?, ?, ?, '演示授信', 0, ?, 0)",
+                    ARCHIVE_ID_BASE + 400L + i, tenantId, clientId, credit, i == 1 ? 15 : 30, i == 2 ? 0 : 1, now);
+        }
+
+        // ---------- 5. 通知公告 3 条（已发布，覆盖三种等级） ----------
+        String[][] notices = {
+                {"关于系统升级维护的通知（演示）", "本周日凌晨 2:00-4:00 进行数据库升级，期间后台暂不可用。", "M"},
+                {"冬季运价调整公告（演示）", "自下月起湖北省内城际线路基础运价上调 5%，已生效价格协议不受影响。", "H"},
+                {"网点作业规范提醒（演示）", "请各网点按规范完成入库扫码与交接签字，异常件当班登记。", "L"}
+        };
+        for (int i = 0; i < notices.length; i++) {
+            Integer exists = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM sys_notice WHERE tenant_id = ? AND title = ?",
+                    Integer.class, tenantId, notices[i][0]);
+            if (exists != null && exists > 0) {
+                continue;
+            }
+            jdbc.update("INSERT INTO sys_notice (id, tenant_id, title, content, type, level, status, target_type, "
+                            + "publisher_id, publisher_name, publish_time, create_by, create_time, deleted) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, 1, 1, 1000, '演示管理员', ?, 0, ?, 0)",
+                    ARCHIVE_ID_BASE + 500L + i, tenantId, notices[i][0], notices[i][1], i == 2 ? 1 : 2, notices[i][2],
+                    now.minusDays(i), now.minusDays(i));
+        }
+        log.info("[演示数据] 报价单 / 价格协议 / 费率卡 / 客户授信 / 公告 已就绪（已存在的跳过）");
+    }
+
+    private long memberIdAt(List<Long> memberIds, int i) {
+        return memberIds.isEmpty() ? 8620260101001L : memberIds.get(i % memberIds.size());
+    }
+
+    private String memberNameAt(List<Long> memberIds, int i) {
+        int idx = memberIds.isEmpty() ? 0 : i % memberIds.size();
+        return "DEMO客户" + String.format("%02d", idx + 1);
     }
 
     /**
