@@ -13,6 +13,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -24,6 +25,21 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class OrgService {
+
+    /**
+     * 网点行政层级封顶：县(1)→镇(2)→村(3)，出现更深层级（运营异常/超深桩）一律按村级 3 处理。
+     */
+    private static final int MAX_ORG_LEVEL = 3;
+
+    /**
+     * 自提点机构类型（org_type=5，对齐 {@link OrgType#PICKUP_POINT}），固定落村级 level=3。
+     */
+    private static final int ORG_TYPE_PICKUP_POINT = 5;
+
+    /**
+     * 父链上溯跳数护栏，防御脏数据成环（正常网点子树 ≤3 层）。
+     */
+    private static final int LEVEL_ANCESTOR_GUARD = 32;
 
     private final CoreOrgMapper orgMapper;
     private final AuthUserMapper userMapper;
@@ -63,6 +79,8 @@ public class OrgService {
         org.setParentId(parentId);
         String prefix = buildParentPathPrefix(parentId);
         org.setTreePath(prefix);
+        // 《107》P1-1.b：level 由上级派生（服务端权威），仅网点类（org_type 4/5）有值，非网点置 NULL。
+        org.setLevel(resolveLevelByParent(org, parentId));
         org.setCreateBy(StpUtil.getLoginIdAsLong());
         org.setCreateTime(LocalDateTime.now());
         orgMapper.insert(org);
@@ -103,11 +121,20 @@ public class OrgService {
         if (!newParentId.equals(exist.getParentId())) {
             newTreePath = moveSubTree(exist, newParentId);
         }
+        // 《107》P1-1.b：level 服务端按「上级网点」权威派生，不信任入参携带的旧值。
+        Integer derivedLevel = resolveLevelByParent(org, newParentId);
+        org.setLevel(derivedLevel);
         // treePath 已在移动中处理，避免被入参里的旧值覆盖；tenantId 不在此更新
         org.setTreePath(null);
         org.setUpdateBy(StpUtil.getLoginIdAsLong());
         org.setUpdateTime(LocalDateTime.now());
         orgMapper.updateById(org);
+        // level 置 NULL（非网点类）时 updateById 不写 null，需显式清列，避免残留历史默认值
+        if (derivedLevel == null && exist.getLevel() != null) {
+            orgMapper.update(null, Wrappers.<CoreOrg>lambdaUpdate()
+                    .set(CoreOrg::getLevel, null)
+                    .eq(CoreOrg::getId, org.getId()));
+        }
         // VLG-02：类型不再是自提点时，清掉可能残留的归属村（updateById 不更新 null，需显式 set）
         if (!Integer.valueOf(OrgType.PICKUP_POINT.getType()).equals(org.getOrgType())
                 && org.getVillageId() == null) {
@@ -229,13 +256,60 @@ public class OrgService {
         List<CoreOrg> subTree = orgMapper.selectList(Wrappers.<CoreOrg>lambdaQuery()
                 .and(w -> w.eq(CoreOrg::getId, self.getId())
                         .or().like(CoreOrg::getTreePath, "," + self.getId() + ",")));
+        // 父先于子处理：后代 level 依赖其网点父链，先刷新父，子走库时取到的是新值
+        subTree.sort(Comparator.comparingInt(n -> n.getTreePath() == null ? 0 : n.getTreePath().length()));
         for (CoreOrg node : subTree) {
             String shifted = newTreePath + node.getTreePath().substring(oldTreePath.length());
             CoreOrg patch = new CoreOrg();
             patch.setId(node.getId());
             patch.setTreePath(shifted);
+            // 移动后重算 level：本节点挂到新父，其余后代父链不变（parentId 未动），沿用既有上溯口径
+            Long effParent = node.getId().equals(self.getId()) ? newParentId : node.getParentId();
+            patch.setLevel(resolveLevelByParent(node, effParent));
             orgMapper.updateById(patch);
         }
         return newTreePath;
+    }
+
+    /**
+     * 《107》P1-1.b level 语义治理（方案A）：按「最近网点祖先」派生行政层级，服务端权威，不信任入参旧值。
+     *
+     * <p>口径：仅网点类机构（{@code org_type ∈ {4 网点, 5 自提点}}）参与行政分级；非网点（分公司/一二转运中心）
+     * 返回 {@code null}（列置 NULL，与 treePath/经营类型正交）。自提点固定村级 3。网点则沿 parent_id 上溯，
+     * 跳过非网点祖先，命中第一个有 level 的网点祖先后取「父+1」封顶 3；无网点祖先即网点子树根，视为县根 1。</p>
+     *
+     * <p>性能：上溯通常 ≤3 跳（县级主机构不挂 parent，树浅），护栏 {@value #LEVEL_ANCESTOR_GUARD} 防脏数据成环。
+     * 10000 网点级联/回填不依赖本方法，走 SQL 递归（见回填迁移）。调用点（save/update/moveSubTree）已持事务，
+     * 父 level 在同事务内先落库，本方法 selectById 读得到。</p>
+     *
+     * <p>⚠️ 前置：DB 列须先改为可空（迁移 V..._org_level_nullable），否则非网点返回 null 会撞
+     * {@code NOT NULL DEFAULT 3}。存量脏值（dev 全为默认 3）由回填迁移按同口径纠正。</p>
+     */
+    private Integer resolveLevelByParent(CoreOrg org, Long parentId) {
+        Integer orgType = org == null ? null : org.getOrgType();
+        if (orgType == null || (orgType != 4 && orgType != ORG_TYPE_PICKUP_POINT)) {
+            return null;
+        }
+        if (orgType == ORG_TYPE_PICKUP_POINT) {
+            return 3;
+        }
+        Integer parentLevel = null;
+        Long cur = parentId;
+        int guard = 0;
+        while (cur != null && cur != 0L && guard < LEVEL_ANCESTOR_GUARD) {
+            CoreOrg parent = orgMapper.selectById(cur);
+            if (parent == null) {
+                break;
+            }
+            Integer parentType = parent.getOrgType();
+            if (parentType != null && (parentType == 4 || parentType == ORG_TYPE_PICKUP_POINT)
+                    && parent.getLevel() != null) {
+                parentLevel = Math.min(parent.getLevel(), MAX_ORG_LEVEL);
+                break;
+            }
+            cur = parent.getParentId();
+            guard++;
+        }
+        return parentLevel == null ? 1 : Math.min(parentLevel + 1, MAX_ORG_LEVEL);
     }
 }

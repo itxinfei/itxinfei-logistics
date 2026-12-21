@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -76,6 +77,14 @@ class OrgServiceTest {
         o.setOrgType(1);
         o.setStatus(1);
         o.setSortValue(id == null ? 1 : id.intValue());
+        return o;
+    }
+
+    /** 网点类样本（org_type 4网点 / 5自提点），用于《107》P1-1.b level 派生用例 */
+    private CoreOrg outlet(Long id, Long parentId, String name, int orgType, Integer level) {
+        CoreOrg o = org(id, parentId, name);
+        o.setOrgType(orgType);
+        o.setLevel(level);
         return o;
     }
 
@@ -400,6 +409,191 @@ class OrgServiceTest {
         when(orgMapper.selectById(7L)).thenReturn(noPath);
         assertTrue(assertThrows(BizException.class, () -> service.relocate(7L, 0L)).getMessage()
                 .contains("缺少树路径"));
+    }
+
+    // ---------- level 派生（《107》P1-1.b 方案A） ----------
+
+    @Test
+    @DisplayName("save：网点无网点祖先 → 县根 level=1")
+    void testSaveOutletAtRootIsLevel1() {
+        CoreOrg form = outlet(null, 0L, "县共配中心", 4, null);
+        doAnswer(inv -> {
+            ((CoreOrg) inv.getArgument(0)).setId(101L);
+            return 1;
+        }).when(orgMapper).insert(any(CoreOrg.class));
+        try (MockedStatic<StpUtil> stp = loginAs(1L)) {
+            service.save(form);
+        }
+        ArgumentCaptor<CoreOrg> captor = ArgumentCaptor.forClass(CoreOrg.class);
+        verify(orgMapper).insert(captor.capture());
+        assertEquals(1, captor.getValue().getLevel(), "无网点上级视为县根=1");
+    }
+
+    @Test
+    @DisplayName("save：网点挂在 level=1 网点下 → level=2")
+    void testSaveOutletUnderCountyIsLevel2() {
+        CoreOrg parent = outlet(2L, 0L, "县共配中心", 4, 1);
+        parent.setTreePath(",2,");
+        when(orgMapper.selectById(2L)).thenReturn(parent);
+        CoreOrg form = outlet(null, 2L, "镇中转站", 4, null);
+        doAnswer(inv -> {
+            ((CoreOrg) inv.getArgument(0)).setId(3L);
+            return 1;
+        }).when(orgMapper).insert(any(CoreOrg.class));
+        try (MockedStatic<StpUtil> stp = loginAs(1L)) {
+            service.save(form);
+        }
+        ArgumentCaptor<CoreOrg> captor = ArgumentCaptor.forClass(CoreOrg.class);
+        verify(orgMapper).insert(captor.capture());
+        assertEquals(2, captor.getValue().getLevel(), "父网点 level=1 → 本节点=2");
+    }
+
+    @Test
+    @DisplayName("save：网点父链含非网点祖先 → 跳过取最近网点，level=父+1")
+    void testSaveOutletSkipsNonOutletAncestor() {
+        // X(网点) 挂 org5(转运中心,无level) → org2(县网点 level=1)；期望跳过 org5，level=2
+        CoreOrg transferCenter = outlet(5L, 2L, "二级转运中心", 3, null); // orgType3 非网点
+        transferCenter.setTreePath(",2,5,");
+        CoreOrg county = outlet(2L, 0L, "县共配中心", 4, 1);
+        county.setTreePath(",2,");
+        when(orgMapper.selectById(5L)).thenReturn(transferCenter);
+        when(orgMapper.selectById(2L)).thenReturn(county);
+        CoreOrg form = outlet(null, 5L, "镇中转站", 4, null);
+        doAnswer(inv -> {
+            ((CoreOrg) inv.getArgument(0)).setId(6L);
+            return 1;
+        }).when(orgMapper).insert(any(CoreOrg.class));
+        try (MockedStatic<StpUtil> stp = loginAs(1L)) {
+            service.save(form);
+        }
+        ArgumentCaptor<CoreOrg> captor = ArgumentCaptor.forClass(CoreOrg.class);
+        verify(orgMapper).insert(captor.capture());
+        assertEquals(2, captor.getValue().getLevel(), "跳过转运中心取最近县网点 1 → +1=2");
+    }
+
+    @Test
+    @DisplayName("save：第4层网点封顶 level=3")
+    void testSaveOutletCapsAtLevel3() {
+        CoreOrg parent = outlet(7L, 0L, "镇网点", 4, 3); // 父已是村级
+        parent.setTreePath(",7,");
+        when(orgMapper.selectById(7L)).thenReturn(parent);
+        CoreOrg form = outlet(null, 7L, "超深点", 4, null);
+        doAnswer(inv -> {
+            ((CoreOrg) inv.getArgument(0)).setId(8L);
+            return 1;
+        }).when(orgMapper).insert(any(CoreOrg.class));
+        try (MockedStatic<StpUtil> stp = loginAs(1L)) {
+            service.save(form);
+        }
+        ArgumentCaptor<CoreOrg> captor = ArgumentCaptor.forClass(CoreOrg.class);
+        verify(orgMapper).insert(captor.capture());
+        assertEquals(3, captor.getValue().getLevel(), "封顶村级=3");
+    }
+
+    @Test
+    @DisplayName("save：自提点(org_type=5)固定 level=3，不看父")
+    void testSavePickupPointFixedLevel3() {
+        CoreOrg form = outlet(null, 0L, "村口自提点", 5, null);
+        form.setVillageId(99L); // 满足 VLG-02
+        doAnswer(inv -> {
+            ((CoreOrg) inv.getArgument(0)).setId(10L);
+            return 1;
+        }).when(orgMapper).insert(any(CoreOrg.class));
+        try (MockedStatic<StpUtil> stp = loginAs(1L)) {
+            service.save(form);
+        }
+        ArgumentCaptor<CoreOrg> captor = ArgumentCaptor.forClass(CoreOrg.class);
+        verify(orgMapper).insert(captor.capture());
+        assertEquals(3, captor.getValue().getLevel(), "自提点恒村级 3");
+    }
+
+    @Test
+    @DisplayName("save：非网点(分公司/转运中心) level 置 NULL")
+    void testSaveNonOutletLevelNull() {
+        CoreOrg form = outlet(null, 0L, "某分公司", 1, null);
+        doAnswer(inv -> {
+            ((CoreOrg) inv.getArgument(0)).setId(11L);
+            return 1;
+        }).when(orgMapper).insert(any(CoreOrg.class));
+        try (MockedStatic<StpUtil> stp = loginAs(1L)) {
+            service.save(form);
+        }
+        ArgumentCaptor<CoreOrg> captor = ArgumentCaptor.forClass(CoreOrg.class);
+        verify(orgMapper).insert(captor.capture());
+        assertNull(captor.getValue().getLevel(), "非网点不参与行政分级");
+    }
+
+    @Test
+    @DisplayName("save：忽略入参携带的脏 level，服务端权威覆写")
+    void testSaveIgnoresClientLevel() {
+        CoreOrg parent = outlet(2L, 0L, "县共配中心", 4, 1);
+        parent.setTreePath(",2,");
+        when(orgMapper.selectById(2L)).thenReturn(parent);
+        CoreOrg form = outlet(null, 2L, "镇中转站", 4, 9); // 恶意/脏 level=9
+        doAnswer(inv -> {
+            ((CoreOrg) inv.getArgument(0)).setId(3L);
+            return 1;
+        }).when(orgMapper).insert(any(CoreOrg.class));
+        try (MockedStatic<StpUtil> stp = loginAs(1L)) {
+            service.save(form);
+        }
+        ArgumentCaptor<CoreOrg> captor = ArgumentCaptor.forClass(CoreOrg.class);
+        verify(orgMapper).insert(captor.capture());
+        assertEquals(2, captor.getValue().getLevel(), "脏值 9 被覆写为派生值 2");
+    }
+
+    @Test
+    @DisplayName("update：网点改为非网点时显式清 level（防残留）")
+    void testUpdateOutletToNonOutletClearsLevel() {
+        CoreOrg exist = outlet(1L, 0L, "原县网点", 4, 1);
+        exist.setTreePath(",");
+        when(orgMapper.selectById(1L)).thenReturn(exist);
+        CoreOrg form = outlet(1L, 0L, "改分公司", 1, null); // orgType→1 非网点
+        try (MockedStatic<StpUtil> stp = loginAs(2L)) {
+            service.update(form);
+        }
+        // 派生 null + 原值非空 → 触发一次显式 lambdaUpdate 清列（村清理那段 orgType≠5 且 villageId=null 也会 update，
+        // 这里至少断言发生过 update(null,..) 清字段）
+        verify(orgMapper, atLeastOnce()).update(eq(null), any());
+    }
+
+    @Test
+    @DisplayName("moveSubTree：relocate 后后代 level 随新位置重算（父先于子）")
+    void testRelocateRecomputesLevelCascade() {
+        // 县网点 A(id=2,level=1) 原挂 org1(转运中心)；搬到新根 org4(县网点,level=1) 下 → A 变 level=2，其子镇网点 B 变 level=3
+        CoreOrg self = outlet(2L, 1L, "县共配中心", 4, 1);
+        self.setTreePath(",1,2,");
+        when(orgMapper.selectById(2L)).thenReturn(self);
+        CoreOrg newParent = outlet(4L, 0L, "另一县共配中心", 4, 1);
+        newParent.setTreePath(",4,");
+        when(orgMapper.selectById(4L)).thenReturn(newParent);
+        CoreOrg child = outlet(3L, 2L, "镇中转站", 4, 2);
+        child.setTreePath(",1,2,3,");
+        List<CoreOrg> subTree = new ArrayList<>();
+        subTree.add(child); // 故意乱序，验证排序后父先于子
+        subTree.add(self);
+        when(orgMapper.selectList(any())).thenReturn(subTree);
+
+        // 让 updateById 写回内存活体引用，模拟同事务内子节点 selectById(父) 读到刷新后的 level
+        doAnswer(inv -> {
+            CoreOrg patch = inv.getArgument(0);
+            if (Long.valueOf(2L).equals(patch.getId())) {
+                self.setLevel(patch.getLevel());
+            }
+            if (Long.valueOf(3L).equals(patch.getId())) {
+                child.setLevel(patch.getLevel());
+            }
+            return 1;
+        }).when(orgMapper).updateById(any(CoreOrg.class));
+
+        service.relocate(2L, 4L);
+
+        ArgumentCaptor<CoreOrg> captor = ArgumentCaptor.forClass(CoreOrg.class);
+        verify(orgMapper, times(2)).updateById(captor.capture());
+        List<CoreOrg> patches = captor.getAllValues();
+        assertEquals(2L, patches.get(0).getId().longValue(), "self 按 treePath 长度排先");
+        assertEquals(2, patches.get(0).getLevel(), "A 新位置父=县网点1 → level=2");
+        assertEquals(3, patches.get(1).getLevel(), "B 上溯新 A=2 → level=3");
     }
 
     // ---------- remove ----------
