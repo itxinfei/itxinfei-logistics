@@ -20,4 +20,22 @@ public class OutletFeignFallback implements OutletFeign {
         log.error("远程调用 itxinfei-logistics-auth 失败: internal/outlet/stock——事件 {} 未投递，待发箱将重试", eventId);
         return Result.error("服务降级，库存变更未投递");
     }
+
+    /**
+     * 汇总查询降级：返回失败而非空树——空树会被大屏当成"真的没有网点"，故障被静默。
+     */
+    @Override
+    public Result summary() {
+        log.error("远程调用 itxinfei-logistics-auth 失败: internal/outlet/summary——汇总不可用");
+        return Result.error("服务降级，网点汇总暂不可用");
+    }
+
+    /**
+     * 预警推送降级：返回失败，让任务 handleFail 在控制台红色告警（本轮没人收到预警必须可见）。
+     */
+    @Override
+    public Result alertPush() {
+        log.error("远程调用 itxinfei-logistics-auth 失败: internal/outlet/alert-push——本轮爆仓预警未执行");
+        return Result.error("服务降级，爆仓预警未执行");
+    }
 }

@@ -288,8 +288,9 @@ defineExpose({
 :deep(.el-input-number .el-input__inner) {
   text-align: left;
 }
+// 无控制器时的输入内边距与文本对齐：:deep 后权重已高于 EP 的 `.el-input__wrapper`，不用 !important
 :deep(.el-input-number.is-without-controls .el-input__wrapper) {
-  padding-right: 11px !important ;
-  padding-left: 11px !important;
+  padding-right: var(--space-3);
+  padding-left: var(--space-3);
 }
 </style>

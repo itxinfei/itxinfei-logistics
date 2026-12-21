@@ -166,11 +166,12 @@ const handleInputKeydown: (evt: KeyboardEvent | Event) => void = (evt) => {
   min-width: 0;
 }
 
+/* 图标字体默认 color: inherit，本条权重（组件类 + 属性选择器）已足够，不需要 !important（本文件 style 块是纯 CSS，注释只能用星号块） */
 .command-palette-trigger__left :deep([class^="i-svg:"]) {
   flex-shrink: 0;
   width: 14px;
   height: 14px;
-  color: var(--el-text-color-secondary) !important;
+  color: var(--el-text-color-secondary);
 }
 
 .command-palette-trigger__text {

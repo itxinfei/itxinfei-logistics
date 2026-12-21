@@ -93,4 +93,21 @@ public interface CoreOrgMapper extends BaseMapper<CoreOrg> {
     @Update("UPDATE sys_org SET current_stock = GREATEST(current_stock + #{delta}, 0), "
             + "update_time = NOW() WHERE id = #{id}")
     int changeStock(@Param("id") Long id, @Param("delta") Integer delta);
+
+    /**
+     * K1 爆仓预警扫描：全表查「容量&gt;0 且使用率达到阈值」的网点，供系统态定时任务使用。
+     *
+     * <p>绕过租户插件（任务线程无租户上下文，调用方按 tenant_id 分组后逐组切换处理），
+     * 只取网点自身字段，不关联用户/单据。</p>
+     */
+    @InterceptorIgnore(tenantLine = "1")
+    @Select("""
+            SELECT * FROM sys_org
+            WHERE capacity IS NOT NULL AND capacity > 0
+              AND alert_threshold IS NOT NULL
+              AND current_stock IS NOT NULL
+              AND FLOOR(current_stock * 100 / capacity) >= alert_threshold
+            ORDER BY tenant_id, id
+            """)
+    List<CoreOrg> selectAlertList();
 }

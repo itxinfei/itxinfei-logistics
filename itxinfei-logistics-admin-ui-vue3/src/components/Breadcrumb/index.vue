@@ -94,9 +94,9 @@ onBeforeMount(() => {
 </script>
 
 <style lang="scss" scoped>
-// 覆盖 element-plus 的样式
+// 覆盖 element-plus 的样式：scoped 会附 [data-v-*]，权重已高于 EP 的 `.el-breadcrumb__inner a`，不需要 !important
 .el-breadcrumb__inner,
 .el-breadcrumb__inner a {
-  font-weight: 400 !important;
+  font-weight: 400;
 }
 </style>

@@ -31,6 +31,12 @@
             <artifactId>itxinfei-logistics-service-work-domain</artifactId>
             <version>1.0.0</version>
         </dependency>
+        <!-- K1 网点三级库存汇总：经 OutletFeign 取 auth 的 /internal/outlet/summary -->
+        <dependency>
+            <groupId>com.itxinfei</groupId>
+            <artifactId>itxinfei-logistics-service-auth-api</artifactId>
+            <version>1.0.0</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>

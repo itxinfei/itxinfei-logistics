@@ -1,8 +1,8 @@
 {
   "note": "样式存量基线（7.7）。基线内放行，新增即失败；清一页下调一次，不要用它洗新违规。",
   "fingerprint": "文件|规则|该行声明文本",
-  "generatedAt": "2026-12-21T09:46:34.185Z",
-  "total": 943,
+  "generatedAt": "2026-12-21T10:05:00.493Z",
+  "total": 934,
   "metrics": {
     "inlineStyle": {
       "files": 27,
@@ -14,8 +14,6 @@
     }
   },
   "counts": {
-    "src/components/Breadcrumb/index.vue|declaration-no-important|font-weight: 400 !important;": 1,
-    "src/components/CommandPalette/index.vue|declaration-no-important|color: var(--el-text-color-secondary) !important;": 1,
     "src/components/CommandPalette/index.vue|scale-unlimited/declaration-strict-value|border-radius: 10px;": 2,
     "src/components/CommandPalette/index.vue|scale-unlimited/declaration-strict-value|border-radius: 4px;": 1,
     "src/components/CommandPalette/index.vue|scale-unlimited/declaration-strict-value|border-radius: 6px;": 1,
@@ -35,12 +33,6 @@
     "src/components/CommandPalette/index.vue|scale-unlimited/declaration-strict-value|padding: 0 8px;": 1,
     "src/components/CommandPalette/index.vue|scale-unlimited/declaration-strict-value|padding: 10px 12px;": 1,
     "src/components/CommandPalette/index.vue|scale-unlimited/declaration-strict-value|padding: 24px 0;": 1,
-    "src/components/Crud/CrudModal.vue|declaration-no-important|padding-left: 11px !important;": 1,
-    "src/components/Crud/CrudModal.vue|declaration-no-important|padding-right: 11px !important ;": 1,
-    "src/components/Crud/CrudModal.vue|scale-unlimited/declaration-strict-value|padding-left: 11px !important;": 1,
-    "src/components/Crud/CrudModal.vue|scale-unlimited/declaration-strict-value|padding-right: 11px !important ;": 1,
-    "src/components/Crud/CrudTable.vue|declaration-no-important|margin-left: 0 !important;": 1,
-    "src/components/Crud/CrudTable.vue|declaration-no-important|margin-right: 0 !important;": 1,
     "src/components/Hamburger/index.vue|scale-unlimited/declaration-strict-value|background-color: currentcolor;": 1,
     "src/components/Hamburger/index.vue|scale-unlimited/declaration-strict-value|color: #fff;": 1,
     "src/components/Hamburger/index.vue|scale-unlimited/declaration-strict-value|color: currentcolor;": 1,
@@ -189,7 +181,6 @@
     "src/views/codegen/components/BasicConfigStep.vue|scale-unlimited/declaration-strict-value|padding-top: 24px;": 1,
     "src/views/codegen/components/BasicConfigStep.vue|scale-unlimited/declaration-strict-value|padding: 6px 14px;": 1,
     "src/views/codegen/components/BasicConfigStep.vue|scale-unlimited/declaration-strict-value|padding: 8px;": 1,
-    "src/views/codegen/components/FieldConfigStep.vue|declaration-no-important|background: var(--el-color-primary-light-9) !important;": 1,
     "src/views/codegen/components/FieldConfigStep.vue|scale-unlimited/declaration-strict-value|border-radius: 10px;": 2,
     "src/views/codegen/components/FieldConfigStep.vue|scale-unlimited/declaration-strict-value|box-shadow: inset 3px 0 0 0 var(--el-color-primary);": 1,
     "src/views/codegen/components/FieldConfigStep.vue|scale-unlimited/declaration-strict-value|font-size: 12px;": 2,

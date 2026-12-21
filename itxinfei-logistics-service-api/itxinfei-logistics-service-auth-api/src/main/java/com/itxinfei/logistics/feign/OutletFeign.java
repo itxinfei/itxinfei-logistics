@@ -1,10 +1,14 @@
 package com.itxinfei.logistics.feign;
 
+import com.itxinfei.logistics.DTO.OutletSummaryVO;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.fallback.OutletFeignFallback;
 import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.List;
 
 /**
  * 网点库存变更内部 Feign（K1，《107》§SPEC-3.3）。
@@ -14,6 +18,9 @@ import org.springframework.web.bind.annotation.RequestParam;
  *
  * <p>幂等：{@code eventId} 是 OMS 待发箱的唯一事件键，auth 侧按它去重，
  * 因此 Job 重复投递同一条事件不会重复增减库存。</p>
+ *
+ * <p>同一 FeignClient 还承载 {@link #summary()}（聚合层取三级汇总）与
+ * {@link #alertPush()}（爆仓预警任务触发），均为 auth 内网端点。</p>
  */
 @FeignClient(value = "itxinfei-logistics-auth", fallback = OutletFeignFallback.class,
         path = "/internal/outlet")
@@ -24,11 +31,27 @@ public interface OutletFeign {
      *
      * @param eventId 事件ID（幂等键，重投不变）
      * @param orgId   网点ID（sys_org.id）
-     * @param delta   变化量：入库 +1 / 取件核销 -1 / 退回 -1
+     * @param delta   变化量：入库 +1 / 取件核销 -1 / 异常件退回 +1
      * @return data=true 表示本次实际生效；false 表示幂等命中（该 eventId 已处理过）
      */
     @PostMapping("/stock")
     Result changeStock(@RequestParam("eventId") String eventId,
                        @RequestParam("orgId") Long orgId,
                        @RequestParam("delta") Integer delta);
+
+    /**
+     * 三级网点库存汇总树（大屏用，《107》§SPEC-4.1）。
+     *
+     * @return data=List&lt;OutletSummaryVO&gt;（按 parent_id 组树）
+     */
+    @GetMapping("/summary")
+    Result summary();
+
+    /**
+     * 扫一轮爆仓预警并推送（定时任务触发）。
+     *
+     * @return data={scanned,pushed,duplicated,tenants}
+     */
+    @PostMapping("/alert-push")
+    Result alertPush();
 }

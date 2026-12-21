@@ -186,7 +186,7 @@
     </el-table>
 
     <!-- 分页 -->
-    <div v-if="showPagination" class="mt-4">
+    <div v-if="showPagination" class="page-pagination">
       <el-scrollbar :class="['h-8!', { 'flex-x-end': contentConfig?.pagePosition === 'right' }]">
         <el-pagination
           v-bind="pagination"
@@ -1038,11 +1038,12 @@ defineExpose({ fetchPageData, exportPageData, getFilterParams, getSelectionData,
 </script>
 
 <style lang="scss" scoped>
+// 工具条按钮之间的默认外距由容器 gap 统一给，这里清掉 EP 的 `.el-button + .el-button` 外边距（scoped 权重已够，不用 !important）
 .toolbar-left,
 .toolbar-right {
   .el-button {
-    margin-right: 0 !important;
-    margin-left: 0 !important;
+    margin-right: 0;
+    margin-left: 0;
   }
 }
 </style>

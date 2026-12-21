@@ -488,8 +488,9 @@ onBeforeUnmount(() => {
   line-height: 1.7;
 }
 
+// 拖拽占位项：vuedraggable 运行时加的类，页面内没有竞争规则，不需要 !important
 .sortable-ghost {
-  background: var(--el-color-primary-light-9) !important;
+  background: var(--el-color-primary-light-9);
   border: 1px dashed var(--el-color-primary);
   opacity: 0.5;
 }

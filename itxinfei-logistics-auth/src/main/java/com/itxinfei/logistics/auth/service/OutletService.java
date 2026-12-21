@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.auth.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.itxinfei.logistics.DTO.OutletSummaryVO;
 import com.itxinfei.logistics.auth.common.BizException;
 import com.itxinfei.logistics.auth.dto.OutletAlertVO;
 import com.itxinfei.logistics.auth.dto.OutletCapacityVO;
@@ -214,6 +215,22 @@ public class OutletService {
         orgService.relocate(id, newParentId);
     }
 
+    /**
+     * 三级网点库存汇总树（《107》§SPEC-4.1，大屏用）。
+     *
+     * <p>节点值取该机构<b>自身</b>登记的容量/库存，父节点不做事后累加（各层级机构均各自登记容量，
+     * 累加会重复计数）；爆仓标记与 {@link #alert()} 同口径。系统态调用（内部端点）时无登录用户，
+     * 可见范围为 null＝不按机构过滤，租户隔离仍由插件兜底。</p>
+     */
+    public List<OutletSummaryVO> summary() {
+        List<CoreOrg> all = listVisible(null, visibleOrgIds(), null, null);
+        Map<Long, List<CoreOrg>> byParent = all.stream()
+                .collect(Collectors.groupingBy(o -> o.getParentId() == null ? 0L : o.getParentId()));
+        return byParent.getOrDefault(0L, List.of()).stream()
+                .map(o -> toSummaryVo(o, byParent))
+                .collect(Collectors.toList());
+    }
+
     // ---------------- 私有方法 ----------------
 
     /**
@@ -242,6 +259,27 @@ public class OutletService {
             throw new BizException("无权查看该网点");
         }
         return org;
+    }
+
+    /**
+     * 组树并转汇总 VO：递归下钻，子节点挂在 children。
+     */
+    private OutletSummaryVO toSummaryVo(CoreOrg org, Map<Long, List<CoreOrg>> byParent) {
+        OutletSummaryVO vo = new OutletSummaryVO();
+        vo.setId(org.getId());
+        vo.setName(org.getName());
+        vo.setLevel(org.getLevel());
+        vo.setOrgType(org.getOrgType());
+        vo.setCountyId(org.getCountyId() == null ? null : org.getCountyId().longValue());
+        vo.setCapacity(org.getCapacity());
+        vo.setCurrentStock(org.getCurrentStock());
+        int usage = usagePercent(org.getCurrentStock(), org.getCapacity());
+        vo.setUsagePercent(usage);
+        vo.setAlerted(org.getCapacity() != null && org.getCapacity() > 0
+                && org.getAlertThreshold() != null && usage >= org.getAlertThreshold());
+        byParent.getOrDefault(org.getId(), List.of())
+                .forEach(child -> vo.getChildren().add(toSummaryVo(child, byParent)));
+        return vo;
     }
 
     private List<CoreOrg> childrenOf(Long parentId, Map<Long, List<CoreOrg>> byParent) {
