@@ -1,35 +1,86 @@
 <template>
   <div class="page-container">
     <el-card class="page-content" shadow="never">
-      <!-- 查询条件 -->
-      <el-form class="page-search" :model="query" inline @submit.prevent>
-        <el-form-item label="决策类型" prop="businessType">
-          <el-select v-model="query.businessType" placeholder="全部类型" clearable class="field-w160">
-            <el-option
-              v-for="(label, value) in DECISION_TYPE_LABELS"
-              :key="value"
-              :value="value"
-              :label="label"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="业务单据ID" prop="businessId">
-          <el-input
-            v-model="query.businessId"
-            placeholder="订单 id"
-            clearable
-            class="field-w200"
-            @keyup.enter="handleSearch"
+      <!--
+        工具条（member 基准范式）：左侧查询条件，右侧监管导出。
+        注意：.page-content .el-card__body 是 3 行网格（auto / max-content / auto = 工具条 / 表格 / 分页），
+        卡片内直接子元素必须正好 3 个；导出区曾单独成一个 div 放在分页之后，会落进隐式第 4 行，
+        实际渲染成分页下面多出一排“导出时间范围 + 导出 CSV”，所以合并进同一个工具条。
+        窄屏（1280 及 150% 缩放）左右两组会换行，靠 decision-log__toolbar 的 flex-wrap 兜住，不产生横向滚动。
+      -->
+      <div class="page-toolbar decision-log__toolbar">
+        <div class="page-toolbar__left">
+          <el-form :model="query" inline @submit.prevent="handleSearch">
+            <el-form-item label="决策类型" prop="businessType">
+              <el-select v-model="query.businessType" placeholder="全部类型" clearable class="field-w160">
+                <el-option
+                  v-for="(label, value) in DECISION_TYPE_LABELS"
+                  :key="value"
+                  :value="value"
+                  :label="label"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="业务单据ID" prop="businessId">
+              <el-input
+                v-model="query.businessId"
+                placeholder="订单 id"
+                clearable
+                class="field-w200"
+                @keyup.enter="handleSearch"
+              />
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" :loading="loading" @click="handleSearch">查询</el-button>
+              <el-button @click="handleReset">重置</el-button>
+            </el-form-item>
+          </el-form>
+        </div>
+
+        <!--
+          监管导出：按类型/单据/时间范围导出 CSV（时间范围仅作用于导出，page 端点无时间过滤参数）。
+          整组随 finance:decision:export 权限出现/消失——只藏按钮会剩一个没用的日期选择器。
+          日期选择器用组件默认宽度（350），写固定宽度类也压不下去（被 el-date-editor--daterange 覆盖）。
+        -->
+        <div v-if="canExport" class="page-toolbar__right">
+          <el-date-picker
+            v-model="exportRange"
+            type="daterange"
+            value-format="YYYY-MM-DD"
+            range-separator="至"
+            start-placeholder="开始日期"
+            end-placeholder="结束日期"
+            aria-label="导出时间范围"
           />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleSearch">查询</el-button>
-          <el-button @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
+          <el-button type="primary" :loading="exporting" @click="handleExport">导出 CSV</el-button>
+        </div>
+      </div>
 
       <div class="page-table-wrapper">
-        <AppTable v-loading="loading" :data="list" class="page-table" border>
+        <!--
+          失败态放在表格外面画：AppTable 目前只透传默认插槽，#empty 具名插槽会被丢掉，
+          写在里面的「加载失败/重试」永远不渲染（实测表格只显示默认「暂无数据」）。
+          空态文案走 el-table 的 empty-text 属性（经 AppTable 的 $attrs 透传，可用）。
+        -->
+        <el-result
+          v-if="loadError"
+          icon="warning"
+          title="加载失败"
+          sub-title="决策留痕没取到数据，请重试"
+        >
+          <template #extra>
+            <el-button type="primary" @click="loadList">重试</el-button>
+          </template>
+        </el-result>
+
+        <AppTable
+          v-else
+          v-loading="loading"
+          :data="list"
+          empty-text="暂无决策留痕"
+          class="page-table"
+          border
+        >
           <el-table-column label="决策类型" width="110" align="center">
             <template #default="scope">
               <el-tag :type="typeTagType(scope.row.businessType)" effect="plain">
@@ -50,12 +101,6 @@
             <template #default="scope">{{ operatorName(scope.row.operator) }}</template>
           </el-table-column>
           <el-table-column prop="operateTime" label="操作时间" width="170" align="center"/>
-          <template #empty>
-            <el-empty v-if="loadError" description="加载失败">
-              <el-button type="primary" @click="loadList">重试</el-button>
-            </el-empty>
-            <el-empty v-else description="暂无决策日志" :image-size="60" />
-          </template>
         </AppTable>
       </div>
 
@@ -71,33 +116,6 @@
           @current-change="loadList"
         />
       </div>
-
-      <!-- 监管导出：按类型/单据/时间范围导出 CSV -->
-      <div class="page-toolbar">
-        <el-form inline @submit.prevent>
-          <el-form-item label="导出时间范围">
-            <el-date-picker
-              v-model="exportRange"
-              type="daterange"
-              value-format="YYYY-MM-DD"
-              range-separator="至"
-              start-placeholder="开始日期"
-              end-placeholder="结束日期"
-              class="field-w260"
-            />
-          </el-form-item>
-          <el-form-item>
-            <el-button
-              v-hasPerm="'finance:decision:export'"
-              type="primary"
-              :loading="exporting"
-              @click="handleExport"
-            >
-              导出 CSV
-            </el-button>
-          </el-form-item>
-        </el-form>
-      </div>
     </el-card>
   </div>
 </template>
@@ -112,8 +130,12 @@ import DecisionLogAPI, {
   type DecisionType,
 } from "@/api/decision-log";
 import CommonSimpleAPI from "@/api/common-simple";
+import { hasPerm } from "@/utils/auth";
 
 defineOptions({ name: "DecisionLog" });
+
+/** 监管导出权限（与 v-hasPerm 共用 utils/auth 实现），无权限时整组导出控件不渲染 */
+const canExport = hasPerm("finance:decision:export");
 
 type TagType = "primary" | "success" | "info" | "warning" | "danger";
 
@@ -265,6 +287,12 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
+/* 工具条承载「左侧查询 + 右侧导出」，1280 宽或 150% 缩放下右组换行到第二行，不出现横向滚动 */
+.decision-log__toolbar {
+  flex-wrap: wrap;
+  row-gap: var(--space-3);
+}
+
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
 .field-w160 {
   width: 160px;
@@ -272,10 +300,6 @@ onMounted(() => {
 
 .field-w200 {
   width: 200px;
-}
-
-.field-w260 {
-  width: 260px;
 }
 
 </style>
