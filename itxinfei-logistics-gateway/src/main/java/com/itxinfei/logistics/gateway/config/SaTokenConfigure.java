@@ -48,6 +48,10 @@ public class SaTokenConfigure {
                     // 白名单：运单分享页只读视图（《79》卡 H-5，收件人不登录也能看；凭 32 位随机 token 鉴权，
                     // 且只暴露脱敏字段）。只放行 public 段，/api/share/link/** 生成/撤销仍要登录。
                     SaRouter.match("/api/share/public/**").stop();
+                    // 白名单：SSE 建流端点（《100》§SPEC-4.2）。EventSource 无法携带 token 头，
+                    // 故放行后由 itxinfei-logistics-web-manager StreamController 校验 query 短 token + Redis。
+                    // 只放行建流本身；/api/manager/stream-manager/gps/token（签发）仍要正常登录态。
+                    SaRouter.match("/api/manager/stream-manager/gps").stop();
                     // 其余路径一律要求登录
                     SaRouter.match("/**", r -> StpUtil.checkLogin());
                     // 网关只做登录态校验（认证 Authentication），不在此做角色鉴权（Authorization）：

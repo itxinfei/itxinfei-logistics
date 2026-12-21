@@ -1,0 +1,106 @@
+package com.itxinfei.logistics.controller;
+
+import cn.dev33.satoken.stp.StpUtil;
+import com.itxinfei.logistics.service.SseTokenService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.Data;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+/**
+ * 实时推送流入口（《100-百度API与SSE安全规格》§SPEC-4.2，M2《89》前置依赖）。
+ *
+ * <p>两段式鉴权：先 {@code GET /stream-manager/gps/token}（走网关正常登录态）换 5 分钟短 token，
+ * 再 {@code GET /stream-manager/gps?token=xxx} 建 SSE 连接。后者在网关 SaTokenConfigure 白名单放行
+ * （EventSource 带不了 header），鉴权下沉到本控制器的 query token + Redis 校验。</p>
+ *
+ * <p>路径口径遵循项目路由约定：前端 {@code /api/manager/stream-manager/**} → 网关 StripPrefix=2
+ * → 本服务 {@code /stream-manager/**}。切勿写成 {@code /api/stream/**}（与网关 predicate 不匹配，会 404）。</p>
+ */
+@Slf4j
+@RestController
+@RequiredArgsConstructor
+@Tag(name = "实时推送流")
+@RequestMapping("stream-manager")
+public class StreamController {
+
+    /** SSE 连接超时（毫秒），与 nginx proxy_read_timeout 目标值对齐（《100》§SPEC-6 A-07） */
+    private static final long EMITTER_TIMEOUT_MS = 300_000L;
+
+    private final SseTokenService sseTokenService;
+
+    /**
+     * 出参 VO（POJO 而非 Map：{@link GlobalResponseAdvice} 包装壳时 Jackson 对 Map 的 Integer 强转有 500 前科）。
+     */
+    @Data
+    public static class SseTokenVO {
+        private String token;
+        private long expireIn;
+    }
+
+    @Operation(summary = "签发 SSE 短 token（5 分钟有效，EventSource 无法携带 header 故走 query 传参）")
+    @GetMapping("/gps/token")
+    public SseTokenVO issueToken() {
+        Long userId = StpUtil.getLoginIdAsLong();
+        SseTokenService.IssuedToken issued = sseTokenService.issue(userId);
+        SseTokenVO vo = new SseTokenVO();
+        vo.setToken(issued.token());
+        vo.setExpireIn(issued.expireIn());
+        return vo;
+    }
+
+    @Operation(summary = "建立 GPS 实时推送 SSE 连接（凭 query token 鉴权；每用户并发连接数上限 3，超限 429）")
+    @GetMapping(value = "/gps", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter stream(@RequestParam(value = "token", required = false) String token,
+                             HttpServletResponse response) {
+        Long userId = sseTokenService.validate(token);
+        if (userId == null) {
+            return reject(response, HttpStatus.UNAUTHORIZED, "无效或已过期的 SSE token");
+        }
+        String connectionId = sseTokenService.newConnectionId();
+        if (!sseTokenService.tryAcquireConnection(userId, connectionId)) {
+            return reject(response, HttpStatus.TOO_MANY_REQUESTS, "too many connections");
+        }
+
+        SseEmitter emitter = new SseEmitter(EMITTER_TIMEOUT_MS);
+        emitter.onCompletion(() -> sseTokenService.releaseConnection(userId, connectionId));
+        emitter.onTimeout(() -> {
+            emitter.complete();
+            sseTokenService.releaseConnection(userId, connectionId);
+        });
+        emitter.onError(e -> sseTokenService.releaseConnection(userId, connectionId));
+        try {
+            // 首帧仅用于确认链路可用；业务轨迹帧由 M2《89》接入，本控制器不承载业务数据
+            emitter.send(SseEmitter.event().name("connected").id(connectionId).data("ok"));
+        } catch (Exception e) {
+            log.warn("[SSE] 首帧发送失败，关闭连接 userId={}: {}", userId, e.getMessage());
+            emitter.complete();
+            sseTokenService.releaseConnection(userId, connectionId);
+        }
+        return emitter;
+    }
+
+    /**
+     * 拒绝建流：写状态码 + 提示后返回 null（SSE 客户端只关心 HTTP 状态与 onerror）。
+     */
+    private SseEmitter reject(HttpServletResponse response, HttpStatus status, String message) {
+        log.warn("[SSE] 建流被拒 {}: {}", status.value(), message);
+        response.setStatus(status.value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        try {
+            response.getWriter().write("{\"code\":" + status.value() + ",\"msg\":\"" + message + "\"}");
+        } catch (Exception ignore) {
+            // 响应已提交或无 writer，忽略——状态码已足够客户端判定
+        }
+        return null;
+    }
+}
