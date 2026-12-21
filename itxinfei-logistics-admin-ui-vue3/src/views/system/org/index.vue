@@ -46,7 +46,7 @@
               <el-tag v-if="isOutlet(scope.row.orgType) && scope.row.weaknet === 1" type="warning" size="small" class="org-weaknet-tag">弱网</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="orgType" label="组织类型" width="150" align="center">
+          <el-table-column prop="orgType" label="组织类型" width="120" align="center">
             <template #default="scope">
               <el-tag :type="orgTagType(scope.row.orgType)">
                 {{ orgTypeLabel(scope.row.orgType) }}
@@ -70,54 +70,57 @@
               <span v-else class="org-cell-muted">—</span>
             </template>
           </el-table-column>
-          <el-table-column prop="contractNumber" label="联系电话" width="150" align="center"/>
-          <el-table-column prop="sortValue" label="排序" width="90" align="center" />
+          <el-table-column prop="contractNumber" label="联系电话" width="120" show-overflow-tooltip align="center"/>
+          <el-table-column prop="sortValue" label="排序" width="70" align="center" />
           <el-table-column prop="status" label="状态" width="90" align="center">
             <template #default="scope">
               <el-tag v-if="scope.row.status === CommonStatus.ENABLED" type="success">正常</el-tag>
               <el-tag v-else type="info">停用</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" align="center" width="280">
+          <el-table-column label="操作" align="center" width="150">
             <template #default="scope">
-              <el-button
-                v-hasPerm="['sys:org:create']"
-                type="primary"
-                link
-                size="small"
-                @click.stop="openDialog('child', scope.row as OrgNode)"
-              >
-                新增下级
-              </el-button>
-              <el-button
-                v-hasPerm="['sys:org:update']"
-                type="primary"
-                link
-                size="small"
-                @click.stop="openDialog('edit', scope.row as OrgNode)"
-              >
-                编辑
-              </el-button>
-              <el-button
-                v-hasPerm="['sys:org:delete']"
-                type="danger"
-                link
-                size="small"
-                @click.stop="handleDelete(scope.row as OrgNode)"
-              >
-                删除
-              </el-button>
-              <!-- 网点搬家（K1《107》§SPEC-4.2）：仅网点/自提点可调整上级 -->
-              <el-button
-                v-if="isOutlet(scope.row.orgType)"
-                v-hasPerm="['sys:outlet:relocate']"
-                type="primary"
-                link
-                size="small"
-                @click.stop="openRelocate(scope.row as OrgNode)"
-              >
-                搬家
-              </el-button>
+              <div class="table-actions">
+                <el-button
+                  v-hasPerm="['sys:org:update']"
+                  type="primary"
+                  link
+                  size="small"
+                  @click.stop="openDialog('edit', scope.row as OrgNode)"
+                >
+                  编辑
+                </el-button>
+                <el-button
+                  v-hasPerm="['sys:org:delete']"
+                  type="danger"
+                  link
+                  size="small"
+                  @click.stop="handleDelete(scope.row as OrgNode)"
+                >
+                  删除
+                </el-button>
+                <!-- 低頻动作收进「更多」：4 个按钮平铺会把操作列撑到 280，1280 宽下必被裁（列宽预算） -->
+                <el-dropdown
+                  trigger="click"
+                  @command="(cmd: string) => handleOrgRowCommand(cmd, scope.row as OrgNode)"
+                >
+                  <el-button type="info" link size="small">更多</el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="child" v-hasPerm="['sys:org:create']">
+                        新增下级
+                      </el-dropdown-item>
+                      <el-dropdown-item
+                        v-if="isOutlet(scope.row.orgType)"
+                        command="relocate"
+                        v-hasPerm="['sys:outlet:relocate']"
+                      >
+                        搬家
+                      </el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </div>
             </template>
           </el-table-column>
         </AppTable>
@@ -541,6 +544,15 @@ const relocateOptions = computed<OrgNode[]>(() => [
 
 function openRelocate(row: OrgNode) {
   relocate.value = { visible: true, submitting: false, id: row.id, name: row.name, parentId: undefined };
+}
+
+/** 行内「更多」分发：与原来按钮走同一路径，权限仍由 dropdown-item 上的 v-hasPerm 守 */
+function handleOrgRowCommand(command: string, row: OrgNode) {
+  if (command === "child") {
+    openDialog("child", row);
+  } else if (command === "relocate") {
+    openRelocate(row);
+  }
 }
 
 async function submitRelocate() {
