@@ -395,9 +395,9 @@ onMounted(async () => {
 .area-aside {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   height: 100%;
-  padding: 12px;
+  padding: var(--space-3);
 }
 
 .area-aside__tree {
@@ -406,17 +406,17 @@ onMounted(async () => {
 
   :deep(.el-tree-node__content) {
     height: 32px;
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
   }
 }
 
 .area-node {
   display: flex;
   flex: 1;
-  gap: 4px;
+  gap: var(--space-1);
   align-items: center;
   min-width: 0;
-  padding-right: 6px;
+  padding-right: var(--space-1);
 }
 
 .area-node__name {
@@ -431,7 +431,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: var(--font-aux);
   color: var(--el-text-color-secondary);
 }
 
@@ -441,9 +441,9 @@ onMounted(async () => {
 }
 
 .area-result {
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   transition: background-color 0.15s;
 
   &:hover {
@@ -457,7 +457,7 @@ onMounted(async () => {
 
 .area-result__row {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
 }
 
@@ -465,16 +465,16 @@ onMounted(async () => {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 14px;
+  font-size: var(--font-body);
   color: var(--el-text-color-primary);
   white-space: nowrap;
 }
 
 .area-result__sub {
-  margin-top: 4px;
+  margin-top: var(--space-1);
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 12px;
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
   white-space: nowrap;
 }
@@ -486,13 +486,13 @@ onMounted(async () => {
   :deep(.el-card__body) {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 12px 16px;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
   }
 }
 
 .area-breadcrumb {
-  font-size: 14px;
+  font-size: var(--font-body);
   line-height: 1.5;
 
   :deep(.el-breadcrumb__item) {
@@ -518,7 +518,7 @@ onMounted(async () => {
 
 .area-code {
   display: inline-flex;
-  gap: 4px;
+  gap: var(--space-1);
   align-items: center;
   font-family: var(--el-font-family, inherit);
   font-variant-numeric: tabular-nums;
@@ -551,14 +551,14 @@ onMounted(async () => {
   flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .area-children__title {
   display: inline-flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
-  font-size: 15px;
+  font-size: var(--font-body);
   font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }

@@ -1378,7 +1378,7 @@ onMounted(() => {
 /* 访问地址列：单行省略；外链可点击打开，值可一键复制 */
 .menu-address-cell {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   align-items: center;
   min-width: 0;
 }
@@ -1417,7 +1417,7 @@ onMounted(() => {
 
 .menu-name-cell {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   align-items: center;
   min-width: 0;
 }
@@ -1448,12 +1448,12 @@ onMounted(() => {
 }
 
 .menu-form {
-  padding-right: 4px;
+  padding-right: var(--space-1);
 }
 
 /* 字段带说明文字，压缩默认间距避免抽屉出现滚动条 */
 .menu-form :deep(.el-form-item) {
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 
 .menu-form :deep(.el-form-item__label) {
@@ -1462,7 +1462,7 @@ onMounted(() => {
 
 .menu-form__label {
   display: inline-flex;
-  gap: 4px;
+  gap: var(--space-1);
   align-items: center;
 }
 
@@ -1474,7 +1474,7 @@ onMounted(() => {
 /* 控件与操作并排：控件撑满剩余宽度 */
 .menu-form__row {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   width: 100%;
 
@@ -1490,12 +1490,12 @@ onMounted(() => {
 
 /* 按钮权限前缀输入框：与上方勾选框留出间距 */
 .menu-form__prefix {
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 
 .menu-form__tip {
-  margin-top: 4px;
-  font-size: 12px;
+  margin-top: var(--space-1);
+  font-size: var(--font-tip);
   line-height: 1.4;
   color: var(--el-text-color-secondary);
 }
@@ -1507,30 +1507,30 @@ onMounted(() => {
 /* 落位预览：说明当前配置在侧边栏的效果 */
 .menu-preview {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
-  padding: 8px 12px;
-  margin-bottom: 20px;
-  font-size: 12px;
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-5);
+  font-size: var(--font-tip);
   line-height: 1.6;
   color: var(--el-text-color-regular);
   background: var(--el-color-primary-light-9);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .menu-preview__icon {
   flex: none;
-  font-size: 14px;
+  font-size: var(--font-body);
   color: var(--el-color-primary);
 }
 
 .menu-form__advanced {
-  margin-top: 4px;
+  margin-top: var(--space-1);
   border-top: none;
 }
 
 .menu-type-item {
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 
 .menu-type-control {
@@ -1539,26 +1539,26 @@ onMounted(() => {
 
 .menu-type-option {
   display: inline-flex;
-  gap: 4px;
+  gap: var(--space-1);
   align-items: center;
   justify-content: center;
 }
 
 .menu-type-option__icon {
-  font-size: 14px;
+  font-size: var(--font-body);
 }
 
 .menu-param-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
 }
 
 .menu-param-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 18px 18px;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   width: 100%;
 }

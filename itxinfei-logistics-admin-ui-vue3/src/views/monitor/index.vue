@@ -763,22 +763,22 @@ watch(mode, (next) => {
 .monitor-aside__head {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: var(--space-2);
+  padding: var(--space-3);
   border-bottom: 1px solid var(--card-border);
 }
 
 .monitor-aside__list {
   flex: 1;
   min-height: 0;
-  padding: 8px;
+  padding: var(--space-2);
   overflow-y: auto;
 }
 
 .vehicle-item {
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   transition: background 0.15s;
 
   &:hover {
@@ -794,7 +794,7 @@ watch(mode, (next) => {
   }
 
   & + & {
-    margin-top: 2px;
+    margin-top: var(--space-1);
   }
 }
 
@@ -805,15 +805,15 @@ watch(mode, (next) => {
 
 .vehicle-item__meta {
   display: flex;
-  gap: 8px;
-  margin-top: 2px;
-  font-size: 12px;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
 }
 
 .vehicle-item__time {
-  margin-top: 2px;
-  font-size: 12px;
+  margin-top: var(--space-1);
+  font-size: var(--font-tip);
   color: var(--el-text-color-placeholder);
 }
 
@@ -848,9 +848,9 @@ watch(mode, (next) => {
   bottom: 24px;
   left: 16px;
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   background: var(--content-bg);
   border: 1px solid var(--card-border);
   border-radius: var(--card-radius);
@@ -962,25 +962,25 @@ watch(mode, (next) => {
 .replay-bar__follow {
   display: flex;
   flex-shrink: 0;
-  gap: 6px;
+  gap: var(--space-1);
   align-items: center;
 }
 
 .replay-bar__follow-label {
-  font-size: 12px;
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
 }
 
 .replay-bar__meta {
   min-width: 150px;
-  font-size: 12px;
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
   text-align: right;
   white-space: nowrap;
 }
 
 .replay-bar__count {
-  margin-top: 2px;
+  margin-top: var(--space-1);
   font-variant-numeric: tabular-nums;
   color: var(--el-text-color-placeholder);
 }
@@ -990,8 +990,8 @@ watch(mode, (next) => {
 /* InfoWindow 为百度地图原生 DOM（非 scoped 作用域），全局注入行样式 */
 .monitor-iw-row {
   display: flex;
-  gap: 8px;
-  font-size: 12px;
+  gap: var(--space-2);
+  font-size: var(--font-tip);
   line-height: 22px;
 
   span {
