@@ -47,7 +47,6 @@
                 start-placeholder="开始"
                 end-placeholder="结束"
                 value-format="YYYY-MM-DD"
-                class="field-w240"
               />
             </el-form-item>
             <el-form-item>

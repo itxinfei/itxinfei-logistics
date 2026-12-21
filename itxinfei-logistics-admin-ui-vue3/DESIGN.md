@@ -41,7 +41,10 @@ token 定义在 `src/tokens.css`，Element Plus 主题接线在 `src/theme/lib-b
   - 页面内**不再给块写 `margin-top` / `margin-bottom`**：容器会把直接子块外边距归零（`> [class]` 抬权重，不用 `!important`），写了也是 0。
   - 历史坑：曾经是 `grid-template-rows: auto max-content auto`（只容得下 3 块），第 4 块掉进隐式行且没有间距 —— 表现为「导出区跑到分页下面」「提示条贴着表格」「合单工具条埋在表格底下」，全站 13 个页面踩过。定位口径：块顺序自上而下＝查询 → 工具条 → 表格 → 分页，工具条不许出现在表格下方。
   - 表格行多时由外层 `layout-content` 整页滚动，不裁表格；`page-table-wrapper` 不被压缩（`flex: 0 0 auto`）。
-- 列表页五态齐全：加载（`v-loading`）、空（`el-empty`）、错误（`el-empty` + 重试）、超长文本（`show-overflow-tooltip`）、超多数据（分页）。
+- 列表页五态齐全：加载（`v-loading`）、空（`el-empty`）、错误（`el-empty` + 重试）、超长文本（`show-overflow-tooltip`）、超多数据（分页）。表格空态统一 `page.scss` 口径（插图 64px、上下 24px），页面不要再写 `:image-size`。
+- **筛选区字段宽度（2026-12-21 收口）**：宽度只写 `.field-w{N}`（100/112/120/130/140/150/160/170/180/200/220/240/260/320），定义在 `page.scss` 一处、值取 `tokens.css` 的 `--field-w-*`，**页面 `<style scoped>` 里不要再重复定义这套类**。
+  - 历史坑：这套类原先散在 40 多个页面的 scoped 样式里，每页只定义自己用到的几个值；页面写了没定义的值（承运商应付写 `field-w180` 而本页只定义 150）就静默失效，字段回退到组件默认宽度，同一行出现 215 / 44 / 120 三种宽度。
+  - **例外：`type="daterange"` 的日期范围选择器不吃宽度类**（Element 固定 350px，两段日期要这个宽度），不要给它写 `field-w*`，写了不生效反而误导。
 - 反馈统一：`ElMessage`（成功/失败）、`ElMessageBox.confirm`（危险操作确认）、`el-pagination`（page/pageSize 驼峰）。
 - 列对齐（2026-12-16 全站统一，禁改回）：**所有 `el-table-column` 一律写 `align="center"`**，文本、枚举、数字、金额、操作列同一条规则，不按列类型分叉。表头跟随 `align` 自动居中，不再单独写 `header-align`。
   - **禁写 `align="left"` / `align="right"`**，也不靠全局 CSS 兜底：`page.scss` 与 `element-plus-overrides.scss` 均未设 `text-align`，漏写 `align` 的列会退化成 Element 默认左对齐，与相邻列错位。

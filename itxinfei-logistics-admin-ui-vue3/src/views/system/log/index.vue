@@ -79,7 +79,6 @@
             start-placeholder="开始时间"
             end-placeholder="截止时间"
             value-format="YYYY-MM-DD"
-            class="field-w260"
           />
         </el-form-item>
 
