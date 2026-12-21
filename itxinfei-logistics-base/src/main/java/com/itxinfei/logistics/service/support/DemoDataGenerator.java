@@ -108,6 +108,8 @@ public class DemoDataGenerator {
         ensureBusinessArchives(tenantId, memberIds, today);
         // 运营类档案（承运商对账单/付款单/人工排线/应急处置）同样只建一次，与当天订单量无关
         ensureOperationsArchives(tenantId, today);
+        // 场站与作业类档案（配载方案/签到/交接单/回单/挂账/任务成本/运费审批/承运商司机/签收补偿）同样只建一次
+        ensureStationArchives(tenantId, today);
         // 司机结算单与明细按天补齐，与当天订单是否已达标无关（结算单幂等，明细缺失会自愈）
         List<Long> driverIds = loadDriverIds(tenantId);
         refreshDailySettlement(tenantId, today, driverIds);
@@ -520,6 +522,279 @@ public class DemoDataGenerator {
                     status == 2 ? now.minusHours(2) : null,
                     now.minusHours(8 - i));
         }
+    }
+
+    /** 场站与作业类演示主键基数（99 开头 13 位，按表错开，不参与按天清理） */
+    private static final long STATION_ID_BASE = 9900000000000L;
+
+    /**
+     * 补齐场站与作业类演示数据：配载方案、到场签到、货物交接单、回单、回单挂账、
+     * 运输任务成本、运费审批、承运商司机、签收补偿。
+     *
+     * <p>场站作业页是按 planId 查签到与交接单的，所以先建演示配载方案再往下挂；
+     * 回单 / 任务成本 / 挂账 / 签收补偿挂到演示运输任务、运单、订单上。
+     * 全部按主键或单号幂等，只建一次。</p>
+     */
+    private void ensureStationArchives(long tenantId, LocalDate today) {
+        LocalDateTime now = LocalDateTime.now();
+        String datePart = today.format(DateTimeFormatter.BASIC_ISO_DATE);
+
+        List<Map<String, Object>> tasks = jdbc.queryForList(
+                "SELECT t.id AS task_id, t.truck_id, t.start_org_id, t.end_org_id, t.carrier_id, bk.license_plate, "
+                        + "j.id AS job_id, j.driver_id "
+                        + "FROM work_task_transport t "
+                        + "LEFT JOIN work_driver_job j ON j.task_transport_id = t.id "
+                        + "LEFT JOIN base_truck bk ON bk.id = t.truck_id "
+                        + "WHERE t.tenant_id = ? AND t.deleted = 0 ORDER BY t.id DESC LIMIT 3", tenantId);
+        List<Map<String, Object>> transportOrders = jdbc.queryForList(
+                "SELECT id, order_id FROM work_transport_order WHERE tenant_id = ? AND deleted = 0 "
+                        + "ORDER BY id DESC LIMIT 3", tenantId);
+        List<Map<String, Object>> demoBills = jdbc.queryForList(
+                "SELECT id, bill_no, customer_id, total_amount FROM oms_freight_bill "
+                        + "WHERE tenant_id = ? AND deleted = 0 AND bill_no LIKE 'DEMOBL%' ORDER BY id LIMIT 3", tenantId);
+        List<Long> carrierIds = loadLongIds(
+                "SELECT id FROM base_carrier WHERE tenant_id = ? AND deleted = 0 AND status = 1 ORDER BY id",
+                new long[0], tenantId);
+        // 演示任务上的 truck_id 可能是空，配载方案要一辆真实车辆才能显示车牌
+        List<Long> truckIds = loadLongIds(
+                "SELECT id FROM base_truck WHERE tenant_id = ? AND deleted = 0 ORDER BY id",
+                new long[0], tenantId);
+        long startOrgId = tasks.isEmpty() ? 100L : ((Number) tasks.get(0).get("start_org_id")).longValue();
+        long endOrgId = tasks.isEmpty() ? 201L : ((Number) tasks.get(0).get("end_org_id")).longValue();
+
+        // 1. 演示配载方案：001 已封签（可演示签到/交接/发运），002 已确认（待装车）
+        int[][] planStates = {{1, 4}, {2, 2}};
+        for (int[] ps : planStates) {
+            long planId = STATION_ID_BASE + 1000000L + ps[0];
+            String planNo = "DEMOPL" + datePart + String.format("%03d", ps[0]);
+            Integer exists = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM work_load_plan WHERE tenant_id = ? AND plan_no = ?",
+                    Integer.class, tenantId, planNo);
+            if (exists != null && exists > 0) {
+                continue;
+            }
+            Map<String, Object> task = tasks.isEmpty() ? null : tasks.get((ps[0] - 1) % tasks.size());
+            Object taskTruckId = task == null ? null : task.get("truck_id");
+            Object planTruckId = taskTruckId != null || truckIds.isEmpty()
+                    ? taskTruckId : truckIds.get((ps[0] - 1) % truckIds.size());
+            jdbc.update("INSERT INTO work_load_plan (id, tenant_id, plan_no, truck_id, driver_id, start_org_id, end_org_id, "
+                            + "status, source, weight_safety_factor, volume_fill_factor, planned_quantity, planned_weight, "
+                            + "planned_volume, loaded_quantity, loaded_weight, loaded_volume, unloaded_quantity, "
+                            + "weight_utilization, volume_utilization, loading_status, dock_code, seal_no, "
+                            + "plan_departure_time, carrier_id, create_by, create_time, deleted) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0.900, 0.850, 12, 4800.000, 12.0000, 12, 4800.000, "
+                            + "12.0000, 0, 92.30, 88.10, 3, ?, ?, ?, ?, 0, ?, 0)",
+                    planId, tenantId, planNo,
+                    planTruckId,
+                    task == null ? null : task.get("driver_id"),
+                    startOrgId, endOrgId, ps[1],
+                    ps[0] == 1 ? "D02月台" : "D05月台",
+                    ps[1] == 4 ? "DEMOSEAL" + datePart + "01" : null,
+                    now.plusHours(2),
+                    task == null ? null : task.get("carrier_id"),
+                    now.minusHours(3));
+        }
+
+        // 2. 到场签到：已封签方案一条
+        long sealedPlanId = STATION_ID_BASE + 1000001L;
+        long checkinId = STATION_ID_BASE + 2000001L;
+        if (!existsById("work_station_checkin", checkinId) && !tasks.isEmpty()) {
+            jdbc.update("INSERT INTO work_station_checkin (id, tenant_id, plan_id, task_transport_id, truck_id, "
+                            + "checkin_time, checkin_by, dock_code, remark, create_by, create_time, deleted) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, 1000, ?, '车辆已到场，月台已分配，开始装车', 0, ?, 0)",
+                    checkinId, tenantId, sealedPlanId,
+                    tasks.get(0).get("task_id"), truckIds.isEmpty() ? null : truckIds.get(0),
+                    now.minusHours(2).minusMinutes(35), "D02月台", now.minusHours(2).minusMinutes(35));
+        }
+
+        // 3. 货物交接单：001 双方已确认、002 待交接
+        long[] handoverPlans = {sealedPlanId, STATION_ID_BASE + 1000002L};
+        int[] handoverStatuses = {2, 1};
+        for (int i = 0; i < handoverPlans.length; i++) {
+            long handoverId = STATION_ID_BASE + 3000000L + (i + 1);
+            if (existsById("work_handover_order", handoverId)) {
+                continue;
+            }
+            Map<String, Object> task = tasks.isEmpty() ? null : tasks.get(Math.min(i, tasks.size() - 1));
+            boolean confirmed = handoverStatuses[i] == 2;
+            jdbc.update("INSERT INTO work_handover_order (id, tenant_id, handover_no, plan_id, task_transport_id, status, "
+                            + "from_org_id, from_user_id, from_sign_img, from_confirm_time, to_org_id, to_user_id, "
+                            + "to_sign_img, to_confirm_time, damaged_quantity, damage_remark, create_by, create_time, deleted) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, 1000, ?, ?, ?, 1001, ?, ?, ?, ?, 0, ?, 0)",
+                    handoverId, tenantId, "DEMOHO" + datePart + String.format("%03d", i + 1),
+                    handoverPlans[i], task == null ? null : task.get("task_id"), handoverStatuses[i],
+                    startOrgId, null,
+                    confirmed ? now.minusHours(2).minusMinutes(20) : null,
+                    endOrgId, null,
+                    confirmed ? now.minusHours(2).minusMinutes(18) : null,
+                    confirmed ? 0 : null,
+                    confirmed ? "件数清点一致，外包装完好" : null,
+                    now.minusHours(2).minusMinutes(40));
+        }
+
+        // 4. 回单：已传 / 已归档 / 已核销各一条，来源覆盖 POD / 司机凭证 / 管理端补传
+        int[][] receipts = {{1, 2, 1}, {2, 3, 2}, {3, 4, 3}};
+        for (int[] r : receipts) {
+            long receiptId = STATION_ID_BASE + 4000000L + r[0];
+            if (existsById("work_receipt", receiptId) || tasks.isEmpty()) {
+                continue;
+            }
+            Map<String, Object> task = tasks.get((r[0] - 1) % tasks.size());
+            Map<String, Object> to = transportOrders.isEmpty() ? null : transportOrders.get((r[0] - 1) % transportOrders.size());
+            jdbc.update("INSERT INTO work_receipt (id, tenant_id, task_transport_id, transport_order_id, order_id, source, "
+                            + "file_url, state, upload_by, upload_time, archive_by, archive_time, verify_by, verify_time, "
+                            + "remark, create_by, create_time, deleted) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, '/images/preview/pc-03.png', ?, 1000, ?, ?, ?, ?, ?, '演示回单（示例凭证图，file_url 非空约束必须给值）', 0, ?, 0)",
+                    receiptId, tenantId, task.get("task_id"),
+                    to == null ? null : to.get("id"),
+                    to == null ? null : to.get("order_id"),
+                    r[2], r[1],
+                    now.minusHours(6 - r[0]),
+                    r[1] >= 3 ? 1000L : null,
+                    r[1] >= 3 ? now.minusHours(5) : null,
+                    r[1] >= 4 ? 1000L : null,
+                    r[1] >= 4 ? now.minusHours(4) : null,
+                    now.minusHours(6 - r[0]));
+        }
+
+        // 5. 回单缺失挂账：一条阻断结算待补传、一条已核销
+        Object[][] suspenses = {
+                {1, 1, 1, "缺回单，结算已阻断，等待补传"},
+                {2, 3, 0, "管理端已补传并核销，结算解除阻断"}
+        };
+        for (Object[] s : suspenses) {
+            int seq = (Integer) s[0];
+            int status = (Integer) s[1];
+            int blocked = (Integer) s[2];
+            long suspenseId = STATION_ID_BASE + 5000000L + seq;
+            if (existsById("oms_receipt_suspense", suspenseId) || transportOrders.isEmpty()) {
+                continue;
+            }
+            Map<String, Object> to = transportOrders.get((seq - 1) % transportOrders.size());
+            jdbc.update("INSERT INTO oms_receipt_suspense (id, tenant_id, order_id, transport_task_id, reason, status, "
+                            + "file_url, settle_blocked, register_by, register_time, handle_by, handle_time, remark, "
+                            + "create_by, create_time, deleted) "
+                            + "VALUES (?, ?, ?, ?, 'RECEIPT_MISSING', ?, ?, ?, 1000, ?, ?, ?, ?, 0, ?, 0)",
+                    suspenseId, tenantId, to.get("order_id"),
+                    tasks.isEmpty() ? null : tasks.get(0).get("task_id"),
+                    status,
+                    null,
+                    blocked,
+                    now.minusDays(1),
+                    status >= 3 ? 1000L : null,
+                    status >= 3 ? now.minusHours(3) : null,
+                    (String) s[3],
+                    now.minusDays(1));
+        }
+
+        // 6. 运输任务成本：油费 / 过路费 / 维修费
+        Object[][] costs = {
+                {1, "FUEL", "860.00", "柴油 180 升，加满出发"},
+                {2, "TOLL", "235.50", "高速通行费"},
+                {3, "REPAIR", "480.00", "更换右后轮胎一条"}
+        };
+        for (Object[] c : costs) {
+            int seq = (Integer) c[0];
+            long costId = STATION_ID_BASE + 6000000L + seq;
+            if (existsById("work_task_cost", costId) || tasks.isEmpty()) {
+                continue;
+            }
+            Map<String, Object> task = tasks.get((seq - 1) % tasks.size());
+            jdbc.update("INSERT INTO work_task_cost (id, tenant_id, task_transport_id, truck_id, driver_id, cost_type, "
+                            + "amount, occur_time, voucher, operator, remark, create_by, create_time, deleted) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '演示司机', ?, 0, ?, 0)",
+                    costId, tenantId, task.get("task_id"),
+                    task.get("truck_id") != null ? task.get("truck_id") : (truckIds.isEmpty() ? null : truckIds.get(0)),
+                    task.get("driver_id"),
+                    c[1], new BigDecimal((String) c[2]), now.minusHours(5 - seq),
+                    null,
+                    c[3], now.minusHours(5 - seq));
+        }
+
+        // 7. 客户运费审批：待审批 / 已通过 / 已驳回（驳回理由走白名单 AMOUNT_ERROR）
+        // 每行：序号、状态、审批意见、驳回理由（白名单枚举名）、申请说明
+        Object[][] approvals = {
+                {1, 0, null, null, "本月账单申请结算，附对账明细"},
+                {2, 1, "金额核对无误，同意付款", null, "月度账单提交审批"},
+                {3, 2, "账单金额与报价单不符，请财务重算后再提交", "AMOUNT_ERROR", "月度账单提交审批"}
+        };
+        for (Object[] a : approvals) {
+            int seq = (Integer) a[0];
+            int status = (Integer) a[1];
+            long approvalId = STATION_ID_BASE + 7000000L + seq;
+            if (existsById("oms_freight_approval", approvalId) || demoBills.isEmpty()) {
+                continue;
+            }
+            Map<String, Object> bill = demoBills.get((seq - 1) % demoBills.size());
+            long billId = ((Number) bill.get("id")).longValue();
+            // pending_bill_id 是库里的生成列（由 status + bill_id 推导），不能显式写入
+            jdbc.update("INSERT INTO oms_freight_approval (id, tenant_id, bill_id, bill_no, customer_id, apply_amount, "
+                            + "status, apply_note, apply_by, apply_time, audit_by, audit_time, audit_note, reject_reason, "
+                            + "create_by, create_time, deleted) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1000, ?, ?, ?, ?, ?, 0, ?, 0)",
+                    approvalId, tenantId, billId, bill.get("bill_no"), bill.get("customer_id"),
+                    bill.get("total_amount"), status, a[4],
+                    now.minusDays(2),
+                    status == 0 ? null : 1000L,
+                    status == 0 ? null : now.minusDays(1),
+                    a[2],
+                    a[3],
+                    now.minusDays(2));
+        }
+
+        // 8. 承运商司机档案：每家承运商 2 名
+        for (int i = 0; i < carrierIds.size(); i++) {
+            for (int k = 0; k < 2; k++) {
+                long driverRowId = STATION_ID_BASE + 8000000L + i * 10L + k;
+                if (existsById("base_carrier_driver", driverRowId)) {
+                    continue;
+                }
+                jdbc.update("INSERT INTO base_carrier_driver (id, tenant_id, carrier_id, name, phone, license_no, "
+                                + "status, create_by, create_time, deleted) VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?, 0)",
+                        driverRowId, tenantId, carrierIds.get(i),
+                        "承运司机" + String.format("%02d", i + 1) + (k == 0 ? "A" : "B"),
+                        "139" + String.format("%08d", 10000000 + i * 10 + k),
+                        "4201" + String.format("%015d", i * 10L + k + 1),
+                        now.minusDays(30));
+            }
+        }
+
+        // 9. 妥投补偿：一条重试中待处理、一条已成功
+        Object[][] compensations = {
+                {1, 0, 1, 1, "oms 状态回写超时，等待下一轮重试"},
+                {2, 1, 3, 0, null}
+        };
+        for (Object[] c : compensations) {
+            int seq = (Integer) c[0];
+            long compId = STATION_ID_BASE + 9000000L + seq;
+            if (existsById("work_sign_compensation", compId) || transportOrders.isEmpty() || tasks.isEmpty()) {
+                continue;
+            }
+            Map<String, Object> to = transportOrders.get((seq - 1) % transportOrders.size());
+            int status = (Integer) c[1];
+            jdbc.update("INSERT INTO work_sign_compensation (id, tenant_id, request_no, order_id, transport_order_id, "
+                            + "task_id, signed, sign_pictures, sign_signature, sign_remark, sign_lng, sign_lat, sign_time, "
+                            + "courier_id, status, step, retry_count, next_retry_time, error_msg, create_time, update_time, "
+                            + "finish_time) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, '本人签收', '114.305392', '30.593099', ?, '1001', ?, ?, ?, ?, ?, ?, ?, ?)",
+                    compId, tenantId, "DEMOSIGNC" + datePart + String.format("%03d", seq),
+                    String.valueOf(to.get("order_id")),
+                    ((Number) to.get("id")).longValue(),
+                    ((Number) tasks.get(0).get("task_id")).longValue(),
+                    null,
+                    null,
+                    now.minusHours(3),
+                    status,
+                    (Integer) c[2],
+                    (Integer) c[3],
+                    status == 0 ? now.plusMinutes(5) : null,
+                    c[4],
+                    now.minusHours(3),
+                    now.minusHours(3).plusMinutes(1),
+                    status == 1 ? now.minusHours(3).plusMinutes(1) : null);
+        }
+
+        log.info("[演示数据] 配载方案 / 到场签到 / 交接单 / 回单 / 回单挂账 / 任务成本 / 运费审批 / 承运商司机 / 签收补偿 已就绪（已存在的跳过）");
     }
 
     private long memberIdAt(List<Long> memberIds, int i) {

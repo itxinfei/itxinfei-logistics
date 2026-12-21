@@ -87,10 +87,11 @@ public class ReceiptSuspenseServiceImpl extends ServiceImpl<ReceiptSuspenseMappe
 
     @Override
     public Page<ReceiptSuspense> page(Integer page, Integer pageSize, Long status, Long orderId, String reason) {
+        // 空串也要当“没填”：管理端查询框清空后传的是 ''，按 '' 匹配会一条都查不到
         LambdaQueryWrapper<ReceiptSuspense> wrapper = new LambdaQueryWrapper<ReceiptSuspense>()
                 .eq(status != null, ReceiptSuspense::getStatus, status)
                 .eq(orderId != null, ReceiptSuspense::getOrderId, orderId)
-                .eq(reason != null, ReceiptSuspense::getReason, reason)
+                .eq(org.springframework.util.StringUtils.hasText(reason), ReceiptSuspense::getReason, reason)
                 .orderByDesc(ReceiptSuspense::getCreateTime);
         Page<ReceiptSuspense> iPage = new Page<>(PageQuery.normalizePage(page, pageSize),
                 PageQuery.normalizeSize(page, pageSize));
