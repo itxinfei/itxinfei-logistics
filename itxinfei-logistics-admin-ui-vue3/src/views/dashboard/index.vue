@@ -426,12 +426,14 @@ function renderTrend(points: OrderTrendPoint[]) {
       axisPointer: { type: "line", lineStyle: { color: getCssVar("--el-border-color", "#dcdfe6") } },
       valueFormatter: (value) => `${value} 单`,
     },
-    legend: { data: ["下单量", "签收量"], right: 4, top: 2, itemWidth: 14, itemHeight: 8, icon: "roundRect", textStyle: { fontSize: 12, color: textRegular } },
+    legend: { data: ["下单量", "签收量"], right: 4, top: 0, itemGap: 12, itemWidth: 14, itemHeight: 8, icon: "roundRect", textStyle: { fontSize: 12, color: textRegular } },
     // boundaryGap:false 折线贴 Y 轴与右缘（category 轴默认 true 会首尾各空半格，线"浮"在中间）
     // left/right 一律取 0：containLabel=true 时 ECharts 已把「y 轴刻度宽」「末尾日期标签的半宽
     // (≈18px)」算进留白，再叠加百分比只会让两侧多出无意义空白（原 4%/3% 在 1000px 卡上左右各多 30~40px）。
     // 该半宽也正好覆盖峰值 pin(30px 直径/半径 15px)：末点即峰值时不会被画布右缘裁切，无需再留缓冲。
-    grid: { left: 0, right: 0, bottom: "4%", top: "18%", containLabel: true },
+    // 右侧留 14px：末点恰在画布边缘时圆点会被 clip 切掉，数值标签（如 "22"）也会被右缘裁掉一半
+    // 左侧留 18px：首点数值标签居中绘制，标签宽度的一半加上去，才不会压到 y 轴刻度文字
+    grid: { left: 18, right: 14, bottom: "4%", top: "24%", containLabel: true },
     xAxis: {
       type: "category",
       boundaryGap: false,
@@ -454,8 +456,9 @@ function renderTrend(points: OrderTrendPoint[]) {
     yAxis: {
       type: "value",
       minInterval: 1,
-      // 数据偏小/全 0 时线压在轴上、上下标签互叠，拉高基线改善可读性
-      max: (value: { max: number }) => Math.max(value.max, 4),
+      // 数据偏小/全 0 时线压在轴上、上下标签互叠，拉高基线改善可读性；
+      // 乘 1.15 给峰值上方的数值标签留位置，否则标签会顶到图例那一行
+      max: (value: { max: number }) => Math.max(Math.ceil(value.max * 1.15), 4),
       axisLabel: { fontSize: 12, color: textSecondary },
       splitLine: { lineStyle: { type: "dashed", color: borderLighter } },
     },
@@ -464,7 +467,11 @@ function renderTrend(points: OrderTrendPoint[]) {
         name: "下单量",
         type: "line",
         smooth: true,
-        data: points.map((p) => Number(p.orderCount) || 0),
+        // 首点数值标签改到点的右侧：它居中时会压在 y 轴刻度文字上（"20" 贴 "25"）
+        data: points.map((p, i) => {
+          const value = Number(p.orderCount) || 0;
+          return i === 0 ? { value, label: { position: "right", distance: 4 } } : value;
+        }),
         symbol: "circle",
         symbolSize: 6,
         showSymbol: true,
@@ -472,6 +479,8 @@ function renderTrend(points: OrderTrendPoint[]) {
         label: dense || orderAllZero
           ? { show: false }
           : { show: true, position: "top", distance: 6, fontSize: 12, fontWeight: 600, color: primary, formatter: "{c}" },
+        // 卡片窄（1366 下约 560px）时末点数值会撞图例，交给 ECharts 按碰撞隐藏
+        labelLayout: { hideOverlap: true },
         lineStyle: { color: primary, width: 2.4 },
         itemStyle: { color: primary, borderColor: "#fff", borderWidth: 1.5 },
       },
@@ -484,6 +493,7 @@ function renderTrend(points: OrderTrendPoint[]) {
         symbolSize: 6,
         showSymbol: true,
         label: dense || doneAllZero ? { show: false } : { show: true, position: "bottom", distance: 6, fontSize: 12, color: textSecondary, formatter: "{c}" },
+        labelLayout: { hideOverlap: true },
         lineStyle: { color: success, width: 1.5, opacity: 0.85 },
         itemStyle: { color: success, borderColor: "#fff", borderWidth: 1.5 },
       },
