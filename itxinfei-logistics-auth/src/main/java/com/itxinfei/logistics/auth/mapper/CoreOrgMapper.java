@@ -9,6 +9,7 @@ import com.itxinfei.logistics.auth.entity.CoreOrg;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -79,4 +80,17 @@ public interface CoreOrgMapper extends BaseMapper<CoreOrg> {
                                    @Param("longitude") BigDecimal longitude,
                                    @Param("radiusKm") BigDecimal radiusKm,
                                    @Param("limit") int limit);
+
+    /**
+     * 原子增减网点当前库存（K1，《107》§SPEC-3.3）。
+     *
+     * <p>单条 UPDATE 完成读取—计算—写回，避免「先查后改」的并发丢失更新；
+     * GREATEST 兜底不为负（异常多扣时钳到 0，不产生负库存）。租户条件由多租户插件自动追加。</p>
+     *
+     * @param delta 变化量（+1 入库 / -1 出库）
+     * @return 影响行数；0 表示网点不存在
+     */
+    @Update("UPDATE sys_org SET current_stock = GREATEST(current_stock + #{delta}, 0), "
+            + "update_time = NOW() WHERE id = #{id}")
+    int changeStock(@Param("id") Long id, @Param("delta") Integer delta);
 }

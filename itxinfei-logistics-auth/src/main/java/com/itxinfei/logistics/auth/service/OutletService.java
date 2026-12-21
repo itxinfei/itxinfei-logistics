@@ -11,9 +11,11 @@ import com.itxinfei.logistics.auth.service.internal.OrgQueryService;
 import com.itxinfei.logistics.common.context.RequestContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -38,8 +40,13 @@ public class OutletService {
 
     private static final int NEARBY_LIMIT = 20;
 
+    /** 库存事件幂等键前缀（OMS 待发箱重投去重）；TTL 24h，覆盖补偿任务最长退避窗口。 */
+    private static final String STOCK_EVENT_KEY = "outlet:stock:evt:";
+    private static final Duration STOCK_EVENT_TTL = Duration.ofHours(24);
+
     private final CoreOrgMapper orgMapper;
     private final OrgQueryService orgQueryService;
+    private final StringRedisTemplate redis;
 
     /**
      * 当前登录用户的可见机构ID；null＝不过滤（未登录的系统态调用，或范围确实为空时的 fail-open）。
@@ -149,6 +156,52 @@ public class OutletService {
         }
         BigDecimal radius = (radiusKm == null || radiusKm.signum() <= 0) ? DEFAULT_RADIUS_KM : radiusKm;
         return orgMapper.listNearby(latitude, longitude, radius, NEARBY_LIMIT);
+    }
+
+    /**
+     * 库存增减（内部接口，《107》§SPEC-3.3）。
+     *
+     * <p>调用方为 OMS 的 {@code oms_outlet_stock_outbox} 补偿任务；{@code eventId} 是待发箱唯一键，
+     * 已处理过的同一事件直接返回 false（Job 重投不重复增减）。
+     * 库存列更新走单条原子 UPDATE（GREATEST 兜底不为负），不与读接口的可见范围校验耦合。</p>
+     *
+     * @return true=本次实际生效；false=幂等命中或网点不存在
+     */
+    public boolean changeStock(String eventId, Long orgId, Integer delta) {
+        if (eventId == null || eventId.isBlank() || orgId == null || delta == null || delta == 0) {
+            throw new BizException("库存变更参数不完整");
+        }
+        String key = STOCK_EVENT_KEY + eventId.trim();
+        if (!tryMarkEvent(key)) {
+            log.info("[网点] 库存事件 {} 已处理过，幂等跳过", eventId);
+            return false;
+        }
+        int rows = orgMapper.changeStock(orgId, delta);
+        if (rows == 0) {
+            // 网点不存在（历史脏数据/已删除）：清掉幂等键，避免阻塞后续重建网点的同名事件
+            try {
+                redis.delete(key);
+            } catch (Exception e) {
+                log.warn("[网点] 清理幂等键失败：{}", e.getMessage());
+            }
+            log.warn("[网点] 库存变更目标网点 {} 不存在，事件 {} 未生效", orgId, eventId);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 标记事件已处理。Redis 异常时返回 true（fail-open，优先保证库存变更可达，
+     * dev 阶段可接受极低概率重复投递；由待发箱 uk_event_id 与人工对账兜底）。
+     */
+    private boolean tryMarkEvent(String key) {
+        try {
+            Boolean first = redis.opsForValue().setIfAbsent(key, "1", STOCK_EVENT_TTL);
+            return !Boolean.FALSE.equals(first);
+        } catch (Exception e) {
+            log.warn("[网点] 幂等键写入失败，本次按未处理放行：{}", e.getMessage());
+            return true;
+        }
     }
 
     // ---------------- 私有方法 ----------------

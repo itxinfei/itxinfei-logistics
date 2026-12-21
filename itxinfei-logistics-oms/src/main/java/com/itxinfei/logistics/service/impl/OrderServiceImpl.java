@@ -91,6 +91,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     @Lazy
     private IOrderFeeService orderFeeService;
 
+    // K1 村级网点库存（《107》§SPEC-3.3）：订单改状态与 sys_org.current_stock 跨服务，
+    // 事务内先落待发箱，提交后由 XXL-Job 补偿投递到 auth
+    @Autowired
+    private com.itxinfei.logistics.service.IOutletStockOutboxService outletStockOutboxService;
+
     /**
      * 修改订单（重写以接入状态流转校验）
      *
@@ -368,6 +373,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 .set(Order::getPickupCode, pickupCode)
                 .eq(Order::getId, order.getId())
                 .update();
+        // K1：包裹入自提点 → 网点库存 +1（与本方法同事务；幂等分支已提前 return，不会重复登记）
+        outletStockOutboxService.publish(order.getPickupOrgId(), 1);
     }
 
     /**
@@ -415,6 +422,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 .set(Order::getPickupVerifierId, verifierId)
                 .eq(Order::getId, order.getId())
                 .update();
+        // K1：取件核销 → 网点库存 -1（已签收的幂等分支在上面 return，不会重复登记）
+        outletStockOutboxService.publish(order.getPickupOrgId(), -1);
     }
 
     /**
