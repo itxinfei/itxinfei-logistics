@@ -28,42 +28,49 @@
         </el-form-item>
       </el-form>
 
+      <!-- 本页没有批量操作，工具栏左侧原本全空，主操作孤零零吊在右侧；
+           移到左侧与查询区、表格列头同一条左对齐线，扫视落点更稳 -->
       <div class="page-toolbar">
-        <div class="page-toolbar__right">
+        <div class="page-toolbar__left">
           <el-button v-hasPerm="['order:exception']" type="primary" @click="openRegister()">登记异常</el-button>
         </div>
       </div>
 
       <div class="page-table-wrapper">
         <AppTable v-loading="loading" :data="list" class="page-table" border>
-          <el-table-column prop="id" label="异常ID" min-width="170" show-overflow-tooltip align="center"/>
           <el-table-column prop="orderId" label="订单号" min-width="170" show-overflow-tooltip align="center"/>
-          <el-table-column label="异常类型" width="100" align="center">
+          <el-table-column label="异常类型" width="90" align="center">
             <template #default="scope">
               <el-tag :type="typeTagType(scope.row.exceptionType)" effect="plain">
                 {{ typeLabel(scope.row.exceptionType) }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="description" label="异常描述" min-width="200" show-overflow-tooltip align="center"/>
-          <el-table-column label="处理状态" width="100" align="center">
+          <el-table-column prop="description" label="异常描述" min-width="180" show-overflow-tooltip align="center"/>
+          <el-table-column label="处理状态" width="90" align="center">
             <template #default="scope">
               <el-tag :type="scope.row.handleStatus === HandleStatus.HANDLED ? 'success' : 'warning'">
                 {{ scope.row.handleStatus === HandleStatus.HANDLED ? "已处理" : "待处理" }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="handleResult" label="处理结果" min-width="180" show-overflow-tooltip align="center">
-            <template #default="scope">{{ scope.row.handleResult || "-" }}</template>
+          <!-- 处理人/处理结果/处理时间原来各占一列，合计 460px 把操作列挤出可视区；
+               合并成一列三行，信息不丢、列宽省 240px -->
+          <el-table-column label="处理情况" min-width="200" align="center">
+            <template #default="scope">
+              <div class="handle-cell">
+                <span class="handle-cell__who">
+                  {{ scope.row.handlerUser || "未处理" }}
+                  <template v-if="scope.row.handleTime"><span class="handle-cell__time">{{ scope.row.handleTime }}</span></template>
+                </span>
+                <span class="handle-cell__result" :title="scope.row.handleResult || ''">
+                  {{ scope.row.handleResult || "-" }}
+                </span>
+              </div>
+            </template>
           </el-table-column>
-          <el-table-column label="处理人" width="110" align="center">
-            <template #default="scope">{{ scope.row.handlerUser || "-" }}</template>
-          </el-table-column>
-          <el-table-column prop="handleTime" label="处理时间" width="170" align="center">
-            <template #default="scope">{{ scope.row.handleTime || "-" }}</template>
-          </el-table-column>
-          <el-table-column prop="createTime" label="登记时间" width="170" align="center"/>
-          <el-table-column label="操作" width="150" align="center">
+          <el-table-column prop="createTime" label="登记时间" width="140" align="center"/>
+          <el-table-column label="操作" width="130" align="center">
             <template #default="scope">
               <el-button
                 v-if="scope.row.handleStatus === HandleStatus.PENDING"
@@ -73,7 +80,7 @@
                 size="small"
                 @click="openHandle(scope.row as OrderExceptionRecord)"
               >处理</el-button>
-              <el-button v-hasPerm="['order:exception']" type="primary" link size="small" @click="openRegister(scope.row.orderId)">再次登记</el-button>
+              <el-button v-hasPerm="['order:exception']" type="primary" link size="small" @click="openRegister(scope.row.orderId)">再登记</el-button>
             </template>
           </el-table-column>
           <template #empty>
@@ -325,5 +332,35 @@ onMounted(loadList);
 
 .handle-desc {
   margin-bottom: 16px;
+}
+
+/* 处理情况合并列：处理人在上，结果在下，两行都单行省略（完整内容看 title） */
+.handle-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  line-height: 1.4;
+  text-align: left;
+
+  &__who,
+  &__result {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--el-font-size-small);
+    white-space: nowrap;
+  }
+
+  &__who {
+    color: var(--el-text-color-regular);
+  }
+
+  &__time {
+    margin-left: var(--space-2);
+    color: var(--el-text-color-secondary);
+  }
+
+  &__result {
+    color: var(--el-text-color-secondary);
+  }
 }
 </style>

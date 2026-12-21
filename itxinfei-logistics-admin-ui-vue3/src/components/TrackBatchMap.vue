@@ -194,6 +194,7 @@ const option = computed<echarts.EChartsCoreOption>(() => {
         if (!p.data?.bizId && !p.name) return "";
         const id = p.data?.bizId ?? ids.find((k) => labelOf(k) === p.name);
         const label = id ? labelOf(id) : p.name;
+        // ECharts tooltip 内容同样是注入 DOM，用 page.scss 的全局类，不写内联 style
         return `<div class="map-info__title">${label}</div>` +
           `<div class="map-info__desc">${p.name ?? "轨迹点"}</div>`;
       },
@@ -346,76 +347,76 @@ defineExpose({ resize: () => chart?.resize() });
 
   &__bar {
     display: flex;
-    gap: 12px;
+    gap: var(--space-3);
     align-items: center;
-    padding: 8px 12px;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--bs-panel-border, #eef0f3);
   }
 
   &__legend {
     display: flex;
-    gap: 14px;
+    gap: calc(var(--space-3) + 2px);
     align-items: center;
     margin-right: auto;
-    font-size: 12px;
+    font-size: var(--font-tip);
     color: var(--bs-text-dim, #86909c);
   }
 
-  &__lg-item { display: flex; gap: 6px; align-items: center; }
+  &__lg-item { display: flex; gap: calc(var(--space-1) + 2px); align-items: center; }
 
   &__lg {
     width: 16px; height: 0; border-top-width: 2px;
     &--plan { border-top-color: rgba(140,190,245,0.7); border-top-style: dashed; }
     &--done { border-top-color: var(--bs-cyan, #14b8a6); border-top-style: solid; }
-    &--cur { border-top-color: #f59e0b; border-top-style: solid; }
+    &--cur { border-top-color: var(--state-warning); border-top-style: solid; }
   }
 
   &__play, &__reset {
-    padding: 4px 12px;
-    font-size: 13px;
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--font-aux);
     cursor: pointer;
+    background: var(--surface-card);
     border: 1px solid var(--bs-panel-border, #d0d3d8);
-    border-radius: 4px;
-    background: #fff;
+    border-radius: calc(var(--radius-sm) / 2);
     transition: all 0.15s;
-    &:hover:not(:disabled) { border-color: #14b8a6; color: #14b8a6; }
+    &:hover:not(:disabled) { color: var(--chart-6); border-color: var(--chart-6); }
     &:disabled { cursor: not-allowed; opacity: 0.4; }
   }
 
-  &__speeds { display: flex; gap: 2px; }
+  &__speeds { display: flex; gap: calc(var(--space-1) / 2); }
 
   &__speed {
-    padding: 4px 8px;
-    font-size: 12px;
+    padding: var(--space-1) var(--space-2);
     font-family: ui-monospace, monospace;
+    font-size: var(--font-tip);
     cursor: pointer;
+    background: var(--surface-card);
     border: 1px solid var(--bs-panel-border, #d0d3d8);
-    border-radius: 4px;
-    background: #fff;
+    border-radius: calc(var(--radius-sm) / 2);
     transition: all 0.15s;
-    &.is-active { color: #fff; background: #14b8a6; border-color: #14b8a6; }
-    &:hover:not(.is-active) { border-color: #14b8a6; color: #14b8a6; }
+    &.is-active { color: var(--text-inverse); background: var(--chart-6); border-color: var(--chart-6); }
+    &:hover:not(.is-active) { color: var(--chart-6); border-color: var(--chart-6); }
   }
 
   &__map { flex: 1; min-height: 0; }
 
   &__ctrl {
     display: flex;
-    gap: 12px;
+    gap: var(--space-3);
     align-items: center;
-    padding: 6px 12px;
+    padding: calc(var(--space-1) * 1.5) var(--space-3);
   }
 
   &__time, &__idx {
     font-family: ui-monospace, monospace;
-    font-size: 12px;
+    font-size: var(--font-tip);
     color: var(--bs-text-dim, #86909c);
   }
 
   &__range {
     flex: 1;
-    height: 4px;
-    accent-color: #14b8a6;
+    height: var(--space-1);
+    accent-color: var(--chart-6);
   }
 }
 </style>
