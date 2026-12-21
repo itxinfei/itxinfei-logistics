@@ -83,7 +83,7 @@
             <el-empty v-if="loadError" description="加载失败">
               <el-button type="primary" @click="loadList">重试</el-button>
             </el-empty>
-            <el-empty v-else description="暂无决策留痕" :image-size="60" />
+            <el-empty v-else description="暂无决策留痕" />
           </template>
         </AppTable>
       </div>

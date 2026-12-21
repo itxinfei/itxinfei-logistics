@@ -268,8 +268,8 @@ onUnmounted(stopPolling);
   &__tabs {
     display: flex;
     flex-shrink: 0;
-    gap: 4px;
-    padding: 3px;
+    gap: var(--space-1);
+    padding: var(--space-1);
     margin-bottom: var(--space-2);
     background: var(--el-fill-color-light);
     border-radius: var(--radius-sm);
@@ -278,11 +278,11 @@ onUnmounted(stopPolling);
   &__tab {
     display: inline-flex;
     flex: 1;
-    gap: 6px;
+    gap: var(--space-2);
     align-items: center;
     justify-content: center;
     height: 28px;
-    padding: 0 10px;
+    padding: 0 var(--space-3);
     font-size: var(--el-font-size-small);
     color: var(--el-text-color-secondary);
     cursor: pointer;
@@ -301,13 +301,13 @@ onUnmounted(stopPolling);
   &__count {
     min-width: 18px;
     height: 16px;
-    padding: 0 5px;
+    padding: 0 var(--space-1);
     font-size: var(--el-font-size-extra-small);
     line-height: 16px;
-    color: #fff;
+    color: var(--el-color-white);
     text-align: center;
     background: var(--el-color-danger);
-    border-radius: 999px;
+    border-radius: var(--radius-round);
   }
 
   &__body {

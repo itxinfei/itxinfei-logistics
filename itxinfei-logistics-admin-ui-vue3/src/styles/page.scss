@@ -133,19 +133,28 @@
   min-height: 0;
   overflow: hidden;
 
+  /*
+   * 卡片内容区：一列纵向块，块间距统一由 gap 给。
+   * 2026-12-21 收口：原先写死 `grid-template-rows: auto max-content auto`（只容得下 3 个块），
+   * 卡片里多放一块（查询表单 / 提示条 el-alert / 工具条 / 汇总行 / 分页）就会掉进隐式行，
+   * 且隐式行不带任何间距 —— 表现为「导出区跑到分页下面」「提示条贴着表格」「工具条埋在表格底下」。
+   * 全站 13 个页面踩过这个坑。块数量本来就不该由样式锁死，改为 flex + gap，块多块少都成立。
+   */
   .el-card__body {
-    display: grid;
+    display: flex;
     flex: 1 1 auto;
-    // 中间行由 1fr（吃满剩余）改为 max-content（吃内容高度）
-    grid-template-rows: auto max-content auto;
+    flex-direction: column;
+    gap: var(--page-gap);
     min-height: 0;
     padding: 12px 16px;
     overflow: hidden;
-  }
 
-  // 搜索表单直接内嵌在内容卡片时（区别于独立 page-search 卡片），与下方表格保持与 page-toolbar 一致的间距
-  .page-search {
-    margin-bottom: var(--page-gap);
+    // 块间距只由上面的 gap 给：各页自己写的块外边距（.page-toolbar / .el-alert / 汇总行 / 分页…）一律归零。
+    // 这里写 `> [class]` 不是为了多此一举，而是把权重抬到 0,3,0 —— 压过各页 <style scoped> 里的
+    // `.el-alert[data-v-x]`、`.page-toolbar[data-v-x]`（0,2,0）。既不用 !important，也不用去十几个页面删重复的 margin。
+    > [class] {
+      margin-block: 0;
+    }
   }
 }
 
@@ -184,6 +193,8 @@
 .page-table-wrapper {
   --page-table-border-color: var(--el-border-color-extra-light);
 
+  // 块高由内容决定，不被父级 flex 压缩（行多时由外层 layout-content 整页滚动，不裁表格）
+  flex: 0 0 auto;
   min-height: 0;
   overflow: hidden;
   background: var(--content-bg);

@@ -212,6 +212,23 @@
   background-color: var(--el-fill-color-lighter);
 }
 
+/*
+ * 表格空态统一口径（2026-12-21）：Element 默认插图 160px + 上下 40px 内距，空表要占 334px 高，
+ * 一屏只剩半张表的位置。全站统一压到插图 64px、上下 24px，五态里的"空态"才和其它区块同一个节奏。
+ * 页面里写 :image-size 的仍以页面为准（内联宽度优先级更高），新页面不要写。
+ */
+.el-table__empty-text .el-empty {
+  padding: var(--space-6) 0;
+
+  .el-empty__image {
+    width: 64px;
+  }
+
+  .el-empty__description {
+    margin-top: var(--space-2);
+  }
+}
+
 .el-pagination {
   --el-pagination-button-height: 32px;
   --el-pagination-button-width: 32px;

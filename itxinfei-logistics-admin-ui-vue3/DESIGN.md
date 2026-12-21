@@ -36,7 +36,11 @@ token 定义在 `src/tokens.css`，Element Plus 主题接线在 `src/theme/lib-b
 
 ## 2. 页面骨架（《14》§3/§4，强制）
 
-- 布局只用 Element Plus 组件：`page-container > el-card.page-content`，筛选+主操作合并为 `.page-toolbar`，表格 `.page-table-wrapper`，分页 `.page-pagination`；区块间距走全局 `--page-gap`（10px），禁页面内硬编码 px。
+- 布局只用 Element Plus 组件：`page-container > el-card.page-content`，筛选与主操作合并为 `.page-toolbar`，表格 `.page-table-wrapper`，分页 `.page-pagination`；区块间距走全局 `--page-gap`（10px），禁页面内硬编码 px。
+- **卡内块数与块间距（2026-12-21 收口，禁改回固定行数）**：`.page-content .el-card__body` 是一列纵向 flex，块数量不限（查询表单 / `el-alert` 提示条 / 工具条 / 汇总行 / 表格 / 分页 想放几个放几个），块间距只由容器 `gap` 给。
+  - 页面内**不再给块写 `margin-top` / `margin-bottom`**：容器会把直接子块外边距归零（`> [class]` 抬权重，不用 `!important`），写了也是 0。
+  - 历史坑：曾经是 `grid-template-rows: auto max-content auto`（只容得下 3 块），第 4 块掉进隐式行且没有间距 —— 表现为「导出区跑到分页下面」「提示条贴着表格」「合单工具条埋在表格底下」，全站 13 个页面踩过。定位口径：块顺序自上而下＝查询 → 工具条 → 表格 → 分页，工具条不许出现在表格下方。
+  - 表格行多时由外层 `layout-content` 整页滚动，不裁表格；`page-table-wrapper` 不被压缩（`flex: 0 0 auto`）。
 - 列表页五态齐全：加载（`v-loading`）、空（`el-empty`）、错误（`el-empty` + 重试）、超长文本（`show-overflow-tooltip`）、超多数据（分页）。
 - 反馈统一：`ElMessage`（成功/失败）、`ElMessageBox.confirm`（危险操作确认）、`el-pagination`（page/pageSize 驼峰）。
 - 列对齐（2026-12-16 全站统一，禁改回）：**所有 `el-table-column` 一律写 `align="center"`**，文本、枚举、数字、金额、操作列同一条规则，不按列类型分叉。表头跟随 `align` 自动居中，不再单独写 `header-align`。

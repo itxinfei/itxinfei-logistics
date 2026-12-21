@@ -28,6 +28,19 @@
         </el-form-item>
       </el-form>
 
+      <!-- 批量操作条：与全站一致放在表格上方（原先在表格下方、分页上方，视觉上像被表格压住的一行） -->
+      <div class="page-toolbar">
+        <div class="page-toolbar__left">
+          <el-button
+            v-hasPerm="['transport:merge']"
+            type="primary"
+            :disabled="selectedRows.length < 2"
+            @click="openMerge"
+          >合单（已选 {{ selectedRows.length }}）</el-button>
+          <span class="page-toolbar__tip">仅待调度运单可参与合拆；合单校验口径：同目的网点 + 同收件区县</span>
+        </div>
+      </div>
+
       <div class="page-table-wrapper">
         <AppTable
           v-loading="loading"
@@ -96,16 +109,6 @@
             <el-empty v-else description="暂无运单" :image-size="60" />
           </template>
         </AppTable>
-      </div>
-
-      <div class="page-toolbar">
-        <el-button
-          v-hasPerm="['transport:merge']"
-          type="primary"
-          :disabled="selectedRows.length < 2"
-          @click="openMerge"
-        >合单（已选 {{ selectedRows.length }}）</el-button>
-        <span class="page-toolbar__tip">仅待调度运单可参与合拆；合单校验口径：同目的网点 + 同收件区县</span>
       </div>
 
       <div class="page-pagination">
