@@ -95,6 +95,12 @@
         <httpcore5.version>5.4.3</httpcore5.version>
         <!-- httpclient5 5.5.2 含 1 个 MODERATE（GHSA-hjcp-jmpx-g3qm，解码失败连接泄漏），5.6.3 为补丁版 -->
         <httpclient5.version>5.6.3</httpclient5.version>
+            <snappy-java.version>1.1.10.9</snappy-java.version>
+            <commons-compress.version>1.28.0</commons-compress.version>
+            <poi.version>6.0.0</poi.version>
+            <minio.version>8.6.0</minio.version>
+            <commons-beanutils.version>1.11.0</commons-beanutils.version>
+            <commons-collections.version>3.2.2</commons-collections.version>
     </properties>
 
     <dependencyManagement>
@@ -254,26 +260,26 @@
             <dependency>
                 <groupId>org.xerial.snappy</groupId>
                 <artifactId>snappy-java</artifactId>
-                <version>1.1.10.9</version>
+                <version>${snappy-java.version}</version>
             </dependency>
             <!-- SCA 2026-12-21（OSV 全量扫描）：commons-compress 1.25.0 含 2 个 MODERATE
                  （GHSA-4265 Pack200 解包 OOM / GHSA-4g9r 损坏 DUMP 无限循环），1.26.0 已修；Boot4 BOM 不托管 -->
             <dependency>
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-compress</artifactId>
-                <version>1.26.0</version>
+                <version>${commons-compress.version}</version>
             </dependency>
             <!-- poi / poi-ooxml：按部署手册 §2.1 全仓定版 6.0.0（easyexcel-core 4.0.3 默认带 5.2.5，
                  该版含 GHSA-gmg8 MODERATE；6.0.0 经 OSV 复查无漏洞，且为全仓统一口径） -->
             <dependency>
                 <groupId>org.apache.poi</groupId>
                 <artifactId>poi</artifactId>
-                <version>6.0.0</version>
+                <version>${poi.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.apache.poi</groupId>
                 <artifactId>poi-ooxml</artifactId>
-                <version>6.0.0</version>
+                <version>${poi.version}</version>
             </dependency>
 
             <!-- ===== R2：服务容错 + 开发效率 + 架构守护 ===== -->
@@ -305,7 +311,27 @@
             <!-- ⚠️ Jackson 3 的 java.time 支持已内建于 jackson-databind 3.x（tools.jackson.databind.ext.javatime.*），
                  独立模块 tools.jackson.datatype:jackson-datatype-jsr310 停止发版（Central 仅剩 3.0.0-rc1/rc2，无 GA），
                  故此处不声明该依赖；项目内 6 处引用（5 个 ConfigurationSupport + WebManagerApplication）的 import 已迁到 databind 内建包 -->
-        </dependencies>
+                    <dependency>
+                <groupId>io.minio</groupId>
+                <artifactId>minio</artifactId>
+                <version>${minio.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>commons-beanutils</groupId>
+                <artifactId>commons-beanutils</artifactId>
+                <version>${commons-beanutils.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>commons-collections</groupId>
+                <artifactId>commons-collections</artifactId>
+                <version>${commons-collections.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents</groupId>
+                <artifactId>httpclient</artifactId>
+                <version>${httpclient.version}</version>
+            </dependency>
+</dependencies>
     </dependencyManagement>
 
     <build>
