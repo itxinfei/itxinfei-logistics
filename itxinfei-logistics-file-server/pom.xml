@@ -44,11 +44,12 @@
 			<groupId>com.baomidou</groupId>
 			<artifactId>mybatis-plus-spring-boot4-starter</artifactId>
 		</dependency>
-		<!-- MinIO SDK（rustfs S3 兼容；根 pom 未托管，显式版本 8.5.9） -->
+		<!-- MinIO SDK（rustfs S3 兼容；根 pom 未托管，显式版本 8.6.0）
+		     8.5.9 → 8.6.0：修复 CVE-2025-59952（XML 标签值替换，HIGH） -->
 		<dependency>
 			<groupId>io.minio</groupId>
 			<artifactId>minio</artifactId>
-			<version>8.5.9</version>
+			<version>8.6.0</version>
 		</dependency>
 		<!-- Lombok（根 pom 托管 1.18.48；file-server 之前未显式用，现有 Controller 未加 @Data，
 		     但 entity 需要 Lombok） -->
