@@ -105,6 +105,12 @@
 			"style": {
 				"navigationBarTitleText": "我的"
 			}
+		},
+		{
+			"path": "pages/customer/claim/create",
+			"style": {
+				"navigationBarTitleText": "申请理赔"
+			}
 		}
 	],
 	"tabBar": {

@@ -91,6 +91,36 @@
         </view>
       </view>
 
+      <!-- 附近自提点（K1《107》§SPEC-4.3，A 方案）：取设备位置→复用 agency/page→过滤自提点(orgType=5)按距离升序 -->
+      <view class="card">
+        <view class="card-title">附近自提点</view>
+        <view v-if="!nearbyLoaded" class="nearby-idle">
+          <text class="nearby-hint">查看距离最近的自提点</text>
+          <text class="nearby-act" @click="loadNearby">获取附近自提点</text>
+        </view>
+        <view v-else-if="nearbyLoading" class="nearby-hint">定位中…</view>
+        <view v-else-if="nearbyError" class="nearby-hint">
+          {{ nearbyError }}
+          <text class="nearby-act" @click="loadNearby">重试</text>
+        </view>
+        <view v-else-if="nearbyList.length === 0" class="nearby-hint">附近暂无自提点</view>
+        <view v-else class="nearby-list">
+          <view
+            v-for="p in nearbyList"
+            :key="p.id"
+            class="nearby-item"
+            hover-class="nearby-item--hover"
+            @click="navToPickup(p)"
+          >
+            <view class="nearby-head">
+              <text class="nearby-name">{{ p.name || '-' }}</text>
+              <text class="nearby-dist">{{ p._distText }}</text>
+            </view>
+            <text class="nearby-addr">{{ p.fullAddress || p.address || '-' }}</text>
+          </view>
+        </view>
+      </view>
+
       <!-- 底部操作 -->
       <view class="action-bar detail-actions">
         <u-button v-if="canPickup" type="primary" shape="circle" text="确认已取件" class="action-btn" @click="handlePickup" />
@@ -98,6 +128,8 @@
         <u-button v-if="canCancel" type="error" shape="circle" plain text="取消订单" class="action-btn" @click="handleCancel" />
         <u-button type="primary" shape="circle" plain text="查看实时轨迹" class="action-btn" @click="goTrack" />
         <u-button type="primary" shape="circle" plain text="再来一单" class="action-btn" @click="goAgain" />
+        <!-- 货损/丢失常在签收后才被发现，所以不按状态收口，任何状态都可发起，由客服核实定责 -->
+        <u-button v-if="detail.id" type="warning" shape="circle" plain text="申请理赔" class="action-btn" @click="goClaim" />
       </view>
       <!-- 底部留白由 .page 的 padding-bottom: calc(var(--fixed-bottom-h) + var(--s-6)) 统一承载 -->
     </StatusBlock>
@@ -108,6 +140,7 @@
 import { ref, computed } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { detail as fetchDetail, route as fetchRoute, pay, cancel, pickupVerify } from '../../../common/api/mailing.js';
+import { agencyPage } from '../../../common/api/index.js';
 import { displayStatus, fmtTime } from '../../../common/utils/order.js';
 import { maskName, maskPhone } from '../../../common/utils/mask.js';
 import { requestSafe, RequestState } from '../../../common/request/safe.js';
@@ -127,6 +160,89 @@ const routeError = ref(false);
 const loading = ref(true);
 const error = ref(false);
 const errorMsg = ref('');
+
+// ===== 附近自提点（A 方案，纯前端复用 agency/page）=====
+const nearbyLoaded = ref(false);
+const nearbyLoading = ref(false);
+const nearbyError = ref('');
+const nearbyList = ref([]);
+
+/** Haversine 球面距离（km）；坐标按 wgs84，与库内口径一致 */
+function distanceKm(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+function fmtDist(km) {
+  if (!isFinite(km)) return '';
+  return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
+}
+
+async function loadNearby() {
+  nearbyLoaded.value = true;
+  nearbyLoading.value = true;
+  nearbyError.value = '';
+  nearbyList.value = [];
+  try {
+    const loc = await new Promise((resolve) => {
+      uni.getLocation({
+        type: 'wgs84',
+        success: (r) => resolve({ lat: r.latitude, lng: r.longitude }),
+        fail: () => resolve(null),
+      });
+    });
+    if (!loc) {
+      nearbyError.value = '未获取到定位，请开启定位权限';
+      return;
+    }
+    // agency/page 已支持按经纬度升序返回（D-05 分页规范化，pagesize≤500）
+    const data = await agencyPage({ page: 1, pagesize: 50, latitude: String(loc.lat), longitude: String(loc.lng) });
+    const items = (data && data.items) || [];
+    nearbyList.value = items
+      .filter((o) => Number(o.orgType) === 5 && o.latitude != null && o.longitude != null && o.latitude !== '' && o.longitude !== '')
+      .map((o) => ({ ...o, _km: distanceKm(loc.lat, loc.lng, Number(o.latitude), Number(o.longitude)) }))
+      .sort((a, b) => a._km - b._km)
+      .slice(0, 5)
+      .map((o) => ({ ...o, _distText: fmtDist(o._km) }));
+  } catch (e) {
+    nearbyError.value = '附近自提点加载失败';
+  } finally {
+    nearbyLoading.value = false;
+  }
+}
+
+// 自提点导航：有坐标优先原生地图（非 H5），H5 走高德按坐标标记；兜底复制地址
+function navToPickup(p) {
+  const addr = (p && (p.fullAddress || p.address)) || '';
+  const lat = Number(p && p.latitude);
+  const lng = Number(p && p.longitude);
+  const hasCoord = isFinite(lat) && isFinite(lng);
+  // #ifdef H5
+  const target = hasCoord
+    ? `https://uri.amap.com/marker?position=${lng},${lat}&name=${encodeURIComponent(p.name || '自提点')}`
+    : `https://uri.amap.com/search?keyword=${encodeURIComponent(addr)}`;
+  window.open(target, '_blank');
+  return;
+  // #endif
+  // #ifndef H5
+  if (hasCoord) {
+    uni.openLocation({
+      latitude: lat,
+      longitude: lng,
+      name: p.name || '自提点',
+      address: addr,
+      fail: () => uni.setClipboardData({ data: addr, success: () => uni.showToast({ title: '地址已复制', icon: 'none' }) }),
+    });
+  } else if (addr) {
+    uni.setClipboardData({ data: addr, success: () => uni.showToast({ title: '地址已复制', icon: 'none' }) });
+  }
+  // #endif
+}
 
 // 仅"待取件(1)"可取消、可支付（《07》§一紧凑码）
 const canCancel = computed(() => detail.value && detail.value.status === 1);
@@ -233,6 +349,12 @@ const handlePickup = () => {
 };
 
 const goTrack = () => uni.navigateTo({ url: `/pages/customer/mailing/track?id=${id.value}` });
+
+// 申请理赔：带运单号过去便于核对；orderId 是 BFF 归属校验的唯一依据
+const goClaim = () =>
+  uni.navigateTo({
+    url: `/pages/customer/claim/create?orderId=${id.value}&orderNo=${encodeURIComponent(displayOrderNo.value || '')}`,
+  });
 
 // 再来一单：带原寄件/收件地址跳下单页预填（《70》§3.1③）
 const goAgain = () => {
@@ -378,5 +500,57 @@ onLoad((options) => {
   flex: 0 1 auto;
   min-width: 0;
   white-space: nowrap;
+}
+.nearby-idle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.nearby-hint {
+  display: inline;
+  font-size: var(--f-aux);
+  color: var(--c-text-3);
+}
+.nearby-act {
+  margin-left: var(--s-2);
+  font-size: var(--f-aux);
+  color: var(--c-primary);
+}
+.nearby-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.nearby-item {
+  padding: var(--s-3) 0;
+  border-bottom: 1rpx solid var(--c-border);
+}
+.nearby-item:last-child {
+  border-bottom: none;
+}
+.nearby-item--hover {
+  background-color: var(--c-primary-light);
+}
+.nearby-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.nearby-name {
+  font-size: var(--f-body);
+  font-weight: var(--fw-semibold);
+  color: var(--c-text-1);
+}
+.nearby-dist {
+  font-size: var(--f-tip);
+  color: var(--c-primary);
+  font-variant-numeric: tabular-nums;
+}
+.nearby-addr {
+  display: block;
+  margin-top: var(--s-1);
+  font-size: var(--f-tip);
+  color: var(--c-text-3);
+  line-height: 1.4;
 }
 </style>

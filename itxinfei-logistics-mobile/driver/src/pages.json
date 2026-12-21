@@ -107,6 +107,13 @@
 			"style": {
 				"navigationBarTitleText": "异常上报"
 			}
+		},
+		{
+			"path": "pages/driver/settlement/index",
+			"style": {
+				"navigationBarTitleText": "我的结算",
+				"enablePullDownRefresh": true
+			}
 		}
 	],
 	"tabBar": {
