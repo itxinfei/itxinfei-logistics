@@ -396,9 +396,6 @@ onMounted(() => {
 
 <style scoped>
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w320 {
-  width: 320px;
-}
 
 .cache-browser {
   display: flex;

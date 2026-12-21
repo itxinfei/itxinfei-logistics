@@ -941,13 +941,6 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 /* 表单控件固定宽度（收口为类，避免模板内联样式） */
-.field-w140 {
-  width: 140px;
-}
-
-.field-w160 {
-  width: 160px;
-}
 
 /* 状态单元格：状态标签与超期标记并排，超期单一眼可辨 */
 .status-cell {

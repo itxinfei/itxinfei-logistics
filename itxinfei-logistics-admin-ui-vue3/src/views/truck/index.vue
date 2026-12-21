@@ -703,13 +703,7 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w160 {
-  width: 160px;
-}
 
-.field-w220 {
-  width: 220px;
-}
 /* 行驶证区分隔线下方的留空说明（后端证照更新为 NOT_NULL 策略，留空不改原值） */
 .license-tip {
   margin: -8px 0 12px 0;

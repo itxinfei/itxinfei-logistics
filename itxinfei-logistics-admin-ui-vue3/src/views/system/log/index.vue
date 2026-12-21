@@ -327,13 +327,6 @@ onMounted(() => {
 
 <style scoped lang="scss">
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w120 {
-  width: 120px;
-}
-
-.field-w260 {
-  width: 260px;
-}
 
 .toolbar-spacer {
   margin-left: auto;

@@ -358,13 +358,6 @@ onMounted(loadList);
 
 <style lang="scss" scoped>
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w140 {
-  width: 140px;
-}
-
-.field-w220 {
-  width: 220px;
-}
 
 /* 司机作业单详情抽屉：各描述区块之间留白（首个"基本信息"无此类，后续区块均带此类） */
 .driver-job-detail__block {

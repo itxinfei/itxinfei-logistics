@@ -477,9 +477,6 @@ function downloadCsv(rows: Record<string, string>[], carrierId: string, month: s
 }
 
 /* ---------- 月结对账单抽屉 ---------- */
-.field-w150 {
-  width: 150px;
-}
 
 .drawer-header {
   display: flex;

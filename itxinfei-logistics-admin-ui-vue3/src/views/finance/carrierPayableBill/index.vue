@@ -629,22 +629,6 @@ loadList();
   color: var(--el-color-warning);
 }
 
-.field-w140 {
-  width: 140px;
-}
-
-.field-w150 {
-  width: 150px;
-}
-
-.field-w160 {
-  width: 160px;
-}
-
-.field-w180 {
-  width: 180px;
-}
-
 .drawer-header {
   display: flex;
   gap: var(--space-2);

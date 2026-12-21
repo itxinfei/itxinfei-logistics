@@ -315,13 +315,6 @@ onMounted(loadList);
 
 <style lang="scss" scoped>
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w140 {
-  width: 140px;
-}
-
-.field-w160 {
-  width: 160px;
-}
 
 /* 底部批量操作栏：与表格间距统一走 --page-gap（与标准页 toolbar→表格 10px 一致，勿硬编码） */
 .page-toolbar {

@@ -770,17 +770,6 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w112 {
-  width: 112px;
-}
-
-.field-w180 {
-  width: 180px;
-}
-
-.field-w240 {
-  width: 240px;
-}
 
 .user-name-cell {
   display: inline-flex;

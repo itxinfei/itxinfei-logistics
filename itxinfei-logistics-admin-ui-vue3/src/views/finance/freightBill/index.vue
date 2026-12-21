@@ -1364,13 +1364,6 @@ onMounted(() => {
 
 <style scoped lang="scss">
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w120 {
-  width: 120px;
-}
-
-.field-w180 {
-  width: 180px;
-}
 
 /* 作废/争议弹窗顶部说明与操作列「更多」下拉的间距 */
 .reason-alert {

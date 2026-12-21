@@ -1356,9 +1356,6 @@ onMounted(loadList);
 
 <style lang="scss" scoped>
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w150 {
-  width: 150px;
-}
 
 /* 订单类型：同城是主业务量，用主色文字点出；城际保持常规文字色，避免整列彩色标签堆叠 */
 .is-incity {

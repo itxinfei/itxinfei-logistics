@@ -338,7 +338,4 @@ loadList();
   color: var(--el-color-danger);
 }
 
-.field-w180 {
-  width: 180px;
-}
 </style>

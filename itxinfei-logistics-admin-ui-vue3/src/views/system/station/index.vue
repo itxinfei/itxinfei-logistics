@@ -303,8 +303,5 @@ onMounted(async () => {
 
 <style scoped lang="scss">
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w200 {
-  width: 200px;
-}
 
 </style>

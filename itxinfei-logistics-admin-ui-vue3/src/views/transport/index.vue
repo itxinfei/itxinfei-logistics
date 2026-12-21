@@ -490,9 +490,6 @@ onMounted(loadList);
 
 <style lang="scss" scoped>
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w160 {
-  width: 160px;
-}
 
 /* 运单详情抽屉：容器作为 loading 遮罩的定位上下文；各描述区块之间留白；自定义区块标题与 el-descriptions 默认标题视觉对齐 */
 .transport-detail {

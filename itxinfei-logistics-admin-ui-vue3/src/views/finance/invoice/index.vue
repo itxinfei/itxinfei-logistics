@@ -634,13 +634,6 @@ onMounted(() => {
 
 <style scoped lang="scss">
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w130 {
-  width: 130px;
-}
-
-.field-w180 {
-  width: 180px;
-}
 
 /* ---------- 统计卡（参照 transport-board stage-card 范式） ---------- */
 .stat-row {

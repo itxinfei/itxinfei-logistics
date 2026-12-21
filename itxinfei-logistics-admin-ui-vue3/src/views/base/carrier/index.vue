@@ -685,21 +685,6 @@ onMounted(() => {
 
 <style scoped>
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w120 {
-  width: 120px;
-}
-
-.field-w130 {
-  width: 130px;
-}
-
-.field-w160 {
-  width: 160px;
-}
-
-.field-w180 {
-  width: 180px;
-}
 
 .status-dropdown {
   margin-left: 12px;

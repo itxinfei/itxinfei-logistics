@@ -631,9 +631,6 @@ onMounted(loadList);
 
 <style lang="scss" scoped>
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w150 {
-  width: 150px;
-}
 
 /* 运输任务详情抽屉：容器作为 loading 遮罩定位上下文；区块留白；自定义标题；关联运单标签 flex 换行 */
 .task-detail {

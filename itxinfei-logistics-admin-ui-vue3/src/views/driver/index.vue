@@ -584,13 +584,7 @@ async function handleDelete(row: DriverRecord) {
 
 <style lang="scss" scoped>
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w160 {
-  width: 160px;
-}
 
-.field-w200 {
-  width: 200px;
-}
 /* 使用车辆列：车牌与在线标签并排，留 6px 间距 */
 .truck-online-tag {
   margin-left: 6px;

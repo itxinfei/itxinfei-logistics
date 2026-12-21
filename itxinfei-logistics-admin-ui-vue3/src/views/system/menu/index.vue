@@ -1374,9 +1374,6 @@ onMounted(() => {
 
 <style scoped>
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w120 {
-  width: 120px;
-}
 
 /* 访问地址列：单行省略；外链可点击打开，值可一键复制 */
 .menu-address-cell {

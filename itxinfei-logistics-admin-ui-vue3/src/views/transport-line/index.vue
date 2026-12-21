@@ -503,9 +503,6 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w160 {
-  width: 160px;
-}
 
 /* 线路详情抽屉：容器作为 loading 遮罩定位上下文；区块留白 */
 .transport-line-detail {

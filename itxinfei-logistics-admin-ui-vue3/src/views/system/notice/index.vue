@@ -691,9 +691,6 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w100 {
-  width: 100px;
-}
 
 /* 对话框头部工具行：圆形按钮横向排列 */
 .dialog-toolbar {

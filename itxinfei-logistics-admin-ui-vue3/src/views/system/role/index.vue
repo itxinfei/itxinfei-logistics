@@ -855,9 +855,6 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
-.field-w100 {
-  width: 100px;
-}
 
 .role-page {
   --page-aside-width: 280px;
