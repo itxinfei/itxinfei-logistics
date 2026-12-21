@@ -72,15 +72,15 @@ const userList = ref([
 
 <style lang="scss" scoped>
 .page-container {
-  padding: 20px;
+  padding: var(--space-5);
 
   .el-card {
-    margin-bottom: 20px;
-    border-radius: 8px;
+    margin-bottom: var(--space-5);
+    border-radius: var(--radius-sm);
   }
 
   .card-header {
-    font-size: 16px;
+    font-size: var(--font-sub);
     font-weight: bold;
   }
 
@@ -89,12 +89,12 @@ const userList = ref([
   }
 
   .drag-item {
-    padding: 12px;
-    margin-bottom: 8px;
+    padding: var(--space-3);
+    margin-bottom: var(--space-2);
     font-weight: var(--font-weight-medium);
     text-align: center;
     cursor: grab;
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
     transition: transform 0.2s ease-in-out;
   }
 

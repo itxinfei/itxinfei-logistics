@@ -153,27 +153,27 @@ watch(
 <style scoped>
 .cache-value__meta {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 
 .cache-value__ttl {
-  font-size: 13px;
+  font-size: var(--font-aux);
   color: var(--el-text-color-secondary);
 }
 
 .cache-value__alert {
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 
 .cache-value__string {
   max-height: 60vh;
-  padding: 12px;
+  padding: var(--space-3);
   margin: 0;
   overflow: auto;
   font-family: var(--el-font-family-monospace, monospace);
-  font-size: 13px;
+  font-size: var(--font-aux);
   line-height: 1.6;
   word-break: break-all;
   white-space: pre-wrap;

@@ -32,16 +32,16 @@ $pad: 8px;
 
   :deep(.el-result__title p) {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--font-body);
     line-height: 1.6;
   }
 
   :deep(.el-result__subtitle) {
-    padding-top: 2px;
+    padding-top: var(--space-1);
   }
 
   :deep(.el-result__extra) {
-    padding-top: 8px;
+    padding-top: var(--space-2);
   }
 }
 
@@ -53,17 +53,17 @@ $pad: 8px;
 
   &__skeleton {
     grid-column: 1 / -1;
-    padding: 14px 4px;
+    padding: var(--space-3) var(--space-1);
   }
 }
 
 .stat-card {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
   // 72px：配合图表区整体压缩，1080p 一屏放下全页（原 76px）
   min-height: 72px;
-  padding: 10px 16px;
+  padding: var(--space-2) var(--space-4);
   cursor: pointer;
   @extend %card;
   transition: border-color 0.16s ease;
@@ -76,32 +76,32 @@ $pad: 8px;
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--space-1);
     min-width: 0;
   }
 
   &__top {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
     justify-content: space-between;
   }
 
   &__bottom {
     display: flex;
-    gap: 10px;
+    gap: var(--space-2);
     align-items: flex-end;
     justify-content: space-between;
   }
 
   &__label {
-    font-size: 13px;
+    font-size: var(--font-aux);
     color: var(--el-text-color-secondary);
     white-space: nowrap;
   }
 
   &__num {
-    font-size: 24px;
+    font-size: var(--font-hero);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     line-height: 1;
@@ -115,7 +115,7 @@ $pad: 8px;
 
   &__badge {
     flex-shrink: 0;
-    font-size: 12px;
+    font-size: var(--font-tip);
     font-weight: 400;
     color: var(--el-text-color-placeholder);
 
@@ -161,7 +161,7 @@ $pad: 8px;
     justify-content: space-between;
     // 36px：卡头瘦身（原 42px），全页一屏预算的一部分
     min-height: 36px;
-    padding: 6px 16px;
+    padding: var(--space-1) var(--space-4);
     border-bottom: 1px solid var(--card-border);
   }
 
@@ -177,21 +177,21 @@ $pad: 8px;
 
   &__title {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--font-body);
     font-weight: 600;
     color: var(--el-text-color-primary);
   }
 
   &__head-right {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
   }
 
   &__body {
     flex: 1 1 auto;
     min-height: 0;
-    padding: 10px 16px 10px;
+    padding: var(--space-2) var(--space-4) var(--space-2);
     overflow-y: auto;
 
     &--chart {
@@ -228,12 +228,12 @@ $pad: 8px;
   }
 
   &__skeleton {
-    padding: 6px 2px;
+    padding: var(--space-1) var(--space-1);
   }
 }
 
 .dash-list__skeleton {
-  padding: 4px 2px;
+  padding: var(--space-1) var(--space-1);
 }
 
 .overview-card {
@@ -253,19 +253,19 @@ $pad: 8px;
   &__item {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   &__meta {
     display: flex;
-    gap: 10px;
+    gap: var(--space-2);
     align-items: center;
     justify-content: space-between;
   }
 
   &__label,
   &__value {
-    font-size: 12px;
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
   }
 
@@ -275,7 +275,7 @@ $pad: 8px;
 
   &__label {
     display: inline-flex;
-    gap: 6px;
+    gap: var(--space-1);
     align-items: center;
   }
 
@@ -316,12 +316,12 @@ $pad: 8px;
 // Todo rows
 .todo-row {
   display: flex;
-  gap: 10px;
+  gap: var(--space-2);
   align-items: center;
   // 行距紧凑化（原 8px），底部两卡 5 行完整展示不破一屏预算
-  padding: 4px 0;
+  padding: var(--space-1) 0;
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   transition: background 0.2s ease;
 
   &:hover {
@@ -342,7 +342,7 @@ $pad: 8px;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 13px;
+    font-size: var(--font-aux);
     color: var(--el-text-color-regular);
     white-space: nowrap;
   }
@@ -353,7 +353,7 @@ $pad: 8px;
 
   &__wait {
     flex-shrink: 0;
-    font-size: 12px;
+    font-size: var(--font-tip);
     font-variant-numeric: tabular-nums;
     color: var(--el-text-color-secondary);
 
@@ -372,12 +372,12 @@ $pad: 8px;
 
   &__item {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
     // 行距紧凑化（原 8px），与待办列表行高一致
     padding: var(--space-1) 0;
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     transition: background 0.2s ease;
 
     &:hover {
@@ -398,7 +398,7 @@ $pad: 8px;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 13px;
+    font-size: var(--font-aux);
     line-height: 1.4;
     color: var(--el-text-color-regular);
     white-space: nowrap;
@@ -406,7 +406,7 @@ $pad: 8px;
 
   &__time {
     flex-shrink: 0;
-    font-size: 12px;
+    font-size: var(--font-tip);
     font-variant-numeric: tabular-nums;
     color: var(--el-text-color-secondary);
 
@@ -436,8 +436,8 @@ $pad: 8px;
 
 @media (max-width: 768px) {
   .dash {
-    gap: 8px;
-    padding: 8px;
+    gap: var(--space-2);
+    padding: var(--space-2);
   }
 
   .dash-stats {

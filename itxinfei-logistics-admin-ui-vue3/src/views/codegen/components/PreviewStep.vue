@@ -286,27 +286,27 @@ onBeforeUnmount(() => {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 16px;
-    margin-bottom: 12px;
+    padding: var(--space-3) var(--space-4);
+    margin-bottom: var(--space-3);
     background: var(--el-bg-color);
     border: 1px solid var(--el-border-color-lighter);
-    border-radius: 12px;
+    border-radius: var(--radius-md);
 
     .toolbar-left {
       display: flex;
-      gap: 12px;
+      gap: var(--space-3);
       align-items: center;
 
       .filter-group {
         display: flex;
-        gap: 8px;
+        gap: var(--space-2);
         align-items: center;
 
         .filter-label {
           display: inline-flex;
-          gap: 4px;
+          gap: var(--space-1);
           align-items: center;
-          font-size: 13px;
+          font-size: var(--font-aux);
           font-weight: var(--font-weight-medium);
           color: var(--el-text-color-secondary);
         }
@@ -315,7 +315,7 @@ onBeforeUnmount(() => {
 
     .toolbar-right {
       display: flex;
-      gap: 8px;
+      gap: var(--space-2);
       align-items: center;
     }
   }
@@ -323,7 +323,7 @@ onBeforeUnmount(() => {
   .preview-container {
     display: flex;
     flex: 1;
-    gap: 12px;
+    gap: var(--space-3);
     min-height: 0;
 
     .file-tree-panel,
@@ -333,48 +333,48 @@ onBeforeUnmount(() => {
       overflow: hidden;
       background: var(--el-bg-color);
       border: 1px solid var(--el-border-color-lighter);
-      border-radius: 12px;
+      border-radius: var(--radius-md);
       transition: box-shadow 0.3s ease;
 
       &:hover {
-        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+        box-shadow: var(--shadow-card);
       }
 
       .panel-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 12px 16px;
+        padding: var(--space-3) var(--space-4);
         background: var(--el-fill-color-light);
         border-bottom: 1px solid var(--el-border-color-lighter);
 
         .header-left,
         .header-right {
           display: flex;
-          gap: 8px;
+          gap: var(--space-2);
           align-items: center;
         }
 
         .header-icon {
-          font-size: 16px;
+          font-size: var(--font-sub);
           color: var(--el-color-primary);
         }
 
         .header-title {
-          font-size: 14px;
+          font-size: var(--font-body);
           font-weight: var(--font-weight-semibold);
           color: var(--el-text-color-primary);
         }
 
         .file-path {
           font-family: "JetBrains Mono", "Fira Code", Consolas, Monaco, monospace;
-          font-size: 13px;
+          font-size: var(--font-aux);
           color: var(--el-text-color-regular);
         }
 
         .lang-tag {
           font-family: "JetBrains Mono", monospace;
-          font-size: 11px;
+          font-size: var(--font-tip);
           text-transform: uppercase;
         }
       }
@@ -391,13 +391,13 @@ onBeforeUnmount(() => {
       max-width: 500px;
 
       :deep(.el-tree) {
-        padding: 4px;
+        padding: var(--space-1);
 
         .el-tree-node__content {
           height: 32px;
-          padding: 0 8px;
-          margin: 1px 0;
-          border-radius: 6px;
+          padding: 0 var(--space-2);
+          margin: var(--space-1) 0;
+          border-radius: var(--radius-xs);
           transition: all 0.2s ease;
 
           &:hover {
@@ -420,36 +420,45 @@ onBeforeUnmount(() => {
       .tree-node {
         display: flex;
         flex: 1;
-        gap: 6px;
+        gap: var(--space-1);
         align-items: center;
 
         .file-icon {
-          font-size: 15px;
+          // 语言图标是第三方品牌色，就地声明变量，不污染全局 token
+          --lang-java: #b07219;
+          --lang-vue: #42b883;
+          --lang-typescript: #3178c6;
+          --lang-xml: #f60;
+          --lang-html: #e34c26;
+          --lang-javascript: #f7df1e;
+          --lang-scss: #c6538c;
+          --lang-sql: #336791;
+          font-size: var(--font-body);
           transition: transform 0.2s ease;
 
           &.icon-java {
-            color: #b07219;
+            color: var(--lang-java);
           }
           &.icon-vue {
-            color: #42b883;
+            color: var(--lang-vue);
           }
           &.icon-typescript {
-            color: #3178c6;
+            color: var(--lang-typescript);
           }
           &.icon-xml {
-            color: #f60;
+            color: var(--lang-xml);
           }
           &.icon-html {
-            color: #e34c26;
+            color: var(--lang-html);
           }
           &.icon-javascript {
-            color: #f7df1e;
+            color: var(--lang-javascript);
           }
           &.icon-scss {
-            color: #c6538c;
+            color: var(--lang-scss);
           }
           &.icon-sql {
-            color: #336791;
+            color: var(--lang-sql);
           }
           &.icon-folder {
             color: var(--el-color-warning);
@@ -460,15 +469,15 @@ onBeforeUnmount(() => {
           flex: 1;
           overflow: hidden;
           text-overflow: ellipsis;
-          font-size: 13px;
+          font-size: var(--font-aux);
           white-space: nowrap;
         }
 
         .scope-tag {
           height: 20px;
-          padding: 0 6px;
+          padding: 0 var(--space-1);
           margin-left: auto;
-          font-size: 11px;
+          font-size: var(--font-tip);
         }
 
         &:hover .file-icon {
@@ -477,7 +486,7 @@ onBeforeUnmount(() => {
 
         // 当前选中的行标签样式调整
         &.is-active .scope-tag {
-          color: #fff;
+          color: var(--text-inverse);
           background: var(--el-color-primary);
           border-color: var(--el-color-primary);
         }
@@ -499,7 +508,7 @@ onBeforeUnmount(() => {
           width: 2px;
           height: 40px;
           background: var(--el-border-color);
-          border-radius: 1px;
+          border-radius: var(--radius-xs);
           transition: background 0.2s ease;
         }
 
@@ -516,19 +525,19 @@ onBeforeUnmount(() => {
       .empty-code {
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: var(--space-3);
         align-items: center;
         justify-content: center;
         height: 100%;
         color: var(--el-text-color-secondary);
 
         .empty-icon {
-          font-size: 48px;
+          font-size: var(--icon-xl);
           opacity: 0.3;
         }
 
         .empty-text {
-          font-size: 14px;
+          font-size: var(--font-body);
         }
       }
     }

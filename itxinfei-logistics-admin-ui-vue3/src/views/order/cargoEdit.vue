@@ -46,7 +46,7 @@ function reload() {
 
 <style scoped lang="scss">
 .cargo-order-no {
-  margin-right: 12px;
+  margin-right: var(--space-3);
 
   &__tag {
     font-weight: var(--font-weight-regular);

@@ -127,7 +127,7 @@ defineExpose({ open });
 <style lang="scss" scoped>
 .instance-detail {
   &__tabs {
-    margin-top: 16px;
+    margin-top: var(--space-4);
   }
 
   &__diagram {

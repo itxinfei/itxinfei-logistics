@@ -28,7 +28,9 @@
 - 间距：`--space-1..6,8` = `4/8/12/16/20/24/32px`（页面内边距 16、卡片间距 12、区块间距 20）。
 - 字号：`--font-title 20 / --font-sub 16 / --font-body 14 / --font-aux 13 / --font-tip 12`（正文不低于 12）；超大号数字单列一组 `--font-numeral-xl 112 / -lg 84 / -md 68`，只给错误页的 404/403 编码用。
 - 圆角：`--radius-xs 4 / --radius-sm 8 / --radius-md 12 / --radius-lg 16 / --radius-round 999`（xs 只给 18–24px 的键帽/角标/小徽标，卡片和面板一律 8 起）。
-- 阴影：`--shadow-card`（卡片）、`--shadow-float`（弹层）、`--shadow-night`（仅深色底浮层），一次只用一层不叠加。
+- 阴影：`--shadow-card`（卡片）、`--shadow-float`（弹层）、`--shadow-night`（仅深色底浮层）、`--shadow-inset-accent`（AI 改动字段的 3px 左侧标记，必须整条引用，不要拆成多值），一次只用一层不叠加。
+- 图标：`--icon-xl 48`（空态大图标）；其余图标尺寸跟随所在文字的字号。
+- 只属于单个组件的值（如 1920×1080 大屏画布、语言图标品牌色）在组件内声明自定义属性再用 `var()` 引用，不进 `tokens.css`。
 
 token 定义在 `src/tokens.css`，Element Plus 主题接线在 `src/theme/lib-bridge.css`（改色只改这两处之一，禁逐页改）。
 

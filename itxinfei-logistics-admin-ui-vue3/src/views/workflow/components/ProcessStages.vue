@@ -46,12 +46,12 @@ function describe(stage: ProcessStageItem): string {
 <style lang="scss" scoped>
 .process-stages {
   :deep(.el-step__title) {
-    font-size: 13px;
+    font-size: var(--font-aux);
     line-height: 22px;
   }
 
   :deep(.el-step__description) {
-    font-size: 12px;
+    font-size: var(--font-tip);
   }
 }
 </style>

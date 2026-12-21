@@ -695,7 +695,7 @@ onMounted(() => {
 /* 对话框头部工具行：圆形按钮横向排列 */
 .dialog-toolbar {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
 }
 
@@ -706,7 +706,7 @@ onMounted(() => {
   overflow-wrap: anywhere;
 
   :deep(p) {
-    margin: 0 0 8px;
+    margin: 0 0 var(--space-2);
   }
 
   :deep(img) {

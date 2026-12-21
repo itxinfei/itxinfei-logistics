@@ -372,19 +372,19 @@ onMounted(() => {
 <style lang="scss" scoped>
 .todo-approve {
   &__tabs {
-    margin-top: 16px;
-    margin-bottom: 8px;
+    margin-top: var(--space-4);
+    margin-bottom: var(--space-2);
   }
 
   &__ai {
-    margin-top: 12px;
+    margin-top: var(--space-3);
 
     &-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 8px;
-      font-size: 14px;
+      margin-bottom: var(--space-2);
+      font-size: var(--font-body);
       font-weight: var(--font-weight-semibold);
       color: var(--el-text-color-primary);
     }

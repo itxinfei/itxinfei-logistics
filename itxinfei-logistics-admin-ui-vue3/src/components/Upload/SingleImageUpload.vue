@@ -176,14 +176,14 @@ const onError = (error: unknown) => {
 
 .single-upload {
   &__image {
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
   }
 
   &__delete-btn {
     position: absolute;
     top: 1px;
     right: 1px;
-    font-size: 16px;
+    font-size: var(--font-sub);
     color: var(--state-warning);
     cursor: pointer;
     background: var(--el-bg-color);

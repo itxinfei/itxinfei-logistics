@@ -111,7 +111,7 @@ const isLogoCollapsed = computed(() => width.value < 768);
           height: 2px;
           content: "";
           background: var(--el-color-primary);
-          border-radius: 999px 999px 0 0;
+          border-radius: var(--radius-round) var(--radius-round) 0 0;
           opacity: 0;
           transform: scaleX(0.5);
           transition:
@@ -160,7 +160,7 @@ const isLogoCollapsed = computed(() => width.value < 768);
               height: 2px;
               content: "";
               background: var(--el-color-primary);
-              border-radius: 999px 999px 0 0;
+              border-radius: var(--radius-round) var(--radius-round) 0 0;
             }
           }
         }
@@ -177,7 +177,7 @@ const isLogoCollapsed = computed(() => width.value < 768);
     flex-shrink: 0;
     align-items: center;
     height: 100%;
-    padding-left: 12px;
+    padding-left: var(--space-3);
   }
 }
 

@@ -102,7 +102,7 @@ function generateElementIconCode(symbol: any) {
 
 <style lang="scss" scoped>
 .icons-container {
-  margin: 10px 20px 0;
+  margin: var(--space-2) var(--space-5) 0;
   overflow: hidden;
 
   .grid {
@@ -115,8 +115,8 @@ function generateElementIconCode(symbol: any) {
     float: left;
     width: 100px;
     height: 85px;
-    margin: 20px;
-    font-size: 30px;
+    margin: var(--space-5);
+    font-size: var(--font-display);
     color: var(--el-text-color-regular);
     text-align: center;
     cursor: pointer;
@@ -124,8 +124,8 @@ function generateElementIconCode(symbol: any) {
 
   span {
     display: block;
-    margin-top: 10px;
-    font-size: 16px;
+    margin-top: var(--space-2);
+    font-size: var(--font-sub);
   }
 
   .disabled {

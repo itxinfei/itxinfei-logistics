@@ -463,12 +463,12 @@ onMounted(() => {
 <style scoped lang="scss">
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
 .truck-type__goods-tag {
-  margin: 2px 4px 2px 0;
+  margin: var(--space-1) var(--space-1) var(--space-1) 0;
 }
 
 .truck-type__dimension {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
 }
 

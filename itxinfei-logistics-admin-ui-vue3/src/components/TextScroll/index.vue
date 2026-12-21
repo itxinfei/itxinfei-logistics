@@ -180,7 +180,7 @@ watch(
   display: flex;
   align-items: center;
   width: 100%;
-  padding-right: 16px;
+  padding-right: var(--space-4);
   overflow: hidden;
   background-color: var(--el-color-primary-light-9);
   border: 1px solid var(--main-color);
@@ -213,7 +213,7 @@ watch(
 
   .scroll-wrapper {
     flex: 1;
-    margin-left: 34px;
+    margin-left: calc(var(--space-9) - 6px);
     overflow: hidden;
   }
 
@@ -230,8 +230,8 @@ watch(
     .scroll-item {
       display: inline-block;
       min-width: 100%;
-      padding: 0 10px;
-      font-size: 14px;
+      padding: 0 var(--space-2);
+      font-size: var(--font-body);
       color: var(--el-color-primary-light-2);
       text-align: center;
 

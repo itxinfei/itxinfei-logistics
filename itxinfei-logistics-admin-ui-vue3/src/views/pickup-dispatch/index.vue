@@ -744,13 +744,13 @@ onMounted(loadList);
 
 /* 取派件任务详情抽屉：各描述区块之间留白 */
 .pickup-dispatch-detail__block {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 
 /* 自定义区块标题：与 el-descriptions 默认标题视觉对齐（首个区块顶格） */
 .pickup-dispatch-detail__title {
-  margin: 0 0 12px;
-  font-size: 14px;
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-body);
   font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }
@@ -761,17 +761,17 @@ onMounted(loadList);
 
 /* 任务进度步骤条：与描述区块视觉密度一致；已取消提示条与步骤条留白 */
 .pickup-dispatch-detail__steps {
-  margin: 8px 0 4px;
+  margin: var(--space-2) 0 var(--space-1);
 }
 
 .pickup-dispatch-detail__cancel-alert {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 /* 指派弹窗：任务概要两行小字 */
 .assign-task-brief {
-  margin-bottom: 12px;
-  font-size: 13px;
+  margin-bottom: var(--space-3);
+  font-size: var(--font-aux);
   line-height: 1.8;
   color: var(--el-text-color-secondary);
 }
@@ -789,10 +789,10 @@ onMounted(loadList);
 .pod-thumb {
   width: 56px;
   height: 56px;
-  margin: 0 8px 8px 0;
+  margin: 0 var(--space-2) var(--space-2) 0;
   cursor: pointer;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .pod-sign {
   width: 160px;
@@ -800,6 +800,6 @@ onMounted(loadList);
   cursor: pointer;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 </style>

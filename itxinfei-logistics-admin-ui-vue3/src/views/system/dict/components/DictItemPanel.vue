@@ -393,7 +393,7 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .dict-item-panel__plain {
-  font-size: 13px;
+  font-size: var(--font-aux);
   color: var(--el-text-color-placeholder);
 }
 </style>

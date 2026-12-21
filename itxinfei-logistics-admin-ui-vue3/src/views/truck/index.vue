@@ -706,16 +706,16 @@ onMounted(() => {
 
 /* 行驶证区分隔线下方的留空说明（后端证照更新为 NOT_NULL 策略，留空不改原值） */
 .license-tip {
-  margin: -8px 0 12px 0;
-  font-size: 12px;
+  margin: calc(var(--space-2) * -1) 0 var(--space-3) 0;
+  font-size: var(--font-tip);
   line-height: 1.5;
   color: var(--el-text-color-secondary);
 }
 
 /* 在线状态列：标签下方心跳时间弱化展示 */
 .online-cell__time {
-  margin-top: 2px;
-  font-size: 12px;
+  margin-top: var(--space-1);
+  font-size: var(--font-tip);
   line-height: 1.4;
   color: var(--el-text-color-secondary);
   white-space: nowrap;
@@ -728,12 +728,12 @@ onMounted(() => {
 }
 
 .truck-detail__block {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 
 .truck-detail__title {
-  margin: 16px 0 12px;
-  font-size:14px;
+  margin: var(--space-4) 0 var(--space-3);
+  font-size: var(--font-body);
   font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }

@@ -903,15 +903,15 @@ const crudStore = {
   // 表单
   &--form-wrapper {
     .vxe-form {
-      padding: 10px 20px;
-      margin-bottom: 20px;
+      padding: var(--space-2) var(--space-5);
+      margin-bottom: var(--space-5);
     }
   }
 
   // 工具栏
   &--toolbar-wrapper {
     .vxe-toolbar {
-      padding: 20px;
+      padding: var(--space-5);
     }
   }
 
@@ -919,7 +919,7 @@ const crudStore = {
   &--pager-wrapper {
     .vxe-pager {
       height: 70px;
-      padding: 0 20px;
+      padding: 0 var(--space-5);
       &--wrapper {
         // 参考 Bootstrap 的响应式设计 WIDTH = 768
         @media screen and (max-width: 768px) {

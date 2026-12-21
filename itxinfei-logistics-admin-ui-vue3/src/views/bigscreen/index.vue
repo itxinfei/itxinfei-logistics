@@ -360,9 +360,11 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: var(--bs-s6);
   padding: var(--bs-s6) var(--bs-s9) var(--bs-s8);
-  margin-top: -540px;
-  /* 居中由 translate 配合 scale 完成（-50% 基于自身尺寸，缩放后仍居中） */
-  margin-left: -960px;
+  /* 画布按 1920×1080 设计，居中靠对半取负；尺寸就地声明，不进全局 token */
+  --stage-width: 1920px;
+  --stage-height: 1080px;
+  margin-top: calc(var(--stage-height) / -2);
+  margin-left: calc(var(--stage-width) / -2);
   transform-origin: center center;
 }
 

@@ -74,7 +74,7 @@ function handleTabChange(name: string | number): void {
     min-height: 0;
 
     :deep(.el-tabs__header) {
-      padding: 0 16px;
+      padding: 0 var(--space-4);
       margin-bottom: var(--page-gap);
       background: var(--content-bg);
       border: 1px solid var(--card-border);
@@ -98,7 +98,7 @@ function handleTabChange(name: string | number): void {
 
   &__label {
     display: inline-flex;
-    gap: 6px;
+    gap: var(--space-1);
     align-items: center;
   }
 

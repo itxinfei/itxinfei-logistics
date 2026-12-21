@@ -587,7 +587,7 @@ async function handleDelete(row: DriverRecord) {
 
 /* 使用车辆列：车牌与在线标签并排，留 6px 间距 */
 .truck-online-tag {
-  margin-left: 6px;
+  margin-left: var(--space-1);
 }
 
 /* 司机详情抽屉：容器作为 loading 遮罩定位上下文；区块留白；自定义标题；证件图片尺寸约束 */
@@ -597,12 +597,12 @@ async function handleDelete(row: DriverRecord) {
 }
 
 .driver-detail__block {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 
 .driver-detail__title {
-  margin: 16px 0 12px;
-  font-size:14px;
+  margin: var(--space-4) 0 var(--space-3);
+  font-size: var(--font-body);
   font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }

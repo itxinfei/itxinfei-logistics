@@ -80,11 +80,11 @@ const deptStats = [
 <style lang="scss" scoped>
 /* 仅保留带状态与修饰符的样式，其余排版走原子类 */
 .param-query {
-  padding: 2px 10px;
+  padding: var(--space-1) var(--space-2);
   font-family: var(--el-font-family-mono, monospace);
-  font-size: 12px;
+  font-size: var(--font-tip);
   color: var(--el-color-primary);
   background: var(--el-fill-color-light);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 </style>

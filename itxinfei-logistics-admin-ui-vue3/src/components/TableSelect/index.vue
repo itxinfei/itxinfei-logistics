@@ -382,7 +382,7 @@ const popoverContentRef = ref();
 .feedback {
   display: flex;
   justify-content: flex-end;
-  margin-top: 6px;
+  margin-top: var(--space-1);
 }
 // 隐藏全选按钮
 .radio :deep(.el-table__header th.el-table__cell:nth-child(1) .el-checkbox) {

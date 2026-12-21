@@ -209,12 +209,12 @@ defineExpose({ validate });
 .entry-config {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 24px 16px 0;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-4) 0;
 }
 
 .entry-section__form {
-  padding: 16px 14px 0;
+  padding: var(--space-4) var(--space-3) 0;
 
   // label 带提示图标，禁止折行
   :deep(.el-form-item__label) {
@@ -227,12 +227,12 @@ defineExpose({ validate });
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 8px;
+  padding: var(--space-1) var(--space-2);
   border-bottom: 1px solid var(--el-border-color-lighter);
 }
 
 .role-select__count {
-  font-size: 12px;
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
 }
 </style>

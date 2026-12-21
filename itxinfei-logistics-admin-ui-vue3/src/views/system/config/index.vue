@@ -448,7 +448,7 @@ onMounted(() => {
 }
 .config-value-field {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
 }
 .config-value-field .el-input {
@@ -458,8 +458,8 @@ onMounted(() => {
   flex-shrink: 0;
 }
 .config-sensitive-hint {
-  margin-left: 12px;
-  font-size: 12px;
+  margin-left: var(--space-3);
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
 }
 </style>

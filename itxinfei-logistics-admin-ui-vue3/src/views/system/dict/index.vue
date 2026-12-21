@@ -373,7 +373,7 @@ onMounted(() => {
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  padding: 12px;
+  padding: var(--space-3);
 
   &__list {
     flex: 1 1 auto;
@@ -384,9 +384,9 @@ onMounted(() => {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px;
+    padding: var(--space-2);
     cursor: pointer;
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
     transition: background-color 0.15s;
 
     &:hover {
@@ -409,7 +409,7 @@ onMounted(() => {
   &__name {
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 14px;
+    font-size: var(--font-body);
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
     white-space: nowrap;
@@ -418,7 +418,7 @@ onMounted(() => {
   &__code {
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 12px;
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
     white-space: nowrap;
   }
@@ -430,10 +430,10 @@ onMounted(() => {
 
   &__actions {
     flex-shrink: 0;
-    margin-left: 4px;
+    margin-left: var(--space-1);
 
     .el-button + .el-button {
-      margin-left: 4px;
+      margin-left: var(--space-1);
     }
 
     .el-button {

@@ -445,14 +445,14 @@ onMounted(loadBoard);
 }
 
 .board-title {
-  font-size: 18px;
+  font-size: var(--font-title);
   font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }
 
 .board-subtitle {
-  margin-left: 12px;
-  font-size: 12px;
+  margin-left: var(--space-3);
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
 }
 
@@ -460,7 +460,7 @@ onMounted(loadBoard);
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 0;
   overflow: auto;
 }
@@ -485,12 +485,12 @@ onMounted(loadBoard);
   }
 
   :deep(.el-card__body) {
-    padding: 12px 16px;
+    padding: var(--space-3) var(--space-4);
   }
 
   &__head {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
   }
 
@@ -500,7 +500,7 @@ onMounted(loadBoard);
     justify-content: center;
     width: 20px;
     height: 20px;
-    font-size: 12px;
+    font-size: var(--font-tip);
     font-weight: var(--font-weight-semibold);
     color: var(--el-color-white);
     background: var(--el-color-primary);
@@ -508,14 +508,14 @@ onMounted(loadBoard);
   }
 
   &__name {
-    font-size: 14px;
+    font-size: var(--font-body);
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 
   &__count {
-    margin-top: 10px;
-    font-size: 26px;
+    margin-top: var(--space-2);
+    font-size: var(--font-hero);
     font-weight: var(--font-weight-bold);
     font-variant-numeric: tabular-nums;
     line-height: 1;
@@ -523,8 +523,8 @@ onMounted(loadBoard);
   }
 
   &__hint {
-    margin-top: 8px;
-    font-size: 12px;
+    margin-top: var(--space-2);
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
   }
 }
@@ -536,7 +536,7 @@ onMounted(loadBoard);
 
 .chart-card {
   :deep(.el-card__body) {
-    padding-top: 8px;
+    padding-top: var(--space-2);
   }
 }
 
@@ -549,7 +549,7 @@ onMounted(loadBoard);
 .drill-pagination {
   display: flex;
   justify-content: flex-end;
-  margin-top: 12px;
+  margin-top: var(--space-3);
 }
 
 /* 二级详情抽屉 */
@@ -559,11 +559,11 @@ onMounted(loadBoard);
 }
 
 .detail-block {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 
   &__title {
-    margin: 16px 0 12px;
-    font-size: 14px;
+    margin: var(--space-4) 0 var(--space-3);
+    font-size: var(--font-body);
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }

@@ -526,7 +526,7 @@ defineExpose({ open });
 }
 
 .drawer-steps {
-  padding-top: 20px;
+  padding-top: var(--space-5);
 }
 
 .drawer-content {
@@ -542,16 +542,16 @@ defineExpose({ open });
   top: 0;
   z-index: 3;
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
-  padding: 12px 16px;
-  margin-top: 16px;
+  padding: var(--space-3) var(--space-4);
+  margin-top: var(--space-4);
   background: linear-gradient(
     135deg,
     var(--el-color-primary-light-9),
     var(--el-color-primary-light-8)
   );
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 
   // 填充后加深描边，标记为结果条
   &.is-filled {
@@ -560,7 +560,7 @@ defineExpose({ open });
 
   .ai-bar-icon {
     flex: none;
-    font-size: 28px;
+    font-size: var(--font-display);
     color: var(--el-color-primary);
   }
 
@@ -571,22 +571,22 @@ defineExpose({ open });
 
   .ai-bar-title {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
-    font-size: 14px;
+    font-size: var(--font-body);
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 
   .ai-bar-state {
-    font-size: 12px;
+    font-size: var(--font-tip);
     font-weight: var(--font-weight-regular);
     color: var(--el-text-color-secondary);
   }
 
   .ai-bar-desc {
-    margin-top: 2px;
-    font-size: 13px;
+    margin-top: var(--space-1);
+    font-size: var(--font-aux);
     color: var(--el-text-color-secondary);
 
     b {
@@ -596,22 +596,22 @@ defineExpose({ open });
   }
 
   .ai-bar-extra {
-    margin-left: 8px;
+    margin-left: var(--space-2);
   }
 
   .ai-bar-actions {
     display: flex;
     flex: none;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
   }
 }
 .ai-diff-summary {
   display: flex;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: center;
-  margin-bottom: 12px;
-  font-size: 13px;
+  margin-bottom: var(--space-3);
+  font-size: var(--font-aux);
   color: var(--el-text-color-secondary);
 }
 .ai-diff-hint {
@@ -624,25 +624,25 @@ defineExpose({ open });
   }
 }
 .ai-diff-field {
-  margin-right: 6px;
+  margin-right: var(--space-1);
   font-weight: var(--font-weight-semibold);
 }
 .ai-diff-from {
-  padding: 1px 6px;
+  padding: var(--space-1) var(--space-1);
   color: var(--el-text-color-secondary);
   background: var(--el-fill-color);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .ai-diff-arrow {
-  margin: 0 6px;
-  font-size: 12px;
+  margin: 0 var(--space-1);
+  font-size: var(--font-tip);
   color: var(--el-text-color-placeholder);
 }
 .ai-diff-to {
-  padding: 1px 6px;
+  padding: var(--space-1) var(--space-1);
   font-weight: var(--font-weight-semibold);
   color: var(--el-color-primary);
   background: var(--el-color-primary-light-9);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 </style>

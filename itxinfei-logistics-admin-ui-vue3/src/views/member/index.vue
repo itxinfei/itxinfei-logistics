@@ -382,8 +382,8 @@ onMounted(() => {
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
 
 .member-form__hint {
-  margin-top: 4px;
-  font-size: 12px;
+  margin-top: var(--space-1);
+  font-size: var(--font-tip);
   line-height: 1.4;
   color: var(--el-text-color-secondary);
 }

@@ -56,14 +56,13 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   height: $navbar-height;
-  padding: 0 14px 0 6px;
+  padding: 0 var(--space-3) 0 var(--space-1);
   background-color: var(--content-bg);
   border-bottom: 1px solid var(--card-border);
-  box-shadow: 0 1px 0 rgb(15 23 42 / 3%);
 
   &__actions {
     display: flex;
-    gap: 10px;
+    gap: var(--space-2);
     align-items: center;
     height: 100%;
   }

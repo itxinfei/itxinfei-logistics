@@ -52,9 +52,9 @@ const visible = defineModel<boolean>({ default: false });
 .notice-dialog {
   &__head {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
-    padding-right: 40px;
+    padding-right: var(--space-9);
   }
 
   &__title {
@@ -62,7 +62,7 @@ const visible = defineModel<boolean>({ default: false });
     margin: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 16px;
+    font-size: var(--font-sub);
     font-weight: 600;
     line-height: 1.5;
     color: var(--el-text-color-primary);
@@ -72,26 +72,26 @@ const visible = defineModel<boolean>({ default: false });
   &__meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 16px;
+    gap: var(--space-4);
     align-items: center;
-    margin-top: 8px;
-    font-size: 12px;
+    margin-top: var(--space-2);
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
   }
 
   &__meta-item {
     display: inline-flex;
-    gap: 4px;
+    gap: var(--space-1);
     align-items: center;
   }
 
   &__content {
     max-height: 56vh;
-    padding: 16px 18px;
+    padding: var(--space-4) var(--space-4);
     overflow-y: auto;
     background: var(--el-fill-color-extra-light);
     border: 1px solid var(--el-border-color-lighter);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
   }
 }
 </style>

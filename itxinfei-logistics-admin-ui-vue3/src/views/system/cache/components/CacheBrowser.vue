@@ -408,14 +408,14 @@ onMounted(() => {
 .cache-browser__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 
 .cache-browser__chips-label {
-  margin-right: 4px;
-  font-size: 13px;
+  margin-right: var(--space-1);
+  font-size: var(--font-aux);
   color: var(--el-text-color-secondary);
 }
 </style>

@@ -511,6 +511,6 @@ onMounted(() => {
 }
 
 .transport-line-detail__block {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 </style>

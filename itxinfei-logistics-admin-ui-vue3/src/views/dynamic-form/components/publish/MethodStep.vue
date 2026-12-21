@@ -72,15 +72,15 @@ const emit = defineEmits<{
 .publish-method {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 24px 16px 0;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4) 0;
 }
 
 .method-card {
-  padding: 16px;
+  padding: var(--space-4);
   cursor: pointer;
   border: 1px solid var(--el-border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   transition: border-color 0.2s;
 
   &:hover {
@@ -94,21 +94,21 @@ const emit = defineEmits<{
 
   &__header {
     display: flex;
-    gap: 10px;
+    gap: var(--space-2);
     align-items: center;
-    font-size: 15px;
+    font-size: var(--font-body);
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 
   &__titles {
     display: flex;
-    gap: 6px;
+    gap: var(--space-1);
     align-items: baseline;
   }
 
   &__name-en {
-    font-size: 11px;
+    font-size: var(--font-tip);
     font-weight: var(--font-weight-regular);
     color: var(--el-text-color-placeholder);
     letter-spacing: 1px;
@@ -125,15 +125,15 @@ const emit = defineEmits<{
   }
 
   &__desc {
-    margin: 8px 0 0;
-    font-size: 13px;
+    margin: var(--space-2) 0 0;
+    font-size: var(--font-aux);
     color: var(--el-text-color-secondary);
   }
 }
 
 .publish-method__tip {
-  padding: 8px 0;
-  font-size: 12px;
+  padding: var(--space-2) 0;
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
   text-align: center;
 }

@@ -362,10 +362,10 @@ defineExpose({ reload: loadList });
 <style scoped lang="scss">
 .cargo-panel__summary {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   align-items: center;
-  padding-bottom: 8px;
-  font-size: 13px;
+  padding-bottom: var(--space-2);
+  font-size: var(--font-aux);
   font-variant-numeric: tabular-nums;
   color: var(--el-text-color-regular);
 
@@ -379,7 +379,7 @@ defineExpose({ reload: loadList });
 }
 
 .cargo-panel__unit {
-  margin-left: 4px;
+  margin-left: var(--space-1);
   color: var(--el-text-color-secondary);
 }
 </style>

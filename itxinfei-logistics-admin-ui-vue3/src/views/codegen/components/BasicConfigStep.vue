@@ -207,23 +207,23 @@ defineExpose({ validate });
 }
 
 .basic-config-step {
-  padding: 8px;
+  padding: var(--space-2);
 
   .config-section + .config-section {
-    padding-top: 24px;
-    margin-top: 24px;
+    padding-top: var(--space-6);
+    margin-top: var(--space-6);
     border-top: 1px solid var(--el-border-color-lighter);
   }
 
   .section-header {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
-    margin-bottom: 16px;
+    margin-bottom: var(--space-4);
   }
 
   .section-icon {
-    font-size: 16px;
+    font-size: var(--font-sub);
 
     &.icon-table {
       color: var(--el-color-primary);
@@ -237,13 +237,13 @@ defineExpose({ validate });
   }
 
   .section-title {
-    font-size: 15px;
+    font-size: var(--font-body);
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 
   .section-subtitle {
-    font-size: 13px;
+    font-size: var(--font-aux);
     color: var(--el-text-color-secondary);
   }
 
@@ -255,9 +255,9 @@ defineExpose({ validate });
     // 与默认输入框高度对齐，之前 10px 内边距把按钮撑得比输入框高
     :deep(.el-radio-button__inner) {
       display: inline-flex;
-      gap: 4px;
+      gap: var(--space-1);
       align-items: center;
-      padding: 6px 14px;
+      padding: var(--space-1) var(--space-3);
     }
   }
 }

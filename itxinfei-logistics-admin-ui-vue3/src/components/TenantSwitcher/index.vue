@@ -76,10 +76,10 @@ function onCommand(tenantId: number) {
     align-items: center;
     justify-content: center;
     height: 32px;
-    padding: 0 10px;
+    padding: 0 var(--space-2);
     cursor: pointer;
     user-select: none;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     transition: background 0.2s;
   }
 
@@ -87,14 +87,14 @@ function onCommand(tenantId: number) {
     max-width: 120px;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 13px;
+    font-size: var(--font-aux);
     line-height: 1;
     white-space: nowrap;
   }
 
   &__icon {
-    margin-left: 6px;
-    font-size: 12px;
+    margin-left: var(--space-1);
+    font-size: var(--font-tip);
     opacity: 0.8;
   }
 

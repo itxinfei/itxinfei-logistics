@@ -639,12 +639,12 @@ onMounted(loadList);
 }
 
 .task-detail__block {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 
 .task-detail__title {
-  margin: 16px 0 12px;
-  font-size:14px;
+  margin: var(--space-4) 0 var(--space-3);
+  font-size: var(--font-body);
   font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }
@@ -652,7 +652,7 @@ onMounted(loadList);
 .task-detail__orders {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .task-detail__order-tag {
@@ -661,10 +661,10 @@ onMounted(loadList);
 
 /* 途经点地图预览：在表格下方给出地理散点，限制高度避免撑爆抽屉 */
 .task-detail__map {
-  margin-top: 12px;
+  margin-top: var(--space-3);
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 /* 任务进度步骤条（T-046）：与描述区块视觉密度一致；已取消提示条与步骤条留白 */

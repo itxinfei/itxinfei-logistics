@@ -687,17 +687,17 @@ onMounted(() => {
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
 
 .status-dropdown {
-  margin-left: 12px;
+  margin-left: var(--space-3);
   vertical-align: middle;
 }
 .license-expiring {
   color: var(--el-color-danger);
 }
 .detail-tabs {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 .tab-toolbar {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 /* 运力池抽屉空/错态：失败与真空分开表述，失败给重试 */

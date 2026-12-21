@@ -142,13 +142,13 @@ function handleNavigate(route: RouteRecordRaw) {
 /* 菜单角标：小巧不抢视觉重心，随侧边栏折叠自动隐藏（折叠态文本 span 均被 el-menu 隐藏） */
 .menu-badge {
   height: 16px;
-  padding: 0 5px;
-  margin-left: 6px;
-  font-size: 10px;
+  padding: 0 var(--space-1);
+  margin-left: var(--space-1);
+  font-size: var(--font-tip);
   font-weight: 600;
   line-height: 16px;
-  color: #fff;
+  color: var(--text-inverse);
   background-color: var(--el-color-danger);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 </style>

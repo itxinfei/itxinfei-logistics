@@ -91,7 +91,7 @@ async function handleSubmit(data: Record<string, unknown>): Promise<void> {
 <style lang="scss" scoped>
 .share-page {
   min-height: 100vh;
-  padding: 12px 0;
+  padding: var(--space-3) 0;
   background-color: var(--el-fill-color-light);
 }
 
@@ -102,7 +102,7 @@ async function handleSubmit(data: Record<string, unknown>): Promise<void> {
 }
 
 .share-page__hint {
-  font-size: 13px;
+  font-size: var(--font-aux);
   color: var(--el-text-color-secondary);
 }
 

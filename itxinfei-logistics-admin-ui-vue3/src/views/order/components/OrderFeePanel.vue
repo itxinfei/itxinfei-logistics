@@ -232,12 +232,12 @@ async function handleSave() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 
 .order-fee-panel__actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .order-fee-panel__empty {
@@ -250,8 +250,8 @@ async function handleSave() {
 }
 
 .order-fee-panel__total {
-  margin-top: 8px;
-  font-size: 14px;
+  margin-top: var(--space-2);
+  font-size: var(--font-body);
   color: var(--el-text-color-regular);
   text-align: right;
 }

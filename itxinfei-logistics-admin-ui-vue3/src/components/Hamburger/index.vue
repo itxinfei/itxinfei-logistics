@@ -60,17 +60,17 @@ function toggleClick() {
   .hamburger {
     width: 16px;
     height: 16px;
-    font-size: 16px;
+    font-size: var(--font-sub);
     vertical-align: middle;
-    color: currentcolor;
-    background-color: currentcolor;
+    color: currentColor;
+    background-color: currentColor;
     transform: scaleX(-1);
     transition:
       color 0.16s,
       transform 0.3s ease;
 
     &--white {
-      color: #fff;
+      color: var(--text-inverse);
     }
 
     &.is-active {

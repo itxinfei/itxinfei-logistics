@@ -599,7 +599,7 @@ onMounted(() => {
 /* 表单名称 + 公开标签同行展示，避免长名称触发折行 */
 .form-name {
   display: inline-flex;
-  gap: 6px;
+  gap: var(--space-1);
   align-items: center;
   max-width: 100%;
 }

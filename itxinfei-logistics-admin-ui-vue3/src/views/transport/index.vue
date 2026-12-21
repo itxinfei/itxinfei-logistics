@@ -498,12 +498,12 @@ onMounted(loadList);
 }
 
 .transport-detail__block {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 
 .transport-detail__title {
-  margin: 16px 0 12px;
-  font-size: 14px;
+  margin: var(--space-4) 0 var(--space-3);
+  font-size: var(--font-body);
   font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }
@@ -511,18 +511,18 @@ onMounted(loadList);
 /* 底部合拆操作栏：与表格间距统一走 --page-gap（与标准页 toolbar→表格 10px 一致，勿硬编码） */
 .page-toolbar {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
   margin-top: var(--page-gap);
 }
 
 .page-toolbar__tip {
-  font-size: 12px;
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
 }
 
 .merge-alert {
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
 }
 
 .merge-list {

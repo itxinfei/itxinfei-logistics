@@ -26,10 +26,10 @@ defineProps<{
 <style scoped lang="scss">
 .section-title {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1);
   align-items: center;
-  margin: 2px 0 14px;
-  font-size: 13px;
+  margin: var(--space-1) 0 var(--space-3);
+  font-size: var(--font-aux);
   font-weight: 600;
   color: var(--el-text-color-primary);
 
@@ -39,12 +39,12 @@ defineProps<{
     height: 12px;
     content: "";
     background: var(--el-color-primary);
-    border-radius: 2px;
+    border-radius: var(--radius-xs);
   }
 }
 
 .section-title__tip {
-  font-size: 12px;
+  font-size: var(--font-tip);
   font-weight: 400;
   color: var(--el-text-color-secondary);
 }

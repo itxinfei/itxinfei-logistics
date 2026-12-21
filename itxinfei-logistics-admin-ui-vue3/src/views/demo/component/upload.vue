@@ -151,10 +151,10 @@ $code-font: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
 .page-header {
   display: flex;
   flex-shrink: 0;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: center;
   justify-content: space-between;
-  padding: 4px 4px 0;
+  padding: var(--space-1) var(--space-1) 0;
 
   &__info {
     min-width: 0;
@@ -162,15 +162,15 @@ $code-font: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
 
   &__title {
     margin: 0;
-    font-size: 20px;
+    font-size: var(--font-title);
     font-weight: var(--font-weight-semibold);
     line-height: 28px;
     color: var(--el-text-color-primary);
   }
 
   &__desc {
-    margin: 4px 0 0;
-    font-size: 13px;
+    margin: var(--space-1) 0 0;
+    font-size: var(--font-aux);
     line-height: 20px;
     color: var(--el-text-color-secondary);
   }
@@ -182,7 +182,7 @@ $code-font: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
 
 .demo-card {
   flex-shrink: 0;
-  padding: 20px 24px;
+  padding: var(--space-5) var(--space-6);
   background: var(--content-bg);
   border: 1px solid var(--card-border);
   border-radius: var(--card-radius);
@@ -198,9 +198,9 @@ $code-font: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
 
   &__header {
     display: flex;
-    gap: 14px;
+    gap: var(--space-3);
     align-items: center;
-    margin-bottom: 18px;
+    margin-bottom: var(--space-4);
   }
 
   &__icon {
@@ -210,7 +210,7 @@ $code-font: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
     justify-content: center;
     width: 40px;
     height: 40px;
-    border-radius: 10px;
+    border-radius: var(--radius-sm);
 
     &--primary {
       color: var(--el-color-primary);
@@ -235,22 +235,22 @@ $code-font: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
 
   &__title {
     margin: 0;
-    font-size: 15px;
+    font-size: var(--font-body);
     font-weight: var(--font-weight-semibold);
     line-height: 22px;
     color: var(--el-text-color-primary);
   }
 
   &__desc {
-    margin: 2px 0 0;
-    font-size: 12px;
+    margin: var(--space-1) 0 0;
+    font-size: var(--font-tip);
     line-height: 18px;
     color: var(--el-text-color-secondary);
   }
 
   &__body {
     display: flex;
-    gap: 24px;
+    gap: var(--space-6);
     align-items: stretch;
   }
 
@@ -264,46 +264,46 @@ $code-font: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
-  padding-left: 24px;
+  padding-left: var(--space-6);
   border-left: 1px dashed var(--card-border);
 
   &__caption {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
   }
 
   &__label {
-    font-size: 12px;
+    font-size: var(--font-tip);
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-regular);
   }
 
   &__type {
-    padding: 1px 8px;
+    padding: var(--space-1) var(--space-2);
     font-family: $code-font;
-    font-size: 11px;
+    font-size: var(--font-tip);
     color: var(--el-color-primary);
     background: var(--el-color-primary-light-9);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
   }
 
   &__code {
     flex: 1;
     max-height: 180px;
-    padding: 12px 14px;
+    padding: var(--space-3) var(--space-3);
     margin: 0;
     overflow: auto;
     font-family: $code-font;
-    font-size: 12px;
+    font-size: var(--font-tip);
     line-height: 1.7;
     color: var(--el-text-color-regular);
     word-break: break-all;
     white-space: pre-wrap;
     background: var(--el-fill-color-light);
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
 
     &.is-empty {
       font-style: italic;
@@ -319,7 +319,7 @@ $code-font: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
   }
 
   .value-panel {
-    padding-top: 16px;
+    padding-top: var(--space-4);
     padding-left: 0;
     border-top: 1px dashed var(--card-border);
     border-left: none;

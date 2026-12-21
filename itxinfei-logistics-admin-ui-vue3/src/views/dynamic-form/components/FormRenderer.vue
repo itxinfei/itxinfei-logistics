@@ -85,7 +85,7 @@ function handleSubmit(): void {
 .form-renderer {
   display: flex;
   justify-content: center;
-  padding: 16px;
+  padding: var(--space-4);
 
   &__card {
     align-self: flex-start;
@@ -95,20 +95,20 @@ function handleSubmit(): void {
 
   &__header {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
     justify-content: space-between;
   }
 
   &__title {
-    font-size: 16px;
+    font-size: var(--font-sub);
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 
   &__extra {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
   }
 }

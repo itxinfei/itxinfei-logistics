@@ -346,15 +346,15 @@ onBeforeUnmount(() => {
 .field-config-step {
   .stats-bar {
     display: flex;
-    gap: 16px;
+    gap: var(--space-4);
     align-items: center;
-    padding: 12px 16px;
-    margin-bottom: 16px;
-    font-size: 13px;
+    padding: var(--space-3) var(--space-4);
+    margin-bottom: var(--space-4);
+    font-size: var(--font-aux);
     color: var(--el-text-color-secondary);
     background: var(--el-bg-color);
     border: 1px solid var(--el-border-color-lighter);
-    border-radius: 10px;
+    border-radius: var(--radius-sm);
 
     b {
       font-weight: var(--font-weight-semibold);
@@ -363,13 +363,13 @@ onBeforeUnmount(() => {
 
     .bulk-actions {
       display: flex;
-      gap: 8px;
+      gap: var(--space-2);
       align-items: center;
       margin-left: auto;
 
       :deep(.el-button) {
         display: inline-flex;
-        gap: 4px;
+        gap: var(--space-1);
         align-items: center;
       }
     }
@@ -378,18 +378,18 @@ onBeforeUnmount(() => {
   .field-cards {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-2);
   }
 
   .field-card {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: var(--space-3);
     align-items: center;
-    padding: 10px 16px;
+    padding: var(--space-2) var(--space-4);
     background: var(--el-bg-color);
     border: 1px solid var(--el-border-color-lighter);
-    border-radius: 10px;
+    border-radius: var(--radius-sm);
     transition: border-color 0.2s ease;
 
     &:hover {
@@ -400,7 +400,7 @@ onBeforeUnmount(() => {
     &.is-ai {
       background: var(--el-color-primary-light-9);
       border-color: var(--el-color-primary-light-7);
-      box-shadow: inset 3px 0 0 0 var(--el-color-primary);
+      box-shadow: var(--shadow-inset-accent);
     }
 
     // 从 AI 改动明细定位过来：用 outline 描边，不和 is-ai 的 box-shadow 打架
@@ -416,7 +416,7 @@ onBeforeUnmount(() => {
       width: 108px;
       overflow: hidden;
       text-overflow: ellipsis;
-      font-size: 14px;
+      font-size: var(--font-body);
       font-weight: var(--font-weight-semibold);
       color: var(--el-text-color-primary);
       white-space: nowrap;
@@ -428,22 +428,22 @@ onBeforeUnmount(() => {
       overflow: hidden;
       text-overflow: ellipsis;
       font-family: var(--el-font-family-mono, monospace);
-      font-size: 12px;
+      font-size: var(--font-tip);
       color: var(--el-text-color-secondary);
       white-space: nowrap;
     }
 
     .field-label {
-      font-size: 12px;
+      font-size: var(--font-tip);
       color: var(--el-text-color-secondary);
       white-space: nowrap;
     }
 
     .field-naming {
       display: flex;
-      gap: 8px;
+      gap: var(--space-2);
       align-items: center;
-      padding-left: 12px;
+      padding-left: var(--space-3);
       border-left: 1px dashed var(--el-border-color-lighter);
 
       .field-input {
@@ -454,25 +454,25 @@ onBeforeUnmount(() => {
     .field-settings {
       display: flex;
       flex-wrap: wrap;
-      gap: 16px;
+      gap: var(--space-4);
       align-items: center;
-      padding-left: 12px;
+      padding-left: var(--space-3);
       border-left: 1px dashed var(--el-border-color-lighter);
 
       .setting-group {
         display: flex;
-        gap: 8px;
+        gap: var(--space-2);
         align-items: center;
 
         // 查询、列表、表单三组之间用虚线分隔
         & + .setting-group {
-          padding-left: 16px;
+          padding-left: var(--space-4);
           border-left: 1px dashed var(--el-border-color-lighter);
         }
 
         .field-required {
           display: flex;
-          gap: 6px;
+          gap: var(--space-1);
           align-items: center;
         }
       }

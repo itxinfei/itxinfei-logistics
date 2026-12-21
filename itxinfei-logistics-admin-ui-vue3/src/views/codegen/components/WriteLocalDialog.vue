@@ -173,35 +173,35 @@ const dirReady = computed(() => {
 <style scoped lang="scss">
 .write-local-dialog {
   :deep(.el-dialog__body) {
-    padding: 8px 24px 16px;
+    padding: var(--space-2) var(--space-6) var(--space-4);
   }
 
   .dialog-body {
     .section-title {
       display: flex;
-      gap: 8px;
+      gap: var(--space-2);
       align-items: center;
-      padding-bottom: 8px;
-      margin-bottom: 12px;
-      font-size: 14px;
+      padding-bottom: var(--space-2);
+      margin-bottom: var(--space-3);
+      font-size: var(--font-body);
       font-weight: var(--font-weight-semibold);
       color: var(--el-text-color-primary);
       border-bottom: 1px solid var(--el-border-color-lighter);
 
       .el-icon {
-        font-size: 16px;
+        font-size: var(--font-sub);
         color: var(--el-color-primary);
       }
     }
 
     .dir-section {
-      margin-bottom: 20px;
+      margin-bottom: var(--space-5);
 
       .dir-item {
         display: flex;
-        gap: 10px;
+        gap: var(--space-2);
         align-items: center;
-        margin-bottom: 10px;
+        margin-bottom: var(--space-2);
 
         .dir-label {
           flex-shrink: 0;
@@ -214,65 +214,65 @@ const dirReady = computed(() => {
 
         :deep(.el-button) {
           display: inline-flex;
-          gap: 4px;
+          gap: var(--space-1);
           align-items: center;
         }
       }
     }
 
     .option-section {
-      margin-bottom: 16px;
+      margin-bottom: var(--space-4);
 
       .option-row {
         display: flex;
-        gap: 16px;
+        gap: var(--space-4);
         align-items: center;
-        margin-bottom: 12px;
+        margin-bottom: var(--space-3);
 
         .option-label {
           flex-shrink: 0;
           width: 60px;
-          font-size: 13px;
+          font-size: var(--font-aux);
           color: var(--el-text-color-regular);
         }
 
         :deep(.el-radio-button__inner) {
           display: inline-flex;
-          gap: 4px;
+          gap: var(--space-1);
           align-items: center;
         }
       }
     }
 
     .progress-section {
-      padding: 12px 16px;
+      padding: var(--space-3) var(--space-4);
       background: var(--el-fill-color-light);
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
 
       .progress-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin-bottom: 8px;
+        margin-bottom: var(--space-2);
 
         .progress-title {
-          font-size: 13px;
+          font-size: var(--font-aux);
           font-weight: var(--font-weight-medium);
           color: var(--el-text-color-primary);
         }
 
         .progress-count {
-          font-size: 12px;
+          font-size: var(--font-tip);
           color: var(--el-text-color-secondary);
         }
       }
 
       .progress-file {
-        margin-top: 6px;
+        margin-top: var(--space-1);
         overflow: hidden;
         text-overflow: ellipsis;
         font-family: "JetBrains Mono", monospace;
-        font-size: 12px;
+        font-size: var(--font-tip);
         color: var(--el-text-color-secondary);
         white-space: nowrap;
       }

@@ -34,10 +34,10 @@ defineProps<{
 
 <style lang="scss" scoped>
 .entry-section {
-  padding: 0 0 4px;
+  padding: 0 0 var(--space-1);
   overflow: hidden;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 
   &--menu {
     border-left: 3px solid var(--el-color-primary);
@@ -49,9 +49,9 @@ defineProps<{
 
   &__header {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
-    padding: 10px 14px;
+    padding: var(--space-2) var(--space-3);
     background-color: var(--el-fill-color-light);
     border-bottom: 1px solid var(--el-border-color-lighter);
   }
@@ -69,13 +69,13 @@ defineProps<{
   }
 
   &__title {
-    font-size: 14px;
+    font-size: var(--font-body);
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 
   &__sub {
-    font-size: 12px;
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
   }
 }

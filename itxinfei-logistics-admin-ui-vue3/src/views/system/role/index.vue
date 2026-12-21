@@ -871,7 +871,7 @@ onMounted(() => {
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  padding: 12px;
+  padding: var(--space-3);
 
   &__scroll {
     flex: 1 1 auto;
@@ -882,9 +882,9 @@ onMounted(() => {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px;
+    padding: var(--space-2);
     cursor: pointer;
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
     transition: background-color 0.15s;
 
     &:hover {
@@ -907,7 +907,7 @@ onMounted(() => {
   &__name {
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 14px;
+    font-size: var(--font-body);
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
     white-space: nowrap;
@@ -916,7 +916,7 @@ onMounted(() => {
   &__code {
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 12px;
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
     white-space: nowrap;
   }
@@ -927,10 +927,10 @@ onMounted(() => {
 
   &__actions {
     flex-shrink: 0;
-    margin-left: 4px;
+    margin-left: var(--space-1);
 
     .el-button + .el-button {
-      margin-left: 4px;
+      margin-left: var(--space-1);
     }
 
     .el-button {
@@ -950,13 +950,13 @@ onMounted(() => {
   &__header {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--space-2);
     margin-bottom: var(--page-gap);
   }
 
   &__row {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
   }
 
@@ -966,14 +966,14 @@ onMounted(() => {
   }
 
   &__title {
-    font-size: 14px;
+    font-size: var(--font-body);
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 
   &__cell {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
 
     &.is-group {
@@ -1003,7 +1003,7 @@ onMounted(() => {
   &__name {
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 13px;
+    font-size: var(--font-aux);
     color: var(--el-text-color-primary);
     white-space: nowrap;
   }

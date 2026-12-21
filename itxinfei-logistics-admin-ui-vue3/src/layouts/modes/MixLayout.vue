@@ -154,14 +154,14 @@ const useMenuColors = computed(
 
     :deep(.el-menu--horizontal) {
       display: flex;
-      gap: 4px;
+      gap: var(--space-1);
       align-items: center;
       height: 100%;
 
       .el-menu-item {
         position: relative;
         height: 100%;
-        padding: 0 14px;
+        padding: 0 var(--space-3);
         line-height: $navbar-height;
         border-bottom: none;
         border-radius: 0;
@@ -176,8 +176,8 @@ const useMenuColors = computed(
           left: 16px;
           height: 2px;
           content: "";
-          background: currentcolor;
-          border-radius: 999px 999px 0 0;
+          background: currentColor;
+          border-radius: var(--radius-round) var(--radius-round) 0 0;
           opacity: 0;
           transform: scaleX(0.4);
           transition:
@@ -218,7 +218,7 @@ const useMenuColors = computed(
     flex-shrink: 0;
     align-items: center;
     height: 100%;
-    padding: 0 16px;
+    padding: 0 var(--space-4);
   }
 }
 
@@ -275,7 +275,7 @@ const useMenuColors = computed(
     &-icon {
       width: 18px;
       height: 18px;
-      font-size: 18px;
+      font-size: var(--font-title);
       color: var(--el-text-color-secondary);
       transition: color 0.16s;
     }

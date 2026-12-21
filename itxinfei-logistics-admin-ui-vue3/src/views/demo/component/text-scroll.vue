@@ -26,7 +26,7 @@ import TextScroll from "@/components/TextScroll/index.vue";
 <style lang="scss" scoped>
 .page-container {
   :deep(.text-scroll-container) {
-    margin-bottom: 20px;
+    margin-bottom: var(--space-5);
   }
 }
 </style>

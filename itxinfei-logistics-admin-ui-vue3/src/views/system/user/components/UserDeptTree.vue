@@ -116,12 +116,12 @@ onBeforeMount(loadDepts);
     flex-direction: column;
     height: 100%;
     min-height: 0;
-    padding: 12px;
+    padding: var(--space-3);
   }
 }
 
 .dept-card__search {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .dept-card__tree {

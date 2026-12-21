@@ -142,12 +142,12 @@ onMounted(fetchInfo);
 .cache-monitor__bars {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .cache-monitor__bar-row {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
 }
 

@@ -170,7 +170,7 @@ function handleSettingsClick() {
   --layout-toolbar-hover-bg: var(--el-fill-color-light);
 
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   align-items: center;
   min-height: 32px;
 
@@ -181,11 +181,11 @@ function handleSettingsClick() {
     justify-content: center;
     min-width: 32px;
     height: 32px;
-    padding: 0 6px;
+    padding: 0 var(--space-1);
     color: var(--layout-toolbar-color);
     text-align: center;
     cursor: pointer;
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
     transition:
       background-color 0.16s,
       color 0.16s;
@@ -217,7 +217,7 @@ function handleSettingsClick() {
       flex-shrink: 0;
       width: 16px;
       height: 16px;
-      font-size: 16px;
+      font-size: var(--font-sub);
       line-height: 16px;
       background-size: 16px 16px;
     }
@@ -226,7 +226,7 @@ function handleSettingsClick() {
     :deep(.el-icon) {
       --color: currentColor;
 
-      font-size: 16px;
+      font-size: var(--font-sub);
       line-height: 1;
       color: currentColor;
       transition: color 0.16s;
@@ -251,8 +251,8 @@ function handleSettingsClick() {
   }
 
   &__item--profile {
-    padding-right: 4px;
-    padding-left: 4px;
+    padding-right: var(--space-1);
+    padding-left: var(--space-1);
 
     &:hover {
       background: transparent;
@@ -265,7 +265,7 @@ function handleSettingsClick() {
   align-items: center;
   justify-content: center;
   height: 32px;
-  padding: 0 6px 0 2px;
+  padding: 0 var(--space-1) 0 var(--space-1);
 
   &__avatar {
     flex-shrink: 0;
@@ -283,8 +283,8 @@ function handleSettingsClick() {
   }
 
   &__name {
-    margin-left: 8px;
-    font-size: 13px;
+    margin-left: var(--space-2);
+    font-size: var(--font-aux);
     color: currentColor;
     white-space: nowrap;
     transition: color 0.3s;

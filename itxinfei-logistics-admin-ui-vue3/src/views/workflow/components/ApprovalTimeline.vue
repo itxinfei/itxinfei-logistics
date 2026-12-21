@@ -42,24 +42,24 @@ defineProps<{
 
 <style lang="scss" scoped>
 .approval-timeline {
-  padding-left: 4px;
+  padding-left: var(--space-1);
 
   &__title {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 
   &__comment {
-    margin-top: 4px;
+    margin-top: var(--space-1);
     color: var(--el-text-color-regular);
   }
 
   &__time {
-    margin-top: 2px;
-    font-size: 12px;
+    margin-top: var(--space-1);
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
   }
 }

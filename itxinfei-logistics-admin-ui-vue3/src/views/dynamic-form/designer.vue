@@ -185,17 +185,17 @@ function handlePreview(): void {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 16px;
+  padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--el-border-color-light);
 
   &__left {
     display: flex;
-    gap: 12px;
+    gap: var(--space-3);
     align-items: center;
   }
 
   &__title {
-    font-size: 16px;
+    font-size: var(--font-sub);
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }

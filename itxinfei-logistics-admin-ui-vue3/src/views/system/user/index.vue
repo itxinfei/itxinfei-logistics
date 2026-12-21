@@ -773,7 +773,7 @@ onMounted(() => {
 
 .user-name-cell {
   display: inline-flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   min-width: 0;
   max-width: 100%;
@@ -790,7 +790,7 @@ onMounted(() => {
     justify-content: center;
     width: 24px;
     height: 24px;
-    font-size: 12px;
+    font-size: var(--font-tip);
     font-weight: var(--font-weight-medium);
     color: var(--el-color-primary);
     background: var(--el-color-primary-light-9);

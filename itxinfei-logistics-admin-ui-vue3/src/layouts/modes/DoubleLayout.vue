@@ -115,7 +115,7 @@ $double-sidebar-width: $sidebar-primary-width + $sidebar-secondary-width;
     .layout-double__primary-item {
       gap: 0;
       min-height: 48px;
-      padding: 8px 4px;
+      padding: var(--space-2) var(--space-1);
 
       span {
         display: none;
@@ -147,13 +147,13 @@ $double-sidebar-width: $sidebar-primary-width + $sidebar-secondary-width;
     flex-direction: column;
     width: $sidebar-primary-width;
     overflow: hidden;
-    background:
-      linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--menu-background) 94%, var(--el-color-primary) 6%),
-        var(--menu-background)
-      ),
-      var(--menu-background);
+    // 多层背景拆成 background-color + background-image：单值 token 规则只管 background 简写
+    background-color: var(--menu-background);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--menu-background) 94%, var(--el-color-primary) 6%),
+      var(--menu-background)
+    );
     border-right: 1px solid var(--menu-border);
     transition:
       flex-basis 0.28s,
@@ -174,21 +174,21 @@ $double-sidebar-width: $sidebar-primary-width + $sidebar-secondary-width;
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--space-1);
     align-items: center;
     justify-content: center;
     width: calc(100% - 12px);
     min-height: 64px;
-    padding: 8px 4px;
-    margin: 6px;
+    padding: var(--space-2) var(--space-1);
+    margin: var(--space-1);
     font: inherit;
-    font-size: 12px;
+    font-size: var(--font-tip);
     line-height: 1.2;
     color: var(--menu-text);
     cursor: pointer;
     background: transparent;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     transition:
       color 0.18s,
       background-color 0.18s;
@@ -251,7 +251,7 @@ $double-sidebar-width: $sidebar-primary-width + $sidebar-secondary-width;
   &__primary-toggle-icon {
     width: 18px;
     height: 18px;
-    font-size: 18px;
+    font-size: var(--font-title);
     transition: transform 0.28s;
   }
 
@@ -307,8 +307,8 @@ $double-sidebar-width: $sidebar-primary-width + $sidebar-secondary-width;
     flex: 0 0 $navbar-height;
     align-items: center;
     min-width: $sidebar-secondary-width;
-    padding: 0 18px;
-    font-size: 16px;
+    padding: 0 var(--space-4);
+    font-size: var(--font-sub);
     font-weight: 600;
     color: var(--sidebar-logo-text-color);
     white-space: nowrap;
@@ -323,14 +323,14 @@ $double-sidebar-width: $sidebar-primary-width + $sidebar-secondary-width;
   transition: margin-left 0.28s;
 
   &.is-collapsed {
-    margin-left: $sidebar-width-collapsed + $sidebar-secondary-width;
+    margin-left: calc(#{$sidebar-width-collapsed} + #{$sidebar-secondary-width});
   }
 
   &.is-secondary-collapsed {
-    margin-left: $sidebar-primary-width + $sidebar-width-collapsed;
+    margin-left: calc(#{$sidebar-primary-width} + #{$sidebar-width-collapsed});
 
     &.is-collapsed {
-      margin-left: $sidebar-width-collapsed + $sidebar-width-collapsed;
+      margin-left: calc(#{$sidebar-width-collapsed} * 2);
     }
   }
 

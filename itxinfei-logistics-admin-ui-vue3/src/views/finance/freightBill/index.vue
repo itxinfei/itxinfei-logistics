@@ -1381,7 +1381,7 @@ onMounted(() => {
 }
 
 .stat-card {
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   background: var(--content-bg);
   border: 1px solid var(--card-border);
   border-radius: var(--card-radius);
@@ -1407,13 +1407,13 @@ onMounted(() => {
   }
 
   &__label {
-    font-size: 13px;
+    font-size: var(--font-aux);
     color: var(--el-text-color-secondary);
   }
 
   &__value {
-    margin-top: 6px;
-    font-size: 24px;
+    margin-top: var(--space-1);
+    font-size: var(--font-hero);
     font-weight: var(--font-weight-bold);
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
@@ -1437,7 +1437,7 @@ onMounted(() => {
   }
 
   &__hint {
-    margin-top: 4px;
+    margin-top: var(--space-1);
     font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
   }
@@ -1447,14 +1447,14 @@ onMounted(() => {
 .expand-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
+  gap: var(--space-2) var(--space-6);
   align-items: center;
-  padding: 4px 16px;
-  font-size: 13px;
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--font-aux);
   color: var(--el-text-color-regular);
 
   &__item b {
-    margin-left: 4px;
+    margin-left: var(--space-1);
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
@@ -1462,8 +1462,8 @@ onMounted(() => {
 
 /* ---------- 生成弹窗分区 ---------- */
 .gen-section-title {
-  margin: 16px 0 12px;
-  font-size: 14px;
+  margin: var(--space-4) 0 var(--space-3);
+  font-size: var(--font-body);
   font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 
@@ -1473,7 +1473,7 @@ onMounted(() => {
 }
 
 .gen-empty-alert {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 /* ---------- 对账抽屉 ---------- */
@@ -1486,20 +1486,20 @@ onMounted(() => {
 .detail-amount-card {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--space-1) var(--space-3);
   align-items: baseline;
-  padding: 12px 16px;
-  margin-bottom: 12px;
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-3);
   background: var(--el-fill-color-light);
   border-radius: var(--card-radius);
 
   &__label {
-    font-size: 13px;
+    font-size: var(--font-aux);
     color: var(--el-text-color-secondary);
   }
 
   &__value {
-    font-size: 24px;
+    font-size: var(--font-hero);
     font-weight: var(--font-weight-bold);
     font-variant-numeric: tabular-nums;
     color: var(--el-color-danger);
@@ -1580,8 +1580,8 @@ onMounted(() => {
 }
 
 .detail-section-title {
-  margin: 16px 0 8px;
-  font-size: 13px;
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--font-aux);
   font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }

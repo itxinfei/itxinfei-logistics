@@ -205,11 +205,11 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px;
-  margin: 4px;
+  padding: var(--space-2);
+  margin: var(--space-1);
   cursor: pointer;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   transition: all 0.3s;
 }
 

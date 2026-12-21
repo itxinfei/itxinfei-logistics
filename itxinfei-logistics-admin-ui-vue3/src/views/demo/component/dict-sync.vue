@@ -272,7 +272,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 12px;
+  padding: var(--space-3);
 }
 
 .cache-content {
@@ -281,29 +281,29 @@ onUnmounted(() => {
 }
 
 pre {
-  padding: 8px;
+  padding: var(--space-2);
   overflow-y: auto;
   overflow-wrap: break-word;
   white-space: pre-wrap;
   background-color: var(--el-fill-color-light);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .cache-data {
   height: 100%;
-  padding: 8px;
+  padding: var(--space-2);
   overflow-y: auto;
-  font-size: 12px;
+  font-size: var(--font-tip);
   background-color: var(--el-fill-color-light);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .dict-form {
-  margin-bottom: 20px;
+  margin-bottom: var(--space-5);
 }
 
 .text-muted {
-  font-size: 0.9em;
+  font-size: var(--font-aux);
   color: var(--el-text-color-secondary);
 }
 

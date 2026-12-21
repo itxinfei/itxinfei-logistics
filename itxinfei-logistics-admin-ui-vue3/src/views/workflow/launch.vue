@@ -252,7 +252,7 @@ function goMyTasks(): void {
 .launch-container {
   display: flex;
   justify-content: center;
-  padding: 16px;
+  padding: var(--space-4);
 }
 
 .launch-card {
@@ -262,13 +262,13 @@ function goMyTasks(): void {
 
   &__header {
     display: flex;
-    gap: 16px;
+    gap: var(--space-4);
     align-items: center;
     justify-content: space-between;
   }
 
   &__title {
-    font-size: 16px;
+    font-size: var(--font-sub);
     font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
@@ -278,23 +278,23 @@ function goMyTasks(): void {
   }
 
   &__demo-tip {
-    margin-bottom: 16px;
+    margin-bottom: var(--space-4);
   }
 
   &__name-form {
     :deep(.el-form-item) {
-      margin-bottom: 16px;
+      margin-bottom: var(--space-4);
     }
   }
 
   &__name-reset {
     display: flex;
     justify-content: flex-end;
-    margin-top: 2px;
+    margin-top: var(--space-1);
   }
 
   &__stages {
-    margin-bottom: 16px;
+    margin-bottom: var(--space-4);
   }
 }
 </style>

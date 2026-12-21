@@ -599,6 +599,6 @@ onMounted(() => {
 
 <style scoped>
 .page-container {
-  padding: 20px;
+  padding: var(--space-5);
 }
 </style>

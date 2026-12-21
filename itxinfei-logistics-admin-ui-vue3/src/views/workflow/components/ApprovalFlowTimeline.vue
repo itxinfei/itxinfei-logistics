@@ -130,7 +130,7 @@ function describe(stage: ProcessStageItem): string {
 
 <style lang="scss" scoped>
 .approval-flow {
-  padding-left: 4px;
+  padding-left: var(--space-1);
 
   /* Element Plus 默认 wrapper 上移 3px（为单行纯文本设计），多行内容下
      标签顶部与节点连线贴边，视觉上边框被裁切；归零后按内容自然排版 */
@@ -140,7 +140,7 @@ function describe(stage: ProcessStageItem): string {
 
   &__title {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
     justify-content: space-between;
     min-height: 24px;
@@ -156,29 +156,29 @@ function describe(stage: ProcessStageItem): string {
 
   &__name {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
     min-width: 0;
   }
 
   &__time {
-    margin-top: 4px;
-    font-size: 12px;
+    margin-top: var(--space-1);
+    font-size: var(--font-tip);
     line-height: 20px;
     color: var(--el-text-color-secondary);
   }
 
   /* 审批意见引用块：左侧色条 + 浅底，与时间/标题形成视觉分层 */
   &__comment {
-    padding: 6px 10px;
-    margin-top: 6px;
-    font-size: 13px;
+    padding: var(--space-1) var(--space-2);
+    margin-top: var(--space-1);
+    font-size: var(--font-aux);
     line-height: 20px;
     color: var(--el-text-color-regular);
     word-break: break-all;
     background: var(--el-fill-color-light);
     border-left: 3px solid var(--el-color-primary-light-5);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
   }
 }
 </style>
