@@ -128,7 +128,19 @@
 .el-button.is-link {
   min-width: auto;
   padding: 0;
+  // Element 给 link 按钮保留 1px 透明边框，文字版会因此比图标版高 2px；链接不需要边框，直接去掉
+  border: 0;
   font-weight: 500;
+  // 链接按钮统一按 1.5 倍字号给行盒，避免 pure 图标按钮塌到图标本身的高度
+  line-height: 1.5;
+  min-height: 1.5em;
+
+  // 默认尺寸再统一到 20px：纯图标链接原本 16px、文字链接 18px，同排并放差 2px 基线；
+  // 撑到同一行高后两者等高、图标垂直居中。small 尺寸（表格操作列）按自身字号等比走。
+  &:not(.el-button--small):not(.el-button--large) {
+    min-height: var(--space-5);
+    line-height: var(--space-5);
+  }
 }
 
 .el-table {
