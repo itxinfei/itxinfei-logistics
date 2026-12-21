@@ -61,7 +61,9 @@ export const constantRoutes: RouteRecordRaw[] = [
     path: "/",
     name: "/",
     component: Layout,
-    redirect: "/dashboard",
+    // 首页落地不在此写死：/dashboard 等业务页由后端 sys_menu 经 /menus/routes 动态下发，
+    // 未登录或菜单未加载时并不存在，写死 redirect 会让首屏先解析到一个不存在的路径
+    // （控制台打 VUE_ROUTER_R0004「No match found」）。落地目标统一由路由守卫按菜单顺序决定。
     meta: { hidden: true },
     children: [
       {

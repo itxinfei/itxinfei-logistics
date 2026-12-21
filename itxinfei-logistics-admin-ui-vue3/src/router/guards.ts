@@ -18,6 +18,29 @@ const FALLBACK_USER_INFO = {
 };
 
 /**
+ * 取第一个可访问的业务页路径（按菜单顺序），作为「/」的落地页。
+ * 子路由 path 可能是相对的，这里逐层拼成绝对路径。后端菜单未下发时返回空串，由调用方回落 404。
+ */
+function findFirstMenuPath(routeList: RouteRecordRaw[], basePath = ""): string {
+  for (const route of routeList) {
+    if (route.meta?.hidden) continue;
+    const fullPath = route.path.startsWith("/")
+      ? route.path
+      : `${basePath}/${route.path}`.replace(/\/{2,}/g, "/");
+    const children = route.children ?? [];
+    if (children.length) {
+      const childPath = findFirstMenuPath(children, fullPath);
+      if (childPath) return childPath;
+      continue;
+    }
+    if (fullPath && fullPath !== "/" && !fullPath.startsWith("/redirect")) {
+      return fullPath;
+    }
+  }
+  return "";
+}
+
+/**
  * 路由守卫
  *
  * 处理登录验证、动态路由生成、404 检测、页面标题与进度条
@@ -79,11 +102,13 @@ export function setupPermissionGuard() {
         return { ...to, replace: true };
       }
 
-      // 路由 404 检查
-      if (to.matched.length === 0) {
-        // 从登录页跳转且目标路径无效，回退首页（避免不同用户权限不同导致的 404）
-        if (_from.path === "/login") {
-          return { path: "/", replace: true };
+      // 首页（/）与不存在的路径：不写死 /dashboard —— 那类业务页由后端菜单下发，
+      // 尚未注册时不写死也能少一次「No match」解析；统一取菜单顺序里的第一个可访问页。
+      if (to.path === "/" || to.matched.length === 0) {
+        const firstMenuPath = findFirstMenuPath(permissionStore.routes);
+        // 目标就是菜单第一页时不再自跳，直接按无权限页兜底
+        if (firstMenuPath && firstMenuPath !== to.path) {
+          return { path: firstMenuPath, replace: true };
         }
         return "/404";
       }
