@@ -80,6 +80,28 @@ Claude Desktop / Cursor 的 MCP 配置（stdio）：
 
 全局安装后也可以直接用命令 `itxinfei-logistics-mcp`。
 
+## 维护者发版
+
+前提：本机 `mcp-publisher` 已登录（`mcp-publisher login github`，GitHub 账号需是 `itxinfei`）。
+
+```bash
+# 安装发布工具（Windows）
+$arch = "amd64"; Invoke-WebRequest -Uri "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_windows_$arch.tar.gz" -OutFile "$env:TEMP\pub.tar.gz"
+tar -xzf "$env:TEMP\pub.tar.gz" -C "$HOME\.local\bin" mcp-publisher.exe
+```
+
+一键发布（构建 → npm → 官方 Registry）：
+
+```pwsh
+pwsh -File .\publish.ps1 -Otp <npm 两步验证动态口令>
+```
+
+包发出去之后，AI 客户端就能用 `npx itxinfei-logistics-mcp` 装到；Registry 条目可用下面的命令复核：
+
+```bash
+curl "https://registry.modelcontextprotocol.io/v0.1/servers?search=itxinfei-logistics-mcp"
+```
+
 ## 安全边界
 
 - 仅只读接口；无写操作工具。
