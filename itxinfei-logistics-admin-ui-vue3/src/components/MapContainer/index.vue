@@ -6,10 +6,13 @@
 <template>
   <div class="map-container">
     <div ref="mapRef" class="map-container__map" />
-    <div v-if="error" class="map-container__error">
+    <div v-if="error" class="map-container__mask">
       <el-empty :description="error" :image-size="80">
         <el-button type="primary" size="small" @click="init">重试</el-button>
       </el-empty>
+    </div>
+    <div v-else-if="loading" class="map-container__mask">
+      <span class="map-container__hint">地图加载中…</span>
     </div>
   </div>
 </template>
@@ -44,14 +47,40 @@ const emit = defineEmits<{
 }>();
 
 const mapRef = ref<HTMLElement>();
+/** 加载中：不要在等 SDK 期间给用户一块无法判断的白板 */
+const loading = ref(true);
 const error = ref("");
 let provider: MapProvider | null = null;
 let map: any = null;
+let timeoutTimer = 0;
+
+/** SDK 脚本挂死（网络被墙/域名不可达）时不会触发 onerror，必须自己兜一个超时出口 */
+const LOAD_TIMEOUT_MS = 12000;
+
+function clearTimer() {
+  if (timeoutTimer) {
+    window.clearTimeout(timeoutTimer);
+    timeoutTimer = 0;
+  }
+}
 
 async function init() {
   error.value = "";
+  loading.value = true;
+  clearTimer();
+  timeoutTimer = window.setTimeout(() => {
+    if (loading.value) {
+      loading.value = false;
+      error.value = "地图加载超时：百度地图 SDK 未返回，请检查网络或 AK 是否有效";
+    }
+  }, LOAD_TIMEOUT_MS);
   try {
     const { ak, vendor } = await MapConfigAPI.get();
+    if (!ak) {
+      // AK 由后端下发（sys_config 的 baidu.map.ak），前端不写死，这里必须给出可操作的出口
+      error.value = "未配置百度地图 AK：请在「系统配置」里新增 baidu.map.ak（浏览器端 AK）后重试";
+      return;
+    }
     provider = createMapProvider(vendor);
     await provider.load(ak);
     if (!mapRef.value) {
@@ -62,9 +91,13 @@ async function init() {
       zoom: props.zoom,
       scrollWheelZoom: props.scrollWheelZoom,
     });
+    error.value = "";
     emit("ready", { provider, map });
   } catch (e: any) {
     error.value = e?.message || "地图初始化失败";
+  } finally {
+    clearTimer();
+    loading.value = false;
   }
 }
 
@@ -72,6 +105,7 @@ onMounted(init);
 
 onBeforeUnmount(() => {
   // GL SDK 无官方 dispose 入口，解除引用交由 GC 回收 WebGL 上下文（全站既有口径）
+  clearTimer();
   map = null;
   provider = null;
 });
@@ -85,12 +119,17 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 
-.map-container__error {
+.map-container__mask {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--content-bg);
+}
+
+.map-container__hint {
+  font-size: var(--font-aux);
+  color: var(--text-caption);
 }
 </style>
