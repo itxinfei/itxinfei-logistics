@@ -48,6 +48,8 @@
   --chart-8: #8A93A0;
 
   /* 圆角（对齐 DESIGN.md §4.2） */
+  /* xs 专给 18–24px 的小徽标/键帽/角标：8 对它们太圆，4 才不像药丸 */
+  --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -117,6 +119,11 @@
   --font-body: 14px;
   --font-aux: 13px;
   --font-tip: 12px;
+
+  /* 超大号展示数字：只有错误页（404/403）的编码和它的响应式档位用，正文和标题不许引用 */
+  --font-numeral-xl: 112px;
+  --font-numeral-lg: 84px;
+  --font-numeral-md: 68px;
 
   /* 动效曲线（DESIGN.md §6.1） */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);

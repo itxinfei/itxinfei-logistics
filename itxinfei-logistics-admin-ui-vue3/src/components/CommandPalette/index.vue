@@ -144,16 +144,16 @@ const handleInputKeydown: (evt: KeyboardEvent | Event) => void = (evt) => {
 <style scoped>
 .command-palette-trigger {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   justify-content: space-between;
   width: 150px;
   height: 28px;
-  padding: 0 8px 0 10px;
+  padding: 0 var(--space-2);
   user-select: none;
   background: var(--el-fill-color-extra-light);
   border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   transition:
     background-color 0.16s,
     border-color 0.16s;
@@ -161,7 +161,7 @@ const handleInputKeydown: (evt: KeyboardEvent | Event) => void = (evt) => {
 
 .command-palette-trigger__left {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1);
   align-items: center;
   min-width: 0;
 }
@@ -177,7 +177,7 @@ const handleInputKeydown: (evt: KeyboardEvent | Event) => void = (evt) => {
 .command-palette-trigger__text {
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 12px;
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
   white-space: nowrap;
 }
@@ -187,14 +187,14 @@ const handleInputKeydown: (evt: KeyboardEvent | Event) => void = (evt) => {
   align-items: center;
   justify-content: center;
   height: 18px;
-  padding: 0 6px;
-  font-size: 11px;
+  padding: 0 var(--space-1);
+  font-size: var(--font-tip);
   line-height: 1;
   color: var(--el-text-color-placeholder);
   white-space: nowrap;
   background: var(--el-bg-color-overlay);
   border: 1px solid var(--el-border-color);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .command-palette-trigger:focus-visible {
@@ -210,21 +210,23 @@ const handleInputKeydown: (evt: KeyboardEvent | Event) => void = (evt) => {
 .command-palette-dialog {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-3);
+  /* 弹层挂在顶栏工具条项里，会继承那边给图标按钮写的 text-align: center，结果列表整片居中，这里显式拉回左对齐 */
+  text-align: left;
 }
 
 .command-palette-input :deep(.el-input__wrapper) {
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .command-palette-input__suffix {
   display: inline-flex;
-  gap: 10px;
+  gap: var(--space-2);
   align-items: center;
 }
 
 .command-palette-input__suffix :deep([class^="i-svg:"]) {
-  font-size: 16px;
+  font-size: var(--font-sub);
   color: var(--el-text-color-secondary);
 }
 
@@ -238,7 +240,7 @@ const handleInputKeydown: (evt: KeyboardEvent | Event) => void = (evt) => {
 }
 
 .command-palette-empty {
-  padding: 24px 0;
+  padding: var(--space-6) 0;
   color: var(--el-text-color-secondary);
   text-align: center;
 }
@@ -246,16 +248,16 @@ const handleInputKeydown: (evt: KeyboardEvent | Event) => void = (evt) => {
 .command-palette-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
 .command-palette-item {
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
   cursor: pointer;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 
 .command-palette-item:hover {
@@ -267,27 +269,27 @@ const handleInputKeydown: (evt: KeyboardEvent | Event) => void = (evt) => {
 }
 
 .command-palette-item__title {
-  font-size: 14px;
+  font-size: var(--font-body);
   color: var(--el-text-color-primary);
 }
 
 .command-palette-item__path {
-  margin-top: 2px;
-  font-size: 12px;
+  margin-top: var(--space-1);
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
 }
 
 .command-palette-hints {
   display: flex;
-  gap: 14px;
+  gap: var(--space-3);
   align-items: center;
-  padding-top: 10px;
+  padding-top: var(--space-2);
   border-top: 1px solid var(--el-border-color-lighter);
 }
 
 .command-palette-hint {
   display: inline-flex;
-  gap: 6px;
+  gap: var(--space-1);
   align-items: center;
 }
 
@@ -296,19 +298,19 @@ const handleInputKeydown: (evt: KeyboardEvent | Event) => void = (evt) => {
   align-items: center;
   justify-content: center;
   height: 24px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   background: var(--el-bg-color-overlay);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .command-palette-hint__key :deep([class^="i-svg:"]) {
-  font-size: 14px;
+  font-size: var(--font-body);
   color: var(--el-text-color-secondary);
 }
 
 .command-palette-hint__text {
-  font-size: 12px;
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
 }
 </style>

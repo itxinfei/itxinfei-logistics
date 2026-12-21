@@ -532,30 +532,30 @@ function handleCloseDrawer(): void {
   }
 
   :deep(.el-drawer__footer) {
-    padding: 12px 18px 16px;
+    padding: var(--space-3) var(--space-4) var(--space-4);
     border-top: 1px solid var(--el-border-color-lighter);
   }
 }
 
 .layout-settings__content {
   flex: 1 1 auto;
-  padding: 16px 18px 20px;
+  padding: var(--space-4) var(--space-4) var(--space-5);
   overflow-y: auto;
   color: var(--el-text-color-regular);
 }
 
 .layout-settings__section {
   & + & {
-    margin-top: 20px;
+    margin-top: var(--space-5);
   }
 
   .layout-settings__item {
     display: flex;
-    gap: 12px;
+    gap: var(--space-3);
     align-items: center;
     justify-content: space-between;
     min-height: 42px;
-    padding: 8px 0;
+    padding: var(--space-2) 0;
     border-bottom: 1px solid var(--el-border-color-lighter);
 
     &:last-child {
@@ -572,12 +572,12 @@ function handleCloseDrawer(): void {
   .layout-settings__item--sidebar-color {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 14px;
-    padding: 12px;
-    margin-top: 12px;
+    column-gap: var(--space-3);
+    padding: var(--space-3);
+    margin-top: var(--space-3);
     background: var(--el-fill-color-extra-light);
     border: 1px solid var(--el-border-color-lighter);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
 
     .layout-settings__item-label {
       min-width: 64px;
@@ -594,7 +594,7 @@ function handleCloseDrawer(): void {
       margin-right: 0;
 
       & + .el-radio {
-        margin-left: 18px;
+        margin-left: var(--space-4);
       }
     }
 
@@ -610,8 +610,8 @@ function handleCloseDrawer(): void {
   .layout-settings__item--block {
     display: block;
     min-height: 0;
-    padding-top: 10px;
-    padding-bottom: 12px;
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-3);
 
     border-bottom: 1px solid var(--el-border-color-lighter);
   }
@@ -619,10 +619,10 @@ function handleCloseDrawer(): void {
 
 .layout-settings__section-title {
   display: flex;
-  gap: 10px;
+  gap: var(--space-2);
   align-items: center;
-  margin-bottom: 12px;
-  font-size: 13px;
+  margin-bottom: var(--space-3);
+  font-size: var(--font-aux);
   font-weight: 600;
   line-height: 1;
   color: var(--el-text-color-primary);
@@ -642,15 +642,15 @@ function handleCloseDrawer(): void {
 }
 
 .layout-settings__card {
-  margin-top: 14px;
+  margin-top: var(--space-3);
 }
 
 .layout-settings__card-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
-  font-size: 12px;
+  margin-bottom: var(--space-2);
+  font-size: var(--font-tip);
   color: var(--el-text-color-regular);
 
   > span {
@@ -661,7 +661,7 @@ function handleCloseDrawer(): void {
 .settings-footer {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 
   .el-button {
     margin: 0;
@@ -671,17 +671,17 @@ function handleCloseDrawer(): void {
 .palette-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 .palette-option {
   display: grid;
-  gap: 5px;
+  gap: var(--space-1);
   align-content: center;
   justify-items: start;
   width: 100%;
   height: 44px;
-  padding: 6px 8px;
+  padding: var(--space-1) var(--space-2);
   font: inherit;
   color: var(--el-text-color-regular);
   text-align: left;
@@ -689,7 +689,7 @@ function handleCloseDrawer(): void {
   cursor: pointer;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   transition:
     background-color 0.18s,
     border-color 0.18s,
@@ -703,7 +703,6 @@ function handleCloseDrawer(): void {
   &.is-active {
     background: var(--el-color-primary-light-9);
     border-color: var(--el-color-primary-light-5);
-    box-shadow: inset 0 0 0 1px var(--el-color-primary-light-5);
   }
 }
 
@@ -711,7 +710,7 @@ function handleCloseDrawer(): void {
   width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 12px;
+  font-size: var(--font-tip);
   font-weight: 700;
   line-height: 1.1;
   color: var(--el-text-color-primary);
@@ -727,10 +726,9 @@ function handleCloseDrawer(): void {
 .palette-option__dot {
   width: 10px;
   height: 10px;
-  margin-left: -2px;
+  margin-left: calc(var(--space-1) * -0.5);
   border: 1px solid var(--el-bg-color);
   border-radius: 50%;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 4%);
 
   &:first-child {
     margin-left: 0;
@@ -739,24 +737,24 @@ function handleCloseDrawer(): void {
 
 .custom-color-trigger {
   display: inline-flex;
-  gap: 3px;
+  gap: var(--space-1);
   align-items: center;
   height: 24px;
-  padding: 0 6px 0 8px;
+  padding: 0 var(--space-1) 0 var(--space-2);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
   appearance: none;
   cursor: pointer;
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   transition:
     color 0.18s,
     background-color 0.18s;
 
   .el-icon {
-    font-size: 12px;
+    font-size: var(--font-tip);
     transition: transform 0.18s;
   }
 
@@ -772,19 +770,19 @@ function handleCloseDrawer(): void {
 }
 
 .custom-colors-panel {
-  padding: 10px;
-  margin-top: 8px;
+  padding: var(--space-2);
+  margin-top: var(--space-2);
   background: var(--el-fill-color-blank);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .custom-colors-panel__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
-  font-size: 12px;
+  margin-bottom: var(--space-2);
+  font-size: var(--font-tip);
   color: var(--el-text-color-placeholder);
 
   span:first-child {
@@ -796,23 +794,23 @@ function handleCloseDrawer(): void {
 .custom-color-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .custom-color-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 28px;
-  gap: 6px;
+  gap: var(--space-1);
   align-items: center;
   min-height: 34px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .custom-color-row__label {
-  font-size: 12px;
+  font-size: var(--font-tip);
   font-weight: 700;
   color: var(--el-text-color-regular);
 }
@@ -822,7 +820,7 @@ function handleCloseDrawer(): void {
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  font-size: 12px;
+  font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
   white-space: nowrap;
 }
@@ -835,17 +833,17 @@ function handleCloseDrawer(): void {
 .custom-color-row :deep(.el-color-picker__trigger) {
   width: 28px;
   height: 28px;
-  padding: 2px;
+  padding: var(--space-1);
   border-color: var(--el-border-color);
 }
 
 .settings-layout-select {
-  padding-top: 10px;
+  padding-top: var(--space-2);
 
   .settings-layout-select__grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--space-2);
   }
 }
 
@@ -856,7 +854,7 @@ function handleCloseDrawer(): void {
   cursor: pointer;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   transition:
     background-color 0.18s,
     border-color 0.18s,
@@ -871,7 +869,7 @@ function handleCloseDrawer(): void {
     position: relative;
     width: 54px;
     height: 34px;
-    margin: 8px auto 4px;
+    margin: var(--space-2) auto var(--space-1);
   }
 
   .settings-layout-preview__header {
@@ -881,7 +879,7 @@ function handleCloseDrawer(): void {
     left: 0;
     height: 8px;
     background: var(--el-color-primary);
-    border-radius: 2px;
+    border-radius: var(--radius-xs);
   }
 
   .settings-layout-preview__sidebar {
@@ -889,7 +887,7 @@ function handleCloseDrawer(): void {
     left: 0;
     width: 12px;
     background: var(--el-color-primary);
-    border-radius: 2px;
+    border-radius: var(--radius-xs);
   }
 
   .settings-layout-preview__sub-sidebar {
@@ -900,17 +898,17 @@ function handleCloseDrawer(): void {
     width: 14px;
     background: var(--el-color-primary-light-9);
     border: 1px solid var(--el-color-primary-light-6);
-    border-radius: 2px;
+    border-radius: var(--radius-xs);
   }
 
   .settings-layout-preview__main {
     position: absolute;
-    background:
+    background-color: var(--el-fill-color-lighter);
+    background-image:
       linear-gradient(var(--el-fill-color-light) 0 0) 7px 7px / 18px 3px no-repeat,
-      linear-gradient(var(--el-fill-color-light) 0 0) 7px 14px / 24px 3px no-repeat,
-      var(--el-fill-color-lighter);
+      linear-gradient(var(--el-fill-color-light) 0 0) 7px 14px / 24px 3px no-repeat;
     border: 1px solid var(--el-border-color-extra-light);
-    border-radius: 2px;
+    border-radius: var(--radius-xs);
   }
 
   .settings-layout-select__name {
@@ -918,7 +916,7 @@ function handleCloseDrawer(): void {
     right: 0;
     bottom: 5px;
     left: 0;
-    font-size: 10px;
+    font-size: var(--font-tip);
     font-weight: 500;
     color: var(--el-text-color-regular);
     text-align: center;
@@ -934,7 +932,7 @@ function handleCloseDrawer(): void {
     justify-content: center;
     width: 15px;
     height: 15px;
-    font-size: 10px;
+    font-size: var(--font-tip);
     color: var(--el-color-primary);
     background: var(--el-color-primary-light-9);
     border: 1px solid var(--el-color-primary-light-5);
@@ -1004,7 +1002,6 @@ function handleCloseDrawer(): void {
   &.is-active {
     background: var(--el-color-primary-light-9);
     border-color: var(--el-color-primary-light-5);
-    box-shadow: inset 0 0 0 1px var(--el-color-primary-light-6);
 
     .settings-layout-select__name {
       font-weight: 600;
@@ -1016,23 +1013,23 @@ function handleCloseDrawer(): void {
 .settings-tabs-style {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .settings-tabs-style__option {
   display: grid;
-  gap: 6px;
+  gap: var(--space-1);
   align-content: center;
   justify-items: center;
   height: 58px;
-  padding: 7px 6px;
+  padding: var(--space-2) var(--space-1);
   font: inherit;
   color: var(--el-text-color-regular);
   appearance: none;
   cursor: pointer;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   transition:
     background-color 0.16s,
     border-color 0.16s;
@@ -1053,7 +1050,7 @@ function handleCloseDrawer(): void {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 12px;
+  font-size: var(--font-tip);
   font-weight: 600;
   line-height: 1.1;
   white-space: nowrap;
@@ -1076,7 +1073,7 @@ function handleCloseDrawer(): void {
 }
 
 .settings-tabs-style__preview--line {
-  gap: 4px;
+  gap: var(--space-1);
   align-items: flex-end;
   border-bottom: 1px solid var(--el-border-color-lighter);
 
@@ -1094,14 +1091,14 @@ function handleCloseDrawer(): void {
 }
 
 .settings-tabs-style__preview--card {
-  gap: 4px;
+  gap: var(--space-1);
 
   i {
     width: 14px;
     height: 12px;
     background: transparent;
     border-color: transparent;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
 
     &:nth-child(2) {
       background: var(--el-color-primary-light-9);

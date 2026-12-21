@@ -546,7 +546,7 @@ useContextMenuManager();
   align-items: center;
   width: 100%;
   height: $tags-view-height;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   background-color: var(--content-bg);
   border-bottom: 1px solid var(--card-border);
 }
@@ -563,7 +563,7 @@ useContextMenuManager();
 
 .layout-tabs__list {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   align-items: center;
   height: 100%;
 }
@@ -572,17 +572,17 @@ useContextMenuManager();
   position: relative;
   display: inline-flex;
   flex-shrink: 0;
-  gap: 6px;
+  gap: var(--space-1);
   align-items: center;
   height: 26px;
-  padding: 0 12px;
-  font-size: 13px;
+  padding: 0 var(--space-3);
+  font-size: var(--font-aux);
   color: var(--el-text-color-regular);
   cursor: pointer;
   user-select: none;
-  background: #f8fafc;
+  background: var(--surface-page);
   border: 1px solid var(--card-border);
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   transition:
     color 0.15s ease,
     background-color 0.15s ease,
@@ -606,9 +606,9 @@ useContextMenuManager();
     justify-content: center;
     width: 16px;
     height: 16px;
-    margin-left: 1px;
+    margin-left: var(--space-1);
     font-size: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     opacity: 0;
     transition:
       opacity 0.12s ease,
@@ -668,12 +668,12 @@ useContextMenuManager();
 
 .layout-tabs--line {
   .layout-tabs__list {
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   .layout-tabs__item {
     height: 100%;
-    padding: 0 8px;
+    padding: 0 var(--space-2);
     color: var(--el-text-color-secondary);
     background: transparent;
     border: 0;
@@ -696,7 +696,7 @@ useContextMenuManager();
       color: var(--el-text-color-primary);
       background: var(--el-fill-color-lighter);
       border-color: transparent;
-      border-radius: 4px 4px 0 0;
+      border-radius: var(--radius-xs) var(--radius-xs) 0 0;
     }
 
     &.is-active {
@@ -713,16 +713,16 @@ useContextMenuManager();
 
 .layout-tabs--card {
   .layout-tabs__list {
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   .layout-tabs__item {
     height: 28px;
-    padding: 0 10px;
+    padding: 0 var(--space-2);
     color: var(--el-text-color-secondary);
     background: transparent;
     border-color: transparent;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
 
     &:hover {
       color: var(--el-text-color-primary);
@@ -741,10 +741,10 @@ useContextMenuManager();
 .layout-tabs__actions {
   display: flex;
   flex-shrink: 0;
-  gap: 4px;
+  gap: var(--space-1);
   align-items: center;
   height: 100%;
-  padding-left: 8px;
+  padding-left: var(--space-2);
 
   .layout-tabs__action {
     display: inline-flex;
@@ -759,7 +759,7 @@ useContextMenuManager();
     cursor: pointer;
     background: transparent;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     transition:
       color 0.15s ease,
       background-color 0.15s ease;
@@ -775,13 +775,13 @@ useContextMenuManager();
     }
 
     :deep(.el-icon) {
-      color: currentcolor;
-      --color: currentcolor;
+      color: currentColor;
+      --color: currentColor;
     }
 
     .icon-16 {
-      color: currentcolor;
-      background-color: currentcolor;
+      color: currentColor;
+      background-color: currentColor;
     }
   }
 }
@@ -795,7 +795,7 @@ useContextMenuManager();
   flex-shrink: 0;
   width: 14px;
   height: 14px;
-  margin-right: 6px;
+  margin-right: var(--space-1);
   opacity: 0.55;
 
   &.el-icon {
@@ -808,24 +808,24 @@ useContextMenuManager();
   position: fixed;
   z-index: 3000;
   min-width: 150px;
-  padding: 6px;
+  padding: var(--space-1);
   margin: 0;
-  font-size: 13px;
+  font-size: var(--font-aux);
   color: var(--el-text-color-primary);
   list-style-type: none;
   background: var(--el-bg-color-overlay);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   box-shadow: var(--el-box-shadow);
 
   li {
     display: flex;
-    gap: 10px;
+    gap: var(--space-2);
     align-items: center;
-    padding: 7px 10px;
-    margin: 1px 0;
+    padding: var(--space-2);
+    margin: 0;
     cursor: pointer;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     transition: background-color 0.15s ease;
 
     &:hover {
