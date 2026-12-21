@@ -338,6 +338,70 @@ class OrgServiceTest {
         verify(orgMapper).update(eq(null), any());
     }
 
+    // ---------- relocate（K1 网点搬家） ----------
+
+    @Test
+    @DisplayName("relocate：改 parent_id 并整棵子树平移 treePath")
+    void testRelocateMovesSubTreeAndParent() {
+        CoreOrg self = org(2L, 1L, "华南");
+        self.setTreePath(",1,2,");
+        when(orgMapper.selectById(2L)).thenReturn(self);
+
+        CoreOrg newParent = org(4L, 0L, "华北");
+        newParent.setTreePath(",");
+        when(orgMapper.selectById(4L)).thenReturn(newParent);
+
+        List<CoreOrg> subTree = new ArrayList<>();
+        subTree.add(self);
+        CoreOrg grand = org(3L, 2L, "深圳");
+        grand.setTreePath(",1,2,3,");
+        subTree.add(grand);
+        when(orgMapper.selectList(any())).thenReturn(subTree);
+
+        service.relocate(2L, 4L);
+
+        ArgumentCaptor<CoreOrg> captor = ArgumentCaptor.forClass(CoreOrg.class);
+        // moveSubTree 内本节点 + 1 个后代各一次 updateById
+        verify(orgMapper, times(2)).updateById(captor.capture());
+        assertEquals(",2,", captor.getAllValues().get(0).getTreePath(), "本节点挂到根前缀下");
+        assertEquals(",2,3,", captor.getAllValues().get(1).getTreePath(), "后代前缀随之平移");
+        verify(orgMapper).update(eq(null), any());
+    }
+
+    @Test
+    @DisplayName("relocate：自身设为上级、下级成环、目标不存在均拒绝")
+    void testRelocateGuards() {
+        CoreOrg self = org(1L, 0L, "总部");
+        self.setTreePath(",");
+        when(orgMapper.selectById(1L)).thenReturn(self);
+        assertTrue(assertThrows(BizException.class, () -> service.relocate(1L, 1L)).getMessage()
+                .contains("自身设为上级"));
+
+        CoreOrg child = org(2L, 1L, "华南");
+        child.setTreePath(",1,2,");
+        when(orgMapper.selectById(2L)).thenReturn(child);
+        assertTrue(assertThrows(BizException.class, () -> service.relocate(1L, 2L)).getMessage()
+                .contains("下级组织下"));
+
+        when(orgMapper.selectById(9L)).thenReturn(null);
+        assertTrue(assertThrows(BizException.class, () -> service.relocate(1L, 9L)).getMessage()
+                .contains("上级组织不存在"));
+    }
+
+    @Test
+    @DisplayName("relocate：缺 treePath 或记录不存在拒绝")
+    void testRelocateRequiresPathAndExists() {
+        when(orgMapper.selectById(8L)).thenReturn(null);
+        assertTrue(assertThrows(BizException.class, () -> service.relocate(8L, 0L)).getMessage()
+                .contains("组织不存在"));
+
+        CoreOrg noPath = org(7L, 0L, "孤儿网点");
+        noPath.setTreePath(null);
+        when(orgMapper.selectById(7L)).thenReturn(noPath);
+        assertTrue(assertThrows(BizException.class, () -> service.relocate(7L, 0L)).getMessage()
+                .contains("缺少树路径"));
+    }
+
     // ---------- remove ----------
 
     @Test

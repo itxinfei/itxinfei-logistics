@@ -118,6 +118,29 @@ public class OrgService {
     }
 
     /**
+     * 搬迁组织到新的上级：整棵子树重算 tree_path，并落 parent_id 本身。
+     *
+     * <p>K1 网点「搬家」的独立入口（《107》§SPEC-4.2），与 {@link #update} 共用
+     * {@link #moveSubTree} 的移动算法，不复制一份实现。层级/自提点口径沿用组织域既有规则。</p>
+     */
+    @CacheEvict(cacheNames = {"org", "orgList"}, allEntries = true)
+    public void relocate(Long id, Long newParentId) {
+        CoreOrg self = orgMapper.selectById(id);
+        if (self == null) {
+            throw new BizException("组织不存在");
+        }
+        long target = newParentId == null ? 0L : newParentId;
+        // moveSubTree 依赖自身旧路径做前缀替换，缺失时无法安全搬迁
+        if (self.getTreePath() == null || self.getTreePath().isBlank()) {
+            throw new BizException("该机构缺少树路径，无法搬迁");
+        }
+        moveSubTree(self, target);
+        orgMapper.update(null, Wrappers.<CoreOrg>lambdaUpdate()
+                .set(CoreOrg::getParentId, target)
+                .eq(CoreOrg::getId, id));
+    }
+
+    /**
      * 自提点口径守卫：org_type=5 必须带归属村。
      */
     private void checkPickupPoint(CoreOrg org) {

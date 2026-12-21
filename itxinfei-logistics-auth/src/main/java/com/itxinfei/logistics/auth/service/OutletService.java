@@ -46,6 +46,7 @@ public class OutletService {
 
     private final CoreOrgMapper orgMapper;
     private final OrgQueryService orgQueryService;
+    private final OrgService orgService;
     private final StringRedisTemplate redis;
 
     /**
@@ -202,6 +203,15 @@ public class OutletService {
             log.warn("[网点] 幂等键写入失败，本次按未处理放行：{}", e.getMessage());
             return true;
         }
+    }
+
+    /**
+     * 网点搬家：调整 parent_id 并整棵子树重算 tree_path（《107》§SPEC-4.2）。
+     * 先过本网可见范围校验，再复用组织域移动算法，层级口径不在此另立。
+     */
+    public void relocate(Long id, Long newParentId) {
+        requireVisible(id);
+        orgService.relocate(id, newParentId);
     }
 
     // ---------------- 私有方法 ----------------
