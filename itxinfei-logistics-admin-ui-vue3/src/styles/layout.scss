@@ -188,10 +188,11 @@
     font-size: 14px;
   }
 
-  // 一级目录标题：15px 加粗 + 更深文字色，与二级项一眼可分
-  > .el-sub-menu > .el-sub-menu__title span {
+  // 一级目录标题与顶级直挂叶子：15px 加粗 + 更深文字色，与下级一眼可分
+  .menu-node[data-depth="0"] > .el-sub-menu > .el-sub-menu__title span.ml-1,
+  .menu-node[data-depth="0"] > .el-menu-item span.ml-1 {
     font-size: 15px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--el-text-color-primary);
   }
 
@@ -204,40 +205,107 @@
 
 }
 
-/* 二级菜单：缩进 + 左侧浅色引导线共同表达层级；选中项由高亮背景表达 */
+/* 菜单层级：缩进台阶（二级 40 / 三级 58）+ 字号字重递减 + 组内引导线。
+   此前二级、三级共用 padding-left 40px，层级在视觉上完全重合，看不出所属关系；
+   现按 Ant Design 导航规范「一级与最后一级必须视觉可区分」做三级梯度。
+   选中项仍由主色文字 + 高亮背景表达，不加左侧彩色竖条（DESIGN.md §10）。 */
 .layout-root .layout-sidebar {
+  // 嵌套子菜单容器：作为引导线的定位基准
   .el-sub-menu .el-menu {
     position: relative;
-
-    // 嵌套层级引导线：贯穿整组二级项（el-menu 为嵌套容器）
-    &::before {
-      position: absolute;
-      top: 2px;
-      bottom: 2px;
-      left: 27px;
-      width: 1px;
-      content: "";
-      background-color: var(--el-border-color);
-    }
   }
 
-  .el-sub-menu .el-menu .el-menu-item {
-    height: 38px;
+  // 二级：页面项（36px / 14px / 500）
+  .menu-node[data-depth="1"] > .el-menu-item,
+  .menu-node[data-depth="1"] > .el-sub-menu > .el-sub-menu__title {
+    height: 36px;
     padding-left: 40px;
-    line-height: 38px;
+    line-height: 36px;
 
-    // 二级项热区 38→44px：上下各 3px（一级规则只覆盖 2px，此处补足）
+    // 热区 36→44px：上下各 4px，视觉高度不变
     &::before {
-      inset: -3px 0;
+      inset: -4px 0;
+    }
+
+    span.ml-1 {
+      font-size: var(--font-body);
+      font-weight: var(--font-weight-medium);
     }
 
     .layout-menu-icon {
       width: 16px;
       min-width: 16px;
       height: 16px;
-      margin-right: 6px;
+      margin-right: var(--space-1);
       font-size: 16px;
     }
+  }
+
+  // 三级：末级页面（32px / 13px / 常规，再缩进 18px 形成台阶）
+  .menu-node[data-depth="2"] > .el-menu-item,
+  .menu-node[data-depth="2"] > .el-sub-menu > .el-sub-menu__title {
+    height: 32px;
+    padding-left: 58px;
+    line-height: 32px;
+
+    // 热区 32→44px：上下各 6px
+    &::before {
+      inset: -6px 0;
+    }
+
+    span.ml-1 {
+      font-size: var(--font-aux);
+      font-weight: var(--font-weight-regular);
+      color: var(--el-text-color-regular);
+    }
+
+    .layout-menu-icon {
+      width: 14px;
+      min-width: 14px;
+      height: 14px;
+      margin-right: var(--space-1);
+      font-size: 14px;
+    }
+  }
+
+  // 组内引导线：与父级图标同列，贯穿整组子项
+  .menu-node[data-depth="0"] > .el-sub-menu > .el-menu::before,
+  .menu-node[data-depth="1"] > .el-sub-menu > .el-menu::before {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    width: 1px;
+    content: "";
+    background-color: var(--el-border-color);
+  }
+
+  // 二级组引导线对齐一级图标中心（20 + 9）
+  .menu-node[data-depth="0"] > .el-sub-menu > .el-menu::before {
+    left: 27px;
+  }
+
+  // 三级组引导线对齐二级图标中心（40 + 8）
+  .menu-node[data-depth="1"] > .el-sub-menu > .el-menu::before {
+    left: 47px;
+  }
+}
+
+/* 折叠态：菜单只剩图标，缩进台阶必须让位给居中图标，避免图标被 padding 顶偏 */
+.layout-root .layout-sidebar .el-menu--collapse {
+  .menu-node > .el-menu-item,
+  .menu-node > .el-sub-menu > .el-sub-menu__title {
+    justify-content: center;
+    padding-left: 0;
+  }
+}
+
+/* 折叠态悬浮弹层（teleported）：弹层宽度自适应，层级台阶改用统一的紧凑缩进 */
+.el-menu--popup {
+  .menu-node[data-depth] > .el-menu-item,
+  .menu-node[data-depth] > .el-sub-menu > .el-sub-menu__title {
+    height: 36px;
+    padding-left: var(--space-5);
+    line-height: 36px;
   }
 }
 

@@ -1,5 +1,5 @@
 <template>
-  <div v-if="!item.meta || !item.meta.hidden">
+  <div v-if="!item.meta || !item.meta.hidden" class="menu-node" :data-depth="depth">
     <template v-if="leafMenu">
       <el-menu-item
         v-if="leafMenu.meta"
@@ -41,6 +41,7 @@
         :key="child.path"
         :is-nest="true"
         :item="child"
+        :depth="depth + 1"
         :base-path="resolvePath(child.path)"
       />
     </el-sub-menu>
@@ -82,6 +83,12 @@ const props = defineProps({
   isNest: {
     type: Boolean,
     default: false,
+  },
+
+  /** 菜单层级深度（0 = 一级目录/顶级页面），供 layout.scss 按 data-depth 分级排版 */
+  depth: {
+    type: Number,
+    default: 0,
   },
 });
 
