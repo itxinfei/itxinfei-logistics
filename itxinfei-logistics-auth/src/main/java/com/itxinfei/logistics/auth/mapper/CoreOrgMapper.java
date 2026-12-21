@@ -4,10 +4,14 @@ import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.itxinfei.logistics.auth.dto.OutletNearbyVO;
 import com.itxinfei.logistics.auth.entity.CoreOrg;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+
+import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * 组织 Mapper。走租户插件自动隔离。
@@ -48,4 +52,31 @@ public interface CoreOrgMapper extends BaseMapper<CoreOrg> {
                             @Param("keyword") String keyword,
                             @Param("latitude") String latitude,
                             @Param("longitude") String longitude);
+
+    /**
+     * K1 村级网点：查距指定坐标最近、且有经纬度的网点，按距离升序。
+     * 距离用 ST_DISTANCE（度）×111195/1000 折算为公里；无经纬度的网点不参与（弱网桩场景）。
+     * 包一层子查询是为了把半径过滤放在 WHERE（而非 HAVING），避免与租户插件追加条件冲突。
+     */
+    @Select("""
+            <script>
+            SELECT t.id, t.name, t.address, t.longitude, t.latitude, t.level, t.biz_mode,
+                   t.service_radius_km, t.business_hours, t.contact_name, t.contract_number, t.distance_km
+            FROM (
+                SELECT id, name, address, longitude, latitude, level, biz_mode, service_radius_km,
+                       business_hours, contact_name, contract_number,
+                       (ST_DISTANCE(POINT(CAST(latitude AS DECIMAL(10,6)), CAST(longitude AS DECIMAL(10,6))),
+                        POINT(CAST(#{latitude} AS DECIMAL(10,6)), CAST(#{longitude} AS DECIMAL(10,6)))) * 111195 / 1000) AS distance_km
+                FROM sys_org
+                WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+            ) t
+            WHERE t.distance_km &lt;= #{radiusKm}
+            ORDER BY t.distance_km ASC
+            LIMIT #{limit}
+            </script>
+            """)
+    List<OutletNearbyVO> listNearby(@Param("latitude") BigDecimal latitude,
+                                   @Param("longitude") BigDecimal longitude,
+                                   @Param("radiusKm") BigDecimal radiusKm,
+                                   @Param("limit") int limit);
 }

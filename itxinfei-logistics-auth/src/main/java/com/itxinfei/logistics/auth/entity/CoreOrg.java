@@ -78,6 +78,35 @@ public class CoreOrg {
     /** 营业时间 */
     private String businessHours;
 
+    // ===== 村级三级网点扩展字段（《107》§SPEC-3.1，落点 sys_org；迁移 V20261221_1237）=====
+
+    /** 行政层级：1县级 2镇级 3村级。与 orgType（经营类型）正交，不是同一套编码 */
+    private Integer level;
+
+    /** 经营性质：1自营 2加盟 3合作自提点 4自提柜 5快递代收点（见 OrgBizMode） */
+    private Integer bizMode;
+
+    /** 最大包裹容量 */
+    private Integer capacity;
+
+    /** 当前包裹数（冗余字段，入库 +1 / 出库 -1） */
+    private Integer currentStock;
+
+    /** 库存预警百分比，默认 80 */
+    private Integer alertThreshold;
+
+    /** 服务半径（km）；为空时按层级默认 县15/镇8/村5（《91》§SPEC-3.7） */
+    private BigDecimal serviceRadiusKm;
+
+    /** 补贴规则 id（预留，K3 /《111》） */
+    private Long subsidyRuleId;
+
+    /** 弱网适配模式：0=4G正常 1=离线优先 */
+    private Integer weaknet;
+
+    /** 网点联系人（联系电话沿用 contractNumber） */
+    private String contactName;
+
     /** 子组织（仅树形查询时装配，非表字段） */
     @TableField(exist = false)
     private List<CoreOrg> children;

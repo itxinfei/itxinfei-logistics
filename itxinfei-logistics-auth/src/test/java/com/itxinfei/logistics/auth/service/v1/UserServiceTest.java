@@ -70,6 +70,8 @@ class UserServiceTest {
     @Mock private StpInterfaceImpl stpInterface;
     @Mock private StringRedisTemplate redis;
     @Mock private DispatchSmsFeign dispatchSmsFeign;
+    /** FEAT-022：UserService 新增的可见机构范围依赖（提交 07b4b460 引入），构造器第 9 参 */
+    @Mock private com.itxinfei.logistics.auth.service.internal.OrgQueryService orgQueryService;
     @Mock private IPage<AuthUser> page;
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
@@ -88,7 +90,7 @@ class UserServiceTest {
     @BeforeEach
     void setUp() {
         service = new UserService(userMapper, userRoleMapper, roleMapper, orgMapper,
-                stationMapper, stpInterface, redis, dispatchSmsFeign);
+                stationMapper, stpInterface, redis, dispatchSmsFeign, orgQueryService);
         ReflectionTestUtils.setField(service, "smsCodeEnabled", false);
         // 默认按 fixed 模式跑既有用例（固定码断言）；log/channel 分支在各自用例里显式覆盖
         ReflectionTestUtils.setField(service, "smsMode", "fixed");
