@@ -21,7 +21,7 @@
           <template v-if="searchMode">
             <div class="area-aside__results-head">
               <span>搜索结果（{{ results.length }}）</span>
-              <el-link type="primary" :underline="false" @click="resetSearch">返回层级树</el-link>
+              <el-link type="primary" underline="never" @click="resetSearch">返回层级树</el-link>
             </div>
             <ElScrollbar class="area-aside__results">
               <div
@@ -161,7 +161,7 @@
             <!-- 列宽预算：下级表格在 1280 档宽约 714px，各列下限之和需 <= 700，否则 Element Plus 会整列隐藏 -->
             <el-table-column label="名称" min-width="140" align="center">
               <template #default="scope">
-                <el-link type="primary" :underline="false" @click="selectArea(scope.row as Area)">
+                <el-link type="primary" underline="never" @click="selectArea(scope.row as Area)">
                   {{ scope.row.name }}
                 </el-link>
               </template>

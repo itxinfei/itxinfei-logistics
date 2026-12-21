@@ -71,7 +71,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="登记时间" width="140" align="center">
+          <el-table-column label="登记时间" width="170" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ formatTime(scope.row.createTime) }}</span>
             </template>

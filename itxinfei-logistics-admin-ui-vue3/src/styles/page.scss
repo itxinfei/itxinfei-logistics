@@ -217,10 +217,11 @@
 
 .page-content {
   display: flex;
-  // 卡片高度跟随内容：行少时不再被拉伸成一屏大白板（行多时由 layout-content 整页滚动）
-  flex: 0 1 auto;
+  // 卡片占满可用高度：行少时也铺满整屏，避免"半截卡片 + 下方一大块灰"；
+  // min-height: min-content 保证行多时卡片随内容长高、由外层整页滚动，绝不裁表格。
+  flex: 1 1 auto;
   flex-direction: column;
-  min-height: 0;
+  min-height: min-content;
   overflow: hidden;
 
   /*
@@ -319,10 +320,11 @@
   }
 }
 
-/* 与上方表格拉开与 .page-search 同口径的间距（原来 0，分页几乎贴着表格下边框） */
+/* 与上方表格拉开与 .page-search 同口径的间距；卡片撑满时把分页推到卡片底部，版面收口 */
 .page-pagination {
   flex-shrink: 0;
-  margin-top: var(--page-gap);
+  margin-top: auto;
+  padding-top: var(--page-gap);
 }
 
 /* 表格单元格内的次要信息（如姓名下方的电话），缩小字号并弱化颜色，形成主次层级 */
@@ -331,6 +333,16 @@
   font-size: 12px;
   line-height: 1.4;
   color: var(--el-text-color-secondary);
+}
+
+/* 表格单元格：宁可折行也不截断文字（DESIGN 铁律「禁文字截断」）。
+   Element Plus 对 show-overflow-tooltip 列强制 nowrap + ellipsis，内容超出列宽即丢字；
+   这里统一放开换行，长描述折行显示完整信息，定长内容（时间、单号）靠列宽保证单行。 */
+.layout-root .el-table .cell,
+.layout-root .el-table .cell.el-tooltip {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
 }
 
 /* 时间、单号这类不该折行的单元格 */

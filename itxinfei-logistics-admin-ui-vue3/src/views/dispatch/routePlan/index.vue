@@ -79,7 +79,7 @@
           <el-table-column label="指派车辆" width="100" align="center">
             <template #default="scope">{{ (scope.row as RoutePlanRow).assignTruckId || "-" }}</template>
           </el-table-column>
-          <el-table-column label="创建时间" width="170" align="center">
+          <el-table-column label="创建时间" width="190" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ formatTime((scope.row as RoutePlanRow).createTime) }}</span>
             </template>

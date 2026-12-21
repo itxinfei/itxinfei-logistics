@@ -42,7 +42,7 @@
             @input="handleNameInput"
           />
           <div v-if="autoNameDirty" class="launch-card__name-reset">
-            <el-link type="primary" :underline="false" @click="resetAutoName">恢复自动命名</el-link>
+            <el-link type="primary" underline="never" @click="resetAutoName">恢复自动命名</el-link>
           </div>
         </el-form-item>
       </el-form>

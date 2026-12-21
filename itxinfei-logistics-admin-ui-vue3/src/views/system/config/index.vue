@@ -82,7 +82,7 @@
               <span v-else>{{ row.configValue ?? "" }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="类型" width="85" align="center">
+          <el-table-column label="类型" width="110" align="center">
             <template #default="{ row }">
               <el-tag size="small" type="info">{{ row.valueType }}</el-tag>
             </template>
@@ -139,7 +139,6 @@
         v-model:total="total"
         v-model:page="params.pageNum"
         v-model:limit="params.pageSize"
-        class="page-pagination"
         @pagination="fetchData"
       />
     </el-card>
