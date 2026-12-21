@@ -35,6 +35,45 @@ export function orgTagType(type: OrgType): "primary" | "success" | "warning" | "
   return ORG_TAG_TYPE[type] ?? "info";
 }
 
+/** 网点 = 组织类型 4网点 / 5自提点（K1 村级末端载体，承载库存/容量/弱网/经营性质） */
+export function isOutlet(type?: OrgType): boolean {
+  return type === 4 || type === 5;
+}
+
+/** 经营性质（K1《107》§SPEC-3.4 / 《07》§11.10，后端枚举 OrgBizMode） */
+export type OrgBizMode = 1 | 2 | 3 | 4 | 5;
+
+/** 经营性质下拉/文案统一口径（与后端 OrgBizMode 枚举一致；自营/加盟/合作自提点/自提柜/快递代收点） */
+export const ORG_BIZ_MODE_OPTIONS: { value: OrgBizMode; label: string }[] = [
+  { value: 1, label: "自营网点" },
+  { value: 2, label: "加盟网点" },
+  { value: 3, label: "合作自提点" },
+  { value: 4, label: "自提柜" },
+  { value: 5, label: "快递代收点" },
+];
+
+/** 经营性质文案 */
+export function bizModeLabel(mode?: number): string {
+  if (mode === null || mode === undefined) return "-";
+  return ORG_BIZ_MODE_OPTIONS.find((item) => item.value === mode)?.label ?? "-";
+}
+
+/** 弱网模式（后端 CoreOrg.weaknet：0=4G正常 1=弱网适配） */
+export type OrgWeaknet = 0 | 1;
+
+/**
+ * 爆仓判定（与后端 OutletAlertService 同口径）：容量>0 且 使用率(向下取整) ≥ alert_threshold。
+ * 非网点、容量为空或 ≤0 一律不计爆仓。
+ */
+export function isOutletOverload(row: Pick<OrgNode, "orgType" | "capacity" | "currentStock" | "alertThreshold">): boolean {
+  if (!isOutlet(row.orgType)) return false;
+  const cap = row.capacity ?? 0;
+  if (cap <= 0) return false;
+  const used = Math.floor(((row.currentStock ?? 0) / cap) * 100);
+  const threshold = row.alertThreshold ?? 80;
+  return used >= threshold;
+}
+
 /** 组织节点（树形） */
 export interface OrgNode {
   id: number;
@@ -60,6 +99,23 @@ export interface OrgNode {
   latitude?: number;
   longitude?: number;
   businessHours?: string;
+  // ===== K1 村级网点扩展（《107》§SPEC-3.1，sys_org 新列；/api/auth/org/tree 返 CoreOrg 已带）=====
+  /** 行政层级 1县 2镇 3村（dev 现网多为建表默认 3，层级真源仍靠 parentId/treePath，勿单凭 level 判级） */
+  level?: number;
+  /** 经营性质 1自营 2加盟 3合作自提点 4自提柜 5快递代收点（OrgBizMode） */
+  bizMode?: OrgBizMode;
+  /** 最大包裹容量 */
+  capacity?: number;
+  /** 当前包裹数（入库+1/出库-1 冗余字段） */
+  currentStock?: number;
+  /** 库存预警百分比，默认 80 */
+  alertThreshold?: number;
+  /** 服务半径 km，空则按层级默认 */
+  serviceRadiusKm?: number;
+  /** 0=4G正常 1=弱网适配 */
+  weaknet?: OrgWeaknet;
+  /** 网点联系人（电话沿用 contractNumber） */
+  contactName?: string;
   children?: OrgNode[];
   createTime?: string;
 }

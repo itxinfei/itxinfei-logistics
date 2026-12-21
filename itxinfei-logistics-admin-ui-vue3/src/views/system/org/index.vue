@@ -40,12 +40,34 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column prop="name" label="组织名称" min-width="220" show-overflow-tooltip align="center"/>
+          <el-table-column prop="name" label="组织名称" min-width="200" show-overflow-tooltip align="center">
+            <template #default="scope">
+              <span>{{ scope.row.name }}</span>
+              <el-tag v-if="isOutlet(scope.row.orgType) && scope.row.weaknet === 1" type="warning" size="small" class="org-weaknet-tag">弱网</el-tag>
+            </template>
+          </el-table-column>
           <el-table-column prop="orgType" label="组织类型" width="150" align="center">
             <template #default="scope">
               <el-tag :type="orgTagType(scope.row.orgType)">
                 {{ orgTypeLabel(scope.row.orgType) }}
               </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="bizMode" label="经营性质" width="100" align="center">
+            <template #default="scope">
+              <span v-if="isOutlet(scope.row.orgType)">{{ bizModeLabel(scope.row.bizMode) }}</span>
+              <span v-else class="org-cell-muted">—</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="库存 / 容量" width="130" align="center">
+            <template #default="scope">
+              <el-tag v-if="isOutletOverload(scope.row)" type="danger" size="small">
+                {{ scope.row.currentStock ?? 0 }} / {{ scope.row.capacity ?? 0 }}
+              </el-tag>
+              <span v-else-if="isOutlet(scope.row.orgType)" class="org-cell-stock">
+                {{ scope.row.currentStock ?? 0 }} / {{ scope.row.capacity ?? 0 }}
+              </span>
+              <span v-else class="org-cell-muted">—</span>
             </template>
           </el-table-column>
           <el-table-column prop="contractNumber" label="联系电话" width="150" align="center"/>
@@ -56,7 +78,7 @@
               <el-tag v-else type="info">停用</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" align="center" width="210">
+          <el-table-column label="操作" align="center" width="280">
             <template #default="scope">
               <el-button
                 v-hasPerm="['sys:org:create']"
@@ -84,6 +106,17 @@
                 @click.stop="handleDelete(scope.row as OrgNode)"
               >
                 删除
+              </el-button>
+              <!-- 网点搬家（K1《107》§SPEC-4.2）：仅网点/自提点可调整上级 -->
+              <el-button
+                v-if="isOutlet(scope.row.orgType)"
+                v-hasPerm="['sys:outlet:relocate']"
+                type="primary"
+                link
+                size="small"
+                @click.stop="openRelocate(scope.row as OrgNode)"
+              >
+                搬家
               </el-button>
             </template>
           </el-table-column>
@@ -118,6 +151,43 @@
             />
           </el-select>
         </el-form-item>
+        <!-- K1 村级网点扩展（仅 4网点/5自提点 承载；见《107》§SPEC-3.1） -->
+        <template v-if="isOutlet(form.orgType)">
+          <el-form-item label="经营性质" prop="bizMode">
+            <el-select v-model="form.bizMode" placeholder="请选择经营性质" class="w-full">
+              <el-option
+                v-for="item in ORG_BIZ_MODE_OPTIONS"
+                :key="item.value"
+                :value="item.value"
+                :label="item.label"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="最大容量" prop="capacity">
+            <el-input-number v-model="form.capacity" :min="0" :max="1000000" controls-position="right" />
+          </el-form-item>
+          <el-form-item label="预警阈值" prop="alertThreshold">
+            <el-input-number v-model="form.alertThreshold" :min="1" :max="100" controls-position="right" />
+            <span class="org-form-tip">使用率达该百分比（%）触发爆仓预警</span>
+          </el-form-item>
+          <el-form-item label="服务半径" prop="serviceRadiusKm">
+            <el-input-number v-model="form.serviceRadiusKm" :min="0" :max="200" :precision="2" :step="0.5" controls-position="right" />
+            <span class="org-form-tip">km，留空按层级默认（县15/镇8/村5）</span>
+          </el-form-item>
+          <el-form-item label="联系人" prop="contactName">
+            <el-input v-model="form.contactName" placeholder="请输入网点联系人" />
+          </el-form-item>
+          <el-form-item label="弱网模式" prop="weaknet">
+            <el-switch
+              v-model="form.weaknet"
+              :active-value="1"
+              :inactive-value="0"
+              inline-prompt
+              active-text="弱网"
+              inactive-text="正常"
+            />
+          </el-form-item>
+        </template>
         <!-- 自提点（VLG-02）：需归属到村，供客户端按村检索自提点 -->
         <el-form-item v-if="form.orgType === 5" label="所属地区" prop="countyId">
           <el-cascader
@@ -171,6 +241,31 @@
         </div>
       </template>
     </el-dialog>
+
+    <!-- 网点搬家（K1《107》§SPEC-4.2）：改 parent_id，后端同步平移子树 tree_path -->
+    <el-dialog v-model="relocate.visible" :title="`搬家 - ${relocate.name}`" width="520px">
+      <el-form label-width="92px">
+        <el-form-item label="新上级组织" required>
+          <el-tree-select
+            v-model="relocate.parentId"
+            :data="relocateOptions"
+            :props="{ label: 'name', children: 'children' }"
+            node-key="id"
+            check-strictly
+            :render-after-expand="false"
+            placeholder="请选择新上级组织"
+            clearable
+            class="w-full"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="relocate.visible = false">取消</el-button>
+          <el-button type="primary" :loading="relocate.submitting" @click="submitRelocate">确定搬家</el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -180,12 +275,17 @@ import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type Cascad
 import { Refresh } from "@element-plus/icons-vue";
 import OrgAPI, {
   ORG_TYPE_OPTIONS,
+  ORG_BIZ_MODE_OPTIONS,
   orgTagType,
   orgTypeLabel,
+  bizModeLabel,
+  isOutlet,
+  isOutletOverload,
   type OrgForm,
   type OrgNode,
 } from "@/api/org";
 import AreaAPI, { type Area, type AreaLevel } from "@/api/area";
+import OutletAPI from "@/api/outlet";
 import { CommonStatus } from "@/enums";
 
 const loading = ref(false);
@@ -234,6 +334,11 @@ const emptyForm = (): OrgForm => ({
   sortValue: 0,
   status: CommonStatus.ENABLED,
   description: "",
+  // K1 网点默认值（仅 orgType 4/5 时生效提交；非网点后端不读这些列）
+  bizMode: 1,
+  capacity: 500,
+  alertThreshold: 80,
+  weaknet: 0,
 });
 const form = ref<OrgForm>(emptyForm());
 
@@ -402,5 +507,86 @@ async function handleDelete(row: OrgNode) {
   await loadTree();
 }
 
+// ===== 网点搬家（K1《107》§SPEC-4.2）=====
+const relocate = ref({
+  visible: false,
+  submitting: false,
+  id: undefined as number | undefined,
+  name: "",
+  parentId: undefined as number | undefined,
+});
+
+/** 候选上级：整棵树铺平后剔除自身与其子孙（后端同样拒绝成环，前端先过滤避免无效提交） */
+function flattenExcludeSubtree(nodes: OrgNode[], excludeId: number): OrgNode[] {
+  const out: OrgNode[] = [];
+  const walk = (list: OrgNode[]) => {
+    for (const node of list) {
+      if (node.id === excludeId) {
+        continue; // 跳过自身及其整棵子树
+      }
+      out.push({ ...node, children: undefined });
+      if (node.children?.length) {
+        walk(node.children);
+      }
+    }
+  };
+  walk(nodes);
+  return out;
+}
+
+const relocateOptions = computed<OrgNode[]>(() => [
+  { id: 0, name: "顶级组织（根）", parentId: 0, orgType: 1, status: CommonStatus.ENABLED },
+  ...(relocate.value.id === undefined ? [] : flattenExcludeSubtree(tree.value, relocate.value.id)),
+]);
+
+function openRelocate(row: OrgNode) {
+  relocate.value = { visible: true, submitting: false, id: row.id, name: row.name, parentId: undefined };
+}
+
+async function submitRelocate() {
+  const id = relocate.value.id;
+  if (id === undefined) {
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `确定把「${relocate.value.name}」搬到所选上级下吗？其后代组织将随之一并迁移。`,
+      "搬家确认",
+      { type: "warning", confirmButtonText: "确定搬家", cancelButtonText: "取消" }
+    );
+  } catch {
+    return; // 用户取消
+  }
+  relocate.value.submitting = true;
+  try {
+    await OutletAPI.relocate(id, { parentId: relocate.value.parentId ?? null });
+  } catch {
+    return; // 失败由拦截器统一提示；保持弹窗打开供重选
+  } finally {
+    relocate.value.submitting = false;
+  }
+  ElMessage.success("搬家成功");
+  relocate.value.visible = false;
+  await loadTree();
+}
+
 onMounted(loadTree);
 </script>
+
+<style scoped>
+.org-weaknet-tag {
+  margin-left: var(--space-1);
+}
+.org-cell-muted {
+  color: var(--text-placeholder);
+}
+.org-cell-stock {
+  color: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+.org-form-tip {
+  margin-left: var(--space-2);
+  font-size: var(--font-tip);
+  color: var(--text-caption);
+}
+</style>
