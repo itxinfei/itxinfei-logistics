@@ -24,7 +24,7 @@
     <Editor
       :key="editorKey"
       v-model="modelValue"
-      :style="{ height: height, overflowY: 'hidden' }"
+      :style="{ height: height }"
       :default-config="editorConfig"
       mode="simple"
       @on-created="handleCreated"
@@ -125,6 +125,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .wang-editor {
   z-index: 999;
+  overflow-y: hidden;
   border: 1px solid var(--el-border-color);
 }
 

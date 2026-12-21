@@ -122,7 +122,10 @@ const batchMapRef = ref<InstanceType<typeof TrackBatchMap> | null>(null);
     <!-- 左栏：查询条件 -->
     <aside class="batch-replay__side">
       <h2 class="batch-replay__title">
-        🚚 批量轨迹回放
+        <span class="batch-replay__title-main">
+          <el-icon class="batch-replay__title-icon"><Van /></el-icon>
+          批量轨迹回放
+        </span>
         <small>最多 {{ MAX_VEHICLES }} 辆车 / 每车最多 2000 点</small>
       </h2>
 
@@ -151,30 +154,34 @@ const batchMapRef = ref<InstanceType<typeof TrackBatchMap> | null>(null);
         <el-transfer
           v-model="selectedIds"
           :data="transferData"
-          titles="全部车辆"
-          target-titles="已选车辆"
+          :titles="['全部车辆', '已选车辆']"
           :filterable="true"
           filter-placeholder="搜索车牌号"
           :target-order="'push'"
           :left-default-checked="[]"
           :right-default-checked="[]"
-          class="w-100"
+          class="w-100 batch-replay__transfer"
           :height="320"
         />
       </div>
 
-      <!-- 查询按钮 -->
-      <button
-        class="batch-replay__btn"
-        :disabled="!canQuery || loading"
-        :class="{ 'is-primary': canQuery }"
-        @click="doQuery"
-      >
-        {{ loading ? "查询中..." : "🔍 查询轨迹" }}
-      </button>
+      <!-- 查询按钮固定在侧栏底部，不随条件区滚动 -->
+      <div class="batch-replay__actions">
+        <el-button
+          type="primary"
+          class="w-100"
+          :disabled="!canQuery"
+          :loading="loading"
+          @click="doQuery"
+        >
+          <el-icon v-if="!loading"><Search /></el-icon>
+          查询轨迹
+        </el-button>
 
-      <div class="batch-replay__footer">
-        💡 坐标系：BD09（百度坐标），自动适配地图
+        <div class="batch-replay__footer">
+          <el-icon><InfoFilled /></el-icon>
+          坐标系：BD09（百度坐标），自动适配地图
+        </div>
       </div>
     </aside>
 
@@ -187,7 +194,8 @@ const batchMapRef = ref<InstanceType<typeof TrackBatchMap> | null>(null);
         :vehicle-labels="vehicleLabels"
       />
       <div v-else class="batch-replay__empty">
-        <p>👈 请在左侧选择车辆和时间范围，然后点"查询轨迹"</p>
+        <el-icon class="batch-replay__empty-icon"><Pointer /></el-icon>
+        <p>请在左侧选择车辆和时间范围，然后点「查询轨迹」</p>
         <small>后端强制封顶：最多 20 辆车、每车最多 2000 点</small>
       </div>
     </section>
@@ -197,85 +205,89 @@ const batchMapRef = ref<InstanceType<typeof TrackBatchMap> | null>(null);
 <style scoped lang="scss">
 .batch-replay {
   display: flex;
-  gap: 16px;
+  gap: var(--space-4);
   height: calc(100vh - 56px);
-  padding: 16px;
+  padding: var(--space-4);
 
   &__side {
     flex-shrink: 0;
-    width: 360px;
-    padding: 16px;
+    width: 420px;
+    padding: var(--space-4);
     overflow-y: auto;
-    background: #fff;
-    border: 1px solid #eef0f3;
-    border-radius: 8px;
+    background: var(--surface-card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
   }
 
   &__title {
-    margin: 0 0 16px;
-    font-size: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0 0 var(--space-4);
+    font-size: var(--font-sub);
     font-weight: var(--font-weight-semibold);
+
     small {
-      display: block;
-      margin-top: 4px;
-      font-size: 12px;
+      font-size: var(--font-tip);
       font-weight: var(--font-weight-regular);
-      color: #86909c;
+      color: var(--text-caption);
     }
   }
 
-  &__field { margin-bottom: 14px; }
+  &__title-main {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+  }
+
+  &__title-icon {
+    color: var(--el-color-primary);
+  }
+
+  &__field { margin-bottom: calc(var(--space-3) + 2px); }
 
   &__label {
     display: flex;
     justify-content: space-between;
-    margin-bottom: 6px;
-    font-size: 13px;
+    margin-bottom: calc(var(--space-1) + 2px);
+    font-size: var(--font-aux);
     font-weight: var(--font-weight-medium);
-    color: #333;
+    color: var(--text-title);
   }
 
   &__count {
     font-family: ui-monospace, monospace;
-    font-size: 12px;
+    font-size: var(--font-tip);
     font-weight: var(--font-weight-semibold);
-    color: #14b8a6;
+    color: var(--el-color-primary);
   }
 
   &__hint {
-    margin-top: 4px;
-    font-size: 12px;
-    color: #86909c;
+    margin-top: var(--space-1);
+    font-size: var(--font-tip);
+    color: var(--text-caption);
   }
 
-  &__btn {
-    width: 100%;
-    padding: 10px 16px;
-    font-size: 14px;
-    font-weight: var(--font-weight-semibold);
-    color: #333;
-    cursor: pointer;
-    background: #f7f8fa;
-    border: 1px solid #d0d3d8;
-    border-radius: 6px;
-    transition: all 0.15s;
+  // 穿梭框两栏等分侧栏宽度，靠组件变量控制，不穿透改内部节点
+  &__transfer {
+    --el-transfer-panel-width: 168px;
+  }
 
-    &.is-primary {
-      color: #fff;
-      background: #14b8a6;
-      border-color: #14b8a6;
-      &:hover { background: #0fa095; }
-    }
-
-    &:disabled { cursor: not-allowed; opacity: 0.5; }
+  &__actions {
+    position: sticky;
+    bottom: 0;
+    padding-top: var(--space-3);
+    background: var(--surface-card);
+    border-top: 1px solid var(--line);
   }
 
   &__footer {
-    padding-top: 12px;
-    margin-top: 16px;
-    font-size: 12px;
-    color: #86909c;
-    border-top: 1px dashed #eef0f3;
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+    padding-top: var(--space-3);
+    font-size: var(--font-tip);
+    color: var(--text-caption);
   }
 
   &__map {
@@ -283,9 +295,9 @@ const batchMapRef = ref<InstanceType<typeof TrackBatchMap> | null>(null);
     flex: 1;
     min-width: 0;
     overflow: hidden;
-    background: #fff;
-    border: 1px solid #eef0f3;
-    border-radius: 8px;
+    background: var(--surface-card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
   }
 
   &__empty {
@@ -293,16 +305,18 @@ const batchMapRef = ref<InstanceType<typeof TrackBatchMap> | null>(null);
     inset: 0;
     display: flex;
     flex-direction: column;
+    gap: var(--space-1);
     align-items: center;
     justify-content: center;
-    color: #86909c;
+    color: var(--text-caption);
     text-align: center;
-    p { margin: 0 0 8px; font-size: 15px; }
-    small { font-size: 12px; }
+    p { margin: 0; font-size: var(--font-body); }
+    small { font-size: var(--font-tip); }
+  }
+
+  &__empty-icon {
+    font-size: var(--icon-xl);
+    color: var(--text-placeholder);
   }
 }
-
-/* el-transfer 自定义窄宽度 */
-:deep(.el-transfer-panel) { width: 140px !important; }
-:deep(.el-transfer-panel__body) { height: 260px !important; }
 </style>

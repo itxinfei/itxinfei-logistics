@@ -46,7 +46,6 @@
         <copy-button
           v-if="scope.row[scope.prop as string]"
           :text="scope.row[scope.prop as string]"
-          :style="{ marginLeft: '2px' }"
         />
       </template>
     </crud-table>

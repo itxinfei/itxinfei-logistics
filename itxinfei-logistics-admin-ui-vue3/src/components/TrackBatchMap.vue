@@ -315,7 +315,7 @@ defineExpose({ resize: () => chart?.resize() });
       <button class="batch-map__reset" :disabled="!Object.keys(trails).length" @click="reset">↺ 重置</button>
     </div>
 
-    <div class="batch-map__map" ref="echartsEl" :style="{ height: 'calc(100% - 80px)' }"></div>
+    <div class="batch-map__map" ref="echartsEl"></div>
 
     <div class="batch-map__ctrl">
       <span class="batch-map__time">
@@ -351,6 +351,13 @@ defineExpose({ resize: () => chart?.resize() });
     align-items: center;
     padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--bs-panel-border, #eef0f3);
+  }
+
+  // 地图占满除上下两条工具栏外的剩余高度
+  &__map {
+    flex: 1;
+    height: calc(100% - 80px);
+    min-height: 0;
   }
 
   &__legend {
