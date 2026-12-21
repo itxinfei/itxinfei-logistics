@@ -94,6 +94,21 @@ public class OmsExceptionClaim implements Serializable {
     private Long cancelBy;
     private LocalDateTime cancelTime;
 
+    /**
+     * 退回的自提点网点ID（sys_org.id，K1《107》§SPEC-3.3；库存 +1 目标）
+     */
+    private Long returnOrgId;
+
+    /**
+     * 退回操作人（sys_user.id）
+     */
+    private Long returnBy;
+
+    /**
+     * 退回时间（仅记录动作，不改 claim 状态——与三段式状态正交）
+     */
+    private LocalDateTime returnTime;
+
     private Long createBy;
     private LocalDateTime createTime;
     private Long updateBy;

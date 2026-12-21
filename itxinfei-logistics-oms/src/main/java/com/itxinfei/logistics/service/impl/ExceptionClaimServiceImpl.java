@@ -15,9 +15,12 @@ import com.itxinfei.logistics.enums.exception.ExceptionClaimStatus;
 import com.itxinfei.logistics.enums.exception.ExceptionClaimType;
 import com.itxinfei.logistics.enums.exception.ResponsibleParty;
 import com.itxinfei.logistics.enums.exception.ResponsibilityReason;
+import com.itxinfei.logistics.enums.OrderDeliveryMode;
+import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.mapper.OmsExceptionClaimMapper;
 import com.itxinfei.logistics.service.IExceptionClaimService;
 import com.itxinfei.logistics.service.IOrderService;
+import com.itxinfei.logistics.service.IOutletStockOutboxService;
 import com.itxinfei.logistics.state.StateTransitionValidator;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -67,6 +71,12 @@ public class ExceptionClaimServiceImpl extends ServiceImpl<OmsExceptionClaimMapp
     @Autowired
     @Lazy
     private IOrderService orderService;
+
+    /**
+     * K1 网点库存待发箱（《107》§SPEC-3.3）：退回自提点时登记 +1，与本方法同事务
+     */
+    @Autowired
+    private IOutletStockOutboxService outletStockOutboxService;
 
     @Override
     public OmsExceptionClaim register(ExceptionClaimRegisterDTO dto, Long operatorId) {
@@ -281,6 +291,60 @@ public class ExceptionClaimServiceImpl extends ServiceImpl<OmsExceptionClaimMapp
             log.info("[异常理赔] 已取消: id={}, cancelBy={}", id, operatorId);
         }
         return ok;
+    }
+
+    /**
+     * 退回自提点（K1，《107》§SPEC-3.3）。
+     *
+     * <p>口径（2026-12-21 拍板）：包裹回到网点 → 库存 <b>+1</b>（与入库同向）；
+     * 订单 拒收(11) → 派送中(9)，走 {@code OrderServiceImpl#updateById} 的状态机校验；
+     * claim 状态不变（登记/已定责均可发起），仅写退回留痕；已触发的签收后结算不回退。</p>
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public OmsExceptionClaim returnToOutlet(Long id, Long operatorId) {
+        if (id == null) {
+            throw new IllegalArgumentException("理赔单ID不能为空");
+        }
+        OmsExceptionClaim existing = getById(id);
+        if (existing == null) {
+            throw new IllegalArgumentException("理赔单不存在");
+        }
+        if (existing.getReturnTime() != null) {
+            throw new IllegalArgumentException("该理赔已退回过自提点，不能重复退回");
+        }
+        if (!OPEN_STATUSES.contains(existing.getStatus())) {
+            throw new IllegalArgumentException("仅登记/已定责的理赔可发起退回");
+        }
+        Order order = orderService.getById(existing.getOrderId());
+        if (order == null) {
+            throw new IllegalArgumentException("订单不存在");
+        }
+        boolean selfPick = OrderDeliveryMode.PICKUP_POINT_SELF_PICK.getCode().equals(order.getDeliveryMode());
+        if (!selfPick || order.getPickupOrgId() == null) {
+            throw new IllegalArgumentException("仅自提点自取订单可退回网点");
+        }
+        if (!OrderStatus.REJECTION.getCode().equals(order.getStatus())) {
+            throw new IllegalArgumentException("仅拒收状态的订单可退回自提点（当前[" + order.getStatus() + "]）");
+        }
+
+        // 库存 +1：与本方法同事务登记待发箱，提交后由补偿任务投递到 auth
+        outletStockOutboxService.publish(order.getPickupOrgId(), 1);
+
+        // 订单 拒收(11) → 派送中(9)，重新安排派送/客户自取
+        Order statusUpdate = new Order();
+        statusUpdate.setId(order.getId());
+        statusUpdate.setStatus(OrderStatus.DISPATCHING.getCode());
+        orderService.updateById(statusUpdate);
+
+        lambdaUpdate()
+                .set(OmsExceptionClaim::getReturnOrgId, order.getPickupOrgId())
+                .set(OmsExceptionClaim::getReturnBy, operatorId)
+                .set(OmsExceptionClaim::getReturnTime, LocalDateTime.now())
+                .eq(OmsExceptionClaim::getId, id)
+                .update();
+        log.info("[异常理赔] 已退回自提点: id={}, orgId={}, operatorId={}", id, order.getPickupOrgId(), operatorId);
+        return getById(id);
     }
 
     @Override

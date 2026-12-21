@@ -81,13 +81,23 @@ public class StateTransitionValidatorTest {
 
     @Test
     public void testOrderTerminalStatesLocked() {
-        // 终态（已签收/拒收/已取消）不允许再流转
+        // 已签收 / 已取消：终态，不允许任何流出
         assertFalse(validator.validateOrderStatusTransition(
             OrderStatus.RECEIVED.getCode(), OrderStatus.DISPATCHING.getCode()));
         assertFalse(validator.validateOrderStatusTransition(
+            OrderStatus.CANCELLED.getCode(), OrderStatus.PENDING.getCode()));
+        // 拒收仅允许 → 派送中（K1 退回自提点），其余一律拦截
+        assertFalse(validator.validateOrderStatusTransition(
             OrderStatus.REJECTION.getCode(), OrderStatus.PICKED_UP.getCode()));
         assertFalse(validator.validateOrderStatusTransition(
-            OrderStatus.CANCELLED.getCode(), OrderStatus.PENDING.getCode()));
+            OrderStatus.REJECTION.getCode(), OrderStatus.RECEIVED.getCode()));
+    }
+
+    @Test
+    public void testRejectionCanReturnToDispatching() {
+        // K1《107》§SPEC-3.3：拒收件退回自提点，订单 11→9 派送中（唯一回退边）
+        assertTrue(validator.validateOrderStatusTransition(
+            OrderStatus.REJECTION.getCode(), OrderStatus.DISPATCHING.getCode()));
     }
 
     @Test

@@ -100,9 +100,14 @@ public final class OrderStatusTransitions {
             OrderStatus.CANCELLED.getCode()
         ));
 
-        // 已签收、拒收、已取消 → 终态，不能流转
+        // 拒收 → 派送中（K1《107》§SPEC-3.3：拒收件退回自提点后重新安排派送/客户自取；
+        // 库存同步 +1。仅此一条回退边，已签收/已取消仍为终态，不允许复活）
+        map.put(OrderStatus.REJECTION.getCode(), immutableOf(
+            OrderStatus.DISPATCHING.getCode()
+        ));
+
+        // 已签收、已取消 → 终态，不能流转
         map.put(OrderStatus.RECEIVED.getCode(), Collections.emptySet());
-        map.put(OrderStatus.REJECTION.getCode(), Collections.emptySet());
         map.put(OrderStatus.CANCELLED.getCode(), Collections.emptySet());
 
         TRANSITIONS = Collections.unmodifiableMap(map);

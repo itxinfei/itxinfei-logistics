@@ -148,6 +148,24 @@ public class ExceptionClaimController {
         }
     }
 
+    @Operation(summary = "退回自提点（库存 +1，订单 11→9，仅自提点单）")
+    @PutMapping("/{id}/return-to-outlet")
+    public Result returnToOutlet(@PathVariable("id") Long id) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        try {
+            OmsExceptionClaim entity = exceptionClaimService.returnToOutlet(id, currentOperator());
+            return Result.ok().put("data", entity);
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        } catch (Exception e) {
+            log.error("[异常理赔] 退回自提点失败: id={}", id, e);
+            return Result.error(500, "退回自提点失败，请稍后重试");
+        }
+    }
+
     @Operation(summary = "按月取已定责理赔明细（内部端点：卡 F 绩效归因用）")
     @GetMapping("/month-detail")
     public Result monthDetail(@RequestParam("month") String month,

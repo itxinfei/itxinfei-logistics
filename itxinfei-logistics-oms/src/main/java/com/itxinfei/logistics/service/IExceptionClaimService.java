@@ -54,6 +54,17 @@ public interface IExceptionClaimService extends IService<OmsExceptionClaim> {
     boolean cancel(Long id, Long operatorId);
 
     /**
+     * 退回自提点（K1，《107》§SPEC-3.3）。
+     *
+     * <p>仅限自提点自取订单且当前为拒收(11)：订单 11→9 派送中（重新安排派送/客户自取），
+     * 同时登记库存 +1 待发箱（与本方法同事务）；claim 状态不变，仅写退回留痕。
+     * 已触发过的签收后结算不回退（用户拍板口径）。</p>
+     *
+     * @throws IllegalArgumentException 记录不存在/已退回/状态不符/非自提点单/非拒收态
+     */
+    OmsExceptionClaim returnToOutlet(Long id, Long operatorId);
+
+    /**
      * 按登记月份取已定责的理赔明细（《79》卡 F 绩效归因用）。
      *
      * <p>只返回 status ∈ {已定责, 已赔付} 且 responsible_party 非空的记录 ——
