@@ -30,6 +30,18 @@ const isElementIcon = computed(() => {
   return Object.prototype.hasOwnProperty.call(ElementPlusIconsVue, name);
 });
 const elementIconName = computed(() => (props.icon || "").replace("el-icon-", ""));
-const isSvgIcon = computed(() => Boolean(props.icon) && !(props.icon || "").startsWith("el-icon"));
+
+// 本地 src/assets/icons 下真实存在的 SVG 名（unocss 的 i-svg: 集合只认这些）
+const localIconFiles = import.meta.glob("@/assets/icons/*.svg");
+const localIconNames = new Set(
+  Object.keys(localIconFiles).map((p) => p.slice(p.lastIndexOf("/") + 1).replace(/\.svg$/, ""))
+);
+
+// 只有本地确实存在同名 SVG 才走 i-svg 分支；菜单里填了不存在的名字会渲染成空块（黑方块），
+// 这里统一回退到默认图标
+const isSvgIcon = computed(() => {
+  const name = props.icon || "";
+  return Boolean(name) && !name.startsWith("el-icon") && localIconNames.has(name);
+});
 const svgIconClass = computed(() => `i-svg:${props.icon || "menu"}`);
 </script>
