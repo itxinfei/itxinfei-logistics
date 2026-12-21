@@ -12,6 +12,12 @@
 			}
 		},
 		{
+			"path": "pages/customer/portal/index",
+			"style": {
+				"navigationBarTitleText": "货主工作台"
+			}
+		},
+		{
 			"path": "pages/customer/login/index",
 			"style": {
 				"navigationStyle": "custom",

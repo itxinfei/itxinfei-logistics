@@ -167,8 +167,14 @@ const goAddress = () => uni.navigateTo({ url: '/pages/customer/address/list' });
 const goAgency = () => uni.navigateTo({ url: '/pages/customer/agency/list' });
 const goPriceQuery = () => uni.navigateTo({ url: '/pages/customer/price/query' });
 const goStatement = () => uni.navigateTo({ url: '/pages/customer/statement/list' });
+// FEAT-001：货主工作台入口页（订单/轨迹/账单对账三入口 + 待办汇总）
+const goPortal = () => uni.navigateTo({ url: '/pages/customer/portal/index' });
+// 运单列表是 tabBar 页，必须 switchTab
+const goMailingList = () => uni.switchTab({ url: '/pages/customer/mailing/list' });
 
 const quickLinks = [
+  { text: '货主工作台', icon: 'grid', click: goPortal },
+  { text: '我的运单', icon: 'list', click: goMailingList },
   { text: '地址簿', icon: 'map', click: goAddress },
   { text: '网点查询', icon: 'home', click: goAgency },
   { text: '运费查询', icon: 'rmb', click: goPriceQuery },
