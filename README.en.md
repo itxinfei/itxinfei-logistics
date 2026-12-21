@@ -30,7 +30,7 @@
 > Xinfei TMS is an open-source transportation management system: the admin console and the customer, courier and driver apps share one backend, built on JDK 25 + Spring Boot 4.0.10 + Vue 3.5. The chain runs from booking, orders, intelligent dispatch and operations through tracking to proof of delivery. Dispatch rules live in Drools, tracking ingestion is a self-built Netty service, and auth is Sa-Token with multi-tenancy.
 
 <p align="center">
-<b><a href="#sec-tech"><code>15</code></a></b> microservices · <b><code>4</code></b> apps · <b><code>106</code></b> functional requirements · <b><code>71</code></b> database tables · <b><code>27</code></b> technologies
+<b><a href="#sec-tech"><code>15</code></a></b> microservices · <b><code>4</code></b> apps · <b><code>110</code></b> functional requirements · <b><code>115</code></b> database tables · <b><code>27</code></b> technologies
 </p>
 
 <p align="center">
@@ -232,8 +232,7 @@ itxinfei-logistics/
 │       ├── itxinfei-logistics-web-courier/   #   Courier BFF
 │       ├── itxinfei-logistics-web-customer/  #   Customer BFF
 │       └── itxinfei-logistics-web-driver/    #   Driver BFF
-├── Monolith (coexists, zero code copy)
-│   └── itxinfei-logistics-monolith/          # Single-process assembly: embedded gateway + Feign loopback
+├── Monolith (moved out 2026-12-16 → sibling dir itxinfei-logistics-monolith; not in this repo)
 ├── Support libs (2 jars)
 │   ├── itxinfei-logistics-common/            # Common components (utils / context / interceptors)
 │   └── itxinfei-logistics-service-api/       # Inter-service API contracts (Feign)
@@ -259,18 +258,9 @@ itxinfei-logistics/
 
 > Microservices split by business domain: `itxinfei-logistics-auth`, `itxinfei-logistics-gateway`, `itxinfei-logistics-base`, `itxinfei-logistics-oms`, `itxinfei-logistics-dispatch`, `itxinfei-logistics-work`, `itxinfei-logistics-netty`, `itxinfei-logistics-aggregation`, `itxinfei-logistics-optimizer`, etc., communicating via OpenFeign, registered and discovered through Nacos.
 
-### 6.2.1 Monolith (itxinfei-logistics-monolith)
+### 6.2.1 Monolith (moved out)
 
-To lower the deployment and ops barrier for small and mid-sized customers, the repo also ships a **monolith** alongside the microservices, coexisting without interference:
-
-- **Zero business-code copy**: `itxinfei-logistics-monolith` only does assembly; all Controller/Service/Mapper/Entity are reused from the microservice modules;
-- **Microservices untouched**: every adaptation lives in the monolith assembly layer, no microservice business or config files are changed;
-- **Zero frontend change**: the same Vue3 admin and uni-app, identical API contracts; only switch the proxy target from gateway `8760` to monolith `8080`;
-- **Embedded gateway**: `GatewayRoutingFilter` replicates the gateway routes and StripPrefix, injecting Same-Token, userid and tenantId headers;
-- **Feign loopback**: Nacos disabled; SimpleDiscoveryClient statically points the ~49 Feign clients to this process, with module prefixes hitting the right controllers and no hand-written delegates;
-- **Unified prefixes + security/exception replication**: `MonolithSecurityConfig` and `MonolithExceptionHandler` centralize login interception and HTTP error semantics; `MonolithSaTokenDao` keeps the KEEPTTL write compatible with old Redis (&lt; 6.0).
-
-> The monolith defaults to port 8080 (Tomcat) and Netty TCP 8192, using the single `xinfei_tms` database and the same Redis — one-command startup on a single machine; switch to microservices when horizontal scaling is needed.
+The monolith assembly layer was moved out of this repo on 2026-12-16 and now lives in a sibling directory `D:/MyCode/itxinfei-logistics-monolith`. This repo contains microservices only — there is no monolith module to build here.
 
 ### 6.3 Technology Architecture
 
@@ -282,7 +272,7 @@ To lower the deployment and ops barrier for small and mid-sized customers, the r
 |---|---|---|---|
 | **Core** | JDK | 25 (LTS) | Virtual threads |
 | | Spring Boot | 4.0.10 | Jakarta EE 10 |
-| | Spring Cloud | 2025.1.1 | Aligned with Boot 4.0 |
+| | Spring Cloud | 2025.1.5 | Aligned with Boot 4.0 |
 | | Spring Cloud Alibaba | 2025.1.0.0 | Nacos registry/config |
 | | Spring Cloud Gateway | 5.0.2 | Reactive (WebFlux) |
 | **Persistence** | MyBatis-Plus | 3.5.18.1 | boot4 starter, MyBatis-Spring 4.1.0 |
@@ -302,8 +292,8 @@ To lower the deployment and ops barrier for small and mid-sized customers, the r
 
 | Middleware | Version | Port | Purpose |
 |---|---|---|---|
-| MySQL | 8.0.46 | 3306 | Business database |
-| Redis | 7.x | 6379 | Cache + session |
+| MySQL | 8.4.13 | 3306 | Business database |
+| Redis | 8.10.3 | 6379 | Cache + session |
 | Nacos | 2.3.2 | 8848 / 9848 | Registry + config center |
 | RabbitMQ | 3.12 | 5672 / 15672 | Message bus |
 | XXL-Job | 3.5.0 | 8090 | Distributed scheduling |
@@ -422,24 +412,17 @@ Business tables all live in **one MySQL database** (`xinfei_tms`), prefixed by b
 git clone https://gitee.com/itxinfei/itxinfei-logistics.git
 cd itxinfei-logistics
 docker-compose up -d        # start middleware: MySQL / Redis / RabbitMQ / Nacos
-# ① Initialize the database: DDL & seed scripts are bundled in the pre-built VM image (see "10. Pre-built VM Image");
-#    the sql/ directory is not distributed with this repo — contact the author if needed
+# ① Initialize the database: DDL & seed scripts are already in the repo's sql/ directory
+#    (numbered 00_create_database.sql → 09_seed.sql); the VM image also ships them pre-loaded (see "10. Pre-built VM Image")
 # ② start itxinfei-logistics-auth → itxinfei-logistics-gateway → business microservices (mvn spring-boot:run or deploy scripts)
 # ③ start admin (pnpm i && pnpm dev) and mobile (run uni-app in HBuilderX)
 ```
 
 > Expected 5–10 minutes. Detailed deployment, config &amp; secondary-development docs: see 「9. Documents」; a pre-built VM image (middleware pre-installed) is available from the author — see 「10. Pre-built VM Image」.
 
-### 7.3 Monolith One-Command Startup (no Nacos / multi-process)
+### 7.3 Monolith
 
-```bash
-# Prereq: reachable MySQL 8 (create xinfei_tms and import sql/ DDL & seed) and Redis
-mvn -pl itxinfei-logistics-monolith package -DskipTests      # build the monolith fat jar
-java -jar itxinfei-logistics-monolith/target/itxinfei-logistics-monolith-1.0.0-SNAPSHOT.jar
-# Tomcat 8080 (HTTP) + Netty 8192 (TCP); point the frontend proxy to http://localhost:8080
-```
-
-> The monolith defaults to the DB and Redis on `192.168.20.88`. Override for local debugging with env vars: `MYSQL_HOST`, `REDIS_HOST`, `REDIS_PASSWORD`, `SERVER_PORT`.
+The monolith assembly layer was moved out of this repo on 2026-12-16 (sibling dir `itxinfei-logistics-monolith`). There is no monolith build in this repo; see that repo for its one-command startup.
 
 ---
 
@@ -578,7 +561,7 @@ java -jar itxinfei-logistics-monolith/target/itxinfei-logistics-monolith-1.0.0-S
 <tr>
 <td align="center" width="50%">
   <img src="docs/screenshots/ops-mysql.png" alt="MySQL database"/>
-  <br/><sub><b>MySQL 8.4.13</b> · direct query · xinfei_tms all 86 tables (InnoDB)</sub>
+  <br/><sub><b>MySQL 8.4.13</b> · direct query · xinfei_tms all 115 tables (InnoDB)</sub>
 </td>
 <td align="center" width="50%">
   <img src="docs/screenshots/ops-redis.png" alt="Redis keys"/>
@@ -655,8 +638,9 @@ This project is licensed under **AGPL-3.0** and dual-licensed: free to use, modi
 - **Secondary development / customization** (platform integration, new features, UI adjustments)
 - **Private deployment delivery** (server, domain, environment, incl. VM image)
 - **Project walkthrough / thesis Q&amp;A** (architecture, source code, interview topics)
-- **Full database init scripts + demo data**
 - Daily technical Q&amp;A and long-term maintenance support
+
+> Note: DDL and seed scripts ship with the repo's `sql/` directory; they are not a paid service.
 
 <b>Business contact QQ: <code>747011882</code></b>
 
@@ -700,7 +684,7 @@ A Star is enough. If it saved you real work, sponsoring a little is also welcome
 
 | Time | Progress |
 | --- | --- |
-| 2026-09 | ✅ Project kickoff: 4-end skeleton + 13 microservices + full business closed loop |
+| 2026-09 | ✅ Project kickoff: 4-end skeleton + 15 microservices + full business closed loop |
 | 2026-10 | ✅ Stack modernization: JDK 25 + SB 4.0.10 + Vue3 + Sa-Token multi-tenant + XXL-Job |
 | 2026-Q4 | 🔲 Tracking pipeline: Kafka + TDengine / Yingyan + ES waybill search |
 | 2027-H1 | 🔲 OR-Tools route planning + RustFS POD + Doris reports |
@@ -716,7 +700,7 @@ A Star is enough. If it saved you real work, sponsoring a little is also welcome
 A: Yes. AGPL-3.0 permits commercial use at no cost as long as you meet its obligations — publish the complete modified source, including when you let users interact with the software over a network. Closed-source commercial use requires a commercial license (see [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md)).
 
 **Q: Can I keep my modifications private?**
-A: Yes if you use the software internally or distribute it with source under AGPL-3.0. If you expose it to network users or deliver it closed-source, you need a commercial license; the previous BUSL-1.1 releases are unaffected.
+A: Yes if you use the software internally or distribute it with source under AGPL-3.0. If you expose it to network users or deliver it closed-source, you need a commercial license (see [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md)).
 
 **Q: Why such a modern stack (JDK 25 + Spring Boot 4.0)?**
 A: A new project in 2026 carries no legacy baggage; we adopt the latest LTS to avoid forced upgrades later.

@@ -1,0 +1,92 @@
+# ============================================
+# 心飞物流TMS 可观测性栈（R2-2b）：Prometheus + Grafana
+# 起法（服务器，与 apps 栈同宿主）：
+#   set -a; source deploy/observability/.env; set +a
+#   docker compose -f deploy/observability/docker-compose.monitor.yml up -d
+# 前置：apps 栈已在网络 xinfei-apps_default（project name: xinfei-apps）且各服务已暴露
+#       /actuator/prometheus（见 docker-compose.app.yml 锚点 MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE）。
+# ⚠️ 镜像 tag 不凭记忆写死（§8 冻结基线）：PROMETHEUS_TAG / GRAFANA_TAG 必填，按部署手册实测钉版。
+# ⚠️ 仅内网可达：9090/3000 不要经公网/反向代理对外暴露；Grafana 口令走 .env。
+# ============================================
+name: itxinfei-observability
+
+services:
+  prometheus:
+    image: prom/prometheus:${PROMETHEUS_TAG:?缺少 PROMETHEUS_TAG（按《部署手册》钉版）}
+    container_name: prometheus
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+      - "--web.enable-lifecycle"          # 支持热加载配置：curl -X POST :9090/-/reload
+    ports: ["9090:9090"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules:/etc/prometheus/rules:ro
+      - prom-data:/prometheus
+    networks: [apps-net]
+    mem_limit: 512m
+    oom_score_adj: -100
+
+  alertmanager:
+    image: prom/alertmanager:${ALERTMANAGER_TAG:?缺少 ALERTMANAGER_TAG（按《部署手册》钉版）}
+    container_name: alertmanager
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
+    ports: ["9093:9093"]
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - am-data:/alertmanager
+    networks: [apps-net]
+    mem_limit: 128m
+    oom_score_adj: -100
+
+  grafana:
+    image: grafana/grafana:${GRAFANA_TAG:?缺少 GRAFANA_TAG（按《部署手册》钉版）}
+    container_name: grafana
+    restart: unless-stopped
+    depends_on: [prometheus]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?缺少 GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: http://${DEPLOY_HOST:-192.168.20.88}:3000
+      # 内网匿名只读看板可按需开：GF_AUTH_ANONYMOUS_ENABLED=true / ..._ORG_ROLE=Viewer
+    ports: ["3000:3000"]
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - graf-data:/var/lib/grafana
+    networks: [apps-net]
+    mem_limit: 256m
+    oom_score_adj: -100
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  # 可选：节点资源指标（需 prometheus.yml 放开 node job）。默认注释，按需启用。
+  # node-exporter:
+  #   image: prom/node-exporter:${NODE_EXPORTER_TAG:?缺少 NODE_EXPORTER_TAG}
+  #   container_name: node-exporter
+  #   restart: unless-stopped
+  #   pid: host
+  #   command: ["--path.rootfs=/host"]
+  #   volumes: ["/:/host:ro,rslave"]
+  #   networks: [apps-net]
+  #   mem_limit: 64m
+
+networks:
+  apps-net:
+    name: xinfei-apps_default
+    external: true
+
+volumes:
+  prom-data:
+  graf-data:
+  am-data:

@@ -19,12 +19,12 @@
 
 <p align="center">
   <b>Cloudflare</b>　
-  <a href="https://itxinfei-logistics.pages.dev/"><b>🌐 官网</b></a> ·
-  <a href="https://itxinfei-logistics.pages.dev/guide/"><b>📚 开发文档</b></a> ·
-  <a href="https://itxinfei-logistics.pages.dev/demo/admin/"><b>🖥 后台演示</b></a> ·
-  <a href="https://itxinfei-logistics.pages.dev/demo/app/customer/"><b>📱 客户端 H5</b></a> ·
-  <a href="https://itxinfei-logistics.pages.dev/demo/app/courier/"><b>📦 快递员端</b></a> ·
-  <a href="https://itxinfei-logistics.pages.dev/demo/app/driver/"><b>🚚 司机端</b></a>
+  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/"><b>🌐 官网</b></a> ·
+  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/guide/"><b>📚 开发文档</b></a> ·
+  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/admin/"><b>🖥 后台演示</b></a> ·
+  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/app/customer/"><b>📱 客户端 H5</b></a> ·
+  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/app/courier/"><b>📦 快递员端</b></a> ·
+  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/app/driver/"><b>🚚 司机端</b></a>
 </p>
 
 <p align="center">
@@ -94,10 +94,10 @@
 
 | 指标 | 结果 | 口径 |
 | --- | --- | --- |
-| 模块 | **15 个** | 根 `pom.xml` `<module>` 实测（2026-12-19）：11 个业务服务 + 1 个 BFF 聚合模块（内含 4 个端）+ 3 个支撑库 |
-| 管理端视图文件 | **164 个** | `src/views/**/*.vue` 实测（2026-12-19）；另有 `src/components/` 共享组件 32 个 |
-| 数据表 | **115 张** | 2026-12-20 dev 库（`xinfei_tms`）实测：业务表 109 张 + 备份/遗留/迁移记录 6 张；建表脚本未入库 |
-| 功能需求 | **102 条** | 基线 101 条 + PAY-008（2026-12-19 实测） |
+| 模块 | **15 个** | 根 `pom.xml` `<module>` 实测（2026-12-19）：11 个业务服务 + 1 个 BFF 聚合模块（内含 4 个端）+ 3 个支撑库；可部署进程同为 15 个（11 个业务服务 + 4 个 BFF 端），与模块计数口径不同（见「架构」） |
+| 管理端视图文件 | **167 个** | `src/views/**/*.vue` 实测（2026-12-21）：含所有层级 .vue；另有 `src/components/` 共享组件 32 个 |
+| 数据表 | **115 张** | 2026-12-20 dev 库（`xinfei_tms`）实测：业务表 109 张 + 备份/遗留/迁移记录 6 张；建表与种子脚本已入库 `sql/` |
+| 功能需求 | **110 条** | 《55》§6.29 口径（2026-12-16 复核）：POD-09 与补登 5 项不计入 |
 | 技术栈 | **27 项** | 后端 / 中间件 / 前端合计 |
 | 单体版 | **已移出本仓库** | 2026-12-16 起独立为 `itxinfei-logistics-monolith`；本仓库只保留微服务 |
 
@@ -189,7 +189,7 @@
 </tr>
 </table>
 
-> 截图取自 2026-10 真实运行环境；完整可点的界面见上面的[线上地址](#线上地址)。
+> 截图取自 2026-10 真实运行环境；完整可点的界面见上面的[界面](#界面)与文首演示站链接。
 
 ---
 
@@ -198,7 +198,7 @@
 ```text
 展示层   管理端 Vue3 + 移动三端 uni-app
 网关层   Spring Cloud Gateway（Sa-Token 鉴权 + Same-Token 防直连）
-服务层   15 个可部署进程（11 个业务服务 + 4 个 BFF 端；Nacos 注册与配置），另有 3 个支撑库不单独部署
+服务层   15 个可部署进程（11 个业务服务 + 4 个 BFF 端；Nacos 注册与配置），另有 3 个支撑库不单独部署（此 15 为可部署进程口径，与「关键数字」中 15 个 pom 模块口径不同，详见该表）
 数据层   MySQL 8.4 单库分域 + Redis 缓存会话 + RabbitMQ 消息
 ```
 
@@ -315,7 +315,7 @@ export XINFEI_TOKEN=<管理端登录后的 token>
 
 - **未完成**：财务结算、智能排线（OR-Tools 排线部分）、回单 OCR、动态 ETA、AI 客服、ES 检索、对象存储、Kafka 消息管线——代码有骨架或规划，不能当作已可用。
 - **演示站不代表后端**：它是静态假数据，验证不了接口、并发、权限与数据一致性。
-- **建库与种子脚本不随仓库分发**：需要可向作者索取，或用配套镜像。
+- **建表与种子脚本已入库**：`sql/` 下有 181 个 `.sql`、完整编号建表体系（`00_create_database.sql`～`09_seed.sql`），54 个含 `CREATE TABLE`，可直接取用；配套镜像另预置了演示数据。
 - **生产未验证**：仓库提供部署资产与 CI 流程，但没有经过第三方生产压测；上线前请自行做容量与安全评估。
 - **截图环境**：截图采集自内网 `192.168.20.88`，外网不可访问，属真实运行环境。
 
@@ -325,7 +325,7 @@ export XINFEI_TOKEN=<管理端登录后的 token>
 
 **双许可**：默认 [AGPL-3.0](./LICENSE)，可免费使用、修改、分发，包括商业用途；通过网络向用户提供服务时，须按协议第 13 条公开修改后的完整源码。闭源商用（私有化交付不公开源码、二次开发转售、闭源 SaaS、嵌入自有产品对外销售）需购买商业许可，条款见 [LICENSE-COMMERCIAL.md](./LICENSE-COMMERCIAL.md)。
 
-对外提供的服务：二次开发与功能定制、私有化部署交付、项目讲解与毕设答疑、全量建库脚本 + 演示数据、长期技术答疑。
+对外提供的服务：二次开发与功能定制、私有化部署交付、项目讲解与毕设答疑、长期技术答疑。（建表与种子脚本已随仓库 `sql/` 入库，无需购买或索取。）
 
 以下授权激活与体验机制属于商业版本的功能；按 AGPL-3.0 使用开源版可自行编译部署，不需要授权密钥。
 
@@ -353,6 +353,7 @@ export XINFEI_TOKEN=<管理端登录后的 token>
 | 2026-09 | 四端骨架 + 微服务拆分 + 全链路业务跑通 |
 | 2026-10 | JDK 25 / Spring Boot 4 / Vue 3.5 / Sa-Token 多租户 / XXL-Job 落地 |
 | 2026-11 | 单体版装配层（零代码复制）+ 在线演示站上线 |
+| 2026-12 | MCP server 只读查询 + 平台费率卡 + 功能现状实测报告；单体装配层移出本仓库独立成仓 |
 
 ## FAQ
 

@@ -1,0 +1,11 @@
+apiVersion: 1
+datasources:
+  - name: itxinfei-prometheus
+    uid: itxinfei-prometheus          # 看板 panel 引用此 uid
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: "15s"

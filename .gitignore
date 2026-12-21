@@ -363,3 +363,7 @@ deploy/xinfei_tms_full_dump_*.sql
 *.sql
 # 如需入库迁移脚本，按下面形式逐条加白名单（默认保持注释）：
 # !src/main/resources/db/migration/*.sql
+
+# ---------- 本地 Agent 运行产物（数据库备份/日志）与过程截图，不入库 ----------
+.agent-runs/
+.screenshots/

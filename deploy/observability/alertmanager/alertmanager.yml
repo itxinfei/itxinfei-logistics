@@ -1,0 +1,32 @@
+# Alertmanager 路由（R2-2b）
+# 校验：amtool check-config deploy/observability/alertmanager/alertmanager.yml
+# 接入方式：Prometheus 告警 → Alertmanager → 本路由 → webhook。
+#   钉钉/企业微信原生不接受 Prometheus 告警格式，需桥接器（如 prometheus-webhook-dingtalk），
+#   桥接器再转成群机器人消息。下面 url 是桥接器默认监听地址示例，按实际部署改；
+#   纯自定义 HTTP 消费方可直接把 url 指向你自己的服务。
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: "ops-webhook"
+  group_by: ["alertname", "application"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [ 'severity="critical"' ]
+      receiver: "ops-webhook"
+      repeat_interval: 1h
+
+receivers:
+  - name: "ops-webhook"
+    webhook_configs:
+      # 桥接器示例（prometheus-webhook-dingtalk 默认 8060）；未部署桥接器前不会真正投递
+      - url: "http://127.0.0.1:8060/dingtalk/ops/send"
+        send_resolved: true
+
+inhibit_rules:
+  # 服务已宕时，抑制同服务衍生出的延迟/堆/错误类告警，避免刷屏
+  - source_matchers: [ 'alertname="ServiceDown"' ]
+    target_matchers: [ 'alertname=~"HighHttp.*|Jvm.*|ErrorLogsSpike"' ]
+    equal: ["application"]

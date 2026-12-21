@@ -1,0 +1,64 @@
+# Prometheus 抓取配置（R2-2b，《TMS修复计划》§R2）
+# 运行：随 deploy/observability/docker-compose.monitor.yml 起，prometheus 容器加入 apps 栈
+#       外部网络 xinfei-apps_default，按容器服务名直连各服务 /actuator/prometheus（仅内网，勿对外）。
+# 端口=服务容器内监听端口（见 docker-compose.app.yml 各段）。
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    stack: itxinfei-logistics
+
+# 告警规则与 Alertmanager 路由（R2-2b）
+rule_files:
+  - /etc/prometheus/rules/*.yml
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: "spring-boot-services"
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["itxinfei-logistics-gateway:8760"]
+        labels: { application: "gateway" }
+      - targets: ["itxinfei-logistics-auth:9000"]
+        labels: { application: "auth" }
+      - targets: ["itxinfei-logistics-base:8185"]
+        labels: { application: "base" }
+      - targets: ["itxinfei-logistics-oms:8186"]
+        labels: { application: "oms" }
+      - targets: ["itxinfei-logistics-work:8187"]
+        labels: { application: "work" }
+      - targets: ["itxinfei-logistics-user:8189"]
+        labels: { application: "user" }
+      - targets: ["itxinfei-logistics-dispatch:8190"]
+        labels: { application: "dispatch" }
+      - targets: ["itxinfei-logistics-aggregation:8191"]
+        labels: { application: "aggregation" }
+      - targets: ["itxinfei-logistics-netty:8192"]
+        labels: { application: "netty" }
+      - targets: ["itxinfei-logistics-optimizer:8193"]
+        labels: { application: "optimizer" }
+      - targets: ["itxinfei-logistics-file-server:8195"]
+        labels: { application: "file-server" }
+      - targets: ["itxinfei-logistics-web-manager:8161"]
+        labels: { application: "web-manager" }
+      - targets: ["itxinfei-logistics-web-driver:8162"]
+        labels: { application: "web-driver" }
+      - targets: ["itxinfei-logistics-web-courier:8163"]
+        labels: { application: "web-courier" }
+      - targets: ["itxinfei-logistics-web-customer:8164"]
+        labels: { application: "web-customer" }
+
+  # Prometheus 自身健康
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels: { application: "prometheus" }
+
+  # 可选：节点资源（需 node-exporter，本 compose 默认注释启用；启用后取消 docker-compose.monitor.yml 注释）
+  # - job_name: "node"
+  #   static_configs:
+  #     - targets: ["node-exporter:9100"]
+  #       labels: { application: "node" }
