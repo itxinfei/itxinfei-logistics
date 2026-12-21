@@ -41,19 +41,19 @@
             </el-empty>
             <el-empty v-else description="暂无授信额度配置" />
           </template>
-          <el-table-column prop="clientId" label="客户ID" min-width="140" show-overflow-tooltip align="center" />
-          <el-table-column label="授信额度(元)" width="120" align="center">
+          <el-table-column prop="clientId" label="客户ID" min-width="122" show-overflow-tooltip align="center" />
+          <el-table-column label="授信额度(元)" width="105" align="center">
             <template #default="scope">
               <span v-if="scope.row.creditAmount == null" class="muted-text">不限额</span>
               <span v-else class="amount-num">{{ money(scope.row.creditAmount) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="已用额度(元)" width="120" align="center">
+          <el-table-column label="已用额度(元)" width="105" align="center">
             <template #default="scope">
               <span class="amount-num">{{ money(scope.row.usedAmount) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="剩余可用(元)" width="120" align="center">
+          <el-table-column label="剩余可用(元)" width="106" align="center">
             <template #default="scope">
               <span v-if="scope.row.creditAmount == null" class="muted-text">—</span>
               <span v-else class="amount-num" :class="{ 'amount-num--over': isOver(scope.row) }">
@@ -61,21 +61,23 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="账期(天)" width="90" align="center">
+          <el-table-column label="账期(天)" width="79" align="center">
             <template #default="scope">{{ scope.row.termDays ?? "-" }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="90" align="center">
+          <el-table-column label="状态" width="79" align="center">
             <template #default="scope">
               <el-tag :type="scope.row.status === CreditLimitStatus.NORMAL ? 'success' : 'info'" effect="plain">
                 {{ scope.row.status === CreditLimitStatus.NORMAL ? "正常" : "冻结" }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip align="center" />
-          <el-table-column label="更新时间" width="170" align="center">
-            <template #default="scope">{{ scope.row.updateTime ?? "-" }}</template>
+          <el-table-column prop="remark" label="备注" min-width="106" show-overflow-tooltip align="center" />
+          <el-table-column label="更新时间" width="149" align="center">
+            <template #default="scope">
+              <span class="page-cell-nowrap">{{ scope.row.updateTime ?? "-" }}</span>
+            </template>
           </el-table-column>
-          <el-table-column label="操作" width="180" align="center">
+          <el-table-column label="操作" width="149" align="center">
             <template #default="scope">
               <el-button
                 v-hasPerm="'customer:credit-limit:update'"

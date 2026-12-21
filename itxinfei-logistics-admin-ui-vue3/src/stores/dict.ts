@@ -32,6 +32,8 @@ export const BUSINESS_DICTS = [
   "load_plan_status",
   "driver_job_status",
   "pickup_dispatch_status",
+  "notice_level",
+  "notice_type",
 ] as const;
 
 export const useDictStore = defineStore("dict", () => {

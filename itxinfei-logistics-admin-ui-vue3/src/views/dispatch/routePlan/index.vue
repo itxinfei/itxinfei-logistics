@@ -51,38 +51,40 @@
             </el-empty>
             <el-empty v-else description="还没有排线，点右上角「生成排线」选一批待调度订单" />
           </template>
-          <el-table-column label="排线编号" min-width="190" show-overflow-tooltip align="center">
+          <el-table-column label="排线编号" min-width="150" show-overflow-tooltip align="center">
             <template #default="scope">{{ (scope.row as RoutePlanRow).planNo || "-" }}</template>
           </el-table-column>
-          <el-table-column label="起点 → 终点" min-width="200" align="center">
+          <el-table-column label="起点 → 终点" min-width="150" align="center">
             <template #default="scope">
               {{ (scope.row as RoutePlanRow).startOrgId || "-" }}
               <span class="route-arrow">→</span>
               {{ (scope.row as RoutePlanRow).endOrgId || "-" }}
             </template>
           </el-table-column>
-          <el-table-column label="订单数" width="90" align="center">
+          <el-table-column label="订单数" width="70" align="center">
             <template #default="scope">{{ (scope.row as RoutePlanRow).orderCount ?? "-" }}</template>
           </el-table-column>
-          <el-table-column label="预计里程(km)" width="130" align="center">
+          <el-table-column label="预计里程(km)" width="100" align="center">
             <template #default="scope">
               {{ (scope.row as RoutePlanRow).totalDistance != null ? (scope.row as RoutePlanRow).totalDistance : "-" }}
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="100" align="center">
+          <el-table-column label="状态" width="80" align="center">
             <template #default="scope">
               <el-tag :type="statusTag((scope.row as RoutePlanRow).status)" effect="plain">
                 {{ statusLabel((scope.row as RoutePlanRow).status) }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="指派车辆" width="130" align="center">
+          <el-table-column label="指派车辆" width="100" align="center">
             <template #default="scope">{{ (scope.row as RoutePlanRow).assignTruckId || "-" }}</template>
           </el-table-column>
           <el-table-column label="创建时间" width="170" align="center">
-            <template #default="scope">{{ formatTime((scope.row as RoutePlanRow).createTime) }}</template>
+            <template #default="scope">
+              <span class="page-cell-nowrap">{{ formatTime((scope.row as RoutePlanRow).createTime) }}</span>
+            </template>
           </el-table-column>
-          <el-table-column label="操作" width="230" align="center">
+          <el-table-column label="操作" width="140" align="center">
             <template #default="scope">
               <el-button link type="primary" @click="openDetail((scope.row as RoutePlanRow).id)">详情</el-button>
               <el-button
@@ -212,7 +214,7 @@
         type="info"
         :closable="false"
         show-icon
-        :title="`排线 ${assignRow?.planNo ?? "-"} · 共 ${assignRow?.orderCount ?? 0} 单。指派后按排线顺序生成配载方案与波次，司机端按该顺序执行；已封签/发车的方案不能撤回。`"
+        :title="`排线 ${assignRow?.planNo ?? '-'} · 共 ${assignRow?.orderCount ?? 0} 单。指派后按排线顺序生成配载方案与波次，司机端按该顺序执行；已封签/发车的方案不能撤回。`"
       />
       <el-form class="route-assign" label-width="92px" @submit.prevent>
         <el-form-item label="承运车辆">

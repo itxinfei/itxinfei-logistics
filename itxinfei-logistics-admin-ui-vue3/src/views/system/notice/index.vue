@@ -83,13 +83,13 @@
               <DictTag v-model="scope.row.type" :code="'notice_type'" />
             </template>
           </el-table-column>
-          <el-table-column align="center" label="发布人" prop="publisherName" width="90" show-overflow-tooltip />
+          <el-table-column label="发布人" prop="publisherName" width="110" show-overflow-tooltip align="center" />
           <el-table-column align="center" label="通知等级" width="85">
             <template #default="scope">
               <DictTag v-model="scope.row.level" code="notice_level" />
             </template>
           </el-table-column>
-          <el-table-column align="center" label="目标" width="80">
+          <el-table-column label="目标" width="80" align="center">
             <template #default="scope">
               <el-tag v-if="scope.row.targetType === NOTICE_TARGET_ALL" type="warning">全体</el-tag>
               <el-tag v-if="scope.row.targetType === NOTICE_TARGET_SPECIFIED" type="success">
@@ -183,7 +183,6 @@
         v-model:total="total"
         v-model:page="params.pageNum"
         v-model:limit="params.pageSize"
-        class="page-pagination"
         @pagination="fetchData"
       />
     </el-card>

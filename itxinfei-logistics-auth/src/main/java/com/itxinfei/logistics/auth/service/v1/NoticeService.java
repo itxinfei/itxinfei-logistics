@@ -78,7 +78,7 @@ public class NoticeService {
         n.setTitle(form.getTitle().trim());
         n.setContent(form.getContent());
         n.setType(form.getType() == null ? 1 : form.getType());
-        n.setLevel(StringUtils.hasText(form.getLevel()) ? form.getLevel() : "info");
+        n.setLevel(StringUtils.hasText(form.getLevel()) ? form.getLevel() : "L");
         n.setStatus(ST_DRAFT);
         n.setTargetType(form.getTargetType() == null ? 1 : form.getTargetType());
         n.setTargetUsers(joinTargetUsers(form.getTargetUsers()));
@@ -294,8 +294,11 @@ public class NoticeService {
         v.setLevel(n.getLevel());
         v.setPublishStatus(n.getStatus());
         v.setIsRead(isRead);
+        v.setPublisherName(n.getPublisherName());
+        v.setTargetType(n.getTargetType());
         v.setPublishTime(fmt(n.getPublishTime()));
         v.setRevokeTime(fmt(n.getRevokeTime()));
+        v.setCreateTime(fmt(n.getCreateTime()));
         return v;
     }
 

@@ -19,6 +19,9 @@ public class NoticeItemVO implements Serializable {
     private String level;
     private Integer publishStatus;
     private Integer isRead;
+    private String publisherName;
+    private Integer targetType;
     private String publishTime;
     private String revokeTime;
+    private String createTime;
 }

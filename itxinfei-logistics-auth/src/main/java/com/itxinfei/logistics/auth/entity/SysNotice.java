@@ -24,7 +24,7 @@ public class SysNotice {
     private String content;
     /** 通知类型 */
     private Integer type;
-    /** 等级 info/warning/success/error */
+    /** 等级 L低/M中/H高（字典 notice_level） */
     private String level;
     /** 发布状态 0草稿 1已发布 2已撤回 */
     private Integer status;
