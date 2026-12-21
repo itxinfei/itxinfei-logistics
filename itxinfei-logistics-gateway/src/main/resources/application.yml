@@ -127,6 +127,15 @@ spring:
                 - Path=/api/share/**
               filters:
                 - StripPrefix=2
+            # 网点离线同步（《110》§2.5）：/api/staff/** -> itxinfei-logistics-auth，StripPrefix=1
+            # （/api/staff/outlet/offline-sync -> /outlet/offline-sync，下游 StaffOfflineController）。
+            # 规格定名 staff 域（网点操作员），与 auth 既有 /api/auth/** 的 StripPrefix=2 不同段。
+            - id: itxinfei-logistics-staff
+              uri: lb://itxinfei-logistics-auth
+              predicates:
+                - Path=/api/staff/**
+              filters:
+                - StripPrefix=1
   # Redis（Sa-Token 会话 + Same-Token 读取）
   data:
     redis:
