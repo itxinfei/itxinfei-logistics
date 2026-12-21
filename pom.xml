@@ -88,10 +88,13 @@
         <cyclonedx.version>2.9.1</cyclonedx.version>
         <maven-enforcer.version>3.6.3</maven-enforcer.version>
         <!-- SCA 2026-12-21（OSV 全量扫描）：以下为安全补丁覆盖，不动 Spring Boot 4.0.10 / Cloud 2025.1.5 / SCA 2025.1.0.0 冻结线 -->
-        <!-- amqp-client 5.27.1 含 4 个 HIGH：CVE-2026-69219 / 63337 / 69220 / 75516（OOM / Class.forName 任意类加载 / 递归栈溢出 / 帧级 OOM） -->
-        <rabbit-amqp-client.version>5.34.0</rabbit-amqp-client.version>
+        <!-- amqp-client 5.27.1 含 4 个 HIGH（CVE-2026-69219 / 63337 / 69220 / 75516）与 3 个 MODERATE；
+             5.39.0 为 Maven 中央当前最高稳定版（OSV 复查无漏洞）；注意 GHSA 标称的 5.36.1 并未发布，勿照抄 -->
+        <rabbit-amqp-client.version>5.39.0</rabbit-amqp-client.version>
         <!-- httpcore5 与 httpcore5-h2 同走此 property；5.3.6 含 2 个 HIGH：CVE-2026-54399（HTTP/1 头解析内存耗尽）/ CVE-2026-54428（HPack 无限制头表） -->
         <httpcore5.version>5.4.3</httpcore5.version>
+        <!-- httpclient5 5.5.2 含 1 个 MODERATE（GHSA-hjcp-jmpx-g3qm，解码失败连接泄漏），5.6.3 为补丁版 -->
+        <httpclient5.version>5.6.3</httpclient5.version>
     </properties>
 
     <dependencyManagement>
@@ -252,6 +255,25 @@
                 <groupId>org.xerial.snappy</groupId>
                 <artifactId>snappy-java</artifactId>
                 <version>1.1.10.9</version>
+            </dependency>
+            <!-- SCA 2026-12-21（OSV 全量扫描）：commons-compress 1.25.0 含 2 个 MODERATE
+                 （GHSA-4265 Pack200 解包 OOM / GHSA-4g9r 损坏 DUMP 无限循环），1.26.0 已修；Boot4 BOM 不托管 -->
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-compress</artifactId>
+                <version>1.26.0</version>
+            </dependency>
+            <!-- poi / poi-ooxml：按部署手册 §2.1 全仓定版 6.0.0（easyexcel-core 4.0.3 默认带 5.2.5，
+                 该版含 GHSA-gmg8 MODERATE；6.0.0 经 OSV 复查无漏洞，且为全仓统一口径） -->
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi</artifactId>
+                <version>6.0.0</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi-ooxml</artifactId>
+                <version>6.0.0</version>
             </dependency>
 
             <!-- ===== R2：服务容错 + 开发效率 + 架构守护 ===== -->
