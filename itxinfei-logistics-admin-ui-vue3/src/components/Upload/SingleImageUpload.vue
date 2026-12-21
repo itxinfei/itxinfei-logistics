@@ -184,13 +184,13 @@ const onError = (error: unknown) => {
     top: 1px;
     right: 1px;
     font-size: 16px;
-    color: #ff7901;
+    color: var(--state-warning);
     cursor: pointer;
     background: var(--el-bg-color);
     border-radius: 100%;
 
     :hover {
-      color: #ff4500;
+      color: var(--state-danger);
     }
   }
 }

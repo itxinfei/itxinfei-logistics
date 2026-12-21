@@ -131,8 +131,9 @@
   }
 }
 
-/* 侧边栏菜单：紧凑高度 + 选中项主色竖条。菜单平级铺开，无标题根布局壳已在 useLayout 拍平，
-   不渲染空 el-sub-menu；仅后端 sys_menu 配置的真实目录分组才渲染 el-sub-menu（正常可折叠）。 */
+/* 侧边栏菜单：紧凑高度。菜单平级铺开，无标题根布局壳已在 useLayout 拍平，
+   不渲染空 el-sub-menu；仅后端 sys_menu 配置的真实目录分组才渲染 el-sub-menu（正常可折叠）。
+   选中项由 element-plus-overrides.scss 的主色文字 + 高亮背景表达，不使用左侧彩色竖条（DESIGN.md §10）。 */
 .layout-root .layout-sidebar .el-menu {
   // 消除菜单顶部默认空白
   padding-top: 0;
@@ -193,25 +194,9 @@
     margin-bottom: 4px;
   }
 
-  // 选中菜单项：左侧 3px 主色竖条（仅侧边栏，对齐联云 TMS 的选中强调）
-  .el-menu-item.is-active {
-    position: relative;
-
-    &::before {
-      position: absolute;
-      top: 50%;
-      left: 0;
-      width: 3px;
-      height: 18px;
-      content: "";
-      background: var(--el-color-primary);
-      border-radius: 0 2px 2px 0;
-      transform: translateY(-50%);
-    }
-  }
 }
 
-/* 二级菜单：缩进 + 左侧浅色引导线共同表达层级；选中项仍由主色竖条+高亮表达 */
+/* 二级菜单：缩进 + 左侧浅色引导线共同表达层级；选中项由高亮背景表达 */
 .layout-root .layout-sidebar {
   .el-sub-menu .el-menu {
     position: relative;

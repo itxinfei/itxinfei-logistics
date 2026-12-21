@@ -203,7 +203,7 @@ onMounted(() => {
   padding: 8px;
   margin: 4px;
   cursor: pointer;
-  border: 1px solid #dcdfe6;
+  border: 1px solid var(--line);
   border-radius: 4px;
   transition: all 0.3s;
 }

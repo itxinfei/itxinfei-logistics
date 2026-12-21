@@ -383,7 +383,7 @@
           <div class="detail-section-title">计价依据（订单快照）</div>
           <el-table :data="priceSources" size="small" border>
             <el-table-column prop="orderNo" label="订单号" min-width="150" show-overflow-tooltip align="center" />
-            <el-table-column label="金额(元)" width="110" align="right">
+            <el-table-column label="金额(元)" width="110" align="center">
               <template #default="{ row }">{{ feeMoney(row.amount) }}</template>
             </el-table-column>
             <el-table-column label="计价方式" width="110" align="center">

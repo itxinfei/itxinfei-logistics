@@ -204,24 +204,24 @@
       <div class="gen-section-title">② 报价明细（仅用于报价单打印/导出，不参与计费）</div>
       <div class="item-editor">
         <el-table :data="items" border size="small">
-          <el-table-column label="费用项名称" min-width="160">
+          <el-table-column label="费用项名称" min-width="160" align="center">
             <template #default="scope">
               <el-input v-model="scope.row.itemName" placeholder="如：基础运费" maxlength="30" />
             </template>
           </el-table-column>
-          <el-table-column label="类型" width="130">
+          <el-table-column label="类型" width="130" align="center">
             <template #default="scope">
               <el-select v-model="scope.row.feeType" class="w-full">
                 <el-option v-for="(label, value) in FEE_TYPE_LABELS" :key="value" :value="Number(value)" :label="label" />
               </el-select>
             </template>
           </el-table-column>
-          <el-table-column label="金额(元)" width="140">
+          <el-table-column label="金额(元)" width="140" align="center">
             <template #default="scope">
               <el-input-number v-model="scope.row.amount" :min="0" :precision="2" class="w-full" controls-position="right" />
             </template>
           </el-table-column>
-          <el-table-column label="备注" min-width="120">
+          <el-table-column label="备注" min-width="120" align="center">
             <template #default="scope">
               <el-input v-model="scope.row.remark" maxlength="60" />
             </template>

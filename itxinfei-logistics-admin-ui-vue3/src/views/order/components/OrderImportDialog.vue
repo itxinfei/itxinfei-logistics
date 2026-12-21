@@ -60,7 +60,7 @@
           <el-table-column prop="amount" label="试算金额(元)" width="110" align="center">
             <template #default="scope">{{ formatAmount(scope.row.amount) }}</template>
           </el-table-column>
-          <el-table-column label="失败原因" min-width="260" show-overflow-tooltip>
+          <el-table-column label="失败原因" min-width="260" show-overflow-tooltip align="center">
             <template #default="scope">
               <template v-if="scope.row.errors.length">
                 <div v-for="(item, idx) in scope.row.errors" :key="idx">

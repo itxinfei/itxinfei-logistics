@@ -190,10 +190,6 @@
   min-height: 0;
   border-radius: 0;
 
-  &.el-table--border {
-    border: 0 !important;
-  }
-
   .el-table__inner-wrapper {
     height: auto;
   }
@@ -212,8 +208,10 @@
   }
 }
 
+/* 与上方表格拉开与 .page-search 同口径的间距（原来 0，分页几乎贴着表格下边框） */
 .page-pagination {
   flex-shrink: 0;
+  margin-top: var(--page-gap);
 }
 
 /* 表格单元格内的次要信息（如姓名下方的电话），缩小字号并弱化颜色，形成主次层级 */
