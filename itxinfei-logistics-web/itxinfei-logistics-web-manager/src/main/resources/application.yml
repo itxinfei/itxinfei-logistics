@@ -85,6 +85,15 @@ resilience4j:
       default:
         timeout-duration: 10s
         cancel-running-future: false
+  # SSE 建流限流（《100》A-06）：5 次/秒，超限走 StreamController#streamRateLimitFallback 返回 429。
+  # timeout-duration=0s = 取不到令牌立即拒绝（不排队），与 SSE「连不上就重连」的语义一致。
+  # 注意：RateLimiterRegistry 启动时构建，改这里需重启才生效（非 hot-reload）。
+  ratelimiter:
+    instances:
+      sseGps:
+        limit-for-period: 5
+        limit-refresh-period: 1s
+        timeout-duration: 0s
 
 # springdoc 接口文档（T-SEC-02/A6 端点收敛）：默认关闭，仅开发联调时经 SWAGGER_ENABLED=true 开启
 springdoc:

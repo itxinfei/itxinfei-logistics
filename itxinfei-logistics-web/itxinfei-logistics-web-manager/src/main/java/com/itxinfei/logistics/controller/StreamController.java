@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,6 +37,12 @@ public class StreamController {
     /** SSE 连接超时（毫秒），与 nginx proxy_read_timeout 目标值对齐（《100》§SPEC-6 A-07） */
     private static final long EMITTER_TIMEOUT_MS = 300_000L;
 
+    /**
+     * Resilience4j 限流实例名（《100》A-06：SSE 建流端点 5 次/秒）。
+     * 配置见 application.yml {@code resilience4j.ratelimiter.instances.sseGps}。
+     */
+    private static final String RATE_LIMITER_NAME = "sseGps";
+
     private final SseTokenService sseTokenService;
 
     /**
@@ -60,6 +67,7 @@ public class StreamController {
 
     @Operation(summary = "建立 GPS 实时推送 SSE 连接（凭 query token 鉴权；每用户并发连接数上限 3，超限 429）")
     @GetMapping(value = "/gps", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @RateLimiter(name = RATE_LIMITER_NAME, fallbackMethod = "streamRateLimitFallback")
     public SseEmitter stream(@RequestParam(value = "token", required = false) String token,
                              HttpServletResponse response) {
         Long userId = sseTokenService.validate(token);
@@ -87,6 +95,17 @@ public class StreamController {
             sseTokenService.releaseConnection(userId, connectionId);
         }
         return emitter;
+    }
+
+    /**
+     * 限流 fallback（A-06）：5 QPS 打满时走这里，与连接数超限同返回 429。
+     *
+     * <p>方法签名必须与 {@link #stream} 一一对应并追加 {@code Throwable}，
+     * 否则 Spring Cloud CircuitBreaker 找不到 fallback 会把 RateLimitExceededException 直接抛给客户端。</p>
+     */
+    public SseEmitter streamRateLimitFallback(String token, HttpServletResponse response, Throwable ex) {
+        log.warn("[SSE] 触发限流（5 QPS 打满），拒绝建流: {}", ex.getMessage());
+        return reject(response, HttpStatus.TOO_MANY_REQUESTS, "too many requests");
     }
 
     /**
