@@ -19,7 +19,7 @@
 | 9 | itxinfei-logistics-dispatch | `/api/dispatch-service/**` | lb://itxinfei-logistics-dispatch (8190) | StripPrefix=2 | 调度/通知服务；消息模板、定时调度与通知，非预留路由（compose 实际部署，application.yml :109） |
 | 10 | itxinfei-logistics-share | `/api/share/**` | lb://itxinfei-logistics-oms (8186) | StripPrefix=2 | 运单只读分享；仅 `/api/share/public/**` 匿名放行，其余需登录（路由 id 为 share，实际转发至 oms，application.yml :118） |
 | 11 | itxinfei-logistics-geo | `/api/geo/**` | lb://itxinfei-logistics-web-manager (8161) | **StripPrefix=1** | 地图服务代理（《100》A-02），下游 `GeoController("geo")` 落 `/geo/route`；需登录，无权限码。StripPrefix=1 的路由之一（规格定名 `/api/geo/route`，与 `/api/manager/**` 不同段） |
-| 12 | itxinfei-logistics-staff | `/api/staff/**` | lb://itxinfei-logistics-auth (9000) | **StripPrefix=1** | 网点离线同步（《110》§2.5），下游 `StaffOfflineController` 落 `/outlet/offline-sync`；需登录，权限码 `sys:outlet:offline-sync` 未签批（暂不加 `@SaCheckPermission`）。StripPrefix=1 的路由之一（规格定名 staff 域，与 auth 既有 `/api/auth/**` 的 StripPrefix=2 不同段） |
+| 12 | itxinfei-logistics-staff | `/api/staff/**` | lb://itxinfei-logistics-auth (9000) | **StripPrefix=1** | 网点员工端（《110》§2.5），两个下游同挂本路由：`StaffOfflineController` → `/outlet/offline-sync`（权限码 `sys:outlet:offline-sync`）、`StaffRouteController` → `/outlet/route-snapshot/{date}`（权限码 `sys:outlet:route-snapshot`）；两者均 2026-12-21 入库 sys_menu 并加 `@SaCheckPermission`。StripPrefix=1 的路由之一（规格定名 staff 域，与 auth 既有 `/api/auth/**` 的 StripPrefix=2 不同段） |
 
 ## 2. 网关防护基线（与路由配合）
 
@@ -47,3 +47,4 @@
 | 2026-12-21 | 补齐网关 yml 实有但清单漏登的两条路由：dispatch(`/api/dispatch-service/**`,8190)、share(`/api/share/**`,→oms 8186)；8 条→10 条，与网关真源一致 | — |
 | 2026-12-21 | 新增 `/api/geo/**`（→web-manager 8161，StripPrefix=1）承载《100》A-02 百度地图代理 `/api/geo/route`；10 条→11 条，网关 yml 与本清单同步 | 待提交 |
 | 2026-12-21 | 新增 `/api/staff/**`（→auth 9000，StripPrefix=1）承载《110》§2.5 网点离线队列批量提交 `/api/staff/outlet/offline-sync`；11 条→12 条，网关 yml 与本清单同步 | 待提交 |
+| 2026-12-21 | 同一 staff 路由下新增只读端点 `/api/staff/outlet/route-snapshot/{date}`（末端路线离线包，数据源 `terminal_route_snapshot` 由《109》写入）；不新增路由，第 12 行说明同步两个下游控制器与权限码；订正第 12 行「权限码未签批」旧表述（offline-sync 已入库并加注解） | 待提交 |
