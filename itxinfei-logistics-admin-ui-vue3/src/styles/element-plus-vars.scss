@@ -17,14 +17,16 @@
       "base": #ff7d00,
     ),
     "danger": (
-      "base": #f53f3f,
+      // 与 tokens.css --state-danger 对齐（2026-12-21 收口；运行时以 lib-bridge.css 为准）
+      "base": #d93025,
     ),
     "info": (
-      "base": #86909c,
+      "base": #626e7e,
     ),
   ),
 
   $bg-color: (
-    "page": #f5f7fb,
+    // 与 tokens.css --surface-page 对齐
+    "page": #f5f6f8,
   )
 );

@@ -2,7 +2,8 @@
  * 主题变量定义
  */
 
-// 浅色主题
+// 菜单主题变量（配色随布局主题切换）
+// 注：页面底色/卡片/间距阶梯等口径已于 2026-12-21 收口到 tokens.css，本文件不再重复定义
 :root {
   --menu-background: #fff;
   --menu-text: #606266;
@@ -12,32 +13,6 @@
   --menu-border: var(--card-border);
   --sidebar-logo-background: #fafafa;
   --sidebar-logo-text-color: #383853;
-  --page-bg: #f2f4f7;
-  --content-bg: #ffffff;
-  --border-color: #e3eaf3;
-  --card-border: #dfe7f1;
-  --card-border-hover: #d5dfec;
-  --card-radius: 8px;
-  --card-shadow: 0 1px 2px rgb(15 23 42 / 3%);
-  --card-shadow-hover: 0 10px 24px rgb(15 23 42 / 6%), 0 2px 6px rgb(15 23 42 / 4%);
-  --custom-radius: 8px;
-  --page-padding: 10px;
-  --page-gap: 10px;
-
-  // 通用间距标尺：4px 步进。存量代码已引用 var(--space-N) 共 71 处（dispatch/ems/
-  // chargeRule/login/site/task/load-plan/base/dashboard/messageTemplate），
-  // 但此前从未定义，这些 margin/padding/gap 全部回退成初始值 = 等于没写。
-  // 按 4pt 网格补齐使其一次性生效；口径与移动端 $s-* 对齐。
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-7: 28px;
-  --space-8: 32px;
-  --space-9: 36px;
-  --space-10: 40px;
 }
 
 // 深蓝色侧边栏
@@ -52,7 +27,7 @@ html.sidebar-color-blue {
   --sidebar-logo-text-color: #fff;
 }
 
-// 暗黑主题
+// 暗黑主题：表面与线系改为覆盖 token（--page-bg/--content-bg/--card-* 是别名，自动跟随）
 html.dark {
   --menu-background: var(--el-bg-color-overlay);
   --menu-text: #fff;
@@ -62,12 +37,11 @@ html.dark {
   --menu-border: rgb(255 255 255 / 8%);
   --sidebar-logo-background: rgb(0 0 0 / 20%);
   --sidebar-logo-text-color: #fff;
-  --page-bg: #0d1117;
-  --content-bg: #161618;
-  --border-color: rgb(255 255 255 / 10%);
-  --card-border: rgb(255 255 255 / 10%);
-  --card-border-hover: rgb(255 255 255 / 14%);
-  --card-shadow: none;
+  --surface-page: #0d1117;
+  --surface-card: #161618;
+  --line: rgb(255 255 255 / 10%);
+  --line-strong: rgb(255 255 255 / 14%);
+  --shadow-card: none;
   --card-shadow-hover: none;
 }
 

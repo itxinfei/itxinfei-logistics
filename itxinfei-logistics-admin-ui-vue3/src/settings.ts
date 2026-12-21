@@ -35,8 +35,9 @@ export const themePalettePresets = [
       primary: "#CC0029",
       success: "#00B42A",
       warning: "#FF7D00",
-      danger: "#F53F3F",
-      info: "#86909C",
+      // 与 tokens.css --state-danger / --state-info 对齐（2026-12-21 收口）
+      danger: "#D93025",
+      info: "#626E7E",
     },
   },
   {

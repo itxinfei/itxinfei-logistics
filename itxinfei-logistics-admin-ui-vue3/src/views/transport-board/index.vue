@@ -224,7 +224,8 @@ import TransportOrderAPI, {
 import { maskPhone } from "@/utils/sensitive";
 
 /** 图表色板（《14-管理端UI规范》§2.3，图表允许使用色板常量） */
-const CHART_COLORS = ["#CC0029", "#00B42A", "#FF7D00", "#F53F3F", "#8E44AD", "#13C2C2", "#FFC53D", "#86909C"];
+// 对齐 tokens.css --chart-1..8（chart-4 = #D93025）
+const CHART_COLORS = ["#CC0029", "#00B42A", "#FF7D00", "#D93025", "#8E44AD", "#13C2C2", "#FFC53D", "#8A93A0"];
 
 const EMPTY_BOARD: TransportBoard = { stages: [], taskStatusCounts: [], transportOrderStatusCounts: [] };
 

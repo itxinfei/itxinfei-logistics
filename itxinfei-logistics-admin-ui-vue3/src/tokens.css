@@ -59,6 +59,26 @@
   /* 深色底（登录夜航区）上的浮层投影，浅色底不要用 */
   --shadow-night: 0 24px 60px rgba(2, 6, 16, 0.45);
 
+  /* ===== 页面骨架别名（2026-12-21 收口）=====
+   * 存量代码（page.scss/layout.scss 与 165 个页面）仍引用下列旧名，
+   * 值统一指向本文件 token；theme.scss 只做菜单主题，不再重复定义这些口径。
+   * 新增页面请直接用上面的语义 token（--surface-page / --line / --radius-md ...）。 */
+  --page-bg: var(--surface-page);
+  --content-bg: var(--surface-card);
+  --border-color: var(--line);
+  --card-border: var(--line);
+  --card-border-hover: var(--line-strong);
+  --card-radius: var(--radius-md);
+  --card-shadow: var(--shadow-card);
+  /* 卡片悬停浮起（原 theme.scss 口径迁入）；dark 下由 theme.scss 置 none */
+  --card-shadow-hover: 0 10px 24px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.04);
+  /* 旧名：等同卡片圆角（TextScroll 等仍在引用） */
+  --custom-radius: var(--radius-md);
+
+  /* 管理端骨架常量（非通用间距标尺，admin DESIGN.md §2 指定口径） */
+  --page-padding: 10px;
+  --page-gap: 10px;
+
   /* 间距阶梯：4pt 基准（DESIGN.md §4.1） */
   --space-1: 4px;
   --space-2: 8px;

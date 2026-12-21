@@ -32,6 +32,8 @@
 
 token 定义在 `src/tokens.css`，Element Plus 主题接线在 `src/theme/lib-bridge.css`（改色只改这两处之一，禁逐页改）。
 
+> **2026-12-21 收口**：原先 `styles/theme.scss` 与 tokens.css 重复定义 `--page-bg/--content-bg/--card-radius/--card-shadow/--space-*`，且因引入顺序 theme.scss 生效，导致文档口径（页面底 `#F5F6F8`、卡片圆角 12、`--space-9=40/--space-10=48`）与实际不符。现已全部收口到 `tokens.css`：theme.scss 只保留菜单主题变量；旧名以别名形式指向 token（`--page-bg: var(--surface-page)` 等）；`element-plus-vars.scss` 的 page/danger/info 同步对齐。改页面只认 tokens.css。
+
 ## 2. 页面骨架（《14》§3/§4，强制）
 
 - 布局只用 Element Plus 组件：`page-container > el-card.page-content`，筛选+主操作合并为 `.page-toolbar`，表格 `.page-table-wrapper`，分页 `.page-pagination`；区块间距走全局 `--page-gap`（10px），禁页面内硬编码 px。
