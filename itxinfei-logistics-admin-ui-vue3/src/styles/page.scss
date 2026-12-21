@@ -84,6 +84,16 @@
   border-radius: 10px;
   box-shadow: 0 4px 12px rgb(15 23 42 / 8%);
   transform: translateY(-50%);
+
+  // 热区扩展：18px 宽的竖条太难点，向右扩到 32px（再宽会盖住右侧内容区点击）
+  &::before {
+    position: absolute;
+    top: 0;
+    right: -14px;
+    bottom: 0;
+    width: 14px;
+    content: "";
+  }
   transition:
     color 0.15s,
     right 0.2s;
@@ -254,9 +264,18 @@
 }
 
 .page-icon-btn {
+  position: relative;
   width: 32px;
   height: 32px;
   padding: 0;
+
+  // 热区扩展（DESIGN.md：≥44px）：上下各加 6px 到 44px，视觉尺寸不变；
+  // 左右不扩，避免与相邻图标按钮的点击区重叠造成误触
+  &::before {
+    position: absolute;
+    inset: -6px 0;
+    content: "";
+  }
 
   &.el-button + .el-button {
     margin-left: 0;

@@ -161,10 +161,18 @@
   // 一级目录标题与二级菜单项统一骨架：高度、内边距由层级样式再分别覆盖
   .el-menu-item,
   .el-sub-menu__title {
+    position: relative;
     height: 40px;
     padding: 0 16px;
     margin: 0;
     line-height: 40px;
+
+    // 热区扩展（DESIGN.md：≥44px）：上下各 2px，视觉高度不变
+    &::before {
+      position: absolute;
+      inset: -2px 0;
+      content: "";
+    }
   }
 
   // 菜单图标大小统一
@@ -217,6 +225,11 @@
     height: 38px;
     padding-left: 40px;
     line-height: 38px;
+
+    // 二级项热区 38→44px：上下各 3px（一级规则只覆盖 2px，此处补足）
+    &::before {
+      inset: -3px 0;
+    }
 
     .layout-menu-icon {
       width: 16px;
