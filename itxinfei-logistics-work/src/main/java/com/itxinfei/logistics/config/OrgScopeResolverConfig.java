@@ -5,6 +5,7 @@ import com.itxinfei.logistics.feign.OrgFeign;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 
 /**
  * FEAT-022 组织行级隔离（work 域）：把「可见机构集合」解析成线程级数据范围。
@@ -16,8 +17,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OrgScopeResolverConfig {
 
+    /**
+     * {@code @Lazy}：本 Bean 被 MybatisPlusInterceptor 拉取，而 OrgFeign 初始化要等 WebMvc 配置，
+     * 直接注入会与 SameTokenConfigure（依赖 SysOperationLogMapper）形成启动期循环依赖。
+     */
     @Bean
-    public OrgScopeResolver orgScopeResolver(OrgFeign orgFeign) {
+    public OrgScopeResolver orgScopeResolver(@Lazy OrgFeign orgFeign) {
         return userId -> {
             try {
                 return orgFeign.scopeOrgIds(userId);

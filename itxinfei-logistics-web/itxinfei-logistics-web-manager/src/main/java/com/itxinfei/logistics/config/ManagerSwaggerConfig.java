@@ -48,7 +48,7 @@ public class ManagerSwaggerConfig implements WebMvcConfigurer {
         registry.addInterceptor(new TokenAuthInterceptor())
                 .addPathPatterns("/**")
                 .excludePathPatterns("/auth/anno/**", "/api/auth/anno/**", "/actuator/**", "/internal/**", "/error");
-        // 写请求审计（SYS-06 跨服务埋点）：POST/PUT/DELETE 经 Feign 上报 itxinfei-logistics-auth，失败不影响业务
+        // 操作审计（SYS-06 跨服务埋点）：写请求与「查看明文」…/plaintext 经 Feign 上报 itxinfei-logistics-auth，失败不影响业务
         registry.addInterceptor(operLogInterceptor)
                 .addPathPatterns("/**")
                 .excludePathPatterns("/actuator/**", "/internal/**", "/error");

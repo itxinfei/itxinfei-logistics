@@ -20,6 +20,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- R2 监控（2026-12-21）：网关不依赖 itxinfei-logistics-common，单独引入 Prometheus 指标注册器
+             （MeterRegistry 与 WebFlux/WebMVC 无关，响应式网关同样可用）；版本由 Boot 4.0.10 BOM 托管。 -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
         <!-- Spring Cloud Gateway（WebFlux，勿引 starter-web）；版本由根 pom 导入的 spring-cloud-gateway-dependencies BOM 统一管理（Cloud 2025.1.2 → gateway 5.0.2，Boot4 线） -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>

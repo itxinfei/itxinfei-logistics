@@ -83,11 +83,12 @@ class OperLogInterceptorTest {
     }
 
     @Test
-    @DisplayName("GET 两个例外：导出、敏感配置明文查看入审计；其余 GET 不入")
+    @DisplayName("GET 例外：导出、任意 …/plaintext 查看明文入审计；其余 GET 不入")
     void testGetExceptions() {
         when(request.getMethod()).thenReturn("GET");
         when(request.getRequestURI())
-                .thenReturn("/logs/export", "/sys-config/12/plaintext", "/sys-config/abc/plaintext");
+                .thenReturn("/logs/export", "/sys-config/12/plaintext",
+                        "/user-center/member/9/plaintext", "/users");
         withStart(System.currentTimeMillis());
 
         interceptor.afterCompletion(request, response, new Object(), null);
@@ -97,14 +98,22 @@ class OperLogInterceptorTest {
         assertEquals("导出", captor.getValue().getActionType());
         assertEquals("logs·导出", captor.getValue().getTitle());
 
-        // 明文查看：/sys-config/12/plaintext（URI 序列第 2 个）
+        // 敏感配置明文查看：/sys-config/12/plaintext（URI 序列第 2 个）
         withStart(System.currentTimeMillis());
         interceptor.afterCompletion(request, response, new Object(), null);
-        verify(logService, times(2)).record(any());
+        verify(logService, times(2)).record(captor.capture());
+        assertEquals("查看明文", captor.getValue().getActionType());
 
-        // 非数字 id 不匹配正则 → 不记（URI 序列第 3 个）
+        // 其他服务的 reveal 端点同样入审计：/user-center/member/9/plaintext（序列第 3 个）
+        withStart(System.currentTimeMillis());
         interceptor.afterCompletion(request, response, new Object(), null);
-        verify(logService, times(2)).record(any());
+        verify(logService, times(3)).record(captor.capture());
+        assertEquals("查看明文", captor.getValue().getActionType());
+        assertEquals("user-center·查看明文", captor.getValue().getTitle());
+
+        // 普通 GET 列表不记（序列第 4 个）
+        interceptor.afterCompletion(request, response, new Object(), null);
+        verify(logService, times(3)).record(any());
     }
 
     @Test

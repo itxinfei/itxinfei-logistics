@@ -19,6 +19,14 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- R2 监控（2026-12-21）：Prometheus 指标注册器，使 /actuator/prometheus 输出可抓取指标
+             （JVM/HTTP/MQ/自定义业务计数器）。版本由 Spring Boot 4.0.10 BOM 托管，勿自定版本；
+             随 common 传递给所有依赖它的服务（业务 13 + 4 BFF + optimizer）；
+             gateway/auth/file-server 不依赖 common，各自单独声明。 -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -97,12 +105,16 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-amqp</artifactId>
         </dependency>
-        <!-- MyBatis-Plus 核心：仅编译期需要，用于实现 IdentifierGenerator 雪花 ID 适配；
-             optional=true 不向下传递，gateway/auth 等无 MP 模块不引入（配合条件自动装配） -->
+        <!-- MyBatis-Plus 核心：实现 IdentifierGenerator 雪花 ID 适配，同时本模块
+             GlobalExceptionHandler 直接 @ExceptionHandler(org.apache.ibatis.exceptions.PersistenceException)，
+             运行期必须有该类。
+             注意：原先 optional=true 只在「业务模块自带 mybatis-plus starter」时成立；四个 BFF
+             （web-manager / web-customer / web-driver / web-courier）不引入 MyBatis，fat jar 里
+             缺 org.apache.ibatis.* 导致启动即 NoClassDefFoundError，故 core 必须作为传递依赖下发。
+             extension / jsqlparser 仍保持 optional，由各业务模块自带 starter 提供。 -->
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-core</artifactId>
-            <optional>true</optional>
         </dependency>
         <!-- FEAT-022 组织行级隔离：OrgScopeInnerInterceptor 编译期需要 MP 扩展与 jsqlparser；
              optional 不向下传递，运行时由各业务模块自带的 mybatis-plus starter 提供 -->

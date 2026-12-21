@@ -51,6 +51,9 @@ spring:
       port: ${REDIS_PORT:6379}
       database: ${REDIS_DATABASE:0}
       password: ${REDIS_PASSWORD:123456}
+      timeout: ${REDIS_TIMEOUT:3s}
+      # 命令超时：默认 60s 会让单条僵死连接把整个服务拖住（2026-12-21 本机 Sa-Same-Token 读 Redis 挂死，base 全部接口无响应）
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:3s}
   # 数据源：单库 xinfei_tms（同 oms/user 等模块；file-server 新增 attachment 表）
   datasource:
     type: com.alibaba.druid.pool.DruidDataSource

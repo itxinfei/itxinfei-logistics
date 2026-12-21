@@ -25,8 +25,8 @@ import java.util.Map;
  * 故本拦截器在 SaTokenConfigure 中按 /** 注册（排除 /anno、/internal、/actuator），
  * 这里不得再以前缀 /api/v1/ 判定（2026-10-22 修复：旧写法导致系统管理写操作零审计）。</p>
  *
- * <p>导出（GET /logs/export）与敏感配置明文查看（GET /sys-config/{id}/plaintext）虽是 GET 也需留痕，
- * 由 URI 判定单独放行；其余 GET 不入审计。落库异常绝不打断业务请求。</p>
+ * <p>导出（GET /logs/export）与「查看明文」（GET …/plaintext，敏感配置、证照等 reveal 端点）
+ * 虽是 GET 也需留痕，由 URI 判定单独放行；其余 GET 不入审计。落库异常绝不打断业务请求。</p>
  *
  * <p>URI 落库前经 {@link SensitiveMasker} 脱敏：强制下线 DELETE /online/{token}
  * 等路径型 token 不得明文进审计表（2026-12-10 f5 修复）。</p>
@@ -56,14 +56,14 @@ public class OperLogInterceptor implements HandlerInterceptor {
         try {
             String method = request.getMethod();
             String uri = request.getRequestURI();
-            // GET 仅关键动作入审计：导出 /logs/export、敏感配置明文查看 /sys-config/{id}/plaintext
+            // GET 仅关键动作入审计：导出 /logs/export、查看明文 …/plaintext（各 reveal 端点统一判定）
             boolean audited;
             String actionType;
             if ("GET".equalsIgnoreCase(method)) {
                 if (uri.startsWith("/logs/export")) {
                     audited = true;
                     actionType = "导出";
-                } else if (uri.matches("/sys-config/\\d+/plaintext")) {
+                } else if (uri.endsWith("/plaintext")) {
                     audited = true;
                     actionType = "查看明文";
                 } else {

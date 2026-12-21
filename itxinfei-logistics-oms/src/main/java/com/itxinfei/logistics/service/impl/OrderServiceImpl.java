@@ -96,6 +96,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     @Autowired
     private com.itxinfei.logistics.service.IOutletStockOutboxService outletStockOutboxService;
 
+    // R2 业务指标埋点：下单/自提/妥投计数（MeterRegistry 经 actuator 自动装配，见 OrderMetrics）
+    @Autowired
+    private com.itxinfei.logistics.metrics.OrderMetrics orderMetrics;
+
     /**
      * 修改订单（重写以接入状态流转校验）
      *
@@ -178,6 +182,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             order.setStatus(OrderStatus.PENDING.getCode());
         }
         save(order);
+        orderMetrics.recordCreated();
         return order;
     }
 
@@ -375,6 +380,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 .update();
         // K1：包裹入自提点 → 网点库存 +1（与本方法同事务；幂等分支已提前 return，不会重复登记）
         outletStockOutboxService.publish(order.getPickupOrgId(), 1);
+        orderMetrics.recordPickupArrive();
     }
 
     /**
@@ -424,6 +430,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 .update();
         // K1：取件核销 → 网点库存 -1（已签收的幂等分支在上面 return，不会重复登记）
         outletStockOutboxService.publish(order.getPickupOrgId(), -1);
+        orderMetrics.recordPickupVerify();
     }
 
     /**
@@ -469,6 +476,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         if (!updateById(newStatusUpdate(order.getId(), target))) {
             throw new XfException("订单状态写入失败（当前[" + current + "]→目标[" + target + "]）", 409);
         }
+        // R2 业务指标：妥投成功计数（幂等提前 return 的分支不到此处，重投不双计）
+        orderMetrics.recordDelivered(signed);
     }
 
     /**

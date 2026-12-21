@@ -132,6 +132,9 @@ spring:
       port: ${REDIS_PORT:6379}
       database: ${REDIS_DATABASE:0}
       password: ${REDIS_PASSWORD:123456}
+      timeout: ${REDIS_TIMEOUT:3s}
+      # 命令超时：默认 60s 会让单条僵死连接把整个服务拖住（2026-12-21 本机 Sa-Same-Token 读 Redis 挂死，base 全部接口无响应）
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:3s}
 
 # Sa-Token：itxinfei-logistics-dispatch 无外部登录态，此处仅用于服务间 Same-Token 出站签发（OrgFeign 调 itxinfei-logistics-auth
 # /internal/** 会被 Same-Token 强校验）。token-name 必须与 itxinfei-logistics-auth/itxinfei-logistics-gateway 一致为 token：
