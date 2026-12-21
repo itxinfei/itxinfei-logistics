@@ -94,6 +94,12 @@
 			"style": {
 				"navigationBarTitleText": "异常上报"
 			}
+		},
+		{
+			"path": "pages/courier/offline/index",
+			"style": {
+				"navigationBarTitleText": "离线中心"
+			}
 		}
 	],
 	"tabBar": {

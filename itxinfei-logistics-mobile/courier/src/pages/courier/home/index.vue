@@ -9,6 +9,14 @@
 
     <ErrorBar :message="errorMsg" />
 
+    <!-- 弱网提示（《110》§2.4）：仅弱网出现，常显不抢焦点；容量超限转红色告警 -->
+    <WeaknetBanner
+      :weaknet="weaknet"
+      :pending-count="staffPending"
+      :over-capacity="overCapacity"
+      :syncing="staffSyncing"
+    />
+
     <!-- 作业端第一步：扫码。主按钮 ≥96rpx，删掉只赋值不加载数据的装饰 u-tabs -->
     <view class="card scan-cta card-press">
       <text class="t-sub scan-label">开始作业</text>
@@ -45,6 +53,11 @@
       <u-button type="primary" plain size="mini" text="立即补传" :loading="flushing" @click="manualFlush" />
     </view>
 
+    <!-- 弱网队列指示器（《110》§2.4）：与上方 DRV-04 通用队列并存，点进离线中心 -->
+    <view v-if="staffPending > 0" class="offline-row">
+      <OfflineQueueIndicator :count="staffPending" @open-detail="goOfflineCenter" />
+    </view>
+
     <!-- 其余入口降为次要宫格，不与扫码争主视觉 -->
     <view class="entry-grid">
       <view class="entry" @click="goTab('pages/courier/task/list')">
@@ -60,6 +73,14 @@
         <text class="entry-text">批量入库</text>
       </view>
     </view>
+
+    <!-- 同步失败人工上报（《110》§2.4.2）：第 4 次自动重试仍失败才弹 -->
+    <SyncRetryModal
+      :visible="modalVisible"
+      :count="manualItems.length"
+      @close="modalVisible = false"
+      @manual-report="reportManual"
+    />
   </view>
 </template>
 
@@ -72,7 +93,25 @@ import { flushQueue } from '@/common/utils/flushQueue'
 import { useUserStore } from '@/common/store/user'
 import { onShow } from '@dcloudio/uni-app'
 import ErrorBar from '@shared/ui/ErrorBar.vue'
+import WeaknetBanner from '@shared/ui/WeaknetBanner.vue'
+import OfflineQueueIndicator from '@shared/ui/OfflineQueueIndicator.vue'
+import SyncRetryModal from '@shared/ui/SyncRetryModal.vue'
+import { useStaffOffline } from '@/common/composables/useStaffOffline'
 import { safeReLaunch } from '@/common/nav.js'
+
+// 弱网队列（《110》§2.4）：模块级单例状态，home 与离线中心页共享
+const {
+  weaknet,
+  pendingCount: staffPending,
+  overCapacity,
+  syncing: staffSyncing,
+  modalVisible,
+  manualItems,
+  refresh: refreshStaff,
+  syncNow: syncStaff,
+  reportManual,
+  startNetworkWatch,
+} = useStaffOffline()
 
 const userStore = useUserStore()
 const ctaStyle = { height: 'var(--s-13)', fontSize: 'var(--f-sub)' }
@@ -167,6 +206,11 @@ function goWarehousing() {
   uni.navigateTo({ url: '/pages/courier/task/warehousing' })
 }
 
+// 离线中心页：查看队列明细、手动同步、转人工上报（《110》§2.4）
+function goOfflineCenter() {
+  uni.navigateTo({ url: '/pages/courier/offline/index' })
+}
+
 // 首页计数：taskType 1=取件 2=派件；失败进入可见错误态，不清空成 0
 async function loadCount() {
   try {
@@ -187,6 +231,10 @@ async function loadCount() {
 }
 
 onShow(() => {
+  // 弱网监听幂等注册一次；进入页面即刷新队列并尝试同步一轮（失败静默留本地）
+  startNetworkWatch()
+  refreshStaff()
+  syncStaff()
   // 未登录不进工作台取数，直接回登录页（请求层 401 也会兜底，这里提前拦一次）
   if (!userStore.isLogin) {
     // reLaunch 与并发导航竞态时会被取消并 reject，由 safeReLaunch 静默处理
@@ -252,6 +300,11 @@ onShow(() => {
   border-radius: var(--r-sm);
 }
 .offline-bar .u-button { margin-left: var(--s-3); }
+.offline-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--s-4);
+}
 .entry-grid { display: flex; justify-content: space-around; margin-top: var(--s-3); }
 .entry {
   flex: 1;
