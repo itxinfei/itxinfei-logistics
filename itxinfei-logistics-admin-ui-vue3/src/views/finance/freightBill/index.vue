@@ -381,7 +381,7 @@
 
           <!-- FEAT-003：订单计价依据快照——回答"这单按协议价还是标准规则算的、命中哪版规则" -->
           <div class="detail-section-title">计价依据（订单快照）</div>
-          <el-table :data="priceSources" size="small" border>
+          <AppTable :data="priceSources" size="small" border>
             <el-table-column prop="orderNo" label="订单号" min-width="150" show-overflow-tooltip align="center" />
             <el-table-column label="金额(元)" width="110" align="center">
               <template #default="{ row }">{{ feeMoney(row.amount) }}</template>
@@ -416,7 +416,7 @@
                 <span v-else class="text-muted">-</span>
               </template>
             </el-table-column>
-          </el-table>
+          </AppTable>
           <p class="detail-footnote">
             快照随下单写入；历史单据无快照显示"历史未知"。回落原因表示下单时客户协议未命中或匹配异常，已按标准规则计价。
           </p>

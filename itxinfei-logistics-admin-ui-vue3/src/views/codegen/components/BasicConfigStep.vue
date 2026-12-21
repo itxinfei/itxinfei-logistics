@@ -129,7 +129,7 @@
                   <span>上级菜单</span>
                   <el-tooltip effect="dark" placement="top">
                     <template #content>
-                      <div style="max-width: 280px; line-height: 1.8">
+                      <div class="codegen-tip-text">
                         选择上级菜单，生成代码后会自动创建对应菜单。
                         <br />
                         注意：生成菜单后需分配权限给角色，否则菜单将无法显示。
@@ -200,6 +200,12 @@ defineExpose({ validate });
 </script>
 
 <style scoped lang="scss">
+/* 表单标签上的说明气泡：限宽让长句换行，行高 1.8 便于阅读（原模板内联样式） */
+.codegen-tip-text {
+  max-width: var(--field-w-260);
+  line-height: 1.8;
+}
+
 .basic-config-step {
   padding: 8px;
 

@@ -202,7 +202,7 @@
       :align-center="true"
       title="导出数据"
       width="600px"
-      style="padding-right: 0"
+      class="crud-scroll-dialog"
       @close="handleCloseExportsModal"
     >
       <!-- 滚动 -->
@@ -210,7 +210,7 @@
         <!-- 表单 -->
         <el-form
           ref="exportsFormRef"
-          style="padding-right: var(--el-dialog-padding-primary)"
+          class="crud-scroll-dialog__content"
           :model="exportsFormData"
           :rules="exportsFormRules"
         >
@@ -246,7 +246,7 @@
       </el-scrollbar>
       <!-- 弹窗底部操作按钮 -->
       <template #footer>
-        <div style="padding-right: var(--el-dialog-padding-primary)">
+        <div class="crud-scroll-dialog__content">
           <el-button type="primary" @click="handleExportsSubmit">确定</el-button>
           <el-button @click="handleCloseExportsModal">取消</el-button>
         </div>
@@ -258,7 +258,7 @@
       :align-center="true"
       title="导入数据"
       width="600px"
-      style="padding-right: 0"
+      class="crud-scroll-dialog"
       @close="handleCloseImportModal"
     >
       <!-- 滚动 -->
@@ -266,7 +266,7 @@
         <!-- 表单 -->
         <el-form
           ref="importFormRef"
-          style="padding-right: var(--el-dialog-padding-primary)"
+          class="crud-scroll-dialog__content"
           :model="importFormData"
           :rules="importFormRules"
         >
@@ -306,7 +306,7 @@
       </el-scrollbar>
       <!-- 弹窗底部操作按钮 -->
       <template #footer>
-        <div style="padding-right: var(--el-dialog-padding-primary)">
+        <div class="crud-scroll-dialog__content">
           <el-button
             type="primary"
             :disabled="importFormData.files.length === 0"
@@ -1045,5 +1045,14 @@ defineExpose({ fetchPageData, exportPageData, getFilterParams, getSelectionData,
     margin-right: 0;
     margin-left: 0;
   }
+}
+
+/*
+ * 导入/导出弹窗：滚动容器 el-scrollbar 会吃掉右侧一点宽度，
+ * 弹窗本体去掉右内边距，表单与底部按钮再按 `--el-dialog-padding-primary` 补回来 —— 对齐才不歪。
+ * 2026-12-21：原来这四处在模板里写内联 padding-right，改成类。
+ */
+.crud-scroll-dialog__content {
+  padding-right: var(--el-dialog-padding-primary);
 }
 </style>

@@ -212,7 +212,7 @@
 
         <div class="layout-settings__item flex-x-between">
           <span class="text-xs">{{ t("settings.pageSwitchingAnimation") }}</span>
-          <el-select v-model="settingsStore.pageSwitchingAnimation" style="width: 150px">
+          <el-select v-model="settingsStore.pageSwitchingAnimation" class="field-w150">
             <el-option
               v-for="(item, key) in pageSwitchingAnimationOptions"
               :key

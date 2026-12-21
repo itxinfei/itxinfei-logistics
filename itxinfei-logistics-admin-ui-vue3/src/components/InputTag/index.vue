@@ -15,7 +15,7 @@
         v-if="inputVisible"
         ref="inputRef"
         v-model.trim="inputValue"
-        style="min-width: 100px"
+        class="input-tag__input"
         @keyup.enter.stop.prevent="handleInputConfirm"
         @blur.stop.prevent="handleInputConfirm"
       />
@@ -85,3 +85,10 @@ const handleInputConfirm = () => {
   inputValue.value = "";
 };
 </script>
+
+<style scoped lang="scss">
+/* 新建标签的输入框至少留出可输入的宽度（原模板内联样式，min-width: 100px） */
+.input-tag__input {
+  min-width: var(--field-w-100);
+}
+</style>

@@ -14,7 +14,7 @@
   >
     <el-icon><Plus /></el-icon>
     <template #file="{ file }">
-      <div style="width: 100%">
+      <div class="w-100">
         <img class="el-upload-list__item-thumbnail" :src="file.url" />
         <span class="el-upload-list__item-actions">
           <!-- 预览 -->

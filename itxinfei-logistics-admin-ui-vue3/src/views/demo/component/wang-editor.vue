@@ -15,8 +15,8 @@
     </el-button>
     <WangEditor v-model="value" height="400px" />
 
-    <div style="margin-top: 10px">
-      <textarea v-model="value" readonly style="width: 100%; height: 200px; outline: none" />
+    <div class="demo-preview-block">
+      <textarea v-model="value" readonly class="demo-preview-textarea" />
     </div>
   </div>
 </template>
@@ -32,3 +32,16 @@ import WangEditor from "@/components/WangEditor/index.vue";
 
 const value = ref("初始化内容");
 </script>
+
+<style scoped lang="scss">
+/* 富文本示例：下方只读预览区（原模板内联样式） */
+.demo-preview-block {
+  margin-top: var(--space-3);
+}
+
+.demo-preview-textarea {
+  width: 100%;
+  height: 200px;
+  outline: none;
+}
+</style>

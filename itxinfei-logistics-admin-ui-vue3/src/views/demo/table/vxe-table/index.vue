@@ -26,7 +26,7 @@
       </template>
       <!-- 展开行 -->
       <template #column-expand="{ row }">
-        <div style="padding: 20px">
+        <div class="demo-expand-cell">
           <ul>
             <li>
               <span>ID：</span>
@@ -831,6 +831,10 @@ const crudStore = {
 </script>
 
 <style lang="scss">
+/* 展开行内容的内边距（原模板内联样式，padding: 20px） */
+.demo-expand-cell {
+  padding: var(--space-5);
+}
 :root {
   /* color */
   --vxe-ui-font-color: var(--el-text-color-regular);

@@ -137,7 +137,7 @@ const batchMapRef = ref<InstanceType<typeof TrackBatchMap> | null>(null);
           end-placeholder="结束"
           value-format="YYYY-MM-DD HH:mm:ss"
           format="YYYY-MM-DD HH:mm"
-          style="width: 100%"
+          class="w-100"
         />
         <div class="batch-replay__hint">默认今日 00:00 起</div>
       </div>
@@ -158,7 +158,7 @@ const batchMapRef = ref<InstanceType<typeof TrackBatchMap> | null>(null);
           :target-order="'push'"
           :left-default-checked="[]"
           :right-default-checked="[]"
-          style="width: 100%"
+          class="w-100"
           :height="320"
         />
       </div>

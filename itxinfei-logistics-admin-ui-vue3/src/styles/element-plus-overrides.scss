@@ -370,3 +370,11 @@ html.dark {
     white-space: pre-line;
   }
 }
+/*
+ * CrudTable 的导入/导出弹窗：el-scrollbar 会吃掉右侧一点宽度，
+ * 弹窗本体去掉右内边距，表单与底部按钮再补回 `--el-dialog-padding-primary`（对齐才不歪）。
+ * 弹窗体是 teleport 到 body 的，scoped 的 data-v 在弹窗根节点上不可靠，所以这条放全局层。
+ */
+.crud-scroll-dialog {
+  padding-right: 0;
+}

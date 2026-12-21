@@ -37,7 +37,7 @@
         </template>
         <template v-else>
           <div class="el-upload-list__item-info">
-            <el-progress style="display: inline-flex" :percentage="file.percentage" />
+            <el-progress class="file-upload__progress" :percentage="file.percentage" />
           </div>
         </template>
       </template>
@@ -264,5 +264,10 @@ function getUid(): number {
 
 :deep(.el-upload-list__item) {
   margin: 0;
+}
+
+/* 上传进度条挤在文件名同一行（原模板内联样式，display: inline-flex） */
+.file-upload__progress {
+  display: inline-flex;
 }
 </style>

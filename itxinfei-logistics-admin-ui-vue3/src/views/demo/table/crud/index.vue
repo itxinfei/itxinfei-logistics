@@ -103,7 +103,7 @@
 
       <crud-modal ref="editModalRef" :modal-config="editModalConfig2">
         <template #suffix>
-          <span style="color: black">%</span>
+          <span class="demo-unit-text">%</span>
         </template>
         <template #prefix>
           <span>$</span>
@@ -233,3 +233,10 @@ onMounted(() => {
   initOptions();
 });
 </script>
+
+<style scoped lang="scss">
+/* 后缀单位符号：用主文本色，避免写死 black（原模板内联样式） */
+.demo-unit-text {
+  color: var(--el-text-color-primary);
+}
+</style>

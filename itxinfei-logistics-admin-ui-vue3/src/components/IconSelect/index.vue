@@ -18,7 +18,7 @@
                 <!-- 清空按钮 -->
                 <el-icon
                   v-if="selectedIcon"
-                  style="margin-right: 8px"
+                  class="icon-select__clear"
                   @click.stop="clearSelectedIcon"
                 >
                   <CircleClose />
@@ -189,6 +189,11 @@ onMounted(() => {
 .reference :deep(.el-input__wrapper),
 .reference :deep(.el-input__inner) {
   cursor: pointer;
+}
+
+/* 清空图标与右侧箭头之间留一点距离（原模板内联样式，margin-right: 8px） */
+.icon-select__clear {
+  margin-right: var(--space-2);
 }
 
 .icon-grid {

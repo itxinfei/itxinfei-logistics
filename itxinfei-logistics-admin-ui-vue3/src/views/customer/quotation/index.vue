@@ -203,7 +203,7 @@
 
       <div class="gen-section-title">② 报价明细（仅用于报价单打印/导出，不参与计费）</div>
       <div class="item-editor">
-        <el-table :data="items" border size="small">
+        <AppTable :data="items" border size="small">
           <el-table-column label="费用项名称" min-width="160" align="center">
             <template #default="scope">
               <el-input v-model="scope.row.itemName" placeholder="如：基础运费" maxlength="30" />
@@ -234,7 +234,7 @@
           <template #empty>
             <el-empty description="尚未添加明细" :image-size="48" />
           </template>
-        </el-table>
+        </AppTable>
         <el-button class="item-add" :icon="Plus" @click="addItem">添加明细</el-button>
       </div>
 

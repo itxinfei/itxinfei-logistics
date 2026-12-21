@@ -768,14 +768,14 @@ function openInfoWindow(point: any, title: string, rows: Array<[string, unknown]
     .map(([label, value]) => {
       const text =
         value === null || value === undefined || value === "" ? "-" : escapeHtml(value);
-      return `<div style="display:flex;gap:8px;line-height:20px;font-size:12px;">
-        <span style="flex:0 0 64px;color:var(--el-text-color-secondary);">${escapeHtml(label)}</span>
-        <span style="flex:1;min-width:0;word-break:break-all;">${text}</span>
+      return `<div class="map-info__row">
+        <span class="map-info__label">${escapeHtml(label)}</span>
+        <span class="map-info__value">${text}</span>
       </div>`;
     })
     .join("");
-  const html = `<div style="max-width:260px;">
-    <div style="margin-bottom:6px;font-size:13px;font-weight:600;color:var(--el-color-primary);">${escapeHtml(title)}</div>
+  const html = `<div class="map-info">
+    <div class="map-info__title map-info__title--accent">${escapeHtml(title)}</div>
     ${rowsHtml}
   </div>`;
   instance.openInfoWindow(new BMap.InfoWindow(html, { width: 280 }), point);

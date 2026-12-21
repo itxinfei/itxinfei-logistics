@@ -194,8 +194,8 @@ const option = computed<echarts.EChartsCoreOption>(() => {
         if (!p.data?.bizId && !p.name) return "";
         const id = p.data?.bizId ?? ids.find((k) => labelOf(k) === p.name);
         const label = id ? labelOf(id) : p.name;
-        return `<div style="font-weight:600;margin-bottom:4px">${label}</div>` +
-          `<div style="color:#666">${p.name ?? "轨迹点"}</div>`;
+        return `<div class="map-info__title">${label}</div>` +
+          `<div class="map-info__desc">${p.name ?? "轨迹点"}</div>`;
       },
     },
     legend: {

@@ -16,6 +16,58 @@
   }
 }
 
+/*
+ * 通用宽度工具（2026-12-21）
+ * 原来这些是模板里的 style="width: 100%"，属于铁律「禁模板内联 style」的直接违规。
+ */
+.w-100 {
+  width: 100%;
+}
+
+/*
+ * 地图信息窗 / 图表气泡（2026-12-21）
+ * 这类内容是 JS 拼字符串后注入到地图容器和 ECharts tooltip 里的，
+ * 节点上没有 scoped 的 data-v 标记，组件的 scoped 样式管不到，只能用全局类。
+ * 原先这些是字符串里写死的内联样式，属于「禁模板内联 style」的同类问题。
+ */
+.map-info {
+  max-width: var(--field-w-260);
+}
+
+.map-info__title {
+  margin-bottom: var(--space-1);
+  font-weight: 600;
+}
+
+/* 信息窗标题用主色突出（图表气泡里不需要，保持正文色） */
+.map-info__title--accent {
+  font-size: var(--font-aux);
+  color: var(--el-color-primary);
+}
+
+.map-info__row {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--font-tip);
+  line-height: 1.6;
+}
+
+.map-info__label {
+  flex: 0 0 64px;
+  color: var(--el-text-color-secondary);
+}
+
+.map-info__value {
+  flex: 1 1 0;
+  min-width: 0;
+  word-break: break-all;
+}
+
+/* 图表气泡里的次要说明行 */
+.map-info__desc {
+  color: var(--el-text-color-regular);
+}
+
 .page-container {
   display: flex;
   flex-direction: column;

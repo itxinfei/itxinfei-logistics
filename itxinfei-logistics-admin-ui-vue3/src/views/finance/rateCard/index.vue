@@ -223,7 +223,7 @@
         ② 基础运费重量段
         <el-button class="section-action" type="primary" link :icon="Plus" @click="addBaseItem">添加重量段</el-button>
       </div>
-      <el-table :data="baseItems" border size="small" class="item-table">
+      <AppTable :data="baseItems" border size="small" class="item-table">
         <el-table-column label="下限(kg)" width="120" align="center">
           <template #default="scope">
             <el-input-number
@@ -294,13 +294,13 @@
         <template #empty>
           <el-empty description="未配置重量段（保存草稿可不配，发布前至少一条）" :image-size="60" />
         </template>
-      </el-table>
+      </AppTable>
 
       <div class="gen-section-title">
         ③ 附加费分项
         <el-button class="section-action" type="primary" link :icon="Plus" @click="addFeeItem">添加附加费</el-button>
       </div>
-      <el-table :data="feeItems" border size="small" class="item-table">
+      <AppTable :data="feeItems" border size="small" class="item-table">
         <el-table-column label="费用项" min-width="160" align="center">
           <template #default="scope">
             <el-select v-model="scope.row.feeCode" class="cell-select" placeholder="选择费用项">
@@ -356,7 +356,7 @@
         <template #empty>
           <el-empty description="未配置附加费（可留空，计费时按基础运费出账）" :image-size="60" />
         </template>
-      </el-table>
+      </AppTable>
 
       <div class="form-tip rate-rule-tip">
         计价优先级：客户协议价 &gt; 本费率卡 &gt; Drools 默认规则；重量段两端都含、同卡命中多段取「下限最小」，发布前校验段不可重叠。

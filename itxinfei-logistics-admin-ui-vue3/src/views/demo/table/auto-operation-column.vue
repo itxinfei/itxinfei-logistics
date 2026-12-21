@@ -27,7 +27,7 @@
         <el-checkbox v-model="checked5" label="编辑" size="large" />
       </div>
 
-      <AppTable :data="tableData" style="width: 100%" border>
+      <AppTable :data="tableData" class="w-100" border>
         <el-table-column prop="date" label="Date" align="center"/>
         <el-table-column prop="name" label="Name" align="center"/>
         <el-table-column prop="state" label="State" align="center"/>
