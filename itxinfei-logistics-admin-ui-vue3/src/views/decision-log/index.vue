@@ -57,30 +57,7 @@
       </div>
 
       <div class="page-table-wrapper">
-        <!--
-          失败态放在表格外面画：AppTable 目前只透传默认插槽，#empty 具名插槽会被丢掉，
-          写在里面的「加载失败/重试」永远不渲染（实测表格只显示默认「暂无数据」）。
-          空态文案走 el-table 的 empty-text 属性（经 AppTable 的 $attrs 透传，可用）。
-        -->
-        <el-result
-          v-if="loadError"
-          icon="warning"
-          title="加载失败"
-          sub-title="决策留痕没取到数据，请重试"
-        >
-          <template #extra>
-            <el-button type="primary" @click="loadList">重试</el-button>
-          </template>
-        </el-result>
-
-        <AppTable
-          v-else
-          v-loading="loading"
-          :data="list"
-          empty-text="暂无决策留痕"
-          class="page-table"
-          border
-        >
+        <AppTable v-loading="loading" :data="list" class="page-table" border>
           <el-table-column label="决策类型" width="110" align="center">
             <template #default="scope">
               <el-tag :type="typeTagType(scope.row.businessType)" effect="plain">
@@ -101,6 +78,13 @@
             <template #default="scope">{{ operatorName(scope.row.operator) }}</template>
           </el-table-column>
           <el-table-column prop="operateTime" label="操作时间" width="170" align="center"/>
+          <!-- 空态 / 错误态按 DESIGN.md §2：el-empty 承载，错误态给重试；依赖 AppTable 的具名插槽透传 -->
+          <template #empty>
+            <el-empty v-if="loadError" description="加载失败">
+              <el-button type="primary" @click="loadList">重试</el-button>
+            </el-empty>
+            <el-empty v-else description="暂无决策留痕" :image-size="60" />
+          </template>
         </AppTable>
       </div>
 
