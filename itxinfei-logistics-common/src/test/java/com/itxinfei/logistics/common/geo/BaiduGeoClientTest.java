@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -50,6 +51,46 @@ class BaiduGeoClientTest {
     void testAkReaderWired() {
         BaiduGeoClient.setAkReader(() -> "AK-DYNAMIC", key -> { });
         assertEquals("AK-DYNAMIC", BaiduGeoClient.currentAk());
+    }
+
+    @Test
+    @DisplayName("路线：空起终点/未配置 AK → 直接返回 null，不触外部调用")
+    void testDrivingRouteGuards() {
+        assertNull(client.drivingRoute(null, "121.47,31.23", null));
+        assertNull(client.drivingRoute("116.4,39.9", null, null));
+        System.clearProperty(BaiduGeoClient.CONFIG_KEY_BAIDU_AK);
+        BaiduGeoClient.setAkReader(null, null);
+        assertNull(client.drivingRoute("116.4,39.9", "121.47,31.23", null));
+        assertNull(client.drivingRoute("116.4,39.9", "121.47,31.23", "117.0,39.0|118.0,39.5"));
+    }
+
+    @Test
+    @DisplayName("parseDrivingRoute：取第一条 route 的 distance/duration/polyline")
+    void testParseDrivingRoute() {
+        Map<String, Object> route = new java.util.HashMap<>();
+        route.put("distance", 12345);
+        route.put("duration", 3600);
+        route.put("polyline", "116.4,39.9;116.5,39.95");
+        Map<String, Object> result = new java.util.HashMap<>();
+        result.put("routes", java.util.List.of(route));
+        Map<String, Object> response = new java.util.HashMap<>();
+        response.put("status", 0);
+        response.put("result", result);
+
+        DrivingRoute parsed = BaiduGeoClient.parseDrivingRoute(response);
+        assertEquals(12345d, parsed.getDistance(), 1e-9);
+        assertEquals(3600, parsed.getDuration());
+        assertEquals("116.4,39.9;116.5,39.95", parsed.getPolyline());
+    }
+
+    @Test
+    @DisplayName("parseDrivingRoute：缺 result / routes 为空 / 结构异常 → null")
+    void testParseDrivingRouteMalformed() {
+        assertNull(BaiduGeoClient.parseDrivingRoute(null));
+        assertNull(BaiduGeoClient.parseDrivingRoute(new java.util.HashMap<>()));
+        assertNull(BaiduGeoClient.parseDrivingRoute(java.util.Map.of("result", java.util.Map.of("routes", java.util.List.of()))));
+        assertNull(BaiduGeoClient.parseDrivingRoute(java.util.Map.of("result", java.util.Map.of())));
+        assertNull(BaiduGeoClient.parseDrivingRoute(java.util.Map.of("result", "not-a-map")));
     }
 
     @Test

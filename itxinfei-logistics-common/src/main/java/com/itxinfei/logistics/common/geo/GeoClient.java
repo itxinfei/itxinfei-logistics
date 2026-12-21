@@ -41,4 +41,19 @@ public interface GeoClient {
      * @return 距离（米）；失败返回 {@code null}
      */
     Double drivingDistance(String origin, String destination);
+
+    /**
+     * 驾车路线（《100》A-02：后端代理百度 directionlite，AK 不出后端）。
+     *
+     * <p>与 {@link #drivingDistance} 的区别：本方法返回可画线的完整路线结果，
+     * 供管理端地图渲染；{@code drivingDistance} 只回一个计费距离数字，
+     * 两者共用同一条百度外呼链路但缓存策略不同（路线含路况，不入本地缓存）。</p>
+     *
+     * @param origin      起点 {@code "lng,lat"}（WGS84）
+     * @param destination 终点 {@code "lng,lat"}（WGS84）
+     * @param waypoints   途经点 {@code "lng,lat|lng,lat"}（最多 16 个，可空）
+     * @return 路线结果；未配置 AK / 百度返回失败 / 入参为空返回 {@code null}
+     * @throws IllegalArgumentException 坐标格式非法（实现内部交换坐标系时抛出）
+     */
+    DrivingRoute drivingRoute(String origin, String destination, String waypoints);
 }

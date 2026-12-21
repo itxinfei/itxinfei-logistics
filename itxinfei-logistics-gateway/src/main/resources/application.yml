@@ -109,6 +109,15 @@ spring:
                 - Path=/api/dispatch-service/**
               filters:
                 - StripPrefix=2
+            # 地图服务代理（《100》A-02）：/api/geo/** -> itxinfei-logistics-web-manager。
+            # 规格 §SPEC-4.2 定名 /api/geo/route，故本条 StripPrefix=1（下游落 /geo/route），
+            # 与其余 /api/<domain>/**（StripPrefix=2）不同段；下游 controller 为 GeoController("geo")。
+            - id: itxinfei-logistics-geo
+              uri: lb://itxinfei-logistics-web-manager
+              predicates:
+                - Path=/api/geo/**
+              filters:
+                - StripPrefix=1
             # 运单只读分享（《79》卡 H-5）：/api/share/** -> itxinfei-logistics-oms，去掉 /api/share 两段前缀
             # （/api/share/public/{token} -> /share/public/{token}；/api/share/link/** -> /share/link/**）。
             # 只有 /api/share/public/** 是匿名放行（见 SaTokenConfigure 白名单），其余仍要登录。

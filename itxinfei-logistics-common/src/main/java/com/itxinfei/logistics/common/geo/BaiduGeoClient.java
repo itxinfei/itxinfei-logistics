@@ -13,6 +13,7 @@ import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.text.DecimalFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -222,6 +223,100 @@ public class BaiduGeoClient implements GeoClient {
         }
         onBaiduFailure("驾车路线");
         return null;
+    }
+
+    /**
+     * 驾车路线（《100》A-02）：后端代理百度 directionlite，AK 全程不出服务端。
+     *
+     * <p>坐标链与 {@link #drivingDistance} 一致：WGS84 入参 → {@link #toBd09} → BD09 →
+     * {@link #toBaiduOrder} 交换为 URL 序 lat,lng。</p>
+     *
+     * <p><b>不缓存</b>：路线含实时路况，30 分钟本地缓存会把拥堵/封路变化固化成旧路线；
+     * 调用频次由前端地图页天然控制（打开画线才调），与距离接口的缓存策略有意区分。</p>
+     */
+    @Override
+    public DrivingRoute drivingRoute(String origin, String destination, String waypoints) {
+        if (origin == null || destination == null) {
+            return null;
+        }
+        String ak = currentAk();
+        if (ak == null || ak.isEmpty()) {
+            log.warn("未配置百度地图AK（参数键 {}），路线规划跳过", CONFIG_KEY_BAIDU_AK);
+            return null;
+        }
+        StringBuilder url = new StringBuilder("http://api.map.baidu.com/directionlite/v1/driving?origin=")
+                .append(toBaiduOrder(toBd09(origin)))
+                .append("&destination=").append(toBaiduOrder(toBd09(destination)));
+        if (waypoints != null && !waypoints.trim().isEmpty()) {
+            url.append("&waypoints=").append(toBaiduWaypoints(waypoints));
+        }
+        url.append("&ak=").append(ak);
+        String json = loadJSON(url.toString());
+        Map map = JSON.parseObject(json, Map.class);
+        if (map == null) {
+            return null;
+        }
+        if ("0".equals(map.getOrDefault("status", "500").toString())) {
+            return parseDrivingRoute(map);
+        }
+        onBaiduFailure("驾车路线");
+        return null;
+    }
+
+    /** 途经点契约序 "lng,lat|lng,lat" → 百度 URL 序 "lat,lng|lat,lng"（逐点转换） */
+    private static String toBaiduWaypoints(String waypoints) {
+        String[] points = waypoints.split("\\|");
+        StringBuilder sb = new StringBuilder(points.length * 16);
+        for (int i = 0; i < points.length; i++) {
+            if (i > 0) {
+                sb.append('|');
+            }
+            String point = points[i].trim();
+            if (!point.isEmpty()) {
+                sb.append(toBaiduOrder(toBd09(point)));
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * 解析百度 directionlite 响应为出参契约（包级可见，供单测直测解析不走外网）。
+     * 结构异常（缺 result/routes）返回 null，不抛异常——调用方按「地图服务不可用」处理。
+     */
+    static DrivingRoute parseDrivingRoute(Map<?, ?> baiduResponse) {
+        Object resultObj = baiduResponse == null ? null : baiduResponse.get("result");
+        if (!(resultObj instanceof Map)) {
+            return null;
+        }
+        Object routesObj = ((Map<?, ?>) resultObj).get("routes");
+        if (!(routesObj instanceof List) || ((List<?>) routesObj).isEmpty()) {
+            return null;
+        }
+        Object routeObj = ((List<?>) routesObj).get(0);
+        if (!(routeObj instanceof Map)) {
+            return null;
+        }
+        Map<?, ?> route = (Map<?, ?>) routeObj;
+        DrivingRoute result = new DrivingRoute();
+        result.setDistance(toDouble(route.get("distance")));
+        result.setDuration(toInteger(route.get("duration")));
+        Object polyline = route.get("polyline");
+        result.setPolyline(polyline == null ? "" : polyline.toString());
+        return result;
+    }
+
+    private static Double toDouble(Object value) {
+        if (value == null) {
+            return null;
+        }
+        return value instanceof Number ? ((Number) value).doubleValue() : Double.valueOf(value.toString());
+    }
+
+    private static Integer toInteger(Object value) {
+        if (value == null) {
+            return null;
+        }
+        return value instanceof Number ? ((Number) value).intValue() : Integer.valueOf(value.toString());
     }
 
     /**

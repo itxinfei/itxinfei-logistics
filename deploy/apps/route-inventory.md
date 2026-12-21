@@ -4,7 +4,7 @@
 > 用途：《71-生产发布安全P0实施任务卡》T-SEC-03（A20 路由核对）——固化"路由清单 = 实际服务"的发布检查项。
 > **每次发布前核对一次**：本清单与网关 yml 是否一致、清单与实际部署服务是否一致；发现清单外路由（影子 API）立即下线并登记《99》台账。
 
-## 1. 路由清单（8 条）
+## 1. 路由清单（11 条）
 
 | # | 路由 id | 匹配路径 | 目标服务 | 前缀剥离 | 说明 |
 |---|---|---|---|---|---|
@@ -16,6 +16,9 @@
 | 6 | itxinfei-logistics-web-customer | `/api/web-customer/**` | lb://itxinfei-logistics-web-customer (8164) | StripPrefix=2 | 客户端 BFF |
 | 7 | itxinfei-logistics-netty | `/api/netty-service/**` | lb://itxinfei-logistics-netty (8192) | StripPrefix=2 | 轨迹/定位服务（HTTP 8192；设备 TCP 接入 8194，不经网关） |
 | 8 | itxinfei-logistics-file-server | `/api/file/**` | lb://itxinfei-logistics-file-server (8195) | StripPrefix=2 | 文件服务；`/api/file/view/**` 匿名放行（img src 无法带 token，URL 末段随机 uuid 不可枚举） |
+| 9 | itxinfei-logistics-dispatch | `/api/dispatch-service/**` | lb://itxinfei-logistics-dispatch (8190) | StripPrefix=2 | 调度/通知服务；消息模板、定时调度与通知，非预留路由（compose 实际部署，application.yml :109） |
+| 10 | itxinfei-logistics-share | `/api/share/**` | lb://itxinfei-logistics-oms (8186) | StripPrefix=2 | 运单只读分享；仅 `/api/share/public/**` 匿名放行，其余需登录（路由 id 为 share，实际转发至 oms，application.yml :118） |
+| 11 | itxinfei-logistics-geo | `/api/geo/**` | lb://itxinfei-logistics-web-manager (8161) | **StripPrefix=1** | 地图服务代理（《100》A-02），下游 `GeoController("geo")` 落 `/geo/route`；需登录，无权限码。唯一 StripPrefix=1 的路由（规格定名 `/api/geo/route`，与 `/api/manager/**` 不同段） |
 
 ## 2. 网关防护基线（与路由配合）
 
@@ -40,3 +43,5 @@
 |---|---|---|
 | 2026-10-16 | 初版：核对 8 条路由与实际服务一致 | — |
 | 2026-12-13 | 修正端口标注：netty 8185→8192（8185 实为 base）、file-server 9999→8195；与实测监听逐一核对 | — |
+| 2026-12-21 | 补齐网关 yml 实有但清单漏登的两条路由：dispatch(`/api/dispatch-service/**`,8190)、share(`/api/share/**`,→oms 8186)；8 条→10 条，与网关真源一致 | — |
+| 2026-12-21 | 新增 `/api/geo/**`（→web-manager 8161，StripPrefix=1）承载《100》A-02 百度地图代理 `/api/geo/route`；10 条→11 条，网关 yml 与本清单同步 | 待提交 |
