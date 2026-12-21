@@ -20,15 +20,15 @@
         </div>
       </template>
 
-      <!-- 演示引导：告诉体验者用哪些账号走完整个流程，可关闭 -->
+      <!-- 使用说明：环节按角色派单，说明谁有权限办，可关闭 -->
       <el-alert
         v-if="demoTipVisible"
         class="launch-card__demo-tip"
         type="info"
         show-icon
         :closable="true"
-        title="工作流演示说明"
-        description="用 employee 发起后，依次切换各环节审批人（dept_manager、manager、finance、clerk）在「审批中心」的待办页签中审批，即可走完流程。数据乱了可在「流程设计」页重置。"
+        title="怎么走完一条流程"
+        description="每个环节按角色派单：财务、运营调度员、车队长在本环节任一人都能审批（超级管理员可代办任意环节）；涉及发起人的环节自动派回给发起人。审批在「审批中心 → 待我审批」里办。"
         @close="demoTipVisible = false"
       />
 
