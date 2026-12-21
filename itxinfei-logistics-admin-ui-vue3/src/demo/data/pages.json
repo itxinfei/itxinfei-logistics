@@ -2585,63 +2585,77 @@
  "/api/v1/health": {
   "rows": [
    {
-    "serviceName": "心飞供应链1",
-    "instances": 3,
-    "instanceList": "武汉市江岸区解放大道 1168 号",
+    "serviceName": "itxinfei-logistics-gateway",
+    "instances": 1,
+    "instanceList": "192.168.20.88:8760",
     "status": 1,
-    "latency": 10
+    "latency": 8
    },
    {
-    "serviceName": "江城物流2",
-    "instances": 7,
-    "instanceList": "武汉市武昌区中南路 7 号",
-    "status": 0,
-    "latency": 17.5
-   },
-   {
-    "serviceName": "中科精密3",
-    "instances": 11,
-    "instanceList": "武汉市洪山区关山大道 355 号",
+    "serviceName": "itxinfei-logistics-auth",
+    "instances": 1,
+    "instanceList": "192.168.20.88:9000",
     "status": 1,
-    "latency": 25
+    "latency": 12
    },
    {
-    "serviceName": "云途电商仓4",
-    "instances": 15,
-    "instanceList": "武汉市汉阳区龙阳大道 128 号",
-    "status": 0,
-    "latency": 32.5
-   },
-   {
-    "serviceName": "吉泰机电5",
-    "instances": 19,
-    "instanceList": "武汉市江汉区航空路 8 号",
+    "serviceName": "itxinfei-logistics-base",
+    "instances": 1,
+    "instanceList": "192.168.20.88:8185",
     "status": 1,
-    "latency": 40
+    "latency": 15
    },
    {
-    "serviceName": "恒信工贸6",
-    "instances": 23,
-    "instanceList": "武汉市东西湖区珞喻路 1230 号",
-    "status": 0,
-    "latency": 47.5
-   },
-   {
-    "serviceName": "光谷电子7",
-    "instances": 27,
-    "instanceList": "武汉市江岸区建设二路 66 号",
+    "serviceName": "itxinfei-logistics-oms",
+    "instances": 2,
+    "instanceList": "192.168.20.88:8186、192.168.20.88:8286",
     "status": 1,
-    "latency": 55
+    "latency": 22
    },
    {
-    "serviceName": "欧派家居8",
-    "instances": 31,
-    "instanceList": "武汉市武昌区径河街道 12 号仓库",
+    "serviceName": "itxinfei-logistics-work",
+    "instances": 1,
+    "instanceList": "192.168.20.88:8187",
     "status": 0,
-    "latency": 62.5
+    "latency": 2000
+   },
+   {
+    "serviceName": "itxinfei-logistics-user",
+    "instances": 1,
+    "instanceList": "192.168.20.88:8189",
+    "status": 1,
+    "latency": 18
+   },
+   {
+    "serviceName": "itxinfei-logistics-dispatch",
+    "instances": 1,
+    "instanceList": "192.168.20.88:8190",
+    "status": 1,
+    "latency": 21
+   },
+   {
+    "serviceName": "itxinfei-logistics-aggregation",
+    "instances": 1,
+    "instanceList": "192.168.20.88:8191",
+    "status": 1,
+    "latency": 26
+   },
+   {
+    "serviceName": "itxinfei-logistics-netty",
+    "instances": 1,
+    "instanceList": "192.168.20.88:8192",
+    "status": 1,
+    "latency": 9
+   },
+   {
+    "serviceName": "itxinfei-logistics-file-server",
+    "instances": 1,
+    "instanceList": "192.168.20.88:8195",
+    "status": 1,
+    "latency": 31
    }
   ],
-  "total": 8,
+  "total": 10,
   "method": "get",
   "kind": "list"
  },

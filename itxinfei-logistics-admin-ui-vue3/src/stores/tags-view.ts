@@ -21,6 +21,11 @@ export interface DirectionalTagsViewResult {
   visitedViews: TagView[];
 }
 
+/** 页签去重用的路径归一化：只抹掉结尾斜杠，查询串差异仍视为不同页签 */
+function trimTrailingSlash(path: string): string {
+  return path.length > 1 ? path.replace(/\/+$/, "") : path;
+}
+
 export const useTagsViewStore = defineStore("tagsView", () => {
   const visitedViews = ref<TagView[]>([]);
   const cachedViews = ref<string[]>([]);
@@ -35,7 +40,9 @@ export const useTagsViewStore = defineStore("tagsView", () => {
     if (view.path.startsWith("/redirect") || isExternal(view.path) || isExternal(view.fullPath)) {
       return;
     }
-    if (visitedViews.value.some((v) => v.path === view.path)) {
+    // 按去掉结尾斜杠的路径比较：/dashboard 与 /dashboard/ 是同一条路由，
+    // 之前两者各占一个页签，页签栏会出现两个「仪表盘」
+    if (visitedViews.value.some((v) => trimTrailingSlash(v.path) === trimTrailingSlash(view.path))) {
       return;
     }
     // 如果视图是固定的（affix），则在已访问的视图列表的开头添加

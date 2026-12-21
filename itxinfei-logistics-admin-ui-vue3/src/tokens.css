@@ -81,9 +81,10 @@
   /* 旧名：等同卡片圆角（TextScroll 等仍在引用） */
   --custom-radius: var(--radius-md);
 
-  /* 管理端骨架常量（非通用间距标尺，admin DESIGN.md §2 指定口径） */
-  --page-padding: 10px;
-  --page-gap: 10px;
+  /* 管理端骨架常量（非通用间距标尺，admin DESIGN.md §2 指定口径）
+     2026-12-21：页面四周 10px 贴边太紧（卡片几乎顶着侧栏和窗口边缘），统一到 16px */
+  --page-padding: 16px;
+  --page-gap: 12px;
 
   /* 筛选区字段宽度：page.scss 的 .field-w* 工具类引用这些值（2026-12-21 收口）。
      原来这套类是每个页面各自 scoped 里写一份、只定义自己用到的几个，页面写了没定义的值就静默失效、

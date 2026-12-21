@@ -162,19 +162,23 @@
   .el-table__header th {
     height: 44px;
     padding: 0;
-    font-weight: 500;
+    // 表头与正文要能一眼分开：正文 400，表头 500 时差异太弱（实测同屏几乎看不出层级）
+    font-weight: 600;
     color: var(--el-text-color-regular);
     background: var(--el-table-header-bg-color);
     border-bottom: 1px solid var(--el-table-border-color);
   }
 
   .el-table__body td {
-    height: 46px;
+    // 48px 是 Element 默认，数据密集页一屏少显示 1 行；44 与表头等高，上下齐平
+    height: 44px;
     padding: 0;
     border-bottom: 1px solid var(--el-table-border-color);
   }
 
   .cell {
+    // 数字等宽：金额、数量、耗时不按字形宽度抖动，右对齐后能逐位比较
+    font-variant-numeric: tabular-nums;
     line-height: 1.4;
   }
 

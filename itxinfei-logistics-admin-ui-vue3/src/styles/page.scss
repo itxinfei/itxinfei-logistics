@@ -189,6 +189,30 @@
   .el-form-item {
     margin-bottom: 0;
   }
+
+  /*
+   * 筛选区收口（2026-12-21）：
+   * 条件是 inline 自动流，字段一多就换行，按钮组会孤零零吊在第二行左侧，
+   * 和上面的字段对不齐，看起来"没做完"。这里把行改成 flex 并让按钮组右对齐，
+   * 条件多时按钮仍然贴右，条件少时也在右端，和表格的"主操作靠右"一致。
+   * 只作用于 inline 表单，纵向表单的页面不受影响。
+   * 两种写法都要覆盖：一类页面把 .page-search 写在 el-form 上（订单管理），
+   * 另一类把 .page-search 当卡片容器、里面再放 el-form（车辆管理）。
+   */
+  &.el-form--inline,
+  .el-form--inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    row-gap: 12px;
+  }
+
+  // :has() 只命中"里面真的有按钮"的那一项，避免把最后一个普通字段推右
+  &.el-form--inline .el-form-item:has(.el-button),
+  .el-form--inline .el-form-item:has(.el-button) {
+    margin-right: 0;
+    margin-left: auto;
+  }
 }
 
 .page-content {

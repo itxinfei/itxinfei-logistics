@@ -236,6 +236,8 @@ function injectDemoResetButton(): void {
   btn.textContent = "重置演示数据";
   btn.title = "清空本机保存的演示数据，回到出厂样例";
   // 运营大屏是整屏深色场景，白色胶囊按钮会像贴上去的一张标签，按路由切到深色皮肤
+  // 该按钮曾钉在左下角：侧栏二级菜单展开后会一直排到侧栏底部，按钮压住"服务健康"等末位菜单项
+  // （Playwright 实测点击被拦截），因此统一改钉右下角，不再与侧栏、菜单项抢位置
   const applySkin = () => {
     const onBigScreen = location.hash.includes("bigscreen");
     // 大屏是纯展示场景，左下角浮一颗按钮会压在轨迹回放面板上，直接隐藏
@@ -261,13 +263,7 @@ function injectDemoResetButton(): void {
       btn.style.display = "none";
       return;
     }
-    btn.style.cssText = [
-      "position:fixed",
-      "left:16px",
-      "bottom:16px",
-      "z-index:3001",
-      ...base,
-    ].join(";");
+    btn.style.cssText = ["position:fixed", "bottom:16px", "right:16px", "z-index:3001", ...base].join(";");
   };
   applySkin();
   window.addEventListener("hashchange", applySkin);

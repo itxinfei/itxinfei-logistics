@@ -81,35 +81,41 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column prop="billNo" label="账单号" min-width="170" show-overflow-tooltip align="center"/>
-          <el-table-column prop="customerId" label="客户ID" min-width="140" show-overflow-tooltip align="center"/>
-          <el-table-column label="对手方" min-width="140" show-overflow-tooltip align="center">
-            <template #default="scope">{{ (scope.row as FreightBillRecord).counterparty || (scope.row as FreightBillRecord).customerId }}</template>
+          <el-table-column prop="billNo" label="账单号" min-width="125" show-overflow-tooltip align="center"/>
+          <!-- 客户与对手方在列表里是同一实体（对手方为空时回落客户ID），拆两列纯占宽度，
+               合并成「主名 + 副ID」两行后，费用分项、账期才不被迫压缩换行 -->
+          <el-table-column label="客户 / 对手方" min-width="110" show-overflow-tooltip align="center">
+            <template #default="scope">{{ (scope.row as FreightBillRecord).counterparty || (scope.row as FreightBillRecord).customerId || "-" }}</template>
           </el-table-column>
-          <el-table-column label="账期" min-width="190" align="center">
-            <template #default="scope">{{ periodRange(scope.row as FreightBillRecord) }}</template>
-          </el-table-column>
-          <el-table-column label="付款到期日" width="110" align="center">
-            <template #default="scope">{{ (scope.row as FreightBillRecord).dueDate ?? "-" }}</template>
-          </el-table-column>
-          <el-table-column prop="orderCount" label="结算单数" width="90" align="center" />
-          <el-table-column label="应收总额(元)" width="130" align="center">
+          <!-- 账期与到期日合并：两者同属一条账期信息，分两列时各自都窄，日期必折行 -->
+          <el-table-column label="账期 / 到期" min-width="155" align="center">
             <template #default="scope">
-              <span class="amount-strong">{{ money(scope.row.totalAmount) }}</span>
+              <div>{{ periodRange(scope.row as FreightBillRecord) }}</div>
+              <div class="page-text-sub">{{ periodYear(scope.row as FreightBillRecord) }} 到期 {{ (scope.row as FreightBillRecord).dueDate ?? "-" }}</div>
             </template>
           </el-table-column>
-          <!-- FEAT-014：总额口径 = 基础运费 + 取件 + 派送 + 增值/其他，列里直接摊开，避免只看到总数 -->
-          <el-table-column label="费用分项(元)" min-width="190" show-overflow-tooltip align="center">
-            <template #default="scope">{{ itemBreakdown(scope.row as FreightBillRecord) }}</template>
+          <!-- 结算单数并进应收总额的副行：它是金额的口径说明，单独一列只占宽度 -->
+          <el-table-column label="应收总额(元)" min-width="110" align="center">
+            <template #default="scope">
+              <div class="amount-strong">{{ money(scope.row.totalAmount) }}</div>
+              <div class="page-text-sub">{{ (scope.row as FreightBillRecord).orderCount ?? 0 }} 单</div>
+            </template>
           </el-table-column>
-          <el-table-column label="状态" width="90" align="center">
+          <!-- FEAT-014：总额口径 = 基础运费 + 取件 + 派送 + 增值/其他，列里直接摊开，避免只看到总数。
+               不挂 show-overflow-tooltip：分项本来就要看全，截成省略号等于把信息藏了 -->
+          <el-table-column label="费用分项(元)" min-width="145" align="center">
+            <template #default="scope">
+              <div class="fee-breakdown">{{ itemBreakdown(scope.row as FreightBillRecord) }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column label="状态" width="88" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)" effect="plain">
                 {{ FREIGHT_BILL_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="250" align="center">
+          <el-table-column label="操作" width="205" align="center">
             <template #default="scope">
               <el-button
                 v-hasPerm="'finance:freight-bill:detail'"
@@ -749,17 +755,31 @@ function money(value: number | null | undefined): string {
 
 function periodRange(row: FreightBillRecord): string {
   if (!row.periodStart && !row.periodEnd) return "-";
-  return `${row.periodStart ?? "?"} ~ ${row.periodEnd ?? "?"}`;
+  const start = row.periodStart ?? "?";
+  const end = row.periodEnd ?? "?";
+  // 同年账期省掉重复年份：1280 宽度下列里放不下「2026-11-01 ~ 2026-11-30」，
+  // 会被折成两行；年份放到副行，主行只留月日
+  const sameYear =
+    start.length >= 10 && end.length >= 10 && start.slice(0, 4) === end.slice(0, 4);
+  return sameYear ? `${start.slice(5)} ~ ${end.slice(5)}` : `${start} ~ ${end}`;
 }
 
-/** 列表「费用分项」文案：四分项摊开，缺数据回落 '-'，直接核对总额口径（FEAT-014） */
+/** 账期年份（跨年时返回空串，由主行完整日期承担） */
+function periodYear(row: FreightBillRecord): string {
+  const start = row.periodStart ?? "";
+  const end = row.periodEnd ?? "";
+  if (start.length < 10 || end.length < 10) return "";
+  return start.slice(0, 4) === end.slice(0, 4) ? `${start.slice(0, 4)} 年` : "";
+}
+
+/** 列表「费用分项」文案：四分项摊开，缺数据回落 '-'，直接核对总额口径（FEAT-014）。
+ *  分两行（运费/取件 一行、派送/增值 一行），列宽 1280 档也能看全，不用省略号 */
 function itemBreakdown(row: FreightBillRecord): string {
-  return [
-    `运费 ${money(row.freightAmount)}`,
-    `取件 ${money(row.pickupAmount)}`,
-    `派送 ${money(row.deliveryAmount)}`,
-    `增值 ${money(row.valueAddedAmount)}`,
-  ].join(" / ");
+  const freight = `运费 ${money(row.freightAmount)}`;
+  const pickup = `取件 ${money(row.pickupAmount)}`;
+  const delivery = `派送 ${money(row.deliveryAmount)}`;
+  const extra = `增值 ${money(row.valueAddedAmount)}`;
+  return `${freight} · ${pickup}\n${delivery} · ${extra}`;
 }
 
 /** 金额带 ¥ 前缀；无数据给 '-'，避免出现 "¥-" */
@@ -1616,6 +1636,16 @@ onMounted(() => {
 .amount-strong {
   font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
-  color: var(--el-color-danger);
+  // 整列金额都刷成 danger 红时，一屏红字反而看不出哪个该处理；金额走正文色，
+  // 真需要告警的金额由状态标签/异常标记表达
+  color: var(--el-text-color-primary);
+}
+
+/* 费用分项：两行固定排布（运费/取件、派送/增值），不省略、不截断 */
+.fee-breakdown {
+  font-size: var(--font-aux);
+  line-height: 1.45;
+  white-space: pre-line;
+  word-break: break-word;
 }
 </style>

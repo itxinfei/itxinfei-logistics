@@ -249,7 +249,7 @@ const lineRankOptions = computed<EChartsOption>(() => {
     // 与趋势图/参考卡(订单状态概览)统一：grid 左右均取 0，containLabel 负责把"线路名+序号"标签
     // 与条形末尾数值标签算进留白，绘图区左右贴满 16px 内容区，消除原 left:7%/right:24 的非对称空白。
     // 数值标签改 position:insideRight（见 series.label）避免 right:0 时被画布右缘裁切。
-    grid: { left: 0, right: 0, bottom: "2%", top: "4%", containLabel: true },
+    grid: { left: 0, right: 22, bottom: "2%", top: "4%", containLabel: true },
     xAxis: { type: "value", show: false },
     yAxis: {
       type: "category",
@@ -295,7 +295,9 @@ const lineRankOptions = computed<EChartsOption>(() => {
         type: "bar",
         barWidth: 10,
         data: rows,
-        label: { show: true, position: "insideRight", distance: 6, fontSize: 12, color: "#fff", formatter: "{c}" },
+        // 条宽只有 10px，白色 insideRight 数值会溢到条外的浅色底上、几乎看不见；
+        // 改成条外右侧深色标签，grid 右侧留 22px 承接
+        label: { show: true, position: "right", distance: 6, fontSize: 12, color: textRegular, formatter: "{c}" },
         itemStyle: { borderRadius: [0, 4, 4, 0] },
       },
     ],
@@ -337,12 +339,14 @@ const taskPieOptions = computed<EChartsOption>(() => {
     legend: {
       bottom: 0,
       left: "center",
+      // 5 个分类的单行图例在 560~620px 卡片里会挤成一串小字，限定宽度让 ECharts 折成两行
+      width: "92%",
       icon: "circle",
       itemWidth: 7,
       itemHeight: 7,
-      itemGap: 4,
+      itemGap: 10,
       // canvas 不认 CSS var()，需取计算值；图例带数量 + 占比
-      textStyle: { fontSize: 12, color: textSecondary },
+      textStyle: { fontSize: 11, color: textSecondary },
       formatter: (name: string) => {
         const item = items.find((i) => i.name === name);
         if (!item) return name;
@@ -351,23 +355,23 @@ const taskPieOptions = computed<EChartsOption>(() => {
     },
     color: taskStatusColors,
     graphic: [
-      // 中心文字三段：随图高 170px 按环心(42%)比例排布，保持居中环内
+      // 中心文字三段：环心下移到 38% 给两行图例让位，三段文字按环心比例排布
       {
         type: "text",
         left: "center",
-        top: "28%",
+        top: "24%",
         style: { text: "任务总数", fontSize: 12, fill: textSecondary, textAlign: "center" },
       },
       {
         type: "text",
         left: "center",
-        top: "36%",
+        top: "31%",
         style: { text: String(total), fontSize: 22, fontWeight: 700, fill: textPrimary, textAlign: "center" },
       },
       {
         type: "text",
         left: "center",
-        top: "51%",
+        top: "45%",
         style: {
           text: `今日新增 ${Number(overview.todayTaskCount) || 0}`,
           fontSize: 12,
@@ -379,8 +383,8 @@ const taskPieOptions = computed<EChartsOption>(() => {
     series: [
       {
         type: "pie",
-        radius: ["50%", "68%"],
-        center: ["50%", "42%"],
+        radius: ["44%", "60%"],
+        center: ["50%", "38%"],
         avoidLabelOverlap: true,
         emphasis: { scaleSize: 4, itemStyle: { shadowBlur: 12, shadowColor: "rgba(0,0,0,0.15)" } },
         itemStyle: { borderRadius: 6, borderColor: "#fff", borderWidth: 2 },
@@ -433,7 +437,7 @@ function renderTrend(points: OrderTrendPoint[]) {
     // 该半宽也正好覆盖峰值 pin(30px 直径/半径 15px)：末点即峰值时不会被画布右缘裁切，无需再留缓冲。
     // 右侧留 14px：末点恰在画布边缘时圆点会被 clip 切掉，数值标签（如 "22"）也会被右缘裁掉一半
     // 左侧留 18px：首点数值标签居中绘制，标签宽度的一半加上去，才不会压到 y 轴刻度文字
-    grid: { left: 18, right: 14, bottom: "4%", top: "24%", containLabel: true },
+    grid: { left: 18, right: 14, bottom: "14%", top: "24%", containLabel: true },
     xAxis: {
       type: "category",
       boundaryGap: false,

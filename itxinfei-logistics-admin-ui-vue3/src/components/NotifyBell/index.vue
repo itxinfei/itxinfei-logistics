@@ -126,7 +126,13 @@ const {
   goMore,
 } = useNotice();
 
-const totalUnread = computed(() => unread.value + noticeUnread.value);
+/** 未读数一律收敛成非负整数：接口异常时返回对象/字符串会让徽标渲染成 “[object Object]” */
+function toCount(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+}
+
+const totalUnread = computed(() => toCount(unread.value) + toCount(noticeUnread.value));
 const currentUnread = computed(() => (activeTab.value === "notify" ? unread.value : noticeUnread.value));
 const badgeText = computed(() => (totalUnread.value > 99 ? "99+" : String(totalUnread.value)));
 const hasMore = computed(() => list.value.length < total.value);
@@ -135,7 +141,7 @@ let timer: ReturnType<typeof setInterval> | null = null;
 
 async function fetchUnread() {
   try {
-    unread.value = (await NotifyAPI.unreadCount()) ?? 0;
+    unread.value = toCount(await NotifyAPI.unreadCount());
   } catch {
     // 未读数失败不打扰用户：红点保持原值，下个轮询周期再试
   }

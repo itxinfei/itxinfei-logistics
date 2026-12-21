@@ -18,9 +18,9 @@
 
     <el-card class="page-content" shadow="never">
       <div class="page-toolbar">
-        <el-tag type="success">UP：{{ overview.upCount }}</el-tag>
-        <el-tag type="danger">DOWN：{{ overview.downCount }}</el-tag>
-        <el-tag type="info">服务总数：{{ overview.total }}</el-tag>
+        <el-tag type="success">运行中 {{ overview.upCount }}</el-tag>
+        <el-tag type="danger">异常 {{ overview.downCount }}</el-tag>
+        <el-tag type="info">共 {{ overview.total }}</el-tag>
         <div class="page-toolbar__right">
           <el-tooltip content="重新探测" placement="top">
             <el-button class="page-icon-btn" :loading="loading" @click="fetchData">
@@ -39,8 +39,8 @@
           <el-table-column label="服务名" prop="serviceName" min-width="160" align="center"/>
           <el-table-column label="状态" width="100" align="center">
             <template #default="{ row }">
-              <el-tag :type="row.status === 'UP' ? 'success' : 'danger'" size="small">
-                {{ row.status }}
+              <el-tag :type="statusTag(row.status)" size="small">
+                {{ statusText(row.status) }}
               </el-tag>
             </template>
           </el-table-column>
@@ -81,6 +81,18 @@ const keywords = ref("");
 const list = ref<HealthItem[]>([]);
 const overview = ref<HealthOverview>({ total: 0, upCount: 0, downCount: 0 });
 
+// 后端/演示数据的状态口径不统一（"UP" | 1 | 0），统一收敛成展示文案与标签色
+const isUp = (status: unknown) =>
+  status === "UP" || status === 1 || status === "1" || status === true;
+
+const statusText = (status: unknown) => {
+  if (isUp(status)) return "UP";
+  if (status === "DOWN" || status === 0 || status === "0" || status === false) return "DOWN";
+  return "--";
+};
+
+const statusTag = (status: unknown) => (isUp(status) ? "success" : "danger");
+
 const fetchData = async () => {
   loading.value = true;
   loadError.value = false;
@@ -91,7 +103,14 @@ const fetchData = async () => {
       HealthAPI.getOverview(params),
     ]);
     list.value = items;
-    overview.value = ov;
+    // 后端/演示数据的概览字段可能缺省（拿到 0 或 undefined 时顶部只剩"运行中/异常/共"没数字），
+    // 以列表为准重算，概览接口只在列表为空时兜底
+    const counted: HealthOverview = {
+      total: items.length,
+      upCount: items.filter((i) => isUp(i.status)).length,
+      downCount: items.filter((i) => !isUp(i.status)).length,
+    };
+    overview.value = items.length || !ov ? counted : ov;
   } catch {
     // 拦截器统一提示；清空旧数据并置错误态，避免残留实例掩盖失败
     loadError.value = true;

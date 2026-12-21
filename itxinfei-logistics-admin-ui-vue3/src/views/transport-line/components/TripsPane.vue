@@ -302,7 +302,14 @@ async function loadList() {
   loading.value = true;
   loadError.value = false;
   try {
-    allList.value = (await TransportTripsAPI.list()) ?? [];
+    // 接口可能返回裸数组，也可能返回分页对象；两种都要收敛成数组，
+    // 否则 allList 变成对象后 filteredList 里的 .filter 直接抛 TypeError、整页渲染中断
+    const res = (await TransportTripsAPI.list()) as unknown;
+    allList.value = Array.isArray(res)
+      ? res
+      : Array.isArray((res as { list?: unknown })?.list)
+        ? ((res as { list: TransportTripsRecord[] }).list ?? [])
+        : [];
   } catch {
     // 错误态在表格空位内呈现重试入口，toast 由拦截器统一处理
     allList.value = [];
