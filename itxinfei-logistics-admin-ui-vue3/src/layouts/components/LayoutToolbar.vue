@@ -17,14 +17,9 @@
         <LangSelect />
       </div>
 
-      <!-- 站内信：业务节点通知（《79》卡 C / MSG-01），个人收件箱 + 未读红点，60s 轮询 -->
+      <!-- 消息铃铛：站内信（业务节点通知，60s 轮询）+ 公告（我的通知，SSE）合并为一个入口 -->
       <div class="layout-toolbar__item">
         <NotifyBell />
-      </div>
-
-      <!-- 通知中心：REST（我的通知/已读/详情）已打通，进页面拉取；SSE 实时推送后端待补 -->
-      <div class="layout-toolbar__item">
-        <NoticeCenter />
       </div>
 
       <div v-if="showTenantSwitcher" class="layout-toolbar__item">
@@ -69,7 +64,6 @@ import { useAppStore, useSettingsStore, useUserStore } from "@/stores";
 import { User } from "@element-plus/icons-vue";
 
 import { useTenantStoreHook } from "@/stores/tenant";
-import NoticeCenter from "@/components/NoticeCenter/index.vue";
 import NotifyBell from "@/components/NotifyBell/index.vue";
 
 const { t } = useI18n();
