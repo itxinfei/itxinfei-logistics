@@ -9,11 +9,15 @@
 | `/api/auth/**` | auth(:9000) |
 | `/api/v1/**` | auth(:9000) |
 | `/api/manager/**` | web-manager(:8161) |
-| `/api/customer/**` | web-customer(:8162) |
-| `/api/driver/**` | web-driver(:8163) |
-| `/api/courier/**` | web-courier(:8164) |
+| `/api/web-customer/**` | web-customer(:8164) |
+| `/api/web-driver/**` | web-driver(:8162) |
+| `/api/web-courier/**` | web-courier(:8163) |
+| `/api/netty-service/**` | netty(:8192) |
+| `/api/file/**` | file-server(:8195) |
+| `/api/dispatch-service/**` | dispatch(:8190) |
+| `/api/share/**` | oms(:8186) |
 
-网关 `StripPrefix=2`，即 `/api/manager/xxx` 到后端是 `/manager/xxx`。
+网关 `StripPrefix=2`，即 `/api/manager/xxx` 到后端是 `/xxx`。
 
 ## 统一响应
 
@@ -72,13 +76,13 @@ Content-Type: application/json
 }
 ```
 
-成功后返回 `data.access_token`，后续请求放在 `token` 头里。
+成功后返回 `data.token`，后续请求放在 `token` 头里。
 
 **第三步：取菜单**
 
 ```http
 GET /api/v1/menus/routes
-token: <access_token>
+token: <上一步返回的 token>
 ```
 
 返回动态路由树，前端据此渲染菜单。

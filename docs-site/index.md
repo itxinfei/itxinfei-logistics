@@ -57,5 +57,5 @@ features:
 ## 仓库
 
 - GitHub：[itxinfei/itxinfei-logistics](https://github.com/itxinfei/itxinfei-logistics)
-- Gitee：[itxinfei/logistics](https://gitee.com/itxinfei/logistics)
+- Gitee：[itxinfei/itxinfei-logistics](https://gitee.com/itxinfei/itxinfei-logistics)
 - 协议：AGPL-3.0 与商业许可双许可

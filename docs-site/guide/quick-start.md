@@ -32,7 +32,7 @@ services:
     ports: ["6379:6379"]
 
   nacos:
-    image: nacos/nacos-server:v3.0.3
+    image: nacos/nacos-server:v3.3.1
     environment:
       MODE: standalone
     ports: ["8848:8848", "9848:9848"]
@@ -53,21 +53,15 @@ docker compose -f docker-compose.middleware.yml up -d
 
 ## 第二步：初始化数据库
 
-::: warning 建表脚本未随仓库发布
-截至 2026-12-20 复核，本仓库**不包含数据库建表 SQL**（`docs/sql/` 下只有数据导入脚本与行政区划 CSV）。这与 README「建表脚本未入库」的口径一致。
-
-你需要从以下途径之一获得库结构：
-
-1. 已有可用的开发库 / 测试库，执行 `mysqldump --no-data` 导出结构
-2. 通过仓库 Issue 联系维护者获取初始化脚本
-3. 从生产环境导出一份脱敏后的空表结构
+::: tip 建表脚本已入库
+截至 2026-12-21 复核，建表 SQL 已随仓库发布：根 `sql/` 下有 181 个 `.sql`，其中 54 个含 `CREATE TABLE`，并有 `00_create_database.sql` → `09_seed.sql` 的完整编号体系（按域分子目录，如 `sql/infra/`、`sql/auth/`、`sql/base/` 等）。目录组织见 `docs/SQL脚本目录结构_20261213.md`。`docs/sql/` 下是 16 个 `.py` 探针/修复脚本、1 个 CSV 与区划数据目录，不是建表脚本。
 :::
 
-拿到脚本后：
+按编号顺序执行：
 
 ```bash
-mysql -h127.0.0.1 -uroot -p -e "CREATE DATABASE xinfei_tms DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_0900_ai_ci"
-mysql -h127.0.0.1 -uroot -p xinfei_tms < xinfei_tms_schema.sql
+mysql -h127.0.0.1 -uroot -p < sql/infra/00_create_database.sql
+# 之后按 sql/ 各域目录的编号顺序执行建表与迁移脚本
 ```
 
 库名默认 `xinfei_tms`（单库多租户）。
@@ -142,7 +136,7 @@ pnpm -F itxinfei-logistics-mobile-driver dev:h5
 
 | 检查项 | 期望 |
 | --- | --- |
-| Nacos 控制台服务列表 | 11 个业务服务 + 4 个 BFF 端已注册 |
+| Nacos 控制台服务列表 | 11 个业务服务 + 网关 8760（网关另计）已注册；其中 web BFF 内含 4 个端 |
 | `GET http://localhost:8760/api/auth/anno/captcha?key=test` | 返回验证码图片 |
 | 前端登录页 | 能拿到验证码并登录成功 |
 | 登录后菜单 | 动态路由菜单正常渲染，不是空白 |

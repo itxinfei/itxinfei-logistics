@@ -17,7 +17,7 @@
 | Redis | 6379 | 设密码，禁用公网直连 |
 | Nacos | 8848 / 9848 | 3.x 必须同时放通 9848（gRPC） |
 | RabbitMQ | 5672 / 15672 | 管理台不要暴露公网 |
-| XXL-Job | 调度端口 | 按需 |
+| XXL-Job | 执行器 9998 / 8999 | base 执行器 :9998、dispatch 执行器 :8999；调度中心按需另部署 |
 | 对象存储 | 9000 | RustFS / MinIO，存 POD 照片 |
 
 ## 二、后端
@@ -37,9 +37,12 @@ FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY app.jar /app/app.jar
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -Duser.timezone=Asia/Shanghai"
-EXPOSE 8080
+# 按服务实际端口暴露：file-server 8195、网关 8760、base 8185、oms 8186 …
+EXPOSE 8195
 ENTRYPOINT ["sh","-c","java $JAVA_OPTS -jar /app/app.jar"]
 ```
+
+> `EXPOSE` 按镜像所属服务填写，上例用文件服务 :8195 作示范。8080 是**单体版**（独立仓库 `itxinfei-logistics-monolith`）的进程端口，单体版已于 2026-12-16 移出本仓库，微服务镜像不要再沿用 8080。
 
 ### 启动顺序
 
@@ -148,3 +151,18 @@ pnpm -F itxinfei-logistics-mobile-driver build:h5
 - [ ] **数据库 dump 与任何 `.sql` 文件不提交进仓库**（`.gitignore` 已全局忽略 `*.sql`；确需入库的迁移脚本要逐条加白名单，且入库前先脱敏：去真实手机号、地址、账号、密钥）
 
 最后一条不是形式要求。历史上本仓库曾误提交 73 MB 全库 dump 与多份建库脚本到公开分支和 tag，删除分支后 Git 对象仍能被按 commit hash 拉取，必须联系平台清理缓存才能彻底消除。含真实业务数据的 SQL 一旦公开，只能按数据泄露处置。
+
+## 八、官网与演示站发布
+
+前面各节讲的是**应用部署**（后端服务、中间件、前端产物上自有服务器）。官网与各端演示站的发布是另一条链路，**不要混为一谈**：
+
+| 站点 | 地址 | 触发 |
+| --- | --- | --- |
+| GitHub Pages（主） | `https://itxinfei.github.io/itxinfei-logistics/` | push 到 GitHub `master`，读 `docs/` 整站 |
+| Cloudflare Pages（镜像） | `https://itxinfei-logistics.pages.dev/itxinfei-logistics/` | GHA 在 `docs/**` 变更时 `wrangler pages deploy docs` 直传 |
+
+- 两条链路读的都是 `docs/`；**推 Gitee 不触发任何部署**，Gitee 仅作镜像。
+- 产物在本地构建好并提交进 `docs/` 才会更新；只改 `src/` 不重新构建，两站都不会变。
+- 一键发布用 `pwsh itxinfei-logistics-admin-ui-vue3/scripts/deploy-demo.ps1`（构建 + 同步 + 提交 + 双推）。
+
+完整流程、Cloudflare 构建额度与回滚细节见仓库根目录 `PUBLISHING.md`（站点发布的唯一真源）；本文不重复其内容。

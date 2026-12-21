@@ -38,14 +38,16 @@
 - 金额使用 `decimal`，不用浮点
 - 枚举落地为字典编码，中文名称走 `dict_` 或前端映射
 
-> 具体字段定义、索引与外键关系，以 `docs/需求文档/45-数据库表结构设计_大模型专用.md` 与源码实体类为准。
+> 具体字段定义、索引与外键关系，以 `docs/需求文档/_archive/45-数据库表结构设计_大模型专用.md`（已归档）与源码实体类为准。
 
 ## 如何拿到建表脚本
 
-仓库**不包含**建表 SQL（`docs/sql/` 下只有数据导入脚本与行政区划 CSV）。可选途径：
+建表 SQL **已随仓库发布**：根 `sql/` 下有 181 个 `.sql`，其中 54 个含 `CREATE TABLE`，并有 `00_create_database.sql` → `09_seed.sql` 的完整编号体系（按域分子目录）。目录组织见 `docs/SQL脚本目录结构_20261213.md`。`docs/sql/` 下是 16 个 `.py` 探针/修复脚本、1 个 CSV 与区划数据目录，不是建表脚本。
+
+如需从已有库补充导出表结构：
 
 ```bash
-# 1. 从已有库导出结构（推荐）
+# 1. 从已有库导出结构
 mysqldump -h127.0.0.1 -uroot -p --no-data --skip-comments \
   --set-gtid-purged=OFF xinfei_tms > xinfei_tms_schema.sql
 
@@ -79,6 +81,6 @@ mysqldump -h127.0.0.1 -uroot -p --single-transaction \
 
 ## 相关文档
 
-- `docs/需求文档/45-数据库表结构设计_大模型专用.md`：表结构详细设计
+- `docs/需求文档/_archive/45-数据库表结构设计_大模型专用.md`：表结构详细设计（已归档）
 - `docs/需求文档/07-数据字典与枚举口径.md`：枚举与字典口径
 - `docs/SQL脚本目录结构_20261213.md`：脚本组织方式
