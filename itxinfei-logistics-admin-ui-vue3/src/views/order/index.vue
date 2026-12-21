@@ -82,6 +82,7 @@
               <div>{{ scope.row.id }}</div>
               <div class="page-text-sub" :class="{ 'is-incity': scope.row.orderType === OrderType.INCITY }">
                 {{ orderTypeLabel(scope.row.orderType) }}
+                <span v-if="isDemoOrder(scope.row)" class="order-demo-tag">演示</span>
               </div>
             </template>
           </el-table-column>
@@ -89,7 +90,7 @@
             <template #default="scope">
               <div>
                 {{ scope.row.receiverName || "-" }}
-                <template v-if="scope.row.receiverPhone"> · {{ maskPhone(scope.row.receiverPhone) }}</template>
+                <template v-if="scope.row.receiverPhone"> · {{ scope.row.receiverPhone }}</template>
               </div>
               <div class="page-text-sub order-address">{{ receiverFullAddress(scope.row) }}</div>
             </template>
@@ -97,7 +98,7 @@
           <el-table-column label="发件人" min-width="110" align="center">
             <template #default="scope">
               <div class="order-sender" :title="scope.row.senderName">{{ scope.row.senderName || "-" }}</div>
-              <div v-if="scope.row.senderPhone" class="page-text-sub">{{ maskPhone(scope.row.senderPhone) }}</div>
+              <div v-if="scope.row.senderPhone" class="page-text-sub">{{ scope.row.senderPhone }}</div>
             </template>
           </el-table-column>
           <el-table-column label="金额(元)" width="105" align="center">
@@ -261,16 +262,16 @@
 
           <el-descriptions title="收件信息" :column="2" border class="order-detail__block">
             <el-descriptions-item label="收件人">{{ detail.receiverName || "-" }}</el-descriptions-item>
-            <el-descriptions-item label="电话">{{ maskPhone(detail.receiverPhone) }}</el-descriptions-item>
+            <el-descriptions-item label="电话">{{ detail.receiverPhone }}</el-descriptions-item>
             <el-descriptions-item label="所在地区" :span="2">{{ receiverArea }}</el-descriptions-item>
-            <el-descriptions-item label="详细地址" :span="2">{{ maskAddress(detail.receiverAddress) }}</el-descriptions-item>
+            <el-descriptions-item label="详细地址" :span="2">{{ (detail.receiverAddress || "-") }}</el-descriptions-item>
           </el-descriptions>
 
           <el-descriptions title="发件信息" :column="2" border class="order-detail__block">
             <el-descriptions-item label="发件人">{{ detail.senderName || "-" }}</el-descriptions-item>
-            <el-descriptions-item label="电话">{{ maskPhone(detail.senderPhone) }}</el-descriptions-item>
+            <el-descriptions-item label="电话">{{ detail.senderPhone }}</el-descriptions-item>
             <el-descriptions-item label="所在地区" :span="2">{{ senderArea }}</el-descriptions-item>
-            <el-descriptions-item label="详细地址" :span="2">{{ maskAddress(detail.senderAddress) }}</el-descriptions-item>
+            <el-descriptions-item label="详细地址" :span="2">{{ (detail.senderAddress || "-") }}</el-descriptions-item>
           </el-descriptions>
 
           <div class="order-detail__block">
@@ -286,7 +287,7 @@
                   <el-descriptions-item label="任务状态">{{ taskStatusLabel(item.task.status) }}</el-descriptions-item>
                   <el-descriptions-item label="所属网点">{{ item.task.agency?.name || "-" }}</el-descriptions-item>
                   <el-descriptions-item label="快递员">{{ item.task.courier?.name || "-" }}</el-descriptions-item>
-                  <el-descriptions-item label="快递员电话">{{ maskPhone(item.task.courier?.mobile) }}</el-descriptions-item>
+                  <el-descriptions-item label="快递员电话">{{ item.task.courier?.mobile }}</el-descriptions-item>
                   <el-descriptions-item label="分配状态">{{ assignedStatusLabel(item.task.assignedStatus) }}</el-descriptions-item>
                   <el-descriptions-item label="预计开始">{{ item.task.estimatedStartTime || "-" }}</el-descriptions-item>
                   <el-descriptions-item label="实际开始">{{ item.task.actualStartTime || "-" }}</el-descriptions-item>
@@ -620,7 +621,6 @@ import {
   ORDER_DELIVERY_MODE_LABELS,
 } from "@/enums";
 import { formatNumber, formatAmount } from "@/utils/format";
-import { maskPhone, maskAddress } from "@/utils/sensitive";
 import { overlayDict } from "@/utils/dict-overlay";
 
 /** 查询筛选项：订单类型 / 付款方式（文案与表格标签共用枚举出口，禁止另写） */
@@ -684,6 +684,9 @@ const statusTagType = (status?: number): TagType =>
   ORDER_STATUS_OPTIONS.value.find((item) => item.value === status)?.type ?? "info";
 
 const orderTypeLabel = (type?: number) => (type != null ? ORDER_TYPE_LABELS[type as OrderType] : undefined) ?? "-";
+
+/** 演示数据判定：XXL-Job 造数任务写入的订单，单号统一带 DEMO 前缀，前台据此打标，便于与真实订单区分 */
+const isDemoOrder = (row: Record<string, any>) => String(row?.orderNo ?? "").startsWith("DEMO");
 const pickupTypeLabel = (type?: number) =>
   (type != null ? ORDER_PICKUP_TYPE_LABELS[type as OrderPickupType] : undefined) ?? "-";
 const paymentMethodLabel = (type?: number) =>
@@ -1221,8 +1224,8 @@ const receiverFullAddress = (row: OrderRecord) => {
   ]
     .filter(Boolean)
     .join("");
-  // R6-4：详细地址脱敏，省市区仍完整保留便于调度辨认
-  return areaText + (row.receiverAddress ? maskAddress(row.receiverAddress) : "");
+  // 省市区逐级拼接后补详细地址；内部后台按业务需要展示完整地址
+  return areaText + (row.receiverAddress ?? "");
 };
 const receiverArea = computed(() =>
   joinArea(
@@ -1362,6 +1365,16 @@ onMounted(loadList);
   color: var(--el-color-primary);
 }
 
+/* 演示数据标记：XXL-Job 造数订单与真实订单在列表里可区分 */
+.order-demo-tag {
+  margin-left: var(--space-1);
+  padding: 0 var(--space-1);
+  font-size: var(--el-font-size-extra-small);
+  color: var(--el-color-warning);
+  border: 1px solid var(--el-color-warning-light-5);
+  border-radius: var(--el-border-radius-small);
+}
+
 /* 收件地址占一行，超出省略，避免撑高行高 */
 .order-address {
   overflow: hidden;
@@ -1383,12 +1396,12 @@ onMounted(loadList);
 }
 
 .order-detail__block {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 
 .order-detail__title {
-  margin: 16px 0 12px;
-  font-size: 14px;
+  margin: var(--space-4) 0 var(--space-3);
+  font-size: var(--font-body);
   font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
 }
@@ -1397,10 +1410,10 @@ onMounted(loadList);
 .pod-thumb {
   width: 56px;
   height: 56px;
-  margin: 0 8px 8px 0;
+  margin: 0 var(--space-2) var(--space-2) 0;
   cursor: pointer;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .pod-sign {
   width: 160px;
@@ -1408,19 +1421,19 @@ onMounted(loadList);
   cursor: pointer;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 /* 复制按钮贴在编号/ID 文本之后，去除按钮自身的高度与左右内边距 */
 .order-detail__copy {
   height: auto;
   padding: 0;
-  margin-left: 4px;
+  margin-left: var(--space-1);
 }
 
 /* 取件 / 派件两个任务子块 */
 .order-detail__task-block {
-  margin-top: 12px;
+  margin-top: var(--space-3);
 
   &:first-child {
     margin-top: 0;
@@ -1428,35 +1441,35 @@ onMounted(loadList);
 }
 
 .order-detail__subtitle {
-  margin: 0 0 8px;
-  font-size: 13px;
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-aux);
   color: var(--el-text-color-secondary);
 }
 
 /* 订单进度时间轴：收紧节点纵向间距，与描述区块视觉密度一致 */
 .order-timeline {
-  padding-left: 4px;
+  padding-left: var(--space-1);
 
   :deep(.el-timeline-item) {
-    padding-bottom: 8px;
+    padding-bottom: var(--space-2);
   }
 
   :deep(.el-timeline-item__content) {
-    font-size: 14px;
+    font-size: var(--font-body);
   }
 }
 
 /* 新建订单弹窗：运费金额强调展示，与 footer 按钮同行 */
 .order-create__amount {
   margin-right: auto;
-  font-size: 16px;
+  font-size: var(--font-sub);
   font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--el-color-danger);
 }
 
 .order-create__price {
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 </style>
 

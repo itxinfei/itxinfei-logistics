@@ -1,7 +1,7 @@
 package com.itxinfei.logistics.service.impl;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.itxinfei.logistics.DTO.OutletSummaryVO;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.OutletFeign;
@@ -41,7 +41,7 @@ public class OutletAggregatorServiceImpl implements OutletAggregatorService {
             // Feign 反序列化后 data 是 LinkedHashMap 列表，需按契约类型还原
             return objectMapper.convertValue(data, new TypeReference<List<OutletSummaryVO>>() {
             });
-        } catch (IllegalArgumentException e) {
+        } catch (RuntimeException e) {
             log.error("[网点汇总] 出参解析失败", e);
             return Collections.emptyList();
         }

@@ -38,6 +38,15 @@ public class OrderDTO implements Serializable {
     private String externalNo;
 
     /**
+     * 内部订单号
+     *
+     * <p>现网以雪花/可读主键 id 作为对外展示的单号，order_no 另存业务单号；
+     * XXL-Job 演示数据以 DEMO 前缀写入此处，供前台打「演示」标记与批量清理使用。</p>
+     */
+    @Size(max = 32, message = "订单号超长")
+    private String orderNo;
+
+    /**
      * 订单类型，1为同城订单，2为城际订单
      */
     @NotNull(message = "订单类型不能为空")

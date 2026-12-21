@@ -331,7 +331,7 @@ onMounted(loadList);
 }
 
 .handle-desc {
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
 }
 
 /* 处理情况合并列：处理人在上，结果在下，两行都单行省略（完整内容看 title） */

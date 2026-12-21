@@ -18,6 +18,9 @@ public class OrderVo implements Serializable {
     @Schema(description = "id")
     private String id;
 
+    @Schema(description = "内部订单号（演示数据为 DEMO 前缀，用于前台打标与批量清理）")
+    private String orderNo;
+
     @Schema(description = "订单类型，1为同城订单，2为城际订单")
     private Integer orderType;
 
