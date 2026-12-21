@@ -108,7 +108,7 @@
               :class="{ 'is-active': batchFocus === idx }"
               @click="focusBatchSeries(idx)"
             >
-              <span class="batch-bar__dot" :style="{ background: item.color }" />
+              <span class="batch-bar__dot" :class="`batch-bar__dot--${item.paletteIndex}`" />
               <span class="batch-bar__label">{{ item.label }}</span>
               <span class="batch-bar__count">{{ item.points.length }} 点</span>
             </button>
@@ -173,7 +173,6 @@ import TraceAPI, { type LocationRecordItem } from "@/api/trace";
 import MapContainer from "@/components/MapContainer/index.vue";
 import { createMapProvider, type LngLat, type MapProvider } from "@/utils/map";
 import { MarkerClusterLayer } from "@/utils/map/cluster";
-import { maskPhone } from "@/utils/sensitive";
 
 defineOptions({ name: "Monitor" });
 
@@ -211,6 +210,8 @@ interface BatchSeries {
   businessId: string;
   label: string;
   color: string;
+  /** 调色板序号：图例圆点按它挂 --<n> class 上色，模板不再写内联 background */
+  paletteIndex: number;
   points: LocationRecordItem[];
   overlay: any;
 }
@@ -400,7 +401,7 @@ function openInfoWindow(item: LocationRecordItem, lngLat: LngLat) {
   const rows = [
     ["车牌", item.licensePlate],
     ["司机", item.name],
-    ["电话", maskPhone(item.phone)],
+    ["电话", item.phone],
     ["车队", item.team],
     ["上报时间", formatTime(item.reportTime)],
     ["数据来源", item.source],
@@ -465,7 +466,8 @@ async function loadBatchReplay() {
       if (!usable.length) {
         return;
       }
-      const color = palette[idx % palette.length];
+      const paletteIndex = idx % palette.length;
+      const color = palette[paletteIndex];
       idx += 1;
       const vehicle = vehicles.value.find((v) => String(v.businessId) === businessId);
       const label = vehicle?.licensePlate || vehicle?.name || `车辆 ${businessId}`;
@@ -475,7 +477,7 @@ async function loadBatchReplay() {
         strokeWeight: batchFocus.value === idx - 1 ? 6 : 4,
         strokeOpacity: 0.85,
       });
-      batchSeries.value.push({ businessId, label, color, points: usable, overlay });
+      batchSeries.value.push({ businessId, label, color, paletteIndex, points: usable, overlay });
       allPoints.push(...coords);
     });
     if (!batchSeries.value.length) {
@@ -926,6 +928,13 @@ watch(mode, (next) => {
   width: 8px;
   height: 8px;
   border-radius: var(--radius-round);
+
+  // 图例圆点与地图折线同源（--chart-1..8），模板只挂 --<调色板序号>；缺 token 时回落品牌色
+  @for $i from 1 through 8 {
+    &--#{$i - 1} {
+      background: var(--chart-#{$i}, var(--el-color-primary));
+    }
+  }
 }
 
 .batch-bar__label {

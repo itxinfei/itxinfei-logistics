@@ -144,7 +144,7 @@
             <AppTable :data="detail.drivers ?? []" border size="small">
               <el-table-column label="姓名" prop="name" min-width="100" align="center"/>
               <el-table-column label="手机号" min-width="130" align="center">
-                <template #default="scope">{{ maskPhone(scope.row.mobile) }}</template>
+                <template #default="scope">{{ scope.row.mobile }}</template>
               </el-table-column>
               <el-table-column label="岗位" min-width="90" align="center">
                 <template #default="scope">{{ scope.row.stationName || "-" }}</template>
@@ -281,7 +281,6 @@ import LoadPlanAPI, {
   LoadOrderStatus,
   type LoadPlan,
 } from "@/api/load-plan";
-import { maskPhone } from "@/utils/sensitive";
 
 // echarts/core 为模块单例：此处 registerMap 与全局 ECharts 组件共享同一份注册表，
 // 必须在模块求值阶段（早于组件 mounted）完成 china 地图注册，供 geo 坐标系散点使用。

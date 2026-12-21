@@ -101,13 +101,13 @@
           <el-table-column label="寄件人" min-width="150" align="center">
             <template #default="{ row }">
               <div>{{ row.order?.senderName || "-" }}</div>
-              <div class="page-text-sub">{{ maskPhone(row.order?.senderPhone) }}</div>
+              <div class="page-text-sub">{{ row.order?.senderPhone }}</div>
             </template>
           </el-table-column>
           <el-table-column label="收件人" min-width="150" align="center">
             <template #default="{ row }">
               <div>{{ row.order?.receiverName || "-" }}</div>
-              <div class="page-text-sub">{{ maskPhone(row.order?.receiverPhone) }}</div>
+              <div class="page-text-sub">{{ row.order?.receiverPhone }}</div>
             </template>
           </el-table-column>
           <el-table-column label="状态" width="120" align="center">
@@ -196,9 +196,9 @@
             </el-descriptions-item>
             <el-descriptions-item label="创建时间">{{ orderDetail.createTime || "-" }}</el-descriptions-item>
             <el-descriptions-item label="寄件人">{{ orderDetail.order?.senderName || "-" }}</el-descriptions-item>
-            <el-descriptions-item label="寄件电话">{{ maskPhone(orderDetail.order?.senderPhone) }}</el-descriptions-item>
+            <el-descriptions-item label="寄件电话">{{ orderDetail.order?.senderPhone }}</el-descriptions-item>
             <el-descriptions-item label="收件人">{{ orderDetail.order?.receiverName || "-" }}</el-descriptions-item>
-            <el-descriptions-item label="收件电话">{{ maskPhone(orderDetail.order?.receiverPhone) }}</el-descriptions-item>
+            <el-descriptions-item label="收件电话">{{ orderDetail.order?.receiverPhone }}</el-descriptions-item>
           </el-descriptions>
         </template>
       </div>
@@ -221,7 +221,6 @@ import TransportOrderAPI, {
   type TransportOrderPageQuery,
   type TransportOrderRecord,
 } from "@/api/transport-order";
-import { maskPhone } from "@/utils/sensitive";
 
 /** 图表色板（《14-管理端UI规范》§2.3，图表允许使用色板常量） */
 // 对齐 tokens.css --chart-1..8（chart-4 = #D93025）

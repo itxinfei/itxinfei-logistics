@@ -99,7 +99,7 @@
           <el-table-column label="联系人" min-width="120" align="center">
             <template #default="scope">
               <div>{{ scope.row.contactName || "-" }}</div>
-              <div v-if="scope.row.contactPhone" class="page-text-sub">{{ maskPhone(scope.row.contactPhone) }}</div>
+              <div v-if="scope.row.contactPhone" class="page-text-sub">{{ scope.row.contactPhone }}</div>
             </template>
           </el-table-column>
           <el-table-column label="状态" width="85" align="center">
@@ -160,7 +160,6 @@
         v-model:total="total"
         v-model:page="params.pageNum"
         v-model:limit="params.pageSize"
-        class="page-pagination"
         @pagination="fetchData"
       />
     </el-card>
@@ -387,7 +386,6 @@ import type { OptionItem } from "@/api/common";
 import { CommonStatus, MenuScopeEnum } from "@/enums";
 import { hasPerm } from "@/utils/auth";
 import { isBuiltinTenantId } from "@/utils/tenant";
-import { maskPhone } from "@/utils/sensitive";
 import { usePageTable, useTableSelection } from "@/composables";
 
 // 提交态：与列表 loading 分离，避免保存期间整表转圈、按钮无反馈

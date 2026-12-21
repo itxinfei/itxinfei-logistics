@@ -340,7 +340,7 @@ import type { FormInstance } from "element-plus";
 import FileAPI from "@/api/file";
 import { useUserStoreHook } from "@/stores";
 import { UserGender } from "@/enums";
-import { maskEmail, maskPhone } from "@/utils/sensitive";
+import { maskEmail } from "@/utils/sensitive";
 
 import {
   Calendar,
@@ -580,7 +580,7 @@ const profileInfoItems = computed<ProfileInfoItem[]>(() => [
   },
   {
     label: "手机号码",
-    value: maskPhone(userProfile.value.mobile) === "-" ? "未绑定" : maskPhone(userProfile.value.mobile),
+    value: userProfile.value.mobile || "未绑定",
     icon: Iphone,
     muted: !userProfile.value.mobile,
   },
@@ -765,7 +765,7 @@ function getPromptValue(result: unknown) {
  */
 const mobileSecurityDesc = computed(() => {
   return userProfile.value.mobile
-    ? `已绑定：${maskPhone(userProfile.value.mobile)}`
+    ? `已绑定：${userProfile.value.mobile}`
     : "未绑定手机号，建议立即绑定";
 });
 

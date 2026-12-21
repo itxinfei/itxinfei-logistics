@@ -319,7 +319,6 @@ import {
   wgs84ToBd09,
 } from "@/utils/baidu-map";
 import { parseBackendTime } from "@/utils/datetime";
-import { maskPhone } from "@/utils/sensitive";
 import { formatDistanceKm, haversineKm } from "@/utils/geo";
 
 /** 车辆轮询间隔外部化（红线：轮询间隔禁硬编码），与在途监控共用同一 env，缺省兜底仅防 env 漏配 */
@@ -762,7 +761,11 @@ function formatReportTime(value?: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** 信息窗统一骨架（scoped 样式进不了 InfoWindow，全部内联） */
+/**
+ * 信息窗统一骨架。
+ * 注意：百度 BMap 的 InfoWindow 是 JS 注入到地图容器里的，节点不带 scoped 的 data-v 标记，
+ * 组件 scoped 样式管不到，所以这里用 page.scss 里的 `.map-info*` 全局类（不要写内联 style）。
+ */
 function openInfoWindow(point: any, title: string, rows: Array<[string, unknown]>): void {
   const instance = map.value;
   if (!instance || !BMap || !point) return;
@@ -789,7 +792,7 @@ function openTruckInfo(item: LocationRecordItem): void {
   openInfoWindow(point, truckLabel(item), [
     ["状态", TRUCK_STATE_LABEL[truckState(item)]],
     ["司机", item.name],
-    ["联系电话", maskPhone(item.phone)],
+    ["联系电话", item.phone],
     ["所属车队", item.team],
     ["上报时间", formatReportTime(item.reportTime)],
     ["定位来源", item.source],

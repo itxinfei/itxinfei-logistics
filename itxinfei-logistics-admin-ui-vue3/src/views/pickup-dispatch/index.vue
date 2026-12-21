@@ -157,7 +157,7 @@
                   v-for="c in courierOptions"
                   :key="c.userId"
                   :value="c.userId"
-                  :label="`${c.name || c.username || c.userId}${c.mobile ? '（' + maskPhone(c.mobile) + '）' : ''}`"
+                  :label="`${c.name || c.username || c.userId}${c.mobile ? '（' + c.mobile + '）' : ''}`"
                 />
               </el-select>
             </el-form-item>
@@ -188,10 +188,10 @@
             <CrudTable ref="villageTableRef" :content-config="villageCrudConfig">
               <template #receiver="{ row }">
                 <div>{{ row.receiverName || "-" }}</div>
-                <div v-if="row.receiverPhone" class="page-text-sub">{{ maskPhone(row.receiverPhone) }}</div>
+                <div v-if="row.receiverPhone" class="page-text-sub">{{ row.receiverPhone }}</div>
               </template>
               <template #receiverAddress="{ row }">
-                {{ maskAddress(row.receiverAddress) }}
+                {{ (row.receiverAddress || "-") }}
               </template>
               <template #deliveryMode="{ row }">
                 <el-tag
@@ -261,21 +261,21 @@
 
         <el-descriptions title="寄件信息" :column="2" border class="pickup-dispatch-detail__block">
           <el-descriptions-item label="寄件人">{{ detail.order?.senderName || "-" }}</el-descriptions-item>
-          <el-descriptions-item label="电话">{{ maskPhone(detail.order?.senderPhone) }}</el-descriptions-item>
+          <el-descriptions-item label="电话">{{ detail.order?.senderPhone }}</el-descriptions-item>
           <el-descriptions-item label="所在地区" :span="2">{{ senderArea }}</el-descriptions-item>
-          <el-descriptions-item label="详细地址" :span="2">{{ maskAddress(detail.order?.senderAddress) }}</el-descriptions-item>
+          <el-descriptions-item label="详细地址" :span="2">{{ (detail.order?.senderAddress || "-") }}</el-descriptions-item>
         </el-descriptions>
 
         <el-descriptions title="收件信息" :column="2" border class="pickup-dispatch-detail__block">
           <el-descriptions-item label="收件人">{{ detail.order?.receiverName || "-" }}</el-descriptions-item>
-          <el-descriptions-item label="电话">{{ maskPhone(detail.order?.receiverPhone) }}</el-descriptions-item>
+          <el-descriptions-item label="电话">{{ detail.order?.receiverPhone }}</el-descriptions-item>
           <el-descriptions-item label="所在地区" :span="2">{{ receiverArea }}</el-descriptions-item>
-          <el-descriptions-item label="详细地址" :span="2">{{ maskAddress(detail.order?.receiverAddress) }}</el-descriptions-item>
+          <el-descriptions-item label="详细地址" :span="2">{{ (detail.order?.receiverAddress || "-") }}</el-descriptions-item>
         </el-descriptions>
 
         <el-descriptions title="快递员与网点" :column="2" border class="pickup-dispatch-detail__block">
           <el-descriptions-item label="快递员">{{ detail.courier?.name || "-" }}</el-descriptions-item>
-          <el-descriptions-item label="手机号">{{ maskPhone(detail.courier?.mobile) }}</el-descriptions-item>
+          <el-descriptions-item label="手机号">{{ detail.courier?.mobile }}</el-descriptions-item>
           <el-descriptions-item label="所属网点" :span="2">{{ detail.agency?.name || "-" }}</el-descriptions-item>
         </el-descriptions>
 
@@ -347,7 +347,7 @@
           v-for="c in courierOptions"
           :key="c.userId"
           :value="c.userId"
-          :label="`${c.name || c.username || c.userId}${c.mobile ? '（' + maskPhone(c.mobile) + '）' : ''}`"
+          :label="`${c.name || c.username || c.userId}${c.mobile ? '（' + c.mobile + '）' : ''}`"
         />
       </el-select>
       <template #footer>
@@ -363,7 +363,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { overlayDict } from "@/utils/dict-overlay";
-import { maskPhone, maskAddress } from "@/utils/sensitive";
 import { ElMessage, ElMessageBox } from "element-plus";
 import type { CascaderProps } from "element-plus";
 import PickupDispatchAPI from "@/api/pickup-dispatch";
