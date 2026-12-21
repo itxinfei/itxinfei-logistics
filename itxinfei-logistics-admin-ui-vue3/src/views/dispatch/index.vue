@@ -106,6 +106,8 @@
               <el-tag v-if="activeTruck" type="success" size="small" effect="dark">
                 已选车辆：{{ truckLabel(activeTruck) }}
               </el-tag>
+            </div>
+            <div class="dispatch-board__actions">
               <el-button size="small" :icon="Refresh" @click="loadAll">刷新</el-button>
               <el-button size="small" @click="showTruckPanel = !showTruckPanel">
                 {{ showTruckPanel ? "收起车辆栏" : "展开车辆栏" }}
@@ -1214,14 +1216,14 @@ onBeforeUnmount(() => {
 .dispatch-board {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
   height: calc(100vh - 130px);
 
   // 三栏主体：左订单 / 中地图 / 右候选车辆
   &__main {
     display: flex;
     flex: 1;
-    gap: 12px;
+    gap: var(--space-3);
     min-height: 0;
   }
 
@@ -1234,7 +1236,7 @@ onBeforeUnmount(() => {
 
   &__side-header {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
     justify-content: space-between;
 
@@ -1256,7 +1258,7 @@ onBeforeUnmount(() => {
     display: flex;
     flex-shrink: 0;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--space-2);
 
     // 统计数字等宽，刷新跳变时标签不抖
     :deep(.el-tag) {
@@ -1265,30 +1267,30 @@ onBeforeUnmount(() => {
   }
 
   &__search {
-    margin-bottom: 8px;
+    margin-bottom: var(--space-2);
   }
 
   &__list {
     flex: 1;
     min-height: 0;
-    margin-top: 8px;
+    margin-top: var(--space-2);
   }
 
   &__group {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--space-2);
     width: 100%;
   }
 
   &__order {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: flex-start;
-    padding: 8px;
+    padding: var(--space-2);
     cursor: pointer;
     border: 1px solid var(--el-border-color-lighter);
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
 
     // 勾选框与首行文字顶对齐（checkbox 默认固定高度会把首行往下顶）
     :deep(.el-checkbox) {
@@ -1314,7 +1316,7 @@ onBeforeUnmount(() => {
   &__order-no {
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 13px;
+    font-size: var(--font-aux);
     font-weight: var(--font-weight-semibold);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -1323,7 +1325,7 @@ onBeforeUnmount(() => {
   // 发件人→收件人：块级单行省略。
   // 此前用 display:flex 包纯文本节点，文本失去换行/省略能力，长名字溢出挤压即「文字乱」根因
   &__order-meta {
-    margin-top: 4px;
+    margin-top: var(--space-1);
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: var(--el-font-size-extra-small);
@@ -1333,10 +1335,10 @@ onBeforeUnmount(() => {
 
   &__order-org {
     display: flex;
-    gap: 4px;
+    gap: var(--space-1);
     align-items: center;
-    margin-top: 4px;
-    font-size: 12px;
+    margin-top: var(--space-1);
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
   }
 
@@ -1346,10 +1348,10 @@ onBeforeUnmount(() => {
 
   // 订单卡货物摘要（board 聚合：件数/重量/体积）
   &__order-cargo {
-    margin-top: 4px;
+    margin-top: var(--space-1);
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 12px;
+    font-size: var(--font-tip);
     font-variant-numeric: tabular-nums;
     color: var(--el-text-color-regular);
     white-space: nowrap;
@@ -1362,16 +1364,16 @@ onBeforeUnmount(() => {
   // 勾选聚合条（右栏载重匹配的输入源）
   &__agg {
     flex-shrink: 0;
-    padding: 6px 8px;
-    margin-top: 8px;
+    padding: var(--space-1) var(--space-2);
+    margin-top: var(--space-2);
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 12px;
+    font-size: var(--font-tip);
     font-variant-numeric: tabular-nums;
     color: var(--el-color-primary);
     white-space: nowrap;
     background: var(--el-color-primary-light-9);
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
   }
 
   // 右栏：候选车辆
@@ -1400,11 +1402,11 @@ onBeforeUnmount(() => {
   }
 
   &__truck {
-    padding: 8px;
-    margin-bottom: 8px;
+    padding: var(--space-2);
+    margin-bottom: var(--space-2);
     cursor: pointer;
     border: 1px solid var(--el-border-color-lighter);
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
 
     &.is-active {
       background: var(--el-color-primary-light-9);
@@ -1420,7 +1422,7 @@ onBeforeUnmount(() => {
 
   &__truck-top {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
     justify-content: space-between;
   }
@@ -1428,58 +1430,58 @@ onBeforeUnmount(() => {
   &__truck-plate {
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 13px;
+    font-size: var(--font-aux);
     font-weight: var(--font-weight-semibold);
     white-space: nowrap;
   }
 
   &__truck-meta {
-    margin-top: 4px;
+    margin-top: var(--space-1);
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 12px;
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
     white-space: nowrap;
   }
 
   &__truck-load {
-    margin-top: 4px;
-    font-size: 12px;
+    margin-top: var(--space-1);
+    font-size: var(--font-tip);
     font-variant-numeric: tabular-nums;
     color: var(--el-text-color-regular);
   }
 
   &__truck-distance {
     display: flex;
-    gap: 2px;
+    gap: var(--space-1);
     align-items: center;
-    margin-top: 4px;
-    font-size: 12px;
+    margin-top: var(--space-1);
+    font-size: var(--font-tip);
     font-variant-numeric: tabular-nums;
     color: var(--el-color-danger);
 
     .el-icon {
-      font-size: 12px;
+      font-size: var(--font-tip);
     }
   }
 
   &__truck-badges {
     display: flex;
-    gap: 6px;
-    margin-top: 6px;
+    gap: var(--space-1);
+    margin-top: var(--space-1);
   }
 
   &__truck-selected {
     flex-shrink: 0;
-    padding: 6px 8px;
-    margin-top: 8px;
+    padding: var(--space-1) var(--space-2);
+    margin-top: var(--space-2);
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 12px;
+    font-size: var(--font-tip);
     color: var(--el-color-success);
     white-space: nowrap;
     background: var(--el-color-success-light-9);
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
   }
 
   &__map-card {
@@ -1499,8 +1501,9 @@ onBeforeUnmount(() => {
 
   &__map-header {
     display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
     align-items: center;
-    justify-content: space-between;
   }
 
   &__title {
@@ -1511,11 +1514,24 @@ onBeforeUnmount(() => {
 
   &__legend {
     display: flex;
+    /* 图例单独占一行：卡片头窄时不让它把标题和按钮挤成三行 */
+    flex: 1 1 100%;
+    order: 3;
     flex-wrap: wrap;
-    gap: 4px 12px;
+    gap: var(--space-1) var(--space-3);
     align-items: center;
-    font-size: 12px;
+    min-width: 0;
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
+  }
+
+  &__actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: var(--space-2);
+    align-items: center;
+    margin-left: auto;
+    order: 2;
   }
 
   &__map-wrap {
@@ -1528,7 +1544,7 @@ onBeforeUnmount(() => {
     width: 100%;
     height: 100%;
     min-height: 480px;
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
   }
 
   // 无数据引导浮层：盖在地图上但不挡死（留出地图背景感知）
@@ -1540,15 +1556,15 @@ onBeforeUnmount(() => {
     align-items: center;
     justify-content: center;
     background: var(--el-mask-color);
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
   }
 
   &__alert {
-    margin-bottom: 8px;
+    margin-bottom: var(--space-2);
   }
 
   &__assign-alert {
-    margin-top: 12px;
+    margin-top: var(--space-3);
   }
 
   // 配载预览区：试算结果表 + 原因码告警
@@ -1609,14 +1625,14 @@ onBeforeUnmount(() => {
   // 下拉项右侧的车队/车型副标题，右对齐弱化
   &__truck-option-meta {
     float: right;
-    margin-left: 12px;
-    font-size: 12px;
+    margin-left: var(--space-3);
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
   }
 
   &__truck-hint {
-    margin-top: 4px;
-    font-size: 12px;
+    margin-top: var(--space-1);
+    font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
   }
 }
@@ -1625,7 +1641,7 @@ onBeforeUnmount(() => {
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin-right: 4px;
+  margin-right: var(--space-1);
   border-radius: 50%;
 
   &--order {
@@ -1633,15 +1649,15 @@ onBeforeUnmount(() => {
   }
 
   &--truck-idle {
-    background: #67c23a;
+    background: var(--el-color-success);
   }
 
   &--truck-duty {
-    background: #e6a23c;
+    background: var(--el-color-warning);
   }
 
   &--truck-off {
-    background: #909399;
+    background: var(--el-color-info);
   }
 
   &--line {
