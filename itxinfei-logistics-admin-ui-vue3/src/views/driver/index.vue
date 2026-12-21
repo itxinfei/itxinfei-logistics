@@ -70,7 +70,7 @@
               <div class="table-actions">
                 <el-button type="primary" link size="small" @click="openDetail(scope.row as DriverRecord)">详情</el-button>
                 <el-button
-                  v-hasPerm="['driver:update', 'driverLicense:create']"
+                  v-hasPerm="['driver:update', 'driver-license:create']"
                   type="primary"
                   link
                   size="small"
@@ -152,7 +152,7 @@
           <div class="driver-detail__block">
             <el-button
               v-if="!licenseRevealed"
-              v-hasPerm="['driverLicense:reveal']"
+              v-hasPerm="['driver-license:reveal']"
               link
               type="primary"
               @click="handleRevealLicense"

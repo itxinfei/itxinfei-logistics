@@ -83,7 +83,7 @@ const DriverAPI = {
       method: "get",
     });
   },
-  /** 查看驾驶证/从业资格证号明文（敏感操作，需 driverLicense:reveal；独立权限+审计） */
+  /** 查看驾驶证/从业资格证号明文（敏感操作，需 driver-license:reveal；独立权限+审计） */
   getLicensePlaintext(userId: string) {
     return request<unknown, DriverLicenseRecord>({
       url: `${DRIVER_LICENSE_BASE_URL}/${userId}/plaintext`,

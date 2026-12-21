@@ -69,7 +69,7 @@ public class BusinessHallController {
 
     @Operation(summary = "添加货物类型")
     @PostMapping("/goodsType")
-    @SaCheckPermission("goodsType:create")
+    @SaCheckPermission("goods-type:create")
     public GoodsTypeVo saveGoodsType(@RequestBody GoodsTypeVo vo) {
         GoodsTypeDto dto = new GoodsTypeDto();
         BeanUtils.copyProperties(vo, dto);
@@ -84,7 +84,7 @@ public class BusinessHallController {
 
     @Operation(summary = "更新货物类型")
     @PutMapping("/goodsType/{id}")
-    @SaCheckPermission("goodsType:update")
+    @SaCheckPermission("goods-type:update")
     public GoodsTypeVo updateGoodsType(@PathVariable(name = "id") String id, @RequestBody GoodsTypeVo vo) {
         vo.setId(id);
         GoodsTypeDto dto = new GoodsTypeDto();
@@ -100,7 +100,7 @@ public class BusinessHallController {
 
     @Operation(summary = "获取货物类型分页数据")
     @GetMapping("/goodsType/page")
-    @SaCheckPermission("goodsType:list")
+    @SaCheckPermission("goods-type:list")
     public PageResponse<GoodsTypeVo> findGoodsTypeByPage(@RequestParam(name = "page") Integer page,
                                                          @RequestParam(name = "pageSize") Integer pageSize,
                                                          @RequestParam(name = "name", required = false) String name,
@@ -143,7 +143,7 @@ public class BusinessHallController {
 
     @Operation(summary = "获取货物类型详情")
     @GetMapping("/goodsType/{id}")
-    @SaCheckPermission("goodsType:detail")
+    @SaCheckPermission("goods-type:detail")
     public GoodsTypeVo findGoodsTypeById(@PathVariable(name = "id") String id) {
         GoodsTypeDto dto = goodsTypeFeign.fineById(id);
         GoodsTypeVo vo = new GoodsTypeVo();
@@ -167,7 +167,7 @@ public class BusinessHallController {
 
     @Operation(summary = "删除货物类型")
     @DeleteMapping("/goodsType/{id}")
-    @SaCheckPermission("goodsType:delete")
+    @SaCheckPermission("goods-type:delete")
     public Result deleteGoodsType(@PathVariable(name = "id") String id) {
         // 说明：货物类型关联校验（已被车辆类型关联时禁止删除）已在 itxinfei-logistics-base disable 侧实现
         goodsTypeFeign.disable(id);

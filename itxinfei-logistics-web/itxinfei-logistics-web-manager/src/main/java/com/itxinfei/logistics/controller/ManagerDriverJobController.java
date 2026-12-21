@@ -79,7 +79,7 @@ public class ManagerDriverJobController {
 
     @Operation(summary = "获取司机作业单分页数据")
     @PostMapping("/page")
-    @SaCheckPermission("driverJob:list")
+    @SaCheckPermission("driver-job:list")
     public PageResponse<DriverJobVo> findByPage(@RequestBody DriverJobVo vo) {
         DriverJobQueryDTO dto = new DriverJobQueryDTO();
         if (vo != null) {
@@ -178,7 +178,7 @@ public class ManagerDriverJobController {
      */
     @Operation(summary = "修正司机作业单（状态限复位待执行/作废，支持对接人纠错）")
     @PutMapping("/{id}")
-    @SaCheckPermission("driverJob:update")
+    @SaCheckPermission("driver-job:update")
     public Result updateJob(@PathVariable(name = "id") String id, @RequestBody DriverJobVo vo) {
         Long jobId = parseLong(id);
         if (jobId == null) {

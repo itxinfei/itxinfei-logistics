@@ -24,7 +24,7 @@
           </el-form>
         </div>
         <div class="page-toolbar__right">
-          <el-button v-hasPerm="'transportLineType:create'" type="primary" :icon="Plus" @click="openCreate">新增线路类型</el-button>
+          <el-button v-hasPerm="'transport-line-type:create'" type="primary" :icon="Plus" @click="openCreate">新增线路类型</el-button>
         </div>
       </div>
 
@@ -58,17 +58,17 @@
           <el-table-column label="操作" width="105" align="center">
             <template #default="scope">
               <div class="table-actions">
-                <el-button v-hasPerm="'transportLineType:update'" type="primary" link size="small" @click="openEdit(scope.row as TransportLineTypeRecord)">编辑</el-button>
+                <el-button v-hasPerm="'transport-line-type:update'" type="primary" link size="small" @click="openEdit(scope.row as TransportLineTypeRecord)">编辑</el-button>
                 <el-button
                   v-if="scope.row.status === CommonStatus.ENABLED"
-                  v-hasPerm="'transportLineType:update'"
+                  v-hasPerm="'transport-line-type:update'"
                   type="danger"
                   link
                   size="small"
                   @click="handleDisable(scope.row as TransportLineTypeRecord)"
                   >停用</el-button
                 >
-                <el-button v-else v-hasPerm="'transportLineType:update'" type="success" link size="small" @click="handleEnable(scope.row as TransportLineTypeRecord)">启用</el-button>
+                <el-button v-else v-hasPerm="'transport-line-type:update'" type="success" link size="small" @click="handleEnable(scope.row as TransportLineTypeRecord)">启用</el-button>
               </div>
             </template>
           </el-table-column>

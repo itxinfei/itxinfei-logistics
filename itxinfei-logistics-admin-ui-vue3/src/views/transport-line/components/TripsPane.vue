@@ -19,7 +19,7 @@
         </el-form>
       </div>
       <div class="page-toolbar__right">
-        <el-button v-hasPerm="'transportTrips:create'" type="primary" :icon="Plus" @click="openCreate">新增车次</el-button>
+        <el-button v-hasPerm="'transport-trips:create'" type="primary" :icon="Plus" @click="openCreate">新增车次</el-button>
       </div>
     </div>
 
@@ -42,7 +42,7 @@
           <template #default="scope">
             <div class="table-actions">
               <el-button
-                v-hasPerm="'transportTrips:detail'"
+                v-hasPerm="'transport-trips:detail'"
                 type="primary"
                 link
                 size="small"
@@ -51,7 +51,7 @@
                 详情
               </el-button>
               <el-button
-                v-hasPerm="'transportTrips:update'"
+                v-hasPerm="'transport-trips:update'"
                 type="primary"
                 link
                 size="small"
@@ -60,7 +60,7 @@
                 编辑
               </el-button>
               <el-button
-                v-hasPerm="'transportTrips:create'"
+                v-hasPerm="'transport-trips:create'"
                 type="primary"
                 link
                 size="small"
@@ -69,7 +69,7 @@
                 安排车司
               </el-button>
               <el-button
-                v-hasPerm="'transportTrips:delete'"
+                v-hasPerm="'transport-trips:delete'"
                 type="danger"
                 link
                 size="small"

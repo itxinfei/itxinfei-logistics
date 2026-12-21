@@ -70,7 +70,7 @@
               <div class="table-actions">
                 <el-button type="primary" link size="small" @click="openDetail(scope.row as DriverJobRecord)">详情</el-button>
                 <el-button
-                  v-hasPerm="['driverJob:update']"
+                  v-hasPerm="['driver-job:update']"
                   type="primary"
                   link
                   size="small"
