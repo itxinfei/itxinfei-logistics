@@ -1,7 +1,7 @@
 """
 作者：心飞为你飞
 主页：https://gitee.com/itxinfei
-仓库：https://gitee.com/itxinfei/xfwl
+仓库：https://gitee.com/itxinfei/itxinfei-logistics
 描述：从 sql/auth 下的 sys_menu 迁移脚本还原菜单树，生成演示站用的 routes.json
 """
 
@@ -14,7 +14,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 ROOT = Path(r"D:\MyCode\itxinfei-logistics")
 SQL_DIR = ROOT / "sql/auth"
-OUT = ROOT / "xfwl-admin-ui-vue3/src/demo/data/routes.json"
+OUT = ROOT / "itxinfei-logistics-admin-ui-vue3/src/demo/data/routes.json"
 
 # 无列名的 INSERT 按建表顺序解读
 COLS = [

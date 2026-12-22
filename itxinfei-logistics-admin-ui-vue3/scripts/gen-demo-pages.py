@@ -1,7 +1,7 @@
 """
 作者：心飞为你飞
 主页：https://gitee.com/itxinfei
-仓库：https://gitee.com/itxinfei/xfwl
+仓库：https://gitee.com/itxinfei/itxinfei-logistics
 描述：从页面模板提取表格列与列表接口，生成演示站假数据 pages.json
 """
 

@@ -41,7 +41,7 @@
 1. 一次一队，改完 build 验证再进下一队（跨大版本中途停 = 制造新不统一）
 2. 全部精确版本号，不用 `^`/`~`
 3. 升完在本文档第三节勾进度，commit message 注明批次
-4. 组件库：基线统一 Element Plus，既有例外（xfjz TDesign / xfhj antd）记档不换
+4. 组件库：基线统一 Element Plus，既有例外（itxinfei-housekeeping TDesign / itxinfei-callcenter antd）记档不换
 
 ## 五、完成记录（2026-12-03）
 
