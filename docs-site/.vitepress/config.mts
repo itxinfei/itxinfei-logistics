@@ -54,7 +54,12 @@ export default withMermaid(defineConfig({
           text: '使用指南',
           items: [
             { text: '管理员篇', link: '/guide/use/admin' },
-            { text: '调度员篇', link: '/guide/use/dispatcher' }
+            { text: '调度员篇', link: '/guide/use/dispatcher' },
+            { text: '客服与理赔篇', link: '/guide/use/cs' },
+            { text: '财务篇', link: '/guide/use/finance' },
+            { text: '快递员篇', link: '/guide/use/courier' },
+            { text: '司机篇', link: '/guide/use/driver' },
+            { text: '客户篇', link: '/guide/use/customer' }
           ]
         },
         {

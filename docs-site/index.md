@@ -51,6 +51,7 @@ features:
 
 - 第一次接触：先看 [这是什么](/guide/what-is)，再看 [快速开始](/guide/quick-start) 把环境跑起来
 - 要评估选型、了解各角色怎么用：看 [项目功能说明书](/guide/manual)
+- 要学日常操作（怎么下单、派车、签收、对账）：按角色看 [使用指南](/guide/use/admin)
 - 要二次开发：直接看 [架构设计](/design/architecture) → [服务划分](/design/modules) → [二次开发指南](/guide/development)
 - 要做集成：看 [API 与鉴权](/guide/api)
 - 要部署上线：看 [部署](/guide/deploy)
