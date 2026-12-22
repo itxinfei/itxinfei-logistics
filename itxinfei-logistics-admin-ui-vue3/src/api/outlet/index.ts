@@ -9,7 +9,7 @@ const MANAGER_OUTLET_BASE_URL = "/api/manager/outlet";
 export interface OutletSummaryNode {
   id: number;
   name: string;
-  /** 行政层级 1县 2镇 3村（dev 现网多为建表默认 3，层级真源靠 parentId/treePath） */
+  /** 行政层级 1县 2镇 3村；服务端按「最近网点祖先」权威派生（OrgService#resolveLevelByParent），自提点恒 3、非网点为 null */
   level?: number;
   orgType?: number;
   countyId?: number;
