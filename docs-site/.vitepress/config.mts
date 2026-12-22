@@ -67,6 +67,7 @@ export default withMermaid(defineConfig({
           text: '使用指南 · 按场景',
           items: [
             { text: '审批中心篇', link: '/guide/use/approval' },
+            { text: '报价与费率篇', link: '/guide/use/quotation-rate-card' },
             { text: '订单中心篇', link: '/guide/use/order' },
             { text: '场站作业篇', link: '/guide/use/station' },
             { text: '取派件任务篇', link: '/guide/use/pickup-dispatch' },
