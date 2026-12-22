@@ -1,105 +1,87 @@
 <template>
   <div class="page-container">
-    <!-- KPI 概览：从 summary 树扁平化统计，节点自身 capacity/current_stock，父不累加子孙（与后端 §SPEC-4.1 同口径） -->
-    <div class="outlet-kpi-grid">
-      <el-card class="outlet-kpi-card" shadow="never">
-        <div class="outlet-kpi-label">网点总数</div>
-        <div class="outlet-kpi-value">{{ kpi.total }}</div>
-      </el-card>
-      <el-card class="outlet-kpi-card" shadow="never">
-        <div class="outlet-kpi-label">爆仓网点</div>
-        <div class="outlet-kpi-value" :class="{ 'is-alert': kpi.alerted > 0 }">{{ kpi.alerted }}</div>
-      </el-card>
-      <el-card class="outlet-kpi-card" shadow="never">
-        <div class="outlet-kpi-label">在库件量合计</div>
-        <div class="outlet-kpi-value">{{ kpi.stock }}</div>
-      </el-card>
-      <el-card class="outlet-kpi-card" shadow="never">
-        <div class="outlet-kpi-label">登记容量合计</div>
-        <div class="outlet-kpi-value">{{ kpi.capacity }}</div>
-      </el-card>
+    <div class="page-head">
+      <div class="page-title">网点库存看板</div>
+      <div class="page-actions">
+        <el-button :loading="!loaded" @click="load">刷新</el-button>
+      </div>
     </div>
 
-    <el-card class="page-content" shadow="never">
-      <div class="page-toolbar">
-        <div class="page-toolbar__left">
-          <span class="outlet-toolbar-tip">共 {{ flatNodes.length }} 个机构</span>
+    <div class="panel">
+      <div class="summary-strip">
+        <div class="summary-item">
+          <span class="summary-label">网点机构数</span>
+          <span class="summary-value">{{ stats.outlets }}</span>
         </div>
-        <div class="page-toolbar__right">
-          <el-switch v-model="onlyAlert" active-text="仅看爆仓" />
-          <el-divider class="page-toolbar__divider" direction="vertical" />
-          <el-tooltip content="刷新" placement="top">
-            <el-button class="page-icon-btn" @click="loadSummary">
-              <el-icon><Refresh /></el-icon>
-            </el-button>
-          </el-tooltip>
+        <div class="summary-item">
+          <span class="summary-label">爆仓机构数</span>
+          <span class="summary-value danger">{{ stats.alerted }}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">当前库存合计</span>
+          <span class="summary-value">{{ stats.stock }}</span>
         </div>
       </div>
 
-      <div class="page-table-wrapper">
-        <AppTable
-          v-loading="loading"
-          :data="displayTree"
-          class="page-table"
-          row-key="id"
-          default-expand-all
-          border
-          :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
-        >
-          <template #empty>
-            <el-empty v-if="loadError" description="加载失败">
-              <el-button type="primary" @click="loadSummary">重试</el-button>
-            </el-empty>
-            <el-empty v-else description="暂无网点数据" />
+      <!-- 表格统一走 AppTable（UI 守卫 tableTags 只降不升，禁直写 el-table） -->
+      <AppTable
+        v-loading="!loaded"
+        :data="tableRows"
+        row-key="id"
+        :tree-props="{ children: 'children' }"
+        default-expand-all
+        tooltip-effect="dark"
+      >
+        <el-table-column label="机构名称" prop="name" min-width="220" align="left" show-overflow-tooltip />
+        <el-table-column label="行政层级" prop="level" width="90" align="center">
+          <template #default="{ row }">{{ levelLabel(row.level) }}</template>
+        </el-table-column>
+        <el-table-column label="机构类型" prop="orgType" width="110" align="center">
+          <template #default="{ row }">{{ orgTypeLabel(row.orgType) }}</template>
+        </el-table-column>
+        <el-table-column label="登记容量" prop="capacity" width="100" align="center">
+          <template #default="{ row }">{{ row.capacity ?? "-" }}</template>
+        </el-table-column>
+        <el-table-column label="当前库存" prop="currentStock" width="100" align="center">
+          <template #default="{ row }">{{ row.currentStock ?? "-" }}</template>
+        </el-table-column>
+        <el-table-column label="使用率" prop="usagePercent" width="120" align="center">
+          <template #default="{ row }">
+            <span :class="{ 'text-danger': row.alerted }">{{ row.usagePercent ?? 0 }}%</span>
           </template>
-          <el-table-column prop="name" label="网点名称" min-width="220" show-overflow-tooltip align="center" />
-          <el-table-column prop="level" label="层级" width="90" align="center">
-            <template #default="scope">{{ levelLabel(scope.row.level) }}</template>
-          </el-table-column>
-          <el-table-column prop="orgType" label="机构类型" width="120" align="center">
-            <template #default="scope">{{ orgTypeLabel(scope.row.orgType) }}</template>
-          </el-table-column>
-          <el-table-column label="库存 / 容量" width="150" align="center">
-            <template #default="scope">
-              <span v-if="hasCapacity(scope.row)" class="outlet-cell-num">
-                {{ scope.row.currentStock ?? 0 }} / {{ scope.row.capacity }}
-              </span>
-              <span v-else class="outlet-cell-muted">未启用</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="使用率" width="200" align="center">
-            <template #default="scope">
-              <template v-if="hasCapacity(scope.row)">
-                <el-progress
-                  :percentage="clampPercent(scope.row.usagePercent)"
-                  :status="scope.row.alerted ? 'exception' : percentStatus(scope.row.usagePercent)"
-                  :stroke-width="10"
-                />
-                <el-tag v-if="scope.row.alerted" type="danger" size="small" class="outlet-alert-tag">爆仓</el-tag>
-              </template>
-              <span v-else class="outlet-cell-muted">—</span>
-            </template>
-          </el-table-column>
-        </AppTable>
-      </div>
-    </el-card>
+        </el-table-column>
+        <el-table-column label="状态" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.alerted" type="danger" size="small">爆仓</el-tag>
+            <el-tag v-else-if="row.orgType === 4 || row.orgType === 5" type="success" size="small">正常</el-tag>
+            <span v-else>-</span>
+          </template>
+        </el-table-column>
+        <template #empty>
+          <span>{{ loaded ? "暂无网点数据" : "加载中…" }}</span>
+        </template>
+      </AppTable>
+    </div>
   </div>
 </template>
 
-<script setup lang="ts">
+<script lang="ts" setup>
+/**
+ * 网点库存看板（K1，《107》§SPEC-4.1）。
+ *
+ * 数据源：GET /api/manager/outlet/summary（BFF → aggregation → auth /internal/outlet/summary），
+ * 树形出参按 parent_id 组树；节点容量/库存取该机构自身登记值，父节点不累加子孙。
+ *
+ * 五态：加载中（表格 loading + 空态文案）、空态（#empty 插槽）、错误（拦截器提示 + 保持空态）、
+ *       超长（列 show-overflow-tooltip）、超多（表格自身滚动，无横向滚动）。
+ */
 import { computed, onMounted, ref } from "vue";
-import { Refresh } from "@element-plus/icons-vue";
 import AppTable from "@/components/AppTable/index.vue";
 import OutletAPI, { type OutletSummaryNode } from "@/api/outlet";
 
-defineOptions({ name: "OutletStock" });
-
-const tree = ref<OutletSummaryNode[]>([]);
-const loading = ref(false);
-const loadError = ref(false);
-const onlyAlert = ref(false);
-
+/** 层级文案（与 OrgService.resolveLevelByParent 口径：仅 org_type∈{4,5} 有值） */
 const LEVEL_LABELS: Record<number, string> = { 1: "县级", 2: "镇级", 3: "村级" };
+
 const ORG_TYPE_LABELS: Record<number, string> = {
   1: "分公司",
   2: "一级转运中心",
@@ -107,122 +89,100 @@ const ORG_TYPE_LABELS: Record<number, string> = {
   4: "网点",
   5: "自提点",
 };
+
 function levelLabel(level?: number): string {
-  return level != null ? LEVEL_LABELS[level] ?? "—" : "—";
+  return (level && LEVEL_LABELS[level]) || "-";
 }
+
 function orgTypeLabel(orgType?: number): string {
-  return orgType != null ? ORG_TYPE_LABELS[orgType] ?? "—" : "—";
+  return (orgType && ORG_TYPE_LABELS[orgType]) || "-";
 }
 
-/** 是否登记了有效容量（null/0 视为未启用容量管理，与后端 usagePercent=0 同口径） */
-function hasCapacity(node: OutletSummaryNode): boolean {
-  return (node.capacity ?? 0) > 0;
-}
-function clampPercent(percent?: number): number {
-  if (percent == null) return 0;
-  return Math.max(0, Math.min(100, percent));
-}
-function percentStatus(percent?: number): "" | "success" | "warning" {
-  const p = clampPercent(percent);
-  if (p >= 80) return "warning";
-  return "";
-}
+const tree = ref<OutletSummaryNode[]>([]);
+const loaded = ref(false);
 
-/** 深度优先展开为扁平列表（KPI 统计用，父节点不累加子孙，仅计各自登记值） */
-const flatNodes = computed<OutletSummaryNode[]>(() => {
-  const acc: OutletSummaryNode[] = [];
-  const walk = (nodes: OutletSummaryNode[]) => {
-    for (const n of nodes) {
-      acc.push(n);
-      if (n.children && n.children.length) walk(n.children);
-    }
-  };
-  walk(tree.value);
-  return acc;
-});
-
-const kpi = computed(() => {
-  let alerted = 0;
-  let stock = 0;
-  let capacity = 0;
-  for (const n of flatNodes.value) {
-    if (n.alerted) alerted += 1;
-    if (hasCapacity(n)) {
-      stock += n.currentStock ?? 0;
-      capacity += n.capacity ?? 0;
-    }
-  }
-  return { total: flatNodes.value.length, alerted, stock, capacity };
-});
-
-/** 仅看爆仓时按节点 alerted 过滤（保留原始父子结构，命中节点连同其爆仓子孙一起显示） */
-const displayTree = computed<OutletSummaryNode[]>(() => {
-  if (!onlyAlert.value) return tree.value;
-  const filter = (nodes: OutletSummaryNode[]): OutletSummaryNode[] => {
-    const out: OutletSummaryNode[] = [];
-    for (const n of nodes) {
-      const children = n.children ? filter(n.children) : [];
-      if (n.alerted || children.length) {
-        out.push({ ...n, children });
+/** AppTable 树模式要求一维数据且每项自带 children：同对象引用递归铺平即可 */
+function flatten(nodes: OutletSummaryNode[]): OutletSummaryNode[] {
+  const out: OutletSummaryNode[] = [];
+  const walk = (list: OutletSummaryNode[]) => {
+    for (const node of list) {
+      out.push(node);
+      if (node.children?.length) {
+        walk(node.children);
       }
     }
-    return out;
   };
-  return filter(tree.value);
+  walk(nodes);
+  return out;
+}
+
+const tableRows = computed<OutletSummaryNode[]>(() => flatten(tree.value));
+
+const stats = computed(() => {
+  let outlets = 0;
+  let alerted = 0;
+  let stock = 0;
+  for (const row of tableRows.value) {
+    if (row.orgType === 4 || row.orgType === 5) {
+      outlets += 1;
+    }
+    if (row.alerted) {
+      alerted += 1;
+    }
+    stock += row.currentStock ?? 0;
+  }
+  return { outlets, alerted, stock };
 });
 
-async function loadSummary() {
-  loading.value = true;
-  loadError.value = false;
+async function load() {
+  loaded.value = false;
   try {
-    tree.value = await OutletAPI.summary();
+    const data = await OutletAPI.summary();
+    tree.value = data ?? [];
   } catch {
-    loadError.value = true;
+    // 失败由请求拦截器统一提示；此处保持空态，避免页面空白无解释
     tree.value = [];
   } finally {
-    loading.value = false;
+    loaded.value = true;
   }
 }
 
-onMounted(loadSummary);
+onMounted(load);
 </script>
 
-<style scoped>
-.outlet-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
+<style lang="scss" scoped>
+.summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  padding-bottom: var(--space-4);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border-color-lighter);
 }
-.outlet-kpi-card {
-  border-radius: var(--radius-md);
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
-.outlet-kpi-label {
-  font-size: var(--font-tip);
-  color: var(--text-caption);
+
+.summary-label {
+  font-size: var(--font-size-base);
+  color: var(--text-color-secondary);
 }
-.outlet-kpi-value {
-  margin-top: var(--space-1);
-  font-family: var(--font-num);
-  font-size: var(--font-hero);
-  color: var(--text-title);
+
+.summary-value {
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+  color: var(--text-color-primary);
+
+  &.danger {
+    color: var(--el-color-danger);
+  }
 }
-.outlet-kpi-value.is-alert {
-  color: var(--brand);
-}
-.outlet-toolbar-tip {
-  font-size: var(--font-tip);
-  color: var(--text-caption);
-}
-.outlet-cell-num {
-  font-family: var(--font-num);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-body);
-}
-.outlet-cell-muted {
-  color: var(--text-placeholder);
-}
-.outlet-alert-tag {
-  margin-top: var(--space-1);
+
+.text-danger {
+  color: var(--el-color-danger);
+  font-weight: 600;
 }
 </style>
