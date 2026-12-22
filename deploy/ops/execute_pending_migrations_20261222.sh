@@ -25,6 +25,9 @@ echo "   备份: $BK/backup.sql ($(wc -c < "$BK/backup.sql") bytes)"
 echo "== 1. 执行 1810 level 改可空 =="
 mysql_exec < "$SQL_DIR/V20261221_1810_org_level_nullable.sql"
 
+echo "== 1b. 执行 V20261223_1000 forms 两表建表（《113》） =="
+mysql_exec < "$SQL_DIR/V20261223_1000_forms_engine.sql"
+
 echo "== 2. 执行 1820 level 结构回填 =="
 mysql_exec < "$SQL_DIR/V20261221_1820_org_level_backfill.sql"
 
