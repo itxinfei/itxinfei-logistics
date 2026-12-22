@@ -55,4 +55,20 @@ public class DeliveredSignDTO implements Serializable {
      * 签收采集时间（移动端上报时刻 yyyy-MM-dd HH:mm:ss；选填，区别于服务端 confirm_time）
      */
     private String signTime;
+
+    /**
+     * 计划件数（C20 部分签收基准；选填，快递员按面单录入；缺省视为全量签收）
+     */
+    private Integer planQuantity;
+
+    /**
+     * 实收件数（C20；0 &lt; receivedCount &lt; planQuantity 判为部分签收。本字段仅承载入参，
+     * 判定与写库留批②-2，批②-1 不接业务）
+     */
+    private Integer receivedCount;
+
+    /**
+     * 部分签收原因（C20；实收少于计划时必填，校验留批②-2）
+     */
+    private String partialReason;
 }

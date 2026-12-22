@@ -82,4 +82,19 @@ public class SignApplyDTO implements Serializable {
      * 操作快递员 sys_user.id（仅审计留痕，不参与归属判定）
      */
     private String courierId;
+
+    /**
+     * 计划件数（C20 部分签收基准；选填，缺省视为全量。透传字段，判定与写库留批②-2）
+     */
+    private Integer planQuantity;
+
+    /**
+     * 实收件数（C20；少于计划判部分签收，透传至补偿表由 stepTask 消费）
+     */
+    private Integer receivedCount;
+
+    /**
+     * 部分签收原因（C20，透传）
+     */
+    private String partialReason;
 }

@@ -137,6 +137,21 @@ public class WorkSignCompensation implements Serializable {
     private String courierId;
 
     /**
+     * 计划件数（C20 部分签收透传；stepTask 写任务表用，批②-2 接入）
+     */
+    private Integer planQuantity;
+
+    /**
+     * 实收件数（C20 部分签收透传）
+     */
+    private Integer receivedCount;
+
+    /**
+     * 部分签收原因（C20 部分签收透传）
+     */
+    private String partialReason;
+
+    /**
      * 状态：0待处理 1成功 2失败待人工
      */
     private Integer status;
