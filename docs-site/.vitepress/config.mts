@@ -51,6 +51,13 @@ export default withMermaid(defineConfig({
           ]
         },
         {
+          text: '使用指南',
+          items: [
+            { text: '管理员篇', link: '/guide/use/admin' },
+            { text: '调度员篇', link: '/guide/use/dispatcher' }
+          ]
+        },
+        {
           text: '使用',
           items: [
             { text: '项目功能说明书', link: '/guide/manual' },
