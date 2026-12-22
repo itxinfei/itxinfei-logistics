@@ -289,14 +289,18 @@
           <el-descriptions-item label="备注" :span="2">{{ detail.mark || "-" }}</el-descriptions-item>
         </el-descriptions>
 
-        <!-- 签收回单（B2，派件任务且已签收/拒收后展示） -->
+        <!-- 签收回单（B2，派件任务且已签收/拒收/入自提点/部分签收后展示） -->
         <el-descriptions
-          v-if="detail.taskType === PickupDispatchTaskType.DISPATCH && (detail.signStatus === 1 || detail.signStatus === 2)"
+          v-if="detail.taskType === PickupDispatchTaskType.DISPATCH && (detail.signStatus === 1 || detail.signStatus === 2 || detail.signStatus === 3 || detail.signStatus === 4)"
           title="签收回单"
           :column="2"
           border
           class="pickup-dispatch-detail__block"
         >
+          <el-descriptions-item v-if="detail.signStatus === 4" label="实收/计划件数">
+            {{ detail.receivedCount ?? "—" }} / {{ detail.planQuantity ?? "—" }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="detail.partialReason" label="部分签收原因" :span="2">{{ detail.partialReason }}</el-descriptions-item>
           <el-descriptions-item label="签收备注" :span="2">{{ detail.signRemark || "-" }}</el-descriptions-item>
           <el-descriptions-item label="现场照片" :span="2">
             <template v-if="detail.signPictures?.length">
@@ -401,7 +405,12 @@ const statusTagType = (status?: number): TagType =>
   STATUS_OPTIONS.value.find((item) => item.value === status)?.type ?? "info";
 
 const signStatusLabel = (status?: number) =>
-  ({ [SignStatus.SIGNED]: "已签收", [SignStatus.REJECTED]: "拒收" } as Record<number, string>)[status ?? -1] ?? "-";
+  ({
+    [SignStatus.SIGNED]: "已签收",
+    [SignStatus.REJECTED]: "拒收",
+    [SignStatus.PICKUP_ARRIVED]: "已入自提点",
+    [SignStatus.PARTIAL]: "部分签收",
+  } as Record<number, string>)[status ?? -1] ?? "-";
 const assignedStatusLabel = (status?: number) =>
   ({
     [AssignedStatus.UNASSIGNED]: "待分配",

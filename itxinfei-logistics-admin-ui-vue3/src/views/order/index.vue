@@ -295,7 +295,7 @@
                   <el-descriptions-item label="实际完成">{{ item.task.actualEndTime || "-" }}</el-descriptions-item>
                   <el-descriptions-item label="备注" :span="2">{{ item.task.mark || "-" }}</el-descriptions-item>
                   <!-- 签收凭证（B2，仅派件任务且已签收/拒收后展示，避免整排空占位） -->
-                  <template v-if="item.task.taskType === 2 && (item.task.signStatus === 1 || item.task.signStatus === 2)">
+                  <template v-if="item.task.taskType === 2 && (item.task.signStatus === 1 || item.task.signStatus === 2 || item.task.signStatus === 3 || item.task.signStatus === 4)">
                     <el-descriptions-item label="签收情况">{{ signStatusLabel(item.task.signStatus) }}</el-descriptions-item>
                     <el-descriptions-item label="签收时间">{{ item.task.confirmTime || "-" }}</el-descriptions-item>
                     <el-descriptions-item label="签收备注" :span="2">{{ item.task.signRemark || "-" }}</el-descriptions-item>
@@ -1335,10 +1335,12 @@ const statusTimeline = computed<TimelineNode[]>(() => {
   return nodes;
 });
 
-/** 签收状态（work 口径）：1已签收 2拒收 */
+/** 签收状态（work 口径）：1已签收 2拒收 3已入自提点 4部分签收 */
 function signStatusLabel(s?: number) {
   if (s === 1) return "已签收";
   if (s === 2) return "拒收";
+  if (s === 3) return "已入自提点";
+  if (s === 4) return "部分签收";
   return "-";
 }
 

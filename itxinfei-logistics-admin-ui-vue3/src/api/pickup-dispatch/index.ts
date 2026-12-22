@@ -35,6 +35,10 @@ export enum SignStatus {
   SIGNED = 1,
   /** 拒收 */
   REJECTED = 2,
+  /** 已入自提点（VLG-03） */
+  PICKUP_ARRIVED = 3,
+  /** 部分签收（C20） */
+  PARTIAL = 4,
 }
 
 /** 取派件任务列表项字段（列表 VO 已含全部展示字段） */
@@ -64,6 +68,14 @@ export interface PickupDispatchRecord {
   signSignature?: string;
   /** 签收备注 / 拒收原因 */
   signRemark?: string;
+  /** 计划件数（C20 部分签收） */
+  planQuantity?: number;
+  /** 实收件数（C20 部分签收 < 计划） */
+  receivedCount?: number;
+  /** 部分签收原因（C20） */
+  partialReason?: string;
+  /** 部分签收时间（C20） */
+  partialSignTime?: string;
 }
 
 /** 订单维度过滤（后端在 order 子对象内取值） */
