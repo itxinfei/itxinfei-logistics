@@ -43,7 +43,10 @@ else
   mysql_exec < "$SQL_DIR/V20261221_1700_outlet_stock_menu.sql"
 fi
 
-echo "== 6. 验证段（期望均为 0） =="
+echo "== 6. 执行 1900 权限码补登记（基础资料簇 + EMS，幂等） =="
+mysql_exec < "$SQL_DIR/V20261222_1900_perm_backfill.sql"
+
+echo "== 7. 验证段（期望均为 0） =="
 mysql_exec <<'SQL'
 -- V1 漏回填的县/镇网点被错置 3
 SELECT COUNT(*) AS v1_bad
