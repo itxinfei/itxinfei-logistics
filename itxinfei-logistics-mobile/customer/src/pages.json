@@ -111,6 +111,18 @@
 			"style": {
 				"navigationBarTitleText": "申请理赔"
 			}
+		},
+		{
+			"path": "pages/customer/complaint/create",
+			"style": {
+				"navigationBarTitleText": "提交工单"
+			}
+		},
+		{
+			"path": "pages/customer/complaint/list",
+			"style": {
+				"navigationBarTitleText": "我的工单"
+			}
 		}
 	],
 	"tabBar": {

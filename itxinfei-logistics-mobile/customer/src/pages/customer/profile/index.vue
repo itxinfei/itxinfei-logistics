@@ -86,7 +86,7 @@ const goMailingList = () => uni.switchTab({ url: '/pages/customer/mailing/list' 
 const goStatement = () => uni.navigateTo({ url: '/pages/customer/statement/list' });
 const goAgency = () => uni.navigateTo({ url: '/pages/customer/agency/list' });
 const goAbout = () => uni.showToast({ title: '心飞物流 v1.0', icon: 'none' });
-const goService = () => uni.showToast({ title: '客服热线即将开放', icon: 'none' });
+const goService = () => uni.navigateTo({ url: '/pages/customer/complaint/list' });
 
 // 菜单分组（《70》§3.1：寄件服务 / 设置 / 关于）
 const menuGroups = [
