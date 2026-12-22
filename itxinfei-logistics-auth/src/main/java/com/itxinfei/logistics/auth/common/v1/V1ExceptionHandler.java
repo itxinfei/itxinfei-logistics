@@ -30,8 +30,9 @@ public class V1ExceptionHandler {
 
     @ExceptionHandler(BizException.class)
     public ApiResult<Void> handleBiz(BizException e) {
-        log.warn("[v1] 业务异常: {}", e.getMessage());
-        return ApiResult.fail(e.getMessage());
+        log.warn("[v1] 业务异常: code={}, msg={}", e.getCode(), e.getMessage());
+        // 透传业务语义码（404/409/429 等，如《113》表单引用保护/限流），前端非 00000 一律走失败分支
+        return ApiResult.fail(String.valueOf(e.getCode()), e.getMessage());
     }
 
     /** 用户导入存在无效行：返回结构化 ExcelResult（HTTP 200，前端按 invalidCount 提示） */
