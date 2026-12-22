@@ -612,6 +612,28 @@ public class CourierController {
         if (body != null && (StringUtils.length(body.getSignSignature()) > 500 || StringUtils.length(body.getSignRemark()) > 500)) {
             return Result.error(400, "签名或备注长度不能超过500");
         }
+        // ===== C20 部分签收判定（仅签收态；旧 App 不带 receivedCount 时按全签，原行为不变） =====
+        boolean partial = false;
+        Integer planQty = null;
+        Integer recvQty = null;
+        String partialReason = null;
+        if (state && body != null && body.getReceivedCount() != null && body.getReceivedCount() > 0) {
+            planQty = body.getPlanQuantity();
+            recvQty = body.getReceivedCount();
+            partialReason = StringUtils.trimToNull(body.getPartialReason());
+            if (planQty != null && planQty > 0) {
+                if (recvQty > planQty) {
+                    return Result.error(400, "实收件数不能大于计划件数");
+                }
+                if (recvQty < planQty) {
+                    partial = true;
+                    if (partialReason == null) {
+                        return Result.error(400, "部分签收必须填写原因");
+                    }
+                }
+            }
+            // planQty 缺省/相等：无少件基准，按全签处理（保守，不误标部分签收）
+        }
         // ===== 以下为只读查询 + 归属/幂等校验，全部通过后才允许写，避免半成功状态 =====
         // id 是运单号 扫描到的内容
         TransportOrderDTO transportOrderDto = transportOrderFeign.findById(Long.valueOf(tranOrderId));
@@ -685,9 +707,18 @@ public class CourierController {
             log.info("妥投 修改订单状态：{} ,{}", orderDto.getId(), orderDTOUpdate);
             TaskPickupDispatchDTO pickupDispatchTaskDtoUpdate = new TaskPickupDispatchDTO();
             pickupDispatchTaskDtoUpdate.setStatus(PickupDispatchTaskStatus.COMPLETED.getCode());
-            pickupDispatchTaskDtoUpdate.setSignStatus(state ? PickupDispatchTaskSignStatus.RECEIVED.getCode() : PickupDispatchTaskSignStatus.REJECTION.getCode());
+            pickupDispatchTaskDtoUpdate.setSignStatus(!state
+                    ? PickupDispatchTaskSignStatus.REJECTION.getCode()
+                    : (partial ? PickupDispatchTaskSignStatus.PARTIAL_RECEIVED.getCode()
+                               : PickupDispatchTaskSignStatus.RECEIVED.getCode()));
             pickupDispatchTaskDtoUpdate.setActualEndTime(LocalDateTime.now());
             pickupDispatchTaskDtoUpdate.setConfirmTime(LocalDateTime.now());
+            if (partial) {
+                pickupDispatchTaskDtoUpdate.setPlanQuantity(planQty);
+                pickupDispatchTaskDtoUpdate.setReceivedCount(recvQty);
+                pickupDispatchTaskDtoUpdate.setPartialReason(partialReason);
+                pickupDispatchTaskDtoUpdate.setPartialSignTime(LocalDateTime.now());
+            }
             // 签收凭证持久化（B2）：照片 List 序列化为 JSON 数组字符串（null/空 -> null，不写空串），
             // 签名图、备注空白归一为 null（防裸调传空串绕过 NOT_NULL 策略覆盖既有凭证），未传字段不覆盖原值
             pickupDispatchTaskDtoUpdate.setSignPictures(serializeSignPictures(pictureUrls));
@@ -721,20 +752,27 @@ public class CourierController {
         // 触发后续业务逻辑：结算流程、消息通知等
         // C2/SIG-006 边界：事件只在编排被确认为成功后发布；走 work 补偿路径时若首次响应为
         // 「已登记补偿」，本次不补发事件（三方状态仍会由 work 补偿对齐），详见设计文档待办项。
-        try {
-            OrderDeliveredEvent event = new OrderDeliveredEvent(
-                orderId,
-                toIdString(transportOrderDto.getId()),
-                state,
-                body == null ? null : StringUtils.trimToNull(body.getSignRemark()),
-                toIdString(pickupDispatchTaskDto.getId()),
-                RequestContext.getUserId()
-            );
-            publishEvent(event);
-            log.info("[事件发布] 订单交付事件发布成功: orderId={}, signed={}", orderId, state);
-        } catch (Exception e) {
-            log.error("[事件发布] 订单交付事件发布失败: orderId=" + orderId, e);
-            // 事件发布失败不影响主流程
+        // C20：部分签收按后台策略 sign.partial.settle-mode 决定是否发交付事件
+        //   SUSPEND(默认) → 不发事件（不自动结算，转人工核）；FULL/PRORATE → 照常发（PRORATE 折算待批④）
+        if (partial && isPartialSuspend()) {
+            log.info("[C20部分签收] settle-mode=SUSPEND：不发交付事件、不自动结算，转人工核 orderId={}, 实收{}/计划{}",
+                    orderId, recvQty, planQty);
+        } else {
+            try {
+                OrderDeliveredEvent event = new OrderDeliveredEvent(
+                    orderId,
+                    toIdString(transportOrderDto.getId()),
+                    state,
+                    body == null ? null : StringUtils.trimToNull(body.getSignRemark()),
+                    toIdString(pickupDispatchTaskDto.getId()),
+                    RequestContext.getUserId()
+                );
+                publishEvent(event);
+                log.info("[事件发布] 订单交付事件发布成功: orderId={}, signed={}, partial={}", orderId, state, partial);
+            } catch (Exception e) {
+                log.error("[事件发布] 订单交付事件发布失败: orderId=" + orderId, e);
+                // 事件发布失败不影响主流程
+            }
         }
 
         return Result.ok();
@@ -834,6 +872,10 @@ public class CourierController {
         dto.setSignLat(body == null ? null : StringUtils.trimToNull(body.getSignLat()));
         dto.setSignTime(body == null ? null : StringUtils.trimToNull(body.getSignTime()));
         dto.setCourierId(RequestContext.getUserId());
+        // C20 部分签收透传（判定在 stepTask 依 receivedCount<planQuantity 复核）
+        dto.setPlanQuantity(body == null ? null : body.getPlanQuantity());
+        dto.setReceivedCount(body == null ? null : body.getReceivedCount());
+        dto.setPartialReason(body == null ? null : StringUtils.trimToNull(body.getPartialReason()));
         return dto;
     }
 
@@ -851,6 +893,28 @@ public class CourierController {
         } catch (Exception e) {
             log.warn("签收采集时间格式非法，已忽略：{}", trimmed);
             return null;
+        }
+    }
+
+    /**
+     * C20 部分签收结算策略读取（sys_config {@code sign.partial.settle-mode}，「参数配置」页可改，约 30s 热生效）。
+     *
+     * <p>SUSPEND(默认)＝部分签收不发交付事件、不自动结算，转人工核；FULL/PRORATE＝照常发事件
+     * （PRORATE 按比例折算结算待批④）。读不到或异常一律按 SUSPEND（安全侧：宁可不自动结算，
+     * 也不出现「少收货却全额找客户收钱」的资损）。</p>
+     *
+     * @return true＝SUSPEND（不发事件）
+     */
+    private boolean isPartialSuspend() {
+        if (dynamicConfigService == null) {
+            return true;
+        }
+        try {
+            String mode = StringUtils.trimToEmpty(dynamicConfigService.get("sign.partial.settle-mode", "SUSPEND"));
+            return !"FULL".equalsIgnoreCase(mode) && !"PRORATE".equalsIgnoreCase(mode);
+        } catch (Exception e) {
+            log.warn("[C20部分签收] 读取 sign.partial.settle-mode 失败，按 SUSPEND 处理: {}", e.getMessage());
+            return true;
         }
     }
 

@@ -314,6 +314,36 @@ class WorkSignCompensationServiceImplTest {
         assertTrue(row.getNextRetryTime().isAfter(LocalDateTime.now().plusSeconds(25)));
     }
 
+    // ==================== C20 部分签收（stepTask） ====================
+
+    @Test
+    void apply_部分签收_写PARTIAL与数量() {
+        try (MockedStatic<TenantResolver> tenant = mockStatic(TenantResolver.class)) {
+            tenant.when(TenantResolver::getTenantId).thenReturn(TENANT_ID);
+            when(mapper.selectOne(any())).thenReturn(null);
+            when(transportOrderService.getById(TRANSPORT_ORDER_ID)).thenReturn(transportOrder(TransportOrderStatus.ARRIVED_END.getCode()));
+            when(orderFeign.signForDelivery(eq(ORDER_ID), any())).thenReturn(Result.ok());
+            when(taskPickupDispatchService.getById(TASK_ID)).thenReturn(task(PickupDispatchTaskStatus.PROCESSING.getCode()));
+
+            SignApplyDTO dto = signDto(true);
+            dto.setPlanQuantity(5);
+            dto.setReceivedCount(3);
+            dto.setPartialReason("外包装破损少收1件");
+
+            service.apply(dto);
+
+            ArgumentCaptor<TaskPickupDispatch> taskCap = ArgumentCaptor.forClass(TaskPickupDispatch.class);
+            verify(taskPickupDispatchService).updateById(taskCap.capture());
+            TaskPickupDispatch t = taskCap.getValue();
+            assertEquals(PickupDispatchTaskStatus.COMPLETED.getCode(), t.getStatus());
+            assertEquals(PickupDispatchTaskSignStatus.PARTIAL_RECEIVED.getCode(), t.getSignStatus());
+            assertEquals(5, t.getPlanQuantity().intValue());
+            assertEquals(3, t.getReceivedCount().intValue());
+            assertEquals("外包装破损少收1件", t.getPartialReason());
+            assertNotNull(t.getPartialSignTime());
+        }
+    }
+
     // ==================== 辅助 ====================
 
     private SignApplyDTO signDto(boolean signed) {

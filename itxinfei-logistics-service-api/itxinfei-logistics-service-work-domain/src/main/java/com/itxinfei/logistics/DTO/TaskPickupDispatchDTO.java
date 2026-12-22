@@ -138,6 +138,29 @@ public class TaskPickupDispatchDTO implements Serializable {
     private Integer assignedStatus;
 
     /**
+     * 计划件数（C20 部分签收基准，选填）
+     */
+    private Integer planQuantity;
+
+    /**
+     * 实收件数（C20 部分签收，< planQuantity 判部分）
+     */
+    private Integer receivedCount;
+
+    /**
+     * 部分签收原因（C20）
+     */
+    private String partialReason;
+
+    /**
+     * 部分签收时间（C20）
+     */
+    @JsonFormat(
+            pattern = "yyyy-MM-dd HH:mm:ss"
+    )
+    private LocalDateTime partialSignTime;
+
+    /**
      * 备注
      */
     private String mark;

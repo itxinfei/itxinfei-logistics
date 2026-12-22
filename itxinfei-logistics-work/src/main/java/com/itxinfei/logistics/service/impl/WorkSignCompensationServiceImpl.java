@@ -268,9 +268,19 @@ public class WorkSignCompensationServiceImpl implements IWorkSignCompensationSer
         if (task == null) {
             throw new SignStepException("派件任务不存在：" + row.getTaskId(), false);
         }
-        int signTarget = signed
-                ? PickupDispatchTaskSignStatus.RECEIVED.getCode()
-                : PickupDispatchTaskSignStatus.REJECTION.getCode();
+        // C20 部分签收：签收态且 0<实收<计划 → PARTIAL_RECEIVED；否则维持全签/拒收
+        boolean partial = signed
+                && row.getReceivedCount() != null && row.getPlanQuantity() != null
+                && row.getPlanQuantity() > 0
+                && row.getReceivedCount() < row.getPlanQuantity();
+        int signTarget;
+        if (!signed) {
+            signTarget = PickupDispatchTaskSignStatus.REJECTION.getCode();
+        } else if (partial) {
+            signTarget = PickupDispatchTaskSignStatus.PARTIAL_RECEIVED.getCode();
+        } else {
+            signTarget = PickupDispatchTaskSignStatus.RECEIVED.getCode();
+        }
         // 幂等预检：已完成且签收标记一致时不重复写（避免刷新时间戳/覆盖凭证）
         if (PickupDispatchTaskStatus.COMPLETED.getCode().equals(task.getStatus())
                 && Integer.valueOf(signTarget).equals(task.getSignStatus())) {
@@ -291,6 +301,13 @@ public class WorkSignCompensationServiceImpl implements IWorkSignCompensationSer
         update.setSignLng(StringUtils.trimToNull(row.getSignLng()));
         update.setSignLat(StringUtils.trimToNull(row.getSignLat()));
         update.setSignTime(row.getSignTime());
+        // C20 部分签收写数量/原因/时间（全签/拒收不写，避免覆盖既有值）
+        if (partial) {
+            update.setPlanQuantity(row.getPlanQuantity());
+            update.setReceivedCount(row.getReceivedCount());
+            update.setPartialReason(StringUtils.trimToNull(row.getPartialReason()));
+            update.setPartialSignTime(now);
+        }
         boolean ok = taskPickupDispatchService.updateById(update);
         if (!ok) {
             throw new SignStepException("派件任务状态流转失败（当前[" + task.getStatus() + "]）", true);
@@ -356,6 +373,10 @@ public class WorkSignCompensationServiceImpl implements IWorkSignCompensationSer
         row.setSignLat(StringUtils.trimToNull(dto.getSignLat()));
         row.setSignTime(parseSignTime(dto.getSignTime()));
         row.setCourierId(dto.getCourierId());
+        // C20 部分签收透传列（无则 null，stepTask 不判部分）
+        row.setPlanQuantity(dto.getPlanQuantity());
+        row.setReceivedCount(dto.getReceivedCount());
+        row.setPartialReason(dto.getPartialReason());
         row.setStatus(WorkSignCompensation.STATUS_PENDING);
         row.setStep(WorkSignCompensation.STEP_NONE);
         row.setRetryCount(0);
