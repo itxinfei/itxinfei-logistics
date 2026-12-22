@@ -47,4 +47,23 @@ public class OrderCargoServiceImpl extends ServiceImpl<OrderCargoMapper, OrderCa
         queryWrapper.orderBy(true, true, OrderCargo::getId);
         return baseMapper.selectList(queryWrapper);
     }
+
+    /**
+     * 按订单聚合货物总件数（C20 部分签收计划件数后端权威源）。无明细返回 0。
+     */
+    @Override
+    public int sumQuantityByOrderId(Long orderId) {
+        if (orderId == null) {
+            return 0;
+        }
+        List<OrderCargo> cargos = baseMapper.selectList(new LambdaQueryWrapper<OrderCargo>()
+                .eq(OrderCargo::getOrderId, orderId));
+        int sum = 0;
+        for (OrderCargo c : cargos) {
+            if (c.getQuantity() != null) {
+                sum += c.getQuantity();
+            }
+        }
+        return sum;
+    }
 }

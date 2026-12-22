@@ -27,4 +27,12 @@ public interface IOrderCargoService extends IService<OrderCargo> {
      * @return 货物列表
      */
     List<OrderCargo> findAll(String tranOrderId, String orderId);
+
+    /**
+     * 按订单聚合货物总件数 = SUM(oms_order_cargo.quantity)。
+     *
+     * <p>C20 部分签收「计划件数」的**后端权威源**：结算/判定一律以此为准，不信任客户端上报的 plan_quantity。
+     * 无货物明细返回 0（调用方据此兜底，避免把 0 当有效计划）。</p>
+     */
+    int sumQuantityByOrderId(Long orderId);
 }

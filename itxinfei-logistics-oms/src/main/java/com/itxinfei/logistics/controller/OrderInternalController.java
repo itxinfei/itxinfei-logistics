@@ -4,10 +4,12 @@ import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.entity.OrderFee;
 import com.itxinfei.logistics.service.IOrderFeeService;
+import com.itxinfei.logistics.service.IOrderCargoService;
 import com.itxinfei.logistics.service.IOrderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -37,10 +39,13 @@ public class OrderInternalController {
 
     private final IOrderService orderService;
     private final IOrderFeeService orderFeeService;
+    private final IOrderCargoService orderCargoService;
 
-    public OrderInternalController(IOrderService orderService, IOrderFeeService orderFeeService) {
+    public OrderInternalController(IOrderService orderService, IOrderFeeService orderFeeService,
+                                   IOrderCargoService orderCargoService) {
         this.orderService = orderService;
         this.orderFeeService = orderFeeService;
+        this.orderCargoService = orderCargoService;
     }
 
     /**
@@ -122,23 +127,42 @@ public class OrderInternalController {
     @Operation(summary = "部分签收核减（C20 PRORATE 内部端点）")
     @PostMapping("/{id}/partial-reduction")
     public Result partialReduction(@PathVariable("id") String id, @RequestBody(required = false) Map<String, Object> body) {
-        if (body == null || body.get("planQuantity") == null || body.get("receivedCount") == null) {
-            return Result.error(400, "planQuantity/receivedCount 不能为空");
+        if (body == null || body.get("receivedCount") == null) {
+            return Result.error(400, "receivedCount 不能为空");
         }
         try {
             Long orderId = Long.valueOf(id.trim());
-            int planQty = Integer.parseInt(String.valueOf(body.get("planQuantity")));
+            // plan_quantity 后端权威：SUM(oms_order_cargo.quantity)，不信客户端上报（87 红线）
+            int planQty = orderCargoService.sumQuantityByOrderId(orderId);
             int recvQty = Integer.parseInt(String.valueOf(body.get("receivedCount")));
             Object opId = body.get("operatorId");
             Long operatorId = opId == null || String.valueOf(opId).isBlank()
                     ? null : Long.valueOf(String.valueOf(opId).trim());
             OrderFee fee = orderFeeService.applyPartialReduction(orderId, planQty, recvQty, operatorId, null);
-            return Result.ok().put("deducted", fee != null);
+            return Result.ok().put("deducted", fee != null).put("planQuantity", planQty);
         } catch (NumberFormatException e) {
-            return Result.error(400, "参数格式非法（orderId/件数须为数字）");
+            return Result.error(400, "参数格式非法（orderId/receivedCount 须为数字）");
         } catch (Exception e) {
             log.error("部分签收核减失败 orderId={}", id, e);
             return Result.error(500, "部分签收核减失败");
+        }
+    }
+
+    /**
+     * 取订单货物总件数（C20 计划件数后端权威源，87 红线）：SUM(oms_order_cargo.quantity)。
+     * 供 courier/work 判定部分签收用，不信任客户端上报件数。
+     */
+    @Operation(summary = "订单货物总件数（C20 后端权威计划件数）")
+    @GetMapping("/{id}/cargo-quantity")
+    public Result cargoQuantity(@PathVariable("id") String id) {
+        try {
+            int qty = orderCargoService.sumQuantityByOrderId(Long.valueOf(id.trim()));
+            return Result.ok().put("data", qty);
+        } catch (NumberFormatException e) {
+            return Result.error(400, "orderId 须为数字");
+        } catch (Exception e) {
+            log.error("取货物总件数失败 orderId={}", id, e);
+            return Result.error(500, "取货物总件数失败");
         }
     }
 }

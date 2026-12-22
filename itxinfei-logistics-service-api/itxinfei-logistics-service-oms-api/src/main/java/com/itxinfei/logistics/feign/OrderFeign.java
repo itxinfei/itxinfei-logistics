@@ -112,6 +112,13 @@ public interface OrderFeign {
     Result applyPartialReduction(@PathVariable(name = "id") String id, @RequestBody Map<String, Object> body);
 
     /**
+     * 取订单货物总件数（C20 计划件数后端权威源，87 红线；GET /order/internal/{id}/cargo-quantity）。
+     * courier 判定部分签收用，不信任客户端上报的 plan_quantity。返回 data=int。
+     */
+    @GetMapping("/internal/{id}/cargo-quantity")
+    Result getCargoQuantity(@PathVariable(name = "id") String id);
+
+    /**
      * 订单取消（专用端点，原因必填，状态矩阵由 itxinfei-logistics-oms 校验）
      *
      * @param id        订单id
