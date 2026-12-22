@@ -73,7 +73,8 @@ public class ComplaintController {
                        @RequestParam(value = "source", required = false) Integer source,
                        @RequestParam(value = "type", required = false) String type,
                        @RequestParam(value = "responsibleParty", required = false) String responsibleParty,
-                       @RequestParam(value = "overdue", required = false) Boolean overdue) {
+                       @RequestParam(value = "overdue", required = false) Boolean overdue,
+                       @RequestParam(value = "createBy", required = false) String createBy) {
         Result deny = denyIfNoIdentity();
         if (deny != null) {
             return deny;
@@ -85,6 +86,9 @@ public class ComplaintController {
         query.setType(type);
         query.setResponsibleParty(responsibleParty);
         query.setOverdue(overdue);
+        if (StringUtils.isNotBlank(createBy)) {
+            query.setCreateBy(IdConverter.toLong(createBy));
+        }
         return Result.ok().put("data", complaintService.page(query, page, pageSize));
     }
 

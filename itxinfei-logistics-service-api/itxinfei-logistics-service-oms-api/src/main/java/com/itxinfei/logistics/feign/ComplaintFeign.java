@@ -31,7 +31,8 @@ public interface ComplaintFeign {
                 @RequestParam(value = "source", required = false) Integer source,
                 @RequestParam(value = "type", required = false) String type,
                 @RequestParam(value = "responsibleParty", required = false) String responsibleParty,
-                @RequestParam(value = "overdue", required = false) Boolean overdue);
+                @RequestParam(value = "overdue", required = false) Boolean overdue,
+                @RequestParam(value = "createBy", required = false) String createBy);
 
     @GetMapping("/{id}")
     Result detail(@PathVariable("id") Long id);

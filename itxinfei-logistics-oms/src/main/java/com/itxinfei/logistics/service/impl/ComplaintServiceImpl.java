@@ -131,6 +131,7 @@ public class ComplaintServiceImpl extends ServiceImpl<OmsComplaintOrderMapper, O
             wrapper.eq(StringUtils.hasText(query.getResponsibleParty()), OmsComplaintOrder::getResponsibleParty,
                     StringUtils.hasText(query.getResponsibleParty())
                             ? ResponsibleParty.lookup(query.getResponsibleParty()).name() : null);
+            wrapper.eq(query.getCreateBy() != null, OmsComplaintOrder::getCreateBy, query.getCreateBy());
             if (Boolean.TRUE.equals(query.getOverdue())) {
                 wrapper.in(OmsComplaintOrder::getStatus, OPEN_STATUSES);
                 wrapper.lt(OmsComplaintOrder::getDeadline, LocalDateTime.now());

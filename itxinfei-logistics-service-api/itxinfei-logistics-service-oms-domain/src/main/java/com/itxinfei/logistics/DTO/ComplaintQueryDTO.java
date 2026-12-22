@@ -31,4 +31,8 @@ public class ComplaintQueryDTO implements Serializable {
 
     @Schema(description = "仅看超期未结")
     private Boolean overdue;
+
+    /** 发起人（客户端「我的工单」按当前登录用户 createBy 过滤） */
+    @Schema(description = "发起人 sys_user.id")
+    private Long createBy;
 }

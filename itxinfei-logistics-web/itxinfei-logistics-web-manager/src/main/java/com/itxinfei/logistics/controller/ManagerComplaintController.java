@@ -42,7 +42,7 @@ public class ManagerComplaintController {
                        @RequestParam(value = "type", required = false) String type,
                        @RequestParam(value = "responsibleParty", required = false) String responsibleParty,
                        @RequestParam(value = "overdue", required = false) Boolean overdue) {
-        return complaintFeign.page(page, pageSize, orderId, status, source, type, responsibleParty, overdue);
+        return complaintFeign.page(page, pageSize, orderId, status, source, type, responsibleParty, overdue, null);
     }
 
     @Operation(summary = "详情")

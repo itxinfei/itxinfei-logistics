@@ -23,7 +23,7 @@ public class ComplaintFeignFallback implements ComplaintFeign {
 
     @Override
     public Result page(Integer page, Integer pageSize, Long orderId, Integer status, Integer source,
-                       String type, String responsibleParty, Boolean overdue) {
+                       String type, String responsibleParty, Boolean overdue, String createBy) {
         log.warn("远程调用 itxinfei-logistics-oms 失败: complaint.page(orderId={})", orderId);
         return Result.error("服务降级，工单分页查询失败");
     }
