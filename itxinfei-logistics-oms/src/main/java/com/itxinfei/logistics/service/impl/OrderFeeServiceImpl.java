@@ -268,6 +268,56 @@ public class OrderFeeServiceImpl extends ServiceImpl<OrderFeeMapper, OrderFee> i
         return entity;
     }
 
+    /** C20 部分签收核减费用项编码（对齐 oms_fee_item.PARTIAL_REDUCTION）。 */
+    private static final String FEE_CODE_PARTIAL_REDUCTION = "PARTIAL_REDUCTION";
+
+    @Override
+    public OrderFee applyPartialReduction(Long orderId, int planQty, int recvQty, Long operatorId, String operatorName) {
+        // 仅"少收"才核减：无计划基准 / 实收≤0 / 实收≥计划 一律不核减（安全侧，绝不多扣）
+        if (orderId == null || planQty <= 0 || recvQty <= 0 || recvQty >= planQty) {
+            return null;
+        }
+        Order order = orderMapper.selectById(orderId);
+        if (order == null || order.getAmount() == null || order.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            log.warn("[部分核减] 订单不存在或无有效运费，跳过 orderId={}", orderId);
+            return null;
+        }
+        // 幂等：同订单已核减过不重复（补偿重投 / 双路径触发安全）
+        boolean exists = this.count(new LambdaQueryWrapper<OrderFee>()
+                .eq(OrderFee::getOrderId, String.valueOf(orderId))
+                .eq(OrderFee::getFeeCode, FEE_CODE_PARTIAL_REDUCTION)) > 0;
+        if (exists) {
+            log.info("[部分核减] 订单[{}]已核减，幂等跳过", orderId);
+            return null;
+        }
+        // 核减额 = 全额 × (1 - 实收/计划)，2 位四舍五入
+        BigDecimal ratio = BigDecimal.valueOf(recvQty)
+                .divide(BigDecimal.valueOf(planQty), 6, RoundingMode.HALF_UP);
+        BigDecimal deduction = order.getAmount().multiply(BigDecimal.ONE.subtract(ratio))
+                .setScale(2, RoundingMode.HALF_UP);
+        if (deduction.compareTo(BigDecimal.ZERO) <= 0) {
+            return null;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        OrderFee entity = new OrderFee();
+        entity.setOrderId(String.valueOf(orderId));
+        entity.setFeeCode(FEE_CODE_PARTIAL_REDUCTION);
+        entity.setFeeName("部分签收核减");
+        entity.setAmount(deduction.negate()); // 负额：核减应收
+        entity.setSource(OrderFee.SOURCE_AUTO);
+        entity.setCalcBasis(String.format("部分签收 实收%d/计划%d：核减 -%s",
+                recvQty, planQty, deduction.toPlainString()));
+        entity.setOperatorId(operatorId);
+        entity.setOperatorName(operatorName);
+        entity.setCreateBy(operatorId);
+        entity.setCreateTime(now);
+        entity.setUpdateBy(operatorId);
+        entity.setUpdateTime(now);
+        this.save(entity);
+        log.info("[部分核减] 落负 fee orderId={} 实收{}/计划{} 核减-{}", orderId, recvQty, planQty, deduction);
+        return entity;
+    }
+
     @Override
     public int cancelAutoFee(String orderId, String feeCode, Long operatorId, String operatorName) {
         if (StringUtils.isBlank(orderId) || StringUtils.isBlank(feeCode)) {

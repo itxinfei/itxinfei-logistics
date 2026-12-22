@@ -57,4 +57,16 @@ public interface IOrderFeeService extends IService<OrderFee> {
      * @return 撤销条数
      */
     int cancelAutoFee(String orderId, String feeCode, Long operatorId, String operatorName);
+
+    /**
+     * C20 二期 PRORATE：部分签收「少收」核减——按 实收/计划 比例落一条负向附加费（feeCode=PARTIAL_REDUCTION）。
+     *
+     * <p>金额只读纪律下不改 {@code settle} 全额，靠负 fee 使账单净额 = 全额 × 实收/计划。
+     * 同订单已核减则幂等跳过（补偿重投/双触发安全）。非少收（无基准、实收≥计划、实收≤0）一律不核减。</p>
+     *
+     * @param planQty 计划件数（>0）
+     * @param recvQty 实收件数（0 &lt; recvQty &lt; planQty 才核减）
+     * @return 落库负 fee；不满足核减条件返回 null
+     */
+    OrderFee applyPartialReduction(Long orderId, int planQty, int recvQty, Long operatorId, String operatorName);
 }
