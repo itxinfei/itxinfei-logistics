@@ -12,6 +12,7 @@ import com.itxinfei.logistics.entity.DriverJob;
 import com.itxinfei.logistics.entity.DriverKpiMonth;
 import com.itxinfei.logistics.entity.TaskTransport;
 import com.itxinfei.logistics.entity.TransportOrderTask;
+import com.itxinfei.logistics.feign.ComplaintFeign;
 import com.itxinfei.logistics.feign.ExceptionClaimFeign;
 import com.itxinfei.logistics.feign.UserFeign;
 import com.itxinfei.logistics.feign.user.DriverFeign;
@@ -89,6 +90,9 @@ public class DriverKpiServiceImpl extends ServiceImpl<DriverKpiMonthMapper, Driv
     private ExceptionClaimFeign exceptionClaimFeign;
 
     @Autowired
+    private ComplaintFeign complaintFeign;
+
+    @Autowired
     private DriverFeign driverFeign;
 
     @Autowired
@@ -119,6 +123,9 @@ public class DriverKpiServiceImpl extends ServiceImpl<DriverKpiMonthMapper, Driv
         Map<Long, long[]> exceptionByDriver = new HashMap<>();
         Map<Long, BigDecimal> claimAmountByDriver = new HashMap<>();
         applyClaims(statMonth, byDriver, exceptionByDriver, claimAmountByDriver);
+
+        // 客服工单 → 司机投诉数（C19，complaintCount 真实数据源，替代原硬编码 0）
+        Map<Long, Integer> complaintByDriver = applyComplaints(statMonth);
 
         Map<Long, String> driverNames = loadDriverNames(byDriver.keySet());
 
@@ -163,9 +170,8 @@ public class DriverKpiServiceImpl extends ServiceImpl<DriverKpiMonthMapper, Driv
             row.setExceptionCount(exceptionByDriver.containsKey(driverId)
                     ? (int) exceptionByDriver.get(driverId)[0] : 0);
             row.setClaimAmount(claimAmountByDriver.getOrDefault(driverId, BigDecimal.ZERO));
-            // 投诉次数：系统尚无投诉/工单模块，没有可归集的数据源，先固定 0（不造假数）。
-            // 接入投诉模块后在此按 driver_id + create_time 归月统计，其余字段不动。
-            row.setComplaintCount(0);
+            // 投诉次数（C19）：本月已关闭且定责到该司机的工单数；工单服务不可用时 applyComplaints 已记 0。
+            row.setComplaintCount(complaintByDriver.getOrDefault(driverId, 0));
             row.setSigmaFlag(DriverKpiMonth.SIGMA_NORMAL);
             row.setComputeTime(now);
             row.setUpdateBy(operatorId);
@@ -375,6 +381,38 @@ public class DriverKpiServiceImpl extends ServiceImpl<DriverKpiMonthMapper, Driv
                 break;
             }
         }
+    }
+
+    /**
+     * 客服工单投诉数归集（C19，《C19落地方案》D3）：取 oms 本月「已关闭且定责到司机」的工单，按 driver_id 计数。
+     *
+     * <p>与理赔归因（applyClaims）是两个独立指标，不合并。oms 不可用时记 0，不阻断绩效归集（同 applyClaims 降级口径）。</p>
+     */
+    @SuppressWarnings("unchecked")
+    private Map<Long, Integer> applyComplaints(String statMonth) {
+        Map<Long, Integer> byDriver = new HashMap<>();
+        Result result;
+        try {
+            result = complaintFeign.countByDriver(statMonth);
+        } catch (Exception e) {
+            log.warn("[司机绩效] 取工单投诉数失败，本月投诉数按 0 记: month={}", statMonth, e);
+            return byDriver;
+        }
+        Object data = result == null ? null : result.get("data");
+        if (!(data instanceof List)) {
+            return byDriver;
+        }
+        for (Object o : (List<Object>) data) {
+            if (o instanceof Map) {
+                Map<String, Object> row = (Map<String, Object>) o;
+                Long driverId = toLong(row.get("driverId"));
+                Object cnt = row.get("cnt");
+                if (driverId != null && cnt instanceof Number) {
+                    byDriver.put(driverId, ((Number) cnt).intValue());
+                }
+            }
+        }
+        return byDriver;
     }
 
     /** 司机姓名：driver_id → user_id → sys_user.name（司机档案本身不存姓名） */
