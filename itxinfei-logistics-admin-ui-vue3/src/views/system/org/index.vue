@@ -156,6 +156,10 @@
         </el-form-item>
         <!-- K1 村级网点扩展（仅 4网点/5自提点 承载；见《107》§SPEC-3.1） -->
         <template v-if="isOutlet(form.orgType)">
+          <el-form-item label="行政层级">
+            <el-tag :type="orgLevelTagType(form.level)" size="small">{{ levelLabel(form.level) }}</el-tag>
+            <span class="org-form-tip">由上级网点自动派生，保存后生效，不可手工填写（《107》P1-1.b 方案A）</span>
+          </el-form-item>
           <el-form-item label="经营性质" prop="bizMode">
             <el-select v-model="form.bizMode" placeholder="请选择经营性质" class="w-full">
               <el-option
@@ -282,6 +286,8 @@ import OrgAPI, {
   orgTagType,
   orgTypeLabel,
   bizModeLabel,
+  levelLabel,
+  orgLevelTagType,
   isOutlet,
   isOutletOverload,
   type OrgForm,

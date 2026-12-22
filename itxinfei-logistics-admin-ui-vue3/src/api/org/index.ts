@@ -58,6 +58,20 @@ export function bizModeLabel(mode?: number): string {
   return ORG_BIZ_MODE_OPTIONS.find((item) => item.value === mode)?.label ?? "-";
 }
 
+/** 行政层级文案（K1《107》P1-1.b 方案A：1县 2镇 3村，由后端沿上级网点派生，前端只读展示、不手填） */
+export function levelLabel(level?: number): string {
+  if (level === null || level === undefined) return "待派生";
+  const map: Record<number, string> = { 1: "县级", 2: "镇级", 3: "村级" };
+  return map[level] ?? "-";
+}
+
+/** 行政层级标签配色：县=primary 镇=success 村/未知=info */
+export function orgLevelTagType(level?: number): "primary" | "success" | "info" {
+  if (level === 1) return "primary";
+  if (level === 2) return "success";
+  return "info";
+}
+
 /** 弱网模式（后端 CoreOrg.weaknet：0=4G正常 1=弱网适配） */
 export type OrgWeaknet = 0 | 1;
 
