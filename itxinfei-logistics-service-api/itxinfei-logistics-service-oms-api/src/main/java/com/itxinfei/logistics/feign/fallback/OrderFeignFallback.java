@@ -77,6 +77,12 @@ public class OrderFeignFallback implements OrderFeign {
     }
 
     @Override
+    public Result applyPartialReduction(String id, Map<String, Object> body) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: applyPartialReduction({}), 返回error", id);
+        return Result.error(500, "部分签收核减服务不可用");
+    }
+
+    @Override
     public PageResponse<OrderDTO> findByPage(OrderDTO orderDTO) {
         log.warn("远程调用 itxinfei-logistics-oms 失败: findByPage({}), 返回空分页", orderDTO);
         PageResponse<OrderDTO> result = new PageResponse<>();

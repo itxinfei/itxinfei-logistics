@@ -775,6 +775,20 @@ public class CourierController {
             }
         }
 
+        // C20 PRORATE：部分签收且策略=折算 → 落负向附加费核减（幂等；失败不阻断妥投，可事后人工补录）
+        if (partial && isPartialProrate()) {
+            try {
+                Map<String, Object> rb = new HashMap<>();
+                rb.put("planQuantity", planQty);
+                rb.put("receivedCount", recvQty);
+                rb.put("operatorId", RequestContext.getUserId());
+                orderFeign.applyPartialReduction(orderId, rb);
+                log.info("[C20部分签收] PRORATE 核减已触发 orderId={}, 实收{}/计划{}", orderId, recvQty, planQty);
+            } catch (Exception e) {
+                log.error("[C20部分签收] 核减调用失败（不影响妥投，可人工补录 PARTIAL_REDUCTION）orderId={}", orderId, e);
+            }
+        }
+
         return Result.ok();
     }
 
@@ -915,6 +929,21 @@ public class CourierController {
         } catch (Exception e) {
             log.warn("[C20部分签收] 读取 sign.partial.settle-mode 失败，按 SUSPEND 处理: {}", e.getMessage());
             return true;
+        }
+    }
+
+    /**
+     * C20：当前是否为 PRORATE 折算策略（部分签收落负 fee）。读取失败/缺省一律 false（不自动核减，安全侧）。
+     */
+    private boolean isPartialProrate() {
+        if (dynamicConfigService == null) {
+            return false;
+        }
+        try {
+            return "PRORATE".equalsIgnoreCase(StringUtils.trimToEmpty(dynamicConfigService.get("sign.partial.settle-mode", "SUSPEND")));
+        } catch (Exception e) {
+            log.warn("[C20部分签收] 读取 settle-mode 失败，按非折算处理: {}", e.getMessage());
+            return false;
         }
     }
 

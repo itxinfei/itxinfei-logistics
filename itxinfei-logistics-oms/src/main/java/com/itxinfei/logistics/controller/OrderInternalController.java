@@ -2,11 +2,14 @@ package com.itxinfei.logistics.controller;
 
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.entity.OrderFee;
+import com.itxinfei.logistics.service.IOrderFeeService;
 import com.itxinfei.logistics.service.IOrderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,8 +25,8 @@ import java.util.Map;
  * InternalEventController 口径）。</p>
  *
  * <p>承载「跨模块写编排」中属于 oms 自己的那几笔写：自提点入库标记（pickup/arrive）、
- * 妥投签收/拒收（sign）、自提核销（pickup/verify）。不代理 work/其它域，
- * 与《12》「oms 只写订单」的模块边界一致；其中 sign 由 work 的妥投补偿编排调用
+ * 妥投签收/拒收（sign）、自提核销（pickup/verify）、部分签收核减（partial-reduction，C20）。
+ * 不代理 work/其它域，与《12》「oms 只写订单」的模块边界一致；其中 sign 由 work 的妥投补偿编排调用
  * （C2/SIG-006），失败经本地消息表重试，不在此处补偿。</p>
  */
 @Slf4j
@@ -33,9 +36,11 @@ import java.util.Map;
 public class OrderInternalController {
 
     private final IOrderService orderService;
+    private final IOrderFeeService orderFeeService;
 
-    public OrderInternalController(IOrderService orderService) {
+    public OrderInternalController(IOrderService orderService, IOrderFeeService orderFeeService) {
         this.orderService = orderService;
+        this.orderFeeService = orderFeeService;
     }
 
     /**
@@ -107,6 +112,33 @@ public class OrderInternalController {
         } catch (Exception e) {
             log.error("自取核销失败 orderId={}", id, e);
             return Result.error(500, "自取核销失败");
+        }
+    }
+
+    /**
+     * 部分签收核减（C20 二期 PRORATE）：courier delivered 在「部分签收且 settle-mode=PRORATE」时调用，
+     * 按 实收/计划 落一条负向附加费（不改 settle 全额，账单净额=全额×实收/计划）。幂等，非少收返回 deducted=false。
+     */
+    @Operation(summary = "部分签收核减（C20 PRORATE 内部端点）")
+    @PostMapping("/{id}/partial-reduction")
+    public Result partialReduction(@PathVariable("id") String id, @RequestBody(required = false) Map<String, Object> body) {
+        if (body == null || body.get("planQuantity") == null || body.get("receivedCount") == null) {
+            return Result.error(400, "planQuantity/receivedCount 不能为空");
+        }
+        try {
+            Long orderId = Long.valueOf(id.trim());
+            int planQty = Integer.parseInt(String.valueOf(body.get("planQuantity")));
+            int recvQty = Integer.parseInt(String.valueOf(body.get("receivedCount")));
+            Object opId = body.get("operatorId");
+            Long operatorId = opId == null || String.valueOf(opId).isBlank()
+                    ? null : Long.valueOf(String.valueOf(opId).trim());
+            OrderFee fee = orderFeeService.applyPartialReduction(orderId, planQty, recvQty, operatorId, null);
+            return Result.ok().put("deducted", fee != null);
+        } catch (NumberFormatException e) {
+            return Result.error(400, "参数格式非法（orderId/件数须为数字）");
+        } catch (Exception e) {
+            log.error("部分签收核减失败 orderId={}", id, e);
+            return Result.error(500, "部分签收核减失败");
         }
     }
 }

@@ -103,6 +103,15 @@ public interface OrderFeign {
     Result signForDelivery(@PathVariable(name = "id") String id, @RequestBody Map<String, Object> body);
 
     /**
+     * 部分签收核减（C20 二期 PRORATE，内部端点；courier 妥投收尾调用）。
+     *
+     * <p>body 含 planQuantity/receivedCount/operatorId。落一条负向附加费，不改 settle 全额；
+     * 幂等，非少收返回 deducted=false。失败由调用方按需降级（不影响妥投主流程）。</p>
+     */
+    @PostMapping("/internal/{id}/partial-reduction")
+    Result applyPartialReduction(@PathVariable(name = "id") String id, @RequestBody Map<String, Object> body);
+
+    /**
      * 订单取消（专用端点，原因必填，状态矩阵由 itxinfei-logistics-oms 校验）
      *
      * @param id        订单id
