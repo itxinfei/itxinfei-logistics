@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.state;
 
 import com.itxinfei.logistics.enums.OrderStatus;
+import com.itxinfei.logistics.enums.exception.ComplaintStatus;
 import com.itxinfei.logistics.enums.exception.ExceptionClaimStatus;
 import com.itxinfei.logistics.enums.loadplan.LoadPlanStatus;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskStatus;
@@ -402,5 +403,67 @@ public class StateTransitionValidatorTest {
         assertEquals(0, validator.getAllowedNextExceptionClaimStatuses(
             ExceptionClaimStatus.COMPENSATED.getCode()).size());
         assertEquals(0, validator.getAllowedNextExceptionClaimStatuses(999999).size());
+    }
+
+    // ==================== 客服工单状态机（C19） ====================
+
+    @Test
+    public void testComplaintNormalFlow() {
+        Integer pending = ComplaintStatus.PENDING.getCode();
+        Integer processing = ComplaintStatus.PROCESSING.getCode();
+        Integer resolved = ComplaintStatus.RESOLVED.getCode();
+        Integer closed = ComplaintStatus.CLOSED.getCode();
+        Integer cancelled = ComplaintStatus.CANCELLED.getCode();
+
+        // 待受理 → 处理中 → 已解决 → 已关闭
+        assertTrue(validator.validateComplaintTransition(pending, processing));
+        assertTrue(validator.validateComplaintTransition(processing, resolved));
+        assertTrue(validator.validateComplaintTransition(resolved, closed));
+        // 待受理 → 已取消（未受理直接撤销）
+        assertTrue(validator.validateComplaintTransition(pending, cancelled));
+    }
+
+    @Test
+    public void testComplaintIllegalJumpRejected() {
+        Integer pending = ComplaintStatus.PENDING.getCode();
+        Integer processing = ComplaintStatus.PROCESSING.getCode();
+        Integer resolved = ComplaintStatus.RESOLVED.getCode();
+        Integer cancelled = ComplaintStatus.CANCELLED.getCode();
+
+        // 待受理 → 已解决：跳过受理，拦截
+        assertFalse(validator.validateComplaintTransition(pending, resolved));
+        // 处理中 → 已取消：进入处理只能走向解决，不能撤
+        assertFalse(validator.validateComplaintTransition(processing, cancelled));
+        // 回退：处理中 → 待受理
+        assertFalse(validator.validateComplaintTransition(processing, pending));
+    }
+
+    @Test
+    public void testComplaintTerminalStatesLocked() {
+        Integer pending = ComplaintStatus.PENDING.getCode();
+        Integer closed = ComplaintStatus.CLOSED.getCode();
+        Integer cancelled = ComplaintStatus.CANCELLED.getCode();
+
+        assertFalse(validator.validateComplaintTransition(closed, pending));
+        assertFalse(validator.validateComplaintTransition(cancelled, pending));
+    }
+
+    @Test
+    public void testComplaintNullAndUnknownRejected() {
+        assertFalse(validator.validateComplaintTransition(null, ComplaintStatus.PROCESSING.getCode()));
+        assertFalse(validator.validateComplaintTransition(ComplaintStatus.PENDING.getCode(), null));
+        assertFalse(validator.validateComplaintTransition(999999, ComplaintStatus.PROCESSING.getCode()));
+    }
+
+    @Test
+    public void testGetAllowedNextComplaintStatuses() {
+        Set<Integer> fromPending = validator.getAllowedNextComplaintStatuses(ComplaintStatus.PENDING.getCode());
+        assertEquals(2, fromPending.size());
+        assertTrue(fromPending.contains(ComplaintStatus.PROCESSING.getCode()));
+        assertTrue(fromPending.contains(ComplaintStatus.CANCELLED.getCode()));
+
+        // 终态与未知状态返回空集合而非异常
+        assertEquals(0, validator.getAllowedNextComplaintStatuses(ComplaintStatus.CLOSED.getCode()).size());
+        assertEquals(0, validator.getAllowedNextComplaintStatuses(999999).size());
     }
 }

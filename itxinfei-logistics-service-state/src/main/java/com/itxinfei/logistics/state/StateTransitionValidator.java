@@ -2,6 +2,7 @@ package com.itxinfei.logistics.state;
 
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.enums.OrderStatusTransitions;
+import com.itxinfei.logistics.enums.exception.ComplaintStatus;
 import com.itxinfei.logistics.enums.exception.ExceptionClaimStatus;
 import com.itxinfei.logistics.enums.finance.FreightApprovalStatus;
 import com.itxinfei.logistics.enums.loadplan.LoadPlanStatus;
@@ -84,6 +85,14 @@ public class StateTransitionValidator {
     private static final Map<Integer, Set<Integer>> EXCEPTION_CLAIM_TRANSITIONS = new HashMap<>();
 
     /**
+     * 客服工单状态流转图（C19）
+     *
+     * <p>PENDING(1) → PROCESSING(2) / CANCELLED(5)；PROCESSING(2) → RESOLVED(3)；
+     * RESOLVED(3) → CLOSED(4)；CLOSED(4) / CANCELLED(5) 为终态。倒退/跳变一律拒绝。</p>
+     */
+    private static final Map<Integer, Set<Integer>> COMPLAINT_TRANSITIONS = new HashMap<>();
+
+    /**
      * 运费审批单状态流转图（《79》卡 H-4，POD-08 FR-104）
      *
      * <p>SUBMITTED(0) → APPROVED(1) / REJECTED(2) / WITHDRAWN(3)；
@@ -107,6 +116,9 @@ public class StateTransitionValidator {
 
         // 初始化异常理赔状态流转规则（EXC-01 卡 B）
         initExceptionClaimTransitions();
+
+        // 初始化客服工单状态流转规则（C19）
+        initComplaintTransitions();
 
         // 初始化运费审批单状态流转规则（卡 H-4）
         initFreightApprovalTransitions();
@@ -303,6 +315,31 @@ public class StateTransitionValidator {
     }
 
     /**
+     * 初始化客服工单状态流转规则（C19）
+     */
+    private static void initComplaintTransitions() {
+        // 待受理 → 处理中 / 已取消（未受理可直接撤销）
+        COMPLAINT_TRANSITIONS.put(ComplaintStatus.PENDING.getCode(), new HashSet<>(Arrays.asList(
+                ComplaintStatus.PROCESSING.getCode(),
+                ComplaintStatus.CANCELLED.getCode()
+        )));
+
+        // 处理中 → 已解决
+        COMPLAINT_TRANSITIONS.put(ComplaintStatus.PROCESSING.getCode(), Collections.singleton(
+                ComplaintStatus.RESOLVED.getCode()
+        ));
+
+        // 已解决 → 已关闭（终态，KPI 归因触发点）
+        COMPLAINT_TRANSITIONS.put(ComplaintStatus.RESOLVED.getCode(), Collections.singleton(
+                ComplaintStatus.CLOSED.getCode()
+        ));
+
+        // 已关闭、已取消 → 终态（倒退/跳变禁写）
+        COMPLAINT_TRANSITIONS.put(ComplaintStatus.CLOSED.getCode(), Collections.emptySet());
+        COMPLAINT_TRANSITIONS.put(ComplaintStatus.CANCELLED.getCode(), Collections.emptySet());
+    }
+
+    /**
      * 初始化运费审批单状态流转规则（《79》卡 H-4）
      */
     private static void initFreightApprovalTransitions() {
@@ -493,6 +530,35 @@ public class StateTransitionValidator {
     }
 
     /**
+     * 校验客服工单状态流转是否合法（C19）
+     *
+     * @param currentStatus 当前状态（ComplaintStatus.code）
+     * @param targetStatus  目标状态（ComplaintStatus.code）
+     * @return 是否允许流转
+     */
+    public boolean validateComplaintTransition(Integer currentStatus, Integer targetStatus) {
+        if (currentStatus == null || targetStatus == null) {
+            log.warn("客服工单状态校验失败：状态值不能为空");
+            return false;
+        }
+
+        Set<Integer> allowedTransitions = COMPLAINT_TRANSITIONS.get(currentStatus);
+        if (allowedTransitions == null) {
+            log.warn("客服工单状态校验失败：当前状态[{}]不存在或为终态", currentStatus);
+            return false;
+        }
+
+        boolean allowed = allowedTransitions.contains(targetStatus);
+        if (!allowed) {
+            log.warn("客服工单状态流转非法：当前状态[{}]不能流转到目标状态[{}]",
+                    ComplaintStatus.lookup(currentStatus),
+                    ComplaintStatus.lookup(targetStatus));
+        }
+
+        return allowed;
+    }
+
+    /**
      * 校验运费审批单状态流转是否合法（《79》卡 H-4）
      *
      * @param currentStatus 当前状态（FreightApprovalStatus.code）
@@ -618,5 +684,15 @@ public class StateTransitionValidator {
      */
     public Set<Integer> getAllowedNextExceptionClaimStatuses(Integer currentStatus) {
         return EXCEPTION_CLAIM_TRANSITIONS.getOrDefault(currentStatus, Collections.emptySet());
+    }
+
+    /**
+     * 获取客服工单允许的下一个状态（C19）
+     *
+     * @param currentStatus 当前状态（ComplaintStatus.code）
+     * @return 允许的下一个状态集合
+     */
+    public Set<Integer> getAllowedNextComplaintStatuses(Integer currentStatus) {
+        return COMPLAINT_TRANSITIONS.getOrDefault(currentStatus, Collections.emptySet());
     }
 }
