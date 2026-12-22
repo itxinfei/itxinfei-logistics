@@ -92,6 +92,11 @@ public class FreightBillItemsTest {
         ReflectionTestUtils.setField(service, "orderFeeService", mock(IOrderFeeService.class));
         ReflectionTestUtils.setField(service, "carrierPayableService", mock(ICarrierPayableService.class));
         ReflectionTestUtils.setField(service, "exceptionClaimService", mock(IExceptionClaimService.class));
+        // FEAT-003（b0073fd9）后 reconcile 会经 orderMapper.selectBatchIds 取订单计价依据，
+        // 本测试不关注 priceSources，注入 mock 并返回空列表避免 for 循环 NPE
+        com.itxinfei.logistics.mapper.OrderMapper orderMapperMock = mock(com.itxinfei.logistics.mapper.OrderMapper.class);
+        when(orderMapperMock.selectBatchIds(any())).thenReturn(List.of());
+        ReflectionTestUtils.setField(service, "orderMapper", orderMapperMock);
 
         CustomIdGenerator idGenerator = mock(CustomIdGenerator.class);
         when(idGenerator.nextId(any())).thenReturn(8888L);

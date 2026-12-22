@@ -72,6 +72,11 @@ public class OrderSignForDeliveryTest {
         service = new OrderServiceImpl();
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
         ReflectionTestUtils.setField(service, "settlementService", settlementService);
+        // R2 业务指标埋点（批8）：signForDelivery 成功尾部会调 orderMetrics.recordDelivered，
+        // 裸构造无 Spring 注入，需手动装一个真实 OrderMetrics（SimpleMeterRegistry 零依赖）
+        ReflectionTestUtils.setField(service, "orderMetrics",
+                new com.itxinfei.logistics.metrics.OrderMetrics(
+                        new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
     }
 
     @Test
