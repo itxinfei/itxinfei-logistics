@@ -35,10 +35,11 @@ public class SaTokenConfigure implements WebMvcConfigurer {
                 .addPathPatterns("/**")
                 .excludePathPatterns("/favicon.ico", "/actuator/**");
 
-        // 登录校验：匿名接口与内部 Feign 端点放行（/internal 仍受上一道 Same-Token 保护，外部无法直达）
+        // 登录校验：匿名接口与内部 Feign 端点放行（/internal 仍受上一道 Same-Token 保护，外部无法直达）；
+        // /forms/public/** 为动态表单匿名分享（《113》§2#11/12，仍受 Same-Token + isPublic 开关 + IP 限流约束）
         registry.addInterceptor(new SaInterceptor(handle -> StpUtil.checkLogin()))
                 .addPathPatterns("/**")
-                .excludePathPatterns("/anno/**", "/internal/**", "/actuator/**");
+                .excludePathPatterns("/anno/**", "/internal/**", "/actuator/**", "/forms/public/**");
 
         // 写请求审计：网关 StripPrefix=2 后到达本服务的 URI 已剥掉 /api/v1 前缀（实为 /users、/roles 等），
         // 故按 /** 注册并排除匿名/内部 Feign/探针路径；记录 POST/PUT/DELETE 与 GET /logs/export（异常不影响业务）
@@ -52,6 +53,6 @@ public class SaTokenConfigure implements WebMvcConfigurer {
         registry.addInterceptor(new MobileRoleIsolationInterceptor(mobileRoles))
                 .addPathPatterns("/**")
                 .excludePathPatterns("/anno/**", "/internal/**", "/actuator/**", "/notify/**", "/area/**",
-                        "/favicon.ico", "/error");
+                        "/favicon.ico", "/error", "/forms/public/**");
     }
 }
