@@ -69,6 +69,7 @@ export default withMermaid(defineConfig({
             { text: '审批中心篇', link: '/guide/use/approval' },
             { text: '订单中心篇', link: '/guide/use/order' },
             { text: '场站作业篇', link: '/guide/use/station' },
+            { text: '取派件任务篇', link: '/guide/use/pickup-dispatch' },
             { text: 'EMS 对接篇', link: '/guide/use/ems' },
             { text: '在途监控篇', link: '/guide/use/track' },
             { text: '基础档案篇', link: '/guide/use/archive' },
