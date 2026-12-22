@@ -145,6 +145,12 @@ export interface DeliveredBody {
   signLng?: string
   signLat?: string
   signTime?: string
+  /** C20 部分签收：计划件数（整单），留空=全签 */
+  planQuantity?: number
+  /** C20 部分签收：实收件数，< planQuantity 判部分签收 */
+  receivedCount?: number
+  /** C20 部分签收原因（实收<计划时必填） */
+  partialReason?: string
 }
 export function delivered(tranOrderId: string, status: string, data?: DeliveredBody) {
   const url = BASE_URL + '/courier/delivered/' + tranOrderId + '/' + status

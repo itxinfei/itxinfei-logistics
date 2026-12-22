@@ -50,6 +50,22 @@
       </view>
     </view>
 
+    <!-- 件数核对（C20 部分签收，仅签收态；实收<计划即部分签收） -->
+    <view v-if="!rejectMode" class="card">
+      <text class="block-title">签收件数（少收请填，触发部分签收）</text>
+      <view class="qty-row">
+        <text class="qty-label">计划件数</text>
+        <input v-model="planQtyInput" class="qty-input" type="number" placeholder="整单件数，选填" />
+      </view>
+      <view class="qty-row">
+        <text class="qty-label">实收件数</text>
+        <input v-model="recvQtyInput" class="qty-input" type="number" placeholder="留空视为全部签收" />
+      </view>
+      <view v-if="isPartialInput" class="qty-partial">
+        <u--textarea v-model="partialReason" placeholder="部分签收原因（必填）" :maxlength="200"></u--textarea>
+      </view>
+    </view>
+
     <!-- 备注 / 拒收原因（签收选填，拒收必填） -->
     <u-form ref="formRef" :model="formModel" :rules="formRules" errorType="none">
       <FormField prop="remark" :borderBottom="false">
@@ -100,6 +116,10 @@ const photos = ref<{ id: string; url: string }[]>([])
 // 签名图上传后的 URL（空=未保存签名）
 const signatureId = ref('')
 const remark = ref('')
+// C20 部分签收录入（仅签收态；实收<计划触发后台部分签收）
+const planQtyInput = ref('')
+const recvQtyInput = ref('')
+const partialReason = ref('')
 const formRef = ref<any>(null)
 const formModel = computed(() => ({ remark: remark.value }))
 // 签收时备注选填、拒收时必填：条件规则读 rejectMode，不把业务状态散进手写 if
@@ -113,6 +133,12 @@ const formRules = {
     trigger: 'blur',
   }],
 }
+// C20 是否处于部分签收录入（计划>0 且 实收>0 且 实收<计划）
+const isPartialInput = computed(() => {
+  const p = Number(planQtyInput.value)
+  const r = Number(recvQtyInput.value)
+  return p > 0 && r > 0 && r < p
+})
 const gpsText = ref('')
 const submitting = ref(false)
 const savingSign = ref(false)
@@ -433,9 +459,15 @@ async function onDeliver(status: string) {
     return
   }
   const remarkTrim = remark.value.trim()
+  // C20 部分签收：签收态且实收<计划，必填原因
+  if (status === DELIVERED_SIGN && isPartialInput.value && !partialReason.value.trim()) {
+    uni.showToast({ title: '请填写部分签收原因', icon: 'none' })
+    return
+  }
   if (submitting.value) return
   submitting.value = true
   try {
+    const partial = status === DELIVERED_SIGN && isPartialInput.value
     await delivered(tranOrderId.value, status, {
       signPictures: photos.value.map((p) => p.id).filter(Boolean),
       signSignature: signatureId.value || undefined,
@@ -444,6 +476,10 @@ async function onDeliver(status: string) {
       signLng: lng === null ? undefined : String(lng),
       signLat: lat === null ? undefined : String(lat),
       signTime: nowText(),
+      // C20 部分签收透传（拒收/全签不下发）
+      planQuantity: status === DELIVERED_SIGN && Number(planQtyInput.value) > 0 ? Number(planQtyInput.value) : undefined,
+      receivedCount: status === DELIVERED_SIGN && Number(recvQtyInput.value) > 0 ? Number(recvQtyInput.value) : undefined,
+      partialReason: partial ? partialReason.value.trim() : undefined,
     })
     uni.showToast({ title: status === DELIVERED_SIGN ? '签收成功' : '已拒收', icon: 'success' })
     // 成功后保持按钮禁用（不复位 submitting），防返回延迟窗口内重复妥投/重复发 MQ
@@ -554,4 +590,25 @@ function goBackAfterDeliver() {
 }
 /* 底栏布局已统一到全局 .action-bar（单行横滑），此处不再重复定义 */
 /* 离屏画布样式已收敛到 shared/styles/tokens.scss 的 .offscreen-canvas */
+
+/* C20 部分签收件数录入 */
+.qty-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-2) 0;
+}
+.qty-label {
+  font-size: var(--f-body);
+  color: var(--c-text-3);
+}
+.qty-input {
+  flex: 1;
+  text-align: right;
+  font-size: var(--f-body);
+  color: var(--c-text-1);
+}
+.qty-partial {
+  margin-top: var(--s-2);
+}
 </style>
