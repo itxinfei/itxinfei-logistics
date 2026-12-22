@@ -45,12 +45,12 @@
       </view>
 
       <!-- 签收回单（B2：客户只见状态/备注/现场照片，手写签名仅管理端可见） -->
-      <view class="card" v-if="detail.signStatus === 1 || detail.signStatus === 2">
+      <view class="card" v-if="detail.signStatus === 1 || detail.signStatus === 2 || detail.signStatus === 4">
         <view class="card-title">签收回单</view>
         <view class="info-row">
           <text class="info-label">签收情况</text>
           <text class="info-value" :class="{ 'pod-reject': detail.signStatus === 2 }">
-            {{ detail.signStatus === 2 ? '拒收' : '已签收' }}
+            {{ detail.signStatus === 2 ? '拒收' : detail.signStatus === 4 ? '部分签收' : '已签收' }}
           </text>
         </view>
         <view v-if="detail.signRemark" class="info-row">
