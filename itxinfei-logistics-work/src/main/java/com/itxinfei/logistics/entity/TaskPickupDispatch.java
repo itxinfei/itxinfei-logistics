@@ -121,6 +121,26 @@ public class TaskPickupDispatch implements Serializable {
     private LocalDateTime signTime;
 
     /**
+     * 计划件数（部分签收基准，C20；快递员签收时按面单录入，可空）
+     */
+    private Integer planQuantity;
+
+    /**
+     * 实收件数（部分签收时 < plan_quantity，C20）
+     */
+    private Integer receivedCount;
+
+    /**
+     * 部分签收原因（C20）
+     */
+    private String partialReason;
+
+    /**
+     * 部分签收时间（C20）
+     */
+    private LocalDateTime partialSignTime;
+
+    /**
      * 备注
      */
     private String mark;

@@ -21,7 +21,12 @@ public enum PickupDispatchTaskSignStatus implements BaseStatusEnum<Integer, Stri
     /**
      * 已入自提点（VLG-03）：包裹存入自提点待客户自取；订单状态不推进，待自取核销后才算签收
      */
-    PICKUP_ARRIVED(3, "已入自提点");
+    PICKUP_ARRIVED(3, "已入自提点"),
+    /**
+     * 部分签收（C20）：实收件数少于计划。任务仍置 COMPLETED，结果由此状态区分；
+     * 一期仅记录 received_count，不自动折算结算；不可续签，剩余件走异常/理赔（C19）
+     */
+    PARTIAL_RECEIVED(4, "部分签收");
 
     PickupDispatchTaskSignStatus(Integer code, String value) {
 
