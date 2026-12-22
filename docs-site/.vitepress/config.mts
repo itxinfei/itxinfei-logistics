@@ -53,6 +53,7 @@ export default withMermaid(defineConfig({
         {
           text: '使用',
           items: [
+            { text: '项目功能说明书', link: '/guide/manual' },
             { text: 'API 与鉴权', link: '/guide/api' },
             { text: '部署', link: '/guide/deploy' },
             { text: '常见问题', link: '/guide/faq' }
