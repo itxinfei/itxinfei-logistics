@@ -68,8 +68,9 @@ export default withMermaid(defineConfig({
           items: [
             { text: '审批中心篇', link: '/guide/use/approval' },
             { text: '报价与费率篇', link: '/guide/use/quotation-rate-card' },
-        { text: '客户运费账单篇', link: '/guide/use/freight-bill' },
-        { text: '电子发票篇', link: '/guide/use/invoice' },
+            { text: '客户运费账单篇', link: '/guide/use/freight-bill' },
+            { text: '电子发票篇', link: '/guide/use/invoice' },
+            { text: '承运商应付篇', link: '/guide/use/carrier-payable' },
             { text: '订单中心篇', link: '/guide/use/order' },
             { text: '场站作业篇', link: '/guide/use/station' },
             { text: '取派件任务篇', link: '/guide/use/pickup-dispatch' },
