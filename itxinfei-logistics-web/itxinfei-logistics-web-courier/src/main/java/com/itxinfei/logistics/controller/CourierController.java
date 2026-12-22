@@ -612,28 +612,7 @@ public class CourierController {
         if (body != null && (StringUtils.length(body.getSignSignature()) > 500 || StringUtils.length(body.getSignRemark()) > 500)) {
             return Result.error(400, "签名或备注长度不能超过500");
         }
-        // ===== C20 部分签收判定（仅签收态；旧 App 不带 receivedCount 时按全签，原行为不变） =====
-        boolean partial = false;
-        Integer planQty = null;
-        Integer recvQty = null;
-        String partialReason = null;
-        if (state && body != null && body.getReceivedCount() != null && body.getReceivedCount() > 0) {
-            planQty = body.getPlanQuantity();
-            recvQty = body.getReceivedCount();
-            partialReason = StringUtils.trimToNull(body.getPartialReason());
-            if (planQty != null && planQty > 0) {
-                if (recvQty > planQty) {
-                    return Result.error(400, "实收件数不能大于计划件数");
-                }
-                if (recvQty < planQty) {
-                    partial = true;
-                    if (partialReason == null) {
-                        return Result.error(400, "部分签收必须填写原因");
-                    }
-                }
-            }
-            // planQty 缺省/相等：无少件基准，按全签处理（保守，不误标部分签收）
-        }
+        // C20 部分签收判定见下方（orderId 可得后执行；plan_quantity 取后端 cargo 聚合，不信前端上报，87 红线）
         // ===== 以下为只读查询 + 归属/幂等校验，全部通过后才允许写，避免半成功状态 =====
         // id 是运单号 扫描到的内容
         TransportOrderDTO transportOrderDto = transportOrderFeign.findById(Long.valueOf(tranOrderId));
@@ -668,6 +647,28 @@ public class CourierController {
             if (payDeny != null) {
                 return payDeny;
             }
+        }
+        // ===== C20 部分签收判定（orderId 可得后执行；plan_quantity 取后端 SUM(oms_order_cargo.quantity)，不信客户端上报，87 红线） =====
+        boolean partial = false;
+        Integer planQty = null;
+        Integer recvQty = null;
+        String partialReason = null;
+        if (state && body != null && body.getReceivedCount() != null && body.getReceivedCount() > 0) {
+            recvQty = body.getReceivedCount();
+            partialReason = StringUtils.trimToNull(body.getPartialReason());
+            planQty = backendCargoPlanQty(orderId);
+            if (planQty != null && planQty > 0) {
+                if (recvQty > planQty) {
+                    return Result.error(400, "实收件数不能大于计划件数");
+                }
+                if (recvQty < planQty) {
+                    partial = true;
+                    if (partialReason == null) {
+                        return Result.error(400, "部分签收必须填写原因");
+                    }
+                }
+            }
+            // planQty 为空(无货物明细/Feign 降级)或相等：无少件基准，按全签处理（保守，绝不误标部分签收）
         }
         // ===== 校验通过，写三方状态：开关开 → work 补偿编排；关 → BFF 本地三连写（灰度回退口径） =====
         if (signCompensationEnabled) {
@@ -886,9 +887,11 @@ public class CourierController {
         dto.setSignLat(body == null ? null : StringUtils.trimToNull(body.getSignLat()));
         dto.setSignTime(body == null ? null : StringUtils.trimToNull(body.getSignTime()));
         dto.setCourierId(RequestContext.getUserId());
-        // C20 部分签收透传（判定在 stepTask 依 receivedCount<planQuantity 复核）
-        dto.setPlanQuantity(body == null ? null : body.getPlanQuantity());
-        dto.setReceivedCount(body == null ? null : body.getReceivedCount());
+        // C20(b) 87红线：计划件数取后端 SUM(oms_order_cargo.quantity)（不信前端），实收件数由快递员录入（可信）；
+        // 判定在 stepTask 依 receivedCount<planQuantity 复核。无有效 receivedCount 则整体不传（按全签，绝不误标部分）。
+        Integer compRecv = body == null ? null : body.getReceivedCount();
+        dto.setReceivedCount(compRecv != null && compRecv > 0 ? compRecv : null);
+        dto.setPlanQuantity(compRecv != null && compRecv > 0 ? backendCargoPlanQty(orderId) : null);
         dto.setPartialReason(body == null ? null : StringUtils.trimToNull(body.getPartialReason()));
         return dto;
     }
@@ -944,6 +947,21 @@ public class CourierController {
         } catch (Exception e) {
             log.warn("[C20部分签收] 读取 settle-mode 失败，按非折算处理: {}", e.getMessage());
             return false;
+        }
+    }
+
+    /**
+     * C20（b）：取订单货物总件数作**后端权威计划件数**（87 红线，不信客户端上报）。
+     * 经 orderFeign.getCargoQuantity → oms SUM(oms_order_cargo.quantity)；降级/无值返回 null（调用方按全签保守处理）。
+     */
+    private Integer backendCargoPlanQty(String orderId) {
+        try {
+            Result r = orderFeign.getCargoQuantity(orderId);
+            Object data = r == null ? null : r.get("data");
+            return data instanceof Number ? ((Number) data).intValue() : null;
+        } catch (Exception e) {
+            log.warn("[C20部分签收] 取后端货物件数失败，按无计划基准处理（不判部分签收）: orderId={}", orderId, e);
+            return null;
         }
     }
 
