@@ -66,6 +66,7 @@ export default withMermaid(defineConfig({
         {
           text: '使用指南 · 按场景',
           items: [
+            { text: '审批中心篇', link: '/guide/use/approval' },
             { text: '订单中心篇', link: '/guide/use/order' },
             { text: '场站作业篇', link: '/guide/use/station' },
             { text: '在途监控篇', link: '/guide/use/track' },
