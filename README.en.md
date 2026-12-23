@@ -12,7 +12,7 @@
 </p>
 
 <p>
-  <img src="docs/badges/mysql.svg" alt="MySQL 8.4"/> <img src="docs/badges/redis.svg" alt="Redis"/> <img src="docs/badges/rustfs.svg" alt="RustFS"/> <img src="docs/badges/elasticsearch.svg" alt="Elasticsearch"/> <img src="docs/badges/kafka.svg" alt="Kafka"/> <img src="docs/badges/doris.svg" alt="Apache Doris"/> <img src="docs/badges/druid.svg" alt="Druid"/>
+  <img src="docs/badges/mysql.svg" alt="MySQL 8.4"/> <img src="docs/badges/redis.svg" alt="Redis"/> <img src="docs/badges/rustfs.svg" alt="RustFS"/> <img src="docs/badges/elasticsearch.svg" alt="Elasticsearch"/> <img src="docs/badges/doris.svg" alt="Apache Doris"/> <img src="docs/badges/druid.svg" alt="Druid"/>
 </p>
 
 <p>
@@ -97,7 +97,7 @@ Xinfei TMS puts resource preparation, ordering, dispatch, transport, delivery, s
 | 3 | **Dispatch via Drools + XXL-Job** | Rules and freight calculation sit in a rule engine instead of if-else; distributed scheduling replaces Quartz |
 | 4 | **Self-built Netty tracking ingestion** | `itxinfei-logistics-netty` is a separate service with no third-party SDK |
 | 5 | **Sa-Token multi-tenancy** | One codebase serving several tenants |
-| 6 | **Roadmap in the repo** | Kafka, TDengine / Yingyan, OR-Tools and Spring AI are planned; see §6.4 |
+| 6 | **Roadmap in the repo** | TDengine / Yingyan, OR-Tools and Spring AI are planned; see §6.4 |
 
 ### 2.2 Who Is It For?
 
@@ -143,7 +143,7 @@ Xinfei TMS puts resource preparation, ordering, dispatch, transport, delivery, s
 | ✅ Multi-Tenant Auth | ✅ Master Data | ✅ Waybill | ✅ Reports |
 | ✅ 4-End Apps | ✅ Permission / Menu | ✅ Vehicle / Route | ✅ Personnel |
 | 🔲 Settlement | 🔲 OR-Tools Route Planning | 🔲 POD OCR | 🔲 Dynamic ETA |
-| 🔲 AI Assistant (Spring AI) | 🔲 ES Search | 🔲 RustFS Object Storage | 🔲 Kafka Pipeline |
+| 🔲 AI Assistant (Spring AI) | 🔲 ES Search | 🔲 RustFS Object Storage | 🔲 TDengine / Yingyan |
 
 ---
 
@@ -369,8 +369,7 @@ Reviewed and approved, not yet landed, grouped by priority:
 | **Zipkin tracing** | Micrometer Tracing + Zipkin call-chain monitoring | P1 near-term |
 | **Resilience4j** | Circuit breaker, fallback &amp; rate limiting | P1 near-term |
 | **MapStruct** | Compile-time type-safe mapping instead of reflection copy | P1 near-term |
-| **Kafka** | Track pipeline (Netty → Kafka → time-series store) | P2 mid-term |
-| **Debezium CDC** | binlog change capture, MySQL → Kafka → ES / Doris sync | P2 mid-term |
+| **Debezium CDC** | binlog change capture, MySQL → RabbitMQ → ES / Doris sync | P2 mid-term |
 | **Elasticsearch** | Waybill multi-condition &amp; fuzzy search | P2 mid-term |
 | **Google OR-Tools** | VRP optimization (CVRP / VRPTW); load-plan solving already runs in `itxinfei-logistics-optimizer` | P2 mid-term |
 | **Apache Doris OLAP** | Reports &amp; analytics, MySQL-protocol compatible | P2 mid-term |
@@ -686,7 +685,7 @@ A Star is enough. If it saved you real work, sponsoring a little is also welcome
 | --- | --- |
 | 2026-09 | ✅ Project kickoff: 4-end skeleton + 15 microservices + full business closed loop |
 | 2026-10 | ✅ Stack modernization: JDK 25 + SB 4.0.10 + Vue3 + Sa-Token multi-tenant + XXL-Job |
-| 2026-Q4 | 🔲 Tracking pipeline: Kafka + TDengine / Yingyan + ES waybill search |
+| 2026-Q4 | 🔲 Tracking pipeline: TDengine / Yingyan + ES waybill search |
 | 2027-H1 | 🔲 OR-Tools route planning + RustFS POD + Doris reports |
 | 2027-H2 | 🔲 Spring AI assistant + POD OCR + dynamic ETA |
 

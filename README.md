@@ -42,7 +42,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/badges/mysql.svg" alt="MySQL 8.4"/> <img src="docs/badges/redis.svg" alt="Redis"/> <img src="docs/badges/rustfs.svg" alt="RustFS"/> <img src="docs/badges/elasticsearch.svg" alt="Elasticsearch"/> <img src="docs/badges/kafka.svg" alt="Kafka"/> <img src="docs/badges/doris.svg" alt="Apache Doris"/> <img src="docs/badges/druid.svg" alt="Druid"/>
+  <img src="docs/badges/mysql.svg" alt="MySQL 8.4"/> <img src="docs/badges/redis.svg" alt="Redis"/> <img src="docs/badges/rustfs.svg" alt="RustFS"/> <img src="docs/badges/elasticsearch.svg" alt="Elasticsearch"/> <img src="docs/badges/doris.svg" alt="Apache Doris"/> <img src="docs/badges/druid.svg" alt="Druid"/>
 </p>
 
 <p align="center">
@@ -311,7 +311,7 @@ export XINFEI_TOKEN=<管理端登录后的 token>
 
 诚实说清楚，免得你踩坑：
 
-- **未完成**：财务结算、智能排线（OR-Tools 排线部分）、回单 OCR、动态 ETA、AI 客服、ES 检索、对象存储、Kafka 消息管线——代码有骨架或规划，不能当作已可用。
+- **未完成**：财务结算、智能排线（OR-Tools 排线部分）、回单 OCR、动态 ETA、AI 客服、ES 检索、对象存储——代码有骨架或规划，不能当作已可用。
 - **演示站不代表后端**：它是静态假数据，验证不了接口、并发、权限与数据一致性。
 - **建库脚本私有**：建库 SQL（129 张表 + 13 个视图）与初始化数据不在开源仓库内，随商业授权或私有化交付提供。开源仓库不含 `sql/` 目录，克隆后需先取得建库脚本并初始化数据库，后端才能启动。
 - **生产未验证**：仓库提供部署资产与 CI 流程，但没有经过第三方生产压测；上线前请自行做容量与安全评估。
