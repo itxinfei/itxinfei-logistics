@@ -412,8 +412,9 @@ Business tables all live in **one MySQL database** (`xinfei_tms`), prefixed by b
 git clone https://gitee.com/itxinfei/itxinfei-logistics.git
 cd itxinfei-logistics
 docker-compose up -d        # start middleware: MySQL / Redis / RabbitMQ / Nacos
-# ① Initialize the database: DDL & seed scripts are already in the repo's sql/ directory
-#    (numbered 00_create_database.sql → 09_seed.sql); the VM image also ships them pre-loaded (see "10. Pre-built VM Image")
+# ① Initialize the database: DDL & seed scripts are NOT shipped with the open-source repo.
+#    Obtain them (129 tables + 13 views) from the author (commercial license or private deployment),
+#    import into MySQL, then continue with the steps below. The VM image ships them pre-loaded (see "10. Pre-built VM Image").
 # ② start itxinfei-logistics-auth → itxinfei-logistics-gateway → business microservices (mvn spring-boot:run or deploy scripts)
 # ③ start admin (pnpm i && pnpm dev) and mobile (run uni-app in HBuilderX)
 ```
@@ -640,7 +641,7 @@ This project is licensed under **AGPL-3.0** and dual-licensed: free to use, modi
 - **Project walkthrough / thesis Q&amp;A** (architecture, source code, interview topics)
 - Daily technical Q&amp;A and long-term maintenance support
 
-> Note: DDL and seed scripts ship with the repo's `sql/` directory; they are not a paid service.
+> Note: DDL and seed data are not part of the open-source repo; they are provided together with a commercial license or private deployment delivery.
 
 <b>Business contact QQ: <code>747011882</code></b>
 
