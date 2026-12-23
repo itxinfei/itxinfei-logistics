@@ -581,7 +581,6 @@ In-repo resources you can browse directly; internal design documents (requiremen
 
 | Resource | Description |
 | --- | --- |
-| [docs/architecture/](docs/architecture/) | Architecture view sources (business flow / runtime topology / data ownership / order lifecycle .dot diagrams & scripts) |
 | [deploy/](deploy/) | One-stop deployment assets: middleware & app Docker Compose, CI/CD workflows, deploy scripts, sanitized .env example |
 | [docs/sql/区划数据/](docs/sql/区划数据/) | 4-level administrative division data (CSV) with coordinate / pinyin generation toolchain |
 | [docs/brand/](docs/brand/) | Brand assets (full-size logos / favicon) |

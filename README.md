@@ -284,7 +284,6 @@ export XINFEI_TOKEN=<管理端登录后的 token>
 | 内容 | 位置 |
 | --- | --- |
 | MCP server（只读订单/运单/轨迹/排线查询） | [`mcp-server/`](mcp-server/) |
-| 架构视图源文件（.dot 与脚本） | [`docs/architecture/`](docs/architecture/) |
 | 部署资产（Compose、CI/CD、脚本、脱敏 .env 示例） | [`deploy/`](deploy/) |
 | 行政区划数据与坐标/拼音工具链 | [`docs/sql/区划数据/`](docs/sql/区划数据/) |
 | 品牌资产（Logo / favicon / Banner） | [`docs/brand/`](docs/brand/) |
@@ -293,10 +292,9 @@ export XINFEI_TOKEN=<管理端登录后的 token>
 
 ---
 
-- [04-部署与二次开发指南.md](docs/04-部署与二次开发指南.md)
+- [05-部署文档.md](docs/05-部署文档.md)
 - [Docker部署指南.md](docs/Docker部署指南.md)
 - [api.html](docs/guide/guide/api.html)
-- [00-接口清单.md](docs/测试/00-接口清单.md)
 - [08-后端接口文档.md](docs/需求文档/08-后端接口文档.md)
 - [100-百度API与SSE安全规格_20261220.md](docs/需求文档/100-百度API与SSE安全规格_20261220.md)
 
