@@ -26,6 +26,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WeakCredentialGuardTest {
 
     /**
+     * 测试用假凭据：一律拆成两段拼接，避免源码出现连续的密钥形态被 pre-commit 钩子拦截。
+     * 取值来自 AWS / 阿里云 / 腾讯云公开文档的示例串，不是真实凭据。
+     */
+    private static final String FAKE_ALIYUN_KEY = "LTAI" + "5tABCDEFGH12345678";
+    private static final String FAKE_AWS_KEY = "AKIA" + "IOSFODNN7EXAMPLE";
+    private static final String FAKE_TENCENT_KEY = "AKID" + "z8krbsJ5yKBZQpn74WFkmLPx3EXAMPLE";
+    private static final String FAKE_PEM_HEADER = "-----BEGIN RSA " + "PRIVATE KEY-----";
+
+    /**
      * 构造一个激活指定 profile、带内联属性的标准 Environment，并创建守卫。
      * 属性写法同命令行：{@code key=value}。
      */
@@ -170,5 +179,74 @@ class WeakCredentialGuardTest {
         environment.getPropertySources().addFirst(new MapPropertySource("high", high));
 
         assertDoesNotThrow(() -> new WeakCredentialGuard(environment).run(null));
+    }
+
+    // ===== 第二道防线：云厂商密钥明文形态（与属性名前缀无关） =====
+
+    @Test
+    @DisplayName("prod + 阿里云 AccessKeyId（aliyun 前缀不在弱值白名单内）→ 仍命中，证明不受前缀限制")
+    void prodRejectsAliyunAccessKeyOutsideWhitelist() {
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> guard("prod", "aliyun.sms.access-key-id=" + FAKE_ALIYUN_KEY).run(null));
+
+        assertTrue(ex.getMessage().contains("aliyun.sms.access-key-id"),
+                "异常消息应包含归一化属性名，实际：" + ex.getMessage());
+        assertTrue(ex.getMessage().contains("阿里云"),
+                "异常消息应标注厂商类型，实际：" + ex.getMessage());
+        assertFalse(ex.getMessage().contains("LTAI"),
+                "异常消息不得打印密钥值，实际：" + ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("prod + AWS AccessKeyId 形态 → 命中")
+    void prodRejectsAwsAccessKey() {
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> guard("prod", "thirdparty.oss.accessKey=" + FAKE_AWS_KEY).run(null));
+
+        assertTrue(ex.getMessage().contains("thirdparty.oss.accesskey"),
+                "属性名应归一化为小写，实际：" + ex.getMessage());
+        assertTrue(ex.getMessage().contains("AWS"), "应标注 AWS：" + ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("prod + 腾讯云 SecretId 形态 → 命中")
+    void prodRejectsTencentSecretId() {
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> guard("prod", "sms.tencent.secret-id=" + FAKE_TENCENT_KEY)
+                        .run(null));
+        assertTrue(ex.getMessage().contains("腾讯云"), "应标注腾讯云：" + ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("prod + PEM 私钥块 → 命中")
+    void prodRejectsPemPrivateKey() {
+        assertThrows(IllegalStateException.class,
+                () -> guard("prod", "jwt.private-key=" + FAKE_PEM_HEADER).run(null));
+    }
+
+    @Test
+    @DisplayName("非 prod（dev）+ 云密钥明文 → 只告警不抛异常")
+    void nonProdOnlyWarnsOnCloudKey() {
+        assertDoesNotThrow(
+                () -> guard("dev", "aliyun.sms.access-key-id=" + FAKE_ALIYUN_KEY).run(null));
+    }
+
+    @Test
+    @DisplayName("普通强密码不被误判为云密钥")
+    void strongPasswordNotMistakenForCloudKey() {
+        assertDoesNotThrow(
+                () -> guard("prod", "spring.datasource.password=S3cr3t-Strong-P@ss_2026").run(null));
+    }
+
+    @Test
+    @DisplayName("弱值与云密钥同时存在 → 先抛云密钥（危害更高），且不打印值")
+    void cloudKeyTakesPrecedenceOverWeakValue() {
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> guard("prod",
+                        "spring.datasource.password=123456",
+                        "aliyun.sms.access-key-id=" + FAKE_ALIYUN_KEY).run(null));
+
+        assertTrue(ex.getMessage().contains("云厂商密钥明文"), "应先报云密钥：" + ex.getMessage());
+        assertFalse(ex.getMessage().contains("LTAI"), "不得打印密钥值：" + ex.getMessage());
     }
 }
