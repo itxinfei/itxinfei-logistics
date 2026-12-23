@@ -3,7 +3,7 @@
 > 本文件每次会话自动加载，只放"必须最先知道"的路由与硬事实；细节一律下沉到 `docs/需求文档/` 子文档，勿内联重复内容。
 
 ## 0. 开工前必读（先读后写）
-0. 🔴 **先读 `.ai/ENTRY.md`**——按任务查该读哪几份；`docs/` 下 182 份 md **不要遍历**；`docs/需求文档/_archive/`、`docs/new/`、`docs/architecture/` 是史料，禁止作为实现依据。
+0. 🔴 **先读 `.ai/ENTRY.md`**——按任务查该读哪几份；`docs/` 下 95 份 md **不要遍历**；史料（`_archive/`、`docs/new/`、`docs/architecture/` 等，共 110 份）已于 2026-12-23 清理，备份在仓库外 `D:\MyCode\_docs-backup-20261223\`。
 1. `06-开发规范与需求规格说明书.md`（SRS）第 1 章——宪法级红线，最高优先级。
 2. `12-ClaudeCode开发纪律与红线.md`——摘要 + 七条硬事实 + §8 横切基线红线 **9 条**（§8.1~8.4、8.6~8.10 有效；§8.5 已撤回，必读）。
 3. `00-索引.md`——需求文档总入口，按需检索其余文档。
@@ -176,7 +176,7 @@ compose 静态校验：19 个服务、22 个宿主端口无重复映射，health
 
 | 用途 | Cloudflare Pages（主） | GitHub Pages（镜像，过渡保留） | 目录 |
 | --- | --- | --- | --- |
-| 官网 | `https://itxinfei-logistics.pages.dev/`（Astro 官网待迁 CF，暂以 GitHub 为准） | `https://itxinfei.github.io/itxinfei-logistics/` | `docs/index.html` |
+| 官网 | `https://itxinfei-logistics.pages.dev/`（Astro 官网，2026-12-23 实测已在 CF 运行） | `https://itxinfei.github.io/itxinfei-logistics/` | `docs/index.html` |
 | 后台管理端演示 | `https://itxinfei-logistics.pages.dev/demo/admin/` | `https://itxinfei.github.io/itxinfei-logistics/demo/admin/` | `docs/demo/admin/`（`vite build --mode demo`） |
 | 客户端 H5 | `https://itxinfei-logistics.pages.dev/demo/app/customer/` | `https://itxinfei.github.io/itxinfei-logistics/demo/app/customer/` | `docs/demo/app/customer/` |
 | 快递员端 | `https://itxinfei-logistics.pages.dev/demo/app/courier/` | `https://itxinfei.github.io/itxinfei-logistics/demo/app/courier/` | `docs/demo/app/courier/` |

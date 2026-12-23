@@ -6,9 +6,10 @@
 | --- | --- |
 | 数据库 | MySQL 8.4.13 |
 | 库名 | `xinfei_tms`（单库多租户） |
-| 表数 | **115 张**（2026-12-20 dev 库 `information_schema` 实测） |
-| 其中业务表 | 109 张 |
-| 其中备份/遗留/迁移记录 | 6 张：`_bak_sys_org_vlg03`、`sys_menu_bak_20261216`、`sys_menu_legacy_20261013`、`pd_schedule_exception_order`、`payment_order_legacy`、`schema_migrations` |
+| 表数 | **126 张**（2026-12-22 运行库 `information_schema` 实测；dev 库 124 张业务表，缺 `terminal_route_snapshot`） |
+| 其中业务/基础表 | 125 张 |
+| 其中迁移记账表 | 1 张：`schema_migrations`（create-migration 工具用） |
+| 备份/旧代号残留 | 0 张（8 张备份表 + 1 张旧代号残留表已于 2026-12-22 清理，备份见 `D:\MyCode\mysql_backup\cleanup_20261222\`） |
 | 字符集 | `utf8mb4` / `utf8mb4_0900_ai_ci` |
 | 分库策略 | 起步单库，表前缀即未来垂直拆库的边界 |
 
