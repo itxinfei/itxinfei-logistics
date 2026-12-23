@@ -15,6 +15,7 @@ import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -66,7 +67,13 @@ public class XfCarrierServiceImpl extends ServiceImpl<XfCarrierMapper, XfCarrier
             carrier.setStatus(carrier.getStatus() == null ? XfCarrier.STATUS_ACTIVE : carrier.getStatus());
             carrier.setCreateBy(operator);
             carrier.setCreateTime(now);
-            save(carrier);
+            try {
+                save(carrier);
+            } catch (DuplicateKeyException e) {
+                // 并发建档被 uk_tenant_code 拦截，转成业务提示而不是 500
+                log.info("承运商并发建档触发唯一键: code={}", carrier.getCode());
+                throw new IllegalArgumentException("承运商编码已存在：" + carrier.getCode());
+            }
         } else {
             XfCarrier exists = getById(carrier.getId());
             if (exists == null) {
@@ -74,7 +81,12 @@ public class XfCarrierServiceImpl extends ServiceImpl<XfCarrierMapper, XfCarrier
             }
             carrier.setUpdateBy(operator);
             carrier.setUpdateTime(now);
-            updateById(carrier);
+            try {
+                updateById(carrier);
+            } catch (DuplicateKeyException e) {
+                log.info("承运商改编码触发唯一键: id={}, code={}", carrier.getId(), carrier.getCode());
+                throw new IllegalArgumentException("承运商编码已存在：" + carrier.getCode());
+            }
         }
         return carrier;
     }

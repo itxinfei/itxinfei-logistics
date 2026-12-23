@@ -9,7 +9,9 @@ import com.itxinfei.logistics.entity.truck.XfTruck;
 import com.itxinfei.logistics.mapper.truck.XfTruckMapper;
 import com.itxinfei.logistics.service.truck.IPdTruckService;
 import com.itxinfei.logistics.common.utils.PageQuery;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -18,12 +20,28 @@ import java.util.List;
 /**
  * 车辆 服务实现类
  */
+@Slf4j
 @Service
 public class XfTruckServiceImpl extends ServiceImpl<XfTruckMapper, XfTruck> implements IPdTruckService {
 
     @Override
     public XfTruck saveTruck(XfTruck xfTruck) {
-        baseMapper.insert(xfTruck);
+        if (StringUtils.isNotBlank(xfTruck.getLicensePlate())) {
+            // 同一车牌在租户内唯一（uk_tenant_plate 兜底并发）
+            Long dup = lambdaQuery()
+                    .eq(XfTruck::getLicensePlate, xfTruck.getLicensePlate())
+                    .count();
+            if (dup != null && dup > 0) {
+                throw new IllegalArgumentException("车牌号已存在：" + xfTruck.getLicensePlate());
+            }
+        }
+        try {
+            baseMapper.insert(xfTruck);
+        } catch (DuplicateKeyException e) {
+            // 并发建档被唯一键拦截，转成业务提示而不是 500
+            log.info("车辆并发建档触发唯一键: licensePlate={}", xfTruck.getLicensePlate());
+            throw new IllegalArgumentException("车牌号已存在：" + xfTruck.getLicensePlate());
+        }
         return xfTruck;
     }
 

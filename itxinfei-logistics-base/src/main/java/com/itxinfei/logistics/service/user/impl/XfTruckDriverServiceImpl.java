@@ -8,7 +8,9 @@ import com.itxinfei.logistics.entity.user.XfTruckDriver;
 import com.itxinfei.logistics.mapper.user.XfTruckDriverMapper;
 import com.itxinfei.logistics.service.user.IPdTruckDriverService;
 import com.itxinfei.logistics.common.utils.PageQuery;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -17,6 +19,7 @@ import java.util.List;
 /**
  * 司机 服务实现类
  */
+@Slf4j
 @Service
 public class XfTruckDriverServiceImpl extends ServiceImpl<XfTruckDriverMapper, XfTruckDriver>
         implements IPdTruckDriverService {
@@ -28,7 +31,14 @@ public class XfTruckDriverServiceImpl extends ServiceImpl<XfTruckDriverMapper, X
         if (existing != null) {
             xfTruckDriver.setId(existing.getId());
         }
-        saveOrUpdate(xfTruckDriver);
+        try {
+            saveOrUpdate(xfTruckDriver);
+        } catch (DuplicateKeyException e) {
+            // 「先查后插」在并发下两个请求都查不到、都去插，被 uk_tenant_user 拦截；
+            // 转成业务提示而不是 500
+            log.info("司机档案并发建档触发唯一键: userId={}", xfTruckDriver.getUserId());
+            throw new IllegalArgumentException("该账号已存在司机档案：" + xfTruckDriver.getUserId());
+        }
         return xfTruckDriver;
     }
 
