@@ -15,11 +15,15 @@ import java.time.LocalDateTime;
 
 /**
  * 会员
+ *
+ * <p><b>autoResultMap = true 是必需的</b>：MyBatis-Plus 的 {@code @TableField(typeHandler = ...)} 只在
+ * insert/update 的 {@code #{\}} 参数绑定上生效；查询结果映射必须由自动生成的 resultMap 携带 typeHandler
+ * 才会解密。缺了这个属性，写入是密文、读出来也是密文。</p>
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
 @Accessors(chain = true)
-@TableName("member_info")
+@TableName(value = "member_info", autoResultMap = true)
 public class Member implements Serializable {
 
     /**
