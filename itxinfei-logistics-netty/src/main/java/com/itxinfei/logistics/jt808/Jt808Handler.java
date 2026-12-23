@@ -112,10 +112,19 @@ public class Jt808Handler extends SimpleChannelInboundHandler<byte[]> {
         entity.setTenantId(String.valueOf(defaultTenantId));
 
         String json = JSON.toJSONString(entity);
-        rabbitSender.sendGpsTrace(truckId, json);
-        log.info("[JT808] 位置已投递 truckId={} lng={} lat={} speed={}km/h time={}",
-                truckId, entity.getLng(), entity.getLat(), report.speedKmh(), entity.getCurrentTime());
-        reply(ctx, parsed, 0);
+        // 异步投递：EventLoop 不阻塞在 MQ IO 上；按真实结果回应答码（0 成功 / 1 失败）
+        rabbitSender.sendGpsTraceAsync(truckId, json).whenComplete((sent, ex) -> {
+            boolean ok = ex == null && Boolean.TRUE.equals(sent);
+            log.info("[JT808] 位置投递{} truckId={} lng={} lat={} speed={}km/h time={}",
+                    ok ? "成功" : "失败", truckId, entity.getLng(), entity.getLat(),
+                    report.speedKmh(), entity.getCurrentTime());
+            Runnable replyTask = () -> reply(ctx, parsed, ok ? 0 : 1);
+            if (ctx.executor().inEventLoop()) {
+                replyTask.run();
+            } else {
+                ctx.executor().execute(replyTask);
+            }
+        });
     }
 
     /**

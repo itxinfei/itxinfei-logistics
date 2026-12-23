@@ -42,8 +42,9 @@ private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(Jt
         // 用打印版 sender 替换 MQ 发送，验证 handler 组装的报文内容
         RabbitSender stub = new RabbitSender() {
             @Override
-            public void sendGpsTrace(String truckId, String message) {
+            public java.util.concurrent.CompletableFuture<Boolean> sendGpsTraceAsync(String truckId, String message) {
                 log.info("[冒烟台] 捕获到轨迹消息 truckId={} json={}", truckId, message);
+                return java.util.concurrent.CompletableFuture.completedFuture(true);
             }
         };
         Jt808Handler handler = new Jt808Handler(stub);

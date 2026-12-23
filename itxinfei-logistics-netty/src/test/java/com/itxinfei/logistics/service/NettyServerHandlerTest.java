@@ -38,6 +38,9 @@ class NettyServerHandlerTest {
 
     /** 每个用例独立建链，避免 Sharable handler 的活跃连接组互相污染 */
     private static EmbeddedChannel newChannel(RabbitSender sender) {
+        // 异步投递用已完成 Future 打桩：回调在调用线程同步执行，ACK 断言保持确定性
+        org.mockito.Mockito.when(sender.sendGpsTraceAsync(any(), any()))
+                .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
         NettyServerHandler h = new NettyServerHandler(sender);
         ReflectionTestUtils.setField(h, "defaultTenantId", 1L);
         return new EmbeddedChannel(h);
@@ -53,7 +56,7 @@ class NettyServerHandlerTest {
 
         assertEquals("OK\n", channel.readOutbound());
         ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-        verify(rabbitSender).sendGpsTrace(eq("truck-001"), captor.capture());
+        verify(rabbitSender).sendGpsTraceAsync(eq("truck-001"), captor.capture());
         JSONObject sent = JSON.parseObject(captor.getValue());
         assertEquals(LocationSource.NETTY_TCP.getCode(), sent.getString("source"), "TCP 入口默认来源");
         assertEquals(CoordSystem.BD09.getCode(), sent.getString("coordSystem"), "TCP 入口默认坐标系");
@@ -75,7 +78,7 @@ class NettyServerHandlerTest {
 
         assertEquals("OK\n", channel.readOutbound());
         ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-        verify(rabbitSender).sendGpsTrace(eq("courier-02"), captor.capture());
+        verify(rabbitSender).sendGpsTraceAsync(eq("courier-02"), captor.capture());
         JSONObject sent = JSON.parseObject(captor.getValue());
         assertEquals("JT808", sent.getString("source"));
         assertEquals("WGS84", sent.getString("coordSystem"));
@@ -110,7 +113,7 @@ class NettyServerHandlerTest {
             channel.writeInbound(body);
             assertEquals("ERR:bad-request\n", channel.readOutbound(), "非法报文应回 ERR：" + body);
         }
-        verify(rabbitSender, never()).sendGpsTrace(any(), any());
+        verify(rabbitSender, never()).sendGpsTraceAsync(any(), any());
         channel.finish();
     }
 
@@ -123,7 +126,7 @@ class NettyServerHandlerTest {
         channel.writeInbound(VALID_JSON + "\n");
 
         assertEquals("OK\n", channel.readOutbound());
-        verify(rabbitSender).sendGpsTrace(eq("truck-001"), any());
+        verify(rabbitSender).sendGpsTraceAsync(eq("truck-001"), any());
         channel.finish();
     }
 

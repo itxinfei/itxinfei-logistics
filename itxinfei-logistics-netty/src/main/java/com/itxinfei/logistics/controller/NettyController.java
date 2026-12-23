@@ -74,7 +74,11 @@ public class NettyController {
             return Result.error(400, "数据来源 source 非法，可选值: MOBILE/PDA/JT808/NETTY_TCP/HTTP");
         }
         String message = JSON.toJSONString(locationEntity);
-        rabbitSender.sendGpsTrace(locationEntity.getBusinessId(), message);
+        boolean sent = rabbitSender.sendGpsTrace(locationEntity.getBusinessId(), message);
+        if (!sent) {
+            log.error("HTTP接口方式推送位置信息到RabbitMQ失败: businessId={}", locationEntity.getBusinessId());
+            return Result.error(500, "轨迹消息投递失败，请稍后重试");
+        }
         log.info("HTTP接口方式推送位置信息到RabbitMQ:{}", message);
         return Result.ok();
     }

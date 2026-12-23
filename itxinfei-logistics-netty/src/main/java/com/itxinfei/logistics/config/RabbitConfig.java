@@ -19,6 +19,11 @@ public class RabbitConfig {
     public static final String GPS_EXCHANGE = "xinfei.gps.exchange";
     public static final String GPS_QUEUE = "xinfei.gps.queue";
     public static final String GPS_ROUTING_KEY = "gps.#";
+    /**
+     * GPS 死信队列：消费重试耗尽的消息经主队列 DLX（默认交换机）落入这里，
+     * 避免一条永远处理不了的毒消息在主队列里无限重投、把单消费者卡死。
+     */
+    public static final String GPS_DLQ = "xinfei.gps.dlq";
 
     /**
      * GPS 轨迹交换机
@@ -31,12 +36,22 @@ public class RabbitConfig {
     }
 
     /**
-     * GPS 轨迹队列
+     * GPS 轨迹队列：绑定死信交换机（默认交换机），重试耗尽的消息按 {@link #GPS_DLQ} 路由进死信队列
      */
     @Bean
     public Queue gpsQueue() {
         return QueueBuilder.durable(GPS_QUEUE)
+                .withArgument("x-dead-letter-exchange", "")
+                .withArgument("x-dead-letter-routing-key", GPS_DLQ)
                 .build();
+    }
+
+    /**
+     * GPS 死信队列：毒消息最终落点，人工排查后可重新投回主队列
+     */
+    @Bean
+    public Queue gpsDeadLetterQueue() {
+        return QueueBuilder.durable(GPS_DLQ).build();
     }
 
     /**

@@ -99,12 +99,24 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
             return;
         }
 
-        //发送至RabbitMQ队列
-        // RabbitSender.sendGpsTrace 内部已 catch 异常，不会抛出
+        // 发送至 RabbitMQ：发送在专用线程池执行，EventLoop 绝不阻塞在 MQ IO 上；
+        // 依据真实投递结果回 OK/ERR，发失败不再回 OK 造成轨迹静默丢失
         com.alibaba.fastjson2.JSONObject json = JSON.parseObject(message);
         String truckId = json.getString("businessId");
-        rabbitSender.sendGpsTrace(truckId, message);
-        ctx.writeAndFlush("OK\n");
+        rabbitSender.sendGpsTraceAsync(truckId, message)
+                .whenComplete((sent, ex) -> {
+                    boolean ok = ex == null && Boolean.TRUE.equals(sent);
+                    Runnable reply = () -> {
+                        if (ctx.channel().isActive()) {
+                            ctx.writeAndFlush(ok ? "OK\n" : "ERR:mq-send-failed\n");
+                        }
+                    };
+                    if (ctx.executor().inEventLoop()) {
+                        reply.run();
+                    } else {
+                        ctx.executor().execute(reply);
+                    }
+                });
     }
 
     /**

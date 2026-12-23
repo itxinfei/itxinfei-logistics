@@ -242,45 +242,97 @@ public class RabbitGpsTraceConsumer {
     // 2026-12-10：字段级 @Value 改为 GpsAlertSettings 运行期读取，
     // 取值优先级 sys_config（管理端「参数配置」可改）→ yml/环境变量 → 代码默认值，改完 30 秒内生效免重启。
 
+    /** 单条消息最大处理次数：超过即投死信，避免毒消息无限重投 */
+    private static final int MAX_CONSUME_ATTEMPTS = 3;
+
+    /** 重试间隔（毫秒）：短退避等瞬时抖动过去，又不长时间占着消费者 */
+    private static final long RETRY_BACKOFF_MS = 200L;
+
     /**
-     * 消费GPS轨迹数据
-     * 用手动ack，处理成功才ack，失败就nack并重新入队
+     * 消费GPS轨迹数据（手动 ack）
+     *
+     * <p>失败处理口径：先原地重试 {@value #MAX_CONSUME_ATTEMPTS} 次（等 DB/网络瞬时抖动），
+     * 仍失败则 {@code basicNack(requeue=false)}，经主队列 DLX 落入死信队列。
+     * 不再无限重新入队——一条永远处理不了的消息会一直占用单消费者，把整条轨迹链路堵死。</p>
      */
     @RabbitListener(queues = "xinfei.gps.queue")
     public void consumeGpsTrace(Message message, Channel channel) {
+        long deliveryTag = message.getMessageProperties().getDeliveryTag();
+        boolean handled = false;
+        for (int attempt = 1; attempt <= MAX_CONSUME_ATTEMPTS; attempt++) {
+            try {
+                doConsumeGpsTrace(message);
+                handled = true;
+                break;
+            } catch (Exception e) {
+                if (e instanceof PoisonMessageAckException) {
+                    // 伪造报文：按已处理 ack 丢弃，不重试、不投死信
+                    handled = true;
+                    break;
+                }
+                log.error("[GPS落库] 第{}次处理失败: msg={}, err={}", attempt,
+                        new String(message.getBody(), StandardCharsets.UTF_8), e.getMessage(), e);
+                if (attempt < MAX_CONSUME_ATTEMPTS) {
+                    sleepQuietly(RETRY_BACKOFF_MS);
+                }
+            }
+        }
+        if (handled) {
+            try {
+                channel.basicAck(deliveryTag, false);
+                log.debug("[GPS落库] 处理成功并ack: deliveryTag={}", deliveryTag);
+            } catch (Exception e) {
+                log.error("[GPS落库] ack失败: deliveryTag={}", deliveryTag, e);
+            }
+            return;
+        }
         try {
-            LocationEntity location = JSON.parseObject(message.getBody(), LocationEntity.class);
-            // A18 最小集：车辆 ID 必须真实存在，伪造报文 ack 丢弃（不重回队列，伪消息无重试价值）
-            if (!isTrustedBusinessId(location)) {
-                log.warn("[GPS防伪造] 拒收车辆ID不存在/非法的轨迹报文: businessId={}, source={}",
-                        location.getBusinessId(), location.getSource());
-                channel.basicAck(message.getMessageProperties().getDeliveryTag(), false);
-                return;
-            }
-            // 安全边界（《69》A18 同族）：TCP 设备无身份认证，报文携带的 tenantId 不可信，
-            // 禁止据其设定多租户上下文，否则可跨租户写轨迹/告警。当前统一回落默认租户并告警；
-            // 精确归属待 itxinfei-logistics-base 提供「按车辆反查租户」能力后收口。
-            if (StringUtils.hasText(location.getTenantId())) {
-                log.warn("[GPS消费] 报文携带 tenantId={} 已忽略（TCP 入口不可信），回落默认租户 {}",
-                        location.getTenantId(), defaultTenantId);
-            }
-            TenantContextHolder.setTenantId(defaultTenantId);
+            channel.basicNack(deliveryTag, false, false);
+        } catch (Exception ex) {
+            log.error("[GPS落库] nack失败", ex);
+        }
+    }
+
+    private void doConsumeGpsTrace(Message message) {
+        LocationEntity location = JSON.parseObject(message.getBody(), LocationEntity.class);
+        // A18 最小集：车辆 ID 必须真实存在，伪造报文 ack 丢弃（不重回队列，伪消息无重试价值）
+        if (!isTrustedBusinessId(location)) {
+            log.warn("[GPS防伪造] 拒收车辆ID不存在/非法的轨迹报文: businessId={}, source={}",
+                    location.getBusinessId(), location.getSource());
+            // 伪消息直接标记为已处理（ack），避免它每次重试都打一次远程查证
+            throw new PoisonMessageAckException();
+        }
+        // 安全边界（《69》A18 同族）：TCP 设备无身份认证，报文携带的 tenantId 不可信，
+        // 禁止据其设定多租户上下文，否则可跨租户写轨迹/告警。当前统一回落默认租户并告警；
+        // 精确归属待 itxinfei-logistics-base 提供「按车辆反查租户」能力后收口。
+        if (StringUtils.hasText(location.getTenantId())) {
+            log.warn("[GPS消费] 报文携带 tenantId={} 已忽略（TCP 入口不可信），回落默认租户 {}",
+                    location.getTenantId(), defaultTenantId);
+        }
+        TenantContextHolder.setTenantId(defaultTenantId);
+        try {
             LocationRecord locationRecord = buildLocationRecord(location);
             if (locationRecord != null) {
                 locationRecordService.save(locationRecord);
             }
-            channel.basicAck(message.getMessageProperties().getDeliveryTag(), false);
-            log.debug("[GPS落库] 单条写入成功并ack: businessId={}", location.getBusinessId());
-        } catch (Exception e) {
-            log.error("[GPS落库] 消息处理失败，nack并重新入队: msg={}", new String(message.getBody(), StandardCharsets.UTF_8), e);
-            try {
-                channel.basicNack(message.getMessageProperties().getDeliveryTag(), false, true);
-            } catch (Exception ex) {
-                log.error("[GPS落库] nack失败", ex);
-            }
         } finally {
             // 线程会被容器复用，必须清理避免串租户
             TenantContextHolder.clear();
+        }
+    }
+
+    /**
+     * 伪报文专用信号：直接 ack 丢弃，不走重试（重试也无法变成合法报文）。
+     */
+    private static final class PoisonMessageAckException extends RuntimeException {
+    }
+
+    private static void sleepQuietly(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("GPS消费重试等待被中断", e);
         }
     }
 
@@ -336,20 +388,27 @@ public class RabbitGpsTraceConsumer {
         String cacheKey = location.getBusinessId() + "#" + location.getType();
         List<LocationEntity> tracePoints = TRACE_CACHE.computeIfAbsent(cacheKey, k ->
             Collections.synchronizedList(new LinkedList<>()));
-        boolean sameAsLast;
+        // 锁只保护轨迹列表本身的读写；异常检测放到锁外执行——checkAnomalies 内含
+        // 跨服务 Feign（work 终点坐标/到场打卡）与告警落库，留在锁内会让同一批轨迹点
+        // 互相排队等远程调用，高并发下整条链路被拖慢。检测用不可变快照，避免并发读写。
+        int detectWindow = Math.max(3, gpsAlertSettings.stayCheckWindow());
+        List<LocationEntity> recentPoints;
         synchronized (tracePoints) {
-            sameAsLast = !tracePoints.isEmpty() && isSameNaturalPoint(tracePoints.get(tracePoints.size() - 1), location);
+            boolean sameAsLast = !tracePoints.isEmpty()
+                    && isSameNaturalPoint(tracePoints.get(tracePoints.size() - 1), location);
             if (!sameAsLast) {
                 tracePoints.add(location);
                 if (tracePoints.size() > MAX_CACHE_SIZE) {
                     tracePoints.remove(0);
                 }
             }
-            long count = TRACE_COUNT.incrementAndGet();
-            log.debug("[GPS消费] 轨迹点接收(WGS84): businessId={}, lng={}, lat={}, source={}, 累计处理: {}",
-                    location.getBusinessId(), location.getLng(), location.getLat(), location.getSource(), count);
-            checkAnomalies(location, cacheKey, tracePoints);
+            int from = Math.max(0, tracePoints.size() - detectWindow);
+            recentPoints = List.copyOf(tracePoints.subList(from, tracePoints.size()));
         }
+        long count = TRACE_COUNT.incrementAndGet();
+        log.debug("[GPS消费] 轨迹点接收(WGS84): businessId={}, lng={}, lat={}, source={}, 累计处理: {}",
+                location.getBusinessId(), location.getLng(), location.getLat(), location.getSource(), count);
+        checkAnomalies(location, cacheKey, recentPoints);
 
         if ("truck".equalsIgnoreCase(location.getType())) {
             boolean heartbeatOk = truckBaseClient.updateHeartbeat(location.getBusinessId(), LocalDateTime.now());
