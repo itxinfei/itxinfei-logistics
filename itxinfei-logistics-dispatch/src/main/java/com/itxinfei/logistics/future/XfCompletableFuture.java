@@ -153,8 +153,10 @@ public class XfCompletableFuture {
         if (areaSet == null || areaSet.isEmpty()) {
             return CompletableFuture.completedFuture(new HashMap<>());
         }
-        List<AreaDTO> result = api.findAll(parentId, new ArrayList<>(areaSet));
+        // P1 #7：原实现先在提交线程同步远程取数、再异步转 Map，等于把 Feign 往返搬回了主流程；
+        // 改为整体丢进异步任务，让"取数 + 转 Map"都发生在池内
         return AsyncRequestHeaders.supplyAsync(() -> {
+                    List<AreaDTO> result = api.findAll(parentId, new ArrayList<>(areaSet));
                     if (result == null) {
                         return new HashMap<Long, AreaDTO>();
                     }

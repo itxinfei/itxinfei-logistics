@@ -38,14 +38,16 @@ import java.util.Objects;
 public class NettyServerHandler extends ChannelInboundHandlerAdapter {
 
     /**
-     * 最大活跃连接数（GPS 设备长连接，按单节点千级预留；超限直接拒绝新连接）
+     * 最大活跃连接数（P1 #14：原硬编码 1000，改为可配；GPS 设备长连接，超限直接拒绝新连接）
      */
-    private static final int MAX_CONNECTIONS = 1000;
+    @Value("${netty.max-connections:1000}")
+    private int maxConnections;
 
     /**
-     * 读空闲秒数（与 NettyServer 中 IdleStateHandler 的 120s 保持一致，仅用于日志）
+     * 读空闲秒数（P1 #14：与 {@code NettyServer} 的 IdleStateHandler 共用同一配置键，避免两处漂移；仅用于日志文案）
      */
-    private static final int READ_IDLE_SECONDS = 120;
+    @Value("${netty.reader-idle-seconds:120}")
+    private int readIdleSeconds;
 
     /**
      * 活跃连接组（ChannelGroup 会在连接关闭后自动移除，手动 remove 仅用于日志计数即时准确）
@@ -68,9 +70,9 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
     @Override
     public void channelActive(ChannelHandlerContext ctx) {
         // 连接上限保护，防止异常设备重连风暴耗尽文件句柄
-        if (activeChannels.size() >= MAX_CONNECTIONS) {
+        if (activeChannels.size() >= maxConnections) {
             log.warn("[TCP连接] 活跃连接数已达上限 {}，拒绝新连接: remote={}",
-                    MAX_CONNECTIONS, ctx.channel().remoteAddress());
+                    maxConnections, ctx.channel().remoteAddress());
             ctx.writeAndFlush("ERR:too-many-connections\n");
             ctx.close();
             return;
@@ -91,19 +93,21 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
     public void channelRead(ChannelHandlerContext ctx, Object msg) {
         // msg 已是去掉换行符的整行字符串，不存在半包/粘包问题
         String line = (String) msg;
-        log.info("[TCP上报] 收到报文: remote={}, body={}", ctx.channel().remoteAddress(), line);
+        // P1 #15：高频上报下逐帧 info 刷盘是纯浪费，降 debug（异常/拒收分支仍保留 warn）
+        log.debug("[TCP上报] 收到报文: remote={}, body={}", ctx.channel().remoteAddress(), line);
 
-        String message = parseMessage(line);
+        LocationEntity message = parseMessage(line);
         if (message == null) {
             ctx.writeAndFlush("ERR:bad-request\n");
             return;
         }
 
         // 发送至 RabbitMQ：发送在专用线程池执行，EventLoop 绝不阻塞在 MQ IO 上；
-        // 依据真实投递结果回 OK/ERR，发失败不再回 OK 造成轨迹静默丢失
-        com.alibaba.fastjson2.JSONObject json = JSON.parseObject(message);
-        String truckId = json.getString("businessId");
-        rabbitSender.sendGpsTraceAsync(truckId, message)
+        // 依据真实投递结果回 OK/ERR，发失败不再回 OK 造成轨迹静默丢失。
+        // P1 #15：直接复用 parseMessage 解析出的实体与默认值，不再二次 JSON.parseObject
+        String businessId = message.getBusinessId();
+        String payload = JSON.toJSONString(message);
+        rabbitSender.sendGpsTraceAsync(businessId, payload)
                 .whenComplete((sent, ex) -> {
                     boolean ok = ex == null && Boolean.TRUE.equals(sent);
                     Runnable reply = () -> {
@@ -126,9 +130,9 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
      * 后续接 JT/T 808 北斗终端时，按协议解析后改为 source=JT808 + coordSystem=CGCS2000。</p>
      *
      * @param body 已按行切分的报文原文
-     * @return 校验通过后可直接发 RabbitMQ 的 JSON 字符串；非法返回 null
+     * @return 校验通过并补齐默认值的实体（调用方直接序列化即可投递）；非法返回 null
      */
-    private String parseMessage(String body) {
+    private LocationEntity parseMessage(String body) {
         if (body == null || body.trim().isEmpty()) {
             log.warn("[TCP上报] 报文为空");
             return null;
@@ -174,7 +178,7 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
             message.setTenantId(String.valueOf(defaultTenantId));
         }
 
-        return JSON.toJSONString(message);
+        return message;
     }
 
     @Override
@@ -189,7 +193,7 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
             // 读空闲超时：设备长时间无上报，判定为僵死连接，主动关闭释放资源。
             // 车辆在线状态不依赖连接本身，而由心跳超时扫描 base_truck.last_heartbeat_time 置离线。
             log.warn("[TCP连接] 读空闲 {}s 无数据，关闭连接: remote={}",
-                    READ_IDLE_SECONDS, ctx.channel().remoteAddress());
+                    readIdleSeconds, ctx.channel().remoteAddress());
             ctx.close();
             return;
         }

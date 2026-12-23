@@ -74,19 +74,35 @@ public class RabbitGpsTraceConsumer {
     private WorkTaskTransportClient workTaskTransportClient;
 
     /**
-     * 连续超围栏计数（key=运输任务ID，《79》卡 H-3）：单点越界多为 GPS 漂移，
-     * 连续 N 次（gps.alert.fence-deviate-times）才判偏航；进圈即清零。
+     * 连续超围栏计数与「已到场打卡」标记的状态载体（P1 #5）。
+     *
+     * <p>原先是两个 static {@code ConcurrentHashMap}，只在本进程生效。P2 #16 给该队列开
+     * concurrency（多线程消费）之后，同一队列会并发消费，且多实例部署时各实例各算各的计数：
+     * 轻则偏航判定抖动/重复告警，重则每实例都 POST 一次到场打卡（虽 work 侧按
+     * {@code actual_arrival_time IS NULL} 幂等，但白打远程调用）。故迁到 Redis，键带 6 小时 TTL
+     * 自动过期，任务结束后不残留。</p>
+     *
+     * <p>取舍：{@link #TRACE_CACHE} 仍保留本地——它只是单车轨迹的滑动检测窗口，
+     * RabbitMQ 重平衡只会损失窗口连续性，不影响正确性，为它引入 Redis 复杂度不划算。</p>
+     *
+     * <p>降级口径：Redis 未装配或抖动时退回下面的本地 Map，宁可偶尔漏一次远程短路，
+     * 也不让判定链路整体失效。</p>
      */
-    private static final Map<Long, Integer> FENCE_OUTSIDE_COUNTER = new ConcurrentHashMap<>();
+    private static final String REDIS_KEY_FENCE_COUNTER = "xf:logistics:gps:fence:cnt:";
+    private static final String REDIS_KEY_ARRIVAL_STAMPED = "xf:logistics:gps:arrival:stamped:";
 
-    /**
-     * 本地已打卡任务（key=运输任务ID，value=打卡时刻）：避免每个轨迹点都跨服务 POST 一次。
-     * work 侧本身按 actual_arrival_time IS NULL 幂等，这里只是省调用。
-     */
-    private static final Map<Long, Long> ARRIVAL_STAMPED = new ConcurrentHashMap<>();
-
-    /** 本地状态保留时长：6 小时后清掉，任务结束后不再占内存 */
+    /** 本地状态保留时长：6 小时（与 Redis TTL 同值），任务结束后不再占内存 */
     private static final long FENCE_STATE_TTL_MS = 6 * 60 * 60 * 1000L;
+
+    /** Redis 模板：未引入 data-redis starter 时为 null，走本地降级 */
+    @Autowired(required = false)
+    private org.springframework.data.redis.core.StringRedisTemplate redisTemplate;
+
+    /** Redis 不可用时的本地降级计数 */
+    private final Map<Long, Integer> localFenceCounter = new ConcurrentHashMap<>();
+
+    /** Redis 不可用时的本地降级「已打卡」标记 */
+    private final Map<Long, Long> localArrivalStamped = new ConcurrentHashMap<>();
 
     /** 告警阈值运行期读取（sys_config 热生效，见 GpsAlertSettings） */
     @Autowired
@@ -209,10 +225,11 @@ public class RabbitGpsTraceConsumer {
         });
         log.info("[GPS清理] 内存缓存清理完成，剩余业务对象数: {}", TRACE_CACHE.size());
 
-        // 围栏状态清理（《79》卡 H-3）：任务结束后这两张表不应无限增长
+        // 围栏状态清理（《79》卡 H-3）：Redis 侧键带 6h TTL 自动过期，无需扫描删除；
+        // 这里只清「Redis 不可用」时残留的本地降级状态，避免其无限增长
         long fenceStateThreshold = System.currentTimeMillis() - FENCE_STATE_TTL_MS;
-        FENCE_OUTSIDE_COUNTER.clear();
-        ARRIVAL_STAMPED.entrySet().removeIf(entry -> entry.getValue() < fenceStateThreshold);
+        localFenceCounter.clear();
+        localArrivalStamped.entrySet().removeIf(entry -> entry.getValue() < fenceStateThreshold);
 
         int retention = gpsAlertSettings.traceRetentionDays();
         if (retention > 0) {
@@ -228,6 +245,83 @@ public class RabbitGpsTraceConsumer {
             } finally {
                 TenantContextHolder.clear();
             }
+        }
+    }
+
+    // ===== P1 #5 围栏协调态的 Redis 读写（含本地降级） =====
+
+    /** 连续超围栏计数 +1，返回自增后的值 */
+    private int fenceCounterIncr(Long taskId) {
+        if (redisTemplate == null) {
+            return localFenceCounter.merge(taskId, 1, Integer::sum);
+        }
+        try {
+            Long value = redisTemplate.opsForValue().increment(REDIS_KEY_FENCE_COUNTER + taskId);
+            redisTemplate.expire(REDIS_KEY_FENCE_COUNTER + taskId,
+                    FENCE_STATE_TTL_MS, TimeUnit.MILLISECONDS);
+            return value == null ? 1 : value.intValue();
+        } catch (Exception e) {
+            log.warn("[GPS围栏] Redis 计数失败，降级本地内存: taskId={}", taskId, e);
+            return localFenceCounter.merge(taskId, 1, Integer::sum);
+        }
+    }
+
+    /** 进圈清零偏航计数 */
+    private void fenceCounterReset(Long taskId) {
+        if (redisTemplate == null) {
+            localFenceCounter.put(taskId, 0);
+            return;
+        }
+        try {
+            redisTemplate.opsForValue().set(REDIS_KEY_FENCE_COUNTER + taskId, "0",
+                    java.time.Duration.ofMillis(FENCE_STATE_TTL_MS));
+        } catch (Exception e) {
+            log.warn("[GPS围栏] Redis 清零失败，降级本地内存: taskId={}", taskId, e);
+            localFenceCounter.put(taskId, 0);
+        }
+    }
+
+    /** 离场后移除计数，避免键长期驻留 */
+    private void fenceCounterRemove(Long taskId) {
+        if (redisTemplate == null) {
+            localFenceCounter.remove(taskId);
+            return;
+        }
+        try {
+            redisTemplate.delete(REDIS_KEY_FENCE_COUNTER + taskId);
+        } catch (Exception e) {
+            log.warn("[GPS围栏] Redis 删除失败，降级本地内存: taskId={}", taskId, e);
+            localFenceCounter.remove(taskId);
+        }
+    }
+
+    /** 是否已打过「到场」标记（多实例共享，防重复 POST） */
+    private boolean arrivalStampedContains(Long taskId) {
+        if (redisTemplate == null) {
+            return localArrivalStamped.containsKey(taskId);
+        }
+        try {
+            return Boolean.TRUE.equals(
+                    redisTemplate.hasKey(REDIS_KEY_ARRIVAL_STAMPED + taskId));
+        } catch (Exception e) {
+            log.warn("[GPS到场] Redis 查询失败，降级本地内存: taskId={}", taskId, e);
+            return localArrivalStamped.containsKey(taskId);
+        }
+    }
+
+    /** 打上「到场」标记并刷新 TTL */
+    private void arrivalStampedPut(Long taskId) {
+        long now = System.currentTimeMillis();
+        if (redisTemplate == null) {
+            localArrivalStamped.put(taskId, now);
+            return;
+        }
+        try {
+            redisTemplate.opsForValue().set(REDIS_KEY_ARRIVAL_STAMPED + taskId, String.valueOf(now),
+                    java.time.Duration.ofMillis(FENCE_STATE_TTL_MS));
+        } catch (Exception e) {
+            log.warn("[GPS到场] Redis 写入失败，降级本地内存: taskId={}", taskId, e);
+            localArrivalStamped.put(taskId, now);
         }
     }
 
@@ -490,7 +584,7 @@ public class RabbitGpsTraceConsumer {
      * 其"到场"由派件任务状态推进承担，不在本卡范围。</p>
      *
      * <p>性能：终点坐标走 {@link WorkTaskTransportClient} 的 5 分钟缓存，绝大多数点在本地命中，
-     * 不产生跨服务调用；已完成打卡的任务本地短路（{@link #ARRIVAL_STAMPED}），不会反复 POST。</p>
+     * 不产生跨服务调用；已完成打卡的任务经 {@link #arrivalStampedContains} 短路，不会反复 POST。</p>
      */
     private void checkFenceAndArrival(LocationEntity location) {
         if (!"truck".equalsIgnoreCase(location.getType())) {
@@ -518,26 +612,26 @@ public class RabbitGpsTraceConsumer {
 
             if (distanceMeters <= radiusMeters) {
                 // 进圈：清偏航计数
-                FENCE_OUTSIDE_COUNTER.remove(taskId);
-                if (target.alreadyArrived() || ARRIVAL_STAMPED.containsKey(taskId)) {
-                    ARRIVAL_STAMPED.putIfAbsent(taskId, System.currentTimeMillis());
+                fenceCounterRemove(taskId);
+                if (target.alreadyArrived() || arrivalStampedContains(taskId)) {
+                    arrivalStampedPut(taskId);
                     return;
                 }
                 boolean stamped = workTaskTransportClient.markArrive(taskId);
                 if (stamped) {
-                    ARRIVAL_STAMPED.put(taskId, System.currentTimeMillis());
+                    arrivalStampedPut(taskId);
                     log.info("[GPS到场打卡] 运输任务[{}]距终点{}m 内自动打卡（不替代 POD）",
                             taskId, Math.round(distanceMeters));
                 }
                 return;
             }
 
-            int outsideTimes = FENCE_OUTSIDE_COUNTER.merge(taskId, 1, Integer::sum);
+            int outsideTimes = fenceCounterIncr(taskId);
             int deviateTimes = gpsAlertSettings.fenceDeviateTimes();
             if (outsideTimes >= deviateTimes) {
                 // 触发后把计数归零：下一轮需要重新连续 N 次才再报，
                 // 既不会每点刷屏，也不会在真的持续偏航时只报一次
-                FENCE_OUTSIDE_COUNTER.put(taskId, 0);
+                fenceCounterReset(taskId);
                 gpsAlertService.alert("DEVIATE_ROUTE", location,
                         String.format("围栏偏航提醒: 连续%d次超出终点半径（距终点%.0fm，阈值%.0fm），运输任务=%s，位置=(%s, %s)",
                                 outsideTimes, distanceMeters, radiusMeters, taskId,

@@ -55,6 +55,33 @@ public class AsyncTaskConfig implements AsyncConfigurer {
     }
 
     /**
+     * 通知专用线程池（订单确认/揽收/交付的短信通知，P1 #6）。
+     *
+     * <p>为什么必须与 {@link #scheduleTaskExecutor()} 分开：原实现三个事件监听器用裸 {@code @Async}，
+     * 落到 {@link #getAsyncExecutor()} 返回的调度池；该池队列满时走 CallerRunsPolicy，
+     * 远程短信调用会改由<b>事件发布线程</b>（下单/确认主流程）自己执行，主流程被拖慢甚至阻塞。
+     * 独立池后，通知的饱和与失败只影响通知自身。</p>
+     *
+     * <p>拒绝策略仍用 CallerRuns：通知丢失不可接受，宁可让提交线程（已是异步事件线程）
+     * 自己跑一次，也不静默丢弃；池满即说明下游短信网关变慢，退化为同步发送是合理的背压。</p>
+     */
+    @Bean(name = "notificationExecutor")
+    public ThreadPoolTaskExecutor notificationExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(8);
+        // 有界队列：通知量突发时缓冲，不无限堆积撑爆内存
+        executor.setQueueCapacity(500);
+        executor.setThreadNamePrefix("notify-");
+        executor.setKeepAliveSeconds(60);
+        executor.setRejectedExecutionHandler(new java.util.concurrent.ThreadPoolExecutor.CallerRunsPolicy());
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(30);
+        executor.initialize();
+        return executor;
+    }
+
+    /**
      * 通用异步线程池（用于事件处理等）
      */
     @Bean(name = "commonAsyncExecutor")

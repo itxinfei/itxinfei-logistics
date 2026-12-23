@@ -59,6 +59,13 @@ public class RoutePlanServiceImpl extends ServiceImpl<RoutePlanMapper, RoutePlan
     private final OrderFeign orderFeign;
     private final TransportLineFeign transportLineFeign;
 
+    /**
+     * 单次排线订单条数上限（P1）：原实现按前端传入的订单列表整批 findByIds + saveBatch，
+     * 无上限时一次误操作可拖垮 Feign 与数据库（长事务、大 SQL）。超出直接拒绝并提示分批。
+     */
+    @org.springframework.beans.factory.annotation.Value("${route.plan.max-order-count:500}")
+    private int maxOrderCount;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public RoutePlanDetailDTO generate(RoutePlanGenerateDTO dto) {
@@ -70,6 +77,10 @@ public class RoutePlanServiceImpl extends ServiceImpl<RoutePlanMapper, RoutePlan
                 .collect(Collectors.toList());
         if (orderIds.isEmpty()) {
             throw new XfException("请先选择待排线订单");
+        }
+        if (orderIds.size() > maxOrderCount) {
+            throw new XfException("单次排线最多 " + maxOrderCount + " 单，当前 " + orderIds.size()
+                    + " 单，请分批提交（可在 route.plan.max-order-count 调整上限）");
         }
 
         List<OrderDTO> orders = orderFeign.findByIds(orderIds);

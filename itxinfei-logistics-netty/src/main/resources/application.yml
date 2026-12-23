@@ -12,6 +12,20 @@ server:
 netty:
   # 既有文本协议端口（一行一个 JSON），移动端/PDA 走这里
   port: ${NETTY_PORT:8194}
+  # ===== P1 #14 运行护栏（均可环境变量覆盖；默认值即代码 @Value 兜底）=====
+  # boss 线程数（仅 accept，0=Netty 默认 1）；worker 线程数（0=CPU*2）
+  boss-threads: ${NETTY_BOSS_THREADS:0}
+  worker-threads: ${NETTY_WORKER_THREADS:0}
+  # accept 队列长度（原硬编码 128，设备重连风暴易打满拒连）
+  so-backlog: ${NETTY_SO_BACKLOG:512}
+  # 读空闲秒数（与 NettyServerHandler 共用同一键，超时关僵死连接）
+  reader-idle-seconds: ${NETTY_READER_IDLE_SECONDS:120}
+  # 单帧最大字节数，超出直接拒（防超长报文撑爆解码缓冲）
+  max-frame-length: ${NETTY_MAX_FRAME_LENGTH:4096}
+  # ByteBuf 泄漏检测：disabled/simple/paranoid，排查期可临时开 paranoid
+  leak-detection-level: ${NETTY_LEAK_DETECTION_LEVEL:simple}
+  # 单节点最大活跃 TCP 连接（GPS 长连接重连风暴保护）
+  max-connections: ${NETTY_MAX_CONNECTIONS:1000}
 
 # JT/T 808 北斗终端接入网关（《79》卡 H-8 / BDS-02）
 # 硬件未到位，默认关闭；联调时置 JT808_ENABLED=true，再用 Jt808Simulator 模拟终端上报。
@@ -45,6 +59,13 @@ spring:
     listener:
       simple:
         acknowledge-mode: manual
+        # P2 #16：单消费者在「轨迹落库 + Feign 富化/告警」混合负载下吞吐不足，按设备规模并发消费。
+        # 并发后同一队列消息不保证顺序，围栏协调态已迁 Redis（P1 #5）保证跨线程/跨实例一致；
+        # TRACE_CACHE 为本地滑动窗口，重平衡只损失窗口连续性，不影响正确性。
+        concurrency: ${RABBITMQ_LISTENER_CONCURRENCY:4}
+        max-concurrency: ${RABBITMQ_LISTENER_MAX_CONCURRENCY:8}
+        # 预取上限：防止慢消费者一次囤积大量未 ack 消息（重平衡时造成重复消费）
+        prefetch: ${RABBITMQ_LISTENER_PREFETCH:50}
   # 2026-10-10：SB3.5/SCA2025 下 bootstrap 上下文默认关闭，bootstrap*.yml 不再被加载；
   # 远程配置改由 config.import 接入，姿势对齐已上线的 itxinfei-logistics-auth。optional = 远程缺失不阻断启动。
   config:

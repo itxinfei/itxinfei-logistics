@@ -77,6 +77,19 @@ class CacheServiceTest {
         return cursor;
     }
 
+    /**
+     * 模拟 pipeline 批量取类型/TTL：按调用顺序交替返回（P1 #11 后 page/info 各取一次）。
+     * mock 不真正执行 callback，仅按「先类型、后 TTL」的固定顺序回放结果。
+     */
+    @SuppressWarnings("unchecked")
+    private void stubPipeline(String[] types, Long[] ttls) {
+        int[] call = {0};
+        when(redis.executePipelined(any(RedisCallback.class))).thenAnswer(inv -> {
+            int c = call[0]++;
+            return c % 2 == 0 ? java.util.Arrays.asList(types) : java.util.Arrays.asList(ttls);
+        });
+    }
+
     private Properties infoProps() {
         Properties p = new Properties();
         p.setProperty("redis_version", "7.2.4");
@@ -95,12 +108,8 @@ class CacheServiceTest {
     void testPageReturnsTypedKeys() {
         Cursor<String> cursor = cursorOf("user:a", "user:b", "user:c");
         when(redis.scan(any(ScanOptions.class))).thenReturn(cursor);
-        when(redis.type("user:a")).thenReturn(DataType.STRING);
-        when(redis.type("user:b")).thenReturn(DataType.HASH);
-        when(redis.type("user:c")).thenReturn(DataType.SET);
-        when(redis.getExpire("user:a")).thenReturn(10L);
-        when(redis.getExpire("user:b")).thenReturn(20L);
-        when(redis.getExpire("user:c")).thenReturn(-1L);
+        // P1 #11：类型/TTL 走 pipeline 批量取（先类型后 TTL）
+        stubPipeline(new String[]{"string", "hash", "set"}, new Long[]{10L, 20L, -1L});
 
         var result = service.page(1, 2, "  user:*  ");
 
@@ -118,8 +127,7 @@ class CacheServiceTest {
     void testPageParamFallback() {
         // 两次 page 各自触发一次 SCAN，每次返回全新 cursor（同一 cursor 会被耗尽）
         when(redis.scan(any(ScanOptions.class))).thenAnswer(inv -> cursorOf("k1", "k2", "k3"));
-        when(redis.type(anyString())).thenReturn(DataType.STRING);
-        when(redis.getExpire(anyString())).thenReturn(-1L);
+        stubPipeline(new String[]{"string", "string", "string"}, new Long[]{-1L, -1L, -1L});
 
         // pageNum=-1 → 1；pageSize=9999 > 200 → 回退 10 → 3 条全部返回
         var fallback = service.page(-1, 9999, null);
@@ -140,8 +148,9 @@ class CacheServiceTest {
         when(endless.hasNext()).thenAnswer(inv -> idx[0] < 2001);
         when(endless.next()).thenAnswer(inv -> "k" + (idx[0]++));
         when(redis.scan(any(ScanOptions.class))).thenReturn(endless);
-        when(redis.type(anyString())).thenReturn(DataType.STRING);
-        when(redis.getExpire(anyString())).thenReturn(-1L);
+        // 2000 个键只切第一页 10 条，故 pipeline 只需回放 10 组
+        stubPipeline(java.util.Collections.nCopies(10, "string").toArray(new String[0]),
+                java.util.Collections.nCopies(10, -1L).toArray(new Long[0]));
 
         var result = service.page(1, 10, null);
 
@@ -157,9 +166,7 @@ class CacheServiceTest {
     void testInfoParsesAndAggregates() {
         Cursor<String> cursor = cursorOf("k1", "k2", "k3");
         when(redis.scan(any(ScanOptions.class))).thenReturn(cursor);
-        when(redis.type("k1")).thenReturn(DataType.STRING);
-        when(redis.type("k2")).thenReturn(DataType.HASH);
-        when(redis.type("k3")).thenReturn(DataType.STRING);
+        stubPipeline(new String[]{"string", "hash", "string"}, new Long[]{null, null, null});
 
         // execute 两次：先 INFO（Properties），后 DBSIZE（Long）
         int[] call = {0};

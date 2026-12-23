@@ -3,6 +3,7 @@ package com.itxinfei.logistics.gateway.filter;
 import cn.dev33.satoken.session.SaSession;
 import cn.dev33.satoken.same.SaSameUtil;
 import cn.dev33.satoken.stp.StpUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -17,6 +18,7 @@ import reactor.core.publisher.Mono;
  * 2) tenantId：已登录请求按 token 查 token-session 取出租户ID透传，供下游 /internal 免登录端点解析租户；
  * 3) orgid：同一 token-session 里的操作人主机构，供 FEAT-022 组织行级隔离判定数据归属。
  */
+@Slf4j
 @Component
 public class ForwardSameTokenFilter implements GlobalFilter, Ordered {
 
@@ -42,10 +44,11 @@ public class ForwardSameTokenFilter implements GlobalFilter, Ordered {
                 })
                 .header(SaSameUtil.SAME_TOKEN, SaSameUtil.getToken());
 
-        // 已登录请求：按 token 查 token-session，透传租户ID（不依赖 Reactor 上下文持有者）
+        // 已登录请求：按 token 查会话信息，透传租户/机构/用户ID（不依赖 Reactor 上下文持有者）
         String tokenValue = exchange.getRequest().getHeaders().getFirst(TOKEN_HEADER);
         if (tokenValue != null && !tokenValue.isEmpty()) {
             try {
+                // token-session：承载本次登录写入的 tenantId/orgId（详见 auth 登录入口）
                 SaSession tokenSession = StpUtil.getTokenSessionByToken(tokenValue);
                 Object tenantId = tokenSession.get(SESSION_TENANT_ID);
                 if (tenantId != null) {
@@ -56,14 +59,18 @@ public class ForwardSameTokenFilter implements GlobalFilter, Ordered {
                 if (orgId != null) {
                     builder.header(ORG_ID_HEADER, String.valueOf(orgId));
                 }
-            } catch (Exception ignore) {
-                // token 失效等不阻断转发，下游鉴权自行处理
-            }
 
-            // 透传登录用户ID，供下游 TokenAuthInterceptor 兜底校验（按 token 直查，不依赖 Reactor 上下文）
-            Object loginId = StpUtil.getLoginIdByToken(tokenValue);
-            if (loginId != null) {
-                builder.header(USER_ID_HEADER, String.valueOf(loginId));
+                // 登录用户ID走独立的 token→loginId 映射，供下游 TokenAuthInterceptor 兜底校验。
+                // 说明：Sa-Token 的 SaSession#getLoginId() 仅对 Account-Session 有效，
+                // Token-Session 上不携带 loginId，公开 API 无法从同一次 token-session 读取中派生，
+                // 故此处保留第二次读取；不在本次改造范围内臆造内部键拼接方式。
+                Object loginId = StpUtil.getLoginIdByToken(tokenValue);
+                if (loginId != null) {
+                    builder.header(USER_ID_HEADER, String.valueOf(loginId));
+                }
+            } catch (Exception e) {
+                // token 失效/Redis 抖动等不阻断转发：缺头时下游按未登录鉴权自行拒绝
+                log.debug("[网关转发] token 会话解析失败，跳过租户/用户头注入: token={}", tokenValue, e);
             }
         }
 

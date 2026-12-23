@@ -72,6 +72,18 @@ public class DispatchTask {
             XxlJobHelper.handleSuccess("无租户上下文，严格模式下跳过本轮");
             return;
         }
+        // P1 #8：XXL-Job 路由策略若配成「分片广播」，同一 jobParam 会推给所有执行器实例，
+        // 每个实例都会完整跑一遍同一机构的调度（重复分类/排线/配载）。
+        // 约定：分片数 > 1 时只由 0 号分片执行，其余直接成功返回；分片数 = 1（含未配分片的常规部署）维持现状。
+        // 待确认：admin 侧需明确路由策略是「第一个/故障转移」（此时本段是冗余保险）还是「分片广播」（此时本段是唯一闸门）。
+        int shardIndex = XxlJobHelper.getShardIndex();
+        int shardTotal = XxlJobHelper.getShardTotal();
+        if (shardTotal > 1 && shardIndex != 0) {
+            log.info("[XXL-Job] dispatchTask 当前分片 {}/{}，非主分片，跳过本轮", shardIndex, shardTotal);
+            XxlJobHelper.handleSuccess("非主分片，跳过");
+            return;
+        }
+
         String param = XxlJobHelper.getJobParam();
         Long orgId = IdConvert.toLong(param);
         if (orgId == null) {

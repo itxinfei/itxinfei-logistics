@@ -8,6 +8,7 @@ import com.itxinfei.logistics.auth.common.v1.CacheNamespaceVO;
 import com.itxinfei.logistics.auth.common.v1.CacheValueVO;
 import com.itxinfei.logistics.auth.common.v1.PageResult;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.RedisSystemException;
 import org.springframework.data.redis.connection.DataType;
 import org.springframework.data.redis.core.Cursor;
@@ -38,6 +39,7 @@ import java.util.TreeMap;
  * 提示缩小 pattern），不做全库 KEYS 阻塞式扫描。删除操作由前端二次确认，
  * 审计留痕随操作日志拦截器（OperLogInterceptor）全局覆盖，本服务不重复记录。</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CacheService {
@@ -107,32 +109,41 @@ public class CacheService {
             pageSize = PAGE_SIZE_DEFAULT;
         }
         String match = StringUtils.hasText(pattern) ? pattern.trim() : "*";
-        List<CacheKeyVO> all = new ArrayList<>();
+        // P1 #11：SCAN 只取键，不在此处逐个 TYPE/TTL（原实现对最多 2000 个键各发 2 次往返，
+        // 而页面只展示一页）。富化放到切页之后，只对当前页的键批量取。
+        List<String> keys = new ArrayList<>();
         ScanOptions options = ScanOptions.scanOptions().match(match).count(SCAN_BATCH).build();
         try (Cursor<String> cursor = redisTemplate.scan(options)) {
             while (cursor.hasNext()) {
-                if (all.size() >= SCAN_LIMIT) {
+                if (keys.size() >= SCAN_LIMIT) {
                     break;
                 }
-                String key = cursor.next();
-                CacheKeyVO vo = new CacheKeyVO();
-                vo.setKey(key);
-                vo.setType(typeName(key));
-                vo.setTtl(redisTemplate.getExpire(key));
-                all.add(vo);
+                keys.add(cursor.next());
             }
         }
 
         PageResult<CacheKeyVO> result = new PageResult<>();
-        result.setTotal(all.size());
+        result.setTotal(keys.size());
         // 先以 long 计算偏移，防 pageNum 接近 Long.MAX_VALUE 时乘法溢出为负
         long offset = (pageNum - 1) * pageSize;
-        if (offset < 0 || offset > all.size()) {
-            offset = all.size();
+        if (offset < 0 || offset > keys.size()) {
+            offset = keys.size();
         }
         int from = (int) offset;
-        int to = (int) Math.min(from + pageSize, all.size());
-        result.setList(all.subList(from, to));
+        int to = (int) Math.min(from + pageSize, keys.size());
+        List<String> pageKeys = keys.subList(from, to);
+
+        Map<String, String> types = loadKeyTypes(pageKeys);
+        Map<String, Long> ttls = loadKeyTtls(pageKeys);
+        List<CacheKeyVO> list = new ArrayList<>(pageKeys.size());
+        for (String key : pageKeys) {
+            CacheKeyVO vo = new CacheKeyVO();
+            vo.setKey(key);
+            vo.setType(types.getOrDefault(key, DataType.NONE.name().toLowerCase()));
+            vo.setTtl(ttls.get(key));
+            list.add(vo);
+        }
+        result.setList(list);
         return result;
     }
 
@@ -155,11 +166,10 @@ public class CacheService {
         Long dbSize = redisTemplate.execute((RedisCallback<Long>) connection -> connection.dbSize());
         vo.setDbSize(dbSize == null ? 0L : dbSize);
 
-        // 类型分布：复用 SCAN 采样，按 TYPE 聚合
+        // 类型分布：复用 SCAN 采样，按 TYPE 聚合（P1 #11：pipeline 批量取，不再逐键 TYPE）
         Map<String, Long> counters = new TreeMap<>();
-        for (String key : sampleKeys()) {
-            String type = typeName(key);
-            counters.merge(type, 1L, Long::sum);
+        for (Map.Entry<String, String> entry : loadKeyTypes(sampleKeys()).entrySet()) {
+            counters.merge(entry.getValue(), 1L, Long::sum);
         }
         List<CacheInfoVO.TypeCount> distribution = new ArrayList<>();
         counters.forEach((type, count) -> distribution.add(new CacheInfoVO.TypeCount(type, count)));
@@ -510,10 +520,88 @@ public class CacheService {
         return result;
     }
 
-    /** 读取键类型（扫描后过期的竞态按 none 返回） */
-    private String typeName(String key) {
-        DataType type = redisTemplate.type(key);
-        return (type == null ? DataType.NONE : type).name().toLowerCase();
+    /** pipeline 单批打包的键数（每键 1 条命令），超出分批，避免单次 pipeline 过大 */
+    private static final int PIPELINE_BATCH_KEYS = 500;
+
+    /** 单键命令类型 */
+    private enum SingleKeyCommand { TYPE, TTL }
+
+    /**
+     * 批量读取键类型（P1 #11）：原实现在 SCAN 游标内逐键 {@code TYPE} + {@code TTL}，
+     * 最多 2000 个键就是 4000 次往返；改为 pipeline 批量取，并把富化范围收敛到「当前页」。
+     *
+     * <p>降级口径：pipeline 不可用或抛错时退回逐键，宁可慢一点也不让运维页整体不可用；
+     * 键在扫描后过期时 TYPE 返回 none。</p>
+     */
+    private Map<String, String> loadKeyTypes(List<String> keys) {
+        Map<String, String> result = new LinkedHashMap<>();
+        List<Object> values = pipelineSingleKey(keys, SingleKeyCommand.TYPE);
+        for (int i = 0; i < keys.size(); i++) {
+            Object value = i < values.size() ? values.get(i) : null;
+            result.put(keys.get(i), normalizeType(value));
+        }
+        return result;
+    }
+
+    /** 批量读取键 TTL（秒），pipeline 失败时降级逐键 */
+    private Map<String, Long> loadKeyTtls(List<String> keys) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        List<Object> values = pipelineSingleKey(keys, SingleKeyCommand.TTL);
+        for (int i = 0; i < keys.size(); i++) {
+            Object value = i < values.size() ? values.get(i) : null;
+            result.put(keys.get(i), value instanceof Number number ? number.longValue() : null);
+        }
+        return result;
+    }
+
+    /** TYPE 结果归一化：连接层可能给 DataType，也可能给字符串 */
+    private String normalizeType(Object value) {
+        if (value == null) {
+            return DataType.NONE.name().toLowerCase();
+        }
+        if (value instanceof DataType type) {
+            return type.name().toLowerCase();
+        }
+        return value.toString().trim().toLowerCase();
+    }
+
+    /** pipeline 批量执行单键命令，返回值顺序与 keys 一致 */
+    private List<Object> pipelineSingleKey(List<String> keys, SingleKeyCommand command) {
+        if (keys == null || keys.isEmpty()) {
+            return List.of();
+        }
+        List<Object> out = new ArrayList<>(keys.size());
+        for (int from = 0; from < keys.size(); from += PIPELINE_BATCH_KEYS) {
+            List<String> batch = keys.subList(from, Math.min(from + PIPELINE_BATCH_KEYS, keys.size()));
+            try {
+                List<Object> part = redisTemplate.executePipelined((RedisCallback<Object>) connection -> {
+                    for (String key : batch) {
+                        byte[] raw = key.getBytes(StandardCharsets.UTF_8);
+                        if (command == SingleKeyCommand.TYPE) {
+                            connection.keyCommands().type(raw);
+                        } else {
+                            connection.keyCommands().ttl(raw);
+                        }
+                    }
+                    return null;
+                });
+                if (part != null) {
+                    out.addAll(part);
+                }
+            } catch (Exception e) {
+                log.warn("[缓存管理] pipeline 批量取{}失败，降级逐键: {}",
+                        command == SingleKeyCommand.TYPE ? "类型" : "TTL", e.getMessage());
+                for (String key : batch) {
+                    try {
+                        out.add(command == SingleKeyCommand.TYPE
+                                ? redisTemplate.type(key) : redisTemplate.getExpire(key));
+                    } catch (Exception ex) {
+                        out.add(null);
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     /** 解析 INFO 数值属性，缺失或异常时返回 0 */

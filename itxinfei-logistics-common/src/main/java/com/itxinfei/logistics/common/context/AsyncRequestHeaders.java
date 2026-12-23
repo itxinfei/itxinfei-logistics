@@ -6,7 +6,10 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 /**
@@ -45,19 +48,54 @@ public final class AsyncRequestHeaders {
 
     private static final ThreadLocal<Map<String, String>> CONTEXT = new ThreadLocal<>();
 
+    /**
+     * 富化专用池（P1 #7）。
+     *
+     * <p>原先用 {@code CompletableFuture.supplyAsync} 的默认 ForkJoinPool.commonPool——那是
+     * 全 JVM 共享、并行度只有 {@code CPU-1} 的池，多个 BFF 服务的 Feign 富化会互相抢额度，
+     * 一旦被占满，后续 future 全部悬挂。这里改为本工具自有的小池：</p>
+     * <ul>
+     *   <li>有界队列 + CallerRunsPolicy：满了由提交线程自己跑，不丢任务、不会悬挂；</li>
+     *   <li>线程按名前缀 {@code xf-async-header-}，便于排查；</li>
+     *   <li>JVM 关闭时优雅停，避免进程退出时被中断的任务丢失。</li>
+     * </ul>
+     */
+    /** 线程序号，必须在 ASYNC_EXECUTOR 之前初始化（createExecutor 会用到） */
+    private static final java.util.concurrent.atomic.AtomicInteger THREAD_SEQ =
+            new java.util.concurrent.atomic.AtomicInteger();
+
+    private static final ThreadPoolExecutor ASYNC_EXECUTOR = createExecutor();
+
+    private static ThreadPoolExecutor createExecutor() {
+        int threads = Math.max(4, Runtime.getRuntime().availableProcessors() * 2);
+        ThreadPoolExecutor executor = new ThreadPoolExecutor(
+                threads, threads,
+                60L, TimeUnit.SECONDS,
+                new ArrayBlockingQueue<>(2000),
+                r -> {
+                    Thread t = new Thread(r, "xf-async-header-" + THREAD_SEQ.incrementAndGet());
+                    t.setDaemon(true);
+                    return t;
+                },
+                new ThreadPoolExecutor.CallerRunsPolicy());
+        executor.allowCoreThreadTimeOut(true);
+        Runtime.getRuntime().addShutdownHook(new Thread(executor::shutdown, "xf-async-header-shutdown"));
+        return executor;
+    }
+
     private AsyncRequestHeaders() {
     }
 
     /**
      * 带请求头传播的 {@link CompletableFuture#supplyAsync(Supplier)}。
      *
-     * <p>在当前（提交）线程抓取头快照，任务在 ForkJoinPool 线程执行期间可通过
+     * <p>在当前（提交）线程抓取头快照，任务在 {@link #ASYNC_EXECUTOR} 线程执行期间可通过
      * {@link #get(String)} 读到这些头。
      */
     public static <U> CompletableFuture<U> supplyAsync(Supplier<U> supplier) {
         // 必须在提交线程抓快照：异步线程里 RequestContextHolder 已为空
         Map<String, String> snapshot = capture();
-        return CompletableFuture.supplyAsync(() -> runWith(snapshot, supplier));
+        return CompletableFuture.supplyAsync(() -> runWith(snapshot, supplier), ASYNC_EXECUTOR);
     }
 
     /**
