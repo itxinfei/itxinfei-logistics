@@ -288,6 +288,9 @@ const loadRoute = async () => {
   }
 };
 
+// 支付：按渠道决定后续动作。原实现不管接口返回什么都提示「支付成功」——
+// 走模拟渠道时后端确实在创建支付单时就完成了支付，提示是对的；但换成微信/支付宝后，
+// 这一步只是「建好支付单」，钱还没付，必须把用户真正带去付款，不能谎报成功。
 const handlePay = async () => {
   uni.showModal({
     title: '确认支付',
@@ -295,10 +298,52 @@ const handlePay = async () => {
     success: async (res) => {
       if (!res.confirm) return;
       try {
-        await pay(id.value);
-        uni.showToast({ title: '支付成功', icon: 'success' });
-        loadDetail();
-        loadRoute();
+        const payment = await pay(id.value);
+        const channel = payment && payment.payChannel;
+        let prepay = {};
+        try {
+          prepay = payment && payment.prepayParams ? JSON.parse(payment.prepayParams) : {};
+        } catch (e) {
+          prepay = {};
+        }
+
+        // 模拟渠道（演示模式返回空对象也走这里）：后端创建支付单时已直接完成支付
+        if (!channel || channel === 'mock') {
+          uni.showToast({ title: '支付成功', icon: 'success' });
+          loadDetail();
+          loadRoute();
+          return;
+        }
+
+        // 微信 NATIVE：codeUrl 是 weixin:// 协议，H5 下直接跳转即可唤起微信
+        if (channel === 'wechat' && prepay.codeUrl) {
+          if (typeof window !== 'undefined') {
+            window.location.href = prepay.codeUrl;
+          } else {
+            uni.setClipboardData({ data: prepay.codeUrl });
+            uni.showToast({ title: '支付链接已复制', icon: 'none' });
+          }
+          return;
+        }
+
+        // 支付宝：SDK 生成的收银台表单，写入当前页即提交跳转
+        if (channel === 'alipay' && prepay.formHtml) {
+          if (typeof document !== 'undefined') {
+            document.open();
+            document.write(prepay.formHtml);
+            document.close();
+            return;
+          }
+          uni.showToast({ title: '请到浏览器完成支付', icon: 'none' });
+          return;
+        }
+
+        // 真实渠道但没拿到拉起参数：不谎报成功，提示稍后刷新查看真实结果
+        uni.showToast({ title: '支付已发起，请稍后刷新查看', icon: 'none' });
+        setTimeout(() => {
+          loadDetail();
+          loadRoute();
+        }, 2000);
       } catch (e) {
         errorMsg.value = "运单操作失败，请重试";
       }
