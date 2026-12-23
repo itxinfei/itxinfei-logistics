@@ -9,7 +9,7 @@
 | JDK | 25 LTS | 后端编译运行（根 `pom.xml` `java.version=25`，实测） |
 | Maven | 3.9+ | `mvn compile` 全模块构建 |
 | Node / pnpm | 24 / 10+ | 管理端与移动端构建（`.nvmrc` 24.16.0，实测） |
-| Docker | 24+ | `docker-compose up -d` 一键起中间件 |
+| Docker | 24+ | `docker compose -f deploy/middleware/docker-compose.infra.yml up -d` 一键起中间件 |
 
 > 建库脚本**不随开源仓库发布**：建库 SQL（129 张表 + 13 个视图）与初始化数据随商业授权 / 私有化交付提供，获取途径见 README「60 秒看懂」与「商业合作」。开源仓库不含 `sql/` 目录，克隆后需先取得建库包并初始化数据库，后端才能启动。
 

@@ -80,7 +80,7 @@ The four most common logistics business models are **express, less-than-truckloa
 
 Xinfei TMS puts resource preparation, ordering, dispatch, transport, delivery, signing and settlement into one flow. Vehicle, driver and route data sit in one place, and statistics and evaluation reports come out of it.
 
-> Commercial TMS products run ¥30K–300K a year and take about six months to implement; most open-source ones still sit on JDK 8 + Vue 2. This project publishes its source and is free for personal learning and research. The business from ordering to settlement is implemented here, the stack is current, and all four apps ship in the repo, so it runs once cloned and leaves room for secondary development.
+> Commercial TMS products run ¥30K–300K a year and take about six months to implement; most open-source ones still sit on JDK 8 + Vue 2. This project publishes its source and is free for personal learning and research. The business from ordering to settlement is implemented here, the stack is current, and all four apps ship in the repo, so it SQL init script must be requested from the author (see §7.2) and leaves room for secondary development.
 
 ---
 
@@ -115,8 +115,8 @@ Xinfei TMS puts resource preparation, ordering, dispatch, transport, delivery, s
 | Multi-tenant SaaS | ✅ | ❌ | ✅ |
 | Intelligent dispatch (Drools) | ✅ | ❌ if-else | ✅ |
 | Netty self-built tracking ingestion | ✅ | ❌ | ✅ |
-| Annual fee | **0 (learning/research)**; commercial use requires license | 0 | **¥30K–300K** |
-| Freedom to customize | ✅ source-available (free for personal learning/research, commercial use requires license) | ✅ | ❌ black box |
+| Annual fee | **0 (AGPL — free for commercial use too, per AGPL-3.0)**; paid commercial license optional (to bypass AGPL copyleft) | 0 | **¥30K–300K** |
+| Freedom to customize | ✅ AGPL-3.0 open source (commercial use permitted under AGPL copyleft; optional paid license to opt out) | ✅ | ❌ black box |
 
 > "Similar open-source TMS" refers to mainstream open-source TMS projects on Gitee/GitHub in general, not any specific project; corrections are welcome via Issue.
 
@@ -233,7 +233,7 @@ itxinfei-logistics/
 │       ├── itxinfei-logistics-web-customer/  #   Customer BFF
 │       └── itxinfei-logistics-web-driver/    #   Driver BFF
 ├── Monolith (moved out 2026-12-16 → sibling dir itxinfei-logistics-monolith; not in this repo)
-├── Support libs (2 jars)
+├── Support libs (3 jars)
 │   ├── itxinfei-logistics-common/            # Common components (utils / context / interceptors)
 │   └── itxinfei-logistics-service-api/       # Inter-service API contracts (Feign)
 ├── Frontend (4 ends)
