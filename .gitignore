@@ -239,7 +239,11 @@ docs/install-mcp.ps1
 docs/config/
 docs/nacos-backup/
 docs/releases/
-docs/中间件和数据库/
+# 中间件目录配置类（README / .env.example / compose / cnf / conf / nacos-configs 15 个 yaml）放行入库，白名单见上方 128~138；
+# data/ 演示数据包（全库备份 .sql.gz、nacos-data.tar.gz、redis-data.tar.gz）仍由全局 *.sql / *.sql.gz / *.tar.gz 兜底忽略，不入库。
+# 下列私有件不入库：gitea-app.ini 含内网 IP，migrate-data.sh 为内部旧迁移脚本（zookeeper/kafka 已废弃）。
+docs/中间件和数据库/gitea-app.ini
+docs/中间件和数据库/migrate-data.sh
 # 账号口令清单
 docs/19-账号与密码总表.md
 docs/18-测试账号与人工测试手册.md
@@ -258,6 +262,7 @@ uploads/
 /docs/**/*.md
 !/docs/README.md
 !/docs/README.en.md
+!/docs/中间件和数据库/README.md
 /docs/benchmarks/
 /docs/evidence/
 /docs/**/*.sql
