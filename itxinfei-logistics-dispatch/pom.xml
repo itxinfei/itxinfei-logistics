@@ -19,7 +19,7 @@
     </properties>
 
     <dependencies>
-        <!-- XXL-Job 执行器（替代 Quartz；admin 控制台 192.168.20.130:8090/xxl-job-admin，见《56-中间件信息总表》） -->
+        <!-- XXL-Job 执行器（替代 Quartz；admin 控制台 http://192.168.20.88:8086，见《56-中间件信息总表》） -->
         <dependency>
             <groupId>com.xuxueli</groupId>
             <artifactId>xxl-job-core</artifactId>
