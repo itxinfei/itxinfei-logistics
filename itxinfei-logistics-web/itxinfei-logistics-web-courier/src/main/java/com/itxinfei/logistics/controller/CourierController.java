@@ -404,6 +404,25 @@ public class CourierController {
                     id, ownedTask.getOrderId(), pickupDispatchDetailDTO.getOrderNumber(), RequestContext.getUserId());
             return Result.error(403, "订单与任务不匹配，无权操作");
         }
+        // P0-4 收寄验视闸门（PI-05）：未开箱验视不得揽收；结论拒收不得继续揽收。
+        // 排在最前——验视是物理动作，先于任何业务状态判定；拦截发生在任何写入之前。
+        // 合规项不设灰度开关，一律强制。禁止事项对照：不许纯前端勾选（后端硬校验）、
+        // 不许默认 inspected=1（老数据全为 0）、不许把证件号塞验视附件（DTO 无此字段）。
+        if (!Integer.valueOf(1).equals(pickupDispatchDetailDTO.getInspected())) {
+            log.warn("[揽收] 未开箱验视被拒绝: taskId={}, orderId={}, userId={}, inspected={}",
+                    id, ownedTask.getOrderId(), RequestContext.getUserId(), pickupDispatchDetailDTO.getInspected());
+            return Result.error(400, "未完成开箱验视，不得揽收");
+        }
+        if (pickupDispatchDetailDTO.getInspectResult() == null) {
+            log.warn("[揽收] 验视结论缺失: taskId={}, orderId={}, userId={}",
+                    id, ownedTask.getOrderId(), RequestContext.getUserId());
+            return Result.error(400, "请选择验视结论");
+        }
+        if (Integer.valueOf(2).equals(pickupDispatchDetailDTO.getInspectResult())) {
+            log.warn("[揽收] 验视结论为拒收，禁止继续揽收: taskId={}, orderId={}, userId={}",
+                    id, ownedTask.getOrderId(), RequestContext.getUserId());
+            return Result.error(400, "验视结论为拒收，不得揽收，请走拒收流程");
+        }
         // PAY-005 支付闸门：预付未付订单禁止揽收（取件），拦截发生在任何写入之前（灰度开关默认 false）
         if (PayGate.isEnabled(dynamicConfigService)) {
             OrderDTO payOrder = orderFeign.findById(String.valueOf(ownedTask.getOrderId()));
@@ -418,6 +437,13 @@ public class CourierController {
         OrderDTO orderEditDTO = new OrderDTO();
         orderEditDTO.setId(pickupDispatchDetailDTO.getOrderNumber());
         orderEditDTO.setStatus(OrderStatus.PICKED_UP.getCode());
+        // P0-4 验视留痕随同一笔订单更新落库（谁、何时、结论、内件、实重），不另起事务
+        orderEditDTO.setInspected(1);
+        orderEditDTO.setInspectBy(String.valueOf(RequestContext.getUserId()));
+        orderEditDTO.setInspectTime(LocalDateTime.now());
+        orderEditDTO.setInspectResult(pickupDispatchDetailDTO.getInspectResult());
+        orderEditDTO.setInnerGoods(pickupDispatchDetailDTO.getInnerGoods());
+        orderEditDTO.setActualWeight(pickupDispatchDetailDTO.getActualWeight());
         if (null != pickupDispatchDetailDTO.getPaymentMethod()) {
             orderEditDTO.setPaymentMethod(pickupDispatchDetailDTO.getPaymentMethod());
         }

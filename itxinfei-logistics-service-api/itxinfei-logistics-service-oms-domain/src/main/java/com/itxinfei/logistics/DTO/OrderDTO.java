@@ -282,6 +282,38 @@ public class OrderDTO implements Serializable {
     private LocalDateTime cancelTime;
 
     /**
+     * 是否已开箱验视（P0-4 / PI-05）：0=未验视（含全部历史订单），1=已验视。
+     * DTO 与实体同名同类型，MapStruct 直接映射。
+     */
+    private Integer inspected;
+
+    /**
+     * 验视人（sys_user.id）。DTO 侧为 String（跨服务 ID 一律字符串传输），
+     * MapStruct 内置 Number↔String 自动转实体 Long。
+     */
+    private String inspectBy;
+
+    /**
+     * 验视时间
+     */
+    private LocalDateTime inspectTime;
+
+    /**
+     * 验视结论（P0-4）：1=通过，2=拒收，3=需开箱复核；字典 inspect_result
+     */
+    private Integer inspectResult;
+
+    /**
+     * 验视内件品名（开箱所见实际内件）
+     */
+    private String innerGoods;
+
+    /**
+     * 验视实重（kg，实测值）
+     */
+    private BigDecimal actualWeight;
+
+    /**
      * 下单时间范围起点（分页查询用：create_time >= startTime，yyyy-MM-dd HH:mm:ss）
      */
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")

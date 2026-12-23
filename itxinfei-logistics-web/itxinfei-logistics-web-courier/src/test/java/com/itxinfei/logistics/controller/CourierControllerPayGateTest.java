@@ -176,8 +176,11 @@ public class CourierControllerPayGateTest {
         when(orderFeign.findById(String.valueOf(ORDER_ID))).thenReturn(unpaid);
 
         // C4 Step 2.3 绑定校验：body.orderNumber 必须与 path id 对应任务的订单一致
+        // P0-4 前置：验视闸门排在最前，本类只测支付，需先满足验视条件才能走到 PAY-005
         PickupDispatchDetailDTO body = new PickupDispatchDetailDTO();
         body.setOrderNumber(String.valueOf(ORDER_ID));
+        body.setInspected(1);
+        body.setInspectResult(1);
         Result result = controller.detail(String.valueOf(TASK_ID), body);
 
         assertEquals(402, code(result));

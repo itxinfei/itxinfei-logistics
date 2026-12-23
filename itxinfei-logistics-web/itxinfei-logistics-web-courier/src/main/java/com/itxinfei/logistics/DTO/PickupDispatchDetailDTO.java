@@ -163,6 +163,32 @@ public class PickupDispatchDetailDTO implements Serializable {
     private LocalDateTime signTime;
 
     /**
+     * P0-4 收寄验视：揽收提交时**必填**，1=已开箱验视。为空或 0 时后端拒绝揽收（不是前端拦一下）。
+     * 详情回显时同时返回该值，供快递员端展示「已验视/未验视」。
+     */
+    @Schema(description = "是否已开箱验视：1已验视（揽收必填），0/null未验视", example = "1")
+    private Integer inspected;
+
+    /**
+     * P0-4 验视结论：1=通过，2=拒收，3=需开箱复核（字典 inspect_result）。
+     * 结论为 2 时后端拒绝揽收，须走拒收流转。
+     */
+    @Schema(description = "验视结论：1通过 2拒收 3需开箱复核", example = "1")
+    private Integer inspectResult;
+
+    /**
+     * P0-4 验视内件品名（开箱所见实际内件，可不等于申报品名 sustenance）
+     */
+    @Schema(description = "验视内件品名")
+    private String innerGoods;
+
+    /**
+     * P0-4 验视实重（kg，实测），与计费重可不同，重量须如实
+     */
+    @Schema(description = "验视实重(kg)")
+    private BigDecimal actualWeight;
+
+    /**
      * 详情装配工厂。
      * 必须是 static：本类同时存在无参构造器（JSON 反序列化用）与本方法，
      * 若写成实例构造器，Jackson 会把它当作 property-based creator 优先选用，
@@ -195,6 +221,11 @@ public class PickupDispatchDetailDTO implements Serializable {
         dto.signLng = pickupDispatchTaskDTO.getSignLng();
         dto.signLat = pickupDispatchTaskDTO.getSignLat();
         dto.signTime = pickupDispatchTaskDTO.getSignTime();
+        // P0-4 验视回显：已验视订单在详情里带出结论/内件/实重，供快递员端展示与复核
+        dto.inspected = orderInfoDTO.getInspected();
+        dto.inspectResult = orderInfoDTO.getInspectResult();
+        dto.innerGoods = orderInfoDTO.getInnerGoods();
+        dto.actualWeight = orderInfoDTO.getActualWeight();
 
         StringBuffer senderAddress = new StringBuffer();
         senderAddress.append(areaMap.containsKey(parseLong(orderInfoDTO.getSenderProvinceId())) ? areaMap.get(parseLong(orderInfoDTO.getSenderProvinceId())).getName() : "");

@@ -277,6 +277,38 @@ public class Order implements Serializable {
      */
     private LocalDateTime cancelTime;
 
+    /**
+     * 是否已开箱验视（P0-4 / PI-05）：0=未验视（含全部历史订单），1=已验视。
+     * 揽收入口 {@code CourierController#detail} 硬闸门：非 1 一律拒绝，禁止纯前端勾选。
+     */
+    private Integer inspected;
+
+    /**
+     * 验视人（sys_user.id），验视落库时写入，作为留痕责任主体
+     */
+    private Long inspectBy;
+
+    /**
+     * 验视时间
+     */
+    private LocalDateTime inspectTime;
+
+    /**
+     * 验视结论（P0-4）：1=通过，2=拒收，3=需开箱复核；字典 sys_dict_type.code='inspect_result'。
+     * 结论为 2（拒收）时禁止继续揽收，须走拒收流转。
+     */
+    private Integer inspectResult;
+
+    /**
+     * 验视内件品名（开箱所见实际内件，与下单申报品名可不同；落库留痕，面单可展示）
+     */
+    private String innerGoods;
+
+    /**
+     * 验视实重（kg，实测值；与计费重可不同，重量如实）
+     */
+    private BigDecimal actualWeight;
+
     private Long createBy;
     private LocalDateTime createTime;
     private Long updateBy;
