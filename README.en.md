@@ -34,21 +34,21 @@
 </p>
 
 <p align="center">
-  <b>GitHub Pages</b>　
-  <a href="https://itxinfei.github.io/itxinfei-logistics/"><b>🌐 Home</b></a> ·
-  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/admin/"><b>🖥 Admin demo</b></a> ·
-  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/customer/"><b>📱 Customer H5</b></a> ·
-  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/courier/"><b>📦 Courier H5</b></a> ·
-  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/driver/"><b>🚚 Driver H5</b></a>
-</p>
-
-<p align="center">
-  <b>Cloudflare</b>　
+  <b>Cloudflare (primary)</b>　
   <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/"><b>🌐 Home</b></a> ·
   <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/admin/"><b>🖥 Admin demo</b></a> ·
   <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/app/customer/"><b>📱 Customer H5</b></a> ·
   <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/app/courier/"><b>📦 Courier H5</b></a> ·
   <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/app/driver/"><b>🚚 Driver H5</b></a>
+</p>
+
+<p align="center">
+  <b>GitHub Pages (mirror)</b>　
+  <a href="https://itxinfei.github.io/itxinfei-logistics/"><b>🌐 Home</b></a> ·
+  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/admin/"><b>🖥 Admin demo</b></a> ·
+  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/customer/"><b>📱 Customer H5</b></a> ·
+  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/courier/"><b>📦 Courier H5</b></a> ·
+  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/driver/"><b>🚚 Driver H5</b></a>
 </p>
 
 ---

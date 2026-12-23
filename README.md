@@ -8,23 +8,23 @@
 </p>
 
 <p align="center">
-  <b>GitHub Pages</b>　
-  <a href="https://itxinfei.github.io/itxinfei-logistics/"><b>🌐 官网</b></a> ·
-  <a href="https://itxinfei.github.io/itxinfei-logistics/guide/"><b>📚 开发文档</b></a> ·
-  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/admin/"><b>🖥 后台演示</b></a> ·
-  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/customer/"><b>📱 客户端 H5</b></a> ·
-  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/courier/"><b>📦 快递员端</b></a> ·
-  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/driver/"><b>🚚 司机端</b></a>
-</p>
-
-<p align="center">
-  <b>Cloudflare</b>　
+  <b>Cloudflare（主站）</b>　
   <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/"><b>🌐 官网</b></a> ·
   <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/guide/"><b>📚 开发文档</b></a> ·
   <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/admin/"><b>🖥 后台演示</b></a> ·
   <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/app/customer/"><b>📱 客户端 H5</b></a> ·
   <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/app/courier/"><b>📦 快递员端</b></a> ·
   <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/app/driver/"><b>🚚 司机端</b></a>
+</p>
+
+<p align="center">
+  <b>GitHub Pages（镜像）</b>　
+  <a href="https://itxinfei.github.io/itxinfei-logistics/"><b>🌐 官网</b></a> ·
+  <a href="https://itxinfei.github.io/itxinfei-logistics/guide/"><b>📚 开发文档</b></a> ·
+  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/admin/"><b>🖥 后台演示</b></a> ·
+  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/customer/"><b>📱 客户端 H5</b></a> ·
+  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/courier/"><b>📦 快递员端</b></a> ·
+  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/driver/"><b>🚚 司机端</b></a>
 </p>
 
 <p align="center">

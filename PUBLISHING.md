@@ -1,7 +1,7 @@
 # 演示站发布流程
 
 > 适用于 itxinfei-logistics 全部演示入口（后台 admin + 客户端 / 快递员端 / 司机端）。
-> 一句话：**改源码 → 构建 → 产物提交进 `docs/` → 推 GitHub → GitHub Pages 自动部署 + GHA 直传 Cloudflare Pages**。
+> 一句话：**改源码 → 构建 → 产物提交进 `docs/` → 推 GitHub → GHA 直传 Cloudflare Pages（主站）+ GitHub Pages 自动部署（镜像）**。
 > 最后核对日期：2026-12-10（GHA+wrangler 直传已在跑，CF Git 自动部署待关闭，见 §1.1）。
 
 ---
@@ -10,8 +10,8 @@
 
 | 站点 | 触发 | 读哪个目录 | 生效耗时 |
 | --- | --- | --- | --- |
-| GitHub Pages | 推 `github` 远端的 `master`（仓库自带 `pages-build-deployment` workflow） | `docs/` | 1–2 分钟 |
-| Cloudflare Pages | **GitHub Actions**（`.github/workflows/deploy-cf-pages.yml`）在 `docs/**` 变更时 `wrangler pages deploy docs` 直传；CF 侧 Git 自动构建应关闭（见 §1.1） | `docs/`（wrangler 直传，不经 CF 构建器） | GHA run 约 1 分钟内（最近一次 38 秒） |
+| **Cloudflare Pages（主站）** | **GitHub Actions**（`.github/workflows/deploy-cf-pages.yml`）在 `docs/**` 变更时 `wrangler pages deploy docs` 直传；CF 侧 Git 自动构建应关闭（见 §1.1） | `docs/`（wrangler 直传，不经 CF 构建器） | GHA run 约 1 分钟内（最近一次 38 秒） |
+| GitHub Pages（镜像） | 推 `github` 远端的 `master`（仓库自带 `pages-build-deployment` workflow） | `docs/` | 1–2 分钟 |
 
 三条推论，必须记住：
 
