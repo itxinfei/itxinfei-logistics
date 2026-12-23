@@ -26,6 +26,24 @@ public class DynamicConfigAutoConfiguration {
         return new ConfigCrypto(properties.getCryptoKey());
     }
 
+    /**
+     * 证件号存储加密初始化（P0-3）。从 {@code xinfei.idcard.crypto-key}（环境变量
+     * {@code XINFEI_IDCARD_CRYPTO_KEY} 松散绑定）装载独立主密钥；未配置则 {@link IdCardCipher}
+     * 保持未就绪并降级明文 + WARN，不阻断既有部署启动。
+     *
+     * <p>用独立 bean 触发静态初始化，各服务启动各装一次；幂等，重复调用无副作用。</p>
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public IdCardCipherInitializer idCardCipherInitializer(Environment environment) {
+        IdCardCipher.init(environment.getProperty("xinfei.idcard.crypto-key", ""));
+        return new IdCardCipherInitializer();
+    }
+
+    /** 仅用于触发 {@link IdCardCipher} 静态初始化的标记 Bean，无业务方法。 */
+    public static class IdCardCipherInitializer {
+    }
+
     @Bean
     @ConditionalOnMissingBean
     public DynamicConfigService dynamicConfigService(ObjectProvider<DataSource> dataSourceProvider,

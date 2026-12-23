@@ -1,9 +1,11 @@
 package com.itxinfei.logistics.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.itxinfei.logistics.common.mybatis.IdCardTypeHandler;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
@@ -42,8 +44,12 @@ public class Member implements Serializable {
     private String avatar;
 
     /**
-     * 身份证号
+     * 身份证号（敏感个人信息 L3）。
+     *
+     * <p>存储加密（P0-3）：由 {@link IdCardTypeHandler} 在写入时 AES-256-GCM 加密（前缀 {@code idenc:}）、
+     * 读取时自动解密，业务代码拿到的始终是明文，无需手工加解密。历史明文读取兼容，由一次性迁移收敛。</p>
      */
+    @TableField(value = "id_card_no", typeHandler = IdCardTypeHandler.class)
     private String idCardNo;
 
     /**

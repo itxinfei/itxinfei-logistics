@@ -21,15 +21,31 @@ public class ConfigCrypto {
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
     private static final int IV_LENGTH = 12;
     private static final int TAG_LENGTH_BITS = 128;
-    private static final String CIPHER_PREFIX = "enc:";
+    /** 默认密文前缀（sys_config 敏感参数用） */
+    public static final String DEFAULT_CIPHER_PREFIX = "enc:";
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final SecretKeySpec keySpec;
+    /** 密文前缀：不同业务域用不同前缀，避免同一 key 体系下密文被跨域误读（如身份证 idenc:） */
+    private final String cipherPrefix;
 
     public ConfigCrypto(String rawKey) {
+        this(rawKey, DEFAULT_CIPHER_PREFIX);
+    }
+
+    /**
+     * 指定密文前缀构造（身份证等独立业务域用 {@code idenc:}，与配置密文隔离）。
+     *
+     * @param cipherPrefix 非空前缀，用于识别本实例产出的密文
+     */
+    public ConfigCrypto(String rawKey, String cipherPrefix) {
         if (rawKey == null || rawKey.isBlank()) {
             throw new IllegalArgumentException("xinfei.config.crypto-key 不能为空");
         }
+        if (cipherPrefix == null || cipherPrefix.isBlank()) {
+            throw new IllegalArgumentException("密文前缀不能为空");
+        }
+        this.cipherPrefix = cipherPrefix;
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(rawKey.trim().getBytes(StandardCharsets.UTF_8));
@@ -57,7 +73,7 @@ public class ConfigCrypto {
             byte[] combined = new byte[iv.length + cipherText.length];
             System.arraycopy(iv, 0, combined, 0, iv.length);
             System.arraycopy(cipherText, 0, combined, iv.length, cipherText.length);
-            return CIPHER_PREFIX + Base64.getEncoder().encodeToString(combined);
+            return cipherPrefix + Base64.getEncoder().encodeToString(combined);
         } catch (Exception e) {
             throw new IllegalStateException("敏感配置加密失败", e);
         }
@@ -67,11 +83,11 @@ public class ConfigCrypto {
      * 解密密文。非 {@code enc:} 前缀的值视为历史明文原样返回；解密失败抛异常（主密钥变更/数据损坏）。
      */
     public String decrypt(String stored) {
-        if (stored == null || stored.isEmpty() || !stored.startsWith(CIPHER_PREFIX)) {
+        if (stored == null || stored.isEmpty() || !stored.startsWith(cipherPrefix)) {
             return stored;
         }
         try {
-            byte[] combined = Base64.getDecoder().decode(stored.substring(CIPHER_PREFIX.length()));
+            byte[] combined = Base64.getDecoder().decode(stored.substring(cipherPrefix.length()));
             byte[] iv = Arrays.copyOfRange(combined, 0, IV_LENGTH);
             byte[] cipherText = Arrays.copyOfRange(combined, IV_LENGTH, combined.length);
 
@@ -87,7 +103,7 @@ public class ConfigCrypto {
      * 是否为密文存储值。
      */
     public boolean isEncrypted(String stored) {
-        return stored != null && stored.startsWith(CIPHER_PREFIX);
+        return stored != null && stored.startsWith(cipherPrefix);
     }
 
     /**

@@ -134,3 +134,10 @@ logging:
       max-history: 180
       max-file-size: 512MB
       total-size-cap: 20GB
+
+# 证件号存储加密（P0-3）：member_info.id_card_no 以 AES-256-GCM 加密落库，前缀 idenc:。
+# 主密钥必须与配置密文 xinfei.config.crypto-key 隔离。生产用环境变量 XINFEI_IDCARD_CRYPTO_KEY 覆盖；
+# 更换主密钥必须同步重加密存量（存量密文将无法解密）。
+xinfei:
+  idcard:
+    crypto-key: ${XINFEI_IDCARD_CRYPTO_KEY:xinfei-idcard-crypto-key-change-in-production}
