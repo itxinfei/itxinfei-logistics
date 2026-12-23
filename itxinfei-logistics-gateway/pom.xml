@@ -31,6 +31,12 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>
         </dependency>
+        <!-- 响应式熔断（WebFlux 网关专用 reactor starter）：下游慢调用/失败率超阈值时快速失败，
+             避免 reactor 线程被拖住放大成全网关无响应；版本由 Cloud BOM（circuitbreaker 5.0.3）托管 -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-circuitbreaker-reactor-resilience4j</artifactId>
+        </dependency>
         <!-- 负载均衡：网关按 lb://服务名 转发 -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>

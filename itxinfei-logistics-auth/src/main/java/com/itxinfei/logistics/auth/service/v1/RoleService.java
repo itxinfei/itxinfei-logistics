@@ -8,6 +8,7 @@ import com.itxinfei.logistics.auth.common.v1.OptionVO;
 import com.itxinfei.logistics.auth.common.v1.PageResult;
 import com.itxinfei.logistics.auth.common.v1.RoleForm;
 import com.itxinfei.logistics.auth.common.v1.RoleVO;
+import com.itxinfei.logistics.auth.config.CacheConfig;
 import com.itxinfei.logistics.auth.config.StpInterfaceImpl;
 import com.itxinfei.logistics.auth.entity.AuthUserRole;
 import com.itxinfei.logistics.auth.entity.Role;
@@ -17,6 +18,7 @@ import com.itxinfei.logistics.auth.mapper.RoleMapper;
 import com.itxinfei.logistics.auth.mapper.RoleMenuMapper;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -84,6 +86,9 @@ public class RoleService {
                 }).toList();
     }
 
+    /** 角色新增后清空权限链缓存（低频变更，全清避免按用户反查） */
+    @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
+            CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
     public Long create(RoleForm form) {
         validate(form);
         if (countByCode(form.getCode(), null) > 0) {
@@ -99,6 +104,8 @@ public class RoleService {
         return r.getId();
     }
 
+    @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
+            CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
     public void update(Long id, RoleForm form) {
         Role exist = mustGet(id);
         validate(form);
@@ -133,8 +140,10 @@ public class RoleService {
         return roleMenuMapper.selectMenuIdsByRoleIds(List.of(roleId));
     }
 
-    /** 全量重写角色-菜单授权 */
+    /** 全量重写角色-菜单授权；授权变更影响该角色下所有用户，权限链缓存全清 */
     @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
+            CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
     public void updateMenus(Long roleId, List<Long> menuIds) {
         mustGet(roleId);
         roleMenuMapper.delete(Wrappers.<RoleMenu>lambdaQuery().eq(RoleMenu::getRoleId, roleId));
@@ -157,6 +166,8 @@ public class RoleService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
+            CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
     public void deleteByIds(List<Long> ids) {
         for (Long id : ids) {
             Role r = mustGet(id);

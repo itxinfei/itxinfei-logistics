@@ -32,6 +32,14 @@ public class CacheConfig {
     public static final String CACHE_ORG = "org";
     /** 机构列表（多条件）缓存 */
     public static final String CACHE_ORG_LIST = "orgList";
+    /** 用户权限码缓存（StpInterface.getPermissionList，按 loginId） */
+    public static final String CACHE_PERMS = "authPerms";
+    /** 用户角色编码缓存（StpInterface.getRoleList，按 loginId） */
+    public static final String CACHE_ROLES = "authRoles";
+    /** 用户授权菜单 id 缓存（/menus/routes 过滤用，按 userId） */
+    public static final String CACHE_AUTH_MENU_IDS = "authMenuIds";
+    /** 用户是否超管缓存（按 userId） */
+    public static final String CACHE_SUPER_ADMIN = "authSuperAdmin";
 
     @Bean
     public CacheManager cacheManager() {

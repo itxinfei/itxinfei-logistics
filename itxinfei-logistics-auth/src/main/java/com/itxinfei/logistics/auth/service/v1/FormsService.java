@@ -4,6 +4,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.itxinfei.logistics.auth.common.BizException;
 import com.itxinfei.logistics.auth.common.v1.PageResult;
+import com.itxinfei.logistics.auth.config.CacheConfig;
 import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import com.itxinfei.logistics.auth.entity.RoleMenu;
 import com.itxinfei.logistics.auth.entity.SysMenu;
@@ -16,6 +17,7 @@ import com.itxinfei.logistics.auth.mapper.WfFormDataMapper;
 import com.itxinfei.logistics.auth.mapper.WfFormDefinitionMapper;
 import com.itxinfei.logistics.auth.mapper.WfDefinitionMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -354,6 +356,9 @@ public class FormsService {
     }
 
     /** 生成/更新入口菜单（事务：建目录「表单中心」→ 建/更 M 菜单 → 角色授权） */
+    /** 保存表单菜单：会改写 sys_menu / sys_role_menu，权限链缓存必须全清 */
+    @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
+            CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public void saveMenu(Long formId, Map<String, Object> body) {
         WfFormDefinition d = require(formId);

@@ -10,6 +10,7 @@ import com.itxinfei.logistics.auth.mapper.RoleMapper;
 import com.itxinfei.logistics.auth.mapper.RoleMenuMapper;
 import com.itxinfei.logistics.auth.mapper.SysMenuMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -36,7 +37,13 @@ public class StpInterfaceImpl implements StpInterface {
     private final RoleMenuMapper roleMenuMapper;
     private final SysMenuMapper menuMapper;
 
+    /**
+     * 权限码进程内缓存：Sa-Token 每次鉴权都会调用，命中后不再走 user_role→role→role_menu→menu 四表查询。
+     * key=loginId（Sa-Token 传入的登录标识）；角色/授权变更时由 RoleService/UserService 显式 {@code @CacheEvict} 全清。
+     * 注意：进程内缓存不跨实例，多副本各自失效；权限数据低频变更，取舍见 CacheConfig 注释。
+     */
     @Override
+    @Cacheable(value = CacheConfig.CACHE_PERMS, key = "#loginId")
     public List<String> getPermissionList(Object loginId, String loginType) {
         Long userId = parseId(loginId);
         if (userId == null) {
@@ -67,6 +74,7 @@ public class StpInterfaceImpl implements StpInterface {
     }
 
     @Override
+    @Cacheable(value = CacheConfig.CACHE_ROLES, key = "#loginId")
     public List<String> getRoleList(Object loginId, String loginType) {
         Long userId = parseId(loginId);
         if (userId == null) {
@@ -108,6 +116,7 @@ public class StpInterfaceImpl implements StpInterface {
     }
 
     /** 取用户授权菜单 id（供 /menus/routes 过滤用） */
+    @Cacheable(value = CacheConfig.CACHE_AUTH_MENU_IDS, key = "#userId")
     public List<Long> authorizedMenuIds(Long userId) {
         List<Role> roles = activeRoles(userId);
         if (roles.stream().anyMatch(r -> SUPER_ROLE.equalsIgnoreCase(r.getCode()))) {
@@ -123,6 +132,7 @@ public class StpInterfaceImpl implements StpInterface {
     }
 
     /** 用户是否超管 */
+    @Cacheable(value = CacheConfig.CACHE_SUPER_ADMIN, key = "#userId")
     public boolean isSuperAdmin(Long userId) {
         return activeRoles(userId).stream().anyMatch(r -> SUPER_ROLE.equalsIgnoreCase(r.getCode()));
     }

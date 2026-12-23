@@ -40,6 +40,15 @@ spring:
           discovery:
             locator:
               enabled: false
+          # 下游连接/响应超时护栏：connect 3s 防端口不通长时间挂起；response 30s 防后端慢查询/大导出拖死 reactor 线程。
+          # （2026-12-21 曾发生 Redis 读挂死导致全网关无响应，超时为必配项；生产可经 Nacos 覆盖）
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 30s
+          # 默认过滤器：所有路由统一套熔断器；不指定 name 时按 SCG 约定取路由 id 各建独立实例，
+          # 避免一条路由故障拖垮全部路由。实例参数见下方 resilience4j.circuitbreaker.configs.default。
+          default-filters:
+            - CircuitBreaker
           routes:
             # 认证服务：/api/auth/** -> itxinfei-logistics-auth，去掉 /api/auth 两段前缀（/api/auth/anno/login -> /anno/login）
             - id: itxinfei-logistics-auth
@@ -190,3 +199,18 @@ xinfei:
     # 生产参考串（须回归后再启用）：
     #   "default-src 'self'; script-src 'self' *.baidu.com; img-src 'self' data: blob: *.baidu.com *.bcebos.com; connect-src 'self' *.baidu.com *.bcebos.com wss:; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
     csp: ""
+
+# 熔断器实例参数（Spring Cloud CircuitBreaker + Resilience4j，响应式）：
+# 按计数窗口统计，失败率过半且样本≥20 触发断开，断开 15s 后放 5 个半开探针自动恢复。
+# 实例名=各路由 id（见 spring.cloud.gateway.server.webflux.default-filters 的 CircuitBreaker）。
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: count
+        sliding-window-size: 20
+        minimum-number-of-calls: 20
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 5
+        automatic-transition-from-open-to-half-open-enabled: true

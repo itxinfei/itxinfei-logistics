@@ -6,10 +6,12 @@ import com.itxinfei.logistics.auth.common.v1.MenuForm;
 import com.itxinfei.logistics.auth.common.v1.MenuVO;
 import com.itxinfei.logistics.auth.common.v1.OptionVO;
 import com.itxinfei.logistics.auth.common.v1.RouteDTO;
+import com.itxinfei.logistics.auth.config.CacheConfig;
 import com.itxinfei.logistics.auth.entity.SysMenu;
 import com.itxinfei.logistics.auth.mapper.SysMenuMapper;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -127,6 +129,9 @@ public class MenuService {
         return save(toEntity(f, null));
     }
 
+    /** 表单更新入口（内部经 this.update 自调用，故清缓存必须加在本方法上） */
+    @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
+            CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
     public void updateForm(MenuForm f) {
         SysMenu m = toEntity(f, Long.valueOf(f.getId()));
         update(m);
@@ -291,6 +296,9 @@ public class MenuService {
         return m;
     }
 
+    /** 菜单新增：权限码集合变化，清空权限链缓存 */
+    @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
+            CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
     public Long save(SysMenu menu) {
         validate(menu);
         menu.setId(null);
@@ -307,6 +315,9 @@ public class MenuService {
         return menu.getId();
     }
 
+    /** 菜单更新（含 perm/status）：清空权限链缓存 */
+    @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
+            CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
     public void update(SysMenu menu) {
         if (menu.getId() == null) {
             throw BizException.validFail("缺少菜单ID");
@@ -319,6 +330,9 @@ public class MenuService {
         menuMapper.updateById(menu);
     }
 
+    /** 菜单删除：清空权限链缓存 */
+    @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
+            CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
     public void delete(Long id) {
         Long childCount = menuMapper.selectCount(Wrappers.<SysMenu>lambdaQuery()
                 .eq(SysMenu::getParentId, id));
