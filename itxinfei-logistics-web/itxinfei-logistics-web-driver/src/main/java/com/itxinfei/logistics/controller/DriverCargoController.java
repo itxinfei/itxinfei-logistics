@@ -531,28 +531,68 @@ public class DriverCargoController {
         }
 
         List<Long> transportOrderIds = taskTransport.getTransportOrderIds();
+        if (transportOrderIds == null || transportOrderIds.isEmpty()) {
+            log.warn("提货：运输任务无关联运单，跳过订单回写 taskTransportId={}", taskTransportId);
+            return Result.ok();
+        }
 
-        // 修改订单（OMS 侧由 BFF 回写：WORK departure 不推 OMS）
+        // 批量取数替代逐单 findById（N+1 → 各 1 次远程调用）
+        Map<Long, TransportOrderDTO> transportOrderMap = new LinkedHashMap<>();
+        for (TransportOrderDTO to : DriverRx.list(transportOrderFeign.listByIds(transportOrderIds))) {
+            if (to != null && to.getId() != null) {
+                transportOrderMap.put(to.getId(), to);
+            }
+        }
+        List<String> orderIds = transportOrderIds.stream()
+                .map(transportOrderMap::get)
+                .filter(Objects::nonNull)
+                .map(TransportOrderDTO::getOrderId)
+                .filter(Objects::nonNull)
+                .map(String::valueOf)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<String, OrderDTO> orderMap = new LinkedHashMap<>();
+        if (!orderIds.isEmpty()) {
+            for (OrderDTO o : DriverRx.list(orderFeign.findByIds(orderIds))) {
+                if (o != null && StringUtils.isNotBlank(o.getId())) {
+                    orderMap.put(o.getId(), o);
+                }
+            }
+        }
+
+        // 全量校验前置：任一运单缺失/无关联订单/订单不存在，直接抛错且尚未写过任何订单，
+        // 避免原实现「前几单已改、后一单才发现缺单」留下的半发运状态
         for (Long transportOrderId : transportOrderIds) {
-            // 获取订单id
-            TransportOrderDTO transportOrder = transportOrderFeign.findById(transportOrderId);
+            TransportOrderDTO transportOrder = transportOrderMap.get(transportOrderId);
             if (transportOrder == null || transportOrder.getOrderId() == null) {
                 // D8：与交付（finish）口径一致，不允许静默跳过——否则运单已 LOADED、订单停 网点入库(5) 脱钩，
                 // 且任务/作业单已推进，司机端却收到成功。抛错让 App 明确失败并可重试。
                 log.error("提货失败：运单不存在或无关联订单: transportOrderId={}", transportOrderId);
                 throw new XfException("运单不存在或无关联订单", 500);
             }
+            if (!orderMap.containsKey(String.valueOf(transportOrder.getOrderId()))) {
+                log.error("提货失败：订单不存在 orderId={}", transportOrder.getOrderId());
+                throw new XfException("订单不存在", 500);
+            }
+        }
+
+        // 修改订单（OMS 侧由 BFF 回写：WORK departure 不推 OMS）
+        // 记录已写入订单的原状态，写失败时逐一回退，避免同批订单状态不一致
+        Set<String> writtenOrderIds = new HashSet<>();
+        for (Long transportOrderId : transportOrderIds) {
+            TransportOrderDTO transportOrder = transportOrderMap.get(transportOrderId);
             String orderId = String.valueOf(transportOrder.getOrderId());
-            // 修改订单状态
             OrderDTO orderDTO = new OrderDTO();
             // 修复：原实现误将枚举值字符串 "IN_TRANSIT" 写入 currentAgencyId，应写入起始机构ID
             orderDTO.setCurrentAgencyId(startOrgId == null ? null : String.valueOf(startOrgId));
             orderDTO.setStatus(OrderStatus.IN_TRANSIT.getCode());
             OrderDTO orderUpdateResult = orderFeign.updateById(orderId, orderDTO);
-            if (orderUpdateResult == null) {
+            if (orderUpdateResult == null || orderUpdateResult.getId() == null) {
+                rollbackOrders(orderFeign, orderMap, writtenOrderIds);
                 log.error("提货失败：订单状态更新未生效 orderId={}", orderId);
                 throw new XfException("订单状态更新失败", 500);
             }
+            writtenOrderIds.add(orderId);
             log.info("修改订单状态和当前机构: {} {}", orderId, orderDTO);
         }
         return Result.ok();
@@ -672,6 +712,68 @@ public class DriverCargoController {
         if (taskTransport == null) {
             return Result.error(400, "运输任务不存在");
         }
+
+        // ---- 批量预取 + 全量校验（都在改状态之前）----
+        // 必须在作业单/任务被置 COMPLETED 之前做：否则数据不全时抛错，App 重试会被幂等放行，订单永远不回写
+        List<Long> transportOrderIds = taskTransport.getTransportOrderIds();
+        if (transportOrderIds == null || transportOrderIds.isEmpty()) {
+            log.warn("交付：运输任务无关联运单，跳过状态回写 taskTransportId={}", taskTransportId);
+            return Result.ok();
+        }
+        Map<Long, TransportOrderDTO> transportOrderMap = new LinkedHashMap<>();
+        for (TransportOrderDTO to : DriverRx.list(transportOrderFeign.listByIds(transportOrderIds))) {
+            if (to != null && to.getId() != null) {
+                transportOrderMap.put(to.getId(), to);
+            }
+        }
+        List<String> orderIds = transportOrderIds.stream()
+                .map(transportOrderMap::get)
+                .filter(Objects::nonNull)
+                .map(TransportOrderDTO::getOrderId)
+                .filter(Objects::nonNull)
+                .map(String::valueOf)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<String, OrderDTO> orderMap = new LinkedHashMap<>();
+        if (!orderIds.isEmpty()) {
+            for (OrderDTO o : DriverRx.list(orderFeign.findByIds(orderIds))) {
+                if (o != null && StringUtils.isNotBlank(o.getId())) {
+                    orderMap.put(o.getId(), o);
+                }
+            }
+        }
+        for (Long transportOrderId : transportOrderIds) {
+            TransportOrderDTO transportOrder = transportOrderMap.get(transportOrderId);
+            if (transportOrder == null || transportOrder.getOrderId() == null) {
+                log.error("交付失败：运单不存在或未关联订单 transportOrderId={}", transportOrderId);
+                throw new XfException("运单不存在或未关联订单", 400);
+            }
+            if (!orderMap.containsKey(String.valueOf(transportOrder.getOrderId()))) {
+                log.error("交付失败：订单不存在 orderId={}", transportOrder.getOrderId());
+                throw new XfException("订单不存在", 400);
+            }
+        }
+
+        // 判断送达网点是否是终点  如果是终点 更改订单状态
+        List<AgencyScopeDto> agencyScope = agencyScopeFeign.findAllAgencyScope(null, String.valueOf(endOrgId), null, null);
+        // 当前网点业务范围
+        List<String> areaIds = agencyScope.stream().map(item -> item.getAreaId()).collect(Collectors.toList());
+        log.info("当点机构：{} 业务范围：{}", endOrgId, areaIds);
+
+        // 派件任务幂等预查：一次按全部订单id查回，按 orderId 取首个非取消任务，替代循环内逐单 findAll
+        Map<Long, TaskPickupDispatchDTO> existDispatchTaskMap = new HashMap<>();
+        if (!orderIds.isEmpty()) {
+            TaskPickupDispatchDTO dispatchQuery = new TaskPickupDispatchDTO();
+            dispatchQuery.setOrderIds(orderIds.stream().map(Long::valueOf).collect(Collectors.toList()));
+            dispatchQuery.setTaskType(PickupDispatchTaskType.DISPATCH.getCode());
+            for (TaskPickupDispatchDTO item : DriverRx.list(pickupDispatchTaskFeign.findAll(dispatchQuery))) {
+                if (item != null && item.getOrderId() != null
+                        && !PickupDispatchTaskStatus.CANCELLED.getCode().equals(item.getStatus())) {
+                    existDispatchTaskMap.putIfAbsent(item.getOrderId(), item);
+                }
+            }
+        }
+
         // 修改司机作业单
         DriverJobDTO driverJobDTO = new DriverJobDTO();
         driverJobDTO.setId(driverJob.getId());
@@ -720,32 +822,19 @@ public class DriverCargoController {
         // FEAT-028：司机交付凭证登记为回单（source=2）；缺失时结算链会按回单挂账处理。失败仅告警，不阻塞交付
         registerDeliverReceipt(taskTransportId, taskTransportUpdate.getDeliverPicture());
 
-        List<Long> transportOrderIds = taskTransport.getTransportOrderIds();
-
-        // 判断送达网点是否是终点  如果是终点 更改订单状态
-        List<AgencyScopeDto> agencyScope = agencyScopeFeign.findAllAgencyScope(null, String.valueOf(endOrgId), null, null);
-        // 当前网点业务范围
-        List<String> areaIds = agencyScope.stream().map(item -> item.getAreaId()).collect(Collectors.toList());
-        log.info("当点机构：{} 业务范围：{}", endOrgId, areaIds);
-        // 修改订单
+        // 修改订单（循环内只做计算与写入，运单/订单/派件任务均已批量预取；记录已写 id 供失败回退）
+        Set<Long> writtenTransportOrderIds = new HashSet<>();
+        Set<String> writtenOrderIds = new HashSet<>();
         for (Long transportOrderId : transportOrderIds) {
             // 修改运单
             TransportOrderDTO transportOrderDTO = new TransportOrderDTO();
 
-            // 获取订单id
-            TransportOrderDTO transportOrder = transportOrderFeign.findById(transportOrderId);
-            if (transportOrder == null || transportOrder.getOrderId() == null) {
-                log.error("交付失败：运单不存在或未关联订单 transportOrderId={}", transportOrderId);
-                throw new XfException("运单不存在或未关联订单", 400);
-            }
+            // 批量预取的数据直接取用（缺失已在循环前全量校验，这里必然存在）
+            TransportOrderDTO transportOrder = transportOrderMap.get(transportOrderId);
             String orderId = String.valueOf(transportOrder.getOrderId());
 
             // 修改订单状态
-            OrderDTO orderDTO = orderFeign.findById(orderId);
-            if (orderDTO == null) {
-                log.error("交付失败：订单不存在 orderId={}", orderId);
-                throw new XfException("订单不存在", 400);
-            }
+            OrderDTO orderDTO = orderMap.get(orderId);
             OrderDTO orderDTOUpdate = new OrderDTO();
             orderDTOUpdate.setCurrentAgencyId(String.valueOf(taskTransport.getEndOrgId()));
             //查询订单位置信息
@@ -766,21 +855,9 @@ public class DriverCargoController {
                 // 到达目的地
                 transportOrderDTO.setStatus(TransportOrderStatus.ARRIVED_END.getCode());
                 orderDTOUpdate.setStatus(OrderStatus.OUTLETS_EX_WAREHOUSE.getCode());
-                // 幂等关键：先按 orderId + DISPATCH 类型查派件任务，
+                // 幂等关键：派件任务在循环前一次性按全部订单id查回（内存取首个非取消），
                 // 已存在非取消任务则直接复用，防止 App 重试新建第二条导致下游 getOne 抛 TooManyResultsException
-                TaskPickupDispatchDTO dispatchQuery = new TaskPickupDispatchDTO();
-                dispatchQuery.setOrderId(Long.valueOf(orderDTO.getId()));
-                dispatchQuery.setTaskType(PickupDispatchTaskType.DISPATCH.getCode());
-                List<TaskPickupDispatchDTO> existDispatchTasks = pickupDispatchTaskFeign.findAll(dispatchQuery);
-                TaskPickupDispatchDTO existDispatchTask = null;
-                if (existDispatchTasks != null) {
-                    for (TaskPickupDispatchDTO item : existDispatchTasks) {
-                        if (!PickupDispatchTaskStatus.CANCELLED.getCode().equals(item.getStatus())) {
-                            existDispatchTask = item;
-                            break;
-                        }
-                    }
-                }
+                TaskPickupDispatchDTO existDispatchTask = existDispatchTaskMap.get(toLongQuietly(orderId));
 
                 if (existDispatchTask != null) {
                     log.info("派件任务已存在，幂等复用 orderId={}, taskId={}", orderId, existDispatchTask.getId());
@@ -828,21 +905,98 @@ public class DriverCargoController {
             }
             TransportOrderDTO transportOrderUpdateResult = transportOrderFeign.updateById(transportOrderId, transportOrderDTO);
             if (transportOrderUpdateResult == null) {
+                rollbackDelivered(transportOrderFeign, transportOrderMap, writtenTransportOrderIds,
+                        orderFeign, orderMap, writtenOrderIds);
                 log.error("交付失败：运单状态更新未生效 transportOrderId={}", transportOrderId);
                 throw new XfException("运单状态更新失败", 500);
             }
+            writtenTransportOrderIds.add(transportOrderId);
             log.info("修改运单状态: {} {}", transportOrderId, transportOrderDTO);
             OrderDTO orderUpdateResult = orderFeign.updateById(orderId, orderDTOUpdate);
             // OMS 失败时返回的是 Result 错误体，Feign 会解析成 id 为空的 DTO：
             // 只判 null 会让交付「成功」但订单状态没推进（曾导致订单卡在网点入库）
             if (orderUpdateResult == null || orderUpdateResult.getId() == null) {
+                rollbackDelivered(transportOrderFeign, transportOrderMap, writtenTransportOrderIds,
+                        orderFeign, orderMap, writtenOrderIds);
                 log.error("交付失败：订单状态更新未生效 orderId={}, targetStatus={}", orderId, orderDTOUpdate.getStatus());
                 throw new XfException("订单状态更新失败：状态流转不合法或订单不存在", 500);
             }
+            writtenOrderIds.add(orderId);
             log.info("修改订单状态和当前机构: {} {}", orderId, orderDTOUpdate);
         }
 
         return Result.ok();
+    }
+
+    /**
+     * 批量写订单失败后的回退：把本次已成功的订单按原状态/原当前机构写回。
+     * <p>best-effort：回退本身失败只留 error 日志供人工核对，不掩盖原始失败原因
+     * （与 RoutePlanAssignService 撤回复用同一口径）。</p>
+     */
+    private void rollbackOrders(OrderFeign orderFeign, Map<String, OrderDTO> originMap, Set<String> writtenOrderIds) {
+        if (writtenOrderIds == null || writtenOrderIds.isEmpty()) {
+            return;
+        }
+        for (String orderId : writtenOrderIds) {
+            OrderDTO origin = originMap.get(orderId);
+            if (origin == null) {
+                continue;
+            }
+            try {
+                OrderDTO back = new OrderDTO();
+                back.setStatus(origin.getStatus());
+                back.setCurrentAgencyId(origin.getCurrentAgencyId());
+                OrderDTO result = orderFeign.updateById(orderId, back);
+                if (result == null || result.getId() == null) {
+                    log.error("[回退] 订单状态回退未生效，需人工核对: orderId={}, originStatus={}", orderId, origin.getStatus());
+                } else {
+                    log.info("[回退] 订单状态已还原: orderId={}, status={}", orderId, origin.getStatus());
+                }
+            } catch (RuntimeException e) {
+                log.error("[回退] 订单状态回退异常，需人工核对: orderId=" + orderId, e);
+            }
+        }
+    }
+
+    /**
+     * 批量写运单失败后的回退：把本次已成功的运单按原状态写回（best-effort，同上）。
+     */
+    private void rollbackTransportOrders(TransportOrderFeign transportOrderFeign,
+                                         Map<Long, TransportOrderDTO> originMap,
+                                         Set<Long> writtenTransportOrderIds) {
+        if (writtenTransportOrderIds == null || writtenTransportOrderIds.isEmpty()) {
+            return;
+        }
+        for (Long transportOrderId : writtenTransportOrderIds) {
+            TransportOrderDTO origin = originMap.get(transportOrderId);
+            if (origin == null) {
+                continue;
+            }
+            try {
+                TransportOrderDTO back = new TransportOrderDTO();
+                back.setStatus(origin.getStatus());
+                TransportOrderDTO result = transportOrderFeign.updateById(transportOrderId, back);
+                if (result == null || result.getId() == null) {
+                    log.error("[回退] 运单状态回退未生效，需人工核对: transportOrderId={}, originStatus={}",
+                            transportOrderId, origin.getStatus());
+                } else {
+                    log.info("[回退] 运单状态已还原: transportOrderId={}, status={}", transportOrderId, origin.getStatus());
+                }
+            } catch (RuntimeException e) {
+                log.error("[回退] 运单状态回退异常，需人工核对: transportOrderId=" + transportOrderId, e);
+            }
+        }
+    }
+
+    /** 交付回退入口：先回退运单，再回退订单；两批互不影响，各自 best-effort */
+    private void rollbackDelivered(TransportOrderFeign transportOrderFeign,
+                                   Map<Long, TransportOrderDTO> transportOrderMap,
+                                   Set<Long> writtenTransportOrderIds,
+                                   OrderFeign orderFeign,
+                                   Map<String, OrderDTO> orderMap,
+                                   Set<String> writtenOrderIds) {
+        rollbackTransportOrders(transportOrderFeign, transportOrderMap, writtenTransportOrderIds);
+        rollbackOrders(orderFeign, orderMap, writtenOrderIds);
     }
 
     private String getCourierId(OrderDTO orderDTO) {

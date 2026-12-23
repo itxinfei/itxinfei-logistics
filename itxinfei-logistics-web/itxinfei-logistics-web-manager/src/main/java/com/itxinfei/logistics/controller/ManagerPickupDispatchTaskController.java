@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 
+import com.itxinfei.logistics.DTO.AreaDTO;
 import com.itxinfei.logistics.DTO.OrderDTO;
 import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
@@ -16,6 +17,7 @@ import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.PickupDispatchTaskFeign;
 import com.itxinfei.logistics.feign.UserFeign;
 import com.itxinfei.logistics.feign.webManager.WebManagerFeign;
+import com.itxinfei.logistics.util.EnrichContext;
 import com.itxinfei.logistics.util.ManagerBeanUtil;
 import com.itxinfei.logistics.util.ManagerRx;
 import com.itxinfei.logistics.vo.work.TaskPickupDispatchVo;
@@ -98,7 +100,29 @@ public class ManagerPickupDispatchTaskController {
         // 远程调用返回 PageResponse 可能为 null，统一通过 ManagerRx 安全取值，避免 NPE
         PageResponse<TaskPickupDispatchDTO> dtoPageResponse = webManagerFeign.findTaskPickupDispatchJobByPage(dto);
         List<TaskPickupDispatchDTO> dtoList = ManagerRx.items(dtoPageResponse);
-        List<TaskPickupDispatchVo> voList = dtoList.stream().map(taskPickupDispatchDTO -> ManagerBeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, orderFeign, areaFeign, orgFeign, userFeign)).collect(Collectors.toList());
+        // 批量预取，消除分页 N+1：整页一次取订单 + 区划 + 机构 + 快递员（原实现逐行各查一次）
+        Set<Long> orderIds = new HashSet<>();
+        Set<Long> orgIds = new HashSet<>();
+        Set<Long> userIds = new HashSet<>();
+        for (TaskPickupDispatchDTO task : dtoList) {
+            ManagerBeanUtil.addIdIfPresent(orderIds, task.getOrderId());
+            ManagerBeanUtil.addIdIfPresent(orgIds, task.getOrgId());
+            ManagerBeanUtil.addIdIfPresent(userIds, task.getCourierId());
+        }
+        Map<String, OrderDTO> orderMap = ManagerBeanUtil.loadOrdersBatch(orderIds, orderFeign);
+        Set<Long> areaIds = new HashSet<>();
+        for (OrderDTO o : orderMap.values()) {
+            ManagerBeanUtil.collectOrderAreaIds(areaIds, o);
+        }
+        Map<Long, AreaDTO> areaMap = ManagerBeanUtil.loadAreasByIdsBatch(areaIds, areaFeign);
+        Map<Long, OrgDTO> orgMap = ManagerBeanUtil.loadOrgsBatch(orgIds, orgFeign);
+        Map<Long, UserDTO> userMap = ManagerBeanUtil.loadUsersBatch(userIds, userFeign);
+        EnrichContext ctx = EnrichContext.builder(null, orgFeign, userFeign, null,
+                        null, orderFeign, areaFeign, null)
+                .orderMap(orderMap).areaMap(areaMap).orgMap(orgMap).userMap(userMap).build();
+        List<TaskPickupDispatchVo> voList = dtoList.stream()
+                .map(taskPickupDispatchDTO -> ManagerBeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, ctx))
+                .collect(Collectors.toList());
         return PageResponse.<TaskPickupDispatchVo>builder().items(voList).pagesize(vo != null && vo.getPageSize() != null ? vo.getPageSize() : 10).page(vo != null && vo.getPage() != null ? vo.getPage() : 1)
                 .counts(dtoPageResponse != null ? dtoPageResponse.getCounts() : 0L)
                 .pages(dtoPageResponse != null ? dtoPageResponse.getPages() : 0L).build();

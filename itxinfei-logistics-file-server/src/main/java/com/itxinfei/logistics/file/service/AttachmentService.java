@@ -5,8 +5,10 @@ import com.itxinfei.logistics.file.entity.Attachment;
 import com.itxinfei.logistics.file.mapper.AttachmentMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.InputStream;
 import java.time.LocalDateTime;
@@ -26,13 +28,25 @@ public class AttachmentService {
     private final MinioAttachmentService minioService;
     private final AttachmentMapper attachmentMapper;
 
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
     public AttachmentService(MinioAttachmentService minioService, AttachmentMapper attachmentMapper) {
         this.minioService = minioService;
         this.attachmentMapper = attachmentMapper;
     }
 
+    /** 短事务模板：只包 DB 写，远程（MinIO）调用一律在事务外，避免慢调用长时间占用连接 */
+    private TransactionTemplate txTemplate() {
+        return new TransactionTemplate(transactionManager);
+    }
+
     /**
-     * 上传附件（MinIO + 元数据表原子操作）。
+     * 上传附件（MinIO 上传在事务外，DB 元数据用短事务写入）。
+     *
+     * <p>原实现把 MinIO putObject 包在 {@code @Transactional} 里：对象存储一次抖动/慢响应
+     * 就会长时间占着数据库连接（Druid max-active 有限），高并发上传时可能拖垮整个文件服务。
+     * 现改为「先传对象、再开短事务写库」；写库失败则补偿删除刚上传的对象，避免孤儿对象。</p>
      *
      * @param originalName  原始文件名
      * @param is            输入流（调用方负责关闭）
@@ -43,7 +57,6 @@ public class AttachmentService {
      * @param uploadBy      上传人 ID（可空）
      * @return 上传成功后的公网访问 URL
      */
-    @Transactional(rollbackFor = Exception.class)
     public String upload(String originalName, InputStream is, long sizeBytes, String contentType,
                          String bizType, String bizId, Long uploadBy) {
         // 生成 objectKey：bizType/yyyyMM/uuid.ext（与原本地磁盘路径一致，便于迁移）
@@ -51,28 +64,51 @@ public class AttachmentService {
         String month = LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMM"));
         String uuid = java.util.UUID.randomUUID().toString().replace("-", "");
         String objectKey = bizType + "/" + month + "/" + uuid + (ext != null ? "." + ext : "");
+        String uploadUrl = minioService.buildPublicUrl(objectKey);
 
-        // 上传 MinIO
+        // 远程调用放在事务外：MinIO 失败直接抛出，此时还没有任何 DB 记录
         minioService.upload(objectKey, is, sizeBytes, contentType);
 
-        // 写 attachment 记录
         Attachment att = new Attachment();
         att.setObjectKey(objectKey);
-        att.setBucket(minioService.buildPublicUrl(objectKey).contains("/")
-                ? minioService.buildPublicUrl(objectKey).split("/")[3]  // 从 publicBaseUrl 解析 bucket
-                : "xinfei-attachments");
+        att.setBucket(resolveBucket(uploadUrl));
         att.setOriginalName(originalName);
         att.setContentType(contentType);
         att.setSizeBytes(sizeBytes);
         att.setBizType(bizType);
         att.setBizId(bizId);
-        att.setUploadUrl(minioService.buildPublicUrl(objectKey));
+        att.setUploadUrl(uploadUrl);
         att.setUploadBy(uploadBy);
         att.setUploadTime(LocalDateTime.now());
-        attachmentMapper.insert(att);
+        try {
+            txTemplate().executeWithoutResult(status -> attachmentMapper.insert(att));
+        } catch (RuntimeException e) {
+            // 写库失败：补偿删除已上传对象，避免留下没有元数据引用的孤儿对象（补偿本身失败只告警）
+            compensateDelete(objectKey);
+            throw e;
+        }
 
         log.info("[Attachment] 上传完成: id={}, objectKey={}, bizType={}, bizId={}", att.getId(), objectKey, bizType, bizId);
         return att.getUploadUrl();
+    }
+
+    /** 从公网 URL 解析 bucket（publicBaseUrl 形如 http://host:port/bucket）；解析不出时回落默认桶名 */
+    private String resolveBucket(String publicUrl) {
+        if (publicUrl == null) {
+            return "xinfei-attachments";
+        }
+        String[] parts = publicUrl.split("/");
+        return parts.length > 3 ? parts[3] : "xinfei-attachments";
+    }
+
+    /** 补偿删除对象：失败只告警，不掩盖原始异常 */
+    private void compensateDelete(String objectKey) {
+        try {
+            minioService.delete(objectKey);
+            log.warn("[Attachment] 写库失败已补偿删除对象: objectKey={}", objectKey);
+        } catch (RuntimeException ex) {
+            log.error("[Attachment] 写库失败且补偿删除未成功，对象可能成为孤儿，请人工清理: objectKey={}", objectKey, ex);
+        }
     }
 
     /**
@@ -114,20 +150,28 @@ public class AttachmentService {
     }
 
     /**
-     * 删除附件（MinIO 对象 + attachment 表记录原子操作）。
+     * 删除附件（先短事务删 DB 记录，再 best-effort 删 MinIO 对象）。
+     *
+     * <p>原实现把 MinIO removeObject 包在 {@code @Transactional} 里，MinIO 抖动会同时卡住
+     * 数据库连接并让本次删除失败。现顺序调整为「先删库、后删对象」：元数据是访问对象的唯一入口，
+     * 先删库可保证用户侧立即不可见；对象删除失败只产生可清理的孤儿对象（仅占存储），
+     * 不会再让用户看到「记录还在但下载必然失败」的坏链。</p>
      *
      * @param id 附件主键
      * @throws IllegalArgumentException 记录不存在
      */
-    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         Attachment att = getById(id);
         if (att == null) {
             throw new IllegalArgumentException("附件记录不存在: id=" + id);
         }
-        // 先删 MinIO 对象，再删 DB 记录（MinIO 删失败则事务回滚，DB 不删）
-        minioService.delete(att.getObjectKey());
-        attachmentMapper.deleteById(id);
+        txTemplate().executeWithoutResult(status -> attachmentMapper.deleteById(id));
+        try {
+            minioService.delete(att.getObjectKey());
+        } catch (RuntimeException e) {
+            // 记录已删，对象残留仅占存储；告警留痕，可用 listByPrefix 人工清理
+            log.error("[Attachment] 记录已删除但对象删除失败，可能残留孤儿对象，请人工清理: id={}, objectKey={}", id, att.getObjectKey(), e);
+        }
         log.info("[Attachment] 删除完成: id={}, objectKey={}", id, att.getObjectKey());
     }
 

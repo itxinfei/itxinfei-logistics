@@ -333,6 +333,141 @@ public class ManagerBeanUtil {
         return result;
     }
 
+    // ===== 列表富化批量预取（统一收口；原散落在各 Controller 的私有同名方法一律走这里）=====
+
+    /** 收集非空 id（null 安全） */
+    public static void addIdIfPresent(Collection<Long> target, Long id) {
+        if (id != null) {
+            target.add(id);
+        }
+    }
+
+    /** 字符串 id 转 Long，非法返回 null（不抛异常） */
+    public static Long toLongOrNull(String value) {
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+        try {
+            return Long.valueOf(value.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** 收集一页订单涉及的三级区划 id（发件+收件，去重由调用方 Set 承担） */
+    public static void collectOrderAreaIds(Set<Long> ids, OrderDTO order) {
+        if (order == null) {
+            return;
+        }
+        addIdIfPresent(ids, toLongOrNull(order.getSenderProvinceId()));
+        addIdIfPresent(ids, toLongOrNull(order.getSenderCityId()));
+        addIdIfPresent(ids, toLongOrNull(order.getSenderCountyId()));
+        addIdIfPresent(ids, toLongOrNull(order.getReceiverProvinceId()));
+        addIdIfPresent(ids, toLongOrNull(order.getReceiverCityId()));
+        addIdIfPresent(ids, toLongOrNull(order.getReceiverCountyId()));
+    }
+
+    /** 批量取机构 */
+    public static Map<Long, OrgDTO> loadOrgsBatch(Collection<Long> ids, OrgFeign orgFeign) {
+        Map<Long, OrgDTO> map = new LinkedHashMap<>();
+        if (ids == null || ids.isEmpty() || orgFeign == null) {
+            return map;
+        }
+        for (OrgDTO o : ManagerRx.list(orgFeign.list(null, new ArrayList<>(ids), null, null, null))) {
+            if (o != null && o.getId() != null) {
+                map.put(o.getId(), o);
+            }
+        }
+        return map;
+    }
+
+    /** 批量取用户 */
+    public static Map<Long, UserDTO> loadUsersBatch(Collection<Long> ids, UserFeign userFeign) {
+        Map<Long, UserDTO> map = new LinkedHashMap<>();
+        if (ids == null || ids.isEmpty() || userFeign == null) {
+            return map;
+        }
+        for (UserDTO u : ManagerRx.list(userFeign.list(new ArrayList<>(ids), null, null, null))) {
+            if (u != null && u.getId() != null) {
+                map.put(u.getId(), u);
+            }
+        }
+        return map;
+    }
+
+    /** 批量取运单（work 聚合层按 id 列表查） */
+    public static Map<Long, TransportOrderDTO> loadTransportOrdersBatch(Collection<Long> ids, TransportOrderFeign transportOrderFeign) {
+        Map<Long, TransportOrderDTO> map = new LinkedHashMap<>();
+        if (ids == null || ids.isEmpty() || transportOrderFeign == null) {
+            return map;
+        }
+        for (TransportOrderDTO to : ManagerRx.list(transportOrderFeign.findByOrderIds(new ArrayList<>(ids)))) {
+            if (to != null && to.getId() != null) {
+                map.put(to.getId(), to);
+            }
+        }
+        return map;
+    }
+
+    /** 批量取订单（oms 按 id 列表查），key 为订单 id 字符串 */
+    public static Map<String, OrderDTO> loadOrdersBatch(Collection<Long> ids, OrderFeign orderFeign) {
+        Map<String, OrderDTO> map = new LinkedHashMap<>();
+        if (ids == null || ids.isEmpty() || orderFeign == null) {
+            return map;
+        }
+        List<String> strIds = ids.stream().map(String::valueOf).collect(Collectors.toList());
+        for (OrderDTO o : ManagerRx.list(orderFeign.findByIds(strIds))) {
+            if (o != null && o.getId() != null) {
+                map.put(o.getId(), o);
+            }
+        }
+        return map;
+    }
+
+    /** 批量取区划（按 id 列表） */
+    public static Map<Long, AreaDTO> loadAreasByIdsBatch(Collection<Long> ids, AreaFeign areaFeign) {
+        Map<Long, AreaDTO> map = new LinkedHashMap<>();
+        if (ids == null || ids.isEmpty() || areaFeign == null) {
+            return map;
+        }
+        for (AreaDTO a : ManagerRx.list(areaFeign.findAll(null, new ArrayList<>(ids)))) {
+            if (a != null && a.getId() != null) {
+                map.put(a.getId(), a);
+            }
+        }
+        return map;
+    }
+
+    /** 批量取车次 */
+    public static Map<String, TransportTripsDto> loadTripsBatch(Collection<Long> ids, TransportTripsFeign transportTripsFeign) {
+        Map<String, TransportTripsDto> map = new LinkedHashMap<>();
+        if (ids == null || ids.isEmpty() || transportTripsFeign == null) {
+            return map;
+        }
+        List<String> strIds = ids.stream().map(String::valueOf).collect(Collectors.toList());
+        for (TransportTripsDto t : ManagerRx.list(transportTripsFeign.findAll(null, strIds))) {
+            if (t != null && t.getId() != null) {
+                map.put(t.getId(), t);
+            }
+        }
+        return map;
+    }
+
+    /** 批量取车辆 */
+    public static Map<String, TruckDto> loadTrucksBatch(Collection<Long> ids, TruckFeign truckFeign) {
+        Map<String, TruckDto> map = new LinkedHashMap<>();
+        if (ids == null || ids.isEmpty() || truckFeign == null) {
+            return map;
+        }
+        List<String> strIds = ids.stream().map(String::valueOf).collect(Collectors.toList());
+        for (TruckDto t : ManagerRx.list(truckFeign.findAll(strIds, null))) {
+            if (t != null && t.getId() != null) {
+                map.put(t.getId(), t);
+            }
+        }
+        return map;
+    }
+
     /**
      * VO 面向浏览器，雪花 ID 超过 JS 安全整数上限必须保持 String；
      * 以下三个方法为 work DTO(Long) 与 VO(String) 在调用边界的转换工具。
@@ -408,6 +543,42 @@ public class ManagerBeanUtil {
         }
         if (dto.getCourierId() != null && userFeign != null) {
             UserDTO user = userFeign.get(dto.getCourierId());
+            if (user != null) {
+                vo.setCourier(parseUser2Vo(user, null, null));
+            }
+        }
+        return vo;
+    }
+
+    /**
+     * 取派件任务 DTO → VO（经 EnrichContext 预取，分页批量富化场景用）。
+     *
+     * <p>与单条重载等价，但订单/区划/机构/快递员优先取 ctx 批量预置的 Map，
+     * 仅在未预取时回退逐行远程查。</p>
+     */
+    public static TaskPickupDispatchVo parseTaskPickupDispatchDTO2Vo(TaskPickupDispatchDTO dto, EnrichContext ctx) {
+        TaskPickupDispatchVo vo = new TaskPickupDispatchVo();
+        BeanUtils.copyProperties(dto, vo);
+        vo.setId(toStr(dto.getId()));
+        vo.setSignPictures(parseSignPictures(dto.getSignPictures()));
+        if (dto.getOrderId() != null && ctx != null) {
+            OrderDTO orderDTO = ctx.orderMap != null ? ctx.orderMap.get(toStr(dto.getOrderId())) : null;
+            if (orderDTO == null && ctx.orderFeign != null) {
+                orderDTO = ctx.orderFeign.findById(toStr(dto.getOrderId()));
+            }
+            if (orderDTO != null) {
+                vo.setOrder(parseOrderDTO2Vo(orderDTO, ctx.areaFeign, ctx.areaMap));
+            }
+        }
+        if (dto.getOrgId() != null && ctx != null) {
+            OrgDTO org = lookupOrg(ctx, dto.getOrgId());
+            if (org != null) {
+                vo.setAgency(parseOrg2SimpleVo(org));
+            }
+        }
+        if (dto.getCourierId() != null && ctx != null) {
+            UserDTO user = ctx.userMap != null ? ctx.userMap.get(dto.getCourierId())
+                    : (ctx.userFeign != null ? ctx.userFeign.get(dto.getCourierId()) : null);
             if (user != null) {
                 vo.setCourier(parseUser2Vo(user, null, null));
             }

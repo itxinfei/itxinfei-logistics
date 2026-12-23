@@ -1,6 +1,8 @@
 package com.itxinfei.logistics.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 
+import com.itxinfei.logistics.DTO.AreaDTO;
+import com.itxinfei.logistics.DTO.OrderDTO;
 import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
 import com.itxinfei.logistics.DTO.TaskTransportDTO;
 import com.itxinfei.logistics.DTO.TransportOrderDTO;
@@ -18,6 +20,7 @@ import com.itxinfei.logistics.feign.UserFeign;
 import com.itxinfei.logistics.feign.transportline.TransportTripsFeign;
 import com.itxinfei.logistics.feign.truck.TruckFeign;
 import com.itxinfei.logistics.feign.webManager.WebManagerFeign;
+import com.itxinfei.logistics.util.EnrichContext;
 import com.itxinfei.logistics.util.ManagerBeanUtil;
 import com.itxinfei.logistics.util.ManagerRx;
 import com.itxinfei.logistics.vo.work.TaskTransportVo;
@@ -31,7 +34,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.Map;
 import java.util.Objects;
@@ -112,7 +117,23 @@ public class ManagerTransportOrderController {
         // 远程调用返回 PageResponse 可能为 null，统一通过 ManagerRx 安全取值，避免 NPE
         PageResponse<TransportOrderDTO> dtoPageResponse = webManagerFeign.findTransportOrderByPage(dto);
         List<TransportOrderDTO> dtoList = ManagerRx.items(dtoPageResponse);
-        List<TransportOrderVo> voList = dtoList.stream().map(transportOrderDTO -> ManagerBeanUtil.parseTransportOrderDTO2Vo(transportOrderDTO, orderFeign, areaFeign)).collect(Collectors.toList());
+        // 批量预取，消除分页 N+1：整页一次取订单 + 一次取区划（原实现逐行 1 次订单 + 最多 6 次区划）
+        Set<Long> orderIds = new HashSet<>();
+        for (TransportOrderDTO to : dtoList) {
+            ManagerBeanUtil.addIdIfPresent(orderIds, to.getOrderId());
+        }
+        Map<String, OrderDTO> orderMap = ManagerBeanUtil.loadOrdersBatch(orderIds, orderFeign);
+        Set<Long> areaIds = new HashSet<>();
+        for (OrderDTO o : orderMap.values()) {
+            ManagerBeanUtil.collectOrderAreaIds(areaIds, o);
+        }
+        Map<Long, AreaDTO> areaMap = ManagerBeanUtil.loadAreasByIdsBatch(areaIds, areaFeign);
+        EnrichContext ctx = EnrichContext.builder(transportTripsFeign, orgFeign, userFeign, truckFeign,
+                        transportOrderFeign, orderFeign, areaFeign, driverJobFeign)
+                .orderMap(orderMap).areaMap(areaMap).build();
+        List<TransportOrderVo> voList = dtoList.stream()
+                .map(transportOrderDTO -> ManagerBeanUtil.parseTransportOrderDTO2Vo(transportOrderDTO, ctx))
+                .collect(Collectors.toList());
         return PageResponse.<TransportOrderVo>builder().items(voList).pagesize(vo.getPageSize()).page(vo.getPage())
                 .counts(dtoPageResponse != null ? dtoPageResponse.getCounts() : 0L)
                 .pages(dtoPageResponse != null ? dtoPageResponse.getPages() : 0L).build();

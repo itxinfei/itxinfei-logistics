@@ -111,13 +111,13 @@ public class ManagerDriverJobController {
         Set<Long> userIds = new HashSet<>();
         List<Long> taskTransportIds = new ArrayList<>();
         for (DriverJobDTO dj : dtoList) {
-            addIfPresent(orgIds, dj.getStartOrgId());
-            addIfPresent(orgIds, dj.getEndOrgId());
-            addIfPresent(userIds, dj.getDriverId());
-            addIfPresent(taskTransportIds, dj.getTaskTransportId());
+            ManagerBeanUtil.addIdIfPresent(orgIds, dj.getStartOrgId());
+            ManagerBeanUtil.addIdIfPresent(orgIds, dj.getEndOrgId());
+            ManagerBeanUtil.addIdIfPresent(userIds, dj.getDriverId());
+            ManagerBeanUtil.addIdIfPresent(taskTransportIds, dj.getTaskTransportId());
         }
-        Map<Long, OrgDTO> orgMap = batchOrg(orgIds);
-        Map<Long, UserDTO> userMap = batchUser(userIds);
+        Map<Long, OrgDTO> orgMap = ManagerBeanUtil.loadOrgsBatch(orgIds, orgFeign);
+        Map<Long, UserDTO> userMap = ManagerBeanUtil.loadUsersBatch(userIds, userFeign);
 
         // 运输任务无批量端点，逐条取（1 次/行，非 N²），用于收集内部富化所需的 id
         Map<Long, TaskTransportDTO> ttMap = new HashMap<>();
@@ -136,25 +136,25 @@ public class ManagerDriverJobController {
         Set<Long> truckIds = new HashSet<>();
         List<Long> transportOrderIds = new ArrayList<>();
         for (TaskTransportDTO tt : ttMap.values()) {
-            addIfPresent(tripsIds, tt.getTripsId());
-            addIfPresent(truckIds, tt.getTruckId());
+            ManagerBeanUtil.addIdIfPresent(tripsIds, tt.getTripsId());
+            ManagerBeanUtil.addIdIfPresent(truckIds, tt.getTruckId());
             if (tt.getTransportOrderIds() != null) {
                 transportOrderIds.addAll(tt.getTransportOrderIds());
             }
         }
-        Map<Long, TransportOrderDTO> transportOrderMap = batchTransportOrder(transportOrderIds);
+        Map<Long, TransportOrderDTO> transportOrderMap = ManagerBeanUtil.loadTransportOrdersBatch(transportOrderIds, transportOrderFeign);
         Set<Long> orderIds = new HashSet<>();
         for (TransportOrderDTO to : transportOrderMap.values()) {
-            addIfPresent(orderIds, to.getOrderId());
+            ManagerBeanUtil.addIdIfPresent(orderIds, to.getOrderId());
         }
-        Map<String, OrderDTO> orderMap = batchOrder(orderIds);
+        Map<String, OrderDTO> orderMap = ManagerBeanUtil.loadOrdersBatch(orderIds, orderFeign);
         Set<Long> areaIds = new HashSet<>();
         for (OrderDTO o : orderMap.values()) {
-            collectOrderAreaIds(areaIds, o);
+            ManagerBeanUtil.collectOrderAreaIds(areaIds, o);
         }
-        Map<Long, AreaDTO> areaMap = batchArea(areaIds);
-        Map<String, TransportTripsDto> tripsMap = batchTrips(tripsIds);
-        Map<String, TruckDto> truckMap = batchTruck(truckIds);
+        Map<Long, AreaDTO> areaMap = ManagerBeanUtil.loadAreasByIdsBatch(areaIds, areaFeign);
+        Map<String, TransportTripsDto> tripsMap = ManagerBeanUtil.loadTripsBatch(tripsIds, transportTripsFeign);
+        Map<String, TruckDto> truckMap = ManagerBeanUtil.loadTrucksBatch(truckIds, truckFeign);
         Map<Long, List<SysUserVo>> driversByTaskId = ManagerBeanUtil.parseTaskDriversBatch(taskTransportIds, driverJobFeign, userFeign);
 
         EnrichContext ctx = EnrichContext.builder(transportTripsFeign, orgFeign, userFeign, truckFeign,
@@ -180,7 +180,7 @@ public class ManagerDriverJobController {
     @PutMapping("/{id}")
     @SaCheckPermission("driver-job:update")
     public Result updateJob(@PathVariable(name = "id") String id, @RequestBody DriverJobVo vo) {
-        Long jobId = parseLong(id);
+        Long jobId = ManagerBeanUtil.toLongOrNull(id);
         if (jobId == null) {
             return Result.error(400, "作业单 id 非法");
         }
@@ -210,128 +210,4 @@ public class ManagerDriverJobController {
         return Result.ok();
     }
 
-    // ---- 批量预取辅助（null 安全，依赖 ManagerRx.list 兜底空集合）----
-
-    private static void addIfPresent(Collection<Long> c, Long v) {
-        if (v != null) {
-            c.add(v);
-        }
-    }
-
-    private static void collectOrderAreaIds(Set<Long> ids, OrderDTO o) {
-        if (o == null) {
-            return;
-        }
-        addIfPresent(ids, parseLong(o.getSenderProvinceId()));
-        addIfPresent(ids, parseLong(o.getSenderCityId()));
-        addIfPresent(ids, parseLong(o.getSenderCountyId()));
-        addIfPresent(ids, parseLong(o.getReceiverProvinceId()));
-        addIfPresent(ids, parseLong(o.getReceiverCityId()));
-        addIfPresent(ids, parseLong(o.getReceiverCountyId()));
-    }
-
-    private static Long parseLong(String s) {
-        if (s == null) {
-            return null;
-        }
-        try {
-            return Long.valueOf(s.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    private Map<Long, OrgDTO> batchOrg(Set<Long> ids) {
-        Map<Long, OrgDTO> map = new LinkedHashMap<>();
-        if (ids.isEmpty() || orgFeign == null) {
-            return map;
-        }
-        for (OrgDTO o : ManagerRx.list(orgFeign.list(null, new ArrayList<>(ids), null, null, null))) {
-            if (o != null && o.getId() != null) {
-                map.put(o.getId(), o);
-            }
-        }
-        return map;
-    }
-
-    private Map<Long, UserDTO> batchUser(Set<Long> ids) {
-        Map<Long, UserDTO> map = new LinkedHashMap<>();
-        if (ids.isEmpty() || userFeign == null) {
-            return map;
-        }
-        for (UserDTO u : ManagerRx.list(userFeign.list(new ArrayList<>(ids), null, null, null))) {
-            if (u != null && u.getId() != null) {
-                map.put(u.getId(), u);
-            }
-        }
-        return map;
-    }
-
-    private Map<Long, TransportOrderDTO> batchTransportOrder(List<Long> ids) {
-        Map<Long, TransportOrderDTO> map = new LinkedHashMap<>();
-        if (ids.isEmpty() || transportOrderFeign == null) {
-            return map;
-        }
-        for (TransportOrderDTO to : ManagerRx.list(transportOrderFeign.findByOrderIds(ids))) {
-            if (to != null && to.getId() != null) {
-                map.put(to.getId(), to);
-            }
-        }
-        return map;
-    }
-
-    private Map<String, OrderDTO> batchOrder(Set<Long> ids) {
-        Map<String, OrderDTO> map = new LinkedHashMap<>();
-        if (ids.isEmpty() || orderFeign == null) {
-            return map;
-        }
-        List<String> strIds = ids.stream().map(String::valueOf).collect(Collectors.toList());
-        for (OrderDTO o : ManagerRx.list(orderFeign.findByIds(strIds))) {
-            if (o != null && o.getId() != null) {
-                map.put(o.getId(), o);
-            }
-        }
-        return map;
-    }
-
-    private Map<Long, AreaDTO> batchArea(Set<Long> ids) {
-        Map<Long, AreaDTO> map = new LinkedHashMap<>();
-        if (ids.isEmpty() || areaFeign == null) {
-            return map;
-        }
-        for (AreaDTO a : ManagerRx.list(areaFeign.findAll(null, new ArrayList<>(ids)))) {
-            if (a != null && a.getId() != null) {
-                map.put(a.getId(), a);
-            }
-        }
-        return map;
-    }
-
-    private Map<String, TransportTripsDto> batchTrips(Set<Long> ids) {
-        Map<String, TransportTripsDto> map = new LinkedHashMap<>();
-        if (ids.isEmpty() || transportTripsFeign == null) {
-            return map;
-        }
-        List<String> strIds = ids.stream().map(String::valueOf).collect(Collectors.toList());
-        for (TransportTripsDto t : ManagerRx.list(transportTripsFeign.findAll(null, strIds))) {
-            if (t != null && t.getId() != null) {
-                map.put(t.getId(), t);
-            }
-        }
-        return map;
-    }
-
-    private Map<String, TruckDto> batchTruck(Set<Long> ids) {
-        Map<String, TruckDto> map = new LinkedHashMap<>();
-        if (ids.isEmpty() || truckFeign == null) {
-            return map;
-        }
-        List<String> strIds = ids.stream().map(String::valueOf).collect(Collectors.toList());
-        for (TruckDto t : ManagerRx.list(truckFeign.findAll(strIds, null))) {
-            if (t != null && t.getId() != null) {
-                map.put(t.getId(), t);
-            }
-        }
-        return map;
-    }
 }
