@@ -9,6 +9,7 @@ import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -93,13 +94,26 @@ public class ChargeRuleService {
         if (rule.getId() == null) {
             rule.setCreateBy(operator);
             rule.setCreateTime(LocalDateTime.now());
-            chargeRuleMapper.insert(rule);
+            try {
+                chargeRuleMapper.insert(rule);
+            } catch (DuplicateKeyException e) {
+                // uk_tenant_key_version：并发新增同 ruleKey+version，转业务提示而不是 500
+                log.info("计费规则并发保存触发唯一键: ruleKey={}, version={}", rule.getRuleKey(), rule.getVersion());
+                throw new IllegalArgumentException("该规则标识+版本已存在：" + rule.getRuleKey() + " / " + rule.getVersion());
+            }
         } else {
             before = detail(rule.getId());
             if (before == null) {
                 throw new IllegalArgumentException("规则不存在或已删除");
             }
-            chargeRuleMapper.updateById(rule);
+            try {
+                chargeRuleMapper.updateById(rule);
+            } catch (DuplicateKeyException e) {
+                // 修改后 ruleKey/version 与另一条撞键，同样转业务提示
+                log.info("计费规则修改撞已有唯一键: id={}, ruleKey={}, version={}",
+                        rule.getId(), rule.getRuleKey(), rule.getVersion());
+                throw new IllegalArgumentException("该规则标识+版本已被其他规则占用：" + rule.getRuleKey() + " / " + rule.getVersion());
+            }
         }
 
         boolean reloaded = reloadDroolsRulesService.reload();

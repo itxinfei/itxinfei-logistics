@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.service.support;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -224,13 +225,19 @@ public class DemoDataGenerator {
             long qid = ARCHIVE_ID_BASE + 100L * (i + 1);
             BigDecimal basePrice = new BigDecimal(80 + i * 30).setScale(2, java.math.RoundingMode.HALF_UP);
             BigDecimal insured = new BigDecimal("15.00");
-            jdbc.update("INSERT INTO oms_quotation (id, tenant_id, quotation_no, member_id, member_name, price_type, "
-                            + "price, discount, effective_from, effective_to, total_amount, status, remark, "
-                            + "create_by, create_time, update_by, update_time, deleted) "
-                            + "VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, '演示报价单', 0, ?, 0, ?, 0)",
-                    qid, tenantId, qNos[i], String.valueOf(memberIdAt(memberIds, i)),
-                    memberNameAt(memberIds, i), basePrice, new BigDecimal("0.9500"),
-                    today.minusDays(10), today.plusDays(80), basePrice.add(insured), qStatus[i], now, now);
+            try {
+                jdbc.update("INSERT INTO oms_quotation (id, tenant_id, quotation_no, member_id, member_name, price_type, "
+                                + "price, discount, effective_from, effective_to, total_amount, status, remark, "
+                                + "create_by, create_time, update_by, update_time, deleted) "
+                                + "VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, '演示报价单', 0, ?, 0, ?, 0)",
+                        qid, tenantId, qNos[i], String.valueOf(memberIdAt(memberIds, i)),
+                        memberNameAt(memberIds, i), basePrice, new BigDecimal("0.9500"),
+                        today.minusDays(10), today.plusDays(80), basePrice.add(insured), qStatus[i], now, now);
+            } catch (DuplicateKeyException e) {
+                // 幂等：预检与插入之间的并发/重跑窗口，重复即已存在，跳过且不让整批演示数据回滚
+                log.info("[演示数据] 报价单已存在，跳过: quotation_no={}", qNos[i]);
+                continue;
+            }
             jdbc.update("INSERT INTO oms_quotation_item (id, tenant_id, quotation_id, item_name, fee_type, amount, sort_no, remark, deleted) "
                             + "VALUES (?, ?, ?, '基础运费', 1, ?, 1, '演示明细', 0)",
                     qid + 1, tenantId, qid, basePrice);

@@ -30,6 +30,7 @@ import com.itxinfei.logistics.service.IOrderService;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -38,6 +39,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -344,8 +346,7 @@ public class EmsServiceImpl implements IEmsService {
         }
         // 交接单留痕（同线路重复交接生成新单，历史单不可覆盖）
         EmsHandoverRecord handover = new EmsHandoverRecord();
-        handover.setHandoverNo("HW" + System.currentTimeMillis()
-            + String.format("%04d", waybillNos.size()));
+        handover.setHandoverNo(nextHandoverNo(waybillNos.size()));
         handover.setLineId(lineId);
         handover.setWaybillCount(waybillNos.size());
         handover.setTotalWeight(totalWeight);
@@ -356,7 +357,20 @@ public class EmsServiceImpl implements IEmsService {
         handover.setRemark(remark);
         handover.setCreateTime(LocalDateTime.now());
         handover.setDeleted(0);
-        handoverMapper.insert(handover);
+        // uk_handover_no：同毫秒同单量并发会撞号，换随机段重试，保证交接不丢
+        for (int attempt = 1; ; attempt++) {
+            try {
+                handoverMapper.insert(handover);
+                break;
+            } catch (DuplicateKeyException e) {
+                if (attempt >= 3) {
+                    log.info("[EMS交接] 单号连续撞键: lineId={}, no={}", lineId, handover.getHandoverNo());
+                    throw BizException.validFail("交接单号冲突，请重试");
+                }
+                log.info("[EMS交接] 单号撞键换号重试: 第{}次, no={}", attempt, handover.getHandoverNo());
+                handover.setHandoverNo(nextHandoverNo(waybillNos.size()));
+            }
+        }
         // 回写交接状态
         LambdaUpdateWrapper<EmsIntakeRecord> wrapper = new LambdaUpdateWrapper<>();
         wrapper.in(EmsIntakeRecord::getWaybillNo, waybillNos)
@@ -366,5 +380,12 @@ public class EmsServiceImpl implements IEmsService {
         log.info("[EMS交接] 发运交接完成: handoverNo={}, lineId={}, waybills={}, weight={}",
             handover.getHandoverNo(), lineId, waybillNos.size(), totalWeight);
         return handover;
+    }
+
+    /** 交接单号：HW + 毫秒 + 4 位单量 + 4 位随机，规避同毫秒同单量并发撞 uk_handover_no */
+    private String nextHandoverNo(int waybillCount) {
+        return "HW" + System.currentTimeMillis()
+            + String.format("%04d", waybillCount)
+            + String.format("%04d", ThreadLocalRandom.current().nextInt(10000));
     }
 }

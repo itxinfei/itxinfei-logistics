@@ -5,18 +5,22 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.entity.transportline.XfTransportTripsTruckDriver;
 import com.itxinfei.logistics.mapper.transportline.XfTransportTripsTruckDriverMapper;
 import com.itxinfei.logistics.service.transportline.IPdTransportTripsTruckDriverService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * 车次-车辆-司机 关联 服务实现类
  */
+@Slf4j
 @Service
 public class XfTransportTripsTruckDriverServiceImpl
         extends ServiceImpl<XfTransportTripsTruckDriverMapper, XfTransportTripsTruckDriver>
@@ -46,7 +50,21 @@ public class XfTransportTripsTruckDriverServiceImpl
             }
             saveList.add(saveData);
         });
-        saveBatch(saveList);
+        // 同批按唯一键 (tripsId, truckId, driverId) 去重，避免请求内重复自撞 uk_trips_truck_driver
+        Map<String, XfTransportTripsTruckDriver> distinct = new LinkedHashMap<>();
+        for (XfTransportTripsTruckDriver saveData : saveList) {
+            distinct.putIfAbsent(saveData.getTripsId() + "_" + saveData.getTruckId()
+                    + "_" + saveData.getDriverId(), saveData);
+        }
+        // 逐条插入：并发双提交时后到者撞 uk，捕获跳过即等效成功（重复说明对方已写入）
+        for (XfTransportTripsTruckDriver saveData : distinct.values()) {
+            try {
+                baseMapper.insert(saveData);
+            } catch (DuplicateKeyException dup) {
+                log.info("车次运力关联并发写入触发唯一键（已存在，跳过）: tripsId={}, truckId={}, driverId={}",
+                        saveData.getTripsId(), saveData.getTruckId(), saveData.getDriverId());
+            }
+        }
     }
 
     @Override

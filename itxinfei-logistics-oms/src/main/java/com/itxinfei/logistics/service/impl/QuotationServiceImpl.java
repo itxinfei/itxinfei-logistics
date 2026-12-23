@@ -14,6 +14,7 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,14 +56,31 @@ public class QuotationServiceImpl extends ServiceImpl<QuotationMapper, Quotation
         validateTerms(quotation);
         boolean isNew = quotation.getId() == null;
         if (isNew) {
-            quotation.setQuotationNo(generateQuotationNo(now));
             quotation.setStatus(Quotation.STATUS_DRAFT);
             quotation.setCreateBy(operator);
             quotation.setCreateTime(now);
         }
         quotation.setUpdateBy(operator);
         quotation.setUpdateTime(now);
-        saveOrUpdate(quotation);
+
+        // uk_tenant_no：并发下 4 位随机可能撞号，撞了换号重试；主键 ASSIGN_ID 每次 insert 会发新 id，重试需复位
+        int maxAttempts = 3;
+        for (int attempt = 1; ; attempt++) {
+            if (isNew) {
+                quotation.setId(null);
+                quotation.setQuotationNo(generateQuotationNo(LocalDateTime.now()));
+            }
+            try {
+                saveOrUpdate(quotation);
+                break;
+            } catch (DuplicateKeyException e) {
+                if (!isNew || attempt >= maxAttempts) {
+                    log.info("[报价单] 保存撞唯一键: id={}, no={}", quotation.getId(), quotation.getQuotationNo());
+                    throw new IllegalArgumentException("报价单号冲突，请重试");
+                }
+                log.info("[报价单] 单号撞键换号重试: 第{}次, no={}", attempt, quotation.getQuotationNo());
+            }
+        }
 
         // 明细全量替换（仅未转协议的单可改明细）
         LambdaQueryWrapper<QuotationItem> del = new LambdaQueryWrapper<>();
