@@ -68,6 +68,12 @@ public class TransportOrderFeignFallback implements TransportOrderFeign {
     }
 
     @Override
+    public List<TransportOrderDTO> listByIds(List<Long> ids) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: listByIds({}), 返回空列表", ids);
+        return Collections.emptyList();
+    }
+
+    @Override
     public Result mergeWaybills(WaybillMergeDTO mergeDTO) {
         log.warn("远程调用 itxinfei-logistics-work 失败: mergeWaybills({})", mergeDTO);
         return Result.error("服务降级，合单失败");

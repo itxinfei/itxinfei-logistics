@@ -255,14 +255,20 @@ public class PayServiceImpl implements IPayService {
                 return true;
             }
 
-            // 置支付单为已支付
-            PaymentOrder update = new PaymentOrder();
-            update.setId(paymentOrder.getId());
-            update.setStatus(PaymentOrder.STATUS_PAID);
-            update.setChannelTradeNo(params.get("tradeNo"));
-            update.setPayTime(LocalDateTime.now());
-            update.setUpdateTime(LocalDateTime.now());
-            paymentOrderService.updateById(update);
+            // 置支付单为已支付：带旧状态条件，防与退款/重复回调并发互相覆盖（P1-#19）
+            boolean paid = paymentOrderService.lambdaUpdate()
+                    .eq(PaymentOrder::getId, paymentOrder.getId())
+                    .ne(PaymentOrder::getStatus, PaymentOrder.STATUS_PAID)
+                    .set(PaymentOrder::getStatus, PaymentOrder.STATUS_PAID)
+                    .set(PaymentOrder::getChannelTradeNo, params.get("tradeNo"))
+                    .set(PaymentOrder::getPayTime, LocalDateTime.now())
+                    .set(PaymentOrder::getUpdateTime, LocalDateTime.now())
+                    .update();
+            if (!paid) {
+                // 读到的不是已支付、写时已变：说明并发回调已处理过，按幂等成功返回，不再联动订单
+                log.info("[支付] 支付单已被并发回调处理，跳过: payNo={}", payNo);
+                return true;
+            }
 
             // 联动订单支付状态
             Order orderUpdate = new Order();

@@ -25,8 +25,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -98,13 +100,20 @@ public class DriverKpiServiceImpl extends ServiceImpl<DriverKpiMonthMapper, Driv
     @Autowired
     private UserFeign userFeign;
 
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    private TransactionTemplate txTemplate() {
+        return new TransactionTemplate(transactionManager);
+    }
+
     /** ±σ 阈值，外部化：默认 2σ（统计学惯例），改配置即可调松紧 */
     @Value("${kpi.sigma-threshold:2}")
     private double sigmaThreshold;
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> rebuild(String month, Long operatorId) {
+        // 取数（含跨服务 Feign）放在事务外，只把最后的写段收进短事务，避免长事务占连接与远端抖动放大（P1-#12）
         YearMonth ym = parseMonth(month);
         String statMonth = ym.toString();
         LocalDateTime from = ym.atDay(1).atStartOfDay();
@@ -191,20 +200,8 @@ public class DriverKpiServiceImpl extends ServiceImpl<DriverKpiMonthMapper, Driv
             }
         }
 
-        for (DriverKpiMonth row : computed) {
-            DriverKpiMonth existing = lambdaQuery()
-                    .eq(DriverKpiMonth::getStatMonth, statMonth)
-                    .eq(DriverKpiMonth::getDriverId, row.getDriverId())
-                    .one();
-            if (existing == null) {
-                row.setCreateBy(operatorId);
-                row.setCreateTime(now);
-                save(row);
-            } else {
-                row.setId(existing.getId());
-                updateById(row);
-            }
-        }
+        txTemplate().executeWithoutResult(status ->
+                persistRebuildRows(computed, statMonth, now, operatorId));
 
         log.info("[司机绩效] 归集完成: month={}, 司机数={}, σ样本={}", statMonth, computed.size(), sigma.samples);
 
@@ -228,6 +225,71 @@ public class DriverKpiServiceImpl extends ServiceImpl<DriverKpiMonthMapper, Driv
                 + "分母为 0 显示未采集；异常只含责任方=司机且已定责的理赔；±" + sigmaThreshold
                 + "σ 标记不参与任何扣罚，仅提示。");
         return vo;
+    }
+
+    /**
+     * 写段：一次查询既有行，批量 insert/update，替代逐条「查-判-写」（P1-#12）。
+     * 并发归集撞 uk_tenant_driver_month 时退化为逐条 upsert，不再整批回滚。
+     */
+    private void persistRebuildRows(List<DriverKpiMonth> computed, String statMonth,
+                                    LocalDateTime now, Long operatorId) {
+        Map<Long, Long> existingIds = lambdaQuery()
+                .eq(DriverKpiMonth::getStatMonth, statMonth)
+                .list().stream()
+                .collect(Collectors.toMap(DriverKpiMonth::getDriverId, DriverKpiMonth::getId, (a, b) -> b));
+        List<DriverKpiMonth> toInsert = new ArrayList<>();
+        List<DriverKpiMonth> toUpdate = new ArrayList<>();
+        for (DriverKpiMonth row : computed) {
+            Long id = existingIds.get(row.getDriverId());
+            if (id == null) {
+                row.setCreateBy(operatorId);
+                row.setCreateTime(now);
+                toInsert.add(row);
+            } else {
+                row.setId(id);
+                toUpdate.add(row);
+            }
+        }
+        try {
+            if (!toInsert.isEmpty()) {
+                saveBatch(toInsert);
+            }
+            if (!toUpdate.isEmpty()) {
+                updateBatchById(toUpdate);
+            }
+        } catch (DuplicateKeyException e) {
+            log.warn("[司机绩效] 批量写入撞唯一键（并发归集），退化为逐条 upsert: month={}", statMonth);
+            for (DriverKpiMonth row : computed) {
+                upsertOne(row, statMonth, now, operatorId);
+            }
+        }
+    }
+
+    /** 逐条 upsert：存在即更新；insert 撞唯一键再回读更新，保证并发下不丢归集结果 */
+    private void upsertOne(DriverKpiMonth row, String statMonth, LocalDateTime now, Long operatorId) {
+        DriverKpiMonth existing = lambdaQuery()
+                .eq(DriverKpiMonth::getStatMonth, statMonth)
+                .eq(DriverKpiMonth::getDriverId, row.getDriverId())
+                .one();
+        if (existing == null) {
+            try {
+                row.setCreateBy(operatorId);
+                row.setCreateTime(now);
+                save(row);
+            } catch (DuplicateKeyException e) {
+                DriverKpiMonth again = lambdaQuery()
+                        .eq(DriverKpiMonth::getStatMonth, statMonth)
+                        .eq(DriverKpiMonth::getDriverId, row.getDriverId())
+                        .one();
+                if (again != null) {
+                    row.setId(again.getId());
+                    updateById(row);
+                }
+            }
+        } else {
+            row.setId(existing.getId());
+            updateById(row);
+        }
     }
 
     @Override
@@ -523,7 +585,10 @@ public class DriverKpiServiceImpl extends ServiceImpl<DriverKpiMonthMapper, Driv
         if (denominator == 0) {
             return null;
         }
-        return BigDecimal.valueOf(numerator * 100.0 / denominator).setScale(2, RoundingMode.HALF_UP);
+        // 整数运算后除法，避免 double 中间结果精度隐患（P2-#20）
+        return BigDecimal.valueOf(numerator)
+                .multiply(BigDecimal.valueOf(100))
+                .divide(BigDecimal.valueOf(denominator), 2, RoundingMode.HALF_UP);
     }
 
     private Long toLong(Object value) {

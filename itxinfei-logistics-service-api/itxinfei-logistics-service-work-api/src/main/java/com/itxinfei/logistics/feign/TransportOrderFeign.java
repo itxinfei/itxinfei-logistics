@@ -92,6 +92,15 @@ public interface TransportOrderFeign {
     List<TransportOrderDTO> list(@RequestBody TransportOrderSearchDTO transportOrderSearchDTO);
 
     /**
+     * 根据多个运单id批量获取运单信息（StateSync 批量状态联动用，替代逐条 findById）
+     *
+     * @param ids 运单id集合
+     * @return 运单集合
+     */
+    @GetMapping("/transport-order/ids")
+    List<TransportOrderDTO> listByIds(@RequestParam(name = "ids", required = false) List<Long> ids);
+
+    /**
      * 合单：多个待调度运单归入主单（ORD-05）
      *
      * @param mergeDTO 合单入参（mainId + childIds）

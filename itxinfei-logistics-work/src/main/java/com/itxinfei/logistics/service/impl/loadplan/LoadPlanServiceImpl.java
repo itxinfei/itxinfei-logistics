@@ -53,6 +53,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -67,6 +68,9 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+
+import javax.sql.DataSource;
 
 /**
  * 配载方案服务实现（C8《77》§8.4~§8.8）
@@ -112,6 +116,12 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
     private StateTransitionValidator stateTransitionValidator;
     @Autowired
     private IStationOpsService stationOpsService;
+    @Autowired
+    private DataSource dataSource;
+
+    private JdbcTemplate jdbc() {
+        return new JdbcTemplate(dataSource);
+    }
 
     /**
      * 当前操作人ID：解析 userid 头为 Long；系统态无上下文返回 null
@@ -602,20 +612,36 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
             return true;
         }
 
+        // 条件写：带旧状态条件 + 影响行数校验，防并发丢失更新；重量用 SQL 原子累加（P1-#7）
+        LocalDateTime now = LocalDateTime.now();
+        LambdaUpdateWrapper<WorkLoadPlanOrder> update = new LambdaUpdateWrapper<WorkLoadPlanOrder>()
+                .eq(WorkLoadPlanOrder::getId, orderRow.getId());
         if (loading) {
-            orderRow.setLoadStatus(WorkLoadPlanOrder.STATUS_DONE);
-            orderRow.setLoadedQuantity(dto.getQuantity() == null ? orderRow.getPlannedQuantity() : dto.getQuantity());
-            orderRow.setLoadedWeight(zeroIfNull(dto.getWeight()).add(zeroIfNull(orderRow.getLoadedWeight())));
-            orderRow.setLoadedVolume(zeroIfNull(dto.getVolume()).add(zeroIfNull(orderRow.getLoadedVolume())));
-            orderRow.setLoadedBy(operatorId());
-            orderRow.setLoadedTime(LocalDateTime.now());
+            update.eq(WorkLoadPlanOrder::getLoadStatus, orderRow.getLoadStatus())
+                    .set(WorkLoadPlanOrder::getLoadStatus, WorkLoadPlanOrder.STATUS_DONE)
+                    .set(WorkLoadPlanOrder::getLoadedQuantity,
+                            dto.getQuantity() == null ? orderRow.getPlannedQuantity() : dto.getQuantity())
+                    .set(WorkLoadPlanOrder::getLoadedBy, operatorId())
+                    .set(WorkLoadPlanOrder::getLoadedTime, now);
+            BigDecimal weightDelta = zeroIfNull(dto.getWeight());
+            if (weightDelta.signum() != 0) {
+                update.setSql("loaded_weight = IFNULL(loaded_weight, 0) + {0}", weightDelta);
+            }
+            BigDecimal volumeDelta = zeroIfNull(dto.getVolume());
+            if (volumeDelta.signum() != 0) {
+                update.setSql("loaded_volume = IFNULL(loaded_volume, 0) + {0}", volumeDelta);
+            }
         } else {
-            orderRow.setUnloadStatus(WorkLoadPlanOrder.STATUS_DONE);
-            orderRow.setUnloadedQuantity(dto.getQuantity() == null ? orderRow.getPlannedQuantity() : dto.getQuantity());
-            orderRow.setUnloadedBy(operatorId());
-            orderRow.setUnloadedTime(LocalDateTime.now());
+            update.eq(WorkLoadPlanOrder::getUnloadStatus, orderRow.getUnloadStatus())
+                    .set(WorkLoadPlanOrder::getUnloadStatus, WorkLoadPlanOrder.STATUS_DONE)
+                    .set(WorkLoadPlanOrder::getUnloadedQuantity,
+                            dto.getQuantity() == null ? orderRow.getPlannedQuantity() : dto.getQuantity())
+                    .set(WorkLoadPlanOrder::getUnloadedBy, operatorId())
+                    .set(WorkLoadPlanOrder::getUnloadedTime, now);
         }
-        planOrderMapper.updateById(orderRow);
+        if (!Integer.valueOf(1).equals(planOrderMapper.update(null, update))) {
+            throw new XfException("该运单扫描状态已被其它请求变更，请刷新后重试", 400);
+        }
 
         saveEvent(plan, dto, WorkLoadScanEvent.RESULT_SUCCESS, orderRow);
 
@@ -689,13 +715,17 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
         requireStatus(plan, LoadPlanStatus.SEALED, "仅已封签方案可解封");
         transitionPlan(plan, LoadPlanStatus.LOADING.getCode());
         LambdaUpdateWrapper<WorkLoadPlan> update = new LambdaUpdateWrapper<>();
+        // 带旧状态条件，防止并发下另一请求已把方案推到其它状态后被本请求二次改写
         update.eq(WorkLoadPlan::getId, id)
+                .eq(WorkLoadPlan::getStatus, LoadPlanStatus.SEALED.getCode())
                 .set(WorkLoadPlan::getSealNo, null)
                 .set(WorkLoadPlan::getUpdateTime, LocalDateTime.now());
         if (StringUtils.isNotBlank(remark)) {
             update.set(WorkLoadPlan::getRemark, remark);
         }
-        baseMapper.update(null, update);
+        if (!Integer.valueOf(1).equals(baseMapper.update(null, update))) {
+            throw new XfException("方案状态已变化，请刷新后重试", 400);
+        }
         log.info("配载方案[{}]发车前解封", plan.getPlanNo());
         return true;
     }
@@ -814,40 +844,11 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
             }
         }
 
-        // 运单状态确保已装车（LOADED）；Feign 结果判空
-        for (WorkLoadPlanOrder po : listOrdersEntity(id)) {
-            TransportOrder to = transportOrderMapper.selectById(po.getTransportOrderId());
-            if (to == null) {
-                // 与同方法其余前置校验一致按 400 返回（单参构造会落到默认 500，语义错误）
-                throw new XfException("运单不存在: " + po.getTransportOrderId(), 400);
-            }
-            if (!TransportOrderStatus.LOADED.getCode().equals(to.getStatus())) {
-                TransportOrderDTO updateDto = new TransportOrderDTO();
-                updateDto.setId(to.getId());
-                updateDto.setStatus(TransportOrderStatus.LOADED.getCode());
-                TransportOrderDTO updated = transportOrderFeign.updateById(to.getId(), updateDto);
-                if (updated == null) {
-                    throw new XfException("运单[" + to.getId() + "]状态更新失败，发运已回滚");
-                }
-            }
-
-            // 订单推进：待装车(5) → 运输中(6)。
-            // 派单只把订单推到 5，BFF 发运也只回写任务；缺这一步订单永远停在待装车，
-            // 到达交付时 5→4/5→7 会被状态机拒绝（交付 500，订单卡死）。
-            if (to.getOrderId() != null) {
-                String orderId = String.valueOf(to.getOrderId());
-                OrderDTO order = orderFeign.findById(orderId);
-                if (order != null && OrderStatus.FOR_LOADING.getCode().equals(order.getStatus())) {
-                    OrderDTO orderUpdate = new OrderDTO();
-                    orderUpdate.setStatus(OrderStatus.IN_TRANSIT.getCode());
-                    OrderDTO orderUpdated = orderFeign.updateById(orderId, orderUpdate);
-                    // OMS 失败返回错误体，Feign 解析成 id 为空的 DTO，不能只判 null
-                    if (orderUpdated == null || orderUpdated.getId() == null) {
-                        throw new XfException("订单[" + orderId + "]状态推进失败，发运已回滚", 500);
-                    }
-                }
-            }
-        }
+        // 运单状态确保已装车（LOADED）；订单推进待装车(5)→运输中(6)。
+        // 跨服务回写移出本地事务、提交后执行，避免长事务占连接与「远程已改/本地回滚」双向不一致；
+        // 失败逐条告警待人工核查（P1-#8）。
+        final Long planId = id;
+        registerAfterCommit(() -> syncDepartureRemoteState(planId));
 
         // 方案 → 已发车（发运门禁状态，此后不可解封、不可取消）
         transitionPlan(plan, LoadPlanStatus.DEPARTED.getCode());
@@ -855,6 +856,49 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
         // BFF 在发运成功后回写 OMS（此处仅提示，实际由 web-manager/driver 调用方补偿）
         log.info("配载方案[{}]发运完成：任务[{}] 进入在途", plan.getPlanNo(), task.getId());
         return true;
+    }
+
+    /**
+     * 发运提交后跨服务回写：运单 → 已装车（LOADED），订单待装车(5) → 运输中(6)。
+     * 逐条容错：单条远程失败只告警，不回滚本地发运结果（P1-#8）。
+     */
+    private void syncDepartureRemoteState(Long planId) {
+        for (WorkLoadPlanOrder po : listOrdersEntity(planId)) {
+            try {
+                TransportOrder to = transportOrderMapper.selectById(po.getTransportOrderId());
+                if (to == null) {
+                    log.warn("发运回写跳过：运单不存在 planId={}, transportOrderId={}", planId, po.getTransportOrderId());
+                    continue;
+                }
+                if (!TransportOrderStatus.LOADED.getCode().equals(to.getStatus())) {
+                    TransportOrderDTO updateDto = new TransportOrderDTO();
+                    updateDto.setId(to.getId());
+                    updateDto.setStatus(TransportOrderStatus.LOADED.getCode());
+                    TransportOrderDTO updated = transportOrderFeign.updateById(to.getId(), updateDto);
+                    if (updated == null || updated.getId() == null) {
+                        log.warn("发运回写失败：运单[{}]置为已装车未成功，待人工核查", to.getId());
+                        continue;
+                    }
+                }
+                // 派单只把订单推到待装车(5)，此处补推运输中(6)；
+                // 缺这一步订单会永远停在待装车，到达交付时 5→4/5→7 被状态机拒绝（交付 500，订单卡死）。
+                if (to.getOrderId() != null) {
+                    String orderId = String.valueOf(to.getOrderId());
+                    OrderDTO order = orderFeign.findById(orderId);
+                    if (order != null && OrderStatus.FOR_LOADING.getCode().equals(order.getStatus())) {
+                        OrderDTO orderUpdate = new OrderDTO();
+                        orderUpdate.setStatus(OrderStatus.IN_TRANSIT.getCode());
+                        OrderDTO orderUpdated = orderFeign.updateById(orderId, orderUpdate);
+                        // OMS 失败返回错误体，Feign 解析成 id 为空的 DTO，不能只判 null
+                        if (orderUpdated == null || orderUpdated.getId() == null) {
+                            log.warn("发运回写失败：订单[{}]推进运输中未成功，待人工核查", orderId);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("发运回写异常 planId={}, transportOrderId={}：{}", planId, po.getTransportOrderId(), e.getMessage(), e);
+            }
+        }
     }
 
     @Override
@@ -1090,12 +1134,26 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
     @Override
     public String generatePlanNo() {
         String date = LocalDate.now().format(PLAN_NO_DATE);
-        long count = baseMapper.selectCount(new LambdaQueryWrapper<WorkLoadPlan>()
-                .likeRight(WorkLoadPlan::getPlanNo, "PL" + date));
-        return "PL" + date + String.format("%06d", count + 1);
+        // 号段表原子取号，替代「count+1」：并发确认不再撞 uk_tenant_plan_no 回滚（P2-#17）
+        long seq = nextBizSeq("PLAN_NO", date);
+        return "PL" + date + String.format("%06d", seq);
     }
 
     private String generateSealNo() {
-        return SEAL_PREFIX + System.currentTimeMillis();
+        // 同一毫秒内再补 4 位随机数，降低并发封签同毫秒撞号概率
+        return SEAL_PREFIX + System.currentTimeMillis()
+                + String.format("%04d", ThreadLocalRandom.current().nextInt(10000));
+    }
+
+    /**
+     * 业务单号原子取号：INSERT ... ON DUPLICATE KEY UPDATE + LAST_INSERT_ID，
+     * 由数据库行锁保证同一 (biz_type, seq_date) 严格递增、不重号。
+     */
+    private long nextBizSeq(String bizType, String date) {
+        jdbc().update("INSERT INTO work_biz_seq(biz_type, seq_date, current_value) VALUES(?,?,1) "
+                        + "ON DUPLICATE KEY UPDATE current_value = LAST_INSERT_ID(current_value + 1)",
+                bizType, date);
+        Long v = jdbc().queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        return v == null ? 1L : v;
     }
 }

@@ -25,6 +25,14 @@ class PageQueryTest {
     }
 
     @Test
+    @DisplayName("页码上限：超过 MAX_PAGE clamp，且超大 long 不因转 int 溢出为负")
+    void testPageClamp() {
+        assertEquals(PageQuery.MAX_PAGE, PageQuery.normalizePage(PageQuery.MAX_PAGE + 1, 10));
+        assertEquals(PageQuery.MAX_PAGE, PageQuery.normalizePage(Long.MAX_VALUE, 10));
+        assertEquals(PageQuery.MAX_PAGE, PageQuery.normalizePage(100_000_000_000L, 10));
+    }
+
+    @Test
     @DisplayName("每页条数：null/0/负数回退 10；>500 clamp 到 500")
     void testPageSizeClamp() {
         assertEquals(10, PageQuery.normalizeSize(null, null));

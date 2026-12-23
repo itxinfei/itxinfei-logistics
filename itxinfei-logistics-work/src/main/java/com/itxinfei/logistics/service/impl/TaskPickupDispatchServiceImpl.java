@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
@@ -63,7 +64,17 @@ public class TaskPickupDispatchServiceImpl
             }
         }
 
-        return super.updateById(taskPickupDispatch);
+        // 条件写：只允许在「状态/分配状态」仍是刚读到的值时更新，防并发丢失更新（P2-#18）
+        LambdaUpdateWrapper<TaskPickupDispatch> update = new LambdaUpdateWrapper<>();
+        update.eq(TaskPickupDispatch::getId, existing.getId())
+                .eq(TaskPickupDispatch::getStatus, existing.getStatus())
+                .eq(TaskPickupDispatch::getAssignedStatus, existing.getAssignedStatus());
+        if (!super.update(taskPickupDispatch, update)) {
+            log.warn("取派件任务[{}]并发更新冲突：状态/分配状态已被其它请求改变，本次更新丢弃",
+                    taskPickupDispatch.getId());
+            return false;
+        }
+        return true;
     }
 
     @Override

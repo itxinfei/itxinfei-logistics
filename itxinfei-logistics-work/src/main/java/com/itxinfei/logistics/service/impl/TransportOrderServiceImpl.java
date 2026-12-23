@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
@@ -84,7 +85,17 @@ public class TransportOrderServiceImpl extends
             }
         }
 
-        return super.updateById(transportOrder);
+        // 条件写：只允许在「状态/调度状态」仍是刚读到的值时更新，防并发丢失更新（P2-#18）
+        LambdaUpdateWrapper<TransportOrder> update = new LambdaUpdateWrapper<>();
+        update.eq(TransportOrder::getId, existing.getId())
+                .eq(TransportOrder::getStatus, existing.getStatus())
+                .eq(TransportOrder::getSchedulingStatus, existing.getSchedulingStatus());
+        if (!super.update(transportOrder, update)) {
+            log.warn("运单[{}]并发更新冲突：状态/调度状态已被其它请求改变，本次更新丢弃",
+                    transportOrder.getId());
+            return false;
+        }
+        return true;
     }
 
     @Override

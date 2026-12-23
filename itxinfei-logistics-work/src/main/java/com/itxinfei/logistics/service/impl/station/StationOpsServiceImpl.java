@@ -258,7 +258,26 @@ public class StationOpsServiceImpl implements IStationOpsService {
         entity.setRemark(StringUtils.trimToNull(dto.getRemark()));
         entity.setCreateBy(entity.getUploadBy());
         entity.setCreateTime(now);
-        receiptMapper.insert(entity);
+        try {
+            receiptMapper.insert(entity);
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            // 并发/重复提交：唯一键 uk_tenant_task_order 兜底，回读既有回单按幂等更新，不外抛
+            WorkReceipt concurrent = receiptMapper.selectOne(same.last("limit 1"));
+            if (concurrent == null) {
+                throw e;
+            }
+            log.info("运输任务[{}]回单并发上传冲突，回读既有回单: id={}",
+                    dto.getTaskTransportId(), concurrent.getId());
+            concurrent.setFileUrl(dto.getFileUrl().trim());
+            concurrent.setSource(source);
+            concurrent.setState(WorkReceipt.STATE_UPLOADED);
+            concurrent.setUploadBy(operatorId());
+            concurrent.setUploadTime(now);
+            concurrent.setRemark(StringUtils.trimToNull(dto.getRemark()));
+            concurrent.setUpdateTime(now);
+            receiptMapper.updateById(concurrent);
+            return concurrent;
+        }
         log.info("运输任务[{}]回单上传成功：source={}, file={}", entity.getTaskTransportId(), source, entity.getFileUrl());
         return entity;
     }
@@ -328,13 +347,32 @@ public class StationOpsServiceImpl implements IStationOpsService {
         return count != null && count > 0;
     }
 
+    /** 缺省/最大时间窗：from/to 全空时默认近 90 天；跨度过大截断到 366 天，避免无界全表扫 */
+    private static final int MISSING_RECEIPT_DEFAULT_DAYS = 90;
+    private static final int MISSING_RECEIPT_MAX_DAYS = 366;
+
     @Override
     public List<TaskTransport> missingReceiptTasks(LocalDateTime from, LocalDateTime to) {
+        LocalDateTime now = LocalDateTime.now();
+        if (from == null && to == null) {
+            from = now.minusDays(MISSING_RECEIPT_DEFAULT_DAYS);
+            to = now;
+        }
+        if (to == null) {
+            to = from.plusDays(MISSING_RECEIPT_MAX_DAYS);
+        } else if (from == null) {
+            from = to.minusDays(MISSING_RECEIPT_DEFAULT_DAYS);
+        } else if (from.isBefore(to.minusDays(MISSING_RECEIPT_MAX_DAYS))) {
+            log.warn("缺失回单核对时间窗超过 {} 天，已截断起点: from={}, to={}", MISSING_RECEIPT_MAX_DAYS, from, to);
+            from = to.minusDays(MISSING_RECEIPT_MAX_DAYS);
+        }
         LambdaQueryWrapper<TaskTransport> wrapper = new LambdaQueryWrapper<TaskTransport>()
                 .isNotNull(TaskTransport::getActualDeliveryTime)
-                .ge(from != null, TaskTransport::getActualDeliveryTime, from)
-                .le(to != null, TaskTransport::getActualDeliveryTime, to)
-                .orderByDesc(TaskTransport::getActualDeliveryTime);
+                .ge(TaskTransport::getActualDeliveryTime, from)
+                .le(TaskTransport::getActualDeliveryTime, to)
+                .orderByDesc(TaskTransport::getActualDeliveryTime)
+                // 单次最多核对 500 条已送达任务，防大租户一次性 load 拖垮内存（P2-#21）
+                .last("limit 500");
         List<TaskTransport> delivered = taskTransportMapper.selectList(wrapper);
         if (delivered.isEmpty()) {
             return List.of();

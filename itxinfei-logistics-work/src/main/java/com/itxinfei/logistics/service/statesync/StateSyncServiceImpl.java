@@ -12,6 +12,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 跨端状态联动实现：统一 Feign 调用、错误处理、日志口径。
@@ -40,9 +43,12 @@ public class StateSyncServiceImpl implements StateSyncService {
             log.warn("[StateSync] onDriverDepart: transportOrderIds 为空，跳过");
             return result;
         }
-        for (Long transportOrderId : transportOrderIds) {
+        // 一次批量取回运单，替代逐条 findById（P1-#11：批量发运触发 N 次远程调用）
+        List<Long> ids = transportOrderIds.stream().filter(java.util.Objects::nonNull).distinct().collect(Collectors.toList());
+        Map<Long, TransportOrderDTO> toMap = batchFind(ids);
+        for (Long transportOrderId : ids) {
             try {
-                TransportOrderDTO to = transportOrderFeign.findById(transportOrderId);
+                TransportOrderDTO to = toMap.get(transportOrderId);
                 if (to == null || to.getOrderId() == null) {
                     result.incrementFail("运单不存在或无关联订单: transportOrderId=" + transportOrderId);
                     continue;
@@ -77,8 +83,11 @@ public class StateSyncServiceImpl implements StateSyncService {
             log.warn("[StateSync] onTransportTaskComplete: transportOrderIds 为空，跳过");
             return result;
         }
+        // 一次批量取回运单，供①②两步复用，替代逐条 findById（P1-#11）
+        List<Long> ids = transportOrderIds.stream().filter(java.util.Objects::nonNull).distinct().collect(Collectors.toList());
+        Map<Long, TransportOrderDTO> toMap = batchFind(ids);
         // ① 运单 → ARRIVED_END(4) + SCHEDULED(3)
-        for (Long transportOrderId : transportOrderIds) {
+        for (Long transportOrderId : ids) {
             try {
                 TransportOrderDTO toUpdate = new TransportOrderDTO();
                 toUpdate.setStatus(TransportOrderStatus.ARRIVED_END.getCode());
@@ -96,9 +105,9 @@ public class StateSyncServiceImpl implements StateSyncService {
             }
         }
         // ② Order → OUTLETS_EX_WAREHOUSE(7)
-        for (Long transportOrderId : transportOrderIds) {
+        for (Long transportOrderId : ids) {
             try {
-                TransportOrderDTO to = transportOrderFeign.findById(transportOrderId);
+                TransportOrderDTO to = toMap.get(transportOrderId);
                 if (to == null || to.getOrderId() == null) {
                     result.incrementFail("运单不存在或无关联订单: transportOrderId=" + transportOrderId);
                     continue;
@@ -177,6 +186,22 @@ public class StateSyncServiceImpl implements StateSyncService {
     }
 
     // ====================== 内部统一 Feign 调用 + 结果判空 ======================
+
+    /**
+     * 批量取回运单并按 id 建索引；远程降级返回空列表，由调用方按「查无」计入失败。
+     */
+    private Map<Long, TransportOrderDTO> batchFind(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        List<TransportOrderDTO> list = transportOrderFeign.listByIds(ids);
+        if (list == null || list.isEmpty()) {
+            return Map.of();
+        }
+        return list.stream()
+                .filter(dto -> dto != null && dto.getId() != null)
+                .collect(Collectors.toMap(TransportOrderDTO::getId, Function.identity(), (a, b) -> a));
+    }
 
     /**
      * 更新运单状态并校验返回值。

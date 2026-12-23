@@ -91,21 +91,27 @@ public class WaybillSplitMergeServiceImpl extends ServiceImpl<TransportSplitMerg
         // D-50 降级校验：同当前网点 + 同收件区县（经订单 Feign）
         checkSameDestination(orderMap);
 
-        // 主单置 merged，子单挂父单
-        TransportOrder main = orderMap.get(mainId);
-        TransportOrder mainUpdate = new TransportOrder();
-        mainUpdate.setId(mainId);
-        mainUpdate.setMergeStatus(MERGE_STATUS_MAIN);
-        if (!transportOrderService.updateById(mainUpdate)) {
-            throw new IllegalArgumentException("主运单更新失败");
+        // 主单置 merged，子单挂父单。
+        // 条件更新：仅「待调度 + normal」可改，校验影响行数——与调度/重复合单并发时不再覆盖他人状态（P1-#9）
+        boolean mainOk = transportOrderService.lambdaUpdate()
+                .eq(TransportOrder::getId, mainId)
+                .eq(TransportOrder::getSchedulingStatus, TransportOrderSchedulingStatus.TO_BE_SCHEDULED.getCode())
+                .eq(TransportOrder::getMergeStatus, MERGE_STATUS_NORMAL)
+                .set(TransportOrder::getMergeStatus, MERGE_STATUS_MAIN)
+                .update();
+        if (!mainOk) {
+            throw new IllegalArgumentException("主运单[" + mainId + "]状态已被并发操作变更，请刷新后重试");
         }
         for (Long childId : distinctChildIds) {
-            TransportOrder childUpdate = new TransportOrder();
-            childUpdate.setId(childId);
-            childUpdate.setParentId(mainId);
-            childUpdate.setMergeStatus(MERGE_STATUS_CHILD);
-            if (!transportOrderService.updateById(childUpdate)) {
-                throw new IllegalArgumentException("子运单[" + childId + "]更新失败");
+            boolean childOk = transportOrderService.lambdaUpdate()
+                    .eq(TransportOrder::getId, childId)
+                    .eq(TransportOrder::getSchedulingStatus, TransportOrderSchedulingStatus.TO_BE_SCHEDULED.getCode())
+                    .eq(TransportOrder::getMergeStatus, MERGE_STATUS_NORMAL)
+                    .set(TransportOrder::getParentId, mainId)
+                    .set(TransportOrder::getMergeStatus, MERGE_STATUS_CHILD)
+                    .update();
+            if (!childOk) {
+                throw new IllegalArgumentException("子运单[" + childId + "]状态已被并发操作变更，请刷新后重试");
             }
             logOp(OP_TYPE_MERGE, mainId, childId, null, operatorName);
         }
@@ -132,19 +138,30 @@ public class WaybillSplitMergeServiceImpl extends ServiceImpl<TransportSplitMerg
                 .eq(TransportOrder::getParentId, mainId)
                 .eq(TransportOrder::getMergeStatus, MERGE_STATUS_CHILD));
 
-        // 主单还原（parent_id 置 null 须走 UpdateWrapper 显式 set，updateById 默认忽略 null 字段）
-        transportOrderService.lambdaUpdate()
+        // 主单还原（parent_id 置 null 须走 UpdateWrapper 显式 set，updateById 默认忽略 null 字段）；
+        // 条件更新 merge_status=merged + 待调度，防并发重复拆单覆盖
+        boolean mainOk = transportOrderService.lambdaUpdate()
                 .eq(TransportOrder::getId, mainId)
+                .eq(TransportOrder::getSchedulingStatus, TransportOrderSchedulingStatus.TO_BE_SCHEDULED.getCode())
+                .eq(TransportOrder::getMergeStatus, MERGE_STATUS_MAIN)
                 .set(TransportOrder::getParentId, null)
                 .set(TransportOrder::getMergeStatus, MERGE_STATUS_NORMAL)
                 .update();
+        if (!mainOk) {
+            throw new IllegalArgumentException("主运单[" + mainId + "]状态已被并发操作变更，请刷新后重试");
+        }
         // 子单还原
         for (TransportOrder child : children) {
-            transportOrderService.lambdaUpdate()
+            boolean childOk = transportOrderService.lambdaUpdate()
                     .eq(TransportOrder::getId, child.getId())
+                    .eq(TransportOrder::getMergeStatus, MERGE_STATUS_CHILD)
+                    .eq(TransportOrder::getParentId, mainId)
                     .set(TransportOrder::getParentId, null)
                     .set(TransportOrder::getMergeStatus, MERGE_STATUS_NORMAL)
                     .update();
+            if (!childOk) {
+                throw new IllegalArgumentException("子运单[" + child.getId() + "]状态已被并发操作变更，请刷新后重试");
+            }
             logOp(OP_TYPE_SPLIT, mainId, child.getId(), child.getParentId(), operatorName);
         }
         log.info("[运单拆合] 拆单完成: main={}, children={}, operator={}", mainId,

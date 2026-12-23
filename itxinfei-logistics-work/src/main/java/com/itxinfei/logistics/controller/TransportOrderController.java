@@ -150,6 +150,27 @@ public class TransportOrderController {
     }
 
     /**
+     * 根据多个运单id批量查询（供 StateSync 一次取回，避免逐条 findById）
+     *
+     * @param ids 运单id集合
+     * @return 运单集合
+     */
+    @GetMapping("ids")
+    public List<TransportOrderDTO> listByIds(@RequestParam(name = "ids") List<Long> ids) {
+        if (CollectionUtils.isEmpty(ids)) {
+            return Collections.emptyList();
+        }
+        LambdaQueryWrapper<TransportOrder> wrapper = new LambdaQueryWrapper<>();
+        wrapper.in(TransportOrder::getId, ids);
+        List<TransportOrder> transportOrders = transportOrderService.list(wrapper);
+        return transportOrders.stream().map(item -> {
+            TransportOrderDTO dto = new TransportOrderDTO();
+            BeanUtils.copyProperties(item, dto);
+            return dto;
+        }).collect(Collectors.toList());
+    }
+
+    /**
      * 根据多个参数获取运单信息
      *
      * @param transportOrderSearchDTO 查询条件
