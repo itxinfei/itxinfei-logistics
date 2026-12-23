@@ -30,7 +30,7 @@
 > Xinfei TMS is an open-source transportation management system: the admin console and the customer, courier and driver apps share one backend, built on JDK 25 + Spring Boot 4.0.10 + Vue 3.5. The chain runs from booking, orders, intelligent dispatch and operations through tracking to proof of delivery. Dispatch rules live in Drools, tracking ingestion is a self-built Netty service, and auth is Sa-Token with multi-tenancy.
 
 <p align="center">
-<b><a href="#sec-tech"><code>15</code></a></b> microservices · <b><code>4</code></b> apps · <b><code>110</code></b> functional requirements · <b><code>115</code></b> database tables · <b><code>27</code></b> technologies
+<b><a href="#sec-tech"><code>15</code></a></b> microservices · <b><code>4</code></b> apps · <b><code>115</code></b> functional requirements · <b><code>129</code></b> database tables · <b><code>27</code></b> technologies
 </p>
 
 <p align="center">
@@ -561,7 +561,7 @@ The monolith assembly layer was moved out of this repo on 2026-12-16 (sibling di
 <tr>
 <td align="center" width="50%">
   <img src="docs/screenshots/ops-mysql.png" alt="MySQL database"/>
-  <br/><sub><b>MySQL 8.4.13</b> · direct query · xinfei_tms all 115 tables (InnoDB)</sub>
+  <br/><sub><b>MySQL 8.4.13</b> · direct query · xinfei_tms all 129 tables (InnoDB)</sub>
 </td>
 <td align="center" width="50%">
   <img src="docs/screenshots/ops-redis.png" alt="Redis keys"/>
