@@ -14,6 +14,7 @@ import com.itxinfei.logistics.state.StateTransitionValidator;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -79,11 +80,30 @@ public class TaskPickupDispatchServiceImpl
 
     @Override
     public TaskPickupDispatch saveTaskPickupDispatch(TaskPickupDispatch taskPickupDispatch) {
+        // 同一订单同类型只允许一条任务（uk_order_task_type 兜底并发）
+        if (taskPickupDispatch.getOrderId() != null && taskPickupDispatch.getTaskType() != null) {
+            Long dup = lambdaQuery()
+                    .eq(TaskPickupDispatch::getOrderId, taskPickupDispatch.getOrderId())
+                    .eq(TaskPickupDispatch::getTaskType, taskPickupDispatch.getTaskType())
+                    .count();
+            if (dup != null && dup > 0) {
+                throw new IllegalArgumentException("该订单已存在同类型取派件任务：orderId="
+                        + taskPickupDispatch.getOrderId() + ", taskType=" + taskPickupDispatch.getTaskType());
+            }
+        }
         // Long 雪花主键由 @TableId(ASSIGN_ID) 自动生成
         taskPickupDispatch.setCreateTime(LocalDateTime.now());
         taskPickupDispatch.setStatus(PickupDispatchTaskStatus.PENDING.getCode());
         taskPickupDispatch.setAssignedStatus(PickupDispatchTaskAssignedStatus.TO_BE_DISTRIBUTED.getCode());
-        save(taskPickupDispatch);
+        try {
+            save(taskPickupDispatch);
+        } catch (DuplicateKeyException e) {
+            // 并发新增撞唯一键（含已软删的历史任务仍占键），转成业务提示而不是 500
+            log.info("取派件任务并发新增触发唯一键: orderId={}, taskType={}",
+                    taskPickupDispatch.getOrderId(), taskPickupDispatch.getTaskType());
+            throw new IllegalArgumentException("该订单已存在同类型取派件任务：orderId="
+                    + taskPickupDispatch.getOrderId() + ", taskType=" + taskPickupDispatch.getTaskType());
+        }
         return taskPickupDispatch;
     }
 

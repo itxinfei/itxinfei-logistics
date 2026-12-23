@@ -15,8 +15,12 @@ import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import javax.sql.DataSource;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -52,6 +56,11 @@ public class DriverSettlementServiceImpl extends ServiceImpl<DriverSettlementMap
 
     private final DriverJobMapper driverJobMapper;
     private final DriverSettlementDetailMapper detailMapper;
+    private final DataSource dataSource;
+
+    private JdbcTemplate jdbc() {
+        return new JdbcTemplate(dataSource);
+    }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -108,7 +117,14 @@ public class DriverSettlementServiceImpl extends ServiceImpl<DriverSettlementMap
         settlement.setUpdateBy(operatorId);
         settlement.setCreateTime(now);
         settlement.setUpdateTime(now);
-        baseMapper.insert(settlement);
+        try {
+            baseMapper.insert(settlement);
+        } catch (DuplicateKeyException e) {
+            // uk_settle_no：取号已原子化，仍兜底并发/历史数据撞号，转成业务提示而不是 500
+            log.info("司机结算单并发建单触发唯一键: settleNo={}, driverId={}",
+                    settlement.getSettleNo(), driverId);
+            throw new IllegalArgumentException("结算单号冲突，请重试");
+        }
 
         List<DriverSettlementDetail> details = new ArrayList<>(jobs.size());
         for (DriverJob job : jobs) {
@@ -123,7 +139,13 @@ public class DriverSettlementServiceImpl extends ServiceImpl<DriverSettlementMap
             d.setUpdateTime(now);
             details.add(d);
         }
-        details.forEach(detailMapper::insert);
+        try {
+            details.forEach(detailMapper::insert);
+        } catch (DuplicateKeyException e) {
+            // uk_settle_job：同一趟次被并发归入本单时兜底，转成业务提示而不是 500
+            log.info("司机结算明细并发写入触发唯一键: settleNo={}, size={}", settlement.getSettleNo(), details.size());
+            throw new IllegalArgumentException("趟次明细写入冲突，请重试");
+        }
         log.info("[司机结算] 生成成功: settleNo={}, driverId={}, period={}~{}, trips={}, total={}",
                 settlement.getSettleNo(), driverId, periodStart, periodEnd, jobs.size(), total);
         return settlement;
@@ -237,12 +259,28 @@ public class DriverSettlementServiceImpl extends ServiceImpl<DriverSettlementMap
         return jobs.stream().filter(j -> !used.contains(j.getId())).collect(Collectors.toList());
     }
 
-    /** 结算单号：DJS+yyyyMMdd+当日序号（按前缀计数+1） */
+    /**
+     * 结算单号：DJS+yyyyMMdd+当日序号。
+     * 序号改由 work_biz_seq 原子取号，替代「按前缀计数+1」——后者并发建单必撞 uk_settle_no，整单回滚成 500。
+     */
     private String nextSettleNo(LocalDateTime now) {
-        String prefix = "DJS" + now.format(NO_DATE);
-        Long count = baseMapper.selectCount(new LambdaQueryWrapper<DriverSettlement>()
-                .likeRight(DriverSettlement::getSettleNo, prefix));
-        return prefix + String.format("%03d", (count == null ? 0 : count) + 1);
+        String date = now.format(NO_DATE);
+        long seq = nextBizSeq("SETTLE_NO", date);
+        return "DJS" + date + String.format("%03d", seq);
+    }
+
+    /**
+     * 业务单号原子取号：INSERT ... ON DUPLICATE KEY UPDATE 由行锁保证同一 (biz_type, seq_date)
+     * 严格递增、不重号；随后直读 current_value，避开 LAST_INSERT_ID() 在「当天首个号」返回自增主键的坑。
+     */
+    private long nextBizSeq(String bizType, String date) {
+        jdbc().update("INSERT INTO work_biz_seq(biz_type, seq_date, current_value) VALUES(?,?,1) "
+                        + "ON DUPLICATE KEY UPDATE current_value = current_value + 1",
+                bizType, date);
+        Long v = jdbc().queryForObject(
+                "SELECT current_value FROM work_biz_seq WHERE biz_type=? AND seq_date=?",
+                Long.class, bizType, date);
+        return v == null ? 1L : v;
     }
 
     private BigDecimal nonNegative(BigDecimal v, String label) {

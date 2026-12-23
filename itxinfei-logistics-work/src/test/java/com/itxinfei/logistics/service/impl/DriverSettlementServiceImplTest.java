@@ -22,7 +22,12 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import javax.sql.DataSource;
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -75,11 +81,30 @@ public class DriverSettlementServiceImplTest {
     }
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         settlementMapper = mock(DriverSettlementMapper.class);
         jobMapper = mock(DriverJobMapper.class);
         detailMapper = mock(DriverSettlementDetailMapper.class);
-        service = new DriverSettlementServiceImpl(jobMapper, detailMapper);
+
+        // 序列表取号走 JdbcTemplate：这里用最小 JDBC mock，让 SETTLE_NO 当天序号恒为 1
+        DataSource dataSource = mock(DataSource.class);
+        Connection connection = mock(Connection.class);
+        PreparedStatement statement = mock(PreparedStatement.class);
+        ResultSet resultSet = mock(ResultSet.class);
+        ResultSetMetaData metaData = mock(ResultSetMetaData.class);
+        when(metaData.getColumnCount()).thenReturn(1);
+        when(statement.getMetaData()).thenReturn(metaData);
+        when(dataSource.getConnection()).thenReturn(connection);
+        when(connection.prepareStatement(anyString())).thenReturn(statement);
+        when(statement.executeQuery()).thenReturn(resultSet);
+        when(resultSet.getMetaData()).thenReturn(metaData);
+        // RowMapperResultSetExtractor 是 while(rs.next()) 循环，next 必须只真一次，否则无限循环吃满堆
+        when(resultSet.next()).thenReturn(true, false);
+        when(resultSet.getLong(1)).thenReturn(1L);
+        when(resultSet.getObject(1)).thenReturn(1L);
+        when(resultSet.getInt(1)).thenReturn(1);
+
+        service = new DriverSettlementServiceImpl(jobMapper, detailMapper, dataSource);
         ReflectionTestUtils.setField(service, "baseMapper", settlementMapper);
         ReflectionTestUtils.setField(service, "tripFeePerTrip", TRIP_FEE);
     }
@@ -142,7 +167,6 @@ public class DriverSettlementServiceImplTest {
         when(settlementMapper.selectOne(any())).thenReturn(null);
         when(jobMapper.selectList(any())).thenReturn(jobs(3));
         when(detailMapper.selectList(any())).thenReturn(new ArrayList<>());
-        when(settlementMapper.selectCount(any())).thenReturn(0L);
         when(settlementMapper.insert(any(DriverSettlement.class))).thenAnswer(invocation -> {
             DriverSettlement s = invocation.getArgument(0);
             s.setId(555001L);

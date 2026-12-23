@@ -1146,14 +1146,16 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
     }
 
     /**
-     * 业务单号原子取号：INSERT ... ON DUPLICATE KEY UPDATE + LAST_INSERT_ID，
-     * 由数据库行锁保证同一 (biz_type, seq_date) 严格递增、不重号。
+     * 业务单号原子取号：INSERT ... ON DUPLICATE KEY UPDATE 由数据库行锁保证同一 (biz_type, seq_date)
+     * 严格递增、不重号；随后直读 current_value，避开 LAST_INSERT_ID() 在「当天首个号」返回自增主键的坑。
      */
     private long nextBizSeq(String bizType, String date) {
         jdbc().update("INSERT INTO work_biz_seq(biz_type, seq_date, current_value) VALUES(?,?,1) "
-                        + "ON DUPLICATE KEY UPDATE current_value = LAST_INSERT_ID(current_value + 1)",
+                        + "ON DUPLICATE KEY UPDATE current_value = current_value + 1",
                 bizType, date);
-        Long v = jdbc().queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        Long v = jdbc().queryForObject(
+                "SELECT current_value FROM work_biz_seq WHERE biz_type=? AND seq_date=?",
+                Long.class, bizType, date);
         return v == null ? 1L : v;
     }
 }
