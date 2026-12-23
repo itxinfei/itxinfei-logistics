@@ -180,7 +180,7 @@ onBeforeUnmount(() => {
     top: 50%;
     left: 50%;
     margin: 0;
-    font-family: "PingFang SC", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
+    font-family: 'Noto Sans SC', "PingFang SC", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
     font-size: var(--bs-fs-30);
     font-weight: 600;
     color: var(--bs-text-num);

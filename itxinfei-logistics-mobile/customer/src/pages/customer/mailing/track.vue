@@ -70,11 +70,11 @@ const demoMapSrc = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
   + '<circle cx="322" cy="222" r="6" fill="' + SVG_DOT + '"/>'
   + '<circle cx="430" cy="200" r="6" fill="' + SVG_DOT + '"/>'
   + '<circle cx="588" cy="166" r="6" fill="' + SVG_DOT + '"/>'
-  + '<text x="114" y="360" font-size="20" fill="' + SVG_INK + '" font-family="PingFang SC,Microsoft YaHei,sans-serif">武汉 洪山区珞喻路网点</text>'
-  + '<text x="524" y="112" font-size="20" fill="' + SVG_INK + '" font-family="PingFang SC,Microsoft YaHei,sans-serif">长沙 岳麓区</text>'
-  + '<text x="334" y="212" font-size="17" fill="' + SVG_SUB + '" font-family="PingFang SC,Microsoft YaHei,sans-serif">赤壁</text>'
-  + '<text x="442" y="192" font-size="17" fill="' + SVG_SUB + '" font-family="PingFang SC,Microsoft YaHei,sans-serif">岳阳</text>'
-  + '<text x="28" y="44" font-size="17" fill="' + SVG_DOT + '" font-family="PingFang SC,Microsoft YaHei,sans-serif">路线示意</text>'
+  + '<text x="114" y="360" font-size="20" fill="' + SVG_INK + '" font-family="'Noto Sans SC', PingFang SC, Microsoft YaHei, sans-serif">武汉 洪山区珞喻路网点</text>'
+  + '<text x="524" y="112" font-size="20" fill="' + SVG_INK + '" font-family="'Noto Sans SC', PingFang SC, Microsoft YaHei, sans-serif">长沙 岳麓区</text>'
+  + '<text x="334" y="212" font-size="17" fill="' + SVG_SUB + '" font-family="'Noto Sans SC', PingFang SC, Microsoft YaHei, sans-serif">赤壁</text>'
+  + '<text x="442" y="192" font-size="17" fill="' + SVG_SUB + '" font-family="'Noto Sans SC', PingFang SC, Microsoft YaHei, sans-serif">岳阳</text>'
+  + '<text x="28" y="44" font-size="17" fill="' + SVG_DOT + '" font-family="'Noto Sans SC', PingFang SC, Microsoft YaHei, sans-serif">路线示意</text>'
   + '</svg>'
 );
 

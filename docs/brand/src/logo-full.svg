@@ -13,7 +13,7 @@
     </g>
   </g>
   <!-- 字标 -->
-  <g font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, system-ui, sans-serif">
+  <g font-family="'Noto Sans SC', PingFang SC, Hiragino Sans GB, Microsoft YaHei, system-ui, sans-serif">
     <text x="84" y="44" font-size="30" font-weight="700" fill="#1D2129" letter-spacing="1">心飞物流</text>
     <text x="85" y="66" font-size="13" font-weight="500" fill="#626E7E" letter-spacing="3">XINFEI LOGISTICS</text>
   </g>

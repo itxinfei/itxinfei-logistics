@@ -59,7 +59,7 @@ import{I as he}from"./chunk-2Q5K7J3B.DG8XOal2.js";import{p as $e}from"./chunk-JW
   .branch-label {
     fill: lightgrey;
     color: lightgrey;
-    font-family: 'trebuchet ms', verdana, arial, sans-serif;
+    font-family: 'Noto Sans SC', 'trebuchet ms', verdana, arial, sans-serif;
     font-family: var(--mermaid-font-family);
   }
   

@@ -136,7 +136,7 @@
   --tap-scale: 0.97;
 
   /* 字体 */
-  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-sans: 'Noto Sans SC', "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   --font-num: ui-monospace, "SF Mono", Consolas, monospace;
 
   /* 字重阶梯：与 font-size 配合形成视觉层级 */

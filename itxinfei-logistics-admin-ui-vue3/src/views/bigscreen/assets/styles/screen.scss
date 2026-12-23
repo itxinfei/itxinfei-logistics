@@ -110,7 +110,7 @@
 
   // 数字字体：Noto Sans SC（支持等宽数字）优先，系统字体兜底
   --bs-font-num: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --bs-font-title: YouSheBiaoTiHei, "Microsoft YaHei", sans-serif;
+  --bs-font-title: 'Noto Sans SC', YouSheBiaoTiHei, "Microsoft YaHei", sans-serif;
 }
 
 /** 数字一律等宽，刷新跳动时不抖列 */
