@@ -176,6 +176,19 @@
 			<groupId>org.mvel</groupId>
 			<artifactId>mvel2</artifactId>
 		</dependency>
+		<!-- 支付渠道 SDK（版本基线 §8：WxJava 定版 4.8.0；支付宝用 alipay-sdk-java 的 ALL 全量包）。
+		     2026-12-23 用户决定：物流 TMS 自持渠道接入，不走家政 trade 统一入口。
+		     不引 wx-java-pay-spring-boot-starter——它绑 Spring Boot 2/3 自动配置，本仓 SB 4 下改为手动构建 WxPayService。 -->
+		<dependency>
+			<groupId>com.github.binarywang</groupId>
+			<artifactId>weixin-java-pay</artifactId>
+			<version>4.8.0</version>
+		</dependency>
+		<dependency>
+			<groupId>com.alipay.sdk</groupId>
+			<artifactId>alipay-sdk-java</artifactId>
+			<version>4.40.1097.ALL</version>
+		</dependency>
 	</dependencies>
 
 	<build>

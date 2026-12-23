@@ -19,7 +19,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -49,6 +51,18 @@ public class PayServiceImpl implements IPayService {
 
     @Autowired
     private IOrderService orderService;
+
+    /**
+     * 编程式事务管理器：退款渠道调用刻意放在事务外（避免外部 HTTP 拖长事务、
+     * 也避免"渠道已退成功但本地事务回滚"的错账），仅把退款成功后的两处本地写
+     * （支付单置已退款 + 订单联动已退款）收进同一个短事务，消除半更新窗口。
+     */
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    private TransactionTemplate txTemplate() {
+        return new TransactionTemplate(transactionManager);
+    }
 
     @Autowired
     private CustomIdGenerator idGenerator;
@@ -90,9 +104,22 @@ public class PayServiceImpl implements IPayService {
             if (PaymentOrder.CHANNEL_MOCK.equals(channel)) {
                 throw new IllegalStateException("生产环境禁止配置 mock 模拟支付渠道（pay.channel=mock）");
             }
+            // 真实渠道必须商户参数齐全：缺 AppID/私钥却放行，用户下单会拿到模拟参数，钱不会真扣
+            PayChannel selected = resolveChannel(channel);
+            if (selected != null && !selected.isConfigured()) {
+                throw new IllegalStateException("生产环境支付渠道[" + channel
+                        + "]商户参数未配置齐全（AppID/商户号/私钥/APIv3密钥等），拒绝启动");
+            }
         } else if (channel == null) {
             log.warn("[支付] pay.channel 未配置，非生产环境回落 mock 模拟渠道（生产启动将直接失败）");
             defaultChannel = PaymentOrder.CHANNEL_MOCK;
+        } else if (!PaymentOrder.CHANNEL_MOCK.equals(channel)) {
+            // 非生产选了真实渠道但参数不全：不阻断启动（演示/联调常见），
+            // 但必须把话说明白——此刻下单拿到的是模拟参数，不会真实扣款。
+            PayChannel selected = resolveChannel(channel);
+            if (selected != null && !selected.isConfigured()) {
+                log.error("[支付] 渠道[{}]商户参数未配置齐全，下单将返回模拟参数、不会真实扣款（仅供演示联调）", channel);
+            }
         }
     }
 
@@ -384,18 +411,27 @@ public class PayServiceImpl implements IPayService {
             LambdaUpdateWrapper<PaymentOrder> doneWrapper = new LambdaUpdateWrapper<>();
             doneWrapper.eq(PaymentOrder::getId, paymentOrder.getId())
                     .eq(PaymentOrder::getStatus, PaymentOrder.STATUS_REFUNDING);
-            int rows = paymentOrderMapper.update(done, doneWrapper);
-            if (rows <= 0) {
+            // 本地两写同事务：支付单置已退款 + 订单联动已退款。
+            // 渠道调用已在其上方完成且刻意在事务外，这里只包纯本地写，消除"支付单已退、订单未同步"的半更新窗口。
+            Boolean localDone = txTemplate().execute(status -> {
+                int rows = paymentOrderMapper.update(done, doneWrapper);
+                if (rows <= 0) {
+                    // 退款中状态被并发改动：回滚本次本地写，由下方日志转人工对账
+                    status.setRollbackOnly();
+                    return Boolean.FALSE;
+                }
+                // 联动订单支付状态为已退款，保持订单与支付单生命周期一致
+                Order orderUpdate = new Order();
+                orderUpdate.setId(paymentOrder.getOrderId());
+                orderUpdate.setPaymentStatus(OrderPaymentStatus.REFUNDED.getStatus());
+                orderService.updateById(orderUpdate);
+                return Boolean.TRUE;
+            });
+            if (!Boolean.TRUE.equals(localDone)) {
                 log.error("[支付] 渠道已退款但本地状态置为已退款失败（退款中状态被并发改动），需人工对账: orderId={}, payNo={}",
                         orderId, paymentOrder.getPayNo());
                 return false;
             }
-
-            // 联动订单支付状态为已退款，保持订单与支付单生命周期一致
-            Order orderUpdate = new Order();
-            orderUpdate.setId(paymentOrder.getOrderId());
-            orderUpdate.setPaymentStatus(OrderPaymentStatus.REFUNDED.getStatus());
-            orderService.updateById(orderUpdate);
 
             log.info("[支付] 退款成功: orderId={}, payNo={}", orderId, paymentOrder.getPayNo());
             return true;

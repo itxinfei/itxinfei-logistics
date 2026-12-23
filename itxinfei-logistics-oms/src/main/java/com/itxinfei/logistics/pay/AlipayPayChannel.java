@@ -1,63 +1,66 @@
 package com.itxinfei.logistics.pay;
 
+import com.alipay.api.AlipayClient;
+import com.alipay.api.DefaultAlipayClient;
+import com.alipay.api.domain.AlipayTradePagePayModel;
+import com.alipay.api.domain.AlipayTradeQueryModel;
+import com.alipay.api.domain.AlipayTradeRefundModel;
+import com.alipay.api.internal.util.AlipaySignature;
+import com.alipay.api.request.AlipayTradePagePayRequest;
+import com.alipay.api.request.AlipayTradeQueryRequest;
+import com.alipay.api.request.AlipayTradeRefundRequest;
+import com.alipay.api.response.AlipayTradePagePayResponse;
+import com.alipay.api.response.AlipayTradeQueryResponse;
+import com.alipay.api.response.AlipayTradeRefundResponse;
 import com.alibaba.fastjson2.JSON;
 import com.itxinfei.logistics.entity.PaymentOrder;
-import com.itxinfei.logistics.pay.util.PayCryptoUtils;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.TreeMap;
 
 /**
- * 支付宝渠道适配（RSA2 真实对接）
+ * 支付宝渠道适配（alipay-sdk-java 4.40 对接开放平台）
  *
- * <p>对接支付宝开放平台：电脑网站/手机网站支付下单、异步通知验签、订单查询、退款。
- * 需配置商户参数（AppId/应用私钥 RSA2/支付宝公钥）。
- * 未配置或调用失败时降级为"生成模拟预支付参数/退款成功"，保证开发与演示环境可联调。</p>
+ * <p>2026-12-23 由自写签名 + 拼表单改为官方 SDK，修掉原实现两处硬缺口：
+ * 退款只签名不投递（原代码注释自承「退款请求尚未真正投递」）、查单直接返回 false。</p>
+ *
+ * <p>下单用 <code>alipay.trade.page.pay</code> 页面支付，SDK 生成可直接提交的表单 HTML，
+ * 前端拿到 formHtml 后写入页面即跳转支付宝收银台。</p>
  */
 @Slf4j
 @Component
 public class AlipayPayChannel implements PayChannel {
 
-    /**
-     * 支付宝开放平台 AppId
-     */
+    /** 支付宝开放平台 AppId */
     @Value("${pay.alipay.app-id:}")
     private String appId;
 
-    /**
-     * 应用私钥（RSA2，PKCS8 PEM，去头尾）
-     */
+    /** 应用私钥（RSA2，PKCS8 PEM，去头尾） */
     @Value("${pay.alipay.private-key:}")
     private String privateKey;
 
-    /**
-     * 支付宝公钥（用于验签）
-     */
+    /** 支付宝公钥（用于异步通知验签） */
     @Value("${pay.alipay.public-key:}")
     private String publicKey;
 
-    /**
-     * 支付宝网关地址
-     */
+    /** 支付宝网关地址 */
     @Value("${pay.alipay.gateway:https://openapi.alipay.com/gateway.do}")
     private String gateway;
 
-    /**
-     * 支付成功跳转地址
-     */
+    /** 支付成功同步跳转地址 */
     @Value("${pay.alipay.return-url:}")
     private String returnUrl;
 
-    /**
-     * 异步通知地址
-     */
+    /** 异步通知地址 */
     @Value("${pay.alipay.notify-url:}")
     private String notifyUrl;
+
+    private volatile AlipayClient alipayClient;
 
     @Override
     public String channelCode() {
@@ -66,48 +69,38 @@ public class AlipayPayChannel implements PayChannel {
 
     @Override
     public String createPayment(String orderId, String payNo, BigDecimal amount) {
-        // 未配置商户参数时降级为模拟预支付参数，保证开发/演示环境可联调
         if (!isConfigured()) {
             log.warn("[支付宝] 未配置商户参数，返回模拟预支付参数: payNo={}", payNo);
-            Map<String, Object> mockParams = new HashMap<>();
-            mockParams.put("orderId", orderId);
-            mockParams.put("payNo", payNo);
-            mockParams.put("amount", amount);
-            mockParams.put("channel", channelCode());
-            mockParams.put("mockPayUrl", "/mock-pay/confirm?payNo=" + payNo);
-            return JSON.toJSONString(mockParams);
+            return mockParams(orderId, payNo, amount);
         }
+        try {
+            AlipayTradePagePayRequest request = new AlipayTradePagePayRequest();
+            if (StringUtils.isNotBlank(returnUrl)) {
+                request.setReturnUrl(returnUrl);
+            }
+            if (StringUtils.isNotBlank(notifyUrl)) {
+                request.setNotifyUrl(notifyUrl);
+            }
+            AlipayTradePagePayModel model = new AlipayTradePagePayModel();
+            model.setOutTradeNo(payNo);
+            model.setProductCode("FAST_INSTANT_TRADE_PAY");
+            model.setTotalAmount(amount.toPlainString());
+            model.setSubject("心飞物流-订单" + orderId);
+            request.setBizModel(model);
 
-        // 统一公共参数
-        TreeMap<String, String> params = new TreeMap<>();
-        params.put("app_id", appId);
-        params.put("method", "alipay.trade.page.pay");
-        params.put("charset", "utf-8");
-        params.put("sign_type", "RSA2");
-        params.put("timestamp", java.time.LocalDateTime.now()
-            .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
-        params.put("version", "1.0");
-        if (returnUrl != null && !returnUrl.trim().isEmpty()) {
-            params.put("return_url", returnUrl);
+            AlipayTradePagePayResponse response = client().pageExecute(request);
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("payNo", payNo);
+            payload.put("channel", channelCode());
+            // SDK 生成的表单 HTML，前端 document.write 后自动提交到支付宝收银台
+            payload.put("formHtml", response == null ? null : response.getBody());
+            log.info("[支付宝] 页面支付表单已生成: payNo={}, amount={}", payNo, amount);
+            return JSON.toJSONString(payload);
+        } catch (Exception e) {
+            // 配置齐全却下单失败（私钥错/AppId 错/网络）必须上抛：返回模拟参数等于把失败伪装成可支付
+            log.error("[支付宝] 下单失败: payNo={}", payNo, e);
+            throw new IllegalStateException("支付宝下单失败: " + e.getMessage(), e);
         }
-        if (notifyUrl != null && !notifyUrl.trim().isEmpty()) {
-            params.put("notify_url", notifyUrl);
-        }
-        // 业务参数
-        Map<String, Object> bizContent = new HashMap<>();
-        bizContent.put("out_trade_no", payNo);
-        bizContent.put("product_code", "FAST_INSTANT_TRADE_PAY");
-        bizContent.put("total_amount", amount.toPlainString());
-        bizContent.put("subject", "心飞物流-订单" + orderId);
-        params.put("biz_content", JSON.toJSONString(bizContent));
-
-        // RSA2 签名
-        String signContent = buildSignContent(params);
-        String sign = PayCryptoUtils.rsaSha256Sign(privateKey, signContent);
-        params.put("sign", sign);
-
-        log.info("[支付宝] 发起支付: appId={}, payNo={}, amount={}", appId, payNo, amount);
-        return JSON.toJSONString(params);
     }
 
     @Override
@@ -120,29 +113,33 @@ public class AlipayPayChannel implements PayChannel {
         if (params == null || params.get("out_trade_no") == null) {
             return false;
         }
-        // 支付宝异步通知验签：剔除 sign/sign_type 后按字母序拼接验签
-        TreeMap<String, String> sorted = new TreeMap<>();
-        for (Map.Entry<String, String> entry : params.entrySet()) {
-            String key = entry.getKey();
-            if ("sign".equals(key) || "sign_type".equals(key)) {
-                continue;
+        try {
+            // 过滤 null 值：回调 map 里塞 null 会让 SDK 验签抛异常
+            Map<String, String> checkParams = new HashMap<>();
+            for (Map.Entry<String, String> entry : params.entrySet()) {
+                if (entry.getValue() != null) {
+                    checkParams.put(entry.getKey(), entry.getValue());
+                }
             }
-            String value = entry.getValue();
-            if (value == null || value.isEmpty()) {
-                continue;
+            // AlipaySignature 内部会剔除 sign / sign_type 后按字母序拼接验签
+            boolean verified = AlipaySignature.rsaCheckV1(checkParams, publicKey, "utf-8", "RSA2");
+            if (!verified) {
+                log.warn("[支付宝] 异步通知验签失败: payNo={}", params.get("out_trade_no"));
+                return false;
             }
-            sorted.put(key, value);
-        }
-        String content = buildSignContent(sorted);
-        String sign = params.get("sign");
-        boolean verified = sign != null && PayCryptoUtils.rsaSha256Verify(publicKey, content, sign);
-        if (!verified) {
-            log.warn("[支付宝] 异步通知验签失败: payNo={}", params.get("out_trade_no"));
+            // 交易状态校验：仅 TRADE_SUCCESS / TRADE_FINISHED 视为支付成功
+            // 先核对 app_id：验签只能证明报文来自支付宝，不能证明是发给本应用的
+            String notifyAppId = params.get("app_id");
+            if (StringUtils.isNotBlank(notifyAppId) && !appId.equals(notifyAppId)) {
+                log.warn("[支付宝] 通知 app_id 与本应用不符，拒绝: {}", notifyAppId);
+                return false;
+            }
+            String tradeStatus = params.get("trade_status");
+            return "TRADE_SUCCESS".equals(tradeStatus) || "TRADE_FINISHED".equals(tradeStatus);
+        } catch (Exception e) {
+            log.warn("[支付宝] 回调验签异常: {}", e.getMessage());
             return false;
         }
-        // 交易状态校验：仅 TRADE_SUCCESS / TRADE_FINISHED 视为支付成功
-        String tradeStatus = params.get("trade_status");
-        return "TRADE_SUCCESS".equals(tradeStatus) || "TRADE_FINISHED".equals(tradeStatus);
     }
 
     @Override
@@ -152,66 +149,90 @@ public class AlipayPayChannel implements PayChannel {
 
     @Override
     public boolean queryPayment(String orderId, String payNo) {
-        log.info("[支付宝] 查询支付结果: payNo={}", payNo);
-        // 生产环境调用 alipay.trade.query 判断 TRADE_SUCCESS；此处由回调流程驱动状态
-        return false;
+        if (!isConfigured()) {
+            return false;
+        }
+        try {
+            AlipayTradeQueryRequest request = new AlipayTradeQueryRequest();
+            AlipayTradeQueryModel model = new AlipayTradeQueryModel();
+            model.setOutTradeNo(payNo);
+            request.setBizModel(model);
+            AlipayTradeQueryResponse response = client().execute(request);
+            boolean paid = response != null && response.isSuccess()
+                    && ("TRADE_SUCCESS".equals(response.getTradeStatus())
+                        || "TRADE_FINISHED".equals(response.getTradeStatus()));
+            log.info("[支付宝] 查单结果: payNo={}, tradeStatus={}, paid={}",
+                    payNo, response == null ? null : response.getTradeStatus(), paid);
+            return paid;
+        } catch (Exception e) {
+            log.warn("[支付宝] 查单失败: payNo={}, {}", payNo, e.getMessage());
+            return false;
+        }
     }
 
     @Override
     public boolean refund(String orderId, String payNo, BigDecimal amount) {
         if (!isConfigured()) {
-            // 这里以前返回 true，上层会把支付单和订单一起置成 REFUNDED——账上显示"已退"，
-            // 客户其实一分没收到。桩实现必须如实返回失败。
+            // 未配置时返回 true 会让上层把支付单与订单写成 REFUNDED——账上显示已退，客户一分没收到
             log.warn("[支付宝] 未配置商户参数，退款未发起: payNo={}", payNo);
             return false;
         }
         try {
-            TreeMap<String, String> params = new TreeMap<>();
-            params.put("app_id", appId);
-            params.put("method", "alipay.trade.refund");
-            params.put("charset", "utf-8");
-            params.put("sign_type", "RSA2");
-            params.put("timestamp", java.time.LocalDateTime.now()
-                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
-            params.put("version", "1.0");
-            Map<String, Object> bizContent = new HashMap<>();
-            bizContent.put("out_trade_no", payNo);
-            bizContent.put("refund_amount", amount.toPlainString());
-            params.put("biz_content", JSON.toJSONString(bizContent));
+            AlipayTradeRefundRequest request = new AlipayTradeRefundRequest();
+            AlipayTradeRefundModel model = new AlipayTradeRefundModel();
+            model.setOutTradeNo(payNo);
+            model.setRefundAmount(amount.toPlainString());
+            // 退款请求号带时间戳：区分同一单的多次退款
+            model.setOutRequestNo("RF" + payNo + System.currentTimeMillis());
+            request.setBizModel(model);
 
-            String signContent = buildSignContent(params);
-            params.put("sign", PayCryptoUtils.rsaSha256Sign(privateKey, signContent));
-            log.info("[支付宝] 申请退款: payNo={}, amount={}, 已生成签名请求", payNo, amount);
-            // 参数拼好、签也签了，但没有向网关 POST，也没有解析 alipay_trade_refund_response.code，
-            // 所以这里绝不能算成功——否则 REFUNDED 状态是凭空写出来的。
-            log.warn("[支付宝] 退款请求尚未真正投递（缺少网关调用与响应解析），按失败处理: payNo={}", payNo);
-            return false;
+            AlipayTradeRefundResponse response = client().execute(request);
+            boolean success = response != null && response.isSuccess();
+            if (success) {
+                log.info("[支付宝] 退款成功: payNo={}, amount={}", payNo, amount);
+            } else {
+                // 原实现是「签完名就 return false」，等于支付宝退款 100% 失败；现在真投递并按网关响应判定
+                log.warn("[支付宝] 退款未成功: payNo={}, code={}, msg={}",
+                        payNo, response == null ? null : response.getCode(),
+                        response == null ? null : response.getMsg());
+            }
+            return success;
         } catch (Exception e) {
             log.error("[支付宝] 退款失败: payNo={}", payNo, e);
             return false;
         }
     }
 
-    /**
-     * 商户参数是否配置齐全
-     */
-    private boolean isConfigured() {
-        return appId != null && !appId.trim().isEmpty()
-            && privateKey != null && !privateKey.trim().isEmpty()
-            && publicKey != null && !publicKey.trim().isEmpty();
+    @Override
+    public boolean isConfigured() {
+        return StringUtils.isNotBlank(appId)
+                && StringUtils.isNotBlank(privateKey)
+                && StringUtils.isNotBlank(publicKey);
     }
 
     /**
-     * 构建支付宝签名原文（按 key=value 顺序拼接，以 & 连接）
+     * 懒加载 AlipayClient：未配置时不构建
      */
-    private String buildSignContent(Map<String, String> sortedParams) {
-        StringBuilder sb = new StringBuilder();
-        for (Map.Entry<String, String> entry : sortedParams.entrySet()) {
-            if (sb.length() > 0) {
-                sb.append("&");
+    private AlipayClient client() {
+        if (alipayClient == null) {
+            synchronized (this) {
+                if (alipayClient == null) {
+                    alipayClient = new DefaultAlipayClient(
+                            gateway, appId, privateKey, "json", "utf-8", publicKey, "RSA2");
+                    log.info("[支付宝] AlipayClient 已初始化: appId={}, gateway={}", appId, gateway);
+                }
             }
-            sb.append(entry.getKey()).append("=").append(entry.getValue());
         }
-        return sb.toString();
+        return alipayClient;
+    }
+
+    private String mockParams(String orderId, String payNo, BigDecimal amount) {
+        Map<String, Object> mockParams = new HashMap<>();
+        mockParams.put("orderId", orderId);
+        mockParams.put("payNo", payNo);
+        mockParams.put("amount", amount);
+        mockParams.put("channel", channelCode());
+        mockParams.put("mockPayUrl", "/mock-pay/confirm?payNo=" + payNo);
+        return JSON.toJSONString(mockParams);
     }
 }

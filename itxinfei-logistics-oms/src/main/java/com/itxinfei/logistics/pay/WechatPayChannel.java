@@ -1,76 +1,74 @@
 package com.itxinfei.logistics.pay;
 
 import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
+import com.github.binarywang.wxpay.bean.notify.SignatureHeader;
+import com.github.binarywang.wxpay.bean.notify.WxPayNotifyV3Result;
+import com.github.binarywang.wxpay.bean.request.WxPayOrderQueryV3Request;
+import com.github.binarywang.wxpay.bean.request.WxPayRefundV3Request;
+import com.github.binarywang.wxpay.bean.request.WxPayUnifiedOrderV3Request;
+import com.github.binarywang.wxpay.bean.result.WxPayOrderQueryV3Result;
+import com.github.binarywang.wxpay.bean.result.WxPayRefundV3Result;
+import com.github.binarywang.wxpay.bean.result.WxPayUnifiedOrderV3Result;
+import com.github.binarywang.wxpay.bean.result.enums.TradeTypeEnum;
+import com.github.binarywang.wxpay.config.WxPayConfig;
+import com.github.binarywang.wxpay.service.WxPayService;
+import com.github.binarywang.wxpay.service.impl.WxPayServiceImpl;
 import com.itxinfei.logistics.entity.PaymentOrder;
-import com.itxinfei.logistics.pay.util.PayCryptoUtils;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
 
 /**
- * 微信支付渠道适配（APIv3 真实对接）
+ * 微信支付渠道适配（WxJava 4.8.0 对接 APIv3）
  *
- * <p>对接微信支付 APIv3：统一下单、支付结果通知验签（含 AES-GCM 回调解密）、订单查询、退款。
- * 需配置商户参数（AppID/商户号/APIv3 密钥/商户私钥/证书序列号/平台公钥）。
- * 未配置或调用失败时降级为"生成模拟预支付参数/退款成功"，保证开发与演示环境可联调。</p>
+ * <p>2026-12-23 由自写 RestTemplate + 自研签名改为 WxJava 官方 SDK，一次解决三件事：
+ * 平台证书自动下载与轮换（原实现用配置里的静态公钥，微信轮换证书后验签全废）、
+ * 回调 AES-GCM 解密与验签、查单/关单。</p>
+ *
+ * <p>按版本基线 §8 不引 wx-java-pay-spring-boot-starter（它绑 Spring Boot 2/3 自动配置），
+ * 改为这里手动构建 {@link WxPayService}，懒加载以便未配置商户参数时不影响启动。</p>
+ *
+ * <p>下单走 NATIVE 扫码：{@link PayChannel#createPayment} 签名只有 orderId/payNo/amount，
+ * 没有 JSAPI 必需的 payer.openid；待接口补 openid 后再切 TradeTypeEnum.JSAPI。</p>
  */
 @Slf4j
 @Component
 public class WechatPayChannel implements PayChannel {
 
-    /**
-     * 微信支付 AppID（小程序/公众号）
-     */
+    /** 微信支付 AppID（小程序/公众号） */
     @Value("${pay.wechat.app-id:}")
     private String appId;
 
-    /**
-     * 微信支付商户号
-     */
+    /** 微信支付商户号 */
     @Value("${pay.wechat.mch-id:}")
     private String mchId;
 
-    /**
-     * APIv3 密钥（商户平台设置，32 位）
-     */
+    /** APIv3 密钥（商户平台设置，32 位；回调 resource 解密用） */
     @Value("${pay.wechat.api-key:}")
-    private String apiKey;
+    private String apiV3Key;
 
-    /**
-     * 商户 API 证书私钥（PKCS8 PEM，去头尾）
-     */
+    /** 商户 API 证书私钥（PKCS8 PEM，去掉头尾） */
     @Value("${pay.wechat.merchant-private-key:}")
     private String merchantPrivateKey;
 
-    /**
-     * 商户证书序列号
-     */
+    /** 商户证书序列号 */
     @Value("${pay.wechat.merchant-serial-no:}")
     private String merchantSerialNo;
 
-    /**
-     * 微信平台证书公钥（用于回调验签）
-     */
-    @Value("${pay.wechat.platform-public-key:}")
-    private String platformPublicKey;
-
-    /**
-     * 支付回调通知地址
-     */
+    /** 支付回调通知地址 */
     @Value("${pay.wechat.notify-url:}")
     private String notifyUrl;
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    /** 平台证书缓存目录（可选；配了则把微信平台证书落盘复用，不配则由 SDK 内存态下载） */
+    @Value("${pay.wechat.cert-path:}")
+    private String certPath;
+
+    private volatile WxPayService wxPayService;
 
     @Override
     public String channelCode() {
@@ -84,43 +82,31 @@ public class WechatPayChannel implements PayChannel {
             log.warn("[微信支付] 未配置商户参数，返回模拟预支付参数: payNo={}", payNo);
             return mockParams(orderId, payNo, amount);
         }
-
-        // APIv3 统一下单（JSAPI）
-        String path = "/v3/pay/transactions/jsapi";
-        JSONObject body = new JSONObject();
-        body.put("appid", appId);
-        body.put("mchid", mchId);
-        body.put("description", "心飞物流-订单" + orderId);
-        body.put("out_trade_no", payNo);
-        body.put("notify_url", notifyUrl);
-        JSONObject amountObj = new JSONObject();
-        amountObj.put("total", amount.multiply(new BigDecimal("100")).intValue()); // 单位：分
-        amountObj.put("currency", "CNY");
-        body.put("amount", amountObj);
-        // JSAPI 需 openid，开发环境可留空（生产由前端传 openid 后补全）
-        JSONObject payer = new JSONObject();
-        payer.put("openid", "");
-        body.put("payer", payer);
-
-        String bodyStr = body.toJSONString();
         try {
-            String authorization = buildAuthorizationHeader("POST", path, bodyStr);
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.set("Authorization", authorization);
-            HttpEntity<String> entity = new HttpEntity<>(bodyStr, headers);
-            String resp = restTemplate.postForObject("https://api.mch.weixin.qq.com" + path, entity, String.class);
-            log.info("[微信支付] 统一下单成功: payNo={}, resp={}", payNo, resp);
-            // 返回预支付参数（prepay_id 等），供前端拉起支付
-            JSONObject result = JSON.parseObject(resp);
+            WxPayUnifiedOrderV3Request request = new WxPayUnifiedOrderV3Request();
+            request.setOutTradeNo(payNo);
+            request.setDescription("心飞物流-订单" + orderId);
+            if (StringUtils.isNotBlank(notifyUrl)) {
+                request.setNotifyUrl(notifyUrl);
+            }
+            WxPayUnifiedOrderV3Request.Amount amountObj = new WxPayUnifiedOrderV3Request.Amount();
+            amountObj.setTotal(toCents(amount));
+            amountObj.setCurrency("CNY");
+            request.setAmount(amountObj);
+
+            WxPayUnifiedOrderV3Result result = service().unifiedOrderV3(TradeTypeEnum.NATIVE, request);
             Map<String, Object> prepay = new HashMap<>();
             prepay.put("payNo", payNo);
-            prepay.put("prepayId", result.getString("prepay_id"));
-            prepay.put("appId", appId);
+            prepay.put("channel", channelCode());
+            prepay.put("codeUrl", result.getCodeUrl());
+            prepay.put("prepayId", result.getPrepayId());
+            log.info("[微信支付] NATIVE 下单成功: payNo={}", payNo);
             return JSON.toJSONString(prepay);
         } catch (Exception e) {
+            // 配置齐全却下单失败（私钥错/商户号错/网络）必须上抛：若这里返回模拟参数，
+            // 用户会拿到一个看起来能付的假支付串，钱实际一分没动。
             log.error("[微信支付] 统一下单失败: payNo={}", payNo, e);
-            return mockParams(orderId, payNo, amount);
+            throw new IllegalStateException("微信支付下单失败: " + e.getMessage(), e);
         }
     }
 
@@ -130,89 +116,104 @@ public class WechatPayChannel implements PayChannel {
             log.warn("[微信支付] 未配置商户参数，拒绝回调验签（fail-closed）");
             return false;
         }
-        // APIv3 回调：用微信平台公钥对 timestamp+nonce+原文 做 RSA-SHA256 验签
-        String wechatpaySignature = params.get("wechatpay_signature");
-        String timestamp = params.get("wechatpay_timestamp");
-        String nonce = params.get("wechatpay_nonce");
         String rawBody = params.get("rawBody");
-        if (wechatpaySignature == null || timestamp == null || nonce == null || rawBody == null) {
-            // 这里以前会退到"out_trade_no 非空即通过"，等于任何人都能伪造一条支付成功回调
-            log.warn("[微信支付] 缺少 APIv3 签名头（signature/timestamp/nonce/rawBody），拒绝回调");
+        if (StringUtils.isBlank(rawBody)) {
+            log.warn("[微信支付] 回调缺少原文报文，无法验签，拒绝");
             return false;
         }
-        if (platformPublicKey == null || platformPublicKey.trim().isEmpty()) {
-            log.warn("[微信支付] 未配置平台公钥 pay.wechat.platform-public-key，无法验签，拒绝回调");
+        try {
+            SignatureHeader header = SignatureHeader.builder()
+                    .signature(params.get("wechatpay_signature"))
+                    .timeStamp(params.get("wechatpay_timestamp"))
+                    .nonce(params.get("wechatpay_nonce"))
+                    .serial(params.get("wechatpay_serial"))
+                    .build();
+            // SDK 内部完成：平台证书验签 + AES-GCM 解密 resource（证书轮换由 SDK 处理）
+            WxPayNotifyV3Result notify = service().parseOrderNotifyV3Result(rawBody, header);
+            if (notify == null || notify.getResult() == null) {
+                return false;
+            }
+            WxPayNotifyV3Result.DecryptNotifyResult result = notify.getResult();
+            // 微信平台证书是全体商户共用的一套，验签通过只证明「报文来自微信」，
+            // 不证明「这单是发给我的」。必须再核对 appid/mchid，否则别的商户的通知转投过来同样能过验签。
+            if (!appId.equals(result.getAppid()) || !mchId.equals(result.getMchid())) {
+                log.warn("[微信支付] 回调 appid/mchid 与本商户不符，拒绝: appid={}, mchid={}",
+                        result.getAppid(), result.getMchid());
+                return false;
+            }
+            if (!"SUCCESS".equals(result.getTradeState())) {
+                log.warn("[微信支付] 回调交易状态非成功: payNo={}, state={}",
+                        result.getOutTradeNo(), result.getTradeState());
+                return false;
+            }
+            // 回填给上层：上层按 out_trade_no 找单、按 amount 做金额一致性校验
+            params.put("out_trade_no", result.getOutTradeNo());
+            params.put("tradeNo", result.getTransactionId());
+            if (result.getAmount() != null && result.getAmount().getTotal() != null) {
+                // 微信金额单位是分，上层按元比较，这里转成元的字符串再放回去
+                params.put("amount", BigDecimal.valueOf(result.getAmount().getTotal())
+                        .movePointLeft(2).toPlainString());
+            }
+            return true;
+        } catch (Exception e) {
+            log.warn("[微信支付] 回调验签/解密失败: {}", e.getMessage());
             return false;
         }
-        String message = timestamp + "\n" + nonce + "\n" + rawBody + "\n";
-        if (!PayCryptoUtils.rsaSha256Verify(platformPublicKey, message, wechatpaySignature)) {
-            log.warn("[微信支付] 回调签名校验失败");
-            return false;
-        }
-        return params.get("out_trade_no") != null;
     }
 
     @Override
     public String parseTradeNo(Map<String, String> params) {
-        String outTradeNo = params == null ? null : params.get("out_trade_no");
-        if (outTradeNo != null) {
-            return outTradeNo;
-        }
-        // 微信 APIv3 回调为加密 resource，尝试 AES-GCM 解密后取 out_trade_no
-        String resource = params == null ? null : params.get("resource");
-        if (resource != null && isConfigured()) {
-            try {
-                JSONObject resourceObj = JSON.parseObject(resource);
-                String plain = PayCryptoUtils.aesGcmDecrypt(
-                    apiKey,
-                    resourceObj.getString("nonce"),
-                    resourceObj.getString("associated_data"),
-                    resourceObj.getString("ciphertext"));
-                JSONObject trade = JSON.parseObject(plain);
-                params.put("out_trade_no", trade.getString("out_trade_no"));
-                return trade.getString("out_trade_no");
-            } catch (Exception e) {
-                log.warn("[微信支付] 回调解密失败", e);
-            }
-        }
-        return null;
+        return params == null ? null : params.get("out_trade_no");
     }
 
     @Override
     public boolean queryPayment(String orderId, String payNo) {
-        log.info("[微信支付] 查询支付结果: payNo={}", payNo);
-        // APIv3 订单查询：GET /v3/pay/transactions/out-trade-no/{payNo}
-        // 生产环境可调用订单查询接口判断 trade_state；此处由回调流程驱动状态
-        return false;
+        if (!isConfigured()) {
+            return false;
+        }
+        try {
+            WxPayOrderQueryV3Request request = new WxPayOrderQueryV3Request();
+            request.setOutTradeNo(payNo);
+            WxPayOrderQueryV3Result result = service().queryOrderV3(request);
+            boolean paid = result != null && "SUCCESS".equals(result.getTradeState());
+            log.info("[微信支付] 查单结果: payNo={}, state={}, paid={}",
+                    payNo, result == null ? null : result.getTradeState(), paid);
+            return paid;
+        } catch (Exception e) {
+            log.warn("[微信支付] 查单失败: payNo={}, {}", payNo, e.getMessage());
+            return false;
+        }
     }
 
     @Override
     public boolean refund(String orderId, String payNo, BigDecimal amount) {
         if (!isConfigured()) {
-            // 同上：返回 true 会让 PayServiceImpl 把支付单与订单写成 REFUNDED，凭空造一笔已退的账
+            // 未配置时绝不能返回 true：上层会把支付单与订单写成 REFUNDED，凭空造一笔已退的账
             log.warn("[微信支付] 未配置商户参数，退款未发起: payNo={}", payNo);
             return false;
         }
         try {
-            String path = "/v3/refund/domestic/refunds";
-            JSONObject body = new JSONObject();
-            body.put("out_trade_no", payNo);
-            body.put("out_refund_no", "R" + payNo);
-            JSONObject amountObj = new JSONObject();
-            amountObj.put("refund", amount.multiply(new BigDecimal("100")).intValue());
-            amountObj.put("total", amount.multiply(new BigDecimal("100")).intValue());
-            amountObj.put("currency", "CNY");
-            body.put("amount", amountObj);
+            WxPayRefundV3Request request = new WxPayRefundV3Request();
+            request.setOutTradeNo(payNo);
+            // 退款单号带时间戳：原实现固定 "R"+payNo，同一单第二次退款会撞 out_refund_no 唯一约束
+            request.setOutRefundNo("RF" + payNo + System.currentTimeMillis());
+            WxPayRefundV3Request.Amount amountObj = new WxPayRefundV3Request.Amount();
+            int cents = toCents(amount);
+            amountObj.setRefund(cents);
+            amountObj.setTotal(cents);
+            amountObj.setCurrency("CNY");
+            request.setAmount(amountObj);
+            request.setReason("心飞物流退款");
 
-            String bodyStr = body.toJSONString();
-            String authorization = buildAuthorizationHeader("POST", path, bodyStr);
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.set("Authorization", authorization);
-            HttpEntity<String> entity = new HttpEntity<>(bodyStr, headers);
-            restTemplate.postForObject("https://api.mch.weixin.qq.com" + path, entity, String.class);
-            log.info("[微信支付] 退款成功: payNo={}", payNo);
-            return true;
+            WxPayRefundV3Result result = service().refundV3(request);
+            boolean success = result != null && "SUCCESS".equals(result.getStatus());
+            if (success) {
+                log.info("[微信支付] 退款成功: payNo={}, refundId={}", payNo, result.getRefundId());
+            } else {
+                log.warn("[微信支付] 退款未成功: payNo={}, status={}",
+                        payNo, result == null ? null : result.getStatus());
+            }
+            return success;
         } catch (Exception e) {
             log.error("[微信支付] 退款失败: payNo={}", payNo, e);
             return false;
@@ -220,29 +221,48 @@ public class WechatPayChannel implements PayChannel {
     }
 
     /**
-     * 构建 APIv3 请求头签名（WECHATPAY2-SHA256-RSA2048）
+     * 元 → 分。微信金额单位是分，用 BigDecimal 精确进位，禁止 double 转换
      */
-    private String buildAuthorizationHeader(String method, String path, String body) {
-        long timestamp = System.currentTimeMillis() / 1000;
-        String nonce = UUID.randomUUID().toString().replace("-", "");
-        String message = method + "\n" + path + "\n" + timestamp + "\n" + nonce + "\n" + body + "\n";
-        String signature = PayCryptoUtils.rsaSha256Sign(merchantPrivateKey, message);
-        return "WECHATPAY2-SHA256-RSA2048 mchid=\"" + mchId
-            + "\",nonce_str=\"" + nonce
-            + "\",timestamp=\"" + timestamp
-            + "\",serial_no=\"" + merchantSerialNo
-            + "\",signature=\"" + signature + "\"";
+    private int toCents(BigDecimal amount) {
+        return amount.movePointRight(2).intValueExact();
     }
 
     /**
-     * 商户参数是否配置齐全
+     * 商户参数是否配置齐全（平台证书不在此列：由 SDK 用商户私钥自动下载）
      */
-    private boolean isConfigured() {
-        return mchId != null && !mchId.trim().isEmpty()
-            && apiKey != null && !apiKey.trim().isEmpty()
-            && merchantPrivateKey != null && !merchantPrivateKey.trim().isEmpty()
-            && merchantSerialNo != null && !merchantSerialNo.trim().isEmpty()
-            && appId != null && !appId.trim().isEmpty();
+    @Override
+    public boolean isConfigured() {
+        return StringUtils.isNotBlank(appId)
+                && StringUtils.isNotBlank(mchId)
+                && StringUtils.isNotBlank(apiV3Key)
+                && StringUtils.isNotBlank(merchantPrivateKey)
+                && StringUtils.isNotBlank(merchantSerialNo);
+    }
+
+    /**
+     * 懒加载 WxPayService：未配置时不构建，避免开发环境无参数启动失败
+     */
+    private WxPayService service() {
+        if (wxPayService == null) {
+            synchronized (this) {
+                if (wxPayService == null) {
+                    WxPayConfig config = new WxPayConfig();
+                    config.setAppId(appId);
+                    config.setMchId(mchId);
+                    config.setApiV3Key(apiV3Key);
+                    config.setPrivateKeyString(merchantPrivateKey);
+                    config.setCertSerialNo(merchantSerialNo);
+                    if (StringUtils.isNotBlank(certPath)) {
+                        config.setKeyPath(certPath);
+                    }
+                    WxPayService service = new WxPayServiceImpl();
+                    service.setConfig(config);
+                    wxPayService = service;
+                    log.info("[微信支付] WxPayService 已初始化: mchId={}, appId={}", mchId, appId);
+                }
+            }
+        }
+        return wxPayService;
     }
 
     /**

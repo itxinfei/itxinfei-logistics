@@ -84,4 +84,29 @@ public class PayChannelTest {
         assertFalse(channel.verifyCallback(Collections.emptyMap()));
         assertEquals(null, channel.parseTradeNo(Collections.emptyMap()));
     }
+
+    @Test
+    public void testWechatIsConfiguredRequiresAllCredentials() {
+        // 启动闸门靠这个判定拦住"生产选了微信却没配参数"的裸奔配置，五项缺一不可
+        WechatPayChannel channel = new WechatPayChannel();
+        assertFalse(channel.isConfigured(), "全新实例没有任何参数，必须判定为未配置");
+        org.springframework.test.util.ReflectionTestUtils.setField(channel, "appId", "wx-app");
+        org.springframework.test.util.ReflectionTestUtils.setField(channel, "mchId", "1900000000");
+        org.springframework.test.util.ReflectionTestUtils.setField(channel, "apiV3Key", "01234567890123456789012345678901");
+        org.springframework.test.util.ReflectionTestUtils.setField(channel, "merchantPrivateKey", "fake-key");
+        assertFalse(channel.isConfigured(), "缺商户证书序列号仍算未配置");
+        org.springframework.test.util.ReflectionTestUtils.setField(channel, "merchantSerialNo", "SERIAL");
+        assertTrue(channel.isConfigured(), "五项齐全才算可真实收单");
+    }
+
+    @Test
+    public void testAlipayIsConfiguredRequiresAllCredentials() {
+        AlipayPayChannel channel = new AlipayPayChannel();
+        assertFalse(channel.isConfigured());
+        org.springframework.test.util.ReflectionTestUtils.setField(channel, "appId", "2021000000000000");
+        org.springframework.test.util.ReflectionTestUtils.setField(channel, "privateKey", "fake-private");
+        assertFalse(channel.isConfigured(), "缺支付宝公钥无法验签，必须算未配置");
+        org.springframework.test.util.ReflectionTestUtils.setField(channel, "publicKey", "fake-public");
+        assertTrue(channel.isConfigured());
+    }
 }

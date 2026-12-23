@@ -62,4 +62,17 @@ public interface PayChannel {
      * @return 是否成功
      */
     boolean refund(String orderId, String payNo, BigDecimal amount);
+
+    /**
+     * 渠道商户参数是否配置齐全
+     *
+     * <p>供启动闸门判断：生产环境选中真实渠道却缺 AppID/私钥这类参数时，
+     * 必须在启动期失败，而不是等到用户下单才发现「拿到的是模拟支付参数、钱没真扣」。
+     * 模拟渠道无此概念，默认视为已配置。</p>
+     *
+     * @return true=参数齐全可以真实收单
+     */
+    default boolean isConfigured() {
+        return true;
+    }
 }

@@ -51,6 +51,7 @@ public class PayServiceImplTest {
     private IPaymentOrderService paymentOrderService;
     private IOrderService orderService;
     private PayChannel mockChannel;
+    private PayChannel wechatChannel;
 
     @BeforeEach
     public void setUp() throws Exception {
@@ -66,10 +67,14 @@ public class PayServiceImplTest {
         when(mockChannel.parseTradeNo(any())).thenReturn("PAY-001");
 
         // 注册第二个渠道(wechat)，使跨渠道一致性校验分支可被真正触达
-        PayChannel wechatChannel = mock(PayChannel.class);
+        wechatChannel = mock(PayChannel.class);
         when(wechatChannel.channelCode()).thenReturn("wechat");
         when(wechatChannel.verifyCallback(any())).thenReturn(true);
         when(wechatChannel.parseTradeNo(any())).thenReturn("PAY-001");
+        // 启动闸门 2026-12-23 新增「渠道商户参数自检」：mock 的 boolean 默认 false，
+        // 不显式打桩会把 prod 正常用例误判成"参数未配齐"。
+        when(wechatChannel.isConfigured()).thenReturn(true);
+        when(mockChannel.isConfigured()).thenReturn(true);
 
         List<PayChannel> channels = new ArrayList<>();
         channels.add(mockChannel);
@@ -85,6 +90,22 @@ public class PayServiceImplTest {
         com.itxinfei.logistics.mapper.PaymentOrderMapper paymentOrderMapper = mock(com.itxinfei.logistics.mapper.PaymentOrderMapper.class);
         when(paymentOrderMapper.selectTenantIdByPayNo(any())).thenReturn(1L);
         ReflectionTestUtils.setField(payService, "paymentOrderMapper", paymentOrderMapper);
+        // refund 成功分支用 TransactionTemplate 包「支付单置已退款 + 订单联动」两句本地写（2026-12-23 事务补强）。
+        // 单元测试没有 Spring 容器，必须补一个能走完 getTransaction/commit 的 mock，否则 txTemplate() NPE。
+        org.springframework.transaction.PlatformTransactionManager txManager =
+                mock(org.springframework.transaction.PlatformTransactionManager.class);
+        when(txManager.getTransaction(any())).thenReturn(
+                mock(org.springframework.transaction.TransactionStatus.class));
+        ReflectionTestUtils.setField(payService, "transactionManager", txManager);
+        // handleCallback 用 lambdaUpdate() 链式「带旧状态条件」更新支付单（P1-#19，防与退款/重复回调并发覆盖）。
+        // mock 的 service.lambdaUpdate() 默认返回 null，不补链式桩则回调成功路径必 NPE（5 个用例）。
+        com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper<PaymentOrder> chain =
+                mock(com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper.class);
+        when(chain.eq(any(), any())).thenReturn(chain);
+        when(chain.ne(any(), any())).thenReturn(chain);
+        when(chain.set(any(), any())).thenReturn(chain);
+        when(chain.update()).thenReturn(true);
+        when(paymentOrderService.lambdaUpdate()).thenReturn(chain);
     }
 
     private PaymentOrder pendingOrder() {
@@ -228,6 +249,27 @@ public class PayServiceImplTest {
         ReflectionTestUtils.setField(payService, "defaultChannel", PaymentOrder.CHANNEL_WECHAT);
         useProfile("prod");
         payService.initPayChannelGuard();   // 不抛即通过
+    }
+
+    @Test
+    public void testProdRealChannelWithoutCredentialsRefusesToStart() throws Exception {
+        // 生产选了微信渠道但 AppID/私钥没配：必须启动失败。
+        // 放过的后果是用户下单拿到模拟参数、页面显示"去支付"，钱一分没扣。
+        ReflectionTestUtils.setField(payService, "defaultChannel", PaymentOrder.CHANNEL_WECHAT);
+        when(wechatChannel.isConfigured()).thenReturn(false);
+        useProfile("prod");
+        assertThrows(IllegalStateException.class, payService::initPayChannelGuard);
+    }
+
+    @Test
+    public void testNonProdRealChannelWithoutCredentialsOnlyWarns() throws Exception {
+        // 非生产（演示/联调）参数不全不阻断启动，避免演示环境起不来
+        ReflectionTestUtils.setField(payService, "defaultChannel", PaymentOrder.CHANNEL_WECHAT);
+        when(wechatChannel.isConfigured()).thenReturn(false);
+        useProfile("dev");
+        payService.initPayChannelGuard();   // 不抛即通过，仅打 ERROR 日志
+        assertEquals(PaymentOrder.CHANNEL_WECHAT,
+                ReflectionTestUtils.getField(payService, "defaultChannel"));
     }
 
     // ==================== createPayment 前置与幂等 ====================
@@ -421,7 +463,8 @@ public class PayServiceImplTest {
         Map<String, String> params = new HashMap<>();
         params.put("payNo", "PAY-001");   // 不带 amount：不做金额比对，直接确认
         assertTrue(payService.handleCallback(PaymentOrder.CHANNEL_MOCK, params));
-        verify(paymentOrderService).updateById(any());
+        // 支付单落库已由 updateById 改为带旧状态条件的 lambdaUpdate 链式（P1-#19 防并发覆盖），断言随实现更新
+        verify(paymentOrderService).lambdaUpdate();
         verify(orderService).updateById(any());
     }
 

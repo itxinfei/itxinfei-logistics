@@ -13,6 +13,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -67,7 +69,7 @@ public class PayController {
      */
     @Operation(summary = "支付回调")
     @PostMapping("/callback/{channel}")
-    public Result callback(@PathVariable(name = "channel") String channel,
+    public ResponseEntity<Object> callback(@PathVariable(name = "channel") String channel,
                            @RequestBody(required = false) String rawBody,
                            HttpServletRequest request) {
         Map<String, String> params = new HashMap<>();
@@ -90,7 +92,30 @@ public class PayController {
             params.put("rawBody", rawBody);
         }
         boolean success = payService.handleCallback(channel, params);
-        return success ? Result.ok() : Result.error(500, "支付回调处理失败");
+        return buildCallbackAck(channel, success);
+    }
+
+    /**
+     * 按渠道协议应答回调：微信要 JSON {"code":"SUCCESS"}，支付宝要纯文本 success
+     *
+     * <p>原实现两渠道都回 Result 的自定义 JSON（{"code":200,...}），微信和支付宝都识别不了，
+     * 会把「已经处理成功」判定为「通知失败」并持续重试（微信最长重试 24 小时）。</p>
+     */
+    private ResponseEntity<Object> buildCallbackAck(String channel, boolean success) {
+        if (PaymentOrder.CHANNEL_WECHAT.equals(channel)) {
+            Map<String, String> ack = new HashMap<>();
+            ack.put("code", success ? "SUCCESS" : "FAIL");
+            ack.put("message", success ? "成功" : "处理失败");
+            // 非 SUCCESS 必须回 5xx，微信才按失败重试；回 200 + FAIL 微信也重试，但语义更含糊
+            return ResponseEntity.status(success ? 200 : 500).body(ack);
+        }
+        if (PaymentOrder.CHANNEL_ALIPAY.equals(channel)) {
+            // 支付宝异步通知只认纯文本 success，其它任何内容（含 JSON）都当失败重试
+            return ResponseEntity.ok().contentType(MediaType.TEXT_PLAIN)
+                    .body(success ? "success" : "fail");
+        }
+        // mock 等内部渠道保留统一 JSON 口径
+        return ResponseEntity.ok(success ? Result.ok() : Result.error(500, "支付回调处理失败"));
     }
 
     /**
