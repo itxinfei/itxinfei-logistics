@@ -3,7 +3,7 @@
 # 待落库迁移一键执行（2026-12-22 整理，qwenwork 会话产出）
 # 用法：在 192.168.20.88 服务器上登录后执行：  bash execute_pending_migrations_20261222.sh
 #       （脚本自行 docker exec 进 mysql8 容器，不在 shell 历史留口令，同《57》§7 手法）
-# 内容：按序执行 4 个待落库迁移 + 备份 + 验证 + schema_migrations 记录
+# 内容：按序执行 6 个待落库迁移（1000/1810/1820/1720/1700/1900） + 备份 + 验证 + schema_migrations 记录
 #   ① V20261221_1810_org_level_nullable.sql   （sys_org.level 改可空，先执行）
 #   ② V20261221_1820_org_level_backfill.sql   （level 结构派生回填，含备份表）
 #   ③ V20261221_1720_outlet_menu.sql          （sys:outlet:* 权限码 26304/26305，幂等可重跑）
@@ -25,7 +25,7 @@ echo "   备份: $BK/backup.sql ($(wc -c < "$BK/backup.sql") bytes)"
 echo "== 1. 执行 1810 level 改可空 =="
 mysql_exec < "$SQL_DIR/V20261221_1810_org_level_nullable.sql"
 
-echo "== 1b. 执行 V20261223_1000 forms 两表建表（《113》） =="
+echo "== 1b. 执行 V20261223_1000 forms 两表建表（《116》动态表单forms后端实现规格——原误引 113） =="
 mysql_exec < "$SQL_DIR/V20261223_1000_forms_engine.sql"
 
 echo "== 2. 执行 1820 level 结构回填 =="
@@ -78,6 +78,8 @@ SELECT v.version, NOW() FROM (
   UNION ALL SELECT 'V20261221_1820_org_level_backfill'
   UNION ALL SELECT 'V20261221_1720_outlet_menu'
   UNION ALL SELECT 'V20261221_1700_outlet_stock_menu'
+  UNION ALL SELECT 'V20261223_1000_forms_engine'
+  UNION ALL SELECT 'V20261222_1900_perm_backfill'
 ) v
 WHERE NOT EXISTS (SELECT 1 FROM schema_migrations m WHERE m.version = v.version);
 SELECT version, applied_at FROM schema_migrations ORDER BY version DESC LIMIT 6;

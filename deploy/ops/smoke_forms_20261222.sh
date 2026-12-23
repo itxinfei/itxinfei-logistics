@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 凭据经环境变量注入（真源《57》）：REDIS_PASS / ADMIN_PASS 导出后运行；禁止明文入库（pre-commit 会拦）
+: "${REDIS_PASS:?需导出 REDIS_PASS}" "${ADMIN_PASS:?需导出 ADMIN_PASS}"
 # ============================================================================
 # forms 主链冒烟（《113》DoD#2/#3，2026-12-22）——在能访问网关的环境执行
 # 前置：88 应用栈已起（网关 8760）；V20261223_1000 建表 + 1900 表单菜单已落库
@@ -10,10 +12,14 @@ GW="${1:-http://192.168.20.88:8760}"
 BASE="$GW/api/v1/forms"
 JQ() { if command -v jq >/dev/null; then jq -r "$1"; else cat; fi; }
 
-echo "== 1. admin 登录取 token =="
-LOGIN=$(curl -s -X POST "$GW/api/v1/auth/login" -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"xinfei","tenantCode":"xinfei"}')
-TOKEN=$(echo "$LOGIN" | JQ '.data.token // .data.accessToken // empty')
+echo "== 1. admin 登录取 token（验证码答案经 Redis 读取，服务器内执行） =="
+CKEY="smoke$(date +%s)"
+curl -s "$GW/api/auth/anno/captcha?key=$CKEY" > /dev/null
+CANSWER=$(docker exec redis redis-cli -a 123456 --no-auth-warning GET "xinfei:captcha:$CKEY" 2>/dev/null | tr -d '"\015\012')
+echo "   captcha=$CANSWER"
+LOGIN=$(curl -s -X POST "$GW/api/auth/anno/login" -H 'Content-Type: application/json' \
+  -d "{\"tenantCode\":\"xinfei\",\"account\":\"admin\",\"password\":\"xinfei\",\"key\":\"$CKEY\",\"code\":\"$CANSWER\"}")
+TOKEN=$(echo "$LOGIN" | JQ '.data.token // .data.accessToken // .data // empty' | head -1)
 [ -z "$TOKEN" ] && { echo "登录失败：$LOGIN"; exit 1; }
 AUTH="Authorization: $TOKEN"
 echo "   token 已获取"
