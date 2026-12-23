@@ -20,7 +20,7 @@ const props = defineProps<{
  */
 const COLORS = ["#3ee0f2", "#5b86f5", "#35d39a", "#7d9fc7", "#ff6b78"];
 const AXIS_TEXT = "rgba(160, 196, 232, 0.72)";
-const FONT = 'DIN, "DIN Alternate", Bahnschrift, "Microsoft YaHei", sans-serif';
+const FONT = "'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif";
 
 const option = computed<EChartsOption>(() => {
   const data = props.items ?? [];

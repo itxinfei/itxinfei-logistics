@@ -19,7 +19,7 @@ const COLOR_ORDER = "#3ee0f2";
 const COLOR_DONE = "#35d39a";
 const AXIS_TEXT = "rgba(160, 196, 232, 0.72)";
 const SPLIT_LINE = "rgba(122, 180, 255, 0.08)";
-const FONT = 'DIN, "DIN Alternate", Bahnschrift, "Microsoft YaHei", sans-serif';
+const FONT = "'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif";
 
 const gradient = (from: string, to: string) => ({
   type: "linear" as const,

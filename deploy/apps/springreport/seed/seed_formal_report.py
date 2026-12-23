@@ -128,7 +128,7 @@ def ensure_dataset(token, tpl_id, spec):
 
 def cell(value, *, bold=0, fill=None, size=10, fmt="General", height_fmt="0", halign=0):
     v = {
-        "ff": "微软雅黑",
+        "ff": "Noto Sans SC",
         "ct": {"t": "s", "fa": fmt},
         "v": value,
         "m": value,
@@ -144,7 +144,7 @@ def cell(value, *, bold=0, fill=None, size=10, fmt="General", height_fmt="0", ha
 
 
 def text_px(s):
-    """按 13px 微软雅黑估宽：全角 13px、半角 7px。"""
+    """按 13px Noto Sans SC 估宽：全角 13px、半角 7px。"""
     return sum(14 if ord(ch) > 127 else 8.2 for ch in str(s))
 
 

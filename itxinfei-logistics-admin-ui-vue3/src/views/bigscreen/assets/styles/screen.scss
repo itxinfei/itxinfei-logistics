@@ -108,8 +108,8 @@
   --bs-radius-sm: 4px;
   --bs-radius-xs: 2px;
 
-  // 数字字体：自带的 DIN（正体、窄体、等宽数字）优先；Bahnschrift 数字带斜切观感，只作兜底
-  --bs-font-num: DIN, "DIN Alternate", Bahnschrift, "Microsoft YaHei", sans-serif;
+  // 数字字体：Noto Sans SC（支持等宽数字）优先，系统字体兜底
+  --bs-font-num: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --bs-font-title: YouSheBiaoTiHei, "Microsoft YaHei", sans-serif;
 }
 
