@@ -53,7 +53,7 @@ node node_modules/vite/bin/vite.js preview --mode demo --port 4173
 **③ 跑真业务（部署微服务版）**
 
 ```bash
-docker-compose up -d          # MySQL / Redis / RabbitMQ / Nacos
+docker compose -f deploy/middleware/docker-compose.infra.yml up -d   # MySQL / Redis / RabbitMQ / Nacos
 # 依次启动 itxinfei-logistics-auth → itxinfei-logistics-gateway → 各业务微服务
 cd itxinfei-logistics-admin-ui-vue3 && pnpm i && pnpm dev
 ```

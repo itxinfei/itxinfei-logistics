@@ -410,7 +410,7 @@ Business tables all live in **one MySQL database** (`xinfei_tms`), prefixed by b
 ```bash
 git clone https://gitee.com/itxinfei/itxinfei-logistics.git
 cd itxinfei-logistics
-docker-compose up -d        # start middleware: MySQL / Redis / RabbitMQ / Nacos
+docker compose -f deploy/middleware/docker-compose.infra.yml up -d   # start middleware: MySQL / Redis / RabbitMQ / Nacos
 # ① Initialize the database: DDL & seed scripts are NOT shipped with the open-source repo.
 #    Obtain them (129 tables + 13 views) from the author (commercial license or private deployment),
 #    import into MySQL, then continue with the steps below. The VM image ships them pre-loaded (see "10. Pre-built VM Image").

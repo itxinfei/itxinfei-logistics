@@ -46,7 +46,7 @@ volumes:
 ```
 
 ```bash
-docker compose -f docker-compose.infra.yml（deploy/middleware/ 下） up -d
+docker compose -f deploy/middleware/docker-compose.infra.yml up -d
 ```
 
 可选中间件（按需）：XXL-Job（分布式定时任务）、RustFS / MinIO（对象存储，默认 9000）、InfluxDB（时序指标）。
