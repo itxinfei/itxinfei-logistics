@@ -140,3 +140,14 @@ management:
     rabbit:
       enabled: ${MANAGEMENT_HEALTH_RABBIT_ENABLED:false}
 
+
+
+# 日志文件留存（网络安全法第二十一条：不少于 6 个月）；容器内需把 LOG_PATH 挂载到宿主机，否则重启即失
+logging:
+  file:
+    name: ${LOG_PATH:logs}/${spring.application.name}.log
+  logback:
+    rollingpolicy:
+      max-history: 180
+      max-file-size: 512MB
+      total-size-cap: 20GB

@@ -72,6 +72,14 @@ itxinfei-logistics:
         version: not-bundled
 
 logging:
+  file:
+    # 日志文件留存（网络安全法第二十一条：不少于 6 个月）。容器内需把 ${LOG_PATH:-logs} 挂载到宿主机，否则重启即失
+    name: ${LOG_PATH:logs}/${spring.application.name}.log
+  logback:
+    rollingpolicy:
+      max-history: 180
+      max-file-size: 512MB
+      total-size-cap: 20GB
   level:
     com.itxinfei.logistics.optimizer: ${LOG_LEVEL_OPTIMIZER:INFO}
   pattern:

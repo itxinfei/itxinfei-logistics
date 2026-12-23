@@ -227,3 +227,14 @@ itxinfei-logistics:
     deviation-threshold-minutes: ${ITXINFEI_LOGISTICS_ETA_THRESHOLD_MINUTES:60}
     # 单轮扫描上限：与 work 端 500 对齐，防止历史脏任务一次刷出海量告警
     scan-limit: ${ITXINFEI_LOGISTICS_ETA_SCAN_LIMIT:500}
+
+
+# 日志文件留存（网络安全法第二十一条：不少于 6 个月）；容器内需把 LOG_PATH 挂载到宿主机，否则重启即失
+logging:
+  file:
+    name: ${LOG_PATH:logs}/${spring.application.name}.log
+  logback:
+    rollingpolicy:
+      max-history: 180
+      max-file-size: 512MB
+      total-size-cap: 20GB

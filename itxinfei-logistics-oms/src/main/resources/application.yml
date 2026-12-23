@@ -157,3 +157,14 @@ finance:
     # 账期毛利口径对账的差额率告警阈值（小数，0.02 = 2%）。
     # 差额率 = (应收−应付−赔付)/应收；|差额率| 超阈值即在前端标红并要求登记差异原因。
     diff-threshold: ${RECONCILE_DIFF_THRESHOLD:0.02}
+
+
+# 日志文件留存（网络安全法第二十一条：不少于 6 个月）；容器内需把 LOG_PATH 挂载到宿主机，否则重启即失
+logging:
+  file:
+    name: ${LOG_PATH:logs}/${spring.application.name}.log
+  logback:
+    rollingpolicy:
+      max-history: 180
+      max-file-size: 512MB
+      total-size-cap: 20GB

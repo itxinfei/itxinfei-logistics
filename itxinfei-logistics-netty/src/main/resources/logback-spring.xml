@@ -10,7 +10,8 @@
         <file>${LOG_FILE}</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
             <fileNamePattern>${LOG_FILE}.%d{yyyyMMdd}.%i</fileNamePattern> <!-- log文件名格式 -->
-            <maxHistory>30</maxHistory> <!-- 磁盘保留log文件最大个数 -->
+            <maxHistory>180</maxHistory> <!-- 保留天数：网络安全法第二十一条要求不少于 6 个月 -->
+            <totalSizeCap>20GB</totalSizeCap> <!-- 历史归档总容量上限，防止磁盘打满 -->
             <timeBasedFileNamingAndTriggeringPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedFNATP">
                 <maxFileSize>512MB</maxFileSize> <!-- 单个log文件的最大文件大小 -->
             </timeBasedFileNamingAndTriggeringPolicy>
