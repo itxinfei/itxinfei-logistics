@@ -53,18 +53,13 @@ docker compose -f docker-compose.middleware.yml up -d
 
 ## 第二步：初始化数据库
 
-::: tip 建表脚本已入库
-截至 2026-12-21 复核，建表 SQL 已随仓库发布：根 `sql/` 下有 181 个 `.sql`，其中 54 个含 `CREATE TABLE`，并有 `00_create_database.sql` → `09_seed.sql` 的完整编号体系（按域分子目录，如 `sql/infra/`、`sql/auth/`、`sql/base/` 等）。目录组织见 `docs/SQL脚本目录结构_20261213.md`。`docs/sql/` 下是 16 个 `.py` 探针/修复脚本、1 个 CSV 与区划数据目录，不是建表脚本。
+::: warning 建库脚本不随仓库发布
+建库/建表/种子 SQL 是私有资产，`.gitignore` 全局忽略 `*.sql`——clone 之后根目录**不会**有 `sql/`，照本文档找不到建表脚本是正常的，不是文档错误。
+
+仓库里能拿到的：表清单与域划分（见[数据库设计](/design/database)）、表前缀约定、`src/main/java/**/entity/` 下的实体类。要完整建库包，请联系作者获取商业授权。
 :::
 
-按编号顺序执行：
-
-```bash
-mysql -h127.0.0.1 -uroot -p < sql/infra/00_create_database.sql
-# 之后按 sql/ 各域目录的编号顺序执行建表与迁移脚本
-```
-
-库名默认 `xinfei_tms`（单库多租户）。
+拿到建库包后，按包内编号顺序执行，库名默认 `xinfei_tms`（单库多租户）。
 
 ## 第三步：导入 Nacos 配置
 
