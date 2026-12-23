@@ -581,7 +581,7 @@ In-repo resources you can browse directly; internal design documents (requiremen
 | Resource | Description |
 | --- | --- |
 | [deploy/](deploy/) | One-stop deployment assets: middleware & app Docker Compose, CI/CD workflows, deploy scripts, sanitized .env example |
-| [docs/sql/区划数据/](docs/sql/区划数据/) | 4-level administrative division data (CSV) with coordinate / pinyin generation toolchain |
+| Administrative division data (CSV) + coordinate / pinyin toolchain | Not shipped in the open-source repo (provided with commercial license) |
 | [docs/brand/](docs/brand/) | Brand assets (full-size logos / favicon) |
 | [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [CONTRIBUTING.md](CONTRIBUTING.md) | Community files: vulnerability disclosure / code of conduct / contribution guide |
 | [LICENSE](LICENSE) | AGPL-3.0, dual-licensed with a commercial option (free to use including commercially, provided the AGPL obligations are met; closed-source use requires a commercial license) |
@@ -611,7 +611,7 @@ In-repo resources you can browse directly; internal design documents (requiremen
 ### 10.2 Key points
 
 - The data is in the image: MySQL / Redis / RabbitMQ business data, the Nacos configuration and each microservice's `.env` are all included, so nothing has to be loaded separately and nothing points at an external service.
-- The VM's internal IP is `192.168.20.88` (VMware NAT segment); accessible right after import. To change the IP/segment, see `docs/05-部署文档.md`.
+- The VM's internal IP is `192.168.20.88` (VMware NAT segment); accessible right after import. To change the IP/segment, see the private deployment guide (provided with commercial license).
 - Default accounts: `pdwl / 123456` (SSH), `MySQL root / 123456`; for the application admin login, see the `docs/` login notes or contact the author.
 
 ### 10.3 How to get it

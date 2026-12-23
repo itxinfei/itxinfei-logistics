@@ -285,24 +285,25 @@ export XINFEI_TOKEN=<管理端登录后的 token>
 | --- | --- |
 | MCP server（只读订单/运单/轨迹/排线查询） | [`mcp-server/`](mcp-server/) |
 | 部署资产（Compose、CI/CD、脚本、脱敏 .env 示例） | [`deploy/`](deploy/) |
-| 行政区划数据与坐标/拼音工具链 | [`docs/sql/区划数据/`](docs/sql/区划数据/) |
+| 行政区划数据与坐标/拼音工具链 | 不随开源仓库发布（随私有化交付提供） |
 | 品牌资产（Logo / favicon / Banner） | [`docs/brand/`](docs/brand/) |
 | 协议与商务 | [`LICENSE`](LICENSE) · [`COMMERCIAL-AGREEMENT.md`](COMMERCIAL-AGREEMENT.md) · [`COMMERCIAL-FAQ.md`](COMMERCIAL-FAQ.md) |
 | 社区文件 | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) |
 
 ---
 
-- [05-部署文档.md](docs/05-部署文档.md)
-- [Docker部署指南.md](docs/Docker部署指南.md)
-- [api.html](docs/guide/guide/api.html)
-- [08-后端接口文档.md](docs/需求文档/08-后端接口文档.md)
-- [100-百度API与SSE安全规格_20261220.md](docs/需求文档/100-百度API与SSE安全规格_20261220.md)
+## 在线文档
+
+- [API 参考（api.html）](docs/guide/guide/api.html) — 全量接口清单与调用示例
+- [功能说明书](docs/wiki/项目功能说明书.md) — 模块、页面与数据表现状
+
+> 部署手册、接口文档、需求规格等完整设计文档属私有资产，**不随开源仓库发布**，随商业授权 / 私有化交付提供。
 
 ## 配套虚拟机镜像
 
 学习与部署都依赖配套镜像：MySQL（全部表与演示数据）、Redis、RabbitMQ、Nacos（各服务配置已发布）、XXL-Job、Nginx、Gitea + Runner 都已预置并持久化，导入即用，不用另外灌数据。
 
-- 内网地址 `192.168.20.88`（VMware NAT），改网段见 `docs/05-部署文档.md`；
+- 内网地址 `192.168.20.88`（VMware NAT），改网段见私有部署文档（随商业授权提供）；
 - 镜像通过百度网盘分发，需要请联系作者。
 
 ---
@@ -338,7 +339,7 @@ export XINFEI_TOKEN=<管理端登录后的 token>
 - 未激活状态按机器指纹提供 7 天试用（到期后需购买正式授权，不可续期），页面会提前提醒（每 3 天最多一次）；
 - 正式授权密钥绑定付款主体全称，含授权类型、实例数、有效期，公开验真见 [`AUTH-REGISTRY.md`](AUTH-REGISTRY.md)；
 - 体验版水印由前端全局组件实现，只提示状态，不阻断业务接口；
-- 机制设计与防滥用边界见 [`LICENSE-KEY-DESIGN.md`](LICENSE-KEY-DESIGN.md)。
+- 机制设计与防滥用边界属私有设计文档，不随开源仓库发布，随商业授权说明提供。
 
 </details>
 
