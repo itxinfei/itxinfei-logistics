@@ -51,7 +51,9 @@ import static org.mockito.Mockito.when;
  * 配载方案「发运门禁」单元测试（C8《77》§8.7 / §11.2 WORK 集成测试）
  *
  * <p>被测方法 {@link LoadPlanServiceImpl#departure(Long)}：必须 SEALED(4) 且交接单双方已确认才能发运；
- * DEPARTED(7) 拒绝重复；随后推进运输任务 → 司机作业单 → 运单 LOADED → 订单 5→6 → 方案 DEPARTED。</p>
+ * DEPARTED(7) 拒绝重复；随后推进运输任务 → 司机作业单 → 方案 DEPARTED。
+ * 运单 LOADED、订单 5→6 属跨服务回写，已移出本地事务、提交后逐条容错（P1-#8）：
+ * 单条远程缺失或失败只告警待人工核查，不回滚本地发运结果，故相关用例断言「照常发车」而非抛异常。</p>
  *
  * <p>纯 Mockito + 反射注入，不依赖 Spring 容器与数据库；状态机用真实 {@link StateTransitionValidator}
  * （静态初始化，可直接 new）。</p>
@@ -211,17 +213,22 @@ class LoadPlanServiceImplDepartureTest {
     }
 
     @Test
-    void departure_清单运单不存在_拒绝() {
+    void departure_清单运单不存在_告警跳过不阻断发运() {
         when(baseMapper.selectById(PLAN_ID)).thenReturn(sealedPlan());
         when(taskTransportMapper.selectById(TASK_ID)).thenReturn(task(TransportTaskStatus.PENDING.getCode()));
         when(taskTransportMapper.update(isNull(), any())).thenReturn(1);
         when(driverJobMapper.selectList(any())).thenReturn(Collections.emptyList());
         when(planOrderMapper.selectList(any())).thenReturn(Collections.singletonList(planOrder()));
+        // 跨服务回写改为提交后逐条容错：运单查不到只告警跳过，不回滚本地发运
         when(transportOrderMapper.selectById(TRANSPORT_ORDER_ID)).thenReturn(null);
 
-        XfException ex = assertThrows(XfException.class, () -> service.departure(PLAN_ID));
-        assertEquals(400, ex.getCode());
-        assertTrue(ex.getMsg().contains("运单不存在"), ex.getMsg());
+        assertTrue(service.departure(PLAN_ID));
+
+        ArgumentCaptor<LambdaUpdateWrapper> planCap = ArgumentCaptor.forClass(LambdaUpdateWrapper.class);
+        verify(baseMapper).update(isNull(), planCap.capture());
+        assertTrue(planCap.getValue().getParamNameValuePairs().values()
+                        .contains(LoadPlanStatus.DEPARTED.getCode()),
+                "远程回写缺口不得阻断本地发运，方案应照常流转已发车");
     }
 
     // ==================== 成功路径：全链路推进 ====================
@@ -324,7 +331,7 @@ class LoadPlanServiceImplDepartureTest {
     }
 
     @Test
-    void departure_订单推进失败_抛500且方案不流转() {
+    void departure_订单推进失败_告警但方案照常发车() {
         when(baseMapper.selectById(PLAN_ID)).thenReturn(sealedPlan());
         when(taskTransportMapper.selectById(TASK_ID)).thenReturn(task(TransportTaskStatus.PENDING.getCode()));
         when(taskTransportMapper.update(isNull(), any())).thenReturn(1);
@@ -335,11 +342,14 @@ class LoadPlanServiceImplDepartureTest {
         // OMS 失败：返回无 id 的 DTO（Feign 解析错误体的情形）
         when(orderFeign.updateById(anyString(), any())).thenReturn(new OrderDTO());
 
-        XfException ex = assertThrows(XfException.class, () -> service.departure(PLAN_ID));
-        assertEquals(500, ex.getCode());
-        assertTrue(ex.getMsg().contains("状态推进失败"), ex.getMsg());
-        // 事务回滚语义：方案状态更新不得落库
-        verify(baseMapper, never()).update(isNull(), any());
+        assertTrue(service.departure(PLAN_ID));
+
+        // P1-#8 逐条容错：远程推进失败仅告警待人工核查，本地发运结果不回滚
+        ArgumentCaptor<LambdaUpdateWrapper> planCap = ArgumentCaptor.forClass(LambdaUpdateWrapper.class);
+        verify(baseMapper).update(isNull(), planCap.capture());
+        assertTrue(planCap.getValue().getParamNameValuePairs().values()
+                        .contains(LoadPlanStatus.DEPARTED.getCode()),
+                "OMS 回写失败不得回滚本地发运");
     }
 
     @Test

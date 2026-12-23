@@ -53,6 +53,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,6 +67,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -350,11 +352,21 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
         plan.setRemark(dto.getRemark());
         baseMapper.insert(plan);
 
-        // 7) 回写清单行 planId/taskId
+        // 7) 回写清单行 planId/taskId（uk_tenant_plan_order：同 plan 内 transportOrderId 去重）
+        Map<Long, WorkLoadPlanOrder> distinctOrders = new LinkedHashMap<>();
         for (WorkLoadPlanOrder po : planOrders) {
+            distinctOrders.putIfAbsent(po.getTransportOrderId(), po);
+        }
+        for (WorkLoadPlanOrder po : distinctOrders.values()) {
             po.setPlanId(plan.getId());
             po.setTaskId(taskId);
-            planOrderMapper.insert(po);
+            try {
+                planOrderMapper.insert(po);
+            } catch (DuplicateKeyException dup) {
+                // 重复说明并发方已写入同一清单行，跳过即等效成功，不能整单回滚
+                log.info("方案清单行并发写入触发唯一键（已存在，跳过）: planId={}, transportOrderId={}",
+                        po.getPlanId(), po.getTransportOrderId());
+            }
         }
 
         // 8) 已确认司机时创建司机作业单

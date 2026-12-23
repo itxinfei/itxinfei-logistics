@@ -8,13 +8,18 @@ import com.itxinfei.logistics.entity.TransportOrderTask;
 import com.itxinfei.logistics.mapper.TransportOrderTaskMapper;
 import com.itxinfei.logistics.service.ITransportOrderTaskService;
 import com.itxinfei.logistics.common.utils.PageQuery;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 运单、运输任务关系服务实现类
  */
+@Slf4j
 @Service
 public class TransportOrderTaskServiceImpl extends
         ServiceImpl<TransportOrderTaskMapper, TransportOrderTask>
@@ -22,8 +27,24 @@ public class TransportOrderTaskServiceImpl extends
 
     @Override
     public void batchSaveTransportOrder(List<TransportOrderTask> transportOrderTaskList) {
-        // Long 雪花主键由 @TableId(ASSIGN_ID) 自动生成，直接批量保存
-        saveBatch(transportOrderTaskList);
+        if (transportOrderTaskList == null || transportOrderTaskList.isEmpty()) {
+            return;
+        }
+        // 同批按 (taskId, transportOrderId) 去重，避免请求内重复直接撞 uk_order_task
+        Map<String, TransportOrderTask> distinct = new LinkedHashMap<>();
+        for (TransportOrderTask e : transportOrderTaskList) {
+            distinct.putIfAbsent(e.getTaskId() + ":" + e.getTransportOrderId(), e);
+        }
+        // 逐条插入：并发下对方已写入同一关联时撞 uk，捕获后跳过即幂等成功；
+        // 调用方（updateWithRelations / confirm）都是先删本方旧行再插，重复即等效成功
+        for (TransportOrderTask e : distinct.values()) {
+            try {
+                baseMapper.insert(e);
+            } catch (DuplicateKeyException dup) {
+                log.info("运单任务关联并发写入触发唯一键（已存在，跳过）: taskId={}, transportOrderId={}",
+                        e.getTaskId(), e.getTransportOrderId());
+            }
+        }
     }
 
     @Override
