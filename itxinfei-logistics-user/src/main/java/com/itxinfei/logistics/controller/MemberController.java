@@ -7,6 +7,7 @@ import com.itxinfei.logistics.controller.support.IdConverter;
 import com.itxinfei.logistics.common.utils.Constant;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.common.utils.SensitiveMasker;
 import com.itxinfei.logistics.converter.MemberConverter;
 import com.itxinfei.logistics.entity.Member;
 import com.itxinfei.logistics.service.IMemberService;
@@ -58,7 +59,7 @@ public class MemberController {
             }
         } catch (DuplicateKeyException e) {
             // 预检查查不到但唯一键仍冲突：手机号会员此前被逻辑删除，deleted 行仍占用 uk_tenant_phone
-            log.warn("会员建档撞唯一键（含逻辑删除行占用）: phone={}", entity.getPhone());
+            log.warn("会员建档撞唯一键（含逻辑删除行占用）: phone={}", SensitiveMasker.maskMobile(entity.getPhone()));
             return Result.error(400, "该手机号已注册会员");
         }
         return Result.error();

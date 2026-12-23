@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.service.carrier.impl;
 
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.itxinfei.logistics.common.utils.SensitiveMasker;
 import com.itxinfei.logistics.entity.carrier.XfCarrier;
 import com.itxinfei.logistics.entity.carrier.XfCarrierDriver;
 import com.itxinfei.logistics.mapper.carrier.XfCarrierDriverMapper;
@@ -60,7 +61,7 @@ public class XfCarrierDriverServiceImpl extends ServiceImpl<XfCarrierDriverMappe
                 save(driver);
             } catch (DuplicateKeyException e) {
                 // 并发建档被唯一键拦截，转成业务提示而不是 500
-                log.info("外协司机并发建档触发唯一键: carrierId={}, phone={}", driver.getCarrierId(), driver.getPhone());
+                log.info("外协司机并发建档触发唯一键: carrierId={}, phone={}", driver.getCarrierId(), SensitiveMasker.maskMobile(driver.getPhone()));
                 throw new IllegalArgumentException("该承运商下司机手机号已存在：" + driver.getPhone());
             }
         } else {
@@ -73,7 +74,7 @@ public class XfCarrierDriverServiceImpl extends ServiceImpl<XfCarrierDriverMappe
             try {
                 updateById(driver);
             } catch (DuplicateKeyException e) {
-                log.info("外协司机改手机号触发唯一键: id={}, phone={}", driver.getId(), driver.getPhone());
+                log.info("外协司机改手机号触发唯一键: id={}, phone={}", driver.getId(), SensitiveMasker.maskMobile(driver.getPhone()));
                 throw new IllegalArgumentException("该承运商下司机手机号已存在：" + driver.getPhone());
             }
         }

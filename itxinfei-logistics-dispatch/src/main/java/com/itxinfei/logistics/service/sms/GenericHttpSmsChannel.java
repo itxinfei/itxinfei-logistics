@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.service.sms;
 
 import com.alibaba.fastjson2.JSON;
+import com.itxinfei.logistics.common.utils.SensitiveMasker;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
@@ -52,10 +53,10 @@ public class GenericHttpSmsChannel implements SmsChannel {
             headers.setContentType(MediaType.APPLICATION_JSON);
             HttpEntity<String> entity = new HttpEntity<>(JSON.toJSONString(payload), headers);
             restTemplate.postForEntity(httpUrl, entity, String.class);
-            log.info("[短信渠道-HTTP] 推送成功: mobile={}", mobile);
+            log.info("[短信渠道-HTTP] 推送成功: mobile={}", SensitiveMasker.maskMobile(mobile));
             return true;
         } catch (Exception e) {
-            log.warn("[短信渠道-HTTP] 推送失败: mobile={}", mobile, e);
+            log.warn("[短信渠道-HTTP] 推送失败: mobile={}", SensitiveMasker.maskMobile(mobile), e);
             return false;
         }
     }

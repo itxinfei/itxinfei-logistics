@@ -75,6 +75,20 @@ public final class SensitiveMasker {
     }
 
     /**
+     * 手机号脱敏（严格版）：不校验是否为标准 11 位号码，长度不足 7 位整体打码为 ****，
+     * 其余保留前 3 后 4。用于日志记录，避免残缺/异常号码绕过脱敏原样落盘。
+     *
+     * @param value 原值；null / 空串返回 ****
+     * @return 脱敏后的值
+     */
+    public static String maskMobile(String value) {
+        if (value == null || value.isEmpty() || value.length() < 7) {
+            return "****";
+        }
+        return value.substring(0, 3) + "****" + value.substring(value.length() - 4);
+    }
+
+    /**
      * 证件号/单号展示脱敏：长度 ≤4 全部遮掩；其余保留后 4 位，前面统一圆点
      * （对齐 sys_config ConfigCrypto.mask 口径）。CMP-01③/CMP-03④：证件号属敏感信息，展示须脱敏。
      *

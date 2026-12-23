@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.controller;
 
 import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.common.utils.SensitiveMasker;
 import com.itxinfei.logistics.service.SmsNotificationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -38,7 +39,7 @@ public class SmsController {
             smsNotificationService.sendSms(mobile, content);
             return Result.ok();
         } catch (Exception e) {
-            log.error("[短信] 发送异常: mobile={}", mobile, e);
+            log.error("[短信] 发送异常: mobile={}", SensitiveMasker.maskMobile(mobile), e);
             return Result.error(500, "短信发送失败");
         }
     }

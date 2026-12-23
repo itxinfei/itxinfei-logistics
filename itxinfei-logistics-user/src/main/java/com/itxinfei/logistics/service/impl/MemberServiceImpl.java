@@ -2,6 +2,7 @@ package com.itxinfei.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.itxinfei.logistics.common.utils.SensitiveMasker;
 import com.itxinfei.logistics.entity.Member;
 import com.itxinfei.logistics.mapper.MemberMapper;
 import com.itxinfei.logistics.service.IMemberService;
@@ -50,7 +51,7 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
             return member;
         } catch (DuplicateKeyException e) {
             // 同租户并发建档被 uk_tenant_phone 拦截：重查已落库的会员，不把冲突抛给调用方
-            log.info("会员并发建档触发唯一键，重查既有会员: phone={}", phone);
+            log.info("会员并发建档触发唯一键，重查既有会员: phone={}", SensitiveMasker.maskMobile(phone));
             Member concurrent = getByPhone(phone);
             if (concurrent != null) {
                 return concurrent;
