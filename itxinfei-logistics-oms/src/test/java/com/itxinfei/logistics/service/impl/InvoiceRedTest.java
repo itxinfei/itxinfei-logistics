@@ -7,6 +7,7 @@
 package com.itxinfei.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.itxinfei.logistics.common.CustomIdGenerator;
 import com.itxinfei.logistics.entity.Invoice;
@@ -64,6 +65,8 @@ public class InvoiceRedTest {
         when(invoiceMapper.selectCount(any())).thenReturn(0L);
         when(invoiceMapper.insert(any(Invoice.class))).thenReturn(1);
         when(invoiceMapper.updateById(any(Invoice.class))).thenReturn(1);
+        // 条件更新（CAS）：默认抢占成功
+        when(invoiceMapper.update(any(Invoice.class), any(LambdaUpdateWrapper.class))).thenReturn(1);
 
         service = new InvoiceServiceImpl();
         ReflectionTestUtils.setField(service, "baseMapper", invoiceMapper);
@@ -105,14 +108,33 @@ public class InvoiceRedTest {
         assertTrue(red.getInvoiceNo().startsWith("TEST-R-"), "红票号需与原票号可区分");
         assertNotNull(red.getInvoiceTime());
 
-        // 原票只迁移状态：amount / invoiceNo 不得进 update 语句
+        // 原票只迁移状态：amount / invoiceNo 不得进 update 语句；走带状态条件的 CAS，不用 updateById
         org.mockito.ArgumentCaptor<Invoice> captor = org.mockito.ArgumentCaptor.forClass(Invoice.class);
-        verify(invoiceMapper).updateById(captor.capture());
+        org.mockito.ArgumentCaptor<LambdaUpdateWrapper<Invoice>> wrapperCaptor =
+                org.mockito.ArgumentCaptor.forClass(LambdaUpdateWrapper.class);
+        verify(invoiceMapper).update(captor.capture(), wrapperCaptor.capture());
         Invoice upd = captor.getValue();
-        assertEquals(ORIGIN_ID, upd.getId());
+        assertNull(upd.getId(), "CAS 由 wrapper 约束 id，实体无需带 id");
         assertEquals(Invoice.STATUS_RED, upd.getStatus());
         assertNull(upd.getAmount(), "原票金额列不得被 UPDATE（单据不可变红线）");
         assertNull(upd.getInvoiceNo(), "原票发票号不得被改写");
+        String targetSql = wrapperCaptor.getValue().getTargetSql();
+        assertTrue(targetSql.contains("id") && targetSql.contains("status"),
+                "抢占条件必须同时限定 id 与旧状态: " + targetSql);
+        verify(invoiceMapper, never()).updateById(any(Invoice.class));
+    }
+
+    @Test
+    @DisplayName("并发抢占失败（影响行数0）→ 红冲拒绝且不插红票")
+    void redIssue_concurrentClaimRejected() {
+        when(invoiceMapper.selectById(ORIGIN_ID)).thenReturn(blue(Invoice.STATUS_ISSUED));
+        when(invoiceMapper.update(any(Invoice.class), any(LambdaUpdateWrapper.class))).thenReturn(0);
+
+        Invoice red = service.redIssue(ORIGIN_ID, "并发点击", 66L);
+
+        assertNull(red);
+        verify(invoiceMapper, never()).insert(any(Invoice.class));
+        verify(invoiceMapper, never()).updateById(any(Invoice.class));
     }
 
     @Test

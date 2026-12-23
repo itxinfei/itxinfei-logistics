@@ -21,6 +21,7 @@ import com.itxinfei.logistics.service.ISettlementOrderService;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -154,7 +155,14 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         bill.setCreateTime(now);
         bill.setUpdateBy(operatorId);
         bill.setUpdateTime(now);
-        baseMapper.insert(bill);
+        try {
+            baseMapper.insert(bill);
+        } catch (DuplicateKeyException e) {
+            // 并发下另一笔生成抢先落库：唯一索引 uk_tenant_active_period 兜住，按幂等拒绝
+            log.warn("[账单] 并发重复生成被唯一索引拦下: customerId={}, period={}~{}",
+                    customerId, periodStart, periodEnd);
+            return null;
+        }
 
         // ④ 回写结算单 bill_id（只回写本次归集的、仍为待对账/已对账且未归账的，避免覆盖他人并发归集）
         writeBackBillIds(settlements, billId, now);

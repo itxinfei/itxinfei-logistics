@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.common.CustomIdGenerator;
@@ -13,6 +14,7 @@ import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,7 +68,13 @@ public class InvoiceServiceImpl extends ServiceImpl<InvoiceMapper, Invoice>
         inv.setCreateTime(now);
         inv.setUpdateBy(operatorId);
         inv.setUpdateTime(now);
-        baseMapper.insert(inv);
+        try {
+            baseMapper.insert(inv);
+        } catch (DuplicateKeyException e) {
+            // 并发下另一笔申请抢先落库：唯一索引 uk_tenant_active_bill 兜住，按幂等拒绝
+            log.warn("[发票] 并发重复开票被唯一索引拦下: billId={}", billId);
+            return null;
+        }
         log.info("[发票] 申请成功: id={}, billId={}, amount={}", id, billId, inv.getAmount());
         return inv;
     }
@@ -158,6 +166,21 @@ public class InvoiceServiceImpl extends ServiceImpl<InvoiceMapper, Invoice>
             return null;
         }
         LocalDateTime now = LocalDateTime.now();
+
+        // 先原子抢占原票（仅当仍为已开具/已邮寄才置已红冲）；并发/重复点击只有一条能抢到。
+        // 顺序要求：必须先释放原票对 active_bill_id 的占用，再插同 bill_id 的红票，否则会被 uk_tenant_active_bill 拦下。
+        Invoice originUpd = new Invoice();
+        originUpd.setStatus(Invoice.STATUS_RED);
+        originUpd.setUpdateBy(operatorId);
+        originUpd.setUpdateTime(now);
+        LambdaUpdateWrapper<Invoice> claimWrapper = new LambdaUpdateWrapper<>();
+        claimWrapper.eq(Invoice::getId, originalId)
+                .in(Invoice::getStatus, Invoice.STATUS_ISSUED, Invoice.STATUS_MAILED);
+        if (baseMapper.update(originUpd, claimWrapper) <= 0) {
+            log.warn("[发票] 红冲失败：原票状态已变更（并发或重复点击）originalId={}", originalId);
+            return null;
+        }
+
         Invoice red = new Invoice();
         red.setId(idGenerator.nextId(new Invoice()));
         red.setBillId(origin.getBillId());
@@ -177,15 +200,13 @@ public class InvoiceServiceImpl extends ServiceImpl<InvoiceMapper, Invoice>
         red.setCreateTime(now);
         red.setUpdateBy(operatorId);
         red.setUpdateTime(now);
-        baseMapper.insert(red);
-
-        // 原票只做状态迁移，金额/发票号保持原样
-        Invoice upd = new Invoice();
-        upd.setId(originalId);
-        upd.setStatus(Invoice.STATUS_RED);
-        upd.setUpdateBy(operatorId);
-        upd.setUpdateTime(now);
-        baseMapper.updateById(upd);
+        try {
+            baseMapper.insert(red);
+        } catch (DuplicateKeyException e) {
+            // 并发下另一笔红冲抢先落库：唯一索引 uk_tenant_active_bill 兜住，按幂等拒绝
+            log.warn("[发票] 并发重复红冲被唯一索引拦下: originalId={}", originalId);
+            return null;
+        }
         origin.setStatus(Invoice.STATUS_RED);
 
         log.info("[发票] 红冲成功: originalId={}, redId={}, redAmount={}", originalId, red.getId(), red.getAmount());
