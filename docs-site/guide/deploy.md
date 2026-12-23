@@ -158,8 +158,8 @@ pnpm -F itxinfei-logistics-mobile-driver build:h5
 
 | 站点 | 地址 | 触发 |
 | --- | --- | --- |
-| GitHub Pages（主） | `https://itxinfei.github.io/itxinfei-logistics/` | push 到 GitHub `master`，读 `docs/` 整站 |
-| Cloudflare Pages（镜像） | `https://itxinfei-logistics.pages.dev/itxinfei-logistics/` | GHA 在 `docs/**` 变更时 `wrangler pages deploy docs` 直传 |
+| Cloudflare Pages（主） | `https://itxinfei-logistics.pages.dev/` | GHA 在 `docs/**` 变更时 `wrangler pages deploy docs` 直传 |
+| GitHub Pages（镜像） | `https://itxinfei.github.io/itxinfei-logistics/` | push 到 GitHub `master`，读 `docs/` 整站 |
 
 - 两条链路读的都是 `docs/`；**推 Gitee 不触发任何部署**，Gitee 仅作镜像。
 - 产物在本地构建好并提交进 `docs/` 才会更新；只改 `src/` 不重新构建，两站都不会变。

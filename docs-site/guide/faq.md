@@ -56,7 +56,7 @@
 
 ## 演示账号是什么？
 
-线上演示：`https://itxinfei.github.io/itxinfei-logistics/demo/admin/`
+线上演示：`https://itxinfei-logistics.pages.dev/demo/admin/`
 
 演示环境是**纯前端静态数据**，只能看界面，不能验证后端能力。自己部署后请立刻修改默认密码。
 

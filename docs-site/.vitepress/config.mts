@@ -29,7 +29,7 @@ export default withMermaid(defineConfig({
       { text: '二次开发', link: '/guide/development' },
       {
         text: '在线演示',
-        link: 'https://itxinfei.github.io/itxinfei-logistics/demo/admin/'
+        link: 'https://itxinfei-logistics.pages.dev/demo/admin/'
       },
       {
         text: '仓库',

@@ -152,7 +152,7 @@ node node_modules/vite/bin/vite.js build --mode demo
 node node_modules/vite/bin/vite.js preview --mode demo --port 4173
 ```
 
-打开 `http://localhost:4173` 即可看界面，数据是演示数据。线上演示见 [官网演示入口](https://itxinfei.github.io/itxinfei-logistics/demo/admin/)。
+打开 `http://localhost:4173` 即可看界面，数据是演示数据。线上演示见 [官网演示入口](https://itxinfei-logistics.pages.dev/demo/admin/)。
 
 ## 常见问题
 

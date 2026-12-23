@@ -66,7 +66,7 @@ cd itxinfei-logistics-admin-ui-vue3 && pnpm i && pnpm dev
 
 | 端 | 登录字段 | 账号从哪来 | 备注 |
 | --- | --- | --- | --- |
-| 管理端 | 用户名 + 密码 + 图形验证码（captchaId / captchaCode），可勾记住登录 | 管理员建号 | 本地部署初始账号 `admin / 123456`，生产必须更换；演示站任意账号密码均可进 |
+| 管理端 | 用户名 + 密码 + 图形验证码（captchaId / captchaCode），可勾记住登录 | 管理员建号 | 本地部署初始账号见部署手册，首次登录必须改密；演示站任意账号密码均可进 |
 | 客户端 / 快递员端 / 司机端 | 账号 + 密码 + 图形验证码（code），携带租户标识 `tenantCode=xinfei` | 管理员建号 | 无注册、无短信找回；忘记密码由管理员在后台重置；登录后凭证走请求头 `token` |
 
 > 移动端三端都不开放自助注册，账号由管理端统一开通——这是有意为之，避免外部人员随意进系统。
@@ -422,7 +422,7 @@ cd itxinfei-logistics-admin-ui-vue3 && pnpm i && pnpm dev
 | Maven 模块 | 15 个 | 根 `pom.xml` `<module>` 实测（2026-12-19）：11 业务服务 + 1 BFF 聚合 + 3 支撑库；可部署进程同为 15 个（11 业务 + 4 BFF 端） |
 | 管理端视图文件 | 167 个 | `src/views/**/*.vue` 实测（2026-12-21）：含所有层级 .vue；另有 `src/components/` 共享组件 32 个 |
 | 移动端页面 | 49 个 | 三端 `pages.json` 实测（2026-12-21）：客户 17 / 快递员 15 / 司机 17 |
-| 数据表 | 115 张 | 开发库实测（2026-12-20）：业务 109 + 备份 / 遗留 / 迁移 6；建表与种子脚本随仓库提供 |
+| 数据表 | 125 张业务表 | 运行库实测（2026-12-22）：业务/基础表 125 + 迁移记账表 1，备份/旧代号残留已清理；建表与种子脚本随仓库提供 |
 | 功能需求 | 110 条 | 《功能需求详细规格》收口口径（POD-09 与补登 5 项不计入） |
 | 技术栈 | 27 项 | 后端 / 中间件 / 前端合计 |
 | 单体版 | 已移出本仓库 | 2026-12-16 起独立为 `itxinfei-logistics-monolith`，本仓库不再包含 |
@@ -443,8 +443,8 @@ cd itxinfei-logistics-admin-ui-vue3 && pnpm i && pnpm dev
 
 | 用途 | 地址 |
 | --- | --- |
-| 官网（Cloudflare） | https://itxinfei-logistics.pages.dev/itxinfei-logistics/ |
-| 官网（GitHub Pages） | https://itxinfei.github.io/itxinfei-logistics/ |
+| 官网（Cloudflare，主站） | https://itxinfei-logistics.pages.dev/ |
+| 官网（GitHub Pages，镜像） | https://itxinfei.github.io/itxinfei-logistics/ |
 | 后台演示 | 同上官网路径下 `demo/admin/` |
 | 客户端 H5 | 同上官网路径下 `demo/app/customer/` |
 | 快递员端 | 同上官网路径下 `demo/app/courier/` |

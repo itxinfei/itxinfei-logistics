@@ -17,7 +17,7 @@ hero:
       link: /design/architecture
     - theme: alt
       text: 在线演示
-      link: https://itxinfei.github.io/itxinfei-logistics/demo/admin/
+      link: https://itxinfei-logistics.pages.dev/demo/admin/
 
 features:
   - title: 全链路打通
