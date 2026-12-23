@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -44,10 +45,24 @@ public class XfCarrierDriverServiceImpl extends ServiceImpl<XfCarrierDriverMappe
         }
         LocalDateTime now = LocalDateTime.now();
         if (driver.getId() == null) {
+            // 同承运商同手机号唯一（uk_tenant_carrier_phone 兜底并发）
+            Long dup = lambdaQuery()
+                    .eq(XfCarrierDriver::getCarrierId, driver.getCarrierId())
+                    .eq(XfCarrierDriver::getPhone, driver.getPhone())
+                    .count();
+            if (dup != null && dup > 0) {
+                throw new IllegalArgumentException("该承运商下司机手机号已存在：" + driver.getPhone());
+            }
             driver.setStatus(driver.getStatus() == null ? XfCarrierDriver.STATUS_NORMAL : driver.getStatus());
             driver.setCreateBy(operator);
             driver.setCreateTime(now);
-            save(driver);
+            try {
+                save(driver);
+            } catch (DuplicateKeyException e) {
+                // 并发建档被唯一键拦截，转成业务提示而不是 500
+                log.info("外协司机并发建档触发唯一键: carrierId={}, phone={}", driver.getCarrierId(), driver.getPhone());
+                throw new IllegalArgumentException("该承运商下司机手机号已存在：" + driver.getPhone());
+            }
         } else {
             XfCarrierDriver exists = getById(driver.getId());
             if (exists == null) {
@@ -55,7 +70,12 @@ public class XfCarrierDriverServiceImpl extends ServiceImpl<XfCarrierDriverMappe
             }
             driver.setUpdateBy(operator);
             driver.setUpdateTime(now);
-            updateById(driver);
+            try {
+                updateById(driver);
+            } catch (DuplicateKeyException e) {
+                log.info("外协司机改手机号触发唯一键: id={}, phone={}", driver.getId(), driver.getPhone());
+                throw new IllegalArgumentException("该承运商下司机手机号已存在：" + driver.getPhone());
+            }
         }
         return driver;
     }

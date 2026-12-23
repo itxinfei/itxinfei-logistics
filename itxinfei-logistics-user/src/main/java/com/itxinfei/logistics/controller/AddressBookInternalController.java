@@ -12,6 +12,7 @@ import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.log4j.Log4j2;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -65,11 +66,18 @@ public class AddressBookInternalController {
             addressBookService.lambdaUpdate().set(AddressBook::getIsDefault, 0)
                     .eq(AddressBook::getMemberId, entity.getMemberId()).update();
         }
-        boolean result = addressBookService.save(entity);
-        if (result) {
-            return Result.ok();
+        try {
+            boolean result = addressBookService.save(entity);
+            if (result) {
+                return Result.ok();
+            }
+            return Result.error();
+        } catch (DuplicateKeyException e) {
+            // 同会员「首条默认地址」并发新增被 uk_tenant_member_default 拦截：事务内捕获，
+            // 不把冲突冒泡成 500；清零旧默认已生效，调用方提示重试即可
+            log.warn("地址簿默认地址并发冲突: memberId={}", memberId);
+            return Result.error(400, "默认地址设置冲突，请重试");
         }
-        return Result.error();
     }
 
     /**
@@ -136,11 +144,17 @@ public class AddressBookInternalController {
             addressBookService.lambdaUpdate().set(AddressBook::getIsDefault, 0)
                     .eq(AddressBook::getMemberId, existing.getMemberId()).update();
         }
-        boolean result = addressBookService.updateById(entity);
-        if (result) {
-            return Result.ok();
+        try {
+            boolean result = addressBookService.updateById(entity);
+            if (result) {
+                return Result.ok();
+            }
+            return Result.error();
+        } catch (DuplicateKeyException e) {
+            // 两条地址并发改成默认时，落库被 uk_tenant_member_default 拦住一条
+            log.warn("地址簿改默认并发冲突: id={}, memberId={}", id, memberId);
+            return Result.error(400, "默认地址设置冲突，请重试");
         }
-        return Result.error();
     }
 
     /**

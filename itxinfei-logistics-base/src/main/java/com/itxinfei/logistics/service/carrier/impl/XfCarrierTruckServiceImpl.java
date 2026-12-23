@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -44,10 +45,23 @@ public class XfCarrierTruckServiceImpl extends ServiceImpl<XfCarrierTruckMapper,
         }
         LocalDateTime now = LocalDateTime.now();
         if (truck.getId() == null) {
+            // 同一车牌在全租户只允许挂靠一家承运商（uk_tenant_plate 兜底并发）
+            Long dup = lambdaQuery()
+                    .eq(XfCarrierTruck::getLicensePlate, truck.getLicensePlate())
+                    .count();
+            if (dup != null && dup > 0) {
+                throw new IllegalArgumentException("车牌号已挂靠其他承运商：" + truck.getLicensePlate());
+            }
             truck.setStatus(truck.getStatus() == null ? XfCarrierTruck.STATUS_NORMAL : truck.getStatus());
             truck.setCreateBy(operator);
             truck.setCreateTime(now);
-            save(truck);
+            try {
+                save(truck);
+            } catch (DuplicateKeyException e) {
+                // 并发建档被唯一键拦截，转成业务提示而不是 500
+                log.info("外协车辆并发建档触发唯一键: licensePlate={}", truck.getLicensePlate());
+                throw new IllegalArgumentException("车牌号已挂靠其他承运商：" + truck.getLicensePlate());
+            }
         } else {
             XfCarrierTruck exists = getById(truck.getId());
             if (exists == null) {
@@ -55,7 +69,12 @@ public class XfCarrierTruckServiceImpl extends ServiceImpl<XfCarrierTruckMapper,
             }
             truck.setUpdateBy(operator);
             truck.setUpdateTime(now);
-            updateById(truck);
+            try {
+                updateById(truck);
+            } catch (DuplicateKeyException e) {
+                log.info("外协车辆改车牌触发唯一键: id={}, licensePlate={}", truck.getId(), truck.getLicensePlate());
+                throw new IllegalArgumentException("车牌号已挂靠其他承运商：" + truck.getLicensePlate());
+            }
         }
         return truck;
     }
