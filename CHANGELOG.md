@@ -39,4 +39,4 @@
 
 ## 后续计划
 
-轨迹链路（Kafka + TDengine）、智能排线（OR-Tools）、回单 OCR、动态 ETA，排序和取舍见 README「里程碑」。
+轨迹链路（RabbitMQ 事件流 + TDengine；Kafka 已按 BA-09 定案废弃）、智能排线（OR-Tools）、回单 OCR、动态 ETA，排序和取舍见 README「里程碑」。

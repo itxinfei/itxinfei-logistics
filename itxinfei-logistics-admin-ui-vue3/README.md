@@ -6,7 +6,7 @@
 
 [![Vue](https://img.shields.io/badge/Vue-3.5.46-brightgreen.svg)](https://vuejs.org/)
 [![Element Plus](https://img.shields.io/badge/Element%20Plus-2.14.9-blue.svg)](https://element-plus.org/)
-[![License](https://img.shields.io/badge/License-AGPL-3.0-green.svg)](../../LICENSE)
+[![License](https://img.shields.io/badge/License-AGPL-3.0-green.svg)](../LICENSE)
 [![Gitee](https://img.shields.io/badge/Gitee-itxinfei%2Fitxinfei-logistics-orange.svg)](https://gitee.com/itxinfei/itxinfei-logistics)
 [![GitHub](https://img.shields.io/badge/GitHub-itxinfei%2Fitxinfei-logistics-blue.svg)](https://github.com/itxinfei/itxinfei-logistics)
 
@@ -148,7 +148,7 @@ npm run build
 
 ## 技术合作
 
-本项目采用 [AGPL-3.0](../../LICENSE) 协议开源（网络提供服务须公开修改源码；闭源商用需商业许可）。欢迎在 [Issue](https://gitee.com/itxinfei/itxinfei-logistics/issues) 提交问题或反馈，也欢迎提交 [Pull Request](https://gitee.com/itxinfei/itxinfei-logistics/pulls) 共建。
+本项目采用 [AGPL-3.0](../LICENSE) 协议开源（网络提供服务须公开修改源码；闭源商用需商业许可）。欢迎在 [Issue](https://gitee.com/itxinfei/itxinfei-logistics/issues) 提交问题或反馈，也欢迎提交 [Pull Request](https://gitee.com/itxinfei/itxinfei-logistics/pulls) 共建。
 
 <p align="center"><em>问题反馈 · 共建协作 · 授权详见仓库根 README.md「授权与联系」</em></p>
 

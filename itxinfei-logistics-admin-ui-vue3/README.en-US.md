@@ -8,7 +8,7 @@
 [![Element Plus](https://img.shields.io/badge/Element%20Plus-2.14.9-blue.svg)](https://element-plus.org/)
 [![Gitee](https://img.shields.io/badge/Gitee-itxinfei%2Fitxinfei-logistics-orange.svg)](https://gitee.com/itxinfei/itxinfei-logistics)
 [![GitHub](https://img.shields.io/badge/GitHub-itxinfei%2Fitxinfei-logistics-blue.svg)](https://github.com/itxinfei/itxinfei-logistics)
-[![License](https://img.shields.io/badge/License-AGPL-3.0-green.svg)](../../LICENSE)
+[![License](https://img.shields.io/badge/License-AGPL-3.0-green.svg)](../LICENSE)
 
 </div>
 
@@ -148,6 +148,6 @@ Run `npm run commit` to invoke the interactive git commit and complete the infor
 
 ## Technical Cooperation
 
-This project is open-sourced under the [AGPL-3.0](../../LICENSE) license (network-served deployments must publish modified source; closed-source commercial use requires a commercial license). Feel free to submit issues or feedback in [Issue](https://gitee.com/itxinfei/itxinfei-logistics/issues), and pull requests in [Pull Request](https://gitee.com/itxinfei/itxinfei-logistics/pulls) are also welcome.
+This project is open-sourced under the [AGPL-3.0](../LICENSE) license (network-served deployments must publish modified source; closed-source commercial use requires a commercial license). Feel free to submit issues or feedback in [Issue](https://gitee.com/itxinfei/itxinfei-logistics/issues), and pull requests in [Pull Request](https://gitee.com/itxinfei/itxinfei-logistics/pulls) are also welcome.
 
 <p align="center"><em>Issue Feedback · Co-building · See repository-root README.md "License & Contact" for licensing</em></p>
