@@ -123,7 +123,13 @@ public class SettlementServiceImpl implements SettlementService {
             detail.setAmount(amount);
             detail.setCreateTime(now);
             // id 走 ASSIGN_ID 自动雪花
-            freightDetailService.save(detail);
+            // 并发双触发（MQ + 同步签收）由唯一键 uk_tenant_order_fee 兜底：撞键视为明细已存在，
+            // 继续走结算单流程；若让异常外抛，会被 settle 外层当作结算失败整体回滚（结算单也丢失）
+            try {
+                freightDetailService.save(detail);
+            } catch (DuplicateKeyException e) {
+                log.info("[结算] 订单[{}]运费明细已存在（并发或重复触发），跳过明细写入", orderIdValue);
+            }
         }
 
         // ② 结算单：应收客户、状态=待对账，应收金额=订单金额

@@ -33,7 +33,9 @@ import org.kie.api.runtime.KieSession;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -58,6 +60,15 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     @Autowired
     @Lazy
     private SettlementService settlementService;
+
+    // 编程式事务管理器：placeOrder 需把计价测距（百度 HTTP + Drools）放在事务外，
+    // 只让落库段开短事务，避免外部慢调用长时间占用数据库连接（P1-#5）。
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    private TransactionTemplate txTemplate() {
+        return new TransactionTemplate(transactionManager);
+    }
 
     @Autowired
     private ReloadDroolsRulesService reloadDroolsRulesService;
@@ -205,7 +216,6 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
      * 并追加 FEAT-002 的外部单号幂等（命中既有订单直接返回，不重复建单）。</p>
      */
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public OrderDTO placeOrder(OrderDTO orderDTO) {
         log.info("[订单] 保存订单信息:{}", com.alibaba.fastjson2.JSON.toJSONString(orderDTO));
         if (orderDTO == null || orderDTO.getOrderCargoDto() == null) {
@@ -245,8 +255,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         // toEntity 之后再设置，确保预计到达时间不被空值覆盖
         order.setEstimatedArrivalTime(LocalDateTime.now().plus(2, ChronoUnit.DAYS));
         order.setAmount(new BigDecimal(map.get("amount").toString()));
+        // 落库段独立短事务：计价测距（百度 HTTP + Drools）已在事务外完成，避免外部慢调用占住连接
+        // orderDTO 前面被重新赋值过、非 effectively final，lambda 里改用 final 副本
+        final OrderDTO pricedDto = orderDTO;
         try {
-            saveOrder(order);
+            txTemplate().executeWithoutResult(status -> persistOrder(order, pricedDto, map));
         } catch (org.springframework.dao.DuplicateKeyException e) {
             // 并发下两个请求同外部单号抢跑：唯一键 uk_tenant_external_no 兜底，回读既有订单按幂等处理
             if (org.apache.commons.lang3.StringUtils.isBlank(orderDTO.getExternalNo())) {
@@ -260,6 +273,18 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                     orderDTO.getExternalNo(), concurrent.getId());
             return orderConverter.toDto(concurrent);
         }
+
+        return orderConverter.toDto(order);
+    }
+
+    /**
+     * 下单落库段（独立事务）：订单主表、货物明细、费率卡附加费、超区费。
+     *
+     * <p>从 {@link #placeOrder} 抽出，使「计价测距（两次百度 HTTP + Drools 规则引擎）」在事务外执行，
+     * 事务只覆盖纯写库动作；写费用两项自身吞异常（失败不回滚订单），语义不变。</p>
+     */
+    private void persistOrder(Order order, OrderDTO orderDTO, Map feeMap) {
+        saveOrder(order);
         log.info("订单信息入库:{}", order);
 
         // 订单入库后同步保存货物明细，避免订单缺少货物数据
@@ -280,11 +305,9 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         }
 
         // FEAT-004：费率卡附加费分项落 oms_order_fee（写入失败不回滚订单）
-        writeRateCardFees(order.getId(), map);
+        writeRateCardFees(order.getId(), feeMap);
         // FEAT-024：超区自动落 OUT_AREA 附加费（金额取费用项配置；未配置/0 元只记日志）
         writeOutAreaFee(order.getId(), orderDTO.getOutArea(), order.getAmount());
-
-        return orderConverter.toDto(order);
     }
 
     /**
@@ -349,6 +372,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
      * 幂等：已有入库时间直接返回成功，重复入库不报错、不覆盖原操作员。</p>
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void markPickupArrive(String orderId, String operatorId) {
         Order order = getById(Long.valueOf(orderId));
         if (order == null) {

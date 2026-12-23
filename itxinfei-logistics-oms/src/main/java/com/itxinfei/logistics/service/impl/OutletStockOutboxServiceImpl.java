@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.entity.OutletStockOutbox;
@@ -30,6 +31,8 @@ public class OutletStockOutboxServiceImpl implements IOutletStockOutboxService {
 
     private static final int MAX_RETRY_COUNT = 5;
     private static final int BATCH_LIMIT = 50;
+    /** 投递租约（分钟）：claim 时把 next_retry_time 原子后推，避免多实例重复扫描时重复投递 */
+    private static final long LEASE_MINUTES = 2L;
     private static final long BASE_BACKOFF_SECONDS = 30L;
     private static final long MAX_BACKOFF_SECONDS = 300L;
     private static final int ERROR_MSG_MAX = 500;
@@ -65,6 +68,10 @@ public class OutletStockOutboxServiceImpl implements IOutletStockOutboxService {
         int sent = 0;
         int failed = 0;
         for (OutletStockOutbox box : pending) {
+            // 先原子抢租约：抢不到说明其它实例已在投递，跳过（多实例下防重复投递）
+            if (!claim(box)) {
+                continue;
+            }
             try {
                 Result result = outletFeign.changeStock(box.getEventId(), box.getOrgId(), box.getDelta());
                 boolean ok = result != null && Integer.valueOf(0).equals(result.get("code"));
@@ -88,6 +95,21 @@ public class OutletStockOutboxServiceImpl implements IOutletStockOutboxService {
         stat.put("failed", failed);
         stat.put("scanned", pending.size());
         return stat;
+    }
+
+    /**
+     * 抢占投递权：把到期的待发送行的 next_retry_time 原子后推为租约，抢不到说明别的实例在处理。
+     * 租约到期后允许重新投递（at-least-once，远端按 eventId 幂等兜底）。
+     */
+    private boolean claim(OutletStockOutbox box) {
+        LocalDateTime leaseUntil = LocalDateTime.now().plusMinutes(LEASE_MINUTES);
+        return outboxMapper.update(null, new LambdaUpdateWrapper<OutletStockOutbox>()
+                .set(OutletStockOutbox::getNextRetryTime, leaseUntil)
+                .eq(OutletStockOutbox::getId, box.getId())
+                .eq(OutletStockOutbox::getStatus, OutletStockOutbox.STATUS_PENDING)
+                .and(wrapper -> wrapper.isNull(OutletStockOutbox::getNextRetryTime)
+                        .or().le(OutletStockOutbox::getNextRetryTime, LocalDateTime.now()))
+        ) > 0;
     }
 
     /**
