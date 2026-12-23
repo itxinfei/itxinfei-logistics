@@ -148,7 +148,7 @@ const option = computed<EChartsOption>(() => ({
       show: true,
       color: "rgba(168, 204, 248, 0.5)",
       fontSize: 11,
-      fontFamily: '"Noto Sans SC", "Noto Sans SC", "Noto Sans SC", "Microsoft YaHei", sans-serif',
+      fontFamily: '"Noto Sans SC", "Microsoft YaHei", sans-serif',
     },
     itemStyle: {
       // 聚焦到省域级别时，如果没有填充色，只剩一堆细边界线，看起来像乱码
