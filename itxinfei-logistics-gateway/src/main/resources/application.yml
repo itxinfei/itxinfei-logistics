@@ -190,6 +190,16 @@ xinfei:
       captcha-per-minute: 30   # /api/auth/anno/captcha（防轰炸）
       user-per-minute: 1000
       ip-per-minute: 5000      # 兜底（A1）
+    # IP 黑名单（P1-#12 残留收口）：名单存 Redis SET，支持 IPv4 精确地址与 CIDR 网段。
+    # 封禁/解封直接改 Redis（30 秒内全实例生效，无需重启网关）：
+    #   redis-cli SADD xinfei:security:ip-blacklist 1.2.3.4 10.0.0.0/8
+    #   redis-cli SREM xinfei:security:ip-blacklist 1.2.3.4
+    #   redis-cli SMEMBERS xinfei:security:ip-blacklist
+    # key 与刷新周期可环境变量覆盖；Redis 异常时 fail-open（沿用本地缓存）并告警。
+    ip-blacklist:
+      enabled: ${IP_BLACKLIST_ENABLED:true}
+      key: ${IP_BLACKLIST_KEY:xinfei:security:ip-blacklist}
+      refresh-seconds: ${IP_BLACKLIST_REFRESH_SECONDS:30}
     # CORS origin 白名单（逗号分隔 pattern）：dev 未配置回落通配；生产必须覆盖，如
     # https://admin.xinfei.cn,https://driver.xinfei.cn,https://courier.xinfei.cn,https://customer.xinfei.cn
     cors:
