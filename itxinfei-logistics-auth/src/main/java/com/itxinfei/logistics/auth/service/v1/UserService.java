@@ -29,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -56,6 +57,9 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class UserService {
+
+    /** 平台级授权数据固定租户 0（sys_user_role 在租户插件忽略名单内，insert 不会自动补列） */
+    private static final long PLATFORM_TENANT_ID = 0L;
 
     private final AuthUserMapper userMapper;
     private final AuthUserRoleMapper userRoleMapper;
@@ -669,10 +673,15 @@ public class UserService {
                 .in(Role::getId, roleIds).eq(Role::getStatus, 1));
         for (Role r : roles) {
             AuthUserRole link = new AuthUserRole();
+            link.setTenantId(PLATFORM_TENANT_ID);
             link.setUserId(userId);
             link.setRoleId(r.getId());
-            // tenant_id 由租户插件在 insert 时填充（实体声明 tenantId、NOT NULL）
-            userRoleMapper.insert(link);
+            try {
+                userRoleMapper.insert(link);
+            } catch (DuplicateKeyException e) {
+                // uk_user_role：并发改角色时对方已写入，重复即幂等成功
+                log.info("用户角色关联并发写入触发唯一键（已存在，跳过）: userId={}, roleId={}", userId, r.getId());
+            }
         }
     }
 

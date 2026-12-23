@@ -17,7 +17,9 @@ import com.itxinfei.logistics.auth.mapper.WfFormDataMapper;
 import com.itxinfei.logistics.auth.mapper.WfFormDefinitionMapper;
 import com.itxinfei.logistics.auth.mapper.WfDefinitionMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,9 +36,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>业务决策不硬编码（《113》§5）：AI 生成开关、匿名提交限流阈值、payload 上限均走
  * {@link DynamicConfigService}（sys_config 热生效，安全侧默认值）。</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class FormsService {
+
+    /** 平台级授权数据固定租户 0（sys_role_menu 在租户插件忽略名单内，insert 不会自动补列） */
+    private static final long PLATFORM_TENANT_ID = 0L;
 
     private static final int STATUS_DRAFT = 0;
     private static final int STATUS_PUBLISHED = 1;
@@ -404,11 +410,18 @@ public class FormsService {
             roleMenuMapper.delete(Wrappers.<RoleMenu>lambdaQuery().eq(RoleMenu::getMenuId, menu.getId()));
             for (Object r : roleList) {
                 Long roleId = parseLong(r);
-                if (roleId != null && roleId > 0) {
-                    RoleMenu rm = new RoleMenu();
-                    rm.setRoleId(roleId);
-                    rm.setMenuId(menu.getId());
+                if (roleId == null || roleId <= 0) {
+                    continue;
+                }
+                RoleMenu rm = new RoleMenu();
+                rm.setTenantId(PLATFORM_TENANT_ID);
+                rm.setRoleId(roleId);
+                rm.setMenuId(menu.getId());
+                try {
                     roleMenuMapper.insert(rm);
+                } catch (DuplicateKeyException e) {
+                    // uk_role_menu：roleIds 重复或并发授权时对方已写入，重复即幂等成功
+                    log.info("表单菜单角色关联并发写入触发唯一键（已存在，跳过）: menuId={}, roleId={}", menu.getId(), roleId);
                 }
             }
         }

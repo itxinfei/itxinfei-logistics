@@ -18,7 +18,9 @@ import com.itxinfei.logistics.auth.mapper.RoleMapper;
 import com.itxinfei.logistics.auth.mapper.RoleMenuMapper;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -31,9 +33,13 @@ import java.util.List;
  * 内置角色(readonly=1)/ADMIN 不可删除、不可停用、不可改 code。
  * 数据权限(dataScope/deptIds)为 P2 预留，本期忽略、固定"全部数据"。
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RoleService {
+
+    /** 平台级授权数据固定租户 0（sys_role_menu 在租户插件忽略名单内，insert 不会自动补列） */
+    private static final long PLATFORM_TENANT_ID = 0L;
 
     private final RoleMapper roleMapper;
     private final RoleMenuMapper roleMenuMapper;
@@ -152,10 +158,15 @@ public class RoleService {
         }
         for (Long menuId : new ArrayList<>(menuIds).stream().distinct().toList()) {
             RoleMenu rm = new RoleMenu();
+            rm.setTenantId(PLATFORM_TENANT_ID);
             rm.setRoleId(roleId);
             rm.setMenuId(menuId);
-            // tenant_id 由租户插件 insert 时填充
-            roleMenuMapper.insert(rm);
+            try {
+                roleMenuMapper.insert(rm);
+            } catch (DuplicateKeyException e) {
+                // uk_role_menu：并发授权同一菜单时对方已写入，重复即幂等成功，不能吞掉整次授权
+                log.info("角色菜单关联并发写入触发唯一键（已存在，跳过）: roleId={}, menuId={}", roleId, menuId);
+            }
         }
     }
 
