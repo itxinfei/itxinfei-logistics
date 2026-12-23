@@ -2,9 +2,12 @@ package com.itxinfei.logistics.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -36,6 +39,20 @@ public class SseTokenService {
     public static final long TOKEN_TTL_SECONDS = 300L;
     /** 每用户最大并发 SSE 连接数，口径见《100》§SPEC-3.3（超限返回 429） */
     public static final int MAX_CONNECTIONS_PER_USER = 3;
+
+    /**
+     * 原子占位脚本：先 SCARD 判额度，未满才 SADD 并续期。
+     *
+     * <p>原实现是「SCARD 读一次 + SADD」两步，同一用户多端同时建流时会双双读到 size=2 &lt; 3，
+     * 都写进第 4 个连接，配额形同虚设；合并为单个 Lua 在 Redis 内原子完成。
+     * KEYS[1]=连接集合 key；ARGV[1]=上限；ARGV[2]=connectionId；ARGV[3]=TTL 秒；返回 1=占用成功 0=已满。</p>
+     */
+    private static final RedisScript<Long> ACQUIRE_CONNECTION_SCRIPT = new DefaultRedisScript<>(
+            "local size = redis.call('SCARD', KEYS[1]); "
+          + "if size >= tonumber(ARGV[1]) then return 0 end; "
+          + "redis.call('SADD', KEYS[1], ARGV[2]); "
+          + "redis.call('EXPIRE', KEYS[1], ARGV[3]); "
+          + "return 1;", Long.class);
 
     private final StringRedisTemplate redis;
 
@@ -69,20 +86,18 @@ public class SseTokenService {
 
     /**
      * 申请一个 SSE 连接名额。超过 {@link #MAX_CONNECTIONS_PER_USER} 返回 false（调用方应回 429）。
-     * 计数存 Redis Set 而非本地 Map：多实例部署下同一用户的连接分散在不同 Pod，本地计数会失效。
+     * 计数存 Redis Set 而非本地 Map：多实例部署下同一用户的连接分散在不同 Pod，本地计数会失效；
+     * 判额度与占位由 Lua 原子完成，杜绝并发建流击穿配额。
      *
      * @return true=占用成功；false=已满
      */
     public boolean tryAcquireConnection(Long userId, String connectionId) {
-        String key = KEY_CONN + userId;
-        Long size = redis.opsForSet().size(key);
-        if (size != null && size >= MAX_CONNECTIONS_PER_USER) {
-            return false;
-        }
-        redis.opsForSet().add(key, connectionId);
-        // 与 token 同生命周期兜底清理，避免异常断连后残留导致用户永久无法连接
-        redis.expire(key, Duration.ofSeconds(TOKEN_TTL_SECONDS));
-        return true;
+        Long acquired = redis.execute(ACQUIRE_CONNECTION_SCRIPT,
+                List.of(KEY_CONN + userId),
+                String.valueOf(MAX_CONNECTIONS_PER_USER),
+                connectionId,
+                String.valueOf(TOKEN_TTL_SECONDS));
+        return acquired != null && acquired > 0;
     }
 
     /**

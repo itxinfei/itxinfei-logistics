@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.script.RedisScript;
 
 import java.time.Duration;
 
@@ -14,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -85,24 +87,31 @@ public class SseTokenServiceTest {
     }
 
     @Test
-    @DisplayName("A-05 每用户连接数上限 3，第 4 个被拒")
+    @DisplayName("A-05 每用户连接数上限 3，第 4 个被拒（Lua 返回 0）")
     void connectionQuotaLimit() {
-        when(setOps.size("sse:conn:" + USER_ID)).thenReturn(3L);
+        when(redis.execute(any(RedisScript.class), anyList(), any(), any(), any())).thenReturn(0L);
 
         assertFalse(service.tryAcquireConnection(USER_ID, "conn-4"));
     }
 
     @Test
-    @DisplayName("A-05 未满时可占用；释放后可再次占用")
+    @DisplayName("A-05 未满时可占用；释放后可再次占用（Lua 返回 1）")
     void acquireAndRelease() {
-        when(setOps.size("sse:conn:" + USER_ID)).thenReturn(2L);
+        when(redis.execute(any(RedisScript.class), anyList(), any(), any(), any())).thenReturn(1L);
 
         assertTrue(service.tryAcquireConnection(USER_ID, "conn-3"));
 
-        // 释放：清空集合场景下 size 回落 0
-        when(setOps.size("sse:conn:" + USER_ID)).thenReturn(0L);
+        // 释放：清空集合场景下再次占位仍成功
         service.releaseConnection(USER_ID, "conn-3");
         assertTrue(service.tryAcquireConnection(USER_ID, "conn-5"));
+    }
+
+    @Test
+    @DisplayName("Redis 异常/无响应时按已满处理，不放行连接")
+    void acquireReturnsNullTreatedAsFull() {
+        when(redis.execute(any(RedisScript.class), anyList(), any(), any(), any())).thenReturn(null);
+
+        assertFalse(service.tryAcquireConnection(USER_ID, "conn-x"));
     }
 
     @Test

@@ -119,8 +119,11 @@ public class MinioAttachmentService {
         }
     }
 
+    /** 单次列举条数上限：listByPrefix 只用于删记录后残留对象的人工核对，需防大前缀下无界拉取撑爆内存 */
+    private static final int MAX_LIST_KEYS = 1000;
+
     /**
-     * 列出指定前缀下的所有对象 key（递归）。
+     * 列出指定前缀下的对象 key（递归），最多 {@value #MAX_LIST_KEYS} 条，超出截断并告警。
      *
      * @param prefix 前缀，例如 pod/202612/
      * @return 对象 key 列表
@@ -134,6 +137,10 @@ public class MinioAttachmentService {
                     .recursive(true)
                     .build());
             for (Result<Item> result : iter) {
+                if (keys.size() >= MAX_LIST_KEYS) {
+                    log.warn("[MinIO] 列举已达上限{}，结果截断: bucket={}, prefix={}", MAX_LIST_KEYS, bucket, prefix);
+                    break;
+                }
                 Item item = result.get();
                 keys.add(item.objectName());
             }

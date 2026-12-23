@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Configuration;
 import java.io.IOException;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
+import java.util.concurrent.TimeUnit;
 
 /**
  * MinIO / rustfs（S3 兼容）配置类。
@@ -46,9 +47,18 @@ public class MinioConfig {
     @Bean
     public MinioClient minioClient() {
         log.info("[MinIO] 初始化 MinioClient: endpoint={}, bucket={}", endpoint, bucket);
+        // 显式超时：SDK 不暴露 timeout 方法，只能注入 OkHttpClient；
+        // 对象存储抖动/半死连接会拖住 Web 线程（上传/下载/列表都走它），统一收敛上限
+        okhttp3.OkHttpClient httpClient = new okhttp3.OkHttpClient.Builder()
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .readTimeout(30, TimeUnit.SECONDS)
+                .writeTimeout(30, TimeUnit.SECONDS)
+                .callTimeout(60, TimeUnit.SECONDS)
+                .build();
         MinioClient client = MinioClient.builder()
                 .endpoint(endpoint)
                 .credentials(accessKey, secretKey)
+                .httpClient(httpClient)
                 .build();
         // 启动时自动创建 bucket（不存在则建）
         try {
