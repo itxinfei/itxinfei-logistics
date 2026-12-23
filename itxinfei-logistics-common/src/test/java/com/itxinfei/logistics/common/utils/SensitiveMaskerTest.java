@@ -73,6 +73,33 @@ class SensitiveMaskerTest {
     }
 
     @Test
+    @DisplayName("maskMobile：<7 位统一 ****，其余前 3 + **** + 后 4（日志严格版，残缺号码不放过）")
+    void testMaskMobile() {
+        assertEquals("138****1234", SensitiveMasker.maskMobile("13800001234"));
+        assertEquals("****", SensitiveMasker.maskMobile("138"));
+        assertEquals("****", SensitiveMasker.maskMobile("138000"));
+        assertEquals("****", SensitiveMasker.maskMobile(null));
+        assertEquals("****", SensitiveMasker.maskMobile(""));
+        // 7 位：前 3 + 后 4 已覆盖全字符，不存在明文残留
+        assertEquals("138****0123", SensitiveMasker.maskMobile("1380123"));
+        // 带分隔符的非标准号码同样不会原样落盘
+        assertEquals("138****5678", SensitiveMasker.maskMobile("138-1234-5678"));
+    }
+
+    @Test
+    @DisplayName("日志场景：脱敏后文本里搜不到完整手机号与 18 位身份证号（P0-7 验收第 5 条）")
+    void testLogTextHasNoPlainSensitive() {
+        String logLine = "会员建档 phone=13800001234，证件 110101199003071234，token=abc.def-123，smsCode=8888";
+        String masked = SensitiveMasker.mask(logLine);
+        assertFalse(masked.contains("13800001234"), "日志不应含完整手机号");
+        assertFalse(masked.contains("110101199003071234"), "日志不应含完整身份证号");
+        assertFalse(masked.contains("abc.def-123"), "日志不应含明文 token");
+        assertFalse(masked.contains("smsCode=8888"), "日志不应含明文验证码");
+        assertTrue(masked.contains("138****1234"), "手机号应按前 3 后 4 打码");
+        assertTrue(masked.contains("110101********1234"), "身份证应按前 6 后 4 打码");
+    }
+
+    @Test
     @DisplayName("maskCertNo：≤4 位全圆点，其余保留后 4 位")
     void testMaskCertNo() {
         assertEquals("••••••••", SensitiveMasker.maskCertNo("1234"));
