@@ -137,6 +137,11 @@ xxl:
 itxinfei-logistics:
   license-reminder:
     threshold-days: 30,15,7
+  # 操作日志归档（P0-7 / SL-02，网络安全法第二十一条：网络日志留存不少于 6 个月）
+  # 低于 180 天时 Job 直接拒绝执行，防止配置误改导致日志被提前清理
+  operation-log:
+    retention-days: ${OPERATION_LOG_RETENTION_DAYS:180}
+    archive-batch-size: ${OPERATION_LOG_ARCHIVE_BATCH:5000}
 
 
 # 日志文件留存（网络安全法第二十一条：不少于 6 个月）；容器内需把 LOG_PATH 挂载到宿主机，否则重启即失
