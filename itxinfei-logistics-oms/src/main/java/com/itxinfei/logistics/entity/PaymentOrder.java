@@ -37,6 +37,11 @@ public class PaymentOrder implements Serializable {
     public static final int STATUS_CLOSED = 2;
 
     /**
+     * 状态：退款中（已抢占渠道退款，终态落库前防并发重复退款）
+     */
+    public static final int STATUS_REFUNDING = 4;
+
+    /**
      * 状态：已退款
      */
     public static final int STATUS_REFUNDED = 3;

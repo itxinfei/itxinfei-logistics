@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.itxinfei.logistics.common.CustomIdGenerator;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.utils.IdConverter;
@@ -324,8 +325,14 @@ public class PayServiceImpl implements IPayService {
      * @param orderId 订单ID
      * @return 是否成功
      */
+    /**
+     * 退款。
+     *
+     * <p>并发口径：先用「已支付 → 退款中」的条件更新抢占退款权，影响行数为 0 即说明已被其他请求处理，
+     * 直接拒绝；抢到后再调渠道。渠道调用刻意放在事务外——既避免外部 HTTP 把数据库连接/事务拖长，
+     * 也避免"渠道已退成功但本地事务回滚"的错账。渠道失败则把占位回滚为已支付，允许重试。</p>
+     */
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public boolean refund(String orderId) {
         PaymentOrder paymentOrder = queryPayment(orderId);
         if (paymentOrder == null) {
@@ -337,25 +344,72 @@ public class PayServiceImpl implements IPayService {
             return false;
         }
         PayChannel channel = resolveChannel(paymentOrder.getPayChannel());
-        boolean success = channel != null && channel.refund(orderId, paymentOrder.getPayNo(), paymentOrder.getAmount());
-        if (!success) {
-            log.error("[支付] 渠道退款失败: orderId={}, channel={}", orderId, paymentOrder.getPayChannel());
+        if (channel == null) {
+            log.error("[支付] 退款失败：未找到渠道实现: orderId={}, channel={}", orderId, paymentOrder.getPayChannel());
             return false;
         }
-        PaymentOrder update = new PaymentOrder();
-        update.setId(paymentOrder.getId());
-        update.setStatus(PaymentOrder.STATUS_REFUNDED);
-        update.setUpdateTime(LocalDateTime.now());
-        paymentOrderService.updateById(update);
 
-        // 联动订单支付状态为已退款，保持订单与支付单生命周期一致
-        Order orderUpdate = new Order();
-        orderUpdate.setId(paymentOrder.getOrderId());
-        orderUpdate.setPaymentStatus(OrderPaymentStatus.REFUNDED.getStatus());
-        orderService.updateById(orderUpdate);
+        // 抢占退款权：PAID -> REFUNDING（条件更新，原子）
+        PaymentOrder claiming = new PaymentOrder();
+        claiming.setId(paymentOrder.getId());
+        claiming.setStatus(PaymentOrder.STATUS_REFUNDING);
+        claiming.setUpdateTime(LocalDateTime.now());
+        LambdaUpdateWrapper<PaymentOrder> claimWrapper = new LambdaUpdateWrapper<>();
+        claimWrapper.eq(PaymentOrder::getId, paymentOrder.getId())
+                .eq(PaymentOrder::getStatus, PaymentOrder.STATUS_PAID);
+        if (paymentOrderMapper.update(claiming, claimWrapper) <= 0) {
+            log.warn("[支付] 退款失败：支付单已被并发处理，拒绝重复退款: orderId={}, payNo={}",
+                    orderId, paymentOrder.getPayNo());
+            return false;
+        }
 
-        log.info("[支付] 退款成功: orderId={}, payNo={}", orderId, paymentOrder.getPayNo());
-        return true;
+        boolean success = false;
+        try {
+            success = channel.refund(orderId, paymentOrder.getPayNo(), paymentOrder.getAmount());
+        } catch (Exception e) {
+            log.error("[支付] 渠道退款调用异常: orderId={}, channel={}", orderId, paymentOrder.getPayChannel(), e);
+        }
+
+        if (success) {
+            PaymentOrder done = new PaymentOrder();
+            done.setId(paymentOrder.getId());
+            done.setStatus(PaymentOrder.STATUS_REFUNDED);
+            done.setUpdateTime(LocalDateTime.now());
+            LambdaUpdateWrapper<PaymentOrder> doneWrapper = new LambdaUpdateWrapper<>();
+            doneWrapper.eq(PaymentOrder::getId, paymentOrder.getId())
+                    .eq(PaymentOrder::getStatus, PaymentOrder.STATUS_REFUNDING);
+            int rows = paymentOrderMapper.update(done, doneWrapper);
+            if (rows <= 0) {
+                log.error("[支付] 渠道已退款但本地状态置为已退款失败（退款中状态被并发改动），需人工对账: orderId={}, payNo={}",
+                        orderId, paymentOrder.getPayNo());
+                return false;
+            }
+
+            // 联动订单支付状态为已退款，保持订单与支付单生命周期一致
+            Order orderUpdate = new Order();
+            orderUpdate.setId(paymentOrder.getOrderId());
+            orderUpdate.setPaymentStatus(OrderPaymentStatus.REFUNDED.getStatus());
+            orderService.updateById(orderUpdate);
+
+            log.info("[支付] 退款成功: orderId={}, payNo={}", orderId, paymentOrder.getPayNo());
+            return true;
+        }
+
+        // 渠道失败：释放占位回到已支付，允许后续重试
+        PaymentOrder revert = new PaymentOrder();
+        revert.setId(paymentOrder.getId());
+        revert.setStatus(PaymentOrder.STATUS_PAID);
+        revert.setUpdateTime(LocalDateTime.now());
+        LambdaUpdateWrapper<PaymentOrder> revertWrapper = new LambdaUpdateWrapper<>();
+        revertWrapper.eq(PaymentOrder::getId, paymentOrder.getId())
+                .eq(PaymentOrder::getStatus, PaymentOrder.STATUS_REFUNDING);
+        if (paymentOrderMapper.update(revert, revertWrapper) <= 0) {
+            log.error("[支付] 渠道退款失败且占位回滚失败，支付单停留在退款中，需人工处理: orderId={}, payNo={}",
+                    orderId, paymentOrder.getPayNo());
+        } else {
+            log.error("[支付] 渠道退款失败，已回滚为已支付: orderId={}, channel={}", orderId, paymentOrder.getPayChannel());
+        }
+        return false;
     }
 
     /**

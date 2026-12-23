@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.itxinfei.logistics.DTO.ExceptionClaimCompensateDTO;
@@ -71,9 +72,9 @@ public class ExceptionClaimServiceImplTest {
         return entity;
     }
 
-    /** 登记/定责/赔付都会 updateById，这里统一返回 true；selectById 由调用方 stub */
+    /** 登记走 insert；定责/赔付走条件更新（baseMapper.update），这里统一返回 1 行 */
     private void mockUpdateOk() {
-        when(mapper.updateById(any(OmsExceptionClaim.class))).thenReturn(1);
+        when(mapper.update(any(OmsExceptionClaim.class), any(LambdaUpdateWrapper.class))).thenReturn(1);
     }
 
     // ==================== 登记 ====================
@@ -140,7 +141,7 @@ public class ExceptionClaimServiceImplTest {
         OmsExceptionClaim result = service.confirmResponsibility(9001L, dto, 88L);
 
         ArgumentCaptor<OmsExceptionClaim> captor = ArgumentCaptor.forClass(OmsExceptionClaim.class);
-        verify(mapper).updateById(captor.capture());
+        verify(mapper).update(captor.capture(), any(LambdaUpdateWrapper.class));
         OmsExceptionClaim updated = captor.getValue();
         assertEquals(ExceptionClaimStatus.RESPONSIBILITY_CONFIRMED.getCode(), updated.getStatus());
         assertEquals("DRIVER", updated.getResponsibleParty());
@@ -162,7 +163,7 @@ public class ExceptionClaimServiceImplTest {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> service.confirmResponsibility(9001L, dto, 88L));
         assertTrue(ex.getMessage().contains("不允许流转"));
-        verify(mapper, never()).updateById(any(OmsExceptionClaim.class));
+        verify(mapper, never()).update(any(OmsExceptionClaim.class), any(LambdaUpdateWrapper.class));
     }
 
     @Test
@@ -193,7 +194,7 @@ public class ExceptionClaimServiceImplTest {
         service.compensate(9001L, dto, 99L);
 
         ArgumentCaptor<OmsExceptionClaim> captor = ArgumentCaptor.forClass(OmsExceptionClaim.class);
-        verify(mapper).updateById(captor.capture());
+        verify(mapper).update(captor.capture(), any(LambdaUpdateWrapper.class));
         OmsExceptionClaim updated = captor.getValue();
         assertEquals(ExceptionClaimStatus.COMPENSATED.getCode(), updated.getStatus());
         assertEquals(new BigDecimal("128.50"), updated.getCompensateAmount());
@@ -212,7 +213,7 @@ public class ExceptionClaimServiceImplTest {
         dto.setCompensateType("OFFLINE_TRANSFER");
 
         assertThrows(IllegalArgumentException.class, () -> service.compensate(9001L, dto, 99L));
-        verify(mapper, never()).updateById(any(OmsExceptionClaim.class));
+        verify(mapper, never()).update(any(OmsExceptionClaim.class), any(LambdaUpdateWrapper.class));
     }
 
     @Test

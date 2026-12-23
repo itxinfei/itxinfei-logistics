@@ -1,14 +1,17 @@
 package com.itxinfei.logistics.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.itxinfei.logistics.common.CustomIdGenerator;
 import com.itxinfei.logistics.entity.Order;
 import com.itxinfei.logistics.entity.PaymentOrder;
 import com.itxinfei.logistics.enums.OrderPaymentStatus;
+import com.itxinfei.logistics.mapper.PaymentOrderMapper;
 import com.itxinfei.logistics.pay.PayChannel;
 import com.itxinfei.logistics.service.IOrderService;
 import com.itxinfei.logistics.service.IPaymentOrderService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.env.Environment;
 import org.springframework.dao.DuplicateKeyException;
@@ -30,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -324,14 +328,38 @@ public class PayServiceImplTest {
     }
 
     @Test
-    public void testRefundChannelFailureKeepsPaid() throws Exception {
+    public void testRefundConcurrentClaimRejected() throws Exception {
+        PaymentOrder paid = pendingOrder();
+        paid.setStatus(PaymentOrder.STATUS_PAID);
+        when(paymentOrderService.getOne(any())).thenReturn(paid);
+        PaymentOrderMapper mapper =
+                (PaymentOrderMapper) ReflectionTestUtils.getField(payService, "paymentOrderMapper");
+        // 抢占失败（影响行数 0）：并发请求已把状态改走，不得再调渠道
+        when(mapper.update(any(PaymentOrder.class), any(LambdaUpdateWrapper.class))).thenReturn(0);
+
+        assertFalse(payService.refund("1"));
+        verify(mockChannel, never()).refund(anyString(), anyString(), any());
+        verify(orderService, never()).updateById(any());
+    }
+
+    @Test
+    public void testRefundChannelFailureRestoresPaid() throws Exception {
         PaymentOrder paid = pendingOrder();
         paid.setStatus(PaymentOrder.STATUS_PAID);
         when(paymentOrderService.getOne(any())).thenReturn(paid);
         when(mockChannel.refund(anyString(), anyString(), any())).thenReturn(false);
+        PaymentOrderMapper mapper =
+                (PaymentOrderMapper) ReflectionTestUtils.getField(payService, "paymentOrderMapper");
+        when(mapper.update(any(PaymentOrder.class), any(LambdaUpdateWrapper.class))).thenReturn(1);
 
         assertFalse(payService.refund("1"));
+
+        ArgumentCaptor<PaymentOrder> captor = ArgumentCaptor.forClass(PaymentOrder.class);
+        verify(mapper, atLeastOnce()).update(captor.capture(), any(LambdaUpdateWrapper.class));
+        PaymentOrder last = captor.getAllValues().get(captor.getAllValues().size() - 1);
+        assertEquals(Integer.valueOf(PaymentOrder.STATUS_PAID), last.getStatus());
         verify(paymentOrderService, never()).updateById(any());
+        verify(orderService, never()).updateById(any());
     }
 
     @Test
@@ -340,10 +368,16 @@ public class PayServiceImplTest {
         paid.setStatus(PaymentOrder.STATUS_PAID);
         when(paymentOrderService.getOne(any())).thenReturn(paid);
         when(mockChannel.refund(anyString(), anyString(), any())).thenReturn(true);
+        PaymentOrderMapper mapper =
+                (PaymentOrderMapper) ReflectionTestUtils.getField(payService, "paymentOrderMapper");
+        when(mapper.update(any(PaymentOrder.class), any(LambdaUpdateWrapper.class))).thenReturn(1);
 
         assertTrue(payService.refund("1"));
-        // 支付单与订单两次状态联动
-        verify(paymentOrderService).updateById(any());
+
+        ArgumentCaptor<PaymentOrder> captor = ArgumentCaptor.forClass(PaymentOrder.class);
+        verify(mapper, atLeastOnce()).update(captor.capture(), any(LambdaUpdateWrapper.class));
+        PaymentOrder last = captor.getAllValues().get(captor.getAllValues().size() - 1);
+        assertEquals(Integer.valueOf(PaymentOrder.STATUS_REFUNDED), last.getStatus());
         verify(orderService).updateById(any());
     }
 

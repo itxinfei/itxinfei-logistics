@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.itxinfei.logistics.common.utils.PageQuery;
@@ -213,9 +214,10 @@ public class ExceptionClaimServiceImpl extends ServiceImpl<OmsExceptionClaimMapp
         update.setStatus(ExceptionClaimStatus.RESPONSIBILITY_CONFIRMED.getCode());
         update.setConfirmBy(operatorId);
         update.setConfirmTime(LocalDateTime.now());
-        boolean ok = updateById(update);
+        // 条件更新（CAS）：仅当仍为登记态才落库，并发定责只有一条能成功，防重复留痕
+        boolean ok = conditionalStatusUpdate(id, update, ExceptionClaimStatus.REGISTERED.getCode());
         if (!ok) {
-            throw new IllegalStateException("定责失败：更新未生效");
+            throw new IllegalArgumentException("定责失败：理赔单状态已被其他操作变更，请刷新后重试");
         }
         log.info("[异常理赔] 定责完成: id={}, party={}, reason={}", id, party, reason);
         return getById(id);
@@ -262,9 +264,10 @@ public class ExceptionClaimServiceImpl extends ServiceImpl<OmsExceptionClaimMapp
         update.setStatus(ExceptionClaimStatus.COMPENSATED.getCode());
         update.setCompensateBy(operatorId);
         update.setCompensateTime(LocalDateTime.now());
-        boolean ok = updateById(update);
+        // 条件更新（CAS）：仅当仍为已定责态才落库，并发双击赔付只有一条能成功，防重复赔付
+        boolean ok = conditionalStatusUpdate(id, update, ExceptionClaimStatus.RESPONSIBILITY_CONFIRMED.getCode());
         if (!ok) {
-            throw new IllegalStateException("赔付失败：更新未生效");
+            throw new IllegalArgumentException("赔付失败：理赔单状态已被其他操作变更，请刷新后重试");
         }
         log.info("[异常理赔] 赔付确认: id={}, amount={}, type={}", id, dto.getCompensateAmount(), type);
         return getById(id);
@@ -286,11 +289,26 @@ public class ExceptionClaimServiceImpl extends ServiceImpl<OmsExceptionClaimMapp
         update.setStatus(ExceptionClaimStatus.CANCELLED.getCode());
         update.setCancelBy(operatorId);
         update.setCancelTime(LocalDateTime.now());
-        boolean ok = updateById(update);
-        if (ok) {
-            log.info("[异常理赔] 已取消: id={}, cancelBy={}", id, operatorId);
+        // 条件更新（CAS）：仅当仍为登记态才落库，并发定责/赔付后再取消会被挡下
+        boolean ok = conditionalStatusUpdate(id, update, ExceptionClaimStatus.REGISTERED.getCode());
+        if (!ok) {
+            throw new IllegalArgumentException("取消失败：理赔单状态已被其他操作变更，请刷新后重试");
         }
-        return ok;
+        log.info("[异常理赔] 已取消: id={}, cancelBy={}", id, operatorId);
+        return true;
+    }
+
+    /**
+     * 带旧状态条件的更新（CAS）。
+     *
+     * <p>先查后改在并发下会丢更新：两个请求都读到 REGISTERED，后提交的覆盖前者。
+     * 把旧状态作为 WHERE 条件交给数据库原子判定，影响行数为 0 即说明期间状态已变。</p>
+     */
+    private boolean conditionalStatusUpdate(Long id, OmsExceptionClaim update, Integer expectedStatus) {
+        LambdaUpdateWrapper<OmsExceptionClaim> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(OmsExceptionClaim::getId, id)
+                .eq(OmsExceptionClaim::getStatus, expectedStatus);
+        return baseMapper.update(update, wrapper) > 0;
     }
 
     /**
