@@ -1199,7 +1199,7 @@ public class CourierController {
      * 身份证号仅允许首次写入，已有值则拒绝覆盖。
      */
     private Result doVerifyIdCard(String orderNumber, String code) {
-        log.info("身份证号验证OrderId：{} Code:{} ", orderNumber, code);
+        log.info("身份证号验证 OrderId：{} 号码位数：{}", orderNumber, code == null ? 0 : code.length());
         if (code == null || code.length() > 18 || code.length() < 15) {
             return Result.error(400, "身份证号不符合要求");
         }
@@ -1252,7 +1252,7 @@ public class CourierController {
             log.error("身份证号写入失败 memberId={}, result={}", memberId, updateResult);
             return Result.error(500, "身份证号写入失败");
         }
-        log.info("更新身份证号：{}", member);
+        log.info("身份证号已写入 memberId={}，核验状态=NONE", memberId);
         String checkResult = IdCardUtils.IdentityCardVerification(code);
         if (StringUtils.isNotBlank(checkResult)) {
             member.setIdCardNoVerify(MemberIdCardVerifyStatus.FAIL.getCode());
@@ -1260,7 +1260,7 @@ public class CourierController {
             if (failUpdateResult == null || !"0".equals(String.valueOf(failUpdateResult.get("code")))) {
                 log.error("身份证校验状态(FAIL)更新失败 memberId={}, result={}", memberId, failUpdateResult);
             }
-            log.info("更新身份证号 FAIL：{}", member);
+            log.info("身份证号核验 FAIL memberId={}", memberId);
             return Result.error(400, checkResult);
         }
         // 验证通过 写入客户端
@@ -1270,7 +1270,7 @@ public class CourierController {
             log.error("身份证校验状态(SUCCESS)更新失败 memberId={}, result={}", memberId, successUpdateResult);
             return Result.error(500, "身份证校验状态更新失败");
         }
-        log.info("更新身份证号 SUCCESS：{}", member);
+        log.info("身份证号核验 SUCCESS memberId={}", memberId);
         return Result.ok();
     }
 
