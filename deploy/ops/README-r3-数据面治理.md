@@ -1,6 +1,6 @@
 # R3 数据面治理 · 操作说明（2026-12-21）
 
-> 范围：《TMS修复计划_20261220》§R3 /《71》T-SEC-11 D1。
+> 范围：R3 数据面治理（原《TMS修复计划_20261220》已清理，验收清单见本文件） /《71》T-SEC-11 D1。
 > 本环境无 shell（不能直连 mysql8/redis），以下为**交由你在内网 dev/现网环境执行**的脚本与清单。
 > 唯一真源：测试账号清单＝《57》§2；口令/凭据落点＝《57》。**生产环境禁用本目录的清理脚本**——生产走「全新库」。
 
@@ -9,8 +9,8 @@
 生产/对客环境**不要复用 dev 库再删账号**，直接空库重建，天然不含测试号与造数数据：
 
 1. 建空库 `xinfei_tms`（utf8mb4）。
-2. 按序执行基线 DDL：`sql/infra/00~09_*.sql`。
-3. 执行 `sql/seed/09_seed.sql`（只灌 租户 1 + 根组织 + ADMIN 角色 + `admin`(1000) + 计费规则；**不含任何 demo/driver/customer 测试号**）。
+2. 基线 DDL 已于 2026-12-23 收编为全量 dump（sql/README 口径）；新环境初始化以 `.ai/contracts/schema.sql` + 种子由《57》流程执行。
+3. 种子数据同上（sql/ 已收编，按《57》§7 容器内通道）。
 4. 建立生产管理员（或复用 `admin`），**首次登录强制改密**：用管理端改密或更新 BCrypt 后 `UPDATE sys_user SET password=<新BCrypt> WHERE account='admin'`（必须带 WHERE）。弱默认口令 `123456` 不得进生产。
 5. 生产 `deploy/apps/.env` 注入 `XF_SECURITY_WEAKCREDENTIALCHECK=strict`（见批1 R0 收尾）+ 全部凭据 `${ENV:?必填}` 外置（《71》T-SEC-07）。
 6. 造数入口（`/mock/*`）在生产默认关闭（`XINFEI_MOCK_ENABLED` 缺省 false + 三把锁，见《71》R0-1）。
@@ -32,7 +32,7 @@ SELECT COUNT(DISTINCT password) FROM xinfei_tms.sys_user; -- 与 dev 的「全�
 3. 核对通过后跑「步骤B 删除」：脚本用 **id 白名单 ∧ account 白名单双保险**，只删 `sys_user` + `sys_user_role` 两表。
    ```bash
    bash .claude/skills/create-migration/scripts/migrate.sh up \
-     sql/auth/V20261221_1500_r3_purge_test_accounts.sql
+     sql/auth/V20261221_1500_r3_purge_test_accounts.sql（⚠️ 已归档，勿再查找）
    ```
 4. 回滚（如需）：物理删除不可逆，从步骤1 备份恢复两表（文件 Down 段有命令）。
 
@@ -59,7 +59,7 @@ APPLY=1 bash deploy/ops/r3_redis_ttl_hygiene.sh      # 复核后真删
 脚本只 SCAN 上述前缀（可再生键），不碰 sa-token 登录态与业务缓存。
 
 ## 交付物
-- `sql/auth/V20261221_1500_r3_purge_test_accounts.sql`（复用 dev 清理迁移，含备份/核对/删除/验证/回滚）
+- `sql/auth/V20261221_1500_r3_purge_test_accounts.sql`（⚠️ 已归档，2026-12-23 sql 收口；复用 dev 清理迁移，含备份/核对/删除/验证/回滚）
 - `deploy/ops/r3_redis_ttl_hygiene.sh`（Redis 卫生脚本，默认 dry-run）
 - 本文档 `deploy/ops/README-r3-数据面治理.md`
 

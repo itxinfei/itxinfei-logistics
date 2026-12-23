@@ -1,5 +1,5 @@
 /*
- * 从 itxinfei-logistics-oms/src/main/resources/rules/orderAmountCalc.drl 生成 docs/sql/运价规则_种子_orderAmountCalc.sql
+ * 从 itxinfei-logistics-oms/src/main/resources/rules/orderAmountCalc.drl 生成 docs/sql/运价规则_种子_orderAmountCalc.sql（输出目录不入库，仅供本地生成参考）
  *
  * 用法（在仓库根目录）：node deploy/ci/gen-drools-seed-sql.js
  * 为什么要有这个生成器：rule 表里的 content 与 .drl 文件是同一份运价的两个副本，

@@ -10,7 +10,7 @@
 | 任务 | 读这些（按顺序） |
 |---|---|
 | 改后端业务 / 接口 | `docs/需求文档/55-功能需求详细规格.md` → `07-数据字典与枚举口径.md` → `08-后端接口文档.md` → `03-全局定案与待确认项清单.md` |
-| 改数据库 / 加表加列 | **`.ai/contracts/schema.sql`（`grep` 表名，勿通读）** → `docs/需求文档/07-数据字典与枚举口径.md` → `sql/` 下同域目录与最近日期脚本 |
+| 改数据库 / 加表加列 | **`.ai/contracts/schema.sql`（`grep` 表名，勿通读）** → `docs/需求文档/07-数据字典与枚举口径.md` → `sql/` 单一全量包 `xinfei_tms_full_<日期>.sql`（见下方「SQL 已收口」） |
 | 改管理端页面 | `docs/需求文档/13-UI设计规范与页面模板.md` → `14-管理端UI规范与页面模板.md` → `58-管理端菜单与路由开发规范.md` → 根 `DESIGN.md` |
 | 改客户端 / 快递员端 | `docs/需求文档/13-UI设计规范与页面模板.md` → `09-多端数据打通与统一领域模型.md` |
 | 派单 / 估工作量 | `docs/需求文档/76-待开发缺口清单_20261023.md` → `94-TMS核心功能全景盘点与待办总览_20261220.md` → `98-派单验收清单模板_20261220.md` |
@@ -25,6 +25,12 @@
 `_archive/`、`docs/new/`、`docs/architecture/`、`docs/测试/` 执行快照、docs 根 10 份过时文档，共 **110 份已删除**。备份在仓库外 `D:\MyCode\_docs-backup-20261223\`（两份 zip），不在仓库内，agent 读不到。
 
 > 📌 **正文读法（重要）**：现存文档正文里凡是写「已归档 `_archive/`」「见 `_archive/xxx`」「以 `docs/new/xxx` 为准」「原《NN》已归档」的，一律理解为**该文件已删除、仓库内不存在，只留在备份包**——不要据此去找文件，也不要因为找不到而判定文档缺失或推翻该条结论。遇到仍按字面写「去 `_archive/` 查」的（本批已逐条订正 19 处，仍有零星历史表述），按同一口径处理。
+## SQL 已收口为单一全量包（2026-12-23）
+
+`sql/` 下现在**只有一个** `xinfei_tms_full_20261223.sql`（71 MB，建库头 + 129 表 + 13 视图 + 全量数据 + 存储过程/触发器/事件，一条 `mysql -h<host> -uroot -p < 文件` 导入新环境）。原 219 份按 `auth/base/oms/dispatch/work/member/iot/settlement/seed/infra/patch` 分域的脚本已归档到仓库外 `D:\MyCode\_docs-backup-20261223\sql-全部-219份-20261223.zip`。
+
+> 📌 **正文读法**：现存文档正文里凡是写 `sql/<域>/xxx.sql`、`sql/infra/00~09_*.sql` 的，一律理解为**历史脚本名，仓库内已不存在**——不要去找、不要因找不到判定文档缺失。需要建库/看数据，直接用全量包；需要改库，直接改 dev 库后重新导出全量包。
+
 > 同理，`docs/需求文档/_archive/` 下任何编号（如 02、05、15~22、26、32~34、37、44、49、53 等）都**不是**可用文档，正文引用它们时只为溯源。
 
 现存需注意时效的：
@@ -38,17 +44,17 @@
 
 | 文件 | 内容 | 状态 |
 |---|---|---|
-| `schema.sql` | dev 库 `xinfei_tms` 全量表结构，`mysqldump --no-data` 导出，含中文列注释（导出时 129 表，2026-12-23） | ✅ 已生成，**未入库**（被 `.gitignore` 的 `*.sql` 拦截，换机器需重新导出） |
+| `schema.sql` | dev 库 `xinfei_tms` 全量表结构（129 基表+13 视图=142，2026-12-23 与实库逐表对账一致），`mysqldump --no-data` 导出，含中文列注释（导出时 129 表，2026-12-23） | ✅ 已生成，**未入库**（被 `.gitignore` 的 `*.sql` 拦截，换机器需重新导出） |
 | `openapi.json` | 各服务 `/v3/api-docs` 聚合 | ❌ 未生成：业务服务未启动，8760 网关与 8185~8195 均不可达 |
 
 **用法**：查表结构不要整份读（229 KB），先 `grep -n -A 40 "<表名>" .ai/contracts/schema.sql` 定位，再往下读 40 行。
-**重新生成**：连上 88 后 `mysqldump --no-data --skip-comments --skip-add-drop-table --single-transaction --set-gtid-purged=OFF xinfei_tms > .ai/contracts/schema.sql`。
+**重新生成**：连上 88 后 `注意 root 仅容器内可登——经 SSH+docker exec 通道重导（88:docker exec mysql sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --no-data --skip-comments --single-transaction xinfei_tms'），勿在宿主直跑 mysqldump`。
 
 ## 文档状态与工具（2026-12-23 补，源自 AGENT-CONTEXT 合并）
 
 | 项 | 真源 |
 |---|---|
-| **功能/文档"做没做"** | `docs/需求文档/状态索引.json`（机器可读：68 文档 status + features 段剩余尾巴）——**禁止从规格正文状态词考古推断**（多篇"未开工"是立卡快照已过时，如 94/79/107 已订正） |
+| **功能/文档"做没做"** | `docs/需求文档/状态索引.json`（机器可读：76 文档 status + features 段剩余尾巴）——**禁止从规格正文状态词考古推断**（多篇"未开工"是立卡快照已过时，如 94/79/107 已订正） |
 | 文档内容健康度 | `bash scripts/doc-check.sh`（基线管理，11 轮演进） |
 | 文档时效体检 | `node docs/需求文档/工具-文档时效体检.mjs`（mtime+状态词；免检标记=`文档时效免检`） |
 | **多会话撞车防护** | `docs/需求文档/99-任务认领台账.md` 规则 9：开工先登记（含环境能力）；**部署/停栈/激活前必登记**——2026-12-22 教训：并行会话停栈未公告（compose 全服务 `profiles:["off"]`）曾被误判为部署互杀；接手部署前先 `docker compose config --services` 确认 profiles |

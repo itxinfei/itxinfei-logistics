@@ -58,7 +58,7 @@
 1. **所有请求走网关** `http://<host>:8760/api`+端前缀；直连 `itxinfei-logistics-web-*` 8161~8164 被 `TokenAuthInterceptor`（`itxinfei-logistics-common/.../interceptor/`，各 `itxinfei-logistics-web/*/ConfigurationSupport` 注册）401 拒绝。
 2. **JWT 头字段是 `token`**（非 `Authorization`），有效期 7200s，**无 refreshToken** → 401 清 token 重登。
 3. **轨迹查询只认 `businessId`+`type`**（无 `orderId`）；前端不得伪造参数。
-4. **接口鉴权只到登录态，不再有资源级关卡**：网关 `itxinfei-logistics-gateway`（Sa-Token）校验登录 + `ForwardSameTokenFilter` 防直连。旧 `pd-authority` 的 `AccessFilter`/`pd_auth.pd_auth_resource` 关卡已随模块删除（2026-10-10）；`xinfei_tms.sys_resource` 表仍在（`sql/auth/01_sys.sql:148`）但全仓无代码消费（仅出现在 `itxinfei-logistics-auth/config/MybatisPlusConfigure.java:40` 的多租户忽略清单），**勿再按"新接口须注册资源表"下指令**。权限实际模型＝`sys_user_role → sys_role` + `sys_role_menu → sys_menu`（`StpInterfaceImpl`），新增受 `@SaCheckPermission` 保护的接口须绑到角色授权菜单才可见。
+4. **接口鉴权只到登录态，不再有资源级关卡**：网关 `itxinfei-logistics-gateway`（Sa-Token）校验登录 + `ForwardSameTokenFilter` 防直连。旧 `pd-authority` 的 `AccessFilter`/`pd_auth.pd_auth_resource` 关卡已随模块删除（2026-10-10）；`xinfei_tms.sys_resource` 表仍在（原 `sql/auth/01_sys.sql`，该脚本已随 2026-12-23 收口归档，表结构见 `sql/` 全量包）但全仓无代码消费（仅出现在 `itxinfei-logistics-auth/config/MybatisPlusConfigure.java:40` 的多租户忽略清单），**勿再按"新接口须注册资源表"下指令**。权限实际模型＝`sys_user_role → sys_role` + `sys_role_menu → sys_menu`（`StpInterfaceImpl`），新增受 `@SaCheckPermission` 保护的接口须绑到角色授权菜单才可见。
 5. **菜单动态下发（D-42）已实现**：后端 `itxinfei-logistics-auth/controller/v1/MenuController.java` `GET /menus/routes`（按角色授权菜单过滤，超管全量），前端 `itxinfei-logistics-admin-ui-vue3/src/api/system/menu/index.ts:13` 已消费。菜单为空先查角色是否绑了 `sys_role_menu`，勿当缓存问题排查。
 6. **严禁新建/重写状态机**：`StateTransitionValidator` 已在用；真实缺口是跨端同步桥。
 7. **环境**：Docker 网 `172.21.0.x`；宿主 `192.168.20.88`；Nacos `8848`（ns `1cb93ce4…`，group `xinfei-tms`，鉴权已开，无 token 403）。14 个后端服务（2026-10-15 新增 `itxinfei-logistics-file-server`）。CI 凭据真源 `/data/ci/apps.env` 已切命名空间级账号 `xinfei`（口令见《57》；角色 `ns-xinfei-tms`，2026-10-15 由 `ns-pinda-tms` 改现名）；2026-10-15 全量收敛后 14 个在跑容器注入的 `NACOS_USERNAME` 实测已全为 `xinfei`。⚠️ 构建目录 `/home/pdwl/xinfei-build/deploy/apps/.env` 仍写 `pinda`，手工拿它 compose 会把凭据刷回旧值。
@@ -68,16 +68,16 @@
 ## 4.1 架构口径变更（2026-10-10 拍板）
 - 旧 `pd-authority` 已废弃删除，禁再基于它开发/引用；认证由新建 `itxinfei-logistics-auth`（Sa-Token+多租户+验证码，端口 9000）承担，网关为新建 `itxinfei-logistics-gateway`（Spring Cloud Gateway）。
 - **旧代码参照物（2026-10-15 二次收口）**：仓库内 `codeback/` 备份目录**已由用户删除、不再作为参照物**；上游旧权限项目 `D:\MyCode\xfqx`（2026-10-15 实测目录**仍在磁盘上**）已由用户拍定**废弃、不再依赖**，本仓库不引用它、不把它的文件当路径来源。⇒ 旧实现的结论**一律以《52-旧代码独占知识固化_计费事件与异常上报契约》为真源**（含 §六 逐条出处索引），日常开发**不需要访问任何旧代码**；只有在《52》明确缺项时，才从 git 历史改名前提交 `54261db6` 取局部对照（`git show 54261db6:pd-oms/pom.xml`）。**严禁把旧代码复制进业务模块**，禁在文档/脚本里新增指向 `codeback/` 或 `xfqx` 的取路指引。
-- 全量重构已立项（D-61）：以上一条口径（《52》为旧知识真源）为参考、按《08》契约 / 《07》编码 / 《27》目标断言，全面重设计开发业务 Java/中间件/数据库（允许重设计表结构与内部分层，走 create-migration；禁夹带未拍板业务口径变更）。顺序与 DoD 见《53-全量重构总体规划》。
+- 全量重构已立项（D-61）：以上一条口径（《52》为旧知识真源）为参考、按《08》契约 / 《07》编码 / 《27》目标断言，全面重设计开发业务 Java/中间件/数据库（允许重设计表结构与内部分层，走 create-migration；禁夹带未拍板业务口径变更）。顺序与 DoD 见《94-核心功能全景盘点》§路线与《103-扩展路线图》（原《53》已于 2026-12-23 清理）。
 
 ## 5. 关键纪律
-- 🔴 **代码必须走 Git**：本地改 → 编译自测 → `git diff` 给用户确认 → commit（中文 `type: 简述`）→ push 双远端（Gitea+Gitee）→ 服务器 `/data/xinfei-tms` 内 `git pull` → ci 构建 → compose 滚动部署。**严禁** scp 上传源码或 ssh 直改服务器文件（使工作区分叉、无审计）。仅仓库链路不可用时经用户同意可临时直改，事后立即回填并在《99》台账登记。dev 库 `UPDATE/INSERT` 修正也须先报完整语句 + `WHERE` 经确认再执行，并同步 `sql/` 种子脚本防复发。
+- 🔴 **代码必须走 Git**：本地改 → 编译自测 → `git diff` 给用户确认 → commit（中文 `type: 简述`）→ push 双远端（Gitea+Gitee）→ 服务器 `/data/xinfei-tms` 内 `git pull` → ci 构建 → compose 滚动部署。**严禁** scp 上传源码或 ssh 直改服务器文件（使工作区分叉、无审计）。仅仓库链路不可用时经用户同意可临时直改，事后立即回填并在《99》台账登记。dev 库 `UPDATE/INSERT` 修正也须先报完整语句 + `WHERE` 经确认再执行，并在改库后重新导出 `sql/` 全量包防复发。
 - **多会话并行**：开工前读 `99-任务认领台账.md`，只改自己认领的模块/文件；"进行中"条目禁止其他会话动手，收工销账。
 - 先读后写；复用既有 API；禁止过度设计（YAGNI）；禁硬编码（cron/阈值/地图 Key/状态数字）；前端请求过 `src/utils/request` 拦截器。
 - **严禁跨模块写业务**：订单→itxinfei-logistics-oms、调度→itxinfei-logistics-dispatch、作业→itxinfei-logistics-work、基础→itxinfei-logistics-base、轨迹→itxinfei-logistics-netty。
 - 管理端前端只有 `itxinfei-logistics-admin-ui-vue3`（旧 Vue2 工程 `pd-admin-ui` 已下线删除）；第三方库替换须经专项规范决策，禁"顺手"引第二个同类库/新中间件。
-- 🔴 **SQL 一律放仓库根 `sql/<业务域>/`、不进 git**（已在 .gitignore，手动维护）：建库/迁移/种子/补丁按 `auth/base/oms/dispatch/work/member/iot/settlement/seed/infra/patch` 分域；新增上线迁移走 `.claude/skills/create-migration`。禁在任何**会被 git 跟踪**的目录新增 `.sql`（`/sql/`、`docs/sql/` 实测均已被 `.gitignore` 忽略，旧 `codeback/` 备份目录已删除；放错位置会触发 CI DB 门禁 `deploy-backend.yml`，diff 含 `*.sql` 须 `db_approved=true` 放行）。
-- 🔴 **dev 库含中文 SQL 必须显式 utf8mb4 通道**：Windows 命令行/客户端默认 GBK 通道会把 UTF-8 文本双重编码入库（2026-10-16 事故：demo 账号 name 显示"æ¼"ç¤ºè´¦å·"乱码，已修复并固化种子 `sql/auth/V20261016_1500_demo_account_seed.sql`）。手工执行含中文 SQL 一律带 `mysql --default-character-set=utf8mb4`；批量/种子数据走 `sql/` 脚本不手敲；乱码检测一招：`HEX(col) LIKE 'C3%'`（正常汉字 UTF-8 三字节首字节 E4~E9，C3 开头=双重编码脏数据）。sys_* 表 collation 已统一 `utf8mb4_0900_ai_ci`（sys_dept 曾混 general_ci 致跨表 UNION 报 Illegal mix of collations，已 ALTER 收口；新建表须显式带此 collation）。
+- 🔴 **数据库脚本已收口为单一全量包（2026-12-23 定，取代原按域分目录）**：`sql/` 下只有一个 `xinfei_tms_full_<日期>.sql`（建库头 + 129 张表 + 13 视图 + 全量数据 + 存储过程/触发器/事件，一条 `mysql -h<host> -uroot -p < 文件` 即可导入新环境）。原 219 份按 `auth/base/oms/dispatch/work/member/iot/settlement/seed/infra/patch` 分域的脚本**已归档到仓库外** `D:\MyCode\_docs-backup-20261223\sql-全部-219份-20261223.zip`，`.claude/skills/create-migration` 的按域迁移目录当前不适用。改库方式：内网 dev 库直接执行 DDL/DML（见下条授权），交付或迁移时重新 `mysqldump` 导出全量包。`sql/` 整体仍被 `.gitignore` 忽略、**不入库**；禁在任何会被 git 跟踪的目录新增 `.sql`（`docs/sql/` 同样被忽略；放错位置会触发 CI DB 门禁 `deploy-backend.yml`，diff 含 `*.sql` 须 `db_approved=true` 放行）。
+- 🔴 **dev 库含中文 SQL 必须显式 utf8mb4 通道**：Windows 命令行/客户端默认 GBK 通道会把 UTF-8 文本双重编码入库（2026-10-16 事故：demo 账号 name 显示"æ¼"ç¤ºè´¦å·"乱码，已修复并固化种子（该脚本已随 2026-12-23 收口并入 `sql/` 全量包））。手工执行含中文 SQL 一律带 `mysql --default-character-set=utf8mb4`；批量/种子数据走 `sql/` 脚本不手敲；乱码检测一招：`HEX(col) LIKE 'C3%'`（正常汉字 UTF-8 三字节首字节 E4~E9，C3 开头=双重编码脏数据）。sys_* 表 collation 已统一 `utf8mb4_0900_ai_ci`（sys_dept 曾混 general_ci 致跨表 UNION 报 Illegal mix of collations，已 ALTER 收口；新建表须显式带此 collation）。
 
 ## 5.1 已生效变更与约束（2026-10-10 起，勿回退）
 > 以下为已落地生效的约束与参考事实；详细变更历史见 git log，不赘述。
@@ -88,7 +88,7 @@
 - **移动三端登录**：提交体必须带 `tenantCode`（统一 `xinfei`）。
 - **管理端菜单**：平级铺开，不做前端归组；无 title 的 `/` 根 Layout 壳须在侧边栏/顶栏取数时拍平（`useLayout.ts` 的 `flattenSidebarRoutes`），禁直接 filter 原始树；**禁止单独开动态路由开关**（4 前提缺一不可，见《58》）。
 
-- **数据库执行口径（2026-10-16 用户明确授权）**：**内网 IP 与测试/开发环境的数据库，允许直接执行 DDL/DML**（含 `sql/` 下的幂等迁移脚本），执行前先 `mysqldump` 备份被改表即可，不再逐次请示；**公网 IP 服务器 与 生产数据库仍属红线，一律禁止**。判据 = 目标地址是否为公网可达 + 是否承载真实用户/生产数据，两者任一为"是"即禁止。项目现行开发库 = `xinfei_tms`（`192.168.20.88:3306`，笔记本虚拟机的 dev 单库，非生产）。
+- **数据库执行口径（2026-10-16 用户明确授权）**：**内网 IP 与测试/开发环境的数据库，允许直接执行 DDL/DML**（即 `sql/` 下的全量包应用，改前先 `mysqldump` 备份被改表），执行前先 `mysqldump` 备份被改表即可，不再逐次请示；**公网 IP 服务器 与 生产数据库仍属红线，一律禁止**。判据 = 目标地址是否为公网可达 + 是否承载真实用户/生产数据，两者任一为"是"即禁止。项目现行开发库 = `xinfei_tms`（`192.168.20.88:3306`，笔记本虚拟机的 dev 单库，非生产）。
 - **CI/CD**：`.gitea/workflows/build-check.yml` push 自动编译门禁；`deploy-backend.yml` 仅手动 Run workflow；前端统一 `bash /data/xinfei-deploy/deploy-fe.sh <admin|customer|courier|driver>`；门禁绿后 auto-deploy 变更感知自动部署（2026-10-16 恢复，原"自动部署已停"口径作废；判定上没上线看 `/data/m2/.xinfei-deploy.revision`）；`deploy-backend.yml` 手动兜底。
 - **品牌色（取值只认一处）**：颜色 token 的**取值唯一真源 = 根 `DESIGN.md` §2.1**，本文件不复述 hex。执行要点：品牌主色承载白字（对比度需 ≥4.5:1），高饱和亮红**只做 ≤1% 面积点缀、禁做按钮底色**；改色只改 `DESIGN.md` → 再同步管理端 `element-plus-vars.scss` 与三端 `shared/styles/tokens.scss`，禁止逐页改色。**废止不得回退**：`#FF0033` 不得再作主色、`#E15536` 神领橙红、`#2B6CFF` 管理端蓝（见《03》D-10、《13》§2.1、《14》§3）。
 - **dev 账号（口令见《57》，tenantCode=xinfei；2026-12-15 实测库内真实账号）**：管理端 `admin`；司机端 `driver01~03`、`demo01~07`（ROLE_DRIVER）；快递员端 `demo08~12`（ROLE_COURIER）；客户端 `customer01`；统一演示 `demo`。注意 `driver01~03` 与 `customer01` 另绑 ADMIN，故它们可通四端；跨端越权拦截要用 `demo01~07`/`demo08~12` 这类纯角色账号验证。业务表非空：`base_truck_driver` 17 行、`member_info` 18 行（旧口径"仍空"已作废）。
@@ -107,7 +107,7 @@
 > 权威全文：SRS《06》§1.6；执行摘要《12》§0/§4。项目处于内网 dev、半成品、无真实用户、不上线；开发一切围绕管理端可见可用展开。
 
 1. **唯一主战场 = 管理端 `itxinfei-logistics-admin-ui-vue3`**：按《55》《14》《16》做全做完、设计好；DoD = 写完 → 提交 → `bash /data/xinfei-deploy/deploy-fe.sh admin` 部署 → 192.168.20.88 浏览器可见可用。后端任务以"打通管理端所需接口/数据"为优先级，不为架构完美阻塞页面。
-2. **dev 不做生产级安全功课**：中间件 dev 口令统一 `123456`（MySQL/Redis/RabbitMQ/Nacos），默认值可直接写 yml/compose；不要求密钥外置/0600/轮换。已落地的 Sa-Token/网关/多租户保留运行、不深化不拆除。**例外（2026-12-22 定，合规不豁免）**：个人信息保护（面单/证件/手机号脱敏）、寄递实名收寄与收寄验视留痕、日志留存 ≥6 个月，这三类**不属于 dev 豁免范围**，一律按《118-中国市场合规基线清单》《119-P0合规整改派单卡》执行；与本条其余内容冲突时，以《118》为准。
+2. **dev 不做生产级安全功课**：中间件 dev 口令**唯一真源《57》**（MySQL/Redis/RabbitMQ/Nacos；禁止在配置/文档复述取值——《12》§15B），默认值可直接写 yml/compose；不要求密钥外置/0600/轮换。已落地的 Sa-Token/网关/多租户保留运行、不深化不拆除。**例外（2026-12-22 定，合规不豁免）**：个人信息保护（面单/证件/手机号脱敏）、寄递实名收寄与收寄验视留痕、日志留存 ≥6 个月，这三类**不属于 dev 豁免范围**，一律按《118-中国市场合规基线清单》《119-P0合规整改派单卡》执行；与本条其余内容冲突时，以《118》为准。
 3. **底线**：真实第三方凭证（地图 AK、微信/支付宝商户密钥、短信密钥）不入库，走环境变量/部署注入；真实用户/公网上线前另立生产加固清单统一收紧。
 4. 本条与其他文档/记忆中的旧安全口径冲突时，dev 阶段以本条为准；不构成上线后的永久豁免。
 5. **决策边界：用户定方向，实现层不请示**（权威全文 SRS《06》§1.6-5、《12》§0-4）：
@@ -150,7 +150,7 @@ dev/local 与共享默认配置统一指向共用中间件栈 **192.168.20.88** 
 
 ## 服务端口约定（2026-12-13，禁改回）
 
-权威口径 = 各模块 `src/main/resources/application.yml` 的 `server.port` + `deploy/apps/docker-compose.app.yml` 的 `ports`；**三者必须一致**（本机实测：15 服务 + 2 executor + netty TCP 全部独占，无冲突）。
+权威口径 = 各模块 `src/main/resources/application.yml` 的 `server.port` + 服务器现役编排的 `ports`（2026-12-23 实测：docker-compose.min.yml 主编排 7 服务 + biz/tdengine 分拆；旧 app.yml 已删除、编排迁移中由并行线管理；最终以服务器 `docker ps` 实测为准）（本机实测：15 服务 + 2 executor + netty TCP 全部独占，无冲突）。
 
 | 服务 | 端口 | 备注 |
 | --- | --- | --- |
