@@ -10,7 +10,7 @@
 | 任务 | 读这些（按顺序） |
 |---|---|
 | 改后端业务 / 接口 | `docs/需求文档/55-功能需求详细规格.md` → `07-数据字典与枚举口径.md` → `08-后端接口文档.md` → `03-全局定案与待确认项清单.md` |
-| 改数据库 / 加表加列 | **`.ai/contracts/schema.sql`（`grep` 表名，勿通读）** → `docs/需求文档/07-数据字典与枚举口径.md` → `sql/` 单一全量包 `xinfei_tms_full_<日期>.sql`（见下方「SQL 已收口」） |
+| 改数据库 / 加表加列 | **`sql/xinfei_tms_full_20261223.sql`（`grep` 表名，勿通读，71 MB）** → `docs/需求文档/07-数据字典与枚举口径.md` → `sql/` 单一全量包 `xinfei_tms_full_<日期>.sql`（见下方「SQL 已收口」） |
 | 改管理端页面 | `docs/需求文档/13-UI设计规范与页面模板.md` → `14-管理端UI规范与页面模板.md` → `58-管理端菜单与路由开发规范.md` → 根 `DESIGN.md` |
 | 改客户端 / 快递员端 | `docs/需求文档/13-UI设计规范与页面模板.md` → `09-多端数据打通与统一领域模型.md` |
 | 派单 / 估工作量 | `docs/需求文档/76-待开发缺口清单_20261023.md` → `94-TMS核心功能全景盘点与待办总览_20261220.md` → `98-派单验收清单模板_20261220.md` |
@@ -40,15 +40,15 @@
 
 遇到带 `_YYYYMMDD` 后缀的文件：先看头部有没有「已过期 / 已归档 / 已降级 / 作废」字样，有就跳过。
 
-## 机器可读契约（`.ai/contracts/`）
+## 机器可读契约
 
 | 文件 | 内容 | 状态 |
 |---|---|---|
-| `schema.sql` | dev 库 `xinfei_tms` 全量表结构（129 基表+13 视图=142，2026-12-23 与实库逐表对账一致），`mysqldump --no-data` 导出，含中文列注释（导出时 129 表，2026-12-23） | ✅ 已生成，**未入库**（被 `.gitignore` 的 `*.sql` 拦截，换机器需重新导出） |
+| `sql/xinfei_tms_full_20261223.sql` | dev 库 `xinfei_tms` 全量包（129 基表 + 13 视图 + 全量数据 + 存储过程/触发器/事件），含中文列注释 | ✅ 已生成，**未入库**（`*.sql` 被 `.gitignore` 拦截，换机器需重新导出） |
 | `openapi.json` | 各服务 `/v3/api-docs` 聚合 | ❌ 未生成：业务服务未启动，8760 网关与 8185~8195 均不可达 |
 
-**用法**：查表结构不要整份读（229 KB），先 `grep -n -A 40 "<表名>" .ai/contracts/schema.sql` 定位，再往下读 40 行。
-**重新生成**：连上 88 后 `注意 root 仅容器内可登——经 SSH+docker exec 通道重导（88:docker exec mysql sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --no-data --skip-comments --single-transaction xinfei_tms'），勿在宿主直跑 mysqldump`。
+**用法**：查表结构不要整份读（71 MB），先 `grep -n -A 40 "<表名>" sql/xinfei_tms_full_20261223.sql` 定位，再往下读 40 行。
+**重新导出**：命令见 `sql/README.md`「库有变更后重新导出」（2026-12-23 实测宿主直连 `192.168.20.88:3306` mysqldump 6 秒导完 71 MB，可行）。
 
 ## 文档状态与工具（2026-12-23 补，源自 AGENT-CONTEXT 合并）
 

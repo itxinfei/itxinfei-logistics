@@ -9,7 +9,7 @@
 生产/对客环境**不要复用 dev 库再删账号**，直接空库重建，天然不含测试号与造数数据：
 
 1. 建空库 `xinfei_tms`（utf8mb4）。
-2. 基线 DDL 已于 2026-12-23 收编为全量 dump（sql/README 口径）；新环境初始化以 `.ai/contracts/schema.sql` + 种子由《57》流程执行。
+2. 基线 DDL 已于 2026-12-23 收编为全量 dump（sql/README 口径）；新环境初始化直接导入 `sql/xinfei_tms_full_20261223.sql`（一条命令，见 `sql/README.md`）。
 3. 种子数据同上（sql/ 已收编，按《57》§7 容器内通道）。
 4. 建立生产管理员（或复用 `admin`），**首次登录强制改密**：用管理端改密或更新 BCrypt 后 `UPDATE sys_user SET password=<新BCrypt> WHERE account='admin'`（必须带 WHERE）。弱默认口令 `123456` 不得进生产。
 5. 生产 `deploy/apps/.env` 注入 `XF_SECURITY_WEAKCREDENTIALCHECK=strict`（见批1 R0 收尾）+ 全部凭据 `${ENV:?必填}` 外置（《71》T-SEC-07）。
