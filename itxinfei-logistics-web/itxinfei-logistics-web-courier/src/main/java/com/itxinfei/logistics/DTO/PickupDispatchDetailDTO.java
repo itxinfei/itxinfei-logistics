@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.DTO;
 
 import com.itxinfei.logistics.DTO.base.GoodsTypeDto;
+import com.itxinfei.logistics.common.utils.SensitiveMasker;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -200,7 +201,7 @@ public class PickupDispatchDetailDTO implements Serializable {
         senderAddress.append(areaMap.containsKey(parseLong(orderInfoDTO.getSenderCityId())) ? areaMap.get(parseLong(orderInfoDTO.getSenderCityId())).getName() : "");
         senderAddress.append(areaMap.containsKey(parseLong(orderInfoDTO.getSenderCountyId())) ? areaMap.get(parseLong(orderInfoDTO.getSenderCountyId())).getName() : "");
         senderAddress.append(orderInfoDTO.getSenderAddress());
-        dto.sender = AddressInfoDTO.builder().name(orderInfoDTO.getSenderName()).phoneNumber(orderInfoDTO.getSenderPhone()).address(senderAddress.toString()).build();
+        dto.sender = AddressInfoDTO.builder().name(SensitiveMasker.maskName(orderInfoDTO.getSenderName())).phoneNumber(SensitiveMasker.maskPhone(orderInfoDTO.getSenderPhone())).address(senderAddress.toString()).build();
 
 
         StringBuffer receiverAddress = new StringBuffer();
@@ -208,7 +209,7 @@ public class PickupDispatchDetailDTO implements Serializable {
         receiverAddress.append(areaMap.containsKey(parseLong(orderInfoDTO.getReceiverCityId())) ? areaMap.get(parseLong(orderInfoDTO.getReceiverCityId())).getName() : "");
         receiverAddress.append(areaMap.containsKey(parseLong(orderInfoDTO.getReceiverCountyId())) ? areaMap.get(parseLong(orderInfoDTO.getReceiverCountyId())).getName() : "");
         receiverAddress.append(orderInfoDTO.getReceiverAddress());
-        dto.receiver = AddressInfoDTO.builder().name(orderInfoDTO.getReceiverName()).phoneNumber(orderInfoDTO.getReceiverPhone()).address(receiverAddress.toString()).build();
+        dto.receiver = AddressInfoDTO.builder().name(SensitiveMasker.maskName(orderInfoDTO.getReceiverName())).phoneNumber(SensitiveMasker.maskPhone(orderInfoDTO.getReceiverPhone())).address(receiverAddress.toString()).build();
         return dto;
     }
 

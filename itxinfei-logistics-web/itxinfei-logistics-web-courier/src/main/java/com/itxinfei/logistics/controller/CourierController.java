@@ -13,6 +13,7 @@ import com.itxinfei.logistics.util.CourierTaskAccess;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.common.utils.SensitiveMasker;
 import com.itxinfei.logistics.enums.MemberIdCardVerifyStatus;
 import com.itxinfei.logistics.enums.OrderDeliveryMode;
 import com.itxinfei.logistics.enums.OrderStatus;
@@ -340,6 +341,45 @@ public class CourierController {
         MemberDTO member = memberFeign.detail(orderDTO.getMemberId());
         log.info("查询发件人信息：{}", member);
         return Result.ok().put("data", PickupDispatchDetailDTO.of(pickupDispatchTaskDTO, orderDTO, orderCargoDto, goodsType, areaMap, transportOrder, member));
+    }
+
+    /**
+     * 联系客户取号（PI-02）：详情返回的姓名/手机号已脱敏，拨号需按次取真号。
+     * 必须走归属校验（只能取本人任务），且每次取号留审计日志（谁、何时、哪个订单、哪一方），
+     * 截图或日志可反查到具体快递员，避免明文号码批量外流。
+     */
+    @Operation(summary = "联系客户取号")
+    @ResponseBody
+    @GetMapping("contact-phone")
+    public Result contactPhone(String id, String type) {
+        if (StringUtils.isBlank(id)) {
+            return Result.error("任务ID不能为空");
+        }
+        TaskPickupDispatchDTO task;
+        try {
+            task = pickupDispatchTaskFeign.findById(Long.valueOf(id));
+        } catch (RuntimeException e) {
+            return Result.error("任务ID格式不正确");
+        }
+        if (task == null || task.getOrderId() == null) {
+            return Result.error(400, "取派件任务不存在");
+        }
+        courierTaskAccess.checkOwner(task.getCourierId(), true);
+        if (!"sender".equals(type) && !"receiver".equals(type)) {
+            return Result.error(400, "type 只能是 sender 或 receiver");
+        }
+        OrderDTO order = orderFeign.findById(String.valueOf(task.getOrderId()));
+        if (order == null) {
+            return Result.error("订单不存在");
+        }
+        String phone = "sender".equals(type) ? order.getSenderPhone() : order.getReceiverPhone();
+        String name = "sender".equals(type) ? order.getSenderName() : order.getReceiverName();
+        log.info("[联系客户取号] courierId={} orderId={} taskId={} type={} phone={}",
+                RequestContext.getUserId(), order.getId(), id, type, SensitiveMasker.maskPhone(phone));
+        Map<String, String> data = new HashMap<>(4);
+        data.put("phone", phone == null ? "" : phone);
+        data.put("name", name == null ? "" : name);
+        return Result.ok().put("data", data);
     }
 
     @SneakyThrows

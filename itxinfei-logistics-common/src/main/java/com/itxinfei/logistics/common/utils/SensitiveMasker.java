@@ -89,6 +89,31 @@ public final class SensitiveMasker {
     }
 
     /**
+     * 姓名展示脱敏：保留首字，其余最多 2 星（PI-02）。1 字原样；2 字「张*」；3 字及以上「张**」。
+     *
+     * <p>与前端 courier/common/utils/desensitive.ts:maskName 及管理端 sensitive.ts
+     * 2026-12-19 拍板口径一致；本方法幂等，对已脱敏值再调用结果不变。</p>
+     *
+     * @param value 原值；null / 空串原样返回
+     * @return 脱敏后的姓名
+     */
+    public static String maskName(String value) {
+        if (value == null || value.isEmpty()) {
+            return value;
+        }
+        if (value.length() == 1) {
+            return value;
+        }
+        int stars = Math.min(value.length() - 1, 2);
+        // 注意：必须 append(char)，不能写 new StringBuilder(char)——那样会命中 StringBuilder(int capacity) 重载
+        StringBuilder out = new StringBuilder(4).append(value.charAt(0));
+        for (int i = 0; i < stars; i++) {
+            out.append('*');
+        }
+        return out.toString();
+    }
+
+    /**
      * 证件号/单号展示脱敏：长度 ≤4 全部遮掩；其余保留后 4 位，前面统一圆点
      * （对齐 sys_config ConfigCrypto.mask 口径）。CMP-01③/CMP-03④：证件号属敏感信息，展示须脱敏。
      *

@@ -71,6 +71,11 @@ export function taskDetail(id: string) {
 export function taskRoute(id: string) {
   return get(BASE_URL + '/courier/route', { id })
 }
+// 联系客户取号（PI-02）：详情里的收寄件人号码已脱敏，拨号前按次取真号；
+// 后端强制归属校验并记审计日志（谁/何时/哪个订单/哪一方），越权返回 403
+export function contactPhone(id: string, type: 'sender' | 'receiver') {
+  return get(BASE_URL + '/courier/contact-phone', { id, type })
+}
 // 运费试算（courier 版 MailingSaveDTO：必填 orderNumber，无地址字段）
 export function totalPrice(data: any) {
   return post(BASE_URL + '/courier/totalPrice', data)

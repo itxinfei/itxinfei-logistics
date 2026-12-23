@@ -87,6 +87,19 @@ class SensitiveMaskerTest {
     }
 
     @Test
+    @DisplayName("maskName：保留首字其余最多 2 星，与前端 desensitive.ts 口径一致且幂等")
+    void testMaskName() {
+        assertEquals("张*", SensitiveMasker.maskName("张三"));
+        assertEquals("张**", SensitiveMasker.maskName("张三丰"));
+        assertEquals("欧**", SensitiveMasker.maskName("欧阳修文"));
+        assertEquals("李", SensitiveMasker.maskName("李"));
+        assertNull(SensitiveMasker.maskName(null));
+        assertEquals("", SensitiveMasker.maskName(""));
+        // 幂等：对已脱敏值再调用结果不变，避免前后端双重脱敏出现 张***
+        assertEquals("张**", SensitiveMasker.maskName(SensitiveMasker.maskName("张三丰")));
+    }
+
+    @Test
     @DisplayName("日志场景：脱敏后文本里搜不到完整手机号与 18 位身份证号（P0-7 验收第 5 条）")
     void testLogTextHasNoPlainSensitive() {
         String logLine = "会员建档 phone=13800001234，证件 110101199003071234，token=abc.def-123，smsCode=8888";

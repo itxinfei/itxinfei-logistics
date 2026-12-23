@@ -17,9 +17,12 @@
 
     <!-- 寄件人 -->
     <view class="card addr-card">
+      <view class="wm-layer" v-if="wmText">
+        <text class="wm-text" v-for="n in 8" :key="n">{{ wmText }}</text>
+      </view>
       <text class="addr-title">寄件人</text>
       <view class="addr-row"><text class="addr-key">姓名</text><text class="addr-val">{{ maskName(sender?.name) }}</text></view>
-      <view class="addr-row" hover-class="row-hover" @click="callPhone(sender?.phoneNumber)">
+      <view class="addr-row" hover-class="row-hover" @click="callPhone('sender')">
         <text class="addr-key">电话</text><text class="addr-val addr-link">{{ maskPhone(sender?.phoneNumber) }}</text>
       </view>
       <view class="addr-row"><text class="addr-key">单位</text><text class="addr-val">{{ sender?.company || '—' }}</text></view>
@@ -30,9 +33,12 @@
 
     <!-- 收件人 -->
     <view class="card addr-card">
+      <view class="wm-layer" v-if="wmText">
+        <text class="wm-text" v-for="n in 8" :key="n">{{ wmText }}</text>
+      </view>
       <text class="addr-title">收件人</text>
       <view class="addr-row"><text class="addr-key">姓名</text><text class="addr-val">{{ maskName(receiver?.name) }}</text></view>
-      <view class="addr-row" hover-class="row-hover" @click="callPhone(receiver?.phoneNumber)">
+      <view class="addr-row" hover-class="row-hover" @click="callPhone('receiver')">
         <text class="addr-key">电话</text><text class="addr-val addr-link">{{ maskPhone(receiver?.phoneNumber) }}</text>
       </view>
       <view class="addr-row"><text class="addr-key">单位</text><text class="addr-val">{{ receiver?.company || '—' }}</text></view>
@@ -104,7 +110,7 @@
 import { ref, computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import ErrorBar from '@shared/ui/ErrorBar.vue'
-import { taskDetail, taskRoute, pickupArrive } from '@/common/api/courier'
+import { taskDetail, taskRoute, pickupArrive, contactPhone, userProfile } from '@/common/api/courier'
 import { taskStatusView, taskTypeView } from '@/common/constants'
 import { maskName, maskPhone } from '@/common/utils/desensitive'
 import { onLoad, onShow } from '@dcloudio/uni-app'
@@ -118,6 +124,25 @@ const loading = ref(false)
 
 const sender = computed(() => detail.value?.sender || null)
 const receiver = computed(() => detail.value?.receiver || null)
+// PI-02 地址水印：当前快递员标识 + 取详情时间，斜向平铺在两张地址卡内（与内容同层）
+const wmText = ref('')
+
+function formatNow(): string {
+  const d = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+async function loadWatermark() {
+  try {
+    const u: any = await userProfile()
+    const who = u?.name || u?.phone || '快递员'
+    wmText.value = `${who} ${formatNow()}`
+  } catch (e) {
+    // 水印失败不阻断详情主流程，但保底给「快递员 + 时间」，避免地址区裸奔
+    wmText.value = `快递员 ${formatNow()}`
+  }
+}
 const hasGoods = computed(
   () =>
     detail.value &&
@@ -226,16 +251,27 @@ function goRoute() {
   uni.navigateTo({ url: '/pages/courier/task/route?id=' + id.value })
 }
 
-// 联系客户（展示脱敏，拨号用原值，《70》§3.3）
-function callPhone(phone?: string) {
-  if (!phone) return
-  // fail 必须给反馈：静默失败会让用户以为点了没反应（H5/无 SIM 环境必然走这里）
-  uni.makePhoneCall({
-    phoneNumber: String(phone),
-    fail: () => {
-      uni.showToast({ title: '拨号失败，请检查设备后重试', icon: 'none' })
-    },
-  })
+// 联系客户（PI-02）：详情里的号码已脱敏展示，拨号前按次向服务端取真号，
+// 服务端做归属校验 + 审计日志，前端不缓存也不落明文
+async function callPhone(type: 'sender' | 'receiver') {
+  if (!id.value) return
+  try {
+    const res: any = await contactPhone(id.value, type)
+    const phone = res?.phone
+    if (!phone) {
+      uni.showToast({ title: '未获取到联系电话', icon: 'none' })
+      return
+    }
+    // fail 必须给反馈：静默失败会让用户以为点了没反应（H5/无 SIM 环境必然走这里）
+    uni.makePhoneCall({
+      phoneNumber: String(phone),
+      fail: () => {
+        uni.showToast({ title: '拨号失败，请检查设备后重试', icon: 'none' })
+      },
+    })
+  } catch (e) {
+    uni.showToast({ title: '获取联系电话失败，请重试', icon: 'none' })
+  }
 }
 
 // 地图导航（地址文本检索，任务侧无坐标契约）
@@ -256,6 +292,7 @@ function navTo(address?: string) {
 // onLoad 直接接收页面参数（uni-app 自动注入，不能从 'vue' 导入）
 onLoad((options: any) => {
   id.value = options?.id || ''
+  loadWatermark()
   loadDetail()
 })
 
@@ -303,6 +340,27 @@ onShow(() => {
   color: var(--c-text-1);
   font-weight: var(--fw-semibold);
   margin-bottom: var(--s-2);
+}
+/* PI-02 地址水印：内嵌在地址卡内（非全屏 fixed 层），截图即带，不提供单独关闭入口 */
+.addr-card {
+  position: relative;
+  overflow: hidden;
+}
+.wm-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: space-around;
+  justify-content: space-around;
+  pointer-events: none;
+}
+.wm-text {
+  transform: rotate(-25deg);
+  font-size: var(--f-tip);
+  color: var(--c-text-3);
+  opacity: 0.12;
+  white-space: nowrap;
 }
 .addr-title--flat {
   margin-bottom: 0;
