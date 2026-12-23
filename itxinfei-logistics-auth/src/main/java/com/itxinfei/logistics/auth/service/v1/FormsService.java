@@ -281,16 +281,17 @@ public class FormsService {
         insertData(d, data, null);
     }
 
-    /** 数据分页（不含快照大字段） */
+    /** 数据分页（不含快照大字段；formKey 可空=全量分页，《08》§二·A-2 /data/page 契约） */
     public PageResult<Map<String, Object>> dataPage(String formKey, long pageNum, long pageSize) {
+        boolean filtered = formKey != null && !formKey.isBlank();
         long page = Math.max(pageNum, 1);
         long size = Math.min(Math.max(pageSize, 1), 100);
         Long total = dataMapper.selectCount(Wrappers.<WfFormData>lambdaQuery()
-                .eq(WfFormData::getFormKey, formKey));
+                .eq(filtered, WfFormData::getFormKey, formKey));
         List<WfFormData> rows = dataMapper.selectList(Wrappers.<WfFormData>lambdaQuery()
                 .select(WfFormData::getId, WfFormData::getFormVersion, WfFormData::getDataJson,
                         WfFormData::getCreateBy, WfFormData::getCreateTime)
-                .eq(WfFormData::getFormKey, formKey)
+                .eq(filtered, WfFormData::getFormKey, formKey)
                 .orderByDesc(WfFormData::getCreateTime)
                 .last("LIMIT " + (page - 1) * size + "," + size));
         List<Map<String, Object>> items = rows.stream().map(r -> {

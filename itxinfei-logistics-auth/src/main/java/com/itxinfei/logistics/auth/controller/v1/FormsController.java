@@ -121,7 +121,17 @@ public class FormsController {
 
     // ==================== 数据 ====================
 
-    /** 数据分页 */
+    /** 数据分页（formKey 可空=全量；精确路径须声明在 /{formKey}/data 之前） */
+    @GetMapping("/data/page")
+    @SaCheckPermission("form:data:list")
+    public ApiResult<PageResult<Map<String, Object>>> dataPageGlobal(
+            @RequestParam(value = "formKey", required = false) String formKey,
+            @RequestParam(value = "pageNum", defaultValue = "1") long pageNum,
+            @RequestParam(value = "pageSize", defaultValue = "10") long pageSize) {
+        return ApiResult.success(formsService.dataPage(formKey, pageNum, pageSize));
+    }
+
+    /** 数据分页（formKey 过滤） */
     @GetMapping("/{formKey}/data")
     @SaCheckPermission("form:data:list")
     public ApiResult<PageResult<Map<String, Object>>> dataPage(
