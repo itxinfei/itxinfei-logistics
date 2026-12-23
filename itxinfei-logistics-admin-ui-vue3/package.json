@@ -2,6 +2,7 @@
   "name": "itxinfei-logistics-admin-ui",
   "description": "心飞物流TMS 管理端（Vue3 + Vite + TypeScript + Element Plus）",
   "version": "4.9.0",
+  "packageManager": "pnpm@12.23.0",
   "private": true,
   "type": "module",
   "scripts": {

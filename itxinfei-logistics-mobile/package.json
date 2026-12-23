@@ -1,6 +1,7 @@
 {
   "name": "itxinfei-logistics-mobile",
   "version": "1.0.0",
+  "packageManager": "pnpm@12.23.0",
   "private": true,
   "license": "AGPL-3.0",
   "description": "心飞物流TMS 移动端 monorepo：司机端 / 快递员端 / 客户端",

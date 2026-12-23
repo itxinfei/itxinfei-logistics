@@ -23,7 +23,7 @@ FROM node:24.16.0-alpine AS builder
 
 # pnpm 用国内镜像源：默认源在内网经常超时（实测 npm install 需重试三次才过）
 RUN npm config set registry https://registry.npmmirror.com \
- && npm install -g pnpm@9 --registry=https://registry.npmmirror.com
+ && npm install -g pnpm@12.23.0 --registry=https://registry.npmmirror.com
 
 WORKDIR /build
 

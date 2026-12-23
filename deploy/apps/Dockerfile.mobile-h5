@@ -23,7 +23,7 @@
 FROM node:24.16.0-alpine AS builder
 
 RUN npm config set registry https://registry.npmmirror.com \
- && npm install -g pnpm@10 --registry=https://registry.npmmirror.com
+ && npm install -g pnpm@12.23.0 --registry=https://registry.npmmirror.com
 
 # APP_PATH：移动端 monorepo 在仓库中的相对路径
 ARG APP_PATH=itxinfei-logistics-mobile

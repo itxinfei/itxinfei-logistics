@@ -47,7 +47,7 @@ jobs:
 
       - name: 安装 pnpm 并配置依赖源（阿里 npmmirror）
         run: |
-          npm i -g pnpm@9
+          npm i -g pnpm@12.23.0
           pnpm config set registry https://registry.npmmirror.com
           node -v && pnpm -v
 
