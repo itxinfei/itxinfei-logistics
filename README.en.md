@@ -281,11 +281,11 @@ The monolith assembly layer was moved out of this repo on 2026-12-16 and now liv
 | **Auth** | Sa-Token | 1.46.0 | boot4 starter, multi-tenant |
 | **Rule Engine** | Drools | 8.38.0.Final | Freight calculation & dispatch rules |
 | **Scheduling** | XXL-Job | 3.5.0 | Distributed task scheduling |
-| **Others** | FastJSON2 | 2.0.53 | JSON serialization |
-| | springdoc-openapi | 3.1.1 | API docs (Boot4 compatible) |
+| **Others** | FastJSON2 | 2.0.66 | JSON serialization |
+| | springdoc-openapi | 3.2.1 | API docs (Boot4 compatible) |
 | | MapStruct | 1.6.3 | DTO/Entity mapping |
-| | Lombok | 1.18.42 | Annotation processor |
-| | EasyExcel | 3.3.4 | Excel import/export |
+| | Lombok | 1.18.48 | Annotation processor |
+| | EasyExcel | 4.0.3 | Excel import/export |
 | | EasyCaptcha | 1.6.2 | Login captcha |
 
 #### Middleware
@@ -294,8 +294,8 @@ The monolith assembly layer was moved out of this repo on 2026-12-16 and now liv
 |---|---|---|---|
 | MySQL | 8.4.13 | 3306 | Business database |
 | Redis | 8.10.3 | 6379 | Cache + session |
-| Nacos | 2.3.2 | 8848 / 9848 | Registry + config center |
-| RabbitMQ | 3.12 | 5672 / 15672 | Message bus |
+| Nacos | 3.3.1 | 8848 / 9848 | Registry + config center |
+| RabbitMQ | 4.4.1 | 5672 / 15672 | Message bus |
 | XXL-Job | 3.5.0 | 8090 | Distributed scheduling |
 
 #### Frontend Stack
