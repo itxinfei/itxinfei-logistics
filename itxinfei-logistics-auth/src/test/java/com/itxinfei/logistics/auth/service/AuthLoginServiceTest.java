@@ -21,8 +21,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -74,19 +72,16 @@ class AuthLoginServiceTest {
     @Mock
     private StringRedisTemplate redisTemplate;
     @Mock
-    private Environment environment;
-    @Mock
     private ValueOperations<String, String> valueOps;
 
     private AuthLoginService service;
 
     @BeforeEach
     void setUp() {
-        lenient().when(environment.acceptsProfiles(any(Profiles.class))).thenReturn(false);
         lenient().when(redisTemplate.opsForValue()).thenReturn(valueOps);
         lenient().when(valueOps.get(FAIL_KEY)).thenReturn(null);
         service = new AuthLoginService(captchaService, tenantMapper, userMapper, orgMapper,
-                stpInterface, redisTemplate, environment);
+                stpInterface, redisTemplate);
         ReflectionTestUtils.setField(service, "maxLoginFail", 5);
         ReflectionTestUtils.setField(service, "lockSeconds", 1800L);
     }
@@ -156,16 +151,17 @@ class AuthLoginServiceTest {
     }
 
     @Test
-    @DisplayName("dev profile 跳过锁定与失败计数")
-    void testDevProfileSkipsLockAndCounter() {
-        when(environment.acceptsProfiles(any(Profiles.class))).thenReturn(true);
+    @DisplayName("无 dev 后门：锁定检查与失败计数对所有环境一致生效")
+    void testLockAndCounterAlwaysEnforced() {
         givenTenantAndNoLock();
         when(userMapper.selectOne(any())).thenReturn(null);
+        when(valueOps.increment(anyString())).thenReturn(1L);
 
         BizException ex = assertThrows(BizException.class,
                 () -> service.login(param("driver04", "whatever"), IP));
         assertEquals("账号或密码错误", ex.getMessage());
-        verify(redisTemplate, never()).opsForValue();
+        verify(valueOps, atLeastOnce()).increment(anyString());
+        verify(redisTemplate, atLeastOnce()).expire(anyString(), any(Duration.class));
     }
 
     @Test
