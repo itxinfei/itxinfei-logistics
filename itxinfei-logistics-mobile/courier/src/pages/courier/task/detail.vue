@@ -90,6 +90,7 @@
 
   <!-- 操作按钮（按状态显示：未完成时可操作） -->
   <ActionBar v-if="canOperate">
+    <u-button v-if="canPickup" type="primary" text="揽收" shape="circle" @click="openPickup"></u-button>
     <u-button v-if="!isSelfPick" type="primary" text="去签收" shape="circle" @click="goSign"></u-button>
     <u-button
       v-if="isSelfPick && !detail.pickupArriveTime"
@@ -103,14 +104,58 @@
     <u-button type="info" text="核验" shape="circle" @click="goVerify"></u-button>
     <u-button type="error" text="异常上报" shape="circle" @click="goException"></u-button>
   </ActionBar>
+
+  <!-- P0-4 收寄验视弹窗：后端硬校验（未验视/无结论/拒收一律拒绝揽收），此处只负责录入 -->
+  <u-popup :show="pickupVisible" mode="center" :round="12" @close="pickupVisible = false">
+    <view class="pickup-form">
+      <text class="pickup-title">收寄验视</text>
+      <text class="pickup-tip">按规定开箱验视后方可揽收，结论与内件如实填写</text>
+
+      <view class="pickup-field">
+        <text class="pickup-label">验视结论</text>
+        <u-radio-group v-model="pickupForm.inspectResult" placement="row">
+          <u-radio :name="1" label="通过" :customStyle="{ marginRight: '24rpx' }"></u-radio>
+          <u-radio :name="3" label="需开箱复核"></u-radio>
+        </u-radio-group>
+      </view>
+
+      <view class="pickup-field">
+        <text class="pickup-label">内件品名</text>
+        <u-input v-model="pickupForm.innerGoods" placeholder="开箱所见实际内件" border="surround"></u-input>
+      </view>
+
+      <view class="pickup-field">
+        <text class="pickup-label">实重（kg）</text>
+        <u-input v-model="pickupForm.actualWeight" type="digit" placeholder="实测重量" border="surround"></u-input>
+      </view>
+
+      <view class="pickup-actions">
+        <u-button text="取消" shape="circle" @click="pickupVisible = false"></u-button>
+        <u-button
+          type="primary"
+          text="确认揽收"
+          shape="circle"
+          :loading="pickupSubmitting"
+          @click="submitPickup"
+        ></u-button>
+      </view>
+    </view>
+  </u-popup>
 </template>
 
 <script setup lang="ts">
 // 任务详情：接 id，调 taskDetail + taskRoute，展示收寄件人 / 货物 / 路由，按状态显示操作按钮
-import { ref, computed } from 'vue'
+import { ref, computed, reactive } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import ErrorBar from '@shared/ui/ErrorBar.vue'
-import { taskDetail, taskRoute, pickupArrive, contactPhone, userProfile } from '@/common/api/courier'
+import {
+  taskDetail,
+  taskRoute,
+  pickupArrive,
+  contactPhone,
+  userProfile,
+  pickupCollect,
+} from '@/common/api/courier'
 import { taskStatusView, taskTypeView } from '@/common/constants'
 import { maskName, maskPhone } from '@/common/utils/desensitive'
 import { onLoad, onShow } from '@dcloudio/uni-app'
@@ -156,6 +201,62 @@ const canOperate = computed(
 )
 // 自提点自取件（VLG-03）：主操作为「入自提点」，不走上门签收
 const isSelfPick = computed(() => detail.value && detail.value.deliveryMode === 2)
+
+// P0-4 揽收入口：仅取件任务（taskType=1）且未完成（status 1 待执行 / 2 进行中）时显示
+const canPickup = computed(
+  () =>
+    !!detail.value &&
+    detail.value.taskType === 1 &&
+    (detail.value.status === 1 || detail.value.status === 2)
+)
+
+// 验视表单：拒收（2）不在选项内——后端会直接拒绝揽收，必须走拒收流程
+const pickupVisible = ref(false)
+const pickupSubmitting = ref(false)
+const pickupForm = reactive({
+  inspectResult: 1 as 1 | 3,
+  innerGoods: '',
+  actualWeight: '',
+})
+
+function openPickup() {
+  pickupForm.inspectResult = 1
+  pickupForm.innerGoods = ''
+  pickupForm.actualWeight = ''
+  pickupVisible.value = true
+}
+
+async function submitPickup() {
+  const d = detail.value
+  if (!d) return
+  if (pickupForm.inspectResult !== 1 && pickupForm.inspectResult !== 3) {
+    uni.showToast({ title: '请选择验视结论', icon: 'none' })
+    return
+  }
+  const weight = pickupForm.actualWeight === '' ? undefined : Number(pickupForm.actualWeight)
+  if (weight !== undefined && (!Number.isFinite(weight) || weight <= 0)) {
+    uni.showToast({ title: '实重需为大于 0 的数字', icon: 'none' })
+    return
+  }
+  pickupSubmitting.value = true
+  try {
+    await pickupCollect(d.id, {
+      orderNumber: d.orderNumber,
+      inspected: 1,
+      inspectResult: pickupForm.inspectResult,
+      innerGoods: pickupForm.innerGoods.trim() || undefined,
+      actualWeight: weight,
+    })
+    uni.showToast({ title: '揽收成功', icon: 'success' })
+    pickupVisible.value = false
+    loadDetail()
+  } catch (e) {
+    // 后端 400（未验视/缺结论/拒收）已在请求层提示，这里只补操作失败态，避免弹窗假成功
+    uni.showToast({ title: '揽收失败，请重试', icon: 'none' })
+  } finally {
+    pickupSubmitting.value = false
+  }
+}
 
 function statusView(s?: number) {
   return taskStatusView(s)
@@ -451,5 +552,40 @@ onShow(() => {
 .state-text {
   font-size: var(--f-body);
   color: var(--c-text-3);
+}
+
+/* P0-4 收寄验视弹窗 */
+.pickup-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  width: 620rpx;
+  padding: var(--s-5);
+  background: var(--c-bg-card, #ffffff);
+  box-sizing: border-box;
+}
+.pickup-title {
+  font-size: var(--f-sub);
+  font-weight: var(--fw-semibold);
+  color: var(--c-text-1);
+}
+.pickup-tip {
+  font-size: var(--f-tip);
+  color: var(--c-text-3);
+  line-height: 1.5;
+}
+.pickup-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.pickup-label {
+  font-size: var(--f-tip);
+  color: var(--c-text-2);
+}
+.pickup-actions {
+  display: flex;
+  gap: var(--s-3);
+  margin-top: var(--s-2);
 }
 </style>

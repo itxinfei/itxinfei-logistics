@@ -199,6 +199,25 @@ export function handover(tranOrderId: string) {
   })
 }
 
+// ============ 揽收（P0-4 收寄验视）============
+// 后端在写入前硬校验：inspected 必须为 1、inspectResult 不能为空且不能是 2（拒收）。
+// 结论要等后端明确回执，故不进离线队列（离线排队会把「被拒」延迟成假成功）。
+export interface PickupCollectBody {
+  /** 任务对应的订单 id（= 详情里的 orderNumber，后端按它做订单-任务绑定校验） */
+  orderNumber: string
+  /** 固定 1，表示已完成开箱验视 */
+  inspected: 1
+  /** 1 通过 / 3 需开箱复核；2 拒收不允许揽收，走拒收流程 */
+  inspectResult: 1 | 3
+  /** 开箱所见实际内件品名 */
+  innerGoods?: string
+  /** 实测重量（kg） */
+  actualWeight?: number | string
+}
+export function pickupCollect(id: string, data: PickupCollectBody) {
+  return put(BASE_URL + '/courier/detail/' + id, data)
+}
+
 // ============ 身份证核验（POST 非 GET，form/query：orderNumber,code）============
 export function verifyIdCard(params: { orderNumber: string; code: string }) {
   return post(BASE_URL + '/courier/verifyIdCard', params)
