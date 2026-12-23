@@ -9,6 +9,7 @@ import com.itxinfei.logistics.service.truck.IPdTruckLicenseService;
 import com.itxinfei.logistics.service.truck.IPdTruckService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collections;
 import java.util.List;
@@ -24,6 +25,7 @@ public class XfTruckLicenseServiceImpl extends ServiceImpl<XfTruckLicenseMapper,
     private IPdTruckService truckService;
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public XfTruckLicense saveTruckLicense(XfTruckLicense xfTruckLicense) {
         if (xfTruckLicense.getId() == null) {
             baseMapper.insert(xfTruckLicense);
