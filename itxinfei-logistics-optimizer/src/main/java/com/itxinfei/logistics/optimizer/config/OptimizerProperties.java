@@ -53,8 +53,10 @@ public record OptimizerProperties(
         if (fullThresholdPercent == null || fullThresholdPercent <= 0 || fullThresholdPercent > 100) {
             fullThresholdPercent = DEFAULT_FULL_THRESHOLD_PERCENT;
         }
+        // 默认关闭：开启后每次 OR-Tools 求解都额外跑一遍规则引擎做车辆数对比（双倍耗时），
+        // 属诊断能力，按需用请求参数 compareRule=true 或配置显式打开
         if (compareRule == null) {
-            compareRule = Boolean.TRUE;
+            compareRule = Boolean.FALSE;
         }
         if (engines == null) {
             engines = new Engines(new OrTools(false, "9.12.4544", false, null, null),
