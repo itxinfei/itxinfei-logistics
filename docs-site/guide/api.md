@@ -12,7 +12,7 @@
 | `/api/web-customer/**` | web-customer(:8164) |
 | `/api/web-driver/**` | web-driver(:8162) |
 | `/api/web-courier/**` | web-courier(:8163) |
-| `/api/netty-service/**` | netty(:8192) |
+| `/api/netty-service/**` | netty(:8192，HTTP；TCP 设备接入为 :8194) |
 | `/api/file/**` | file-server(:8195) |
 | `/api/dispatch-service/**` | dispatch(:8190) |
 | `/api/share/**` | oms(:8186) |

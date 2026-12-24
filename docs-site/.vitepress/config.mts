@@ -34,8 +34,10 @@ export default withMermaid(defineConfig({
       {
         text: '仓库',
         items: [
-          { text: 'GitHub', link: 'https://github.com/itxinfei/itxinfei-logistics' },
-          { text: 'Gitee', link: 'https://gitee.com/itxinfei/itxinfei-logistics' }
+          { text: 'GitHub（微服务版）', link: 'https://github.com/itxinfei/itxinfei-logistics' },
+          { text: 'Gitee（微服务版）', link: 'https://gitee.com/itxinfei/itxinfei-logistics' },
+          { text: 'GitHub（单体版）', link: 'https://github.com/itxinfei/itxinfei-logistics-monolith' },
+          { text: 'Gitee（单体版）', link: 'https://gitee.com/itxinfei/itxinfei-logistics-monolith' }
         ]
       }
     ],

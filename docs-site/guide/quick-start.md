@@ -100,7 +100,7 @@ mvn -DskipTests package
 5. itxinfei-logistics-user        :8189   用户与会员
 6. itxinfei-logistics-dispatch    :8190   智能调度
 7. itxinfei-logistics-aggregation :8191   数据聚合
-8. itxinfei-logistics-netty       :8192   轨迹接入
+8. itxinfei-logistics-netty       :8192   轨迹接入（HTTP；**TCP 设备接入为 :8194**，📌 2026-12-24 订正）
 9. itxinfei-logistics-optimizer   :8193   智能配载
 10. itxinfei-logistics-file-server :8195  附件服务
 11. itxinfei-logistics-web-*      :8161~8164  BFF（manager / customer / driver / courier）

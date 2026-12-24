@@ -96,7 +96,7 @@ erDiagram
 ## 轨迹模型
 
 ```text
-设备 ──TCP──▶ netty(:8192) ──▶ RabbitMQ ──▶ 落库(iot_)
+设备 ──TCP──▶ netty(:8194) ──▶ RabbitMQ ──▶ 落库(iot_)
                                     ├──▶ 实时位置查询
                                     ├──▶ 轨迹回放
                                     └──▶ 告警判定（偏航 / 超速 / 停留 / 离线）
