@@ -37,6 +37,7 @@ public interface CoreOrgMapper extends BaseMapper<CoreOrg> {
             POINT(CAST(#{latitude} AS DECIMAL(10,6)),CAST(#{longitude} AS DECIMAL(10,6))))*111195/1000) AS jl
             FROM sys_org
             <where>
+                deleted = 0
                 <if test="cityId != null"> AND city_id = #{cityId} </if>
                 <if test="keyword != null">
                     AND (address LIKE CONCAT('%',#{keyword},'%')
@@ -69,7 +70,7 @@ public interface CoreOrgMapper extends BaseMapper<CoreOrg> {
                        (ST_DISTANCE(POINT(CAST(latitude AS DECIMAL(10,6)), CAST(longitude AS DECIMAL(10,6))),
                         POINT(CAST(#{latitude} AS DECIMAL(10,6)), CAST(#{longitude} AS DECIMAL(10,6)))) * 111195 / 1000) AS distance_km
                 FROM sys_org
-                WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+                WHERE deleted = 0 AND latitude IS NOT NULL AND longitude IS NOT NULL
             ) t
             WHERE t.distance_km &lt;= #{radiusKm}
             ORDER BY t.distance_km ASC
@@ -96,7 +97,7 @@ public interface CoreOrgMapper extends BaseMapper<CoreOrg> {
      */
     @InterceptorIgnore(tenantLine = "1")
     @Update("UPDATE sys_org SET current_stock = GREATEST(current_stock + #{delta}, 0), "
-            + "update_time = NOW() WHERE id = #{id}")
+            + "update_time = NOW() WHERE id = #{id} AND deleted = 0")
     int changeStock(@Param("id") Long id, @Param("delta") Integer delta);
 
     /**
@@ -108,7 +109,7 @@ public interface CoreOrgMapper extends BaseMapper<CoreOrg> {
     @InterceptorIgnore(tenantLine = "1")
     @Select("""
             SELECT * FROM sys_org
-            WHERE capacity IS NOT NULL AND capacity > 0
+            WHERE deleted = 0 AND capacity IS NOT NULL AND capacity > 0
               AND alert_threshold IS NOT NULL
               AND current_stock IS NOT NULL
               AND FLOOR(current_stock * 100 / capacity) >= alert_threshold
