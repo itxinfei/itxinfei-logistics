@@ -13,6 +13,7 @@ import com.itxinfei.logistics.DTO.TaskTransportDTO;
 import com.itxinfei.logistics.DTO.TransportOrderDTO;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.IdUtils;
+import com.itxinfei.logistics.common.utils.SensitiveMasker;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskType;
 import com.itxinfei.logistics.feign.PickupDispatchTaskFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
@@ -66,7 +67,11 @@ public class ManagerOrderLocusController {
         List<OrderLocusVo> orderLocusVos = new ArrayList<>();
         // 根据订单号查询快递员取件任务
         TaskPickupDispatchDTO pickupDispatchTaskDto = pickupDispatchTaskFeign.findByOrderId(orderId, PickupDispatchTaskType.PICKUP.getCode());
-        log.info("订单轨迹-取件任务：{}", pickupDispatchTaskDto);
+        // R-web-mgr-ctl-014 订正：DTO 内无手机号/地址，但含收发人姓名，整对象打印已收敛为关键字段 + 掩码
+        log.info("订单轨迹-取件任务：taskId={}, orderId={}, 收件人={}",
+                pickupDispatchTaskDto == null ? null : pickupDispatchTaskDto.getId(),
+                pickupDispatchTaskDto == null ? null : pickupDispatchTaskDto.getOrderId(),
+                pickupDispatchTaskDto == null ? null : SensitiveMasker.maskName(pickupDispatchTaskDto.getReceiverName()));
         if (pickupDispatchTaskDto != null) {
             OrderLocusVo orderLocusVo = new OrderLocusVo();
 
@@ -85,7 +90,10 @@ public class ManagerOrderLocusController {
 
         // 根据订单号 查询运单信息
         TransportOrderDTO transportOrderDto = transportOrderFeign.findByOrderId(orderId);
-        log.info("订单轨迹-运输任务：{}", transportOrderDto);
+        log.info("订单轨迹-运输任务：运单id={}, orderId={}, status={}",
+                transportOrderDto == null ? null : transportOrderDto.getId(),
+                transportOrderDto == null ? null : transportOrderDto.getOrderId(),
+                transportOrderDto == null ? null : transportOrderDto.getStatus());
         if (transportOrderDto != null) {
             List<TaskTransportDTO> transportTaskDto = transportTaskFeign.findAllByOrderIdOrTaskId(transportOrderDto.getId(), null);
 
@@ -100,7 +108,10 @@ public class ManagerOrderLocusController {
 
         // 根据订单号查询快递员派件任务
         TaskPickupDispatchDTO pickupDispatchTaskPushDto = pickupDispatchTaskFeign.findByOrderId(orderId, PickupDispatchTaskType.DISPATCH.getCode());
-        log.info("订单轨迹-派件任务：{}", pickupDispatchTaskPushDto);
+        log.info("订单轨迹-派件任务：taskId={}, orderId={}, 收件人={}",
+                pickupDispatchTaskPushDto == null ? null : pickupDispatchTaskPushDto.getId(),
+                pickupDispatchTaskPushDto == null ? null : pickupDispatchTaskPushDto.getOrderId(),
+                pickupDispatchTaskPushDto == null ? null : SensitiveMasker.maskName(pickupDispatchTaskPushDto.getReceiverName()));
         if (pickupDispatchTaskPushDto != null) {
             OrderLocusVo orderLocusVo = new OrderLocusVo();
 

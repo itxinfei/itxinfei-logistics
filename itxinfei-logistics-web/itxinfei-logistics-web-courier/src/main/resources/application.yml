@@ -21,6 +21,8 @@ spring:
   # 远程配置改由 config.import 接入，姿势对齐已上线的 itxinfei-logistics-web-manager/itxinfei-logistics-oms。optional = 远程缺失不阻断启动。
   config:
     import:
+      # 配置主从口径（2026-12-24 定案）：本 BFF 以本地 application.yml 为准，
+      # Nacos 侧仅有占位说明文件（无实际配置项）；optional = 远程缺失不阻断启动。
       - optional:nacos:itxinfei-logistics-web-courier.yml
   cloud:
     nacos:

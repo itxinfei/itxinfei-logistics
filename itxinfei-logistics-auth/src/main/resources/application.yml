@@ -9,6 +9,8 @@ spring:
   # Spring Cloud 2023 标准接入方式（取代旧 bootstrap.yml）；optional 表示远程配置缺失不阻断启动
   config:
     import:
+      # 配置主从口径（2026-12-24 定案）：以本地 application.yml 为准，Nacos 仅承载需远程覆盖的键
+      # （当前快照只有 datasource.password）；改本地配置不需要动 Nacos。
       - optional:nacos:itxinfei-logistics-auth.yaml
   cloud:
     # 2026-12-13 全栈 Feign 超时收口（《12》§8.5）：此前无 client.config，读超时走 Feign 默认 60s

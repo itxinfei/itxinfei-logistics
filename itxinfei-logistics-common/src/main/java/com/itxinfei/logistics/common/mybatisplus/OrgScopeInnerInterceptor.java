@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.inner.InnerInterceptor;
 import com.itxinfei.logistics.common.context.OrgScopeHolder;
 import com.itxinfei.logistics.common.context.OrgScopeResolver;
 import com.itxinfei.logistics.common.context.RequestContext;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Metrics;
 import lombok.extern.slf4j.Slf4j;
 import net.sf.jsqlparser.JSQLParserException;
 import net.sf.jsqlparser.expression.Expression;
@@ -71,6 +73,22 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
 
     private static final AtomicBoolean RESOLVER_MISSING_WARNED = new AtomicBoolean(false);
 
+    /**
+     * fail-open 计数（2026-12-24 登记项）：放行次数进 {@code /actuator/prometheus}，
+     * 名字 {@code xf_orgscope_failopen_total}，标签 reason 区分 resolver 缺失 / 解析异常；
+     * SQL 解析跳过单独记 {@code xf_orgscope_sql_parse_skip_total}。
+     * 指标只反映「放过多少次」，不拦流量——放行本身仍是可用性优先的既有决策。
+     */
+    private static final Counter FAIL_OPEN_RESOLVER_MISSING =
+            Metrics.counter("xf.orgscope.failopen", "reason", "resolver_missing");
+    private static final Counter FAIL_OPEN_RESOLVE_ERROR =
+            Metrics.counter("xf.orgscope.failopen", "reason", "resolve_error");
+    private static final Counter FAIL_OPEN_SQL_PARSE_SKIP =
+            Metrics.counter("xf.orgscope.sqlparse.skip");
+
+    /** 每累计这么多次再重复告警一次，避免高频 SQL 把日志刷满（首错必打）。 */
+    private static final long WARN_INTERVAL = 100L;
+
     private final OrgScopeResolver resolver;
     private final Map<String, String> tableColumns;
 
@@ -129,9 +147,11 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
             return;
         }
         if (resolver == null) {
-            // 装配缺失：fail-open 放行，只告警一次避免每请求刷屏
+            // 装配缺失：fail-open 放行，计数 + 只告警一次避免每请求刷屏
+            FAIL_OPEN_RESOLVER_MISSING.increment();
             if (RESOLVER_MISSING_WARNED.compareAndSet(false, true)) {
-                log.warn("组织隔离未启用：OrgScopeResolver 缺失，后续请求不做机构过滤（fail-open）");
+                log.warn("组织隔离未启用：OrgScopeResolver 缺失，后续请求不做机构过滤（fail-open），已累计 {} 次",
+                        (long) FAIL_OPEN_RESOLVER_MISSING.count());
             }
             OrgScopeHolder.markNoFilter();
             return;
@@ -145,7 +165,12 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
         try {
             OrgScopeHolder.apply(resolver.resolve(userId));
         } catch (Exception e) {
-            log.warn("组织数据范围解析失败，本次请求不做机构过滤（fail-open）: userId={}, err={}", userId, e.getMessage());
+            FAIL_OPEN_RESOLVE_ERROR.increment();
+            long times = (long) FAIL_OPEN_RESOLVE_ERROR.count();
+            if (times == 1L || times % WARN_INTERVAL == 0L) {
+                log.warn("组织数据范围解析失败，本次请求不做机构过滤（fail-open），累计 {} 次: userId={}, err={}",
+                        times, userId, e.getMessage());
+            }
             OrgScopeHolder.markNoFilter();
         }
     }
@@ -170,7 +195,11 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
         try {
             select = (Select) CCJSqlParserUtil.parse(sql);
         } catch (JSQLParserException e) {
-            log.warn("组织隔离跳过：SQL 解析失败, err={}", e.getMessage());
+            FAIL_OPEN_SQL_PARSE_SKIP.increment();
+            long times = (long) FAIL_OPEN_SQL_PARSE_SKIP.count();
+            if (times == 1L || times % WARN_INTERVAL == 0L) {
+                log.warn("组织隔离跳过：SQL 解析失败（本次未加机构条件），累计 {} 次, err={}", times, e.getMessage());
+            }
             return null;
         }
         if (!(select.getSelectBody() instanceof PlainSelect plain)) {
@@ -216,7 +245,11 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
                 return delete.toString();
             }
         } catch (JSQLParserException e) {
-            log.warn("组织隔离跳过：写操作 SQL 解析失败, err={}", e.getMessage());
+            FAIL_OPEN_SQL_PARSE_SKIP.increment();
+            long times = (long) FAIL_OPEN_SQL_PARSE_SKIP.count();
+            if (times == 1L || times % WARN_INTERVAL == 0L) {
+                log.warn("组织隔离跳过：写操作 SQL 解析失败（本次未加机构条件），累计 {} 次, err={}", times, e.getMessage());
+            }
         }
         return null;
     }

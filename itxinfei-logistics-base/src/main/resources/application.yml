@@ -25,6 +25,8 @@ spring:
   # 远程配置改由 config.import 接入，姿势对齐已上线的 itxinfei-logistics-auth。optional = 远程缺失不阻断启动。
   config:
     import:
+      # 配置主从口径（2026-12-24 定案）：以本地 application.yml 为准，Nacos 仅承载需远程覆盖的键
+      # （当前快照只有 server.port）。
       - optional:nacos:itxinfei-logistics-base.yml
   cloud:
     nacos:

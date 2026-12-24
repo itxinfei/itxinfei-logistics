@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -27,6 +28,14 @@ public class OperLogInterceptor implements HandlerInterceptor {
 
     private static final Map<String, String> ACTION_BY_METHOD =
             Map.of("POST", "新增", "PUT", "修改", "DELETE", "删除");
+
+    /**
+     * 查询留痕白名单（R-user-006）：命中前缀的 GET 也落一条「查询」日志。
+     *
+     * <p>会员管理端 page/detail 会返回明文证件号与手机号（2026-12-24 拍板：不脱敏），
+     * 因此必须能回答「谁在什么时间查过哪个会员」。只在白名单内开启，避免列表类接口刷表。</p>
+     */
+    private static final List<String> QUERY_AUDIT_PREFIXES = List.of("/member/detail/", "/member/page");
 
     private final SysOperationLogMapper logMapper;
 
@@ -45,7 +54,10 @@ public class OperLogInterceptor implements HandlerInterceptor {
         try {
             String method = request.getMethod().toUpperCase();
             String uri = request.getRequestURI();
-            if (!ACTION_BY_METHOD.containsKey(method) || uri.startsWith("/internal/")
+            boolean write = ACTION_BY_METHOD.containsKey(method);
+            boolean query = "GET".equals(method)
+                    && QUERY_AUDIT_PREFIXES.stream().anyMatch(uri::startsWith);
+            if ((!write && !query) || uri.startsWith("/internal/")
                     || uri.startsWith("/actuator/")) {
                 return;
             }
@@ -55,7 +67,7 @@ public class OperLogInterceptor implements HandlerInterceptor {
             SysOperationLog row = new SysOperationLog();
             row.setLogType(SysOperationLog.TYPE_OPER);
             row.setModule("user");
-            row.setActionType(ACTION_BY_METHOD.get(method));
+            row.setActionType(write ? ACTION_BY_METHOD.get(method) : "查询");
             row.setTitle("user·" + row.getActionType());
             row.setObjectType(auditObject[0]);
             row.setObjectId(auditObject[1]);
