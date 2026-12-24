@@ -296,7 +296,17 @@ public class EmsServiceImpl implements IEmsService {
         result.setDeleted(0);
         if (existing == null) {
             result.setCreateTime(LocalDateTime.now());
-            resultMapper.insert(result);
+            try {
+                resultMapper.insert(result);
+            } catch (DuplicateKeyException e) {
+                // 同运单并发分拣撞 uk_waybill：回读既有行按幂等更新，不整批中断
+                EmsSortResult concurrent = resultMapper.selectOne(new LambdaQueryWrapper<EmsSortResult>()
+                    .eq(EmsSortResult::getWaybillNo, intake.getWaybillNo()).last("LIMIT 1"));
+                if (concurrent != null) {
+                    result.setId(concurrent.getId());
+                    resultMapper.updateById(result);
+                }
+            }
         } else {
             resultMapper.updateById(result);
         }

@@ -11,6 +11,7 @@ import com.itxinfei.logistics.mapper.CustomerCreditMapper;
 import com.itxinfei.logistics.service.ICustomerCreditService;
 import com.itxinfei.logistics.service.ISettlementOrderService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -122,7 +123,18 @@ public class CustomerCreditServiceImpl extends ServiceImpl<CustomerCreditMapper,
             if (existing == null) {
                 credit.setCreateBy(operatorId);
                 credit.setCreateTime(now);
-                save(credit);
+                try {
+                    save(credit);
+                } catch (DuplicateKeyException e) {
+                    // 并发归集撞 uk_tenant_client：另一事务已落行，转更新既有行，不整批重建失败
+                    log.info("[客户价值] 并发归集撞唯一键，转更新: clientId={}", entry.getKey());
+                    CustomerCredit concurrent = lambdaQuery()
+                            .eq(CustomerCredit::getClientId, entry.getKey()).one();
+                    if (concurrent != null) {
+                        credit.setId(concurrent.getId());
+                        updateById(credit);
+                    }
+                }
             } else {
                 updateById(credit);
             }

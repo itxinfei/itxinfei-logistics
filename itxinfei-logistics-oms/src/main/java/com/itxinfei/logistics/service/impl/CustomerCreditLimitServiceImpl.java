@@ -12,6 +12,7 @@ import com.itxinfei.logistics.mapper.CustomerCreditLimitMapper;
 import com.itxinfei.logistics.service.ICustomerCreditLimitService;
 import com.itxinfei.logistics.service.ICustomerCreditLimitService.CustomerCreditLimitSummary;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -135,7 +136,12 @@ public class CustomerCreditLimitServiceImpl
         limit.setCreateTime(LocalDateTime.now());
         limit.setUpdateBy(operatorId);
         limit.setUpdateTime(LocalDateTime.now());
-        return save(limit);
+        try {
+            return save(limit);
+        } catch (DuplicateKeyException e) {
+            // 并发新建撞唯一键（uk_tenant_client）：按业务提示返回，不抛 500
+            throw new XfException("该客户已有授信额度配置，请直接修改");
+        }
     }
 
     @Override
@@ -161,7 +167,12 @@ public class CustomerCreditLimitServiceImpl
         upd.setRemark(limit.getRemark());
         upd.setUpdateBy(operatorId);
         upd.setUpdateTime(LocalDateTime.now());
-        return updateById(upd);
+        try {
+            return updateById(upd);
+        } catch (DuplicateKeyException e) {
+            // 并发改客户撞唯一键（uk_tenant_client）：目标客户已被其他配置占用
+            throw new XfException("目标客户已有授信额度配置");
+        }
     }
 
     @Override

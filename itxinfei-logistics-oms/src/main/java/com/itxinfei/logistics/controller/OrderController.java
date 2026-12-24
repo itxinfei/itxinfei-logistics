@@ -29,6 +29,7 @@ import com.itxinfei.logistics.service.IOrderCargoService;
 import com.itxinfei.logistics.service.IOrderLocationService;
 import com.itxinfei.logistics.service.IOrderService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -415,7 +416,19 @@ public class OrderController {
             orderLocationUpdate.setId(exist.getId());
             orderLocationService.getBaseMapper().updateById(orderLocationUpdate);
         } else {
-            orderLocationService.save(toLocationEntity(orderLocationDto));
+            try {
+                orderLocationService.save(toLocationEntity(orderLocationDto));
+            } catch (DuplicateKeyException e) {
+                // 并发上报位置撞唯一键（uk_order）：回读既有行更新，保证幂等不抛 500
+                OrderLocation concurrent = orderLocationService.getBaseMapper()
+                    .selectOne(new LambdaQueryWrapper<OrderLocation>().eq(OrderLocation::getOrderId, orderId));
+                if (concurrent != null) {
+                    OrderLocation upd = toLocationEntity(orderLocationDto);
+                    upd.setId(concurrent.getId());
+                    orderLocationService.getBaseMapper().updateById(upd);
+                }
+                log.warn("[订单] 位置并发写入触发唯一键，已转更新: orderId={}", orderId);
+            }
         }
         return orderLocationDto;
     }

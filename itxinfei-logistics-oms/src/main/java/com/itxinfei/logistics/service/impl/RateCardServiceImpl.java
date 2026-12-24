@@ -14,6 +14,7 @@ import com.itxinfei.logistics.service.IFeeItemService;
 import com.itxinfei.logistics.service.IRateCardService;
 import com.itxinfei.logistics.service.dto.RateCardPriceResult;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -76,7 +77,12 @@ public class RateCardServiceImpl extends ServiceImpl<RateCardMapper, RateCard> i
         }
         card.setUpdateBy(operator);
         card.setUpdateTime(LocalDateTime.now());
-        saveOrUpdate(card);
+        try {
+            saveOrUpdate(card);
+        } catch (DuplicateKeyException e) {
+            // 并发新建撞 uk_card_no：按业务提示返回，不抛 500
+            throw new IllegalArgumentException("费率卡编号已存在：" + card.getCardNo());
+        }
 
         // 明细整体覆盖：清理该卡旧明细（逻辑删），再逐条插入
         rateCardItemMapper.delete(new LambdaQueryWrapper<RateCardItem>()
