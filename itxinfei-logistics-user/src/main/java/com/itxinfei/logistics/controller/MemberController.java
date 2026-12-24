@@ -12,6 +12,7 @@ import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.common.utils.SensitiveMasker;
 import com.itxinfei.logistics.converter.MemberConverter;
 import com.itxinfei.logistics.entity.Member;
+import com.itxinfei.logistics.privacy.MemberPrivacyMasker;
 import com.itxinfei.logistics.service.IMemberService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -35,6 +36,10 @@ public class MemberController {
 
     @Autowired
     private MemberConverter memberConverter;
+
+    /** 输出层脱敏：三个开关存 sys_config，后台可改（默认不脱敏＝明文，见 MemberPrivacyMasker） */
+    @Autowired
+    private MemberPrivacyMasker memberPrivacyMasker;
 
     /**
      * 新增（管理端建档）。手机号为租户内唯一键，重复返回 400；新会员默认正常状态。
@@ -80,7 +85,7 @@ public class MemberController {
         if (member == null) {
             return null;
         }
-        return memberConverter.toDto(member);
+        return memberPrivacyMasker.mask(memberConverter.toDto(member));
     }
 
     /**
@@ -112,7 +117,7 @@ public class MemberController {
         Page<Member> pageResult = memberService.page(iPage, queryWrapper);
 
         return PageResponse.<MemberDTO>builder()
-                .items(memberConverter.toDtoList(pageResult.getRecords()))
+                .items(memberPrivacyMasker.maskList(memberConverter.toDtoList(pageResult.getRecords())))
                 .page(reqPage)
                 .pagesize(reqSize)
                 .pages(pageResult.getPages())

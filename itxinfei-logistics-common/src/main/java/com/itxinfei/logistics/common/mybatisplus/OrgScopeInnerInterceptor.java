@@ -40,7 +40,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * <p>范围来源：请求头 orgid（网关按 token-session 注入）只是主机构，不能当可见范围；真正的可见范围
  * （本机构+全部下级）由 {@link OrgScopeResolver} 调 auth {@code /internal/org/scope-org-ids} 计算，
- * 每请求解析一次并缓存在 {@link OrgScopeHolder}。resolver 返回 null＝鉴权不可用，按不加条件放行并告警（fail-open）。</p>
+ * 每请求解析一次并缓存在 {@link OrgScopeHolder}。resolver 不可用时的降级策略可配：
+ * 默认 {@code privacy.orgscope.fail-policy=open}（不加条件放行并计数告警，可用性优先），
+ * 后台改成 {@code strict} 后同类情况直接抛异常拦住请求（越权优先，安全应急用），约 30 秒全网生效。</p>
  *
  * <p>查询与写操作同口径：SELECT 在 {@code beforeQuery} 改写；UPDATE/DELETE 走 {@code beforePrepare}
  * （MyBatis-Plus 官方对写语句的改写阶段，只有这里能拿到最终 BoundSql），同样追加机构条件，
@@ -92,13 +94,25 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
     private final OrgScopeResolver resolver;
     private final Map<String, String> tableColumns;
 
+    /**
+     * 严格模式开关（2026-12-24）：sys_config {@code privacy.orgscope.fail-policy=strict} 时为 true。
+     * 每次判定读一次（{@link DynamicConfigService} 自带 30s TTL），保证后台改键后约 30 秒全网生效。
+     */
+    private final java.util.function.BooleanSupplier strictMode;
+
     public OrgScopeInnerInterceptor(OrgScopeResolver resolver) {
         this(resolver, DEFAULT_TABLE_COLUMNS);
     }
 
     public OrgScopeInnerInterceptor(OrgScopeResolver resolver, Map<String, String> tableColumns) {
+        this(resolver, tableColumns, () -> false);
+    }
+
+    public OrgScopeInnerInterceptor(OrgScopeResolver resolver, Map<String, String> tableColumns,
+                                     java.util.function.BooleanSupplier strictMode) {
         this.resolver = resolver;
         this.tableColumns = tableColumns;
+        this.strictMode = strictMode == null ? () -> false : strictMode;
     }
 
     @Override
@@ -147,11 +161,15 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
             return;
         }
         if (resolver == null) {
-            // 装配缺失：fail-open 放行，计数 + 只告警一次避免每请求刷屏
+            // 装配缺失：计数 + 只告警一次避免每请求刷屏；严格模式直接拦住请求
             FAIL_OPEN_RESOLVER_MISSING.increment();
             if (RESOLVER_MISSING_WARNED.compareAndSet(false, true)) {
-                log.warn("组织隔离未启用：OrgScopeResolver 缺失，后续请求不做机构过滤（fail-open），已累计 {} 次",
+                log.warn("组织隔离未启用：OrgScopeResolver 缺失，当前策略 {}，已累计 {} 次",
+                        strictMode.getAsBoolean() ? "strict" : "open（不做机构过滤）",
                         (long) FAIL_OPEN_RESOLVER_MISSING.count());
+            }
+            if (strictMode.getAsBoolean()) {
+                throw new IllegalStateException("组织数据范围解析不可用（strict 策略，拒绝放行）");
             }
             OrgScopeHolder.markNoFilter();
             return;
@@ -168,8 +186,12 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
             FAIL_OPEN_RESOLVE_ERROR.increment();
             long times = (long) FAIL_OPEN_RESOLVE_ERROR.count();
             if (times == 1L || times % WARN_INTERVAL == 0L) {
-                log.warn("组织数据范围解析失败，本次请求不做机构过滤（fail-open），累计 {} 次: userId={}, err={}",
-                        times, userId, e.getMessage());
+                log.warn("组织数据范围解析失败，累计 {} 次，当前策略 {}: userId={}, err={}",
+                        times, strictMode.getAsBoolean() ? "strict" : "open（本次不做机构过滤）",
+                        userId, e.getMessage());
+            }
+            if (strictMode.getAsBoolean()) {
+                throw new IllegalStateException("组织数据范围解析失败（strict 策略，拒绝放行）", e);
             }
             OrgScopeHolder.markNoFilter();
         }
@@ -198,7 +220,11 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
             FAIL_OPEN_SQL_PARSE_SKIP.increment();
             long times = (long) FAIL_OPEN_SQL_PARSE_SKIP.count();
             if (times == 1L || times % WARN_INTERVAL == 0L) {
-                log.warn("组织隔离跳过：SQL 解析失败（本次未加机构条件），累计 {} 次, err={}", times, e.getMessage());
+                log.warn("组织隔离跳过：SQL 解析失败（本次未加机构条件），累计 {} 次，策略 {}，err={}",
+                        times, strictMode.getAsBoolean() ? "strict" : "open", e.getMessage());
+            }
+            if (strictMode.getAsBoolean()) {
+                throw new IllegalStateException("组织隔离 SQL 解析失败（strict 策略，拒绝放行）", e);
             }
             return null;
         }
@@ -248,7 +274,11 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
             FAIL_OPEN_SQL_PARSE_SKIP.increment();
             long times = (long) FAIL_OPEN_SQL_PARSE_SKIP.count();
             if (times == 1L || times % WARN_INTERVAL == 0L) {
-                log.warn("组织隔离跳过：写操作 SQL 解析失败（本次未加机构条件），累计 {} 次, err={}", times, e.getMessage());
+                log.warn("组织隔离跳过：写操作 SQL 解析失败（本次未加机构条件），累计 {} 次，策略 {}，err={}",
+                        times, strictMode.getAsBoolean() ? "strict" : "open", e.getMessage());
+            }
+            if (strictMode.getAsBoolean()) {
+                throw new IllegalStateException("组织隔离写操作 SQL 解析失败（strict 策略，拒绝放行）", e);
             }
         }
         return null;

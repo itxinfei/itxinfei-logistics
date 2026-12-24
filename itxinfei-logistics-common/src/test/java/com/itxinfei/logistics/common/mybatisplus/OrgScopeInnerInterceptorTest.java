@@ -14,6 +14,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -121,5 +122,28 @@ class OrgScopeInnerInterceptorTest {
 
         emptyResolver.ensureDecided();
         assertEquals(List.of(), OrgScopeHolder.effective());
+    }
+
+    @Test
+    @DisplayName("strict 策略：resolver 抛异常直接拦住请求（不放行）")
+    void strictModeRejectsOnResolveFailure() {
+        OrgScopeInnerInterceptor strict = new OrgScopeInnerInterceptor(userId -> {
+            throw new IllegalStateException("auth down");
+        }, OrgScopeInnerInterceptor.DEFAULT_TABLE_COLUMNS, () -> true);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("userid", "10");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+        assertThrows(IllegalStateException.class, strict::ensureDecided);
+        assertNull(OrgScopeHolder.effective());
+    }
+
+    @Test
+    @DisplayName("strict 策略：SQL 解析失败也拦住请求")
+    void strictModeRejectsOnSqlParseFailure() {
+        OrgScopeInnerInterceptor strict = new OrgScopeInnerInterceptor(userId -> List.of(1L),
+                OrgScopeInnerInterceptor.DEFAULT_TABLE_COLUMNS, () -> true);
+        assertThrows(IllegalStateException.class,
+                () -> strict.rewrite("SELEKT * FROM oms_order", List.of(1L)));
     }
 }

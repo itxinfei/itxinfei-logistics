@@ -7,10 +7,13 @@ import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerIntercept
 import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
 import com.itxinfei.logistics.common.context.OrgScopeResolver;
 import com.itxinfei.logistics.common.context.TenantResolver;
+import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
+import com.itxinfei.logistics.common.config.dynamic.PrivacyConfigKeys;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.mybatisplus.OrgScopeInnerInterceptor;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.LongValue;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.util.StringUtils;
@@ -24,12 +27,20 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 public class MybatisPlusConfig {
 
     @Bean
-    public MybatisPlusInterceptor mybatisPlusInterceptor(OrgScopeResolver orgScopeResolver) {
+    public MybatisPlusInterceptor mybatisPlusInterceptor(
+            OrgScopeResolver orgScopeResolver,
+            ObjectProvider<DynamicConfigService> dynamicConfigProvider) {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
         // 多租户插件必须排在分页插件之前
         interceptor.addInnerInterceptor(new TenantLineInnerInterceptor(new WorkTenantLineHandler()));
         // FEAT-022 组织行级隔离：只覆盖核心业务列表相关表，见 OrgScopeInnerInterceptor.DEFAULT_TABLE_COLUMNS
-        interceptor.addInnerInterceptor(new OrgScopeInnerInterceptor(orgScopeResolver));
+        // fail-policy 读 sys_config（open/strict），后台可改、约 30 秒生效，缺省 open 保持可用性优先
+        interceptor.addInnerInterceptor(new OrgScopeInnerInterceptor(
+                orgScopeResolver,
+                OrgScopeInnerInterceptor.DEFAULT_TABLE_COLUMNS,
+                () -> dynamicConfigProvider.getIfAvailable() != null
+                        && "strict".equalsIgnoreCase(dynamicConfigProvider.getIfAvailable()
+                        .get(PrivacyConfigKeys.ORGSCOPE_FAIL_POLICY, "open"))));
         interceptor.addInnerInterceptor(new PaginationInnerInterceptor(DbType.MYSQL));
         return interceptor;
     }
