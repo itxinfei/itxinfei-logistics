@@ -350,7 +350,18 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
         plan.setConfirmedBy(operatorId());
         plan.setConfirmTime(LocalDateTime.now());
         plan.setRemark(dto.getRemark());
-        baseMapper.insert(plan);
+        try {
+            baseMapper.insert(plan);
+        } catch (DuplicateKeyException dup) {
+            // uk_tenant_task(task_id)：两个事务可同时通过上面的 findActiveByTaskId 预检，
+            // 后插的一方撞唯一键。视为并发重复确认，回读既有方案幂等返回，不整单回滚成 500。
+            WorkLoadPlan concurrent = findActiveByTaskId(taskId);
+            if (concurrent != null) {
+                log.info("运输任务[{}]并发确认配载方案，幂等返回既有方案[{}]", taskId, concurrent.getPlanNo());
+                return detail(concurrent.getId());
+            }
+            throw new XfException("该运输任务已生成配载方案，请刷新后查看", 400);
+        }
 
         // 7) 回写清单行 planId/taskId（uk_tenant_plan_order：同 plan 内 transportOrderId 去重）
         Map<Long, WorkLoadPlanOrder> distinctOrders = new LinkedHashMap<>();
