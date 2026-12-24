@@ -20,7 +20,7 @@ public final class PageResponses {
         return (page == null || page < 1) ? 1 : page;
     }
 
-    /** 每页条数兜底默认��� */
+    /** 每页条数兜底默认值 */
     public static final int DEFAULT_PAGE_SIZE = 10;
 
     /** 每页条数上限：与 itxinfei-logistics-common PageQuery 口径一致，防止 pageSize=100000 打穿内存与下游SQL */

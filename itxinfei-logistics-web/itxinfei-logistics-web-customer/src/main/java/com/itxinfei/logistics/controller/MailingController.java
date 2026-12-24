@@ -512,12 +512,27 @@ public class MailingController {
         CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = CustomerXfCompletableFuture.areaMapFuture(areaFeign, null, areaIdSet);
         Map<Long, AreaDTO> areaMap = areaMapFuture.get();
 
-        stringBuffer.append(areaMap.get(province).getName());
-        stringBuffer.append(areaMap.get(city).getName());
-        stringBuffer.append(areaMap.get(county).getName());
-        stringBuffer.append(orderDTO.getReceiverAddress());
+        appendPart(stringBuffer, areaName(areaMap, province));
+        appendPart(stringBuffer, areaName(areaMap, city));
+        appendPart(stringBuffer, areaName(areaMap, county));
+        appendPart(stringBuffer, orderDTO.getReceiverAddress());
 
         return stringBuffer.toString();
+    }
+
+    /**
+     * 拼接地址段：null/空白跳过，避免 {@code StringBuffer.append((String) null)} 写出字面「null」。
+     */
+    private void appendPart(StringBuffer target, String part) {
+        if (part != null && !part.isBlank()) {
+            target.append(part);
+        }
+    }
+
+    /** 区划名：未命中返回空串（原写法在 areaMap 缺项时 NPE） */
+    private String areaName(Map<Long, AreaDTO> areaMap, Long areaId) {
+        AreaDTO area = areaId == null ? null : areaMap.get(areaId);
+        return area == null || area.getName() == null ? "" : area.getName();
     }
 
     /**
@@ -767,10 +782,10 @@ public class MailingController {
         CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = CustomerXfCompletableFuture.areaMapFuture(areaFeign, null, areaIdSet);
         Map<Long, AreaDTO> areaMap = areaMapFuture.get();
 
-        stringBuffer.append(areaMap.get(province).getName());
-        stringBuffer.append(areaMap.get(city).getName());
-        stringBuffer.append(areaMap.get(county).getName());
-        stringBuffer.append(orderDTO.getSenderAddress());
+        appendPart(stringBuffer, areaName(areaMap, province));
+        appendPart(stringBuffer, areaName(areaMap, city));
+        appendPart(stringBuffer, areaName(areaMap, county));
+        appendPart(stringBuffer, orderDTO.getSenderAddress());
 
         return stringBuffer.toString();
     }

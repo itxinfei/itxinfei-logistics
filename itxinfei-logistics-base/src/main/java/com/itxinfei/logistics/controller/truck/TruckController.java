@@ -3,6 +3,7 @@ package com.itxinfei.logistics.controller.truck;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.itxinfei.logistics.DTO.truck.TruckDto;
 import com.itxinfei.logistics.common.utils.Constant;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.controller.support.IdConverter;
@@ -81,24 +82,29 @@ public class TruckController {
                                              @RequestParam(name = "fleetId", required = false) String fleetId,
                                              @RequestParam(name = "fleetName", required = false) String fleetName) {
         Long truckTypeIdValue = IdConverter.toLong(truckTypeId);
+        // 分页参数统一走 PageQuery：既防 page=0/超大 pageSize 打穿，也让回显值与实际查询口径一致（R-base-011）
+        int normalizedPage = PageQuery.normalizePage(page, pageSize);
+        int normalizedSize = PageQuery.normalizeSize(page, pageSize);
         IPage<XfTruck> truckPage;
         if (StringUtils.isNotBlank(fleetName) && StringUtils.isBlank(fleetId)) {
             // 按车队名称模糊查询：先查匹配的车队，再按车队ID列表查车辆
-            // 车辆页按车队名筛选，只取启用状态的车队
-            IPage<XfFleet> fleetPage = fleetService.findByPage(1, 1000, fleetName, null, null,
-                    Constant.DATA_DEFAULT_STATUS);
+            // 车辆页按车队名筛选，只取启用状态的车队。
+            // 车队规模有限，取满页上限即可覆盖；原硬编码 1000 超过 PageQuery 每页 500 的封顶口径（R-base-011）
+            IPage<XfFleet> fleetPage = fleetService.findByPage(PageQuery.DEFAULT_PAGE, PageQuery.MAX_PAGE_SIZE,
+                    fleetName, null, null, Constant.DATA_DEFAULT_STATUS);
             List<Long> fleetIds = fleetPage.getRecords().stream()
                     .map(XfFleet::getId)
                     .toList();
-            truckPage = truckService.findByPageByFleetIds(page, pageSize, truckTypeIdValue, licensePlate, fleetIds);
+            truckPage = truckService.findByPageByFleetIds(normalizedPage, normalizedSize, truckTypeIdValue,
+                    licensePlate, fleetIds);
         } else {
-            truckPage = truckService.findByPage(page, pageSize, truckTypeIdValue, licensePlate,
+            truckPage = truckService.findByPage(normalizedPage, normalizedSize, truckTypeIdValue, licensePlate,
                     IdConverter.toLong(fleetId));
         }
         List<TruckDto> dtoList = new ArrayList<>();
         truckPage.getRecords().forEach(xfTruck -> dtoList.add(toDto(xfTruck)));
-        return PageResponse.<TruckDto>builder().items(dtoList).pagesize(pageSize).page(page).counts(truckPage.getTotal())
-                .pages(truckPage.getPages()).build();
+        return PageResponse.<TruckDto>builder().items(dtoList).pagesize(normalizedSize).page(normalizedPage)
+                .counts(truckPage.getTotal()).pages(truckPage.getPages()).build();
     }
 
     /**

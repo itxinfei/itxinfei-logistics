@@ -5,6 +5,7 @@ import com.itxinfei.logistics.DTO.truck.TruckFuelDto;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.truck.TruckFuelFeign;
+import com.itxinfei.logistics.util.FormValueParser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -95,38 +96,13 @@ public class TruckFuelController {
      */
     private TruckFuelDto toDto(Map<String, Object> body) {
         TruckFuelDto dto = new TruckFuelDto();
-        dto.setTruckId(asString(body.get("truckId")));
-        dto.setFuelDate(asLocalDate(body.get("fuelDate")));
-        dto.setMileage(asBigDecimal(body.get("mileage")));
-        dto.setFuelVolume(asBigDecimal(body.get("fuelVolume")));
-        dto.setAmount(asBigDecimal(body.get("amount")));
-        dto.setSource(asInteger(body.get("source")));
-        dto.setRemark(asString(body.get("remark")));
+        dto.setTruckId(FormValueParser.str(body.get("truckId")));
+        dto.setFuelDate(FormValueParser.localDate(body.get("fuelDate"), "加油日期"));
+        dto.setMileage(FormValueParser.decimal(body.get("mileage"), "里程"));
+        dto.setFuelVolume(FormValueParser.decimal(body.get("fuelVolume"), "加油量"));
+        dto.setAmount(FormValueParser.decimal(body.get("amount"), "金额"));
+        dto.setSource(FormValueParser.integer(body.get("source"), "数据来源"));
+        dto.setRemark(FormValueParser.str(body.get("remark")));
         return dto;
-    }
-
-    private String asString(Object value) {
-        return value == null ? null : String.valueOf(value);
-    }
-
-    private Integer asInteger(Object value) {
-        if (value == null) {
-            return null;
-        }
-        return value instanceof Number number ? number.intValue() : Integer.valueOf(String.valueOf(value));
-    }
-
-    private LocalDate asLocalDate(Object value) {
-        String text = asString(value);
-        return text == null || text.isBlank() ? null : LocalDate.parse(text);
-    }
-
-    private java.math.BigDecimal asBigDecimal(Object value) {
-        if (value == null) {
-            return null;
-        }
-        return value instanceof Number number
-                ? java.math.BigDecimal.valueOf(number.doubleValue())
-                : new java.math.BigDecimal(String.valueOf(value));
     }
 }

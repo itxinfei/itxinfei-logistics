@@ -228,22 +228,39 @@ public class PickupDispatchDetailDTO implements Serializable {
         dto.actualWeight = orderInfoDTO.getActualWeight();
 
         StringBuffer senderAddress = new StringBuffer();
-        senderAddress.append(areaMap.containsKey(parseLong(orderInfoDTO.getSenderProvinceId())) ? areaMap.get(parseLong(orderInfoDTO.getSenderProvinceId())).getName() : "");
-        senderAddress.append(areaMap.containsKey(parseLong(orderInfoDTO.getSenderCityId())) ? areaMap.get(parseLong(orderInfoDTO.getSenderCityId())).getName() : "");
-        senderAddress.append(areaMap.containsKey(parseLong(orderInfoDTO.getSenderCountyId())) ? areaMap.get(parseLong(orderInfoDTO.getSenderCountyId())).getName() : "");
-        senderAddress.append(orderInfoDTO.getSenderAddress());
+        appendPart(senderAddress, areaName(areaMap, orderInfoDTO.getSenderProvinceId()));
+        appendPart(senderAddress, areaName(areaMap, orderInfoDTO.getSenderCityId()));
+        appendPart(senderAddress, areaName(areaMap, orderInfoDTO.getSenderCountyId()));
+        appendPart(senderAddress, orderInfoDTO.getSenderAddress());
         dto.sender = AddressInfoDTO.builder().name(SensitiveMasker.maskName(orderInfoDTO.getSenderName())).phoneNumber(SensitiveMasker.maskPhone(orderInfoDTO.getSenderPhone())).address(senderAddress.toString()).build();
 
 
         StringBuffer receiverAddress = new StringBuffer();
-        receiverAddress.append(areaMap.containsKey(parseLong(orderInfoDTO.getReceiverProvinceId())) ? areaMap.get(parseLong(orderInfoDTO.getReceiverProvinceId())).getName() : "");
-        receiverAddress.append(areaMap.containsKey(parseLong(orderInfoDTO.getReceiverCityId())) ? areaMap.get(parseLong(orderInfoDTO.getReceiverCityId())).getName() : "");
-        receiverAddress.append(areaMap.containsKey(parseLong(orderInfoDTO.getReceiverCountyId())) ? areaMap.get(parseLong(orderInfoDTO.getReceiverCountyId())).getName() : "");
-        receiverAddress.append(orderInfoDTO.getReceiverAddress());
+        appendPart(receiverAddress, areaName(areaMap, orderInfoDTO.getReceiverProvinceId()));
+        appendPart(receiverAddress, areaName(areaMap, orderInfoDTO.getReceiverCityId()));
+        appendPart(receiverAddress, areaName(areaMap, orderInfoDTO.getReceiverCountyId()));
+        appendPart(receiverAddress, orderInfoDTO.getReceiverAddress());
         dto.receiver = AddressInfoDTO.builder().name(SensitiveMasker.maskName(orderInfoDTO.getReceiverName())).phoneNumber(SensitiveMasker.maskPhone(orderInfoDTO.getReceiverPhone())).address(receiverAddress.toString()).build();
         return dto;
     }
 
+
+    /**
+     * 拼接地址段：null/空白直接跳过，避免 {@code StringBuffer.append((String) null)} 写出字面「null」
+     * 污染地址展示（R-web-courier-004）。
+     */
+    private static void appendPart(StringBuffer target, String part) {
+        if (part != null && !part.isBlank()) {
+            target.append(part);
+        }
+    }
+
+    /** 区划名：id 非法或未命中返回空串（不再走三元内联，减少重复解析） */
+    private static String areaName(Map<Long, AreaDTO> areaMap, String areaId) {
+        Long id = parseLong(areaId);
+        AreaDTO area = id == null ? null : areaMap.get(id);
+        return area == null ? "" : StringUtils.defaultString(area.getName());
+    }
 
     private static Long parseLong(String value) {
         if (StringUtils.isNotBlank(value)) {

@@ -4,6 +4,7 @@ import com.itxinfei.logistics.common.context.AsyncRequestHeaders;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import feign.RequestInterceptor;
 import feign.RequestTemplate;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -27,6 +28,7 @@ import jakarta.servlet.http.HttpServletRequest;
  * {@code META-INF/spring/...AutoConfiguration.imports} 注册为 Bean（各服务启动类扫描根不一，
  * 单靠组件扫描会静默漏装配）。</p>
  */
+@Slf4j
 public class RequestHeaderInterceptor implements RequestInterceptor {
     @Override
     public void apply(RequestTemplate template) {
@@ -50,7 +52,9 @@ public class RequestHeaderInterceptor implements RequestInterceptor {
                 template.header("token", token);
             }
         } catch (Exception e) {
-            // 非 Web 上下文且无异步快照（如纯定时任务）时忽略，不影响调用
+            // 非 Web 上下文且无异步快照（如纯定时任务）时忽略，不影响调用；
+            // 保留 debug 日志，便于排查「明明有请求头却没透传」的疑难场景（R-common-014）
+            log.debug("[Feign头透传] 上下文不可用，跳过身份头注入: {}", e.getMessage());
         }
     }
 

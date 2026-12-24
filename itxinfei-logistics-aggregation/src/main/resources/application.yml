@@ -37,6 +37,14 @@ spring:
         file-extension: yml
         username: ${NACOS_USERNAME:nacos}
         password: ${NACOS_PASSWORD:123456}
+    openfeign:
+      # Feign 超时收口（R-agg-002）：对齐 auth/work/dispatch/web 四端口径；此前无配置走默认读超时 60s，
+      # 下游抖动会长时间占用业务线程。个别慢接口可按 client 名细粒度覆盖。
+      client:
+        config:
+          default:
+            connect-timeout: 3000
+            read-timeout: 5000
   # 数据源：单库 xinfei_tms（本模块 pom 直接依赖 druid-spring-boot-3-starter，数据源本地声明，
   # 口径对齐 itxinfei-logistics-work/itxinfei-logistics-oms 单库多租户标准模式。Nacos itxinfei-logistics-aggregation.yml 仅存的
   # spring.datasource.db-name 键在本模块无消费者，属待清理残留）
