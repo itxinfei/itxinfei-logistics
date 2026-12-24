@@ -49,10 +49,12 @@ public class IdWorker {
     private final static long timestampLeftShift = sequenceBits + workerIdBits + datacenterIdBits;
 
     private final static long sequenceMask = -1L ^ (-1L << sequenceBits);
-    /* 上次生产id时间戳 */
+    /* 上次生产id时间戳（static：同 JVM 多实例共享序号，避免两实例同毫秒各自从 0 起算撞号） */
     private static long lastTimestamp = -1L;
-    // 0，并发控制
-    private long sequence = 0L;
+    /** 序号推进锁：nextId 操作的是 static 状态，实例级 synchronized 挡不住同 JVM 的另一个实例 */
+    private static final Object ID_LOCK = new Object();
+    // 0，并发控制（与 lastTimestamp 同为 static，跨实例连续递增）
+    private static long sequence = 0L;
 
     private final long workerId;
     // 数据标识id部分
@@ -83,29 +85,29 @@ public class IdWorker {
      *
      * @return
      */
-    public synchronized long nextId() {
-        long timestamp = timeGen();
-        if (timestamp < lastTimestamp) {
-            throw new RuntimeException(String.format("Clock moved backwards.  Refusing to generate id for %d milliseconds", lastTimestamp - timestamp));
-        }
-
-        if (lastTimestamp == timestamp) {
-            // 当前毫秒内，则+1
-            sequence = (sequence + 1) & sequenceMask;
-            if (sequence == 0) {
-                // 当前毫秒内计数满了，则等待下一秒
-                timestamp = tilNextMillis(lastTimestamp);
+    public long nextId() {
+        synchronized (ID_LOCK) {
+            long timestamp = timeGen();
+            if (timestamp < lastTimestamp) {
+                throw new RuntimeException(String.format("Clock moved backwards.  Refusing to generate id for %d milliseconds", lastTimestamp - timestamp));
             }
-        } else {
-            sequence = 0L;
-        }
-        lastTimestamp = timestamp;
-        // ID偏移组合生成最终的ID，并返回ID
-        long nextId = ((timestamp - twepoch) << timestampLeftShift)
-                | (datacenterId << datacenterIdShift)
-                | (workerId << workerIdShift) | sequence;
 
-        return nextId;
+            if (lastTimestamp == timestamp) {
+                // 当前毫秒内，则+1
+                sequence = (sequence + 1) & sequenceMask;
+                if (sequence == 0) {
+                    // 当前毫秒内计数满了，则等待下一秒
+                    timestamp = tilNextMillis(lastTimestamp);
+                }
+            } else {
+                sequence = 0L;
+            }
+            lastTimestamp = timestamp;
+            // ID偏移组合生成最终的ID，并返回ID
+            return ((timestamp - twepoch) << timestampLeftShift)
+                    | (datacenterId << datacenterIdShift)
+                    | (workerId << workerIdShift) | sequence;
+        }
     }
 
     private long tilNextMillis(final long lastTimestamp) {
