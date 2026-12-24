@@ -217,7 +217,8 @@ resilience4j:
   circuitbreaker:
     configs:
       default:
-        sliding-window-type: count
+        # Resilience4j 枚举值为 COUNT_BASED / TIME_BASED（大写），写成 count 会导致配置绑定失败、网关起不来
+        sliding-window-type: COUNT_BASED
         sliding-window-size: 20
         minimum-number-of-calls: 20
         failure-rate-threshold: 50
