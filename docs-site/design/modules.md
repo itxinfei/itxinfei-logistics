@@ -27,9 +27,9 @@
 | 子模块 | 端口 | 面向 |
 | --- | --- | --- |
 | `web-manager` | 8161 | 管理端 |
-| `web-customer` | 8162 | 客户端 |
-| `web-driver` | 8163 | 司机端 |
-| `web-courier` | 8164 | 快递员端 |
+| `web-driver` | 8162 | 司机端 |
+| `web-courier` | 8163 | 快递员端 |
+| `web-customer` | 8164 | 客户端 |
 
 ## 支撑库（不单独部署）
 

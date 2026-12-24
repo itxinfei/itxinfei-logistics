@@ -69,9 +69,9 @@
 | gateway | 8760 | `/api/**` 统一入口 |
 | auth | 9000 | `/api/auth/**`、`/api/v1/**` |
 | web-manager | 8161 | `/api/manager/**` |
-| web-customer | 8162 | 客户端 BFF |
-| web-driver | 8163 | 司机端 BFF |
-| web-courier | 8164 | 快递员端 BFF |
+| web-driver | 8162 | 司机端 BFF |
+| web-courier | 8163 | 快递员端 BFF |
+| web-customer | 8164 | 客户端 BFF |
 | base | 8185 | 基础数据 |
 | oms | 8186 | 订单 |
 | work | 8187 | 作业 |
