@@ -7,7 +7,7 @@
 ```text
 展示层   管理端 Vue3 + 移动三端 uni-app
 网关层   Spring Cloud Gateway（Sa-Token 鉴权）
-服务层   11 个业务服务 + 4 个 BFF 端（Nacos 注册与配置）
+服务层   11 个业务服务（含 gateway / auth / aggregation）+ 4 个 BFF 端（Nacos 注册与配置）
 数据层   MySQL 8.4 单库分域 + Redis 缓存会话 + RabbitMQ 消息
 ```
 
@@ -16,9 +16,9 @@
 | 层 | 组成 | 职责 |
 | --- | --- | --- |
 | 接入层 | `gateway`(:8760)、`auth`(:9000)、`web-*`(:8161~8164) | 统一路由、鉴权、BFF 聚合 |
-| 业务服务层 | `oms` / `dispatch` / `work` / `base` / `netty` / `user` / `file-server` / `optimizer` | 领域服务，各自注册到 Nacos |
+| 业务服务层 | `aggregation` / `oms` / `dispatch` / `work` / `base` / `netty` / `user` / `file-server` / `optimizer` | 领域服务，各自注册到 Nacos |
 | 数据层 | MySQL 8.4.13 / Redis 8.10.3 / RabbitMQ 4.4.1 | 持久化、缓存、消息总线 |
-| 支撑层 | `common` / `service-api` / `service-state` / `aggregation` | 公共组件、Feign 契约、状态机、聚合查询 |
+| 支撑层 | `common` / `service-api` / `service-state` | 公共组件、Feign 契约、状态机 |
 
 ## 五条架构原则
 

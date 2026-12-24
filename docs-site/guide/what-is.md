@@ -68,7 +68,7 @@
 | --- | --- | --- |
 | MySQL | 8.4.13 | 业务库（单库多租户 `xinfei_tms`） |
 | Redis | 8.10.3 | 会话、缓存、验证码、限流 |
-| Nacos | — | 注册中心 + 配置中心 |
+| Nacos | 3.3.1 | 注册中心 + 配置中心（`deploy/middleware/docker-compose.infra.yml` 镜像 tag） |
 | RabbitMQ | 4.4.1 | 跨域事件、轨迹异步分发 |
 | XXL-Job | — | 分布式定时调度 |
 | RustFS / MinIO | — | 对象存储（附件、POD 照片） |

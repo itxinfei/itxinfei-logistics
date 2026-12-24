@@ -15,7 +15,7 @@
 | --- | --- | --- |
 | MySQL | 3306 | 单库 `xinfei_tms`，建议开启 binlog 与慢日志 |
 | Redis | 6379 | 设密码，禁用公网直连 |
-| Nacos | 8848 / 9848 | 3.x 必须同时放通 9848（gRPC） |
+| Nacos | 8848 / 9848 / 9849 | 3.x 必须同时放通 9848 与 9849（gRPC） |
 | RabbitMQ | 5672 / 15672 | 管理台不要暴露公网 |
 | XXL-Job | 执行器 9998 / 8999 | base 执行器 :9998、dispatch 执行器 :8999；调度中心按需另部署 |
 | 对象存储 | 9000 | RustFS / MinIO，存 POD 照片 |
@@ -66,6 +66,19 @@ auth → base → oms → work → user → dispatch → aggregation → netty �
 密码不要写进镜像，用环境变量或配置中心注入。
 
 ## 三、前端
+
+### H5 容器与端口
+
+生产部署用 4 个静态托管容器承载前端，合计 19 个容器（15 个应用 + 4 个 H5）：
+
+| 容器 | 宿主端口 | 反代目标 | 产物 |
+| --- | --- | --- | --- |
+| `itxinfei-logistics-admin-h5` | 8081 | `web-manager:8161` | 管理端 Vue3 `dist/` |
+| `itxinfei-logistics-driver-h5` | 8082 | `web-driver:8162` | uni-app 司机端 |
+| `itxinfei-logistics-courier-h5` | 8083 | `web-courier:8163` | uni-app 快递员端 |
+| `itxinfei-logistics-customer-h5` | 8084 | `web-customer:8164` | uni-app 客户端 |
+
+容器内监听 80，nginx 托管静态产物并把 `/prod-api` 反代到网关 `/api`。真源 `deploy/apps/docker-compose.app.yml`。
 
 ### 管理端
 

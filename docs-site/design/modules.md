@@ -1,6 +1,6 @@
 # 服务划分
 
-根 `pom.xml` 实测 **15 个 Maven 模块**：11 个可部署服务 + 4 个支撑库（其中 `web` 内含 4 个端）。
+根 `pom.xml` 实测 **15 个 Maven 模块**：11 个可部署服务 + 1 个 BFF 聚合模块 `web`（内含 4 个端）+ 3 个支撑库。
 
 下表模块名省略统一前缀 `itxinfei-logistics-`，例如 `gateway` 即 `itxinfei-logistics-gateway`。
 

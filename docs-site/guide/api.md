@@ -16,8 +16,10 @@
 | `/api/file/**` | file-server(:8195) |
 | `/api/dispatch-service/**` | dispatch(:8190) |
 | `/api/share/**` | oms(:8186) |
+| `/api/geo/**` | web-manager(:8161)，StripPrefix=**1** |
+| `/api/staff/**` | auth(:9000)，StripPrefix=**1** |
 
-网关 `StripPrefix=2`，即 `/api/manager/xxx` 到后端是 `/xxx`。
+网关默认 `StripPrefix=2`（`/api/manager/xxx` → 后端 `/xxx`）；`/api/geo/**`、`/api/staff/**` 为 **1**（→ 后端 `/geo/xxx`、`/staff/xxx`）。
 
 ## 统一响应
 
@@ -37,7 +39,7 @@
 | 403 | 无权限 |
 | 500 | 服务端异常（部分接口会返回业务降级信息） |
 
-分页接口额外返回 `page`、`pagesize`、`count`、`pages`。
+分页接口额外返回 `page`、`pagesize`、`counts`、`pages`，数据列表在 `items`。
 
 ## 鉴权
 
@@ -104,9 +106,9 @@ token: <上一步返回的 token>
 | --- | --- |
 | 油耗报表 | `GET /api/manager/truck-fuel/report` |
 | 车辆利用率 | `GET /api/manager/report/truck-utilization` |
-| 客户价值 | `GET /api/manager/report/customer-credit/page?pageNum=1&pageSize=5` |
-| 司机绩效 | `GET /api/manager/kpi/driver/page?pageNum=1&pageSize=5` |
-| 承运商绩效 | `GET /api/manager/kpi/carrier/page?pageNum=1&pageSize=5` |
+| 客户价值 | `GET /api/manager/report/customer-credit/page?page=1&pageSize=5` |
+| 司机绩效 | `GET /api/manager/kpi/driver/page?page=1&pageSize=5` |
+| 承运商绩效 | `GET /api/manager/kpi/carrier/page?page=1&pageSize=5` |
 | 应收账龄 | `GET /api/manager/freight-bill/receivable-aging` |
 
 ::: tip 参数与响应以实际为准

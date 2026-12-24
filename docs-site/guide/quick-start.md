@@ -35,7 +35,7 @@ services:
     image: nacos/nacos-server:v3.3.1
     environment:
       MODE: standalone
-    ports: ["8848:8848", "9848:9848"]
+    ports: ["8848:8848", "9848:9848", "9849:9849"]
 
   rabbitmq:
     image: rabbitmq:4.4.1-management
@@ -151,7 +151,7 @@ node node_modules/vite/bin/vite.js preview --mode demo --port 4173
 
 ## 常见问题
 
-- **Nacos 起不来**：确认 8848 与 9848 都放通（3.x 需要 9848 gRPC 端口）
+- **Nacos 起不来**：确认 8848、9848、9849 都放通（3.x 需要 9848/9849 gRPC 端口）
 - **服务注册不上**：检查 `spring.cloud.nacos.discovery` 配置与命名空间是否一致
 - **登录 401**：token 头名是 `token`，不是 `Authorization: Bearer`
 - **前端 404**：API 基址要带网关前缀 `/api`，不是直连业务服务端口
