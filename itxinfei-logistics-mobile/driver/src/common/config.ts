@@ -10,7 +10,9 @@ export const GATEWAY =
   (typeof window !== 'undefined' ? window.location.origin : '') + '/prod-api'
 // #endif
 // #ifndef H5
-export const GATEWAY = 'http://192.168.20.88:8760/api'
+// App / 小程序原生包：网关地址由构建期环境变量 VITE_GATEWAY 注入，缺省回落本机占位；
+// 内网部署在 .env 或构建参数中显式指定，源码不写死内网地址。
+export const GATEWAY = import.meta.env.VITE_GATEWAY || 'http://localhost:8760/api'
 // #endif
 
 // 修改点：司机端前缀改为 /web-driver

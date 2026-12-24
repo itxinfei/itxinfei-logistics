@@ -759,7 +759,7 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
             throw exceptionHappend("发件人地址不正确");
         }
 
-        log.info("根据地址{}获取对应的坐标值{}",address,location);
+        log.info("地址解析完成，坐标={}", location);
 
         // 根据经纬度坐标获取对应的区县检查通过百度地图获取的区域是否和下单时选择的区域一致
         Map map = getLocationByPositionCached(location);// 根据经纬度获取对应的区域信息（从百度官方获取，走缓存）
@@ -893,7 +893,7 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
             throw exceptionHappend("收件人地址不正确");
         }
 
-        log.info("根据地址{}获取对应的坐标值{}",address,location);
+        log.info("地址解析完成，坐标={}", location);
 
         // 根据经纬度获取对应的区县检查通过百度地图获取的区域是否和下单时选择的区域一致
         Map map = getLocationByPositionCached(location);// 根据经纬度获取对应的区域信息（从百度官方获取，走缓存）

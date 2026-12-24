@@ -25,6 +25,7 @@ import com.itxinfei.logistics.auth.mapper.CoreOrgMapper;
 import com.itxinfei.logistics.auth.mapper.CoreStationMapper;
 import com.itxinfei.logistics.auth.mapper.RoleMapper;
 import com.itxinfei.logistics.common.utils.PageQuery;
+import com.itxinfei.logistics.common.utils.SensitiveMasker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -529,17 +530,17 @@ public class UserService {
         if (isChannelMode()) {
             try {
                 dispatchSmsFeign.send(mobile, smsContent(code));
-                SMS_LOG.info("[短信验证码] 已发送: mobile={}", mobile);
+                SMS_LOG.info("[短信验证码] 已发送: mobile={}", SensitiveMasker.maskMobile(mobile));
                 return null;
             } catch (Exception e) {
                 // 通道故障兜底：把固定码写回同一 Redis 键，保证"发的码"与"校验的码"一致（原实现只返回固定码不写 Redis，会导致永远校验不过）
-                SMS_LOG.warn("[短信验证码] 通道发送失败，降级为固定码并写回 Redis: mobile={}", mobile, e);
+                SMS_LOG.warn("[短信验证码] 通道发送失败，降级为固定码并写回 Redis: mobile={}", SensitiveMasker.maskMobile(mobile), e);
                 stringRedisTemplate.opsForValue().set(key, DEV_VERIFY_CODE, Duration.ofMinutes(5));
                 return DEV_VERIFY_CODE;
             }
         }
         // log 模式（默认）：不连任何网关，把整条短信打到后台日志
-        SMS_LOG.info("[模拟短信] 接收号码={} 内容={}", mobile, smsContent(code));
+        SMS_LOG.info("[模拟短信] 接收号码={} 内容={}", SensitiveMasker.maskMobile(mobile), smsContent(code));
         return null;
     }
 

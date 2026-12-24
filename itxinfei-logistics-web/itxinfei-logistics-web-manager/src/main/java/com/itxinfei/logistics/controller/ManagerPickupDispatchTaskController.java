@@ -309,7 +309,7 @@ public class ManagerPickupDispatchTaskController {
                 successCount++;
             } catch (Exception e) {
                 log.warn("按村批量指派失败 orderId={}", orderId, e);
-                failures.add(orderId + ": " + e.getMessage());
+                failures.add(orderId + ": 建派件任务失败");
             }
         }
         return new VillageBatchAssignResultVo(successCount, failures);

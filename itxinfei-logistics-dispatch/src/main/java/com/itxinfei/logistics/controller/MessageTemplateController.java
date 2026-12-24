@@ -49,7 +49,7 @@ public class MessageTemplateController {
             return wrap(data);
         } catch (Exception e) {
             log.error("[消息模板] 分页查询失败", e);
-            return Result.error(500, "查询失败: " + e.getMessage());
+            return Result.error(500, "查询失败，请稍后再试");
         }
     }
 
@@ -62,7 +62,7 @@ public class MessageTemplateController {
             return Result.error(400, e.getMessage());
         } catch (Exception e) {
             log.error("[消息模板] 查询详情失败: id={}", id, e);
-            return Result.error(500, "查询失败: " + e.getMessage());
+            return Result.error(500, "查询失败，请稍后再试");
         }
     }
 
@@ -77,7 +77,7 @@ public class MessageTemplateController {
             return Result.error(400, e.getMessage());
         } catch (Exception e) {
             log.error("[消息模板] 保存失败: body={}", body, e);
-            return Result.error(500, "保存失败: " + e.getMessage());
+            return Result.error(500, "保存失败，请稍后再试");
         }
     }
 
@@ -145,7 +145,7 @@ public class MessageTemplateController {
             return Result.error(400, e.getMessage());
         } catch (Exception e) {
             log.error("[消息模板] 删除失败: id={}", id, e);
-            return Result.error(500, "删除失败: " + e.getMessage());
+            return Result.error(500, "删除失败，请稍后再试");
         }
     }
 
@@ -160,7 +160,7 @@ public class MessageTemplateController {
             return wrap(messageTemplateService.preview(content, vars));
         } catch (Exception e) {
             log.error("[消息模板] 预览失败", e);
-            return Result.error(500, "预览失败: " + e.getMessage());
+            return Result.error(500, "预览失败，请稍后再试");
         }
     }
 
@@ -178,7 +178,7 @@ public class MessageTemplateController {
             return wrap(content);
         } catch (Exception e) {
             log.error("[消息模板] 渲染失败: code={}", code, e);
-            return Result.error(500, "渲染失败: " + e.getMessage());
+            return Result.error(500, "渲染失败，请稍后再试");
         }
     }
 }

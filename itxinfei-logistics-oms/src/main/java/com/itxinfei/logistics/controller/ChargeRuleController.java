@@ -93,7 +93,7 @@ public class ChargeRuleController {
             return Result.error(400, e.getMessage());
         } catch (Exception e) {
             log.error("计费规则保存失败", e);
-            return Result.error(500, "规则保存失败：" + e.getMessage());
+            return Result.error(500, "规则保存失败，请稍后再试");
         }
     }
 

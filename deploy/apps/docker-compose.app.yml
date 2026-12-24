@@ -284,7 +284,7 @@ services:
       # 8081=新版Vue3后台, 8082=uniapp H5, 8083/8084=预留另两个app
       # 注意：本服务显式写了 JAVA_OPTS，会整体覆盖 x-jvm-core 锚点，
       # 所以堆外与 OOM 参数必须在下面这一行重复一遍，否则锚点的加固对网关无效。
-      JAVA_OPTS: "-Xms96m -Xmx192m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:MaxMetaspaceSize=192m -XX:MaxDirectMemorySize=128m -Xss512k -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp -Dcors.allowed.origins=http://${DEPLOY_HOST:-192.168.20.88},http://${DEPLOY_HOST:-192.168.20.88}:8080,http://${DEPLOY_HOST:-192.168.20.88}:8081,http://${DEPLOY_HOST:-192.168.20.88}:8082,http://${DEPLOY_HOST:-192.168.20.88}:8083,http://${DEPLOY_HOST:-192.168.20.88}:8084,http://localhost:8080,http://localhost:3000"
+      JAVA_OPTS: "-Xms96m -Xmx192m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:MaxMetaspaceSize=192m -XX:MaxDirectMemorySize=128m -Xss512k -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp -Dxinfei.security.cors.allowed-origin-patterns=http://${DEPLOY_HOST:-192.168.20.88},http://${DEPLOY_HOST:-192.168.20.88}:8080,http://${DEPLOY_HOST:-192.168.20.88}:8081,http://${DEPLOY_HOST:-192.168.20.88}:8082,http://${DEPLOY_HOST:-192.168.20.88}:8083,http://${DEPLOY_HOST:-192.168.20.88}:8084,http://localhost:8080,http://localhost:3000"
       # JWT 验签公钥的外部来源（详见 itxinfei-logistics-auth 段注释与部署文档 §2.11）
       XINFEI_JWT_PUB_KEY_PATH: ${XINFEI_JWT_PUB_KEY_PATH:-}
       # 网关镜像不含任何 JDBC 连接池（无 druid/hikari/tomcat-jdbc），却因 mysql.yml 强制

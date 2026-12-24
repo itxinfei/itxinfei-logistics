@@ -97,7 +97,7 @@ services:
     environment:
       <<: [*jvm-core, *nacos-env, *redis-env]
       SPRING_PROFILES_ACTIVE: "dev"
-      JAVA_OPTS: "-Xms96m -Xmx192m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:MaxMetaspaceSize=192m -XX:MaxDirectMemorySize=128m -Xss512k -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp -Dcors.allowed.origins=http://192.168.20.88,http://192.168.20.88:8080,http://192.168.20.88:8081,http://192.168.20.88:18085,http://localhost:8080,http://localhost:3000,http://localhost:5173"
+      JAVA_OPTS: "-Xms96m -Xmx192m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:MaxMetaspaceSize=192m -XX:MaxDirectMemorySize=128m -Xss512k -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp -Dxinfei.security.cors.allowed-origin-patterns=http://192.168.20.88,http://192.168.20.88:8080,http://192.168.20.88:8081,http://192.168.20.88:18085,http://localhost:8080,http://localhost:3000,http://localhost:5173"
       JAVA_TOOL_OPTIONS: "-Dspring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration -Dspring.servlet.multipart.enabled=true -Dspring.servlet.multipart.max-file-size=100MB -Dspring.servlet.multipart.max-request-size=1000MB -Dspring.jackson.time-zone=GMT+8"
 
   itxinfei-logistics-admin-h5:

@@ -22,7 +22,7 @@ public class XxlJobConfig {
     @Value("${xxl.job.admin.addresses:http://192.168.20.88:8086}")
     private String adminAddresses;
 
-    @Value("${xxl.job.accessToken:itxinfei_logistics_job_token_2026}")
+    @Value("${xxl.job.accessToken:}")
     private String accessToken;
 
     @Value("${xxl.job.executor.appname:xinfei-base}")

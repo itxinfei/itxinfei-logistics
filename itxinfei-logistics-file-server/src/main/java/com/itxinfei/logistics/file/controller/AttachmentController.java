@@ -124,7 +124,7 @@ public class AttachmentController {
             );
             return body(0, "success", url);
         } catch (Exception e) {
-            return body(1, "上传失败: " + e.getMessage(), null);
+            return body(1, "上传失败，请稍后再试", null);
         }
     }
 
@@ -193,7 +193,7 @@ public class AttachmentController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body(1, e.getMessage(), null));
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body(1, "查看失败: " + e.getMessage(), null));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body(1, "查看失败，请稍后再试", null));
         }
     }
 
@@ -210,7 +210,7 @@ public class AttachmentController {
                     .header("Cache-Control", "public, max-age=86400")
                     .body(new InputStreamResource(is));
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body(1, "附件不存在: " + e.getMessage(), null));
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body(1, "附件不存在或已被删除", null));
         }
     }
 
@@ -246,7 +246,7 @@ public class AttachmentController {
         } catch (IllegalArgumentException e) {
             return body(1, e.getMessage(), null);
         } catch (Exception e) {
-            return body(1, "删除失败: " + e.getMessage(), null);
+            return body(1, "删除失败，请稍后再试", null);
         }
     }
 
@@ -266,7 +266,7 @@ public class AttachmentController {
             attachmentService.delete(att.getId());
             return body(0, "success", null);
         } catch (Exception e) {
-            return body(1, "删除失败: " + e.getMessage(), null);
+            return body(1, "删除失败，请稍后再试", null);
         }
     }
 
