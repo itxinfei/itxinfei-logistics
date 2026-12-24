@@ -122,8 +122,8 @@ class TaskTripsSchedulingServiceImplTest {
         assertTrue(result.isEmpty());
         verify(scheduleExceptionOrderService).registerExceptionOrder(
                 eq("1001"), eq(AGENCY_ID), contains("NO_TRIP_BINDING"));
-        // 缓存缺失不进 allLineIds，装配器以空列表被调用一次
-        verify(loadCandidateAssembler).assembleBatch(eq(Collections.emptyList()), any());
+        // 缓存缺失不进 allLineIds，装配器以空列表被调用一次（3 参重载：线路、时刻、规则配置）
+        verify(loadCandidateAssembler).assembleBatch(eq(Collections.emptyList()), any(), any());
     }
 
     @Test
@@ -326,7 +326,7 @@ class TaskTripsSchedulingServiceImplTest {
 
     /** 桩：批量装配返回按线路分组的候选池 */
     private void stubBatch(Map<Long, List<LoadVehicleCandidate>> pool) {
-        when(loadCandidateAssembler.assembleBatch(anyList(), any())).thenReturn(pool);
+        when(loadCandidateAssembler.assembleBatch(anyList(), any(), any())).thenReturn(pool);
     }
 
     private static BigDecimal bd(String v) {
