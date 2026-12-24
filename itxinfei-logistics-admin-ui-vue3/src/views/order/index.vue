@@ -414,8 +414,75 @@
 
     <!-- 新建订单（B 端录单，复用客户端 Drools 试算契约） -->
     <el-dialog v-model="createVisible" title="新建订单" width="720px" :close-on-click-modal="false" @closed="resetCreateForm">
+      <div class="order-create__scan">
+        <span class="order-create__scan-label">扫码带出</span>
+        <el-input
+          ref="scanCodeInputRef"
+          v-model="scanCodeInput"
+          data-scan-input="true"
+          placeholder="扫面单条码，或输入订单号 / 手机号后回车"
+          clearable
+          class="order-create__scan-input"
+          @keyup.enter="handleScanInputSubmit"
+        />
+        <el-button :loading="scanLookupLoading" @click="handleScanInputSubmit">带出</el-button>
+        <el-button :loading="ocrLoading" @click="openOcrFilePicker">拍照识别面单</el-button>
+        <input
+          ref="ocrFileInputRef"
+          type="file"
+          accept="image/*"
+          class="order-create__ocr-file"
+          @change="handleOcrFileChange"
+        />
+      </div>
+      <div v-if="ocrResult" class="order-create__ocr-result">
+        <el-alert
+          type="info"
+          show-icon
+          :closable="false"
+          :title="`OCR 识别完成（命中 ${ocrResult.matchedFields} 项），已预填表单，请核对后提交`"
+        >
+          <template #default>
+            <div class="order-create__ocr-detail">识别原文：{{ ocrResult.rawText || "（无）" }}</div>
+          </template>
+        </el-alert>
+      </div>
+      <div v-if="scanCandidateOptions.length > 0" class="order-create__scan-candidates">
+        <span class="order-create__scan-tip">找到 {{ scanCandidateOptions.length }} 条历史地址，请选择带出：</span>
+        <el-select
+          v-model="selectedScanCandidateKey"
+          placeholder="选择历史地址"
+          filterable
+          class="order-create__candidate-select"
+          @change="applyScanCandidate"
+        >
+          <el-option
+            v-for="item in scanCandidateOptions"
+            :key="item.key"
+            :label="item.label"
+            :value="item.key"
+          />
+        </el-select>
+      </div>
       <el-form ref="createFormRef" :model="createForm" label-width="90px" @submit.prevent>
-        <div class="order-detail__title">发件人</div>
+        <div class="order-detail__title order-create__section-title">
+          <span>发件人</span>
+          <el-select
+            v-model="selectedSenderAddressKey"
+            placeholder="常用发件地址"
+            clearable
+            filterable
+            class="order-create__address-select"
+            @change="applySenderAddress"
+          >
+            <el-option
+              v-for="item in senderAddressOptions"
+              :key="item.key"
+              :label="item.label"
+              :value="item.key"
+            />
+          </el-select>
+        </div>
         <el-row :gutter="12">
           <el-col :span="12">
             <el-form-item label="发件人" required>
@@ -444,7 +511,24 @@
           </el-col>
         </el-row>
 
-        <div class="order-detail__title">收件人</div>
+        <div class="order-detail__title order-create__section-title">
+          <span>收件人</span>
+          <el-select
+            v-model="selectedReceiverAddressKey"
+            placeholder="常用收件地址"
+            clearable
+            filterable
+            class="order-create__address-select"
+            @change="applyReceiverAddress"
+          >
+            <el-option
+              v-for="item in receiverAddressOptions"
+              :key="item.key"
+              :label="item.label"
+              :value="item.key"
+            />
+          </el-select>
+        </div>
         <el-row :gutter="12">
           <el-col :span="12">
             <el-form-item label="收件人" required>
@@ -586,7 +670,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, computed, nextTick, onBeforeUnmount, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import type { CascaderProps } from "element-plus";
@@ -599,6 +683,7 @@ import {
   type PickupDispatchTask,
   type OrderCreateParams,
   type OrderCargo,
+  type AreaSimple,
 } from "@/api/order";
 import AreaAPI, { type Area } from "@/api/area";
 import OrgAPI, { type OrgNode } from "@/api/org";
@@ -622,6 +707,9 @@ import {
 } from "@/enums";
 import { formatNumber, formatAmount } from "@/utils/format";
 import { overlayDict } from "@/utils/dict-overlay";
+import { ScanGunMonitor, normalizeScanCode } from "@/utils/scan-gun";
+import { registerScanHandler } from "@/utils/scan-bus";
+import { recognizeWaybill, disposeOcrWorker, type WaybillOcrResult } from "@/utils/waybill-ocr";
 
 /** 查询筛选项：订单类型 / 付款方式（文案与表格标签共用枚举出口，禁止另写） */
 const ORDER_TYPE_OPTIONS = [
@@ -1021,10 +1109,321 @@ watch(
   }
 );
 
+// ===== 扫码枪带出历史客户 / 常用地址（一期，零新增后端接口） =====
+type AddressSide = "sender" | "receiver";
+
+interface AddressCandidate {
+  key: string;
+  label: string;
+  side: AddressSide;
+  name: string;
+  phone: string;
+  areaPath: number[];
+  address: string;
+}
+
+const scanCodeInputRef = ref<{ focus?: () => void; input?: HTMLInputElement } | null>(null);
+const scanCodeInput = ref("");
+const scanLookupLoading = ref(false);
+const scanCandidateOptions = ref<AddressCandidate[]>([]);
+const selectedScanCandidateKey = ref("");
+const senderAddressOptions = ref<AddressCandidate[]>([]);
+const receiverAddressOptions = ref<AddressCandidate[]>([]);
+const selectedSenderAddressKey = ref("");
+const selectedReceiverAddressKey = ref("");
+
+function scanInputElement(): HTMLElement | null {
+  return scanCodeInputRef.value?.input ?? null;
+}
+
+/** 从订单记录组装五级地区路径（省 / 市 / 区县 / 乡镇 / 村） */
+function areaPathOf(record: OrderRecord, side: AddressSide): number[] {
+  const items: (AreaSimple | undefined)[] =
+    side === "sender"
+      ? [
+          record.senderProvince,
+          record.senderCity,
+          record.senderCounty,
+          record.senderTown,
+          record.senderVillage,
+        ]
+      : [
+          record.receiverProvince,
+          record.receiverCity,
+          record.receiverCounty,
+          record.receiverTown,
+          record.receiverVillage,
+        ];
+  return items
+    .filter((item): item is AreaSimple => !!item && item.id != null && item.id !== "")
+    .map((item) => Number(item.id));
+}
+
+function candidateOf(record: OrderRecord, side: AddressSide): AddressCandidate | null {
+  const name = side === "sender" ? record.senderName : record.receiverName;
+  const phone = side === "sender" ? record.senderPhone : record.receiverPhone;
+  const address = side === "sender" ? record.senderAddress : record.receiverAddress;
+  const areaPath = areaPathOf(record, side);
+  if (!name || !phone || !address || areaPath.length < 3) return null;
+  const key = `${side}|${name}|${phone}|${areaPath.join("/")}|${address}`;
+  return {
+    key,
+    label: `${name} · ${phone} · ${address}`,
+    side,
+    name,
+    phone,
+    areaPath,
+    address,
+  };
+}
+
+function collectCandidates(records: OrderRecord[], side: AddressSide): AddressCandidate[] {
+  const map = new Map<string, AddressCandidate>();
+  for (const record of records) {
+    const candidate = candidateOf(record, side);
+    if (candidate && !map.has(candidate.key)) map.set(candidate.key, candidate);
+  }
+  return Array.from(map.values());
+}
+
+/** 最近历史订单填充发件 / 收件常用地址下拉 */
+async function loadRecentAddressOptions() {
+  try {
+    const page = await OrderAPI.page({ page: 1, pageSize: 20 });
+    const records = page?.items ?? [];
+    senderAddressOptions.value = collectCandidates(records, "sender");
+    receiverAddressOptions.value = collectCandidates(records, "receiver");
+  } catch {
+    senderAddressOptions.value = [];
+    receiverAddressOptions.value = [];
+  }
+}
+
+/** 已有值冲突先弹确认，绝不静默覆盖 */
+async function confirmOverwrite(existingValues: string[], sourceLabel: string): Promise<boolean> {
+  if (existingValues.length === 0) return true;
+  try {
+    await ElMessageBox.confirm(
+      `当前已填写：${Array.from(new Set(existingValues)).join("、")}，是否用${sourceLabel}覆盖？`,
+      "确认带出信息",
+      { type: "warning" }
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 应用带出：已有值冲突先弹确认，绝不静默覆盖；带出后清空旧运费试算 */
+async function applyAddressCandidates(candidates: (AddressCandidate | null)[]) {
+  const valid = candidates.filter((item): item is AddressCandidate => !!item);
+  if (valid.length === 0) {
+    ElMessage.warning("历史订单信息不完整，请手动录入");
+    return;
+  }
+  const existingValues: string[] = [];
+  for (const item of valid) {
+    if (item.side === "sender") {
+      if (createForm.value.senderName) existingValues.push("发件人");
+      if (createForm.value.senderPhone) existingValues.push("发件人电话");
+      if (senderAreaPath.value.length > 0) existingValues.push("发件地区");
+      if (createForm.value.senderAddress) existingValues.push("发件详细地址");
+    } else {
+      if (createForm.value.receiverName) existingValues.push("收件人");
+      if (createForm.value.receiverPhone) existingValues.push("收件人电话");
+      if (receiverAreaPath.value.length > 0) existingValues.push("收件地区");
+      if (createForm.value.receiverAddress) existingValues.push("收件详细地址");
+    }
+  }
+  if (!(await confirmOverwrite(existingValues, "历史信息"))) return;
+  for (const item of valid) {
+    if (item.side === "sender") {
+      createForm.value.senderName = item.name;
+      createForm.value.senderPhone = item.phone;
+      createForm.value.senderAddress = item.address;
+      senderAreaPath.value = [...item.areaPath];
+    } else {
+      createForm.value.receiverName = item.name;
+      createForm.value.receiverPhone = item.phone;
+      createForm.value.receiverAddress = item.address;
+      receiverAreaPath.value = [...item.areaPath];
+    }
+  }
+  createAmount.value = "";
+  createPriceHint.value = "";
+  ElMessage.success("已带出历史客户信息");
+}
+
+/** 扫码 / 输订单号或手机号 → 复用 OrderAPI.page 查历史订单 */
+async function resolveScanCode(raw: string) {
+  const code = normalizeScanCode(raw);
+  if (!code) {
+    ElMessage.warning("请输入订单号或手机号");
+    return;
+  }
+  if (scanLookupLoading.value) {
+    ElMessage.info("正在带出上一票，请稍候");
+    return;
+  }
+  scanLookupLoading.value = true;
+  scanCandidateOptions.value = [];
+  selectedScanCandidateKey.value = "";
+  try {
+    let records: OrderRecord[] = [];
+    let side: AddressSide | null = null;
+    if (/^1\d{10}$/.test(code)) {
+      const byReceiver = await OrderAPI.page({ receiverPhone: code, page: 1, pageSize: 20 });
+      records = byReceiver?.items ?? [];
+      side = "receiver";
+      if (records.length === 0) {
+        const bySender = await OrderAPI.page({ senderPhone: code, page: 1, pageSize: 20 });
+        records = bySender?.items ?? [];
+        side = "sender";
+      }
+    } else {
+      const byId = await OrderAPI.page({ id: code, page: 1, pageSize: 1 });
+      records = byId?.items ?? [];
+    }
+    if (records.length === 0) {
+      ElMessage.warning("未找到历史订单，请手动录入");
+      return;
+    }
+    if (side) {
+      const candidates = collectCandidates(records, side);
+      if (candidates.length === 0) {
+        ElMessage.warning("历史订单信息不完整，请手动录入");
+        return;
+      }
+      if (candidates.length === 1) {
+        await applyAddressCandidates(candidates);
+      } else {
+        scanCandidateOptions.value = candidates;
+        ElMessage.info(`找到 ${candidates.length} 条历史地址，请选择要带出的一条`);
+      }
+      return;
+    }
+    // 订单号精确命中：一次带出该单的发件人与收件人
+    const sender = candidateOf(records[0], "sender");
+    const receiver = candidateOf(records[0], "receiver");
+    await applyAddressCandidates([sender, receiver]);
+  } catch {
+    // 请求失败已由拦截器统一提示
+  } finally {
+    scanLookupLoading.value = false;
+  }
+}
+
+// 仅复用 submit() 做归一化与重复抑制；键盘监听统一由 App.vue 全局实例承担，避免双触发（S7）
+const scanGun = new ScanGunMonitor({
+  getScanInput: scanInputElement,
+  onScan: (code) => {
+    scanCodeInput.value = code;
+    void resolveScanCode(code);
+    scanCodeInput.value = "";
+  },
+  onDuplicate: () => ElMessage.warning("已扫过，不重复录入"),
+  onInvalid: () => ElMessage.warning("无法识别的条码内容，请扫面单主条码或输入订单号 / 手机号"),
+});
+
+// 建单弹窗打开时接管全局扫码，返回 true 表示已处理，不再走订单定位默认行为
+const unregisterScanHandler = registerScanHandler((code) => {
+  if (!createVisible.value) return false;
+  scanGun.submit(code);
+  return true;
+});
+
+function handleScanInputSubmit() {
+  if (!normalizeScanCode(scanCodeInput.value)) return;
+  scanGun.submit(scanCodeInput.value);
+  scanCodeInput.value = "";
+  scanCodeInputRef.value?.focus?.();
+}
+
+function applyScanCandidate(key: string) {
+  const candidate = scanCandidateOptions.value.find((item) => item.key === key);
+  if (candidate) void applyAddressCandidates([candidate]);
+  scanCandidateOptions.value = [];
+  selectedScanCandidateKey.value = "";
+}
+
+function applySenderAddress(key: string) {
+  const candidate = senderAddressOptions.value.find((item) => item.key === key);
+  if (candidate) void applyAddressCandidates([candidate]);
+}
+
+function applyReceiverAddress(key: string) {
+  const candidate = receiverAddressOptions.value.find((item) => item.key === key);
+  if (candidate) void applyAddressCandidates([candidate]);
+}
+
+// ===== 面单拍照识别（本地 OCR，结果仅预填，人工核对后提交） =====
+const ocrLoading = ref(false);
+const ocrResult = ref<WaybillOcrResult | null>(null);
+const ocrFileInputRef = ref<HTMLInputElement | null>(null);
+
+function openOcrFilePicker() {
+  ocrFileInputRef.value?.click();
+}
+
+async function handleOcrFileChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    ElMessage.warning("请选择面单图片文件");
+    return;
+  }
+  ocrLoading.value = true;
+  try {
+    const result = await recognizeWaybill(file);
+    ocrResult.value = result;
+    const existingValues: string[] = [];
+    if (result.senderName && createForm.value.senderName) existingValues.push("发件人");
+    if (result.senderPhone && createForm.value.senderPhone) existingValues.push("发件人电话");
+    if (result.senderAddress && createForm.value.senderAddress) existingValues.push("发件详细地址");
+    if (result.receiverName && createForm.value.receiverName) existingValues.push("收件人");
+    if (result.receiverPhone && createForm.value.receiverPhone) existingValues.push("收件人电话");
+    if (result.receiverAddress && createForm.value.receiverAddress) existingValues.push("收件详细地址");
+    if (!(await confirmOverwrite(existingValues, "OCR 识别结果"))) return;
+    if (result.senderName) createForm.value.senderName = result.senderName;
+    if (result.senderPhone) createForm.value.senderPhone = result.senderPhone;
+    if (result.senderAddress) createForm.value.senderAddress = result.senderAddress;
+    if (result.receiverName) createForm.value.receiverName = result.receiverName;
+    if (result.receiverPhone) createForm.value.receiverPhone = result.receiverPhone;
+    if (result.receiverAddress) createForm.value.receiverAddress = result.receiverAddress;
+    if (result.orderNo) scanCodeInput.value = result.orderNo;
+    createAmount.value = "";
+    createPriceHint.value = "";
+    if (result.matchedFields > 0) {
+      ElMessage.success(`OCR 命中 ${result.matchedFields} 项，请核对后提交；所在地区需手动选择`);
+    } else {
+      ElMessage.warning("未识别出有效字段，请手动录入或核对图片质量");
+    }
+  } catch {
+    ElMessage.error("面单识别失败，请检查本地 OCR 资源后重试，或手动录入");
+  } finally {
+    ocrLoading.value = false;
+  }
+}
+// ===== 面单拍照识别 end =====
+
+watch(createVisible, async (visible) => {
+  if (!visible) return;
+  await nextTick();
+  scanCodeInputRef.value?.focus?.();
+});
+// ===== 扫码枪带出 end =====
+
 function openCreate() {
   createVisible.value = true;
   createPriceHint.value = "";
   createAmount.value = "";
+  scanCodeInput.value = "";
+  scanCandidateOptions.value = [];
+  selectedScanCandidateKey.value = "";
+  ocrResult.value = null;
+  void loadRecentAddressOptions();
   void loadOrgTree();
   if (goodsTypeOptions.value.length === 0) {
     CommonSimpleAPI.goodsTypeOptions()
@@ -1056,6 +1455,12 @@ function resetCreateForm() {
   receiverAreaPath.value = [];
   createAmount.value = "";
   createPriceHint.value = "";
+  scanCodeInput.value = "";
+  scanCandidateOptions.value = [];
+  selectedScanCandidateKey.value = "";
+  selectedSenderAddressKey.value = "";
+  selectedReceiverAddressKey.value = "";
+  ocrResult.value = null;
 }
 
 function recalcTotalWeight() {
@@ -1356,7 +1761,14 @@ const pickupDispatchBlocks = computed(() => {
   return blocks;
 });
 
-onMounted(loadList);
+onMounted(() => {
+  loadList();
+});
+
+onBeforeUnmount(() => {
+  unregisterScanHandler();
+  void disposeOcrWorker();
+});
 </script>
 
 <style lang="scss" scoped>
@@ -1472,6 +1884,70 @@ onMounted(loadList);
 
 .order-create__price {
   margin-bottom: var(--space-3);
+}
+
+/* 新建订单：扫码枪带出区与常用地址下拉 */
+.order-create__scan {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.order-create__scan-label {
+  flex: none;
+  font-size: var(--font-body);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-title);
+}
+
+.order-create__scan-input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.order-create__scan-candidates {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.order-create__scan-tip {
+  flex: none;
+  font-size: var(--font-aux);
+  color: var(--text-caption);
+}
+
+.order-create__candidate-select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.order-create__section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.order-create__address-select {
+  width: 260px;
+  max-width: 50%;
+}
+
+.order-create__ocr-file {
+  display: none;
+}
+
+.order-create__ocr-result {
+  margin-bottom: var(--space-3);
+}
+
+.order-create__ocr-detail {
+  font-size: var(--font-aux);
+  color: var(--text-caption);
+  word-break: break-all;
 }
 </style>
 

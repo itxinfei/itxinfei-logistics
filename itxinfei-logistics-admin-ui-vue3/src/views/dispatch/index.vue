@@ -28,15 +28,19 @@
           </div>
         </template>
 
-        <el-input
-          v-model="keyword"
-          placeholder="搜索订单号 / 发件人 / 收件人"
-          clearable
-          size="small"
-          class="dispatch-board__search"
-        >
-          <template #prefix><el-icon><Search /></el-icon></template>
-        </el-input>
+        <div class="dispatch-board__search-wrap">
+          <el-input
+            ref="dispatchSearchRef"
+            v-model="keyword"
+            placeholder="扫码或搜索订单号 / 发件人 / 收件人"
+            clearable
+            size="small"
+            class="dispatch-board__search"
+          >
+            <template #prefix><el-icon><Search /></el-icon></template>
+          </el-input>
+          <el-button size="small" @click="focusScan">扫码</el-button>
+        </div>
 
         <el-checkbox v-model="selectAll" :disabled="!filteredOrders.length" @change="toggleSelectAll(Boolean($event))">
           全选当前筛选
@@ -300,6 +304,7 @@
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from "vue";
 import { Position, Refresh, Search } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
+import { registerScanHandler } from "@/utils/scan-bus";
 import DispatchAPI, {
   type DispatchAssignResult,
   type DispatchBoard,
@@ -1209,7 +1214,34 @@ onDeactivated(() => {
   stopPolling();
 });
 
+// 扫码定位订单：Q-2=A 不做扫车牌选车；派单归属与同网点校验保持不变（S11）
+const dispatchSearchRef = ref<{ focus?: () => void } | null>(null);
+
+function focusScan(): void {
+  dispatchSearchRef.value?.focus?.();
+  ElMessage.info("请扫订单条码，内容将自动填入搜索框");
+}
+
+const unregisterDispatchScan = registerScanHandler((code) => {
+  if (!/^\d{6,24}$/.test(code)) {
+    ElMessage.warning("请扫纯数字订单ID");
+    return true;
+  }
+  keyword.value = code;
+  const matched = filteredOrders.value;
+  if (matched.length === 1) {
+    selected.value = [matched[0].id];
+    ElMessage.success("已定位并选中订单");
+  } else if (matched.length > 1) {
+    ElMessage.info(`匹配到 ${matched.length} 条订单，请手动选择`);
+  } else {
+    ElMessage.warning("当前待派列表未找到该订单");
+  }
+  return true;
+});
+
 onBeforeUnmount(() => {
+  unregisterDispatchScan();
   stopPolling();
   map.value = null;
 });
@@ -1269,8 +1301,16 @@ onBeforeUnmount(() => {
     }
   }
 
-  &__search {
+  &__search-wrap {
+    display: flex;
+    gap: var(--space-2);
     margin-bottom: var(--space-2);
+  }
+
+  &__search {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-bottom: 0;
   }
 
   &__list {

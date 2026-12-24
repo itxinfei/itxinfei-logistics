@@ -91,6 +91,7 @@
   <!-- 操作按钮（按状态显示：未完成时可操作） -->
   <ActionBar v-if="canOperate">
     <u-button v-if="canPickup" type="primary" text="揽收" shape="circle" @click="openPickup"></u-button>
+    <u-button type="success" text="扫取件码出库" shape="circle" @click="onScanPickupQrcode"></u-button>
     <u-button v-if="!isSelfPick" type="primary" text="去签收" shape="circle" @click="goSign"></u-button>
     <u-button
       v-if="isSelfPick && !detail.pickupArriveTime"
@@ -158,6 +159,8 @@ import {
 } from '@/common/api/courier'
 import { taskStatusView, taskTypeView } from '@/common/constants'
 import { maskName, maskPhone } from '@/common/utils/desensitive'
+import { submitPickupVerify } from '@/common/utils/pickup-verify'
+import { parseScanResult, feedbackScan } from '@shared/scan/scan-code'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 
 const id = ref('')
@@ -166,6 +169,8 @@ const routeList = ref<any[]>([])
 const errorMsg = ref('')
 // 首屏加载态：仅 catch 才置错误，避免加载中显示失败
 const loading = ref(false)
+// 扫码直达验视：由 onLoad 的 autoPickup=1 触发，仅消费一次
+const autoOpenPickup = ref(false)
 
 const sender = computed(() => detail.value?.sender || null)
 const receiver = computed(() => detail.value?.receiver || null)
@@ -289,6 +294,36 @@ async function loadDetail() {
   } finally {
     loading.value = false
   }
+  if (autoOpenPickup.value) {
+    autoOpenPickup.value = false
+    if (canPickup.value) {
+      openPickup()
+    } else {
+      feedbackScan('error', '该任务不属于当前快递员或当前状态不可揽收')
+    }
+  }
+}
+
+/** 扫客户取件二维码出库：走既有 PICKUP_VERIFY 离线队列 */
+function onScanPickupQrcode() {
+  uni.scanCode({
+    success: async (res) => {
+      const parsed = parseScanResult(res.result || '')
+      if (parsed.kind !== 'PICKUP_QR') {
+        feedbackScan('error', '请扫客户取件二维码')
+        return
+      }
+      try {
+        const r = await submitPickupVerify({ orderId: parsed.orderNo, pickupCode: parsed.pickupCode })
+        if (!r.queued) feedbackScan('error', r.message)
+        else if (r.online) uni.showToast({ title: '核销已提交', icon: 'success' })
+        else feedbackScan('duplicate', r.message)
+      } catch {
+        feedbackScan('error', '核销失败，请重试')
+      }
+    },
+    fail: () => feedbackScan('error', '已取消扫码'),
+  })
 }
 
 function goSign() {
@@ -393,6 +428,7 @@ function navTo(address?: string) {
 // onLoad 直接接收页面参数（uni-app 自动注入，不能从 'vue' 导入）
 onLoad((options: any) => {
   id.value = options?.id || ''
+  autoOpenPickup.value = options?.autoPickup === '1'
   loadWatermark()
   loadDetail()
 })

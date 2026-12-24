@@ -18,6 +18,9 @@ import { appConfig } from "@/settings";
 import { ThemeMode, ComponentSize } from "@/enums";
 import { AuthStorage } from "@/utils/auth";
 import { useVersionCheck } from "@/composables/useVersionCheck";
+import { ElMessage } from "element-plus";
+import { ScanGunMonitor } from "@/utils/scan-gun";
+import { dispatchGlobalScan } from "@/utils/scan-bus";
 
 const appStore = useAppStore();
 const settingsStore = useSettingsStore();
@@ -75,4 +78,25 @@ const fontColor = computed(() => {
 if (!import.meta.env.DEV) {
   useVersionCheck(5 * 60_000);
 }
+
+// PC 全局扫码枪监听（S7）：全站唯一实例，登录页不启用，页面处理器优先、全局订单定位兜底
+const scanGun = new ScanGunMonitor({
+  getScanInput: () =>
+    (document.querySelector('[data-scan-input="true"] input') ??
+      document.querySelector('[data-scan-input="true"]')) as HTMLElement | null,
+  onScan: (code) => dispatchGlobalScan(code),
+  onDuplicate: () => ElMessage.warning("已扫过，未重复提交"),
+  onInvalid: () => ElMessage.warning("未识别到有效单号"),
+});
+
+watch(
+  () => [route.path, AuthStorage.getAccessToken()] as const,
+  ([path, token]) => {
+    if (path === "/login" || !token) scanGun.dispose();
+    else scanGun.attach();
+  },
+  { immediate: true }
+);
+
+onBeforeUnmount(() => scanGun.dispose());
 </script>

@@ -10,6 +10,11 @@
       </view>
     </view>
 
+    <view v-if="orderNumber || tranOrderId" class="card">
+      <view class="card-title">关联运单</view>
+      <view class="order-no">{{ orderNumber || tranOrderId }}</view>
+    </view>
+
     <view class="card">
       <view class="card-title">异常类型</view>
       <!-- 修改点：司机侧仅 4 类异常 -->
@@ -83,6 +88,8 @@ import { onLoad } from '@dcloudio/uni-app'
 
 const types = DRIVER_EXCEPTION_TYPES
 const id = ref('')
+const tranOrderId = ref('')
+const orderNumber = ref('')
 const transportTaskId = ref('')
 const photos = ref<any[]>([]) // {url, id}
 const submitting = ref(false)
@@ -175,6 +182,8 @@ async function onSubmit() {
 
 onLoad((opt: any) => {
   id.value = opt.id || ''
+  tranOrderId.value = opt.tranOrderId || ''
+  orderNumber.value = opt.orderNumber || ''
   transportTaskId.value = opt.transportTaskId || ''
   captureLocation()
 })
@@ -208,6 +217,12 @@ onLoad((opt: any) => {
   color: var(--c-text-1);
   font-weight: var(--fw-semibold);
   margin-bottom: var(--s-3);
+}
+.order-no {
+  font-size: var(--f-body);
+  color: var(--c-text-1);
+  font-weight: var(--fw-semibold);
+  word-break: break-all;
 }
 .photo-list {
   display: flex;

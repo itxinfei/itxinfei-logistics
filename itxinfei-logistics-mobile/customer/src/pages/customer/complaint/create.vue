@@ -18,9 +18,10 @@
           v-model="form.orderNoInput"
           class="info-input"
           type="number"
-          placeholder="可空，投诉服务可不填"
+          placeholder="可空，扫码或输入数字订单ID"
           placeholder-class="ph"
         />
+        <text class="scan-link" @click="onScanOrder">扫码</text>
       </view>
       <u-line></u-line>
       <view class="info-row" @click="openTypePicker">
@@ -89,6 +90,7 @@
 import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { COMPLAINT_TYPES, COMPLAINT_PRIORITIES, complaintTypeLabel, createComplaint } from '@/common/api/complaint.js'
+import { scanWaybill, feedbackScan } from '@shared/scan/scan-code'
 
 /**
  * 提交工单（货主端 C19）。
@@ -130,6 +132,18 @@ function openPriorityPicker() {
       form.priority = COMPLAINT_PRIORITIES[tapIndex].value
     },
   })
+}
+
+// 扫纯数字订单ID带出关联订单（Q-1=A：长运单号禁止转 Number，避免 NaN 提交）
+async function onScanOrder() {
+  const parsed = await scanWaybill('请扫纯数字订单ID')
+  if (!parsed) return
+  if (!/^\d{8,24}$/.test(parsed.orderNo)) {
+    feedbackScan('error', '仅支持扫纯数字订单ID，请从订单详情进入或联系客服')
+    return
+  }
+  form.orderNoInput = parsed.orderNo
+  feedbackScan('success', '已填入关联订单ID')
 }
 
 async function submit() {
@@ -193,9 +207,20 @@ onLoad((options) => {
 
 .info-input {
   flex: 1;
+  min-width: 0;
   font-size: var(--f-body);
   color: var(--c-text-1);
   text-align: right;
+}
+
+.scan-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sz-88);
+  padding: 0 var(--s-3);
+  font-size: var(--f-aux);
+  color: var(--c-primary);
+  flex-shrink: 0;
 }
 
 .placeholder {

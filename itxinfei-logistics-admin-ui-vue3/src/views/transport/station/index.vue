@@ -5,12 +5,14 @@
       <el-form class="page-search" inline @submit.prevent>
         <el-form-item label="配载方案ID">
           <el-input
+            ref="planInputRef"
             v-model="planId"
-            placeholder="输入方案ID后加载，签到/交接按方案作业"
+            placeholder="扫码或输入方案ID后加载，签到/交接按方案作业"
             clearable
             class="ws-plan-input"
             @keyup.enter="loadPlan"
           />
+          <el-button @click="focusScan('plan')">扫码</el-button>
         </el-form-item>
         <el-form-item>
           <el-button type="primary" :loading="planLoading" @click="loadPlan">加载方案</el-button>
@@ -174,7 +176,8 @@
           <div class="ws-block">
             <div class="ws-form-inline">
               <el-input v-model="receiptQuery.taskTransportId" placeholder="运输任务ID" clearable />
-              <el-input v-model="receiptQuery.orderId" placeholder="订单ID" clearable />
+              <el-input ref="receiptOrderInputRef" v-model="receiptQuery.orderId" placeholder="扫码或输入订单ID" clearable />
+              <el-button @click="focusScan('receipt')">扫码</el-button>
               <el-select v-model="receiptQuery.state" placeholder="状态" clearable>
                 <el-option v-for="item in RECEIPT_STATE_OPTIONS" :key="item.value" :value="item.value" :label="item.label" />
               </el-select>
@@ -363,7 +366,8 @@
           <el-input v-model="receiptForm.transportOrderId" placeholder="选填" clearable />
         </el-form-item>
         <el-form-item label="订单ID">
-          <el-input v-model="receiptForm.orderId" placeholder="选填，便于结算侧定位" clearable />
+          <el-input ref="uploadOrderInputRef" v-model="receiptForm.orderId" placeholder="扫码或选填，便于结算侧定位" clearable />
+          <el-button @click="focusScan('upload')">扫码</el-button>
         </el-form-item>
         <el-form-item label="来源">
           <el-select v-model="receiptForm.source">
@@ -427,8 +431,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, onBeforeUnmount, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
+import { registerScanHandler } from "@/utils/scan-bus";
 import LoadPlanAPI, { LoadPlanStatus, type LoadPlan } from "@/api/load-plan";
 import WorkStationAPI, {
   HandoverSide,
@@ -523,6 +528,9 @@ const formatTime = (value?: string) => (value ? value.replace("T", " ").slice(0,
 const planId = ref("");
 const plan = ref<LoadPlan | null>(null);
 const planLoading = ref(false);
+const planInputRef = ref<{ focus?: () => void } | null>(null);
+const receiptOrderInputRef = ref<{ focus?: () => void } | null>(null);
+const uploadOrderInputRef = ref<{ focus?: () => void } | null>(null);
 
 async function loadPlan() {
   const id = planId.value.trim();
@@ -893,9 +901,49 @@ async function handleSuspenseSubmit() {
   await loadSuspense();
 }
 
+// 扫码焦点上下文：上传回单弹窗优先，其次按最近点选的「扫码」按钮/当前页签分发（S8）
+type ScanTarget = "plan" | "receipt" | "upload";
+let scanTarget: ScanTarget = "plan";
+
+function focusScan(target: ScanTarget): void {
+  scanTarget = target;
+  const targets = {
+    plan: planInputRef,
+    receipt: receiptOrderInputRef,
+    upload: uploadOrderInputRef,
+  };
+  targets[target].value?.focus?.();
+  ElMessage.info("请扫方案/订单条码，内容将自动填入");
+}
+
+const unregisterScanHandler = registerScanHandler((code) => {
+  // 三处接口均按数字 ID 处理，非数字明确提示，绝不静默转换
+  if (!/^\d{6,24}$/.test(code)) {
+    ElMessage.warning("请扫方案/订单条码或输入数字ID");
+    return true;
+  }
+  const target: ScanTarget = receiptDialogVisible.value ? "upload" : scanTarget;
+  if (target === "upload") {
+    receiptForm.orderId = code;
+    ElMessage.success("已填入订单ID，请核对运输任务ID与运单ID");
+  } else if (activeTab.value === "receipt" || target === "receipt") {
+    receiptQuery.orderId = code;
+    handleReceiptSearch();
+    ElMessage.success("已按订单ID查询回单");
+  } else {
+    planId.value = code;
+    void loadPlan();
+  }
+  return true;
+});
+
 onMounted(() => {
   loadReceipts();
   loadSuspense();
+});
+
+onBeforeUnmount(() => {
+  unregisterScanHandler();
 });
 </script>
 

@@ -21,6 +21,12 @@
       >{{ s.label }}</view>
     </view>
 
+    <!-- 扫单快捷入口：交接、异常上报（《131》S1/S5） -->
+    <view class="quick-scan-row">
+      <u-button size="mini" plain type="primary" text="扫单交接" @click="onScanHandover"></u-button>
+      <u-button size="mini" plain type="primary" text="扫单报异常" @click="onScanException"></u-button>
+    </view>
+
     <!-- 任务列表 -->
     <view class="list-wrap">
       <StatusBlock
@@ -70,6 +76,8 @@ import { pickupDispatchPage } from '@/common/api/courier'
 import { taskStatusView, taskTypeView } from '@/common/constants'
 import { maskName } from '@/common/utils/desensitive'
 import { onShow, onReachBottom, onPullDownRefresh } from '@dcloudio/uni-app'
+import { parseScanResult, feedbackScan, scanWaybill } from '@shared/scan/scan-code'
+import { submitPickupVerify } from '@/common/utils/pickup-verify'
 
 const tabs = [{ name: '取件' }, { name: '派件' }]
 const tabIndex = ref(0)
@@ -152,13 +160,20 @@ function onScan() {
   // #endif
   // #ifndef H5
   uni.scanCode({
-    success: (res) => {
-      const id = (res.result || '').trim()
-      if (!id) {
-        uni.showToast({ title: '未识别到运单号', icon: 'none' })
+    success: async (res) => {
+      const parsed = parseScanResult(res.result || '')
+      if (parsed.kind === 'PICKUP_QR') {
+        const r = await submitPickupVerify({ orderId: parsed.orderNo, pickupCode: parsed.pickupCode })
+        if (!r.queued) feedbackScan('error', r.message)
+        else if (r.online) uni.showToast({ title: '核销已提交', icon: 'success' })
+        else feedbackScan('duplicate', r.message)
         return
       }
-      uni.navigateTo({ url: '/pages/courier/task/detail?id=' + id })
+      if (parsed.kind !== 'WAYBILL') {
+        feedbackScan('error', '请扫面单主运单条码或客户取件二维码')
+        return
+      }
+      uni.navigateTo({ url: '/pages/courier/task/detail?id=' + parsed.orderNo + '&autoPickup=1' })
     },
     // 取消或调起失败都要有反馈，不能静默
     fail: () => {
@@ -166,6 +181,19 @@ function onScan() {
     },
   })
   // #endif
+}
+
+// 扫单交接 / 扫单报异常：扫主运单条码直达对应作业页
+async function onScanHandover() {
+  const parsed = await scanWaybill('请扫面单主运单条码')
+  if (!parsed) return
+  uni.navigateTo({ url: '/pages/courier/task/handover?tranOrderId=' + encodeURIComponent(parsed.orderNo) })
+}
+
+async function onScanException() {
+  const parsed = await scanWaybill('请扫面单主运单条码')
+  if (!parsed) return
+  uni.navigateTo({ url: '/pages/courier/exception/report?tranOrderId=' + encodeURIComponent(parsed.orderNo) })
 }
 
 // 上拉加载更多：注册 onReachBottom 页面生命周期
@@ -182,6 +210,12 @@ onPullDownRefresh(() => loadData())
 </script>
 
 <style lang="scss" scoped>
+.quick-scan-row {
+  display: flex;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4) 0;
+}
+.quick-scan-row > * { flex: 1; }
 .list-wrap {
   margin-top: var(--s-3);
   /* 避让量要算准：.page 已留 184rpx(fixed-bottom-h + s-6)，而操作条抬在 tabBar(100rpx) 之上、

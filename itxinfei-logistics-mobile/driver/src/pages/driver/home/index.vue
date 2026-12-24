@@ -107,6 +107,7 @@
       <text class="sub-link t-body" @click="goOnTheWay">在途任务</text>
       <text class="sub-link t-body" @click="goCar">车辆信息</text>
       <text class="sub-link t-body" @click="goHistory">历史任务</text>
+      <text class="sub-link t-body" @click="onScanException">扫单报异常</text>
     </view>
 
     <ErrorBar :message="errorMsg" />
@@ -132,6 +133,7 @@ import { flushQueue } from '@/common/utils/flushQueue'
 import { useUserStore } from '@/common/store/user'
 import { maskName } from '@/common/utils/desensitive'
 import { safeReLaunch } from '@/common/nav.js'
+import { scanWaybill } from '@shared/scan/scan-code'
 
 const userStore = useUserStore()
 const userInfo = computed(() => userStore.userInfo)
@@ -384,6 +386,15 @@ function goOnTheWay() {
 }
 function goHistory() {
   uni.navigateTo({ url: '/pages/driver/task/history' })
+}
+
+// 扫单报异常：扫主运单条码直达异常上报页，按 Q-4=A 保持在线提交
+async function onScanException() {
+  const parsed = await scanWaybill('请扫面单主运单条码')
+  if (!parsed) return
+  uni.navigateTo({
+    url: '/pages/driver/exception/report?tranOrderId=' + encodeURIComponent(parsed.orderNo),
+  })
 }
 
 // 车辆随运输任务走；预取失败不阻塞，点击入口时兜底再取

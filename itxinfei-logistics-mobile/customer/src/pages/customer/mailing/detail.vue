@@ -32,9 +32,13 @@
           <text class="info-label">服务范围</text>
           <u-tag text="超出服务范围" type="warning" size="mini" :plain="true" />
         </view>
-        <view v-if="canPickup && detail.pickupCode" class="info-row">
-          <text class="info-label">取件码</text>
-          <text class="info-value pickup-code">{{ detail.pickupCode }}</text>
+        <view v-if="canPickup && detail.pickupCode" class="pickup-qr-block">
+          <view class="info-row">
+            <text class="info-label">取件码</text>
+            <text class="info-value pickup-code">{{ detail.pickupCode }}</text>
+          </view>
+          <text class="pickup-qr-tip">出示下方二维码，自提点扫码即可核销</text>
+          <u-qrcode :val="pickupQrValue" :size="180" />
         </view>
         <view class="info-row"><text class="info-label">派送完成</text><text class="info-value">{{ fmtTime(detail.actualDispathedTime) }}</text></view>
         <view class="info-row"><text class="info-label">取消时间</text><text class="info-value">{{ fmtTime(detail.cancelTime) }}</text></view>
@@ -249,6 +253,8 @@ const canCancel = computed(() => detail.value && detail.value.status === 1);
 const canPay = computed(() => detail.value && detail.value.status === 1);
 // 待自取（VLG-03）：后端派生档，展示档为「待自取」时可确认已取件
 const canPickup = computed(() => detail.value && detail.value.customerStatus === '待自取');
+// 取件二维码内容：orderId:pickupCode，与后端 PICKUP_VERIFY 载荷对齐
+const pickupQrValue = computed(() => `${id.value || ''}:${detail.value?.pickupCode || ''}`);
 
 // 三态出口：加载中 / 失败（带诊断文案与重试）/ 不存在（无重试意义）/ 正常
 const detailState = computed(() =>
@@ -471,6 +477,16 @@ onLoad((options) => {
   font-size: var(--f-sub);
   font-weight: var(--fw-semibold);
   color: var(--c-primary);
+}
+.pickup-qr-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+}
+.pickup-qr-tip {
+  font-size: var(--f-tip);
+  color: var(--c-text-3);
 }
 .info-copy {
   display: flex;

@@ -13,7 +13,10 @@
     <view class="card">
       <view class="info-row">
         <text class="info-label">运单号</text>
-        <text class="info-value">{{ orderNo || orderId || '—' }}</text>
+        <view class="picker-value">
+          <text class="info-value">{{ orderNo || orderId || '—' }}</text>
+          <text class="scan-link" @click="onScanOrder">扫码定位</text>
+        </view>
       </view>
       <u-line></u-line>
       <view class="info-row">
@@ -82,6 +85,7 @@
 import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { CLAIM_TYPES, registerClaim, claimByOrder } from '@/common/api/claim.js'
+import { scanWaybill, feedbackScan } from '@shared/scan/scan-code'
 
 /**
  * 申请理赔（货主端）。
@@ -145,6 +149,20 @@ async function loadClaims() {
   }
 }
 
+// 扫纯数字订单ID定位理赔订单（Q-1=A：长运单号禁止直接当 orderId 提交）
+async function onScanOrder() {
+  const parsed = await scanWaybill('请扫纯数字订单ID')
+  if (!parsed) return
+  if (!/^\d{8,24}$/.test(parsed.orderNo)) {
+    feedbackScan('error', '仅支持扫纯数字订单ID，请从订单详情进入或联系客服')
+    return
+  }
+  orderId.value = parsed.orderNo
+  orderNo.value = ''
+  feedbackScan('success', '已定位订单，请核对后提交')
+  await loadClaims()
+}
+
 async function submit() {
   if (!canSubmit.value) return
   submitting.value = true
@@ -200,6 +218,16 @@ onLoad((options) => {
   color: var(--c-text-1);
   max-width: 60%;
   text-align: right;
+}
+
+.scan-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sz-88);
+  padding: 0 var(--s-3);
+  font-size: var(--f-aux);
+  color: var(--c-primary);
+  flex-shrink: 0;
 }
 
 .placeholder {

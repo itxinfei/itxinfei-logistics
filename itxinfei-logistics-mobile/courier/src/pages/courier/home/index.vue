@@ -27,7 +27,7 @@
         :customStyle="ctaStyle"
         @click="onScan"
       />
-      <text class="t-tip scan-hint">扫描运单条码，直接打开任务详情</text>
+      <text class="t-tip scan-hint">扫面单直接验视揽收，扫客户取件码直接核销</text>
     </view>
 
     <!-- 取派任务量：失败给可见文案与重试，不把失败伪装成 0 -->
@@ -56,6 +56,12 @@
     <!-- 弱网队列指示器（《110》§2.4）：与上方 DRV-04 通用队列并存，点进离线中心 -->
     <view v-if="staffPending > 0" class="offline-row">
       <OfflineQueueIndicator :count="staffPending" @open-detail="goOfflineCenter" />
+    </view>
+
+    <!-- 扫单快捷入口：交接、异常上报直达，不与主扫码按钮争主视觉 -->
+    <view class="quick-scan-row">
+      <u-button size="mini" plain type="primary" text="扫单交接" @click="onScanHandover"></u-button>
+      <u-button size="mini" plain type="primary" text="扫单报异常" @click="onScanException"></u-button>
     </view>
 
     <!-- 其余入口降为次要宫格，不与扫码争主视觉 -->
@@ -98,6 +104,8 @@ import OfflineQueueIndicator from '@shared/ui/OfflineQueueIndicator.vue'
 import SyncRetryModal from '@shared/ui/SyncRetryModal.vue'
 import { useStaffOffline } from '@/common/composables/useStaffOffline'
 import { safeReLaunch } from '@/common/nav.js'
+import { parseScanResult, feedbackScan, scanWaybill } from '@shared/scan/scan-code'
+import { submitPickupVerify } from '@/common/utils/pickup-verify'
 
 // 弱网队列（《110》§2.4）：模块级单例状态，home 与离线中心页共享
 const {
@@ -186,19 +194,41 @@ function onScan() {
   // #endif
   // #ifndef H5
   uni.scanCode({
-    success: (res) => {
-      const id = (res.result || '').trim()
-      if (!id) {
-        uni.showToast({ title: '未识别到运单号', icon: 'none' })
+    success: async (res) => {
+      const parsed = parseScanResult(res.result || '')
+      if (parsed.kind === 'PICKUP_QR') {
+        const r = await submitPickupVerify({ orderId: parsed.orderNo, pickupCode: parsed.pickupCode })
+        if (!r.queued) feedbackScan('error', r.message)
+        else if (r.online) uni.showToast({ title: '核销已提交', icon: 'success' })
+        else feedbackScan('duplicate', r.message)
         return
       }
-      uni.navigateTo({ url: '/pages/courier/task/detail?id=' + id })
+      if (parsed.kind !== 'WAYBILL') {
+        feedbackScan('error', '请扫面单主运单条码或客户取件二维码')
+        return
+      }
+      // 扫面单直达收寄验视弹窗，不再只跳详情
+      uni.navigateTo({ url: '/pages/courier/task/detail?id=' + parsed.orderNo + '&autoPickup=1' })
     },
     fail: () => {
       uni.showToast({ title: '已取消扫码', icon: 'none' })
     },
   })
   // #endif
+}
+
+// 扫单交接：扫面单直达交接确认页（《131》S1）
+async function onScanHandover() {
+  const parsed = await scanWaybill('请扫面单主运单条码')
+  if (!parsed) return
+  uni.navigateTo({ url: '/pages/courier/task/handover?tranOrderId=' + encodeURIComponent(parsed.orderNo) })
+}
+
+// 扫单报异常：扫面单直达异常上报页（《131》S5）
+async function onScanException() {
+  const parsed = await scanWaybill('请扫面单主运单条码')
+  if (!parsed) return
+  uni.navigateTo({ url: '/pages/courier/exception/report?tranOrderId=' + encodeURIComponent(parsed.orderNo) })
 }
 
 // 批量入库：非 tabBar 页，走 navigateTo
@@ -305,6 +335,12 @@ onShow(() => {
   justify-content: flex-end;
   margin-bottom: var(--s-4);
 }
+.quick-scan-row {
+  display: flex;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+}
+.quick-scan-row > * { flex: 1; }
 .entry-grid { display: flex; justify-content: space-around; margin-top: var(--s-3); }
 .entry {
   flex: 1;

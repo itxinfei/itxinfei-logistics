@@ -2,7 +2,14 @@
   <view class="page">
     <ErrorBar :message="errorMsg" />
     <view class="card info-card">
-      <text class="info-no">运单号：{{ orderNumber || tranOrderId }}</text>
+      <view class="order-row">
+        <text class="info-no">运单号：{{ orderNumber || tranOrderId }}</text>
+        <text class="verify-link" @click="onVerifyScan">扫码核对</text>
+      </view>
+      <view class="verify-status" :class="scanVerified ? 'is-ok' : 'is-pending'">
+        <text>{{ scanVerified ? '运单核对一致，可签收/拒收' : '请先扫码核对运单，核对一致后方可签收/拒收' }}</text>
+      </view>
+      <text class="verify-manual" @click="onManualVerify">条码破损？手输核对</text>
     </view>
 
     <!-- 拍照回单（选填，最多3张；上传前烧录时间+GPS水印） -->
@@ -74,8 +81,8 @@
 
     <!-- 底部操作：确认签收为唯一主操作（实心）；拒收降为描边次级，不与主操作争视觉（DESIGN.md §1） -->
     <ActionBar>
-      <u-button type="error" plain text="拒收" shape="circle" :loading="submitting" @click="onDeliver(DELIVERED_REJECT)"></u-button>
-      <u-button type="primary" text="确认签收" shape="circle" :loading="submitting" @click="onDeliver(DELIVERED_SIGN)"></u-button>
+      <u-button type="error" plain text="拒收" shape="circle" :loading="submitting" :disabled="!scanVerified" @click="onDeliver(DELIVERED_REJECT)"></u-button>
+      <u-button type="primary" text="确认签收" shape="circle" :loading="submitting" :disabled="!scanVerified" @click="onDeliver(DELIVERED_SIGN)"></u-button>
     </ActionBar>
 
     <!-- 离屏合成画布（烧录用，移出可视区；不能 display:none，否则位图尺寸为0） -->
@@ -100,6 +107,7 @@ import { CANVAS_INK, CANVAS_SURFACE, CANVAS_MASK } from '@/common/theme.js'
 import FormField from '@/components/FormField.vue'
 import { firstValidateError, focusField } from '@/common/ui-form.js'
 import { onLoad, onReady, onUnload } from '@dcloudio/uni-app'
+import { scanWaybill, parseScanResult, feedbackScan } from '@shared/scan/scan-code'
 
 const MAX_PHOTOS = 3
 // 烧录图片最大边（像素），防止手机原图超出 H5 canvas 尺寸/面积上限导出失败
@@ -107,6 +115,8 @@ const MAX_EDGE = 2048
 
 const tranOrderId = ref('')
 const orderNumber = ref('')
+// 签收/拒收前置扫码核对门禁（《131》S2）
+const scanVerified = ref(false)
 // 照片上传后 {id=url=file-server匿名viewURL}
 const photos = ref<{ id: string; url: string }[]>([])
 // 签名图上传后的 URL（空=未保存签名）
@@ -155,6 +165,7 @@ let wmCanvas: any = null
 onLoad((options: any) => {
   tranOrderId.value = options?.tranOrderId || ''
   orderNumber.value = options?.orderNumber || ''
+  scanVerified.value = false
   getGps()
 })
 
@@ -424,8 +435,53 @@ async function saveSign() {
   }
 }
 
+// ===== 签收 / 拒收前置扫码核对 =====
+function matchWaybill(input: string): boolean {
+  const parsed = parseScanResult(input)
+  if (parsed.kind !== 'WAYBILL') return false
+  return [tranOrderId.value, orderNumber.value]
+    .map((v) => String(v || '').trim())
+    .filter(Boolean)
+    .includes(parsed.orderNo)
+}
+
+async function onVerifyScan() {
+  const parsed = await scanWaybill('请扫面单主运单条码')
+  if (!parsed) return
+  if (!matchWaybill(parsed.orderNo)) {
+    scanVerified.value = false
+    feedbackScan('error', '与当前签收运单不一致')
+    return
+  }
+  scanVerified.value = true
+  feedbackScan('success', '运单核对一致')
+}
+
+// 条码破损兜底：手输核对，判错同样不解锁，不把快递员锁死在页面上
+function onManualVerify() {
+  uni.showModal({
+    title: '手输核对运单号',
+    editable: true,
+    placeholderText: '请输入运单号',
+    success: (res) => {
+      if (!res.confirm) return
+      if (!matchWaybill(res.content || '')) {
+        scanVerified.value = false
+        feedbackScan('error', '与当前签收运单不一致')
+        return
+      }
+      scanVerified.value = true
+      feedbackScan('success', '运单核对一致')
+    },
+  })
+}
+
 // ===== 签收 / 拒收 =====
 async function onDeliver(status: string) {
+  if (!scanVerified.value) {
+    uni.showToast({ title: '请先扫码核对运单', icon: 'none' })
+    return
+  }
   if (!tranOrderId.value) {
     uni.showToast({ title: '缺少运单标识', icon: 'none' })
     return
@@ -490,10 +546,42 @@ function goBackAfterDeliver() {
 .info-card {
   padding: var(--s-4);
 }
+.order-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
 .info-no {
+  flex: 1 1 0;
+  min-width: 0;
   font-size: var(--f-body);
   color: var(--c-text-1);
   font-weight: var(--fw-semibold);
+  word-break: break-all;
+}
+.verify-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sz-88);
+  padding: 0 var(--s-3);
+  font-size: var(--f-aux);
+  color: var(--c-primary);
+  flex-shrink: 0;
+}
+.verify-status {
+  margin-top: var(--s-2);
+  font-size: var(--f-tip);
+}
+.verify-status.is-ok { color: var(--c-success); }
+.verify-status.is-pending { color: var(--c-warning); }
+.verify-manual {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sz-88);
+  margin-top: var(--s-1);
+  font-size: var(--f-tip);
+  color: var(--c-text-3);
 }
 .block-title {
   display: block;

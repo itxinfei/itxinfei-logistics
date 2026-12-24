@@ -217,6 +217,28 @@
         show-icon
         title="收件即建运单：逐行填写收发件信息，系统按站点自寄路径创建订单并生成收件清单"
       />
+      <div class="intake-scan-bar">
+        <el-button plain @click="onIntakeScanHint">扫码枪逐单录入</el-button>
+        <el-button plain :loading="intakeOcrLoading" @click="openIntakeOcrPicker">拍照识别面单</el-button>
+        <input
+          ref="intakeOcrFileRef"
+          type="file"
+          accept="image/*"
+          class="intake-ocr-file"
+          @change="handleIntakeOcrChange"
+        />
+        <span class="intake-scan-tip">扫纯数字订单ID带出历史收件信息，连续扫自动加行</span>
+      </div>
+      <el-alert
+        v-if="intakeOcrRaw"
+        class="intake-ocr-raw"
+        type="warning"
+        :closable="true"
+        show-icon
+        title="识别原文（请核对下方预填内容）"
+        :description="intakeOcrRaw"
+        @close="intakeOcrRaw = ''"
+      />
       <AppTable :data="intakeForm.items" border class="intake-form-table" max-height="320">
         <el-table-column label="收件人" min-width="140" align="center">
           <template #default="scope">
@@ -323,7 +345,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, onMounted, onBeforeUnmount } from "vue";
+import { ElMessage } from "element-plus";
+import OrderAPI from "@/api/order";
+import { registerScanHandler } from "@/utils/scan-bus";
+import { recognizeWaybill, disposeOcrWorker } from "@/utils/waybill-ocr";
 import EmsAPI, {
   IntakeSortStatus,
   INTAKE_SORT_STATUS_LABELS,
@@ -397,6 +423,8 @@ const intakeForm = reactive<{ items: BatchIntakeItem[] }>({ items: [] });
 
 function openIntakeDialog() {
   intakeForm.items = [newIntakeRow()];
+  intakeScannedIds.value = [];
+  intakeOcrRaw.value = "";
   intakeDialogVisible.value = true;
 }
 
@@ -414,6 +442,83 @@ function newIntakeRow(): BatchIntakeItem {
 
 function addIntakeRow() {
   intakeForm.items.push(newIntakeRow());
+}
+
+// ===== 批量收件扫码 / OCR 预填（《131》S10）=====
+const intakeScannedIds = ref<string[]>([]);
+const intakeOcrLoading = ref(false);
+const intakeOcrRaw = ref("");
+const intakeOcrFileRef = ref<HTMLInputElement | null>(null);
+
+function onIntakeScanHint(): void {
+  ElMessage.info("请直接扫纯数字订单ID，识别后自动加行");
+}
+
+async function applyIntakeScan(code: string): Promise<void> {
+  if (intakeScannedIds.value.includes(code)) {
+    ElMessage.warning("当前批次已录入，未重复加行");
+    return;
+  }
+  try {
+    const res = await OrderAPI.page({ id: code, page: 1, pageSize: 10 } as any);
+    const order = res?.items?.[0];
+    const row = newIntakeRow();
+    if (order) {
+      row.receiverName = order.receiverName ?? "";
+      row.receiverPhone = order.receiverPhone ?? "";
+      row.receiverAddress = [
+        order.receiverProvince?.name,
+        order.receiverCity?.name,
+        order.receiverCounty?.name,
+        order.receiverAddress,
+      ].filter(Boolean).join("");
+      row.destinationText = [order.receiverProvince?.name, order.receiverCity?.name].filter(Boolean).join("");
+      ElMessage.success("已带出历史收件信息，请核对");
+    } else {
+      ElMessage.info("未找到历史客户，请补录新行");
+    }
+    intakeForm.items.push(row);
+    intakeScannedIds.value.push(code);
+  } catch {
+    ElMessage.error("查询历史订单失败，请手动补录");
+    intakeForm.items.push(newIntakeRow());
+  }
+}
+
+const unregisterIntakeScan = registerScanHandler((code) => {
+  if (!intakeDialogVisible.value) return false;
+  if (!/^\d{6,24}$/.test(code)) {
+    ElMessage.warning("请扫纯数字订单ID");
+    return true;
+  }
+  void applyIntakeScan(code);
+  return true;
+});
+
+function openIntakeOcrPicker(): void {
+  intakeOcrFileRef.value?.click();
+}
+
+async function handleIntakeOcrChange(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  intakeOcrLoading.value = true;
+  try {
+    const result = await recognizeWaybill(file);
+    const row = newIntakeRow();
+    row.receiverName = result.receiverName;
+    row.receiverPhone = result.receiverPhone;
+    row.receiverAddress = result.receiverAddress;
+    intakeForm.items.push(row);
+    intakeOcrRaw.value = result.rawText || "未识别到文字，请手动录入";
+    ElMessage.success(`识别完成，命中 ${result.matchedFields} 项，请核对后提交`);
+  } catch {
+    ElMessage.error("识别失败，请手动录入");
+  } finally {
+    intakeOcrLoading.value = false;
+  }
 }
 
 function removeIntakeRow(index: number) {
@@ -619,6 +724,11 @@ onMounted(() => {
   loadIntake();
   loadLineOptions();
 });
+
+onBeforeUnmount(() => {
+  unregisterIntakeScan();
+  void disposeOcrWorker();
+});
 </script>
 
 <style scoped lang="scss">
@@ -639,6 +749,22 @@ onMounted(() => {
   width: 120px;
 }
 
+.intake-scan-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.intake-scan-tip {
+  font-size: var(--el-font-size-small);
+  color: var(--el-text-color-secondary);
+}
+.intake-ocr-file {
+  display: none;
+}
+.intake-ocr-raw {
+  margin-top: var(--space-3);
+}
 .intake-form-table {
   margin-top: var(--space-4);
 }

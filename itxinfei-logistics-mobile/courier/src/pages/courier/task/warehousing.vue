@@ -12,9 +12,13 @@
     <view class="card">
       <view class="scan-head">
         <text class="title">扫码批量入库</text>
-        <text class="count">已入库 <text class="count-num">{{ doneCount }}</text> 件</text>
+        <text class="count">{{ progressText }}</text>
       </view>
       <text class="desc">连续扫码逐条入库，扫完自动记录，无需退出本页。</text>
+      <view class="expected-row">
+        <text class="expected-label">应扫件数（选填）</text>
+        <input v-model="expectedInput" class="expected-input" type="number" placeholder="用于显示进度" />
+      </view>
 
       <view v-if="batch.length" class="batch-list">
         <view v-for="(it, i) in batch" :key="i" class="batch-row">
@@ -41,7 +45,15 @@
       ></u-button>
       <u-button
         plain
-        :text="batch.length ? '继续扫码入库' : '扫码入库'"
+        :text="continuous ? '停止连续扫码' : '开始连续扫码'"
+        shape="circle"
+        :loading="scanning"
+        @click="toggleContinuous"
+      ></u-button>
+      <u-button
+        v-if="!continuous"
+        plain
+        text="扫一单入库"
         shape="circle"
         :loading="scanning"
         @click="onScan"
@@ -53,23 +65,36 @@
 <script setup lang="ts">
 // 入库：单条（带 tranOrderId 从任务详情进入）+ 连续扫码批量（无 param 时扫码逐条入库）
 // 后端仅单条 PUT /courier/warehousing/{id}，批量由前端循环调用实现，不新增后端契约。
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import ErrorBar from '@shared/ui/ErrorBar.vue'
 import ActionBar from '@/components/ActionBar.vue'
 import { warehousing } from '@/common/api/courier'
-import { onLoad } from '@dcloudio/uni-app'
+import { scanWaybill, formatScanProgress, feedbackScan } from '@shared/scan/scan-code'
+import { onLoad, onHide, onUnload } from '@dcloudio/uni-app'
 
 const tranOrderId = ref('')
 const loading = ref(false)
 const scanning = ref(false)
+const continuous = ref(false)
+const expectedInput = ref('')
 const doneCount = ref(0)
 // 请求层已统一提示，页面只承载内联失败文案（避免重复 toast）
 const errorMsg = ref('')
 const batch = ref<{ code: string; ok: boolean; msg: string }[]>([])
+const expectedCount = computed(() => Math.max(0, Number(expectedInput.value) || 0))
+const progressText = computed(() =>
+  expectedCount.value > 0
+    ? formatScanProgress(doneCount.value, expectedCount.value)
+    : `本次已扫 ${doneCount.value} 件`
+)
 
 onLoad((options: any) => {
   tranOrderId.value = options?.tranOrderId || ''
 })
+
+// 切后台/卸载时停止自动重唤起，避免回到页面后相机被意外拉起
+onHide(() => { continuous.value = false })
+onUnload(() => { continuous.value = false })
 
 async function onConfirm() {
   if (!tranOrderId.value) {
@@ -90,58 +115,56 @@ async function onConfirm() {
   }
 }
 
-// 扫码入库：系统扫码一次 → 立即提交，结果追加到批次列表，可继续扫（无需退出本页）
-function onScan() {
+// 单次扫码入库：H5 演示站由 scanWaybill 走手输兜底
+async function onScan() {
   if (scanning.value) return
-  // #ifdef H5
-  // H5 端 uni.scanCode 不可用：降级为手动输入运单号，保持「扫一单入一单」的批次数
-  uni.showModal({
-    title: '输入运单号',
-    editable: true,
-    placeholderText: '请输入运单号',
-    success: (res) => {
-      const code = String(res.content || '').trim()
-      // submitOne 自带 try/catch 与结果入批次，这里不 await（回调非 async）
-      if (res.confirm && code) submitOne(code)
-    },
-  })
-  return
-  // #endif
-  // #ifndef H5
   scanning.value = true
-  uni.scanCode({
-    success: async (res) => {
-      const code = (res.result || '').trim()
-      if (code) {
-        await submitOne(code)
-      } else {
-        uni.showToast({ title: '未识别到运单号', icon: 'none' })
+  try {
+    const parsed = await scanWaybill('请扫面单主运单条码')
+    if (parsed) await submitOne(parsed.orderNo)
+  } finally {
+    scanning.value = false
+  }
+}
+
+// 连续扫码：扫完自动再唤起相机，用户取消或切页才退出（《131》S3）
+async function toggleContinuous() {
+  if (continuous.value) {
+    continuous.value = false
+    return
+  }
+  continuous.value = true
+  scanning.value = true
+  try {
+    while (continuous.value) {
+      const parsed = await scanWaybill('请扫面单主运单条码')
+      if (!parsed) {
+        continuous.value = false
+        break
       }
-      scanning.value = false
-    },
-    // 取消或调起失败都要有反馈，不能静默复位
-    fail: () => {
-      scanning.value = false
-      uni.showToast({ title: '已取消扫码', icon: 'none' })
-    },
-  })
-  // #endif
+      await submitOne(parsed.orderNo)
+    }
+  } finally {
+    continuous.value = false
+    scanning.value = false
+  }
 }
 
 async function submitOne(code: string) {
   if (batch.value.some((b) => b.code === code)) {
     pushBatch(code, false, '重复扫描')
-    uni.showToast({ title: '该运单已扫过', icon: 'none' })
+    feedbackScan('duplicate', '已扫过，未重复入库')
     return
   }
   try {
     await warehousing(code)
     doneCount.value++
     pushBatch(code, true, '入库成功')
-    uni.showToast({ title: '入库成功', icon: 'success' })
+    feedbackScan('success', '入库成功')
   } catch (e) {
     errorMsg.value = '入库失败，请重试'
     pushBatch(code, false, '入库失败')
+    feedbackScan('error', '入库失败，请核对运单状态')
   }
 }
 
@@ -184,6 +207,26 @@ function pushBatch(code: string, ok: boolean, msg: string) {
   font-size: var(--f-sub);
   color: var(--c-primary);
   font-weight: var(--fw-semibold);
+}
+.expected-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+}
+.expected-label {
+  font-size: var(--f-aux);
+  color: var(--c-text-2);
+}
+.expected-input {
+  width: var(--sz-180);
+  min-height: var(--sz-88);
+  padding: 0 var(--s-3);
+  border: 1rpx solid var(--c-border);
+  border-radius: var(--r-sm);
+  font-size: var(--f-aux);
+  color: var(--c-text-1);
 }
 .batch-list {
   margin-top: var(--s-3);

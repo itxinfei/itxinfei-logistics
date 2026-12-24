@@ -37,7 +37,7 @@
       ></u-upload>
       <view class="scan-row" hover-class="row-hover" @click="onVerifyScan">
         <u-icon name="scan" color="var(--c-primary)" size="20"></u-icon>
-        <text class="scan-text">扫码核对运单号</text>
+        <text class="scan-text">{{ scanVerified ? '运单号已核对一致' : '扫码核对运单号' }}</text>
         <u-icon name="arrow-right" color="var(--c-text-4)" size="16"></u-icon>
       </view>
     </view>
@@ -48,9 +48,10 @@
         text="确认送达"
         shape="circle"
         :loading="submitting"
-        :disabled="!locReady || !picture"
+        :disabled="!locReady || !picture || !scanVerified"
         @click="onConfirm"
       ></u-button>
+      <u-button type="warning" text="异常上报" shape="circle" @click="goException"></u-button>
     </ActionBar>
   </view>
 </template>
@@ -61,6 +62,7 @@ import ActionBar from '@/components/ActionBar.vue'
 import ErrorBar from '@shared/ui/ErrorBar.vue'
 import { cargoFinish, cargoDetail, attachmentUpload } from '@/common/api/driver'
 import { onLoad } from '@dcloudio/uni-app'
+import { parseScanResult, feedbackScan } from '@shared/scan/scan-code'
 
 const id = ref('')
 const fileList = ref<any[]>([])
@@ -73,23 +75,30 @@ const locLoading = ref(false)
 const submitting = ref(false)
 // 任务运单号（扫码核对基准，《70》§3.2）
 const expectOrderNo = ref('')
+// 扫码核对门禁：扫对才解锁提交，不一致/未扫均拦截
+const scanVerified = ref(false)
 // 请求层已统一提示，页面只承载内联失败文案（避免重复 toast）
 const errorMsg = ref('')
 
-// 扫码核对：扫到的文本与任务运单号比对提示
+// 扫码核对：扫对才解锁提交，扫错当场拦下
 function onVerifyScan() {
   uni.scanCode({
     success: (res) => {
-      const scanned = (res.result || '').trim()
-      if (!scanned) return
-      if (expectOrderNo.value && scanned === String(expectOrderNo.value).trim()) {
-        uni.showToast({ title: '运单号核对一致', icon: 'success' })
-      } else {
-        uni.showToast({ title: '与任务运单号不一致', icon: 'none' })
-      }
+      const parsed = parseScanResult(res.result || '')
+      const matched =
+        parsed.kind === 'WAYBILL' &&
+        !!expectOrderNo.value &&
+        parsed.orderNo === String(expectOrderNo.value).trim()
+      scanVerified.value = matched
+      if (matched) feedbackScan('success', '运单号核对一致')
+      else feedbackScan('error', '与任务运单号不一致')
     },
     fail: () => {},
   })
+}
+
+function goException() {
+  uni.navigateTo({ url: '/pages/driver/exception/report?id=' + id.value })
 }
 
 // 修改点：经纬度必须来自定位，禁止手填
@@ -146,6 +155,10 @@ async function onConfirm() {
   }
   if (!picture.value) {
     uni.showToast({ title: '请先上传签收照片', icon: 'none' })
+    return
+  }
+  if (!scanVerified.value) {
+    feedbackScan('error', '请先扫码核对运单号，或走异常上报')
     return
   }
   submitting.value = true

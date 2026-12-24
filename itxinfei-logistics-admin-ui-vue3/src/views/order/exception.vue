@@ -4,7 +4,14 @@
       <!-- 查询条件 -->
       <el-form class="page-search" :model="query" inline @submit.prevent>
         <el-form-item label="订单号" prop="orderId">
-          <el-input v-model="query.orderId" placeholder="请输入订单号" clearable @keyup.enter="handleSearch" />
+          <el-input
+            ref="queryOrderInputRef"
+            v-model="query.orderId"
+            placeholder="扫码或输入订单号"
+            clearable
+            @keyup.enter="handleSearch"
+          />
+          <el-button @click="focusScan('query')">扫码</el-button>
         </el-form-item>
         <el-form-item label="异常类型" prop="exceptionType">
           <el-select v-model="query.exceptionType" placeholder="全部类型" clearable class="field-w160">
@@ -110,7 +117,8 @@
     <el-dialog v-model="registerVisible" title="登记订单异常" width="520px" append-to-body destroy-on-close>
       <el-form :model="registerForm" label-width="90px" @submit.prevent>
         <el-form-item label="订单号" required>
-          <el-input v-model="registerForm.orderId" placeholder="请输入订单号" />
+          <el-input ref="registerOrderInputRef" v-model="registerForm.orderId" placeholder="扫码或输入订单号" />
+          <el-button @click="focusScan('register')">扫码</el-button>
         </el-form-item>
         <el-form-item label="异常类型" required>
           <el-select v-model="registerForm.exceptionType" class="w-full">
@@ -167,8 +175,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
-import { ElMessage } from "element-plus";
+import { ref, onMounted, onBeforeUnmount } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { registerScanHandler } from "@/utils/scan-bus";
 import OrderExceptionAPI, {
   OrderExceptionType,
   HandleStatus,
@@ -317,7 +326,44 @@ async function submitHandle() {
   }
 }
 
+// 扫码带出：登记弹窗优先，其次查询框（《131》S9）
+const queryOrderInputRef = ref<{ focus?: () => void } | null>(null);
+const registerOrderInputRef = ref<{ focus?: () => void } | null>(null);
+let scanTarget: "query" | "register" = "query";
+
+function focusScan(target: "query" | "register"): void {
+  scanTarget = target;
+  (target === "register" ? registerOrderInputRef : queryOrderInputRef).value?.focus?.();
+  ElMessage.info("请扫订单条码，内容将自动填入");
+}
+
+const unregisterScanHandler = registerScanHandler((code) => {
+  if (!/^\d{6,24}$/.test(code)) {
+    ElMessage.warning("请扫纯数字订单ID");
+    return true;
+  }
+  const target = registerVisible.value ? "register" : scanTarget;
+  if (target === "register") {
+    const apply = () => {
+      registerForm.value.orderId = code;
+      ElMessage.success("已填入订单号，请选择异常类型");
+    };
+    if (registerForm.value.orderId && registerForm.value.orderId !== code) {
+      void ElMessageBox.confirm("当前已填写订单号，是否用扫码结果覆盖？", "确认覆盖", { type: "warning" })
+        .then(apply)
+        .catch(() => {});
+    } else {
+      apply();
+    }
+  } else {
+    query.value.orderId = code;
+    handleSearch();
+  }
+  return true;
+});
+
 onMounted(loadList);
+onBeforeUnmount(() => unregisterScanHandler());
 </script>
 
 <style lang="scss" scoped>
