@@ -6,6 +6,7 @@ import com.itxinfei.logistics.auth.entity.SysConfig;
 import com.itxinfei.logistics.auth.service.SysConfigService;
 import com.itxinfei.logistics.DTO.SysConfigDTO;
 import com.itxinfei.logistics.common.config.dynamic.ConfigCrypto;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import lombok.RequiredArgsConstructor;
@@ -128,7 +129,11 @@ public class SysConfigInternalController {
     private SysConfig toEntity(SysConfigDTO dto) {
         SysConfig entity = new SysConfig();
         if (StringUtils.hasText(dto.getId())) {
-            entity.setId(Long.valueOf(dto.getId()));
+            Long id = IdUtils.parseOrNull(dto.getId());
+            if (id == null) {
+                throw new BizException("id 格式错误");
+            }
+            entity.setId(id);
         }
         entity.setConfigName(dto.getConfigName());
         entity.setConfigKey(dto.getConfigKey());

@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
@@ -126,23 +127,34 @@ public class PayablePaymentServiceImpl extends ServiceImpl<PayablePaymentMapper,
             throw new IllegalArgumentException("请填写线下打款凭证号（银行回单号）");
         }
         LocalDateTime now = LocalDateTime.now();
+        // 条件更新（CAS）：并发/重复登记只有一方能把 APPROVED 推到 PAID，后到者抛错回滚，
+        // 避免覆盖他人刚登记的回单号/付款人、或把非应付状态的账单刷成已付（R-oms-svc-002）
         PayablePayment upd = new PayablePayment();
-        upd.setId(id);
         upd.setStatus(PayablePayment.STATUS_PAID);
         upd.setPayBy(operatorId);
         upd.setPayTime(now);
         upd.setPayVoucher(StringUtils.trim(payVoucher));
         upd.setUpdateBy(operatorId);
         upd.setUpdateTime(now);
-        baseMapper.updateById(upd);
+        boolean paymentUpdated = baseMapper.update(upd, new LambdaUpdateWrapper<PayablePayment>()
+                .eq(PayablePayment::getId, id)
+                .eq(PayablePayment::getStatus, PayablePayment.STATUS_APPROVED)) > 0;
+        if (!paymentUpdated) {
+            throw new IllegalArgumentException("付款单状态已变更（并发或重复登记），请刷新后重试");
+        }
 
-        // 账单置为已付款（账单自身没有支付字段，状态即支付结果）
+        // 账单置为已付款（账单自身没有支付字段，状态即支付结果）；同样带前置状态条件
         CarrierPayableBill billUpd = new CarrierPayableBill();
-        billUpd.setId(payment.getBillId());
         billUpd.setStatus(CarrierPayableBill.STATUS_PAID);
         billUpd.setUpdateBy(operatorId);
         billUpd.setUpdateTime(now);
-        billMapper.updateById(billUpd);
+        boolean billUpdated = billMapper.update(billUpd, new LambdaUpdateWrapper<CarrierPayableBill>()
+                .eq(CarrierPayableBill::getId, payment.getBillId())
+                .in(CarrierPayableBill::getStatus,
+                        CarrierPayableBill.STATUS_PENDING, CarrierPayableBill.STATUS_CONFIRMED)) > 0;
+        if (!billUpdated) {
+            throw new IllegalArgumentException("账单状态已变更，不能重复销账");
+        }
 
         log.info("[付款单] 线下打款登记成功: id={}, paymentNo={}, 回单号={}, 操作人={}",
                 id, payment.getPaymentNo(), payVoucher, operatorId);

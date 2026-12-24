@@ -12,6 +12,7 @@ import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.geo.GeoClient;
 import com.itxinfei.logistics.common.utils.IdConverter;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.entity.Order;
 import com.itxinfei.logistics.entity.OrderCargo;
 import com.itxinfei.logistics.entity.fact.AddressCheckResult;
@@ -25,6 +26,7 @@ import com.itxinfei.logistics.mapper.OrderMapper;
 import com.itxinfei.logistics.service.IRateCardService;
 import com.itxinfei.logistics.service.IOrderFeeService;
 import com.itxinfei.logistics.service.IOrderService;
+import com.itxinfei.logistics.service.ISettlementOutboxService;
 import com.itxinfei.logistics.service.SettlementService;
 import com.itxinfei.logistics.service.dto.RateCardPriceResult;
 import com.itxinfei.logistics.common.utils.PageQuery;
@@ -60,6 +62,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     @Autowired
     @Lazy
     private SettlementService settlementService;
+
+    // 结算待发箱：settle 失败时登记，由 XXL-Job 补偿重试（B-1）。
+    // 实现侧对 SettlementService 已 @Lazy，此处不会再形成 OrderServiceImpl 的循环依赖。
+    @Autowired
+    private ISettlementOutboxService settlementOutboxService;
 
     // 编程式事务管理器：placeOrder 需把计价测距（百度 HTTP + Drools）放在事务外，
     // 只让落库段开短事务，避免外部慢调用长时间占用数据库连接（P1-#5）。
@@ -163,9 +170,13 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         }
 
         // 签收成功后触发结算：签收的 Feign 回写必经此处，是不依赖 MQ 配置的同步触发点，
-        // 与交付事件 MQ 监听双触发；settle 为 REQUIRES_NEW 独立事务且幂等，不影响签收结果
+        // 与交付事件 MQ 监听双触发；settle 为 REQUIRES_NEW 独立事务且幂等，不影响签收结果。
+        // 失败不再静默：登记待发箱，由 XXL-Job 补偿重试（B-1），避免应收单永久缺失。
         if (updated && OrderStatus.RECEIVED.getCode().equals(newStatus)) {
-            settlementService.settle(String.valueOf(order.getId()), null);
+            boolean settled = settlementService.settle(String.valueOf(order.getId()), null);
+            if (!settled) {
+                settlementOutboxService.publish(order.getId(), null);
+            }
         }
         return updated;
     }
@@ -374,7 +385,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void markPickupArrive(String orderId, String operatorId) {
-        Order order = getById(Long.valueOf(orderId));
+        Long oid = IdUtils.parseOrNull(orderId);
+        if (oid == null) {
+            throw new XfException("订单ID格式错误");
+        }
+        Order order = getById(oid);
         if (order == null) {
             throw new XfException("订单不存在");
         }
@@ -416,7 +431,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void verifyPickupArrive(String orderId, String verifierId, String pickupCode) {
-        Order order = getById(Long.valueOf(orderId));
+        Long oid = IdUtils.parseOrNull(orderId);
+        if (oid == null) {
+            throw new XfException("订单ID格式错误");
+        }
+        Order order = getById(oid);
         if (order == null) {
             throw new XfException("订单不存在");
         }
@@ -468,7 +487,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void signForDelivery(String orderId, boolean signed) {
-        Order order = getById(Long.valueOf(orderId));
+        Long oid = IdUtils.parseOrNull(orderId);
+        if (oid == null) {
+            throw new XfException("订单ID格式错误");
+        }
+        Order order = getById(oid);
         if (order == null) {
             throw new XfException("订单不存在");
         }

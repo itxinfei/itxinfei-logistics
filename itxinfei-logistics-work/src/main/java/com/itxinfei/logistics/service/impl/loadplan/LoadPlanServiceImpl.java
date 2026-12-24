@@ -294,10 +294,11 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
                 .eq(WorkLoadPlan::getTaskId, taskId)
                 .eq(WorkLoadPlan::getStatus, LoadPlanStatus.CANCELLED.getCode()));
         for (WorkLoadPlan cancelled : cancelledPlans) {
-            planOrderMapper.delete(new LambdaQueryWrapper<WorkLoadPlanOrder>()
-                    .eq(WorkLoadPlanOrder::getPlanId, cancelled.getId()));
-            baseMapper.deleteById(cancelled.getId());
-            log.info("清理任务[{}]下已取消的配载方案[{}]，允许重新配载", taskId, cancelled.getPlanNo());
+            // 必须真删：deleteById/delete 走 @TableLogic 只置 deleted=1，旧行仍占 uk_tenant_task(task_id)，
+            // 随后 insert 新方案会撞唯一键并被 :355 的分支当成「并发重复确认」误报（R-work-001）
+            planOrderMapper.physicalDeleteByPlanId(cancelled.getId());
+            baseMapper.physicalDeleteById(cancelled.getId());
+            log.info("清理任务[{}]下已取消的配载方案[{}]（物理删除），允许重新配载", taskId, cancelled.getPlanNo());
         }
 
         // 关联表（先清后插，保证同任务确认幂等后不残留旧关联）

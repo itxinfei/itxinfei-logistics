@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.pay.PayGate;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.entity.CustomerCreditLimit;
 import com.itxinfei.logistics.mapper.CustomerCreditLimitMapper;
 import com.itxinfei.logistics.service.ICustomerCreditLimitService;
@@ -102,7 +103,9 @@ public class CustomerCreditLimitServiceImpl
 
     @Override
     public IPage<CustomerCreditLimit> page(Integer page, Integer pageSize, String clientId) {
-        Page<CustomerCreditLimit> p = new Page<>(page == null ? 1 : page, pageSize == null ? 10 : pageSize);
+        // 统一走 PageQuery 归一（页码上限 10 万、每页上限 500），避免 pageSize 被刷大拖库（R-oms-svc-006）
+        Page<CustomerCreditLimit> p = new Page<>(PageQuery.normalizePage(page, pageSize),
+                PageQuery.normalizeSize(page, pageSize));
         return page(p, new LambdaQueryWrapper<CustomerCreditLimit>()
                 .eq(StringUtils.isNotBlank(clientId), CustomerCreditLimit::getClientId, clientId)
                 .orderByDesc(CustomerCreditLimit::getUpdateTime)

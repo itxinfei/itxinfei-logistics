@@ -211,14 +211,22 @@ public class TaskTransportServiceImpl extends
             log.error("运输任务状态非法流转被拒绝：id={}, {} -> {}", entity.getId(), current.getStatus(), targetStatus);
             throw new XfException("运输任务状态不允许从 " + current.getStatus() + " 变更为 " + targetStatus);
         }
-        boolean updated = super.updateById(entity);
-        if (updated && statusChanging) {
+        // 乐观条件更新：WHERE 带上「当前状态」，并发下后到的一方影响 0 行即失败，
+        // 不再出现后写静默覆盖先写（丢失更新）而双方都记一条状态历史的情况（R-work-003）
+        int updated = baseMapper.update(entity, new LambdaUpdateWrapper<TaskTransport>()
+                .eq(TaskTransport::getId, entity.getId())
+                .eq(TaskTransport::getStatus, current.getStatus()));
+        if (updated <= 0) {
+            log.warn("运输任务[{}]更新冲突：提交时状态已被他人变更（期望 {}），本次未生效",
+                    entity.getId(), current.getStatus());
+        }
+        if (updated > 0 && statusChanging) {
             statusTransitionHistoryService.recordTransition(
                 BUSINESS_TYPE_TRANSPORT_TASK, entity.getId(), String.valueOf(entity.getId()),
                 current.getStatus(), targetStatus,
                 getCurrentOperatorId(), getCurrentOperatorName(), getCurrentOperatorType(), "任务信息更新");
         }
-        return updated;
+        return updated > 0;
     }
 
     @Override

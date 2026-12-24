@@ -10,6 +10,7 @@ import com.itxinfei.logistics.auth.entity.SysConfig;
 import com.itxinfei.logistics.auth.service.SysConfigService;
 import com.itxinfei.logistics.common.config.dynamic.ConfigCrypto;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,6 +32,7 @@ import java.util.List;
  * <p>平台全局配置（tenant_id=0），敏感值 AES 加密存储、列表/详情脱敏回显。
  * 权限码与 sys_menu 26601-26605 注册一致（sys:config:*）。</p>
  */
+@Slf4j
 @RestController
 @RequestMapping("/sys-config")
 @RequiredArgsConstructor
@@ -112,8 +114,15 @@ public class SysConfigController {
         vo.setCreateTime(entity.getCreateTime() == null ? null : TIME_FMT.format(entity.getCreateTime()));
 
         if (entity.getIsSensitive() != null && entity.getIsSensitive() == 1) {
-            String plain = StringUtils.hasText(entity.getConfigValue())
-                    ? configCrypto.decrypt(entity.getConfigValue()) : "";
+            String plain;
+            try {
+                plain = StringUtils.hasText(entity.getConfigValue())
+                        ? configCrypto.decrypt(entity.getConfigValue()) : "";
+            } catch (Exception ex) {
+                // 密钥轮换/历史明文导致解密失败时按密文脱敏回显，避免单条配置拖垮整个列表页
+                log.warn("敏感配置解密失败，按密文脱敏回显: id={}, key={}", entity.getId(), entity.getConfigKey(), ex);
+                plain = entity.getConfigValue();
+            }
             vo.setConfigValue(null);
             vo.setValueMasked(ConfigCrypto.mask(plain));
         } else {

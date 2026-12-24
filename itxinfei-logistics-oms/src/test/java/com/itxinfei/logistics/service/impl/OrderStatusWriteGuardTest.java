@@ -7,6 +7,7 @@ import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.entity.Order;
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.mapper.OrderMapper;
+import com.itxinfei.logistics.service.ISettlementOutboxService;
 import com.itxinfei.logistics.service.SettlementService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
@@ -60,6 +61,7 @@ public class OrderStatusWriteGuardTest {
     private static final Long ORDER_ID = 1001L;
 
     private OrderMapper mapper;
+    private SettlementService settlementService;
     private OrderServiceImpl service;
 
     @BeforeAll
@@ -73,10 +75,14 @@ public class OrderStatusWriteGuardTest {
     @BeforeEach
     void setUp() {
         mapper = mock(OrderMapper.class);
+        settlementService = mock(SettlementService.class);
         service = new OrderServiceImpl();
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
-        // 签收后 settle 会被触发；本测试不覆盖签收路径，仍注入 mock 避免 NPE
-        ReflectionTestUtils.setField(service, "settlementService", mock(SettlementService.class));
+        // 签收后 settle 会被触发；本测试不覆盖签收路径，仍注入 mock 避免 NPE。
+        // settle 返回 false 时会登记结算待发箱，同样用 mock 兜住（B-1）。
+        when(settlementService.settle(any(), any())).thenReturn(true);
+        ReflectionTestUtils.setField(service, "settlementService", settlementService);
+        ReflectionTestUtils.setField(service, "settlementOutboxService", mock(ISettlementOutboxService.class));
     }
 
     // ==================== 规则 1：条件写（CAS） ====================

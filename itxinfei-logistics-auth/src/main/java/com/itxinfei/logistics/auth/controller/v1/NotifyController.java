@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.auth.controller.v1;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.itxinfei.logistics.auth.common.BizException;
 import com.itxinfei.logistics.auth.common.v1.ApiResult;
 import com.itxinfei.logistics.auth.common.v1.PageResult;
 import com.itxinfei.logistics.auth.entity.SysNotifyRecord;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.LinkedHashMap;
@@ -130,18 +132,27 @@ public class NotifyController {
     public ApiResult<Integer> push(@RequestBody Map<String, Object> body) {
         Integer type = body.get("type") == null ? NotifyService.TYPE_SYSTEM : Integer.valueOf(String.valueOf(body.get("type")));
         String businessType = body.get("businessType") == null ? "SYSTEM" : String.valueOf(body.get("businessType"));
-        Long businessId = body.get("businessId") == null ? 0L : Long.valueOf(String.valueOf(body.get("businessId")));
+        Long businessId = body.get("businessId") == null ? 0L : IdUtils.parseOrNull(body.get("businessId"));
+        if (businessId == null) {
+            throw new BizException("businessId 格式错误");
+        }
         String node = body.get("node") == null ? "" : String.valueOf(body.get("node"));
         String title = body.get("title") == null ? "" : String.valueOf(body.get("title"));
         String content = body.get("content") == null ? null : String.valueOf(body.get("content"));
         boolean ackRequired = Boolean.parseBoolean(String.valueOf(body.getOrDefault("ackRequired", false)));
 
         if (body.get("userIds") instanceof List<?> ids) {
-            List<Long> userIds = ids.stream().map(String::valueOf).map(Long::valueOf).toList();
+            List<Long> userIds = IdUtils.parseList(ids);
+            if (userIds.isEmpty()) {
+                throw new BizException("userIds 为空或格式错误");
+            }
             return ApiResult.success(notifyService.pushBatch(userIds, type, businessType, businessId,
                     node, title, content, ackRequired));
         }
-        Long userId = Long.valueOf(String.valueOf(body.get("userId")));
+        Long userId = IdUtils.parseOrNull(body.get("userId"));
+        if (userId == null) {
+            throw new BizException("userId 格式错误");
+        }
         return ApiResult.success(notifyService.push(userId, type, businessType, businessId,
                 node, title, content, ackRequired) ? 1 : 0);
     }

@@ -1,6 +1,9 @@
 package com.itxinfei.logistics.auth.controller.v1;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaCheckRole;
+import com.itxinfei.logistics.auth.common.BizException;
+import com.itxinfei.logistics.auth.config.StpInterfaceImpl;
 import com.itxinfei.logistics.auth.common.v1.ApiResult;
 import com.itxinfei.logistics.auth.common.v1.PageResult;
 import com.itxinfei.logistics.auth.common.v1.TenantCreateForm;
@@ -9,6 +12,7 @@ import com.itxinfei.logistics.auth.common.v1.TenantForm;
 import com.itxinfei.logistics.auth.common.v1.TenantInfo;
 import com.itxinfei.logistics.auth.common.v1.TenantVO;
 import com.itxinfei.logistics.auth.service.v1.TenantService;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,7 +37,9 @@ public class TenantController {
 
     private final TenantService tenantService;
 
+    /** 租户下拉：平台级数据，仅超管可见（否则任何登录用户可枚举全部租户） */
     @GetMapping("/options")
+    @SaCheckRole(StpInterfaceImpl.SUPER_ROLE)
     public ApiResult<List<TenantInfo>> options() {
         return ApiResult.success(tenantService.options());
     }
@@ -43,7 +49,9 @@ public class TenantController {
         return ApiResult.success(tenantService.current());
     }
 
+    /** 切换租户上下文：影响后续数据归属，仅超管可用 */
     @PostMapping("/{tenantId}/switch")
+    @SaCheckRole(StpInterfaceImpl.SUPER_ROLE)
     public ApiResult<TenantInfo> switchTenant(@PathVariable Long tenantId) {
         return ApiResult.success(tenantService.switchTenant(tenantId));
     }
@@ -80,8 +88,10 @@ public class TenantController {
     @DeleteMapping("/{ids}")
     @SaCheckPermission("sys:tenant:delete")
     public ApiResult<Void> delete(@PathVariable String ids) {
-        List<Long> idList = Arrays.stream(ids.split(","))
-                .map(String::trim).filter(s -> !s.isEmpty()).map(Long::valueOf).toList();
+        List<Long> idList = IdUtils.parseList(Arrays.asList(ids.split(",")));
+        if (idList.isEmpty()) {
+            throw new BizException("缺少有效的租户ID");
+        }
         tenantService.deleteByIds(idList);
         return ApiResult.success();
     }

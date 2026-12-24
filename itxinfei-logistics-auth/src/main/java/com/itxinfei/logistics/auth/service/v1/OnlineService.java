@@ -5,6 +5,7 @@ import cn.dev33.satoken.session.SaSession;
 import com.itxinfei.logistics.auth.common.BizException;
 import com.itxinfei.logistics.auth.common.v1.OnlineVO;
 import com.itxinfei.logistics.auth.common.v1.PageResult;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -29,8 +30,10 @@ public class OnlineService {
         // 关键字匹配 account/name/tenantCode（不匹配 token，防撞库式探测）
         PageResult<OnlineVO> result = new PageResult<>();
         result.setTotal(all.size());
-        int from = (int) Math.min((pageNum - 1) * pageSize, all.size());
-        int to = (int) Math.min(from + pageSize, all.size());
+        // 分页参数归一化：防 pageNum=0 导致 subList 负索引 500，且限制单页上限
+        int[] normalized = PageQuery.normalize(pageNum, pageSize);
+        int from = (int) Math.min((normalized[0] - 1L) * normalized[1], all.size());
+        int to = (int) Math.min((long) from + normalized[1], all.size());
         result.setList(all.subList(from, to));
         return result;
     }

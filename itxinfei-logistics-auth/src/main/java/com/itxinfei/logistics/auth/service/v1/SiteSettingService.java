@@ -7,6 +7,7 @@ import com.itxinfei.logistics.auth.mapper.SysConfigMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
@@ -124,6 +125,8 @@ public class SiteSettingService {
      * 批量保存：白名单键逐项 upsert，未传或传空串的键保持原值不动（避免误清空）。
      * 传 {@code null} 表示不修改该项。
      */
+    /** 批量 upsert 具事务：任一项失败整体回滚，避免「保存了一半」的脏配置 */
+    @Transactional(rollbackFor = Exception.class)
     public void saveSettings(Map<String, String> values) {
         if (values == null || values.isEmpty()) {
             throw new BizException("没有需要保存的配置项");

@@ -1,6 +1,8 @@
 package com.itxinfei.logistics.auth.common;
 
 import cn.dev33.satoken.exception.NotLoginException;
+import cn.dev33.satoken.exception.NotPermissionException;
+import cn.dev33.satoken.exception.NotRoleException;
 import cn.dev33.satoken.exception.SameTokenInvalidException;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
@@ -10,6 +12,7 @@ import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -65,6 +68,27 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     public R<Void> handleSameTokenInvalid(SameTokenInvalidException e) {
         return R.fail(R.UNAUTHORIZED_CODE, "非法来源请求，请通过网关访问");
+    }
+
+    /** 权限码不足：非 v1 包控制器（如 /org、/report）用 @SaCheckPermission，此前无 handler 会落到兜底 500 */
+    @ExceptionHandler(NotPermissionException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public R<Void> handleNoPermission(NotPermissionException e) {
+        return R.fail(403, "权限不足");
+    }
+
+    /** 角色不足（@SaCheckRole） */
+    @ExceptionHandler(NotRoleException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public R<Void> handleNoRole(NotRoleException e) {
+        return R.fail(403, "权限不足");
+    }
+
+    /** 路径/查询参数类型不匹配（如 {id} 传非数字）：应 400，不应 500 */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public R<Void> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        return R.fail(400, "参数格式错误：" + e.getName());
     }
 
     /** 请求方法不支持（如接口只接受 POST，却用 GET） */

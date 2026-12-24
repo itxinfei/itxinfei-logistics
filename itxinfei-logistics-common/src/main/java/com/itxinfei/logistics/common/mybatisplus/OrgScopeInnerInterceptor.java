@@ -11,19 +11,24 @@ import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.schema.Table;
+import net.sf.jsqlparser.statement.delete.Delete;
 import net.sf.jsqlparser.statement.select.FromItem;
 import net.sf.jsqlparser.statement.select.Join;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.Select;
+import net.sf.jsqlparser.statement.update.Update;
 import org.apache.ibatis.executor.Executor;
+import org.apache.ibatis.executor.statement.StatementHandler;
 import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.mapping.MappedStatement;
 import org.apache.ibatis.session.ResultHandler;
 import org.apache.ibatis.session.RowBounds;
 
+import java.sql.Connection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * FEAT-022 组织行级隔离（核心业务列表）。
@@ -35,7 +40,9 @@ import java.util.Map;
  * （本机构+全部下级）由 {@link OrgScopeResolver} 调 auth {@code /internal/org/scope-org-ids} 计算，
  * 每请求解析一次并缓存在 {@link OrgScopeHolder}。resolver 返回 null＝鉴权不可用，按不加条件放行并告警（fail-open）。</p>
  *
- * <p>只覆盖查询（列表/详情都走 SELECT）；UPDATE/DELETE 暂不拦截，属已知缺口。系统态线程（定时任务/MQ）
+ * <p>查询与写操作同口径：SELECT 在 {@code beforeQuery} 改写；UPDATE/DELETE 走 {@code beforePrepare}
+ * （MyBatis-Plus 官方对写语句的改写阶段，只有这里能拿到最终 BoundSql），同样追加机构条件，
+ * 防止「看得见改不了」之外的另一半缺口——跨机构改删他人单据。系统态线程（定时任务/MQ）
  * 没有登录用户，一律不过滤。</p>
  */
 @Slf4j
@@ -56,8 +63,13 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
         m.put("work_load_plan", "start_org_id");
         // work：揽收调度任务自带机构
         m.put("work_pickup_dispatch_task", "org_id");
+        // work：趟次成本 / 交接单以起始机构归属（DDL 确认这两张表有 start_org_id）
+        m.put("work_task_cost", "start_org_id");
+        m.put("work_handover_order", "start_org_id");
         DEFAULT_TABLE_COLUMNS = Map.copyOf(m);
     }
+
+    private static final AtomicBoolean RESOLVER_MISSING_WARNED = new AtomicBoolean(false);
 
     private final OrgScopeResolver resolver;
     private final Map<String, String> tableColumns;
@@ -74,9 +86,6 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
     @Override
     public void beforeQuery(Executor executor, MappedStatement ms, Object parameter,
                             RowBounds rowBounds, ResultHandler resultHandler, BoundSql boundSql) {
-        if (resolver == null) {
-            return;
-        }
         ensureDecided();
         List<Long> orgIds = OrgScopeHolder.effective();
         // null＝不过滤（系统态或范围无法判定）
@@ -91,10 +100,40 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
     }
 
     /**
+     * 写操作的机构隔离：UPDATE/DELETE 命中映射表时追加同一机构条件（口径同 SELECT）。
+     *
+     * <p>走 {@code beforePrepare} 是 MyBatis-Plus 官方对写语句的改写方式（见 TenantLineInnerInterceptor）——
+     * Executor 层拿不到最终 BoundSql，只有该阶段能改。INSERT 不处理：新增行的机构归属由业务代码写入。</p>
+     */
+    @Override
+    public void beforePrepare(StatementHandler sh, Connection connection, Integer transactionTimeout) {
+        ensureDecided();
+        List<Long> orgIds = OrgScopeHolder.effective();
+        // null＝不过滤（系统态或范围无法判定）
+        if (orgIds == null) {
+            return;
+        }
+        PluginUtils.MPStatementHandler mpSh = PluginUtils.mpStatementHandler(sh);
+        String sql = mpSh.mPBoundSql().sql();
+        String rewritten = rewriteWrite(sql, orgIds);
+        if (rewritten != null && !rewritten.equals(sql)) {
+            mpSh.mPBoundSql().sql(rewritten);
+        }
+    }
+
+    /**
      * 判定并缓存本线程的数据范围；只做一次。
      */
     void ensureDecided() {
         if (OrgScopeHolder.decided()) {
+            return;
+        }
+        if (resolver == null) {
+            // 装配缺失：fail-open 放行，只告警一次避免每请求刷屏
+            if (RESOLVER_MISSING_WARNED.compareAndSet(false, true)) {
+                log.warn("组织隔离未启用：OrgScopeResolver 缺失，后续请求不做机构过滤（fail-open）");
+            }
+            OrgScopeHolder.markNoFilter();
             return;
         }
         Long userId = parseUserId(RequestContext.getUserId());
@@ -148,6 +187,48 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
         }
         plain.setWhere(where);
         return select.toString();
+    }
+
+    /**
+     * 改写 UPDATE / DELETE：给命中映射的表追加机构条件；无 WHERE 时直接作为 WHERE。
+     *
+     * <p>解析失败或无命中表返回 null（保持原样，不影响业务）。INSERT 不在处理范围。</p>
+     */
+    String rewriteWrite(String sql, List<Long> orgIds) {
+        try {
+            net.sf.jsqlparser.statement.Statement stmt = CCJSqlParserUtil.parse(sql);
+            if (stmt instanceof Update update) {
+                Table table = update.getTable();
+                String column = tableColumns.get(unquote(table.getName()));
+                if (column == null) {
+                    return null;
+                }
+                update.setWhere(appendCondition(update.getWhere(), buildCondition(qualifierOf(table), column, orgIds)));
+                return update.toString();
+            }
+            if (stmt instanceof Delete delete) {
+                Table table = delete.getTable();
+                String column = tableColumns.get(unquote(table.getName()));
+                if (column == null) {
+                    return null;
+                }
+                delete.setWhere(appendCondition(delete.getWhere(), buildCondition(qualifierOf(table), column, orgIds)));
+                return delete.toString();
+            }
+        } catch (JSQLParserException e) {
+            log.warn("组织隔离跳过：写操作 SQL 解析失败, err={}", e.getMessage());
+        }
+        return null;
+    }
+
+    /** 原 WHERE 为空则直接用条件；否则 AND 追加。 */
+    private Expression appendCondition(Expression where, Expression condition) {
+        return where == null ? condition : new AndExpression(where, condition);
+    }
+
+    /** SQL 内可用的表限定名：别名优先。 */
+    private String qualifierOf(Table table) {
+        return table.getAlias() != null ? table.getAlias().getName() : unquote(table.getName());
     }
 
     /**

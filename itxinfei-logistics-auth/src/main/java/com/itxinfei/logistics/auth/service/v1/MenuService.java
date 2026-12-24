@@ -125,8 +125,11 @@ public class MenuService {
         return null;
     }
 
+    /** 表单新增入口：内部经 this.doSave 自调用不经代理，故清缓存注解必须落在本方法上 */
+    @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
+            CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
     public Long saveForm(MenuForm f) {
-        return save(toEntity(f, null));
+        return doSave(toEntity(f, null));
     }
 
     /** 表单更新入口（内部经 this.update 自调用，故清缓存必须加在本方法上） */
@@ -300,6 +303,11 @@ public class MenuService {
     @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
             CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
     public Long save(SysMenu menu) {
+        return doSave(menu);
+    }
+
+    /** 新增落库逻辑：仅由带 @CacheEvict 的对外入口调用，避免自调用绕过代理导致清缓存失效 */
+    private Long doSave(SysMenu menu) {
         validate(menu);
         menu.setId(null);
         if (menu.getStatus() == null) {

@@ -11,6 +11,7 @@ import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.entity.Order;
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.mapper.OrderMapper;
+import com.itxinfei.logistics.service.ISettlementOutboxService;
 import com.itxinfei.logistics.service.SettlementService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
@@ -56,6 +57,7 @@ public class OrderSignForDeliveryTest {
 
     private OrderMapper mapper;
     private SettlementService settlementService;
+    private ISettlementOutboxService settlementOutboxService;
     private OrderServiceImpl service;
 
     @BeforeAll
@@ -69,9 +71,13 @@ public class OrderSignForDeliveryTest {
     void setUp() {
         mapper = mock(OrderMapper.class);
         settlementService = mock(SettlementService.class);
+        settlementOutboxService = mock(ISettlementOutboxService.class);
+        // 默认结算成功，既有用例只关心「有没有触发结算」；失败登记待发箱另有专门用例
+        when(settlementService.settle(any(), any())).thenReturn(true);
         service = new OrderServiceImpl();
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
         ReflectionTestUtils.setField(service, "settlementService", settlementService);
+        ReflectionTestUtils.setField(service, "settlementOutboxService", settlementOutboxService);
         // R2 业务指标埋点（批8）：signForDelivery 成功尾部会调 orderMetrics.recordDelivered，
         // 裸构造无 Spring 注入，需手动装一个真实 OrderMetrics（SimpleMeterRegistry 零依赖）
         ReflectionTestUtils.setField(service, "orderMetrics",
@@ -194,6 +200,21 @@ public class OrderSignForDeliveryTest {
                 () -> service.signForDelivery(ORDER_NO, true),
                 "并发冲突必须抛错");
         assertTrue(ex.getMessage().contains("并发"), "异常信息应说明并发修改，实际：" + ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("结算失败(返回false)时登记待发箱补偿，不再静默丢应收单")
+    public void testSettleFailureRegistersOutbox() {
+        when(mapper.selectById(ORDER_ID))
+                .thenReturn(order(OrderStatus.DISPATCHING.getCode()))
+                .thenReturn(order(OrderStatus.DISPATCHING.getCode()));
+        when(mapper.update(any(Order.class), any())).thenReturn(1);
+        when(settlementService.settle(any(), any())).thenReturn(false);
+
+        service.signForDelivery(ORDER_NO, true);
+
+        verify(settlementService, times(1)).settle(eq(ORDER_NO), any());
+        verify(settlementOutboxService, times(1)).publish(eq(ORDER_ID), any());
     }
 
     private Order order(Integer status) {

@@ -8,6 +8,7 @@ package com.itxinfei.logistics.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
@@ -59,5 +60,7 @@ public class EmsHandoverRecord implements Serializable {
     private LocalDateTime createTime;
     private Long updateBy;
     private LocalDateTime updateTime;
+    /** 逻辑删除标记：全局 logic-delete-value=1；服务内多处手工 setDeleted(0) 也印证本意即逻辑删 */
+    @TableLogic
     private Integer deleted;
 }

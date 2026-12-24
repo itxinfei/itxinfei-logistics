@@ -24,10 +24,12 @@ public interface SysOperationLogMapper extends BaseMapper<SysOperationLog> {
             "</script>")
     List<Map<String, Object>> groupByDay(@Param("start") String start, @Param("end") String end);
 
-    @Select("SELECT COUNT(*) FROM sys_operation_log WHERE DATE(create_time) = #{day}")
+    @Select("SELECT COUNT(*) FROM sys_operation_log "
+            + "WHERE create_time >= #{day} AND create_time < DATE_ADD(#{day}, INTERVAL 1 DAY)")
     Long countByDay(@Param("day") String day);
 
-    @Select("SELECT COUNT(DISTINCT operator_id) FROM sys_operation_log WHERE DATE(create_time) = #{day}")
+    @Select("SELECT COUNT(DISTINCT operator_id) FROM sys_operation_log "
+            + "WHERE create_time >= #{day} AND create_time < DATE_ADD(#{day}, INTERVAL 1 DAY)")
     Long distinctOperatorByDay(@Param("day") String day);
 
     @Select("SELECT COUNT(*) FROM sys_operation_log")

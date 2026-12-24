@@ -9,10 +9,14 @@ package com.itxinfei.logistics.service;
 public interface SettlementService {
 
     /**
-     * 订单签收结算：生成运费明细与应收结算单（状态=待对账）
+     * 订单签收结算：生成运费明细与应收结算单（状态=待对账）。
+     *
+     * <p>返回成败供调用方兜底：失败时由调用方登记结算待发箱（B-1），
+     * 避免异常被吞后无人知晓、应收单永久缺失。幂等跳过（已存在/无需结算）视为成功。</p>
      *
      * @param orderId           订单id
      * @param transportOrderId  运单id（可为空）
+     * @return true=结算已就绪或无需结算；false=处理异常，本事务已回滚
      */
-    void settle(String orderId, String transportOrderId);
+    boolean settle(String orderId, String transportOrderId);
 }

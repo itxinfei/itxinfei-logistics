@@ -78,7 +78,8 @@ public class WorkflowController {
     @PutMapping("/models/{id}/xml")
     @SaCheckPermission("workflow:model:update")
     public ApiResult<Void> saveModelXml(@PathVariable Long id, @RequestBody Map<String, Object> body) {
-        workflowService.modelXmlSave(id, body == null ? null : (String) body.get("xml"));
+        Object xml = body == null ? null : body.get("xml");
+        workflowService.modelXmlSave(id, xml == null ? null : String.valueOf(xml));
         return ApiResult.success();
     }
 

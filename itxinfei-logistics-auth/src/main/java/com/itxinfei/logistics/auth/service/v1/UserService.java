@@ -71,6 +71,7 @@ public class UserService {
     private final StringRedisTemplate stringRedisTemplate;
     private final DispatchSmsFeign dispatchSmsFeign;
     private final com.itxinfei.logistics.auth.service.internal.OrgQueryService orgQueryService;
+    private final com.itxinfei.logistics.auth.service.internal.TokenSessionRefresher tokenSessionRefresher;
 
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
@@ -276,6 +277,10 @@ public class UserService {
         guardSuperAdmin(id, status, roleIdsOf(id));
         u.setStatus(status);
         userMapper.updateById(u);
+        // 禁用即下线：保留 token 会让被禁用账号继续操作到会话自然过期
+        if (status == 0) {
+            tokenSessionRefresher.kickout(id);
+        }
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -289,6 +294,7 @@ public class UserService {
             userRoleMapper.delete(Wrappers.<AuthUserRole>lambdaQuery()
                     .eq(AuthUserRole::getUserId, id));
             userMapper.deleteById(id);
+            tokenSessionRefresher.kickout(id);
         }
     }
 
@@ -419,8 +425,11 @@ public class UserService {
             throw new ImportRowsException(com.itxinfei.logistics.auth.common.v1.ExcelResult.of(valid,
                     errors.size(), errors));
         }
+        // 导入行不含租户字段：取当前登录态/内部透传租户，与 create() 同口径；缺失即拒绝，避免写出无租户脏数据
+        Long tenantId = resolveTenantId(null);
         int inserted = 0;
         for (int i = 0; i < toInsert.size(); i++) {
+            toInsert.get(i).setTenantId(tenantId);
             try {
                 userMapper.insert(toInsert.get(i));
             } catch (DuplicateKeyException e) {

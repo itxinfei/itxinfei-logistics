@@ -82,10 +82,20 @@ public class ProfitServiceImpl implements IProfitService {
         Long taskId = null;
         if (!tos.isEmpty()) {
             TransportOrder to = tos.get(0);
-            taskId = to.getId();
-            // 趟成本与趟内订单数（V1 equal 均摊）
-            List<TaskCost> costItems = taskCostMapper.selectList(new LambdaQueryWrapper<TaskCost>()
-                    .eq(TaskCost::getTaskTransportId, taskId));
+            // taskId 语义＝趟次 work_task_transport.id，须由运单反查关联表取得。
+            // 原实现直接拿运单 id 顶替：work_task_cost / work_transport_order_task 两处查询恒空，
+            // 成本分摊恒为 0、返回给前端的 taskTransportId 也是错的（R-work-002）。
+            TransportOrderTask link = transportOrderTaskMapper.selectOne(new LambdaQueryWrapper<TransportOrderTask>()
+                    .eq(TransportOrderTask::getTransportOrderId, to.getId())
+                    .orderByDesc(TransportOrderTask::getId)
+                    .last("limit 1"));
+            if (link != null) {
+                taskId = link.getTaskId();
+            }
+            // 趟成本与趟内订单数（V1 equal 均摊）；查不到趟次关联时保持 0 分摊，不虚构数据
+            List<TaskCost> costItems = taskId == null ? List.of()
+                    : taskCostMapper.selectList(new LambdaQueryWrapper<TaskCost>()
+                            .eq(TaskCost::getTaskTransportId, taskId));
             BigDecimal tripCost = sumCost(costItems);
             long orderCountInTrip = transportOrderTaskMapper.selectCount(
                     new LambdaQueryWrapper<TransportOrderTask>().eq(TransportOrderTask::getTaskId, taskId));

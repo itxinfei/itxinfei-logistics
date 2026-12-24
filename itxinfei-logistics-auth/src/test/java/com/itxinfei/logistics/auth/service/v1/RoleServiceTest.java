@@ -54,6 +54,8 @@ class RoleServiceTest {
     @Mock
     private AuthUserRoleMapper userRoleMapper;
     @Mock
+    private com.itxinfei.logistics.auth.service.internal.TokenSessionRefresher tokenSessionRefresher;
+    @Mock
     private IPage<Role> page;
 
     private RoleService service;
@@ -68,7 +70,7 @@ class RoleServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new RoleService(roleMapper, roleMenuMapper, userRoleMapper);
+        service = new RoleService(roleMapper, roleMenuMapper, userRoleMapper, tokenSessionRefresher);
     }
 
     // ---------- 样本 ----------

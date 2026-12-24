@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.controller;
 
 import com.itxinfei.logistics.common.exception.XfException;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.entity.OrderFee;
 import com.itxinfei.logistics.service.IOrderFeeService;
@@ -131,13 +132,16 @@ public class OrderInternalController {
             return Result.error(400, "receivedCount 不能为空");
         }
         try {
-            Long orderId = Long.valueOf(id.trim());
+            Long orderId = IdUtils.parseOrNull(id);
+            if (orderId == null) {
+                return Result.error(400, "orderId 须为数字");
+            }
             // plan_quantity 后端权威：SUM(oms_order_cargo.quantity)，不信客户端上报（87 红线）
             int planQty = orderCargoService.sumQuantityByOrderId(orderId);
             int recvQty = Integer.parseInt(String.valueOf(body.get("receivedCount")));
             Object opId = body.get("operatorId");
             Long operatorId = opId == null || String.valueOf(opId).isBlank()
-                    ? null : Long.valueOf(String.valueOf(opId).trim());
+                    ? null : IdUtils.parseOrNull(opId);
             OrderFee fee = orderFeeService.applyPartialReduction(orderId, planQty, recvQty, operatorId, null);
             return Result.ok().put("deducted", fee != null).put("planQuantity", planQty);
         } catch (NumberFormatException e) {
@@ -156,7 +160,11 @@ public class OrderInternalController {
     @GetMapping("/{id}/cargo-quantity")
     public Result cargoQuantity(@PathVariable("id") String id) {
         try {
-            int qty = orderCargoService.sumQuantityByOrderId(Long.valueOf(id.trim()));
+            Long orderId = IdUtils.parseOrNull(id);
+            if (orderId == null) {
+                return Result.error(400, "orderId 须为数字");
+            }
+            int qty = orderCargoService.sumQuantityByOrderId(orderId);
             return Result.ok().put("data", qty);
         } catch (NumberFormatException e) {
             return Result.error(400, "orderId 须为数字");

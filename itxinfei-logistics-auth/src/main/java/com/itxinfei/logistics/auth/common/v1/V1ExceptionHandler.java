@@ -10,10 +10,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -65,6 +67,20 @@ public class V1ExceptionHandler {
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ApiResult<Void> handleMissingParam(MissingServletRequestParameterException e) {
         return ApiResult.fail("缺少必需参数：" + e.getParameterName());
+    }
+
+    /** 请求体缺失/JSON 格式错误：v1 契约同样按 400 语义返回，避免落到兜底 500 */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResult<Void> handleMessageNotReadable(HttpMessageNotReadableException e) {
+        return ApiResult.fail("请求体缺失或格式错误");
+    }
+
+    /** 路径/查询参数类型不匹配（如 {id} 传非数字）：应 400，不应 500 */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResult<Void> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        return ApiResult.fail("参数格式错误：" + e.getName());
     }
 
     /** Sa-Token 未登录 */

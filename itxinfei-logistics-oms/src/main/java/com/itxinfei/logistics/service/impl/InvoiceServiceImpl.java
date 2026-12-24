@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 import java.time.LocalDateTime;
 
@@ -203,8 +204,10 @@ public class InvoiceServiceImpl extends ServiceImpl<InvoiceMapper, Invoice>
         try {
             baseMapper.insert(red);
         } catch (DuplicateKeyException e) {
-            // 并发下另一笔红冲抢先落库：唯一索引 uk_tenant_active_bill 兜住，按幂等拒绝
-            log.warn("[发票] 并发重复红冲被唯一索引拦下: originalId={}", originalId);
+            // 并发下另一笔红冲抢先落库：唯一索引 uk_tenant_active_bill 兜住。
+            // 必须回滚：上面已把原票 CAS 成「已红冲」，若照常提交会留下无红票的「已红冲」原票（R-oms-svc-001）
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            log.warn("[发票] 并发重复红冲被唯一索引拦下，本次回滚: originalId={}", originalId);
             return null;
         }
         origin.setStatus(Invoice.STATUS_RED);

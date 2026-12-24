@@ -57,17 +57,20 @@ public class SettlementServiceImpl implements SettlementService {
      * 订单签收结算
      *
      * <p>异常不外抛：结算失败只回滚本结算事务并记录日志，
-     * 签收结果不受影响；后续可通过重新签收事件或人工补偿再次触发（幂等）。</p>
+     * 签收结果不受影响；但返回 false 让调用方登记待发箱补偿（B-1），
+     * 后续可通过 XXL-Job 重试或人工补偿再次触发（幂等）。</p>
      */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
-    public void settle(String orderId, String transportOrderId) {
+    public boolean settle(String orderId, String transportOrderId) {
         try {
             doSettle(orderId, transportOrderId);
+            return true;
         } catch (Exception e) {
             log.error("[结算] 订单[{}]结算处理异常，回滚结算事务（不影响签收）", orderId, e);
             // 标记当前(REQUIRES_NEW)事务回滚，不向外抛出以免污染调用方事务
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return false;
         }
     }
 

@@ -31,6 +31,7 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.security.SecureRandom;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
@@ -51,6 +52,8 @@ public class TenantService {
     private final AuthUserRoleMapper userRoleMapper;
 
     private static final BCryptPasswordEncoder ENC = new BCryptPasswordEncoder();
+    /** 租户初始管理员口令随机源：SecureRandom 不可预测 */
+    private static final Random SECURE_RANDOM = new SecureRandom();
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     /**

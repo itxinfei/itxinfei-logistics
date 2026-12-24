@@ -16,6 +16,7 @@ import com.itxinfei.logistics.auth.entity.RoleMenu;
 import com.itxinfei.logistics.auth.mapper.AuthUserRoleMapper;
 import com.itxinfei.logistics.auth.mapper.RoleMapper;
 import com.itxinfei.logistics.auth.mapper.RoleMenuMapper;
+import com.itxinfei.logistics.auth.service.internal.TokenSessionRefresher;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -44,6 +45,7 @@ public class RoleService {
     private final RoleMapper roleMapper;
     private final RoleMenuMapper roleMenuMapper;
     private final AuthUserRoleMapper userRoleMapper;
+    private final TokenSessionRefresher tokenSessionRefresher;
 
     public PageResult<RoleVO> page(long pageNum, long pageSize, String keywords) {
         IPage<Role> result = roleMapper.selectPage(new Page<>(PageQuery.normalizePage(pageNum, pageSize), PageQuery.normalizeSize(pageNum, pageSize)),
@@ -143,6 +145,8 @@ public class RoleService {
             exist.setStatus(form.getStatus());
         }
         roleMapper.updateById(exist);
+        // 角色 code/状态变更即时生效：重写持有该角色用户的会话 roles/perms（BFF 只读会话副本）
+        tokenSessionRefresher.refreshUsers(userIdsOfRole(id));
     }
 
     /** 角色已分配的菜单/按钮 id */
@@ -159,6 +163,7 @@ public class RoleService {
         mustGet(roleId);
         roleMenuMapper.delete(Wrappers.<RoleMenu>lambdaQuery().eq(RoleMenu::getRoleId, roleId));
         if (menuIds == null || menuIds.isEmpty()) {
+            tokenSessionRefresher.refreshUsers(userIdsOfRole(roleId));
             return;
         }
         for (Long menuId : new ArrayList<>(menuIds).stream().distinct().toList()) {
@@ -173,6 +178,8 @@ public class RoleService {
                 log.info("角色菜单关联并发写入触发唯一键（已存在，跳过）: roleId={}, menuId={}", roleId, menuId);
             }
         }
+        // 授权变更即时生效：重写持有该角色用户的会话 roles/perms
+        tokenSessionRefresher.refreshUsers(userIdsOfRole(roleId));
     }
 
     /** 角色已分配的部门数据权限 id：P2 数据权限，本期固定空（=全部数据） */
@@ -198,6 +205,13 @@ public class RoleService {
             roleMenuMapper.delete(Wrappers.<RoleMenu>lambdaQuery().eq(RoleMenu::getRoleId, id));
             roleMapper.deleteById(id);
         }
+    }
+
+    /** 持有该角色的全部用户 id（授权变更后用于刷新其会话） */
+    private List<Long> userIdsOfRole(Long roleId) {
+        return userRoleMapper.selectList(Wrappers.<AuthUserRole>lambdaQuery()
+                        .eq(AuthUserRole::getRoleId, roleId)).stream()
+                .map(AuthUserRole::getUserId).distinct().toList();
     }
 
     private Role mustGet(Long id) {
