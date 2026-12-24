@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.config;
 
+import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import com.itxinfei.logistics.common.interceptor.SameTokenAuthInterceptor;
 import com.itxinfei.logistics.interceptor.OperLogInterceptor;
 import com.itxinfei.logistics.mapper.SysOperationLogMapper;
@@ -22,6 +23,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @RequiredArgsConstructor
 public class SameTokenConfigure implements WebMvcConfigurer {
 
+    private final DynamicConfigService config;
+
     private final SysOperationLogMapper sysOperationLogMapper;
 
     @Override
@@ -31,7 +34,7 @@ public class SameTokenConfigure implements WebMvcConfigurer {
                 .excludePathPatterns("/actuator/**", "/favicon.ico", "/error",
                         "/swagger-ui/**", "/v3/api-docs/**", "/webjars/**");
         // 写请求审计（FEAT-023）：POST/PUT/DELETE 落 OPER 日志，失败不影响业务
-        registry.addInterceptor(new OperLogInterceptor(sysOperationLogMapper))
+        registry.addInterceptor(new OperLogInterceptor(config, sysOperationLogMapper))
                 .addPathPatterns("/**")
                 .excludePathPatterns("/actuator/**", "/**/internal/**", "/error");
     }

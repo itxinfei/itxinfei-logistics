@@ -328,8 +328,11 @@ public class TaskTransportServiceImpl extends
         }
         log.info("运输任务[{}]发车确认结果: {}", id, result ? "成功" : "失败");
         if (result) {
-            // 任务态联动（《79》卡 H-6 / CAP-02）：车已发车 → 任务中，调度端据此不再派它
-            syncTruckTaskStatus(taskTransport.getTruckId(), 1, id);
+            // 任务态联动（《79》卡 H-6 / CAP-02）：车已发车 → 任务中，调度端据此不再派它。
+            // 跨服务写操作移出本地事务，提交后再执行（避免长事务，与 deliver 同口径）；失败仅告警，不回滚发车
+            final Long truckIdToBusy = taskTransport.getTruckId();
+            final Long taskIdToBusy = id;
+            registerAfterCommit(() -> syncTruckTaskStatus(truckIdToBusy, 1, taskIdToBusy));
         }
         return result;
     }
