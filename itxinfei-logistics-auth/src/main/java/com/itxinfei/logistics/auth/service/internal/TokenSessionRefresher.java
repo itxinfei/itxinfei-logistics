@@ -7,6 +7,8 @@ import com.itxinfei.logistics.common.satoken.SaSessionAuthKeys;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -51,6 +53,30 @@ public class TokenSessionRefresher {
                 }
             }
         }
+    }
+
+    /**
+     * 事务提交后再刷新会话授权（授权类写方法的正确调用时机）。
+     *
+     * <p>在写事务内直接调 {@link #refreshUsers(Collection)}，重算时读到的是本事务尚未提交的授权，
+     * 并立刻写进 BFF 共享会话：若事务随后回滚，会话里留下的就是库中并不存在的权限，
+     * 等于把已回滚的授权放行给下游。登记到 {@code afterCommit} 后，回滚则不刷新，
+     * 会话与回滚后的库保持一致。无事务上下文时（单条 SQL 自动提交）退化为立即刷新。</p>
+     */
+    public void refreshUsersAfterCommit(Collection<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return;
+        }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            refreshUsers(userIds);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                refreshUsers(userIds);
+            }
+        });
     }
 
     /** 强制下线：禁用/删除用户时立即失效其全部会话（含各端）。 */

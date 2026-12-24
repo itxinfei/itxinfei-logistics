@@ -164,7 +164,8 @@ public class RoleService {
         mustGet(roleId);
         roleMenuMapper.delete(Wrappers.<RoleMenu>lambdaQuery().eq(RoleMenu::getRoleId, roleId));
         if (menuIds == null || menuIds.isEmpty()) {
-            tokenSessionRefresher.refreshUsers(userIdsOfRole(roleId));
+            // 会话副本等事务提交后再刷新：否则回滚后会话留下库中不存在的权限（同 C-2 口径）
+            tokenSessionRefresher.refreshUsersAfterCommit(userIdsOfRole(roleId));
             // 权限链缓存等事务提交后再清，避免清完到提交前并发读回灌未提交的旧值（C-2）
             permCacheEvictor.evictAfterCommit();
             return;
@@ -181,8 +182,8 @@ public class RoleService {
                 log.info("角色菜单关联并发写入触发唯一键（已存在，跳过）: roleId={}, menuId={}", roleId, menuId);
             }
         }
-        // 授权变更即时生效：重写持有该角色用户的会话 roles/perms
-        tokenSessionRefresher.refreshUsers(userIdsOfRole(roleId));
+        // 授权变更即时生效：重写持有该角色用户的会话 roles/perms（等事务提交后刷新，回滚则不写）
+        tokenSessionRefresher.refreshUsersAfterCommit(userIdsOfRole(roleId));
         // 权限链缓存等事务提交后再清，避免清完到提交前并发读回灌未提交的旧值（C-2）
         permCacheEvictor.evictAfterCommit();
     }
