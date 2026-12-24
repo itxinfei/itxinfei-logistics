@@ -1,9 +1,7 @@
 /**
- * Copyright (c) 2019 联智合创 All rights reserved.
- *
- * http://www.witlinked.com
- *
- * 版权所有，侵权必究！
+ * 作者：心飞为你飞
+ * 主页：https://gitee.com/itxinfei
+ * 仓库：https://gitee.com/itxinfei/itxinfei-logistics
  */
 
 package com.itxinfei.logistics.utils;
