@@ -57,4 +57,9 @@ public interface IPdTruckFuelService extends IService<XfTruckFuel> {
      * 批量取车辆车牌（报表与列表回显用，避免逐条查询）。
      */
     Map<Long, String> loadPlateMap(List<XfTruckFuel> records);
+
+    /**
+     * 取单车车牌（单条新增/修改回显用）；车辆不存在或无车牌时返回 null。
+     */
+    String loadPlate(Long truckId);
 }

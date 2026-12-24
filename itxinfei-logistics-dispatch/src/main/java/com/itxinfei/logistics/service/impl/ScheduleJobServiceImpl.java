@@ -158,7 +158,7 @@ public class ScheduleJobServiceImpl extends ServiceImpl<ScheduleJobMapper, Sched
         for (Long id : ids) {
             ScheduleJobEntity scheduleJob = baseMapper.selectById(id);
             if (scheduleJob == null) {
-                log.warn("定时任务不存在: " + id);
+                log.warn("定时任务不存在: {}", id);
                 continue;
             }
             executeWithRetry(scheduleJob);

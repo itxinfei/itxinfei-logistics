@@ -5,12 +5,19 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.entity.support.XfTruckMaintenance;
+import com.itxinfei.logistics.entity.truck.XfTruck;
 import com.itxinfei.logistics.mapper.support.XfTruckMaintenanceMapper;
+import com.itxinfei.logistics.mapper.truck.XfTruckMapper;
 import com.itxinfei.logistics.service.support.IPdTruckMaintenanceService;
 import com.itxinfei.logistics.common.utils.PageQuery;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * 车辆维保/保险/违章登记服务实现（CMP）。
@@ -53,5 +60,32 @@ public class XfTruckMaintenanceServiceImpl
     @Override
     public void deleteRecord(Long id) {
         removeById(id);
+    }
+
+    @Autowired
+    private XfTruckMapper truckMapper;
+
+    @Override
+    public Map<Long, String> loadPlateMap(List<XfTruckMaintenance> records) {
+        List<Long> truckIds = records.stream()
+                .map(XfTruckMaintenance::getTruckId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (truckIds.isEmpty()) {
+            return Map.of();
+        }
+        return truckMapper.selectBatchIds(truckIds).stream()
+                .filter(truck -> truck.getId() != null && truck.getLicensePlate() != null)
+                .collect(Collectors.toMap(XfTruck::getId, XfTruck::getLicensePlate, (a, b) -> a));
+    }
+
+    @Override
+    public String loadPlate(Long truckId) {
+        if (truckId == null) {
+            return null;
+        }
+        XfTruck truck = truckMapper.selectById(truckId);
+        return truck == null ? null : truck.getLicensePlate();
     }
 }

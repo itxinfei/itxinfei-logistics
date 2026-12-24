@@ -375,7 +375,7 @@ public class MailingController {
             publishEvent(event);
             log.info("[事件发布] 订单确认事件发布成功: orderId={}", orderDTO.getId());
         } catch (Exception e) {
-            log.error("[事件发布] 订单确认事件发布失败: orderId=" + orderDTO.getId(), e);
+            log.error("[事件发布] 订单确认事件发布失败: orderId={}", orderDTO.getId(), e);
             // 事件发布失败不影响主流程，订单已经创建成功
         }
 
@@ -457,7 +457,7 @@ public class MailingController {
             publishEvent(event);
             log.info("[事件发布] 自取交付事件发布成功: orderId={}", id);
         } catch (Exception e) {
-            log.error("[事件发布] 自取交付事件发布失败: orderId=" + id, e);
+            log.error("[事件发布] 自取交付事件发布失败: orderId={}", id, e);
         }
         return Result.ok();
     }
@@ -468,7 +468,7 @@ public class MailingController {
             return Result.error("下单时收货地址不能为空");
         }
         String location = geoClient.geocode(address);
-        log.info("订单收货地址和坐标-->" + address + "--" + location);
+        log.info("订单收货地址解析坐标: location={}", location);
         if (StringUtils.isBlank(location)) {
             // 收货侧百度地图不可用：按收货行政区域确定性分配网点
             return resolveAgencyByArea(orderDTO.getReceiverCountyId());
@@ -598,7 +598,7 @@ public class MailingController {
             return Result.error("下单时发货地址不能为空");
         }
         String location = geoClient.geocode(address);
-        log.info("订单发货地址和坐标-->" + address + "--" + location);
+        log.info("订单发货地址解析坐标: location={}", location);
         if (StringUtils.isBlank(location)) {
             // 百度地图不可用（AK未配置或外网不通）：按行政区域确定性分配网点
             return resolveAgencyByArea(orderDTO.getSenderCountyId());

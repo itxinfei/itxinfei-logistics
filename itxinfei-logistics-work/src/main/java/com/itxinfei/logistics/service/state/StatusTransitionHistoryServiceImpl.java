@@ -43,7 +43,7 @@ public class StatusTransitionHistoryServiceImpl
                 businessType, businessId, beforeStatus, afterStatus);
             return true;
         } catch (Exception e) {
-            log.error("记录状态流转历史失败：businessType=" + businessType + ", businessId=" + businessId, e);
+            log.error("记录状态流转历史失败：businessType={}, businessId={}", businessType, businessId, e);
             return false;
         }
     }

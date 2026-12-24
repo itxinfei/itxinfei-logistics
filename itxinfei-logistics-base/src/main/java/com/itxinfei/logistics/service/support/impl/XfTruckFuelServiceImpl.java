@@ -225,4 +225,13 @@ public class XfTruckFuelServiceImpl extends ServiceImpl<XfTruckFuelMapper, XfTru
                 .filter(t -> t.getId() != null && StringUtils.isNotBlank(t.getLicensePlate()))
                 .collect(Collectors.toMap(XfTruck::getId, XfTruck::getLicensePlate, (a, b) -> a));
     }
+
+    @Override
+    public String loadPlate(Long truckId) {
+        if (truckId == null) {
+            return null;
+        }
+        XfTruck truck = truckMapper.selectById(truckId);
+        return truck == null ? null : truck.getLicensePlate();
+    }
 }

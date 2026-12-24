@@ -953,7 +953,7 @@ public class DriverCargoController {
                     log.info("[回退] 订单状态已还原: orderId={}, status={}", orderId, origin.getStatus());
                 }
             } catch (RuntimeException e) {
-                log.error("[回退] 订单状态回退异常，需人工核对: orderId=" + orderId, e);
+                log.error("[回退] 订单状态回退异常，需人工核对: orderId={}", orderId, e);
             }
         }
     }
@@ -983,7 +983,7 @@ public class DriverCargoController {
                     log.info("[回退] 运单状态已还原: transportOrderId={}, status={}", transportOrderId, origin.getStatus());
                 }
             } catch (RuntimeException e) {
-                log.error("[回退] 运单状态回退异常，需人工核对: transportOrderId=" + transportOrderId, e);
+                log.error("[回退] 运单状态回退异常，需人工核对: transportOrderId={}", transportOrderId, e);
             }
         }
     }

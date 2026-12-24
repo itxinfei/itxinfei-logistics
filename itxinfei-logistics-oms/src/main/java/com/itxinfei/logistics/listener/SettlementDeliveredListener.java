@@ -95,7 +95,7 @@ public class SettlementDeliveredListener {
             settlementService.settle(event.getOrderId(), event.getTransportOrderId());
         } catch (Exception e) {
             // 不外抛：防止消息无限重入队；靠幂等的 settle 与同步触发点补偿
-            log.error("[结算-MQ] 交付事件处理异常（已记录，可人工/重放补偿）: message=" + message, e);
+            log.error("[结算-MQ] 交付事件处理异常（已记录，可人工/重放补偿）: message={}", message, e);
         } finally {
             if (systemContext) {
                 TenantContextHolder.clear();

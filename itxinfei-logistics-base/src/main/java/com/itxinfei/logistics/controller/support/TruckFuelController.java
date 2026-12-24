@@ -5,8 +5,6 @@ import com.itxinfei.logistics.DTO.truck.TruckFuelDto;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.entity.support.XfTruckFuel;
-import com.itxinfei.logistics.entity.truck.XfTruck;
-import com.itxinfei.logistics.mapper.truck.XfTruckMapper;
 import com.itxinfei.logistics.service.support.IPdTruckFuelService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,9 +37,6 @@ public class TruckFuelController {
 
     @Autowired
     private IPdTruckFuelService truckFuelService;
-
-    @Autowired
-    private XfTruckMapper truckMapper;
 
     /**
      * 分页查询油耗登记。
@@ -130,11 +125,7 @@ public class TruckFuelController {
     }
 
     private String loadPlate(Long truckId) {
-        if (truckId == null) {
-            return null;
-        }
-        XfTruck truck = truckMapper.selectById(truckId);
-        return truck == null ? null : truck.getLicensePlate();
+        return truckFuelService.loadPlate(truckId);
     }
 
     private TruckFuelDto toDto(XfTruckFuel entity, String truckPlate) {

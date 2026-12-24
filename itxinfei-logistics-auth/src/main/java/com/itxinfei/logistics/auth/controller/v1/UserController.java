@@ -12,7 +12,6 @@ import com.itxinfei.logistics.auth.common.v1.UserForm;
 import com.itxinfei.logistics.auth.common.v1.UserVO;
 import com.itxinfei.logistics.auth.config.StpInterfaceImpl;
 import com.itxinfei.logistics.auth.entity.AuthUser;
-import com.itxinfei.logistics.auth.mapper.AuthUserMapper;
 import com.itxinfei.logistics.auth.service.v1.UserService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -47,7 +46,6 @@ public class UserController {
 
     private final UserService userService;
     private final StpInterfaceImpl stpInterface;
-    private final AuthUserMapper userMapper;
 
     /**
      * 当前登录用户信息（前端守卫/按钮权限数据源）。仅需登录，不要求 sys:user 权限。
@@ -56,7 +54,7 @@ public class UserController {
     @GetMapping("/me")
     public ApiResult<Map<String, Object>> me() {
         Long userId = StpUtil.getLoginIdAsLong();
-        AuthUser u = userMapper.selectById(userId);
+        AuthUser u = userService.findById(userId);
         Map<String, Object> data = new HashMap<>();
         data.put("userId", String.valueOf(userId));
         if (u != null) {

@@ -89,7 +89,7 @@ public class OrderEventMQListener {
                 log.info("[事件处理] 订单确认事件处理完成: orderId={}", event.getOrderId());
             });
         } catch (Exception e) {
-            log.error("[MQ监听] 订单确认事件处理失败: message=" + message, e);
+            log.error("[MQ监听] 订单确认事件处理失败: message={}", message, e);
             throw new RuntimeException(e); // 抛出异常，消息进入死信队列，避免数据丢失
         }
     }
@@ -144,7 +144,7 @@ public class OrderEventMQListener {
             });
 
         } catch (Exception e) {
-            log.error("[MQ监听] 揽收完成事件处理失败: message=" + message, e);
+            log.error("[MQ监听] 揽收完成事件处理失败: message={}", message, e);
             throw new RuntimeException(e); // 抛出异常，消息进入死信队列，避免数据丢失
         }
     }
@@ -218,7 +218,7 @@ public class OrderEventMQListener {
             });
 
         } catch (Exception e) {
-            log.error("[MQ监听] 订单交付事件处理失败: message=" + message, e);
+            log.error("[MQ监听] 订单交付事件处理失败: message={}", message, e);
             throw new RuntimeException(e); // 抛出异常，消息进入死信队列，避免数据丢失
         }
     }

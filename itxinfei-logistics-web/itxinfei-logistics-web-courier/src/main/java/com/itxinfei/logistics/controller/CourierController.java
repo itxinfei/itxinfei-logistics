@@ -532,7 +532,7 @@ public class CourierController {
             publishEvent(event);
             log.info("[事件发布] 揽收完成事件发布成功: orderId={}", pickupDispatchDetailDTO.getOrderNumber());
         } catch (Exception e) {
-            log.error("[事件发布] 揽收完成事件发布失败: orderId=" + pickupDispatchDetailDTO.getOrderNumber(), e);
+            log.error("[事件发布] 揽收完成事件发布失败: orderId={}", pickupDispatchDetailDTO.getOrderNumber(), e);
             // 事件发布失败不影响主流程
         }
 
@@ -837,7 +837,7 @@ public class CourierController {
                 publishEvent(event);
                 log.info("[事件发布] 订单交付事件发布成功: orderId={}, signed={}, partial={}", orderId, state, partial);
             } catch (Exception e) {
-                log.error("[事件发布] 订单交付事件发布失败: orderId=" + orderId, e);
+                log.error("[事件发布] 订单交付事件发布失败: orderId={}", orderId, e);
                 // 事件发布失败不影响主流程
             }
         }

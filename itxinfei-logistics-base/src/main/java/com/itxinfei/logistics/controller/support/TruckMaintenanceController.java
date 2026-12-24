@@ -5,8 +5,6 @@ import com.itxinfei.logistics.DTO.truck.TruckMaintenanceDto;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.entity.support.XfTruckMaintenance;
-import com.itxinfei.logistics.entity.truck.XfTruck;
-import com.itxinfei.logistics.mapper.truck.XfTruckMapper;
 import com.itxinfei.logistics.service.support.IPdTruckMaintenanceService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +22,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * 车辆维保/保险/违章登记（CMP，见《81》T3）。
@@ -38,9 +35,6 @@ public class TruckMaintenanceController {
 
     @Autowired
     private IPdTruckMaintenanceService truckMaintenanceService;
-
-    @Autowired
-    private XfTruckMapper truckMapper;
 
     /**
      * 分页查询登记记录。
@@ -153,28 +147,14 @@ public class TruckMaintenanceController {
      * 车辆 id → 车牌号（走租户插件，与当前登录租户一致）。
      */
     private Map<Long, String> loadPlateMap(List<XfTruckMaintenance> records) {
-        List<Long> truckIds = records.stream()
-                .map(XfTruckMaintenance::getTruckId)
-                .filter(java.util.Objects::nonNull)
-                .distinct()
-                .toList();
-        if (truckIds.isEmpty()) {
-            return Map.of();
-        }
-        return truckMapper.selectBatchIds(truckIds).stream()
-                .filter(truck -> truck.getId() != null && truck.getLicensePlate() != null)
-                .collect(Collectors.toMap(XfTruck::getId, XfTruck::getLicensePlate, (a, b) -> a));
+        return truckMaintenanceService.loadPlateMap(records);
     }
 
     /**
      * 单个车辆的车牌号（写接口回显用；查不到返回 null）。
      */
     private String loadPlate(Long truckId) {
-        if (truckId == null) {
-            return null;
-        }
-        XfTruck truck = truckMapper.selectById(truckId);
-        return truck == null ? null : truck.getLicensePlate();
+        return truckMaintenanceService.loadPlate(truckId);
     }
 
     private TruckMaintenanceDto toDto(XfTruckMaintenance entity) {
