@@ -225,6 +225,15 @@ resilience4j:
         wait-duration-in-open-state: 15s
         permitted-number-of-calls-in-half-open-state: 5
         automatic-transition-from-open-to-half-open-enabled: true
+  # 网关对下游统一套了 default-filters: [CircuitBreaker]，而 Spring Cloud CircuitBreaker 的
+  # TimeLimiter 默认超时只有 1s；下游冷启动（连接池/Feign 订阅/Nacos 首次建连）首请求常 >1s，
+  # 会被网关按 1s 切断返回 504 Gateway Timeout（2026-12-24 e2e 实测 login 504 time=1.016758）。
+  # 口径对齐各 BFF（web-manager 等 application.yml 同为 10s）；超时后无 fallback，直接 504 交上层重试。
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 10s
+        cancel-running-future: false
 
 
 # 日志文件留存（网络安全法第二十一条：不少于 6 个月）；容器内需把 LOG_PATH 挂载到宿主机，否则重启即失
