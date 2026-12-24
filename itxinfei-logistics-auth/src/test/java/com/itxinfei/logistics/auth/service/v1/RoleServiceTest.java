@@ -53,6 +53,9 @@ class RoleServiceTest {
     private RoleMenuMapper roleMenuMapper;
     @Mock
     private AuthUserRoleMapper userRoleMapper;
+    /** C-2：权限链缓存「事务提交后清理」执行器，构造器第 4 参 */
+    @Mock
+    private com.itxinfei.logistics.auth.service.internal.PermCacheEvictor permCacheEvictor;
     @Mock
     private com.itxinfei.logistics.auth.service.internal.TokenSessionRefresher tokenSessionRefresher;
     @Mock
@@ -70,7 +73,8 @@ class RoleServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new RoleService(roleMapper, roleMenuMapper, userRoleMapper, tokenSessionRefresher);
+        service = new RoleService(roleMapper, roleMenuMapper, userRoleMapper,
+                permCacheEvictor, tokenSessionRefresher);
     }
 
     // ---------- 样本 ----------

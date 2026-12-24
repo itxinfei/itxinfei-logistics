@@ -16,6 +16,7 @@ import com.itxinfei.logistics.auth.entity.RoleMenu;
 import com.itxinfei.logistics.auth.mapper.AuthUserRoleMapper;
 import com.itxinfei.logistics.auth.mapper.RoleMapper;
 import com.itxinfei.logistics.auth.mapper.RoleMenuMapper;
+import com.itxinfei.logistics.auth.service.internal.PermCacheEvictor;
 import com.itxinfei.logistics.auth.service.internal.TokenSessionRefresher;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +46,8 @@ public class RoleService {
     private final RoleMapper roleMapper;
     private final RoleMenuMapper roleMenuMapper;
     private final AuthUserRoleMapper userRoleMapper;
+    /** 权限链缓存「事务提交后清理」（C-2）：带 @Transactional 的写方法统一走它，替代提交前清缓存的 @CacheEvict */
+    private final PermCacheEvictor permCacheEvictor;
     private final TokenSessionRefresher tokenSessionRefresher;
 
     public PageResult<RoleVO> page(long pageNum, long pageSize, String keywords) {
@@ -157,13 +160,13 @@ public class RoleService {
 
     /** 全量重写角色-菜单授权；授权变更影响该角色下所有用户，权限链缓存全清 */
     @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
-            CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
     public void updateMenus(Long roleId, List<Long> menuIds) {
         mustGet(roleId);
         roleMenuMapper.delete(Wrappers.<RoleMenu>lambdaQuery().eq(RoleMenu::getRoleId, roleId));
         if (menuIds == null || menuIds.isEmpty()) {
             tokenSessionRefresher.refreshUsers(userIdsOfRole(roleId));
+            // 权限链缓存等事务提交后再清，避免清完到提交前并发读回灌未提交的旧值（C-2）
+            permCacheEvictor.evictAfterCommit();
             return;
         }
         for (Long menuId : new ArrayList<>(menuIds).stream().distinct().toList()) {
@@ -180,6 +183,8 @@ public class RoleService {
         }
         // 授权变更即时生效：重写持有该角色用户的会话 roles/perms
         tokenSessionRefresher.refreshUsers(userIdsOfRole(roleId));
+        // 权限链缓存等事务提交后再清，避免清完到提交前并发读回灌未提交的旧值（C-2）
+        permCacheEvictor.evictAfterCommit();
     }
 
     /** 角色已分配的部门数据权限 id：P2 数据权限，本期固定空（=全部数据） */
@@ -189,8 +194,6 @@ public class RoleService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
-            CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
     public void deleteByIds(List<Long> ids) {
         for (Long id : ids) {
             Role r = mustGet(id);
@@ -205,6 +208,8 @@ public class RoleService {
             roleMenuMapper.delete(Wrappers.<RoleMenu>lambdaQuery().eq(RoleMenu::getRoleId, id));
             roleMapper.deleteById(id);
         }
+        // 权限链缓存等事务提交后再清，避免清完到提交前并发读回灌未提交的旧值（C-2）
+        permCacheEvictor.evictAfterCommit();
     }
 
     /** 持有该角色的全部用户 id（授权变更后用于刷新其会话） */

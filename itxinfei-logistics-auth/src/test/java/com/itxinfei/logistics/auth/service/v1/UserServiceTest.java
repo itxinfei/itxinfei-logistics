@@ -72,6 +72,8 @@ class UserServiceTest {
     @Mock private DispatchSmsFeign dispatchSmsFeign;
     /** FEAT-022：UserService 新增的可见机构范围依赖（提交 07b4b460 引入），构造器第 9 参 */
     @Mock private com.itxinfei.logistics.auth.service.internal.OrgQueryService orgQueryService;
+    /** C-2：权限链缓存「事务提交后清理」执行器，构造器第 11 参 */
+    @Mock private com.itxinfei.logistics.auth.service.internal.PermCacheEvictor permCacheEvictor;
     @Mock private com.itxinfei.logistics.auth.service.internal.TokenSessionRefresher tokenSessionRefresher;
     @Mock private IPage<AuthUser> page;
 
@@ -92,7 +94,7 @@ class UserServiceTest {
     void setUp() {
         service = new UserService(userMapper, userRoleMapper, roleMapper, orgMapper,
                 stationMapper, stpInterface, redis, dispatchSmsFeign, orgQueryService,
-                tokenSessionRefresher);
+                permCacheEvictor, tokenSessionRefresher);
         ReflectionTestUtils.setField(service, "smsCodeEnabled", false);
         // 默认按 fixed 模式跑既有用例（固定码断言）；log/channel 分支在各自用例里显式覆盖
         ReflectionTestUtils.setField(service, "smsMode", "fixed");

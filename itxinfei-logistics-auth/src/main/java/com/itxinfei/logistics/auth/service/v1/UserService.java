@@ -10,7 +10,6 @@ import com.itxinfei.logistics.auth.common.v1.PageResult;
 import com.itxinfei.logistics.auth.common.v1.UserExcelRow;
 import com.itxinfei.logistics.auth.common.v1.UserForm;
 import com.itxinfei.logistics.auth.common.v1.UserVO;
-import com.itxinfei.logistics.auth.config.CacheConfig;
 import com.itxinfei.logistics.auth.config.MybatisPlusConfigure;
 import com.itxinfei.logistics.auth.config.StpInterfaceImpl;
 import com.itxinfei.logistics.auth.entity.AuthUser;
@@ -29,7 +28,6 @@ import com.itxinfei.logistics.common.utils.SensitiveMasker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -71,6 +69,8 @@ public class UserService {
     private final StringRedisTemplate stringRedisTemplate;
     private final DispatchSmsFeign dispatchSmsFeign;
     private final com.itxinfei.logistics.auth.service.internal.OrgQueryService orgQueryService;
+    /** 权限链缓存「事务提交后清理」（C-2）：带 @Transactional 的写方法统一走它，替代提交前清缓存的 @CacheEvict */
+    private final com.itxinfei.logistics.auth.service.internal.PermCacheEvictor permCacheEvictor;
     private final com.itxinfei.logistics.auth.service.internal.TokenSessionRefresher tokenSessionRefresher;
 
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
@@ -182,9 +182,7 @@ public class UserService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    /** 更新用户并可能重写角色绑定；清空权限链缓存（全清，低频变更） */
-    @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
-            CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
+    /** 更新用户并可能重写角色绑定；清空权限链缓存（全清，低频变更，事务提交后清） */
     public void update(Long id, UserForm form) {
         AuthUser exist = mustGet(id);
         if (StringUtils.hasText(form.getUsername()) && !form.getUsername().trim().equals(exist.getAccount())) {
@@ -226,6 +224,8 @@ public class UserService {
                     form.getRoleIds());
             replaceRoles(id, form.getRoleIds());
         }
+        // 权限链缓存等事务提交后再清，避免清完到提交前并发读回灌未提交的旧值（C-2）
+        permCacheEvictor.evictAfterCommit();
     }
 
     /**
@@ -284,8 +284,6 @@ public class UserService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
-            CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
     public void deleteByIds(List<Long> ids) {
         for (Long id : ids) {
             if (stpInterface.isSuperAdmin(id)) {
@@ -296,6 +294,8 @@ public class UserService {
             userMapper.deleteById(id);
             tokenSessionRefresher.kickout(id);
         }
+        // 权限链缓存等事务提交后再清，避免清完到提交前并发读回灌未提交的旧值（C-2）
+        permCacheEvictor.evictAfterCommit();
     }
 
     // ============ Excel 导入导出（SYS#4）============
@@ -357,8 +357,6 @@ public class UserService {
 
     /** 解析导入行并落库：按名称匹配机构/岗位/角色，逐行收集错误，整批无致命错误才提交 */
     @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(value = {CacheConfig.CACHE_PERMS, CacheConfig.CACHE_ROLES,
-            CacheConfig.CACHE_AUTH_MENU_IDS, CacheConfig.CACHE_SUPER_ADMIN}, allEntries = true)
     public com.itxinfei.logistics.auth.common.v1.ExcelResult importRows(List<UserExcelRow> rows) {
         int valid = 0;
         List<String> errors = new ArrayList<>();
@@ -440,6 +438,8 @@ public class UserService {
             replaceRoles(toInsert.get(i).getId(), roleIdsPerRow.get(i));
             inserted++;
         }
+        // 权限链缓存等事务提交后再清，避免清完到提交前并发读回灌未提交的旧值（C-2）
+        permCacheEvictor.evictAfterCommit();
         return com.itxinfei.logistics.auth.common.v1.ExcelResult.of(inserted, errors.size(), errors);
     }
 
