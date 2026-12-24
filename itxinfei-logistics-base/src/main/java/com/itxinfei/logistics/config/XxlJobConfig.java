@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Configuration;
 /**
  * XXL-Job 执行器配置（itxinfei-logistics-base，CMP 证照提醒扫描接入）。
  *
- * <p>admin 控制台：http://192.168.20.88:8086（admin/123456）；执行器 appname 默认 {@code xinfei-base}，
+ * <p>admin 控制台：http://localhost:8086（admin/123456）；执行器 appname 默认 {@code xinfei-base}，
  * 需在控制台建执行器分组并按 {@code licenseReminderScanTask} 配置任务，见《56-中间件信息总表》。</p>
  *
  * @author itxinfei
@@ -19,7 +19,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class XxlJobConfig {
 
-    @Value("${xxl.job.admin.addresses:http://192.168.20.88:8086}")
+    @Value("${xxl.job.admin.addresses:http://localhost:8086}")
     private String adminAddresses;
 
     @Value("${xxl.job.accessToken:}")

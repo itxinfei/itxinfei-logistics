@@ -2587,70 +2587,70 @@
    {
     "serviceName": "itxinfei-logistics-gateway",
     "instances": 1,
-    "instanceList": "192.168.20.88:8760",
+    "instanceList": "127.0.0.1:8760",
     "status": 1,
     "latency": 8
    },
    {
     "serviceName": "itxinfei-logistics-auth",
     "instances": 1,
-    "instanceList": "192.168.20.88:9000",
+    "instanceList": "127.0.0.1:9000",
     "status": 1,
     "latency": 12
    },
    {
     "serviceName": "itxinfei-logistics-base",
     "instances": 1,
-    "instanceList": "192.168.20.88:8185",
+    "instanceList": "127.0.0.1:8185",
     "status": 1,
     "latency": 15
    },
    {
     "serviceName": "itxinfei-logistics-oms",
     "instances": 2,
-    "instanceList": "192.168.20.88:8186、192.168.20.88:8286",
+    "instanceList": "127.0.0.1:8186、127.0.0.1:8286",
     "status": 1,
     "latency": 22
    },
    {
     "serviceName": "itxinfei-logistics-work",
     "instances": 1,
-    "instanceList": "192.168.20.88:8187",
+    "instanceList": "127.0.0.1:8187",
     "status": 0,
     "latency": 2000
    },
    {
     "serviceName": "itxinfei-logistics-user",
     "instances": 1,
-    "instanceList": "192.168.20.88:8189",
+    "instanceList": "127.0.0.1:8189",
     "status": 1,
     "latency": 18
    },
    {
     "serviceName": "itxinfei-logistics-dispatch",
     "instances": 1,
-    "instanceList": "192.168.20.88:8190",
+    "instanceList": "127.0.0.1:8190",
     "status": 1,
     "latency": 21
    },
    {
     "serviceName": "itxinfei-logistics-aggregation",
     "instances": 1,
-    "instanceList": "192.168.20.88:8191",
+    "instanceList": "127.0.0.1:8191",
     "status": 1,
     "latency": 26
    },
    {
     "serviceName": "itxinfei-logistics-netty",
     "instances": 1,
-    "instanceList": "192.168.20.88:8192",
+    "instanceList": "127.0.0.1:8192",
     "status": 1,
     "latency": 9
    },
    {
     "serviceName": "itxinfei-logistics-file-server",
     "instances": 1,
-    "instanceList": "192.168.20.88:8195",
+    "instanceList": "127.0.0.1:8195",
     "status": 1,
     "latency": 31
    }
@@ -2664,7 +2664,7 @@
    {
     "title": "系统升级维护通知",
     "status": 1,
-    "ip": "192.168.20.88",
+    "ip": "127.0.0.1",
     "requestUri": "/api/manager/order-manager/order/page",
     "requestMethod": "GET",
     "executionTime": 12,
@@ -2724,7 +2724,7 @@
    {
     "title": "系统升级维护通知",
     "status": 1,
-    "ip": "192.168.20.88",
+    "ip": "127.0.0.1",
     "requestUri": "/api/manager/order-manager/order/page",
     "requestMethod": "GET",
     "executionTime": 66,

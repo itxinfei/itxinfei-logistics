@@ -261,8 +261,8 @@ function detailOf(id) {
     paymentMethod: t.paymentMethod,
     amount: t.amount,
     createdAt: t.createdAt,
-    sender: SENDER(t.senderName, '13907110001', '武汉光谷科技园有限公司', t.senderAddress),
-    receiver: SENDER(t.receiverName, '13907110002', '中商广场管理有限公司', t.receiverAddress),
+    sender: SENDER(t.senderName, '13800138001', '武汉光谷科技园有限公司', t.senderAddress),
+    receiver: SENDER(t.receiverName, '13800138002', '中商广场管理有限公司', t.receiverAddress),
   };
 }
 

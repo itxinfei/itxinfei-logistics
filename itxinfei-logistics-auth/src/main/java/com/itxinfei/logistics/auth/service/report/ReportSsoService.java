@@ -41,7 +41,7 @@ public class ReportSsoService {
      * 默认值取 88 宿主宝塔 nginx 的统一入口，与 application.yml 的 ui-base-url 保持一致；
      * 18085 只绑 127.0.0.1（仅 88 本机能连），不能作为默认值，详见 yml 注释。
      */
-    @Value("${xinfei.report.ui-base-url:http://192.168.20.88/report/}")
+    @Value("${xinfei.report.ui-base-url:http://localhost/report/}")
     private String uiBaseUrl;
 
     /** 与报表引擎 application.properties 的 thirdParty.type 保持一致 */

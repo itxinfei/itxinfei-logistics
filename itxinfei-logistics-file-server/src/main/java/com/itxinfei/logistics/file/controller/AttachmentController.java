@@ -64,7 +64,7 @@ public class AttachmentController {
     public AttachmentController(
             @Value("${xinfei.file.storage-type:minio}") String storageType,
             @Value("${xinfei.file.upload-root:/data/attachments}") String uploadRoot,
-            @Value("${xinfei.file.public-base-url:http://192.168.20.88:8760/api/file/view}") String localPublicBaseUrl,
+            @Value("${xinfei.file.public-base-url:http://localhost:8760/api/file/view}") String localPublicBaseUrl,
             MinioConfig minioConfig,
             MinioAttachmentService minioService,
             AttachmentService attachmentService) {
