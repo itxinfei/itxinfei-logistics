@@ -40,6 +40,8 @@ public class CacheConfig {
     public static final String CACHE_AUTH_MENU_IDS = "authMenuIds";
     /** 用户是否超管缓存（按 userId） */
     public static final String CACHE_SUPER_ADMIN = "authSuperAdmin";
+    /** 用户可见机构范围缓存（数据权限，按 userId） */
+    public static final String CACHE_ORG_SCOPE = "orgScope";
 
     @Bean
     public CacheManager cacheManager() {

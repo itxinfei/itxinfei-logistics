@@ -9,12 +9,12 @@ import com.itxinfei.logistics.auth.mapper.AuthUserMapper;
 import com.itxinfei.logistics.auth.mapper.CoreOrgMapper;
 import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.DTO.OrgTreeDTO;
+import com.itxinfei.logistics.auth.config.CacheConfig;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -39,6 +39,8 @@ public class OrgQueryService {
 
     private final CoreOrgMapper orgMapper;
     private final AuthUserMapper userMapper;
+    /** 可见机构缓存改为事务提交后清理（同 C-2：@CacheEvict 清在提交前，并发读会回灌旧值） */
+    private final PermCacheEvictor permCacheEvictor;
 
     /**
      * 按ID查询
@@ -71,7 +73,7 @@ public class OrgQueryService {
      * <p>结果按 {@code orgScope} 缓存；用户调岗由 {@code UserService} 显式清缓存并刷新 token-session，
      * 保证「调岗即时生效」。返回空列表＝该用户没有可用数据范围（未登录/未挂机构/机构被删）。</p>
      */
-    @Cacheable(cacheNames = "orgScope", key = "#userId", unless = "#result == null")
+    @Cacheable(cacheNames = CacheConfig.CACHE_ORG_SCOPE, key = "#userId", unless = "#result == null")
     public List<Long> scopeOrgIds(Long userId) {
         if (userId == null) {
             return List.of();
@@ -102,10 +104,13 @@ public class OrgQueryService {
 
     /**
      * FEAT-022：清除某用户的可见机构缓存（调岗/改主机构时调用），保证数据范围即时生效。
+     *
+     * <p>清理时机交给 {@link PermCacheEvictor}：调用方多在写事务内（如 {@code UserService.update}
+     * 调岗分支），若在此处用 {@code @CacheEvict} 会清在提交前，并发读请求可能把未提交的旧范围
+     * 回灌缓存，导致「已调岗但可见范围还是旧的」。</p>
      */
-    @CacheEvict(cacheNames = "orgScope", key = "#userId")
     public void evictScopeCache(Long userId) {
-        // 仅作缓存清理入口，无业务逻辑
+        permCacheEvictor.evictKeyAfterCommit(CacheConfig.CACHE_ORG_SCOPE, userId);
     }
 
     /**

@@ -39,27 +39,57 @@ public class PermCacheEvictor {
      * 事务提交后清空权限链缓存；当前线程无事务时立即清空。
      */
     public void evictAfterCommit() {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    clearNow();
-                }
-            });
-        } else {
-            clearNow();
+        runAfterCommitOrElseNow(this::clearPermCaches);
+    }
+
+    /**
+     * 事务提交后按 key 清除指定缓存（供按用户维度缓存的授权数据使用，如 orgScope）；
+     * 入参为空直接忽略；当前线程无事务时立即清除。
+     *
+     * <p>与 {@link #evictAfterCommit()} 同一理由：{@code @CacheEvict} 在方法返回时（提交前）就清，
+     * 并发读可能把未提交的旧值回灌进缓存。</p>
+     */
+    public void evictKeyAfterCommit(String cacheName, Object key) {
+        if (cacheName == null || key == null) {
+            return;
         }
+        runAfterCommitOrElseNow(() -> evictKeyNow(cacheName, key));
     }
 
     /**
      * 立即清空权限链缓存（供手工补偿调用）。
      */
     public void clearNow() {
+        clearPermCaches();
+    }
+
+    private void clearPermCaches() {
         for (String name : PERM_CACHE_NAMES) {
             Cache cache = cacheManager.getCache(name);
             if (cache != null) {
                 cache.clear();
             }
+        }
+    }
+
+    private void evictKeyNow(String cacheName, Object key) {
+        Cache cache = cacheManager.getCache(cacheName);
+        if (cache != null) {
+            cache.evict(key);
+        }
+    }
+
+    /** 有事务则登记到 afterCommit 执行，无事务上下文则立即执行。 */
+    private void runAfterCommitOrElseNow(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
         }
     }
 }
