@@ -119,11 +119,18 @@ deploy/backup/**
 deploy/middleware/my.cnf
 deploy/ci/docker-compose.ci.yml
 deploy/run/**
-# CI 配置脚本（仅根目录 /ci/；deploy/ci 属部署资产，随 deploy/** 白名单入库）
+# CI 配置脚本（仅根目录 /ci/）
 /ci/
-# 内网 Gitea 配置：仅 workflows 入库（DEPLOY_HOST 需随代码修正），其余目录屏蔽
+# 内网 Gitea CI 整套（2026-12-24 用户拍板：移出跟踪、本地保留、不上传）
+# 理由：依赖 192.168.20.88 上的 /data/m2、act_runner、ci/xinfei-ci 镜像与 18 容器白名单，
+#       外部克隆后一行都跑不了；且与「88 仅作运行环境、不跑 CI/CD」的约定冲突。
 .gitea/**
-!.gitea/workflows/**
+deploy/gitea/**
+deploy/ci/**
+# 内部运维台账与会话记录（本地保留；对开源用户无价值，且暴露内网进度与薄弱点）
+deploy/ops/上线前置执行总账_20261221.md
+deploy/ops/README-r3-数据面治理.md
+deploy/server/setup-devops.sh
 
 # 中间件与数据库（开源分发版，2026-10-21 脱敏后入库）
 # 原 2026-10-14 规则为整目录禁入，现改为开源版放行；口令均已脱敏为 ********
