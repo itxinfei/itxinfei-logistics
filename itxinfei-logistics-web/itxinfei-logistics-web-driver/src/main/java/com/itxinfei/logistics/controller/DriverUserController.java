@@ -10,6 +10,7 @@ import com.itxinfei.logistics.DTO.user.TruckDriverDto;
 import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.DTO.UserDTO;
 import com.itxinfei.logistics.common.context.RequestContext;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.enums.driverjob.DriverJobStatus;
 import com.itxinfei.logistics.feign.DriverJobFeign;
@@ -79,7 +80,7 @@ public class DriverUserController {
         String driverId = RequestContext.getUserId();
         log.info("司机端-登录用户：{}", driverId);
         // 基本信息（远程失败返回 null）
-        UserDTO user = userFeign.get(Long.valueOf(driverId));
+        UserDTO user = userFeign.get(IdUtils.parseOrNull(driverId));
         if (user == null) {
             return Result.error(404, "用户不存在");
         }
@@ -95,7 +96,7 @@ public class DriverUserController {
         if (truckDriverDto != null) {
             DriverJobDTO driverJobDto = new DriverJobDTO();
             driverJobDto.setStatus(DriverJobStatus.PROCESSING.getCode());
-            driverJobDto.setDriverId(Long.valueOf(driverId));
+            driverJobDto.setDriverId(IdUtils.parseOrNull(driverId));
             List<DriverJobDTO> driverJobDtos = driverJobFeign.findAll(driverJobDto);
             log.info("司机端-在途任务：{}", driverJobDtos);
             if (!CollectionUtils.isEmpty(driverJobDtos)) {
@@ -130,7 +131,12 @@ public class DriverUserController {
             log.info("司机端-车队信息：{}", fleetDto);
             // 运转中心
             if (fleetDto != null && StringUtils.isNotEmpty(fleetDto.getAgencyId())) {
-                fleetOrg = orgFeign.get(Long.valueOf(fleetDto.getAgencyId()));
+                // R-web-driver-008：agencyId 为非数字脏数据时 parseOrNull 返回 null，跳过富化，
+                // 不再裸 Long.valueOf 抛 NumberFormatException 导致「我的信息」整体 500
+                Long agencyOrgId = IdUtils.parseOrNull(fleetDto.getAgencyId());
+                if (agencyOrgId != null) {
+                    fleetOrg = orgFeign.get(agencyOrgId);
+                }
             }
         }
 

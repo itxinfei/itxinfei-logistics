@@ -11,6 +11,7 @@ import com.itxinfei.logistics.DTO.transportline.TransportTripsDto;
 import com.itxinfei.logistics.DTO.transportline.TransportTripsTruckDriverDto;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.Constant;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.common.utils.SensitiveMasker;
@@ -649,6 +650,10 @@ public class TransforCenterBusinessController {
     @SaCheckPermission("truck:detail")
     public TruckVo findTruckById(@PathVariable(name = "id") String id) {
         TruckDto dto = truckFeign.fineById(id);
+        // 车辆不存在显式报错，避免 copyProperties(null) 落成 500
+        if (dto == null) {
+            throw new XfException("车辆不存在或服务异常，请刷新后重试", 400);
+        }
         TruckVo vo = new TruckVo();
         BeanUtils.copyProperties(dto, vo);
         //加工数据
@@ -659,17 +664,24 @@ public class TransforCenterBusinessController {
         if (dto.getTruckTypeId() != null) {
             futureList.add(ManagerXfCompletableFuture.truckTypeFuture(truckTypeFeign, dto.getTruckTypeId()));
         }
-        CompletableFuture.allOf(futureList.toArray(new CompletableFuture[futureList.size()])).join();
+        try {
+            CompletableFuture.allOf(futureList.toArray(new CompletableFuture[0])).join();
+        } catch (Exception e) {
+            // 补数聚合失败不拖垮主详情：原来 join() 在 try 之外，任一 future 异常整个接口 500
+            log.error("[车辆详情] 聚合补数失败: truckId={}", id, e);
+        }
         futureList.forEach(future -> {
             try {
-                if (future.get() instanceof TruckTypeVo) {
-                    vo.setTruckType((TruckTypeVo) future.get());
+                Object result = future.get();
+                if (result instanceof TruckTypeVo) {
+                    vo.setTruckType((TruckTypeVo) result);
                 }
-                if (future.get() instanceof FleetVo) {
-                    vo.setFleet((FleetVo) future.get());
+                if (result instanceof FleetVo) {
+                    vo.setFleet((FleetVo) result);
                     if (vo.getFleet() != null && vo.getFleet().getAgency() != null && StringUtils.isNotEmpty(vo.getFleet().getAgency().getId())) {
-                        // 远程调用直接返回 OrgDTO，可能为 null，判空避免 NPE
-                        OrgDTO fleetAgency = orgFeign.get(Long.valueOf(vo.getFleet().getAgency().getId()));
+                        // 远程调用直接返回 OrgDTO，可能为 null；外部串统一走 IdUtils 解析，判空避免 NPE
+                        Long agencyId = IdUtils.parseOrNull(vo.getFleet().getAgency().getId());
+                        OrgDTO fleetAgency = agencyId == null ? null : orgFeign.get(agencyId);
                         if (fleetAgency != null) {
                             vo.setAgency(ManagerBeanUtil.parseOrg2Vo(fleetAgency, null, null));
                         }
@@ -681,20 +693,60 @@ public class TransforCenterBusinessController {
             }
 
         });
-        // 说明：车辆工作/满载/证照状态当前为静态展示；如需实时状态可对接调度(在途任务)与基础(证照有效期)数据
-        vo.setWorkStatus("空闲");
-        vo.setLoadStatus("未满载");
-        vo.setExpireStatus("未过期");
+        // 工作状态真实化：口径与 OPS-3 一致（进行中=在途，待执行也算占用，下限空闲）
+        vo.setWorkStatus(resolveTruckWorkStatus(IdUtils.parseOrNull(dto.getId())));
+        // 满载率/证照有效期无数据源（TruckDto 未含相应字段），置空由前端显示「--」，不再展示假值误导
+        vo.setLoadStatus(null);
+        vo.setExpireStatus(null);
         return vo;
+    }
+
+    /**
+     * 车辆工作状态：存在进行中任务=在途；否则存在待执行任务=待执行；都没有=空闲。
+     */
+    private String resolveTruckWorkStatus(Long truckId) {
+        if (truckId == null) {
+            return null;
+        }
+        TaskTransportDTO query = new TaskTransportDTO();
+        query.setTruckId(truckId);
+        List<TaskTransportDTO> tasks = transportTaskFeign.findAll(query);
+        if (tasks == null || tasks.isEmpty()) {
+            return "空闲";
+        }
+        boolean processing = tasks.stream()
+                .anyMatch(t -> t != null && TransportTaskStatus.PROCESSING.getCode().equals(t.getStatus()));
+        if (processing) {
+            return "在途";
+        }
+        boolean pending = tasks.stream()
+                .anyMatch(t -> t != null && TransportTaskStatus.PENDING.getCode().equals(t.getStatus()));
+        return pending ? "待执行" : "空闲";
+    }
+
+    /**
+     * 日期入参解析：格式错误返回 400，避免 LocalDate.parse 抛 DateTimeParseException 落成 500。
+     */
+    private LocalDate parseDateParam(String value, String fieldName) {
+        try {
+            return LocalDate.parse(value, DateTimeFormatter.ISO_LOCAL_DATE);
+        } catch (Exception e) {
+            throw new XfException(fieldName + "格式不正确，应为 yyyy-MM-dd", 400);
+        }
     }
 
     @Operation(summary = "删除车辆")
     @DeleteMapping("/truck/{id}")
     @SaCheckPermission("truck:delete")
     public Result deleteTruck(@PathVariable(name = "id") String id) {
+        // 外部串统一走 IdUtils：非法 ID 返回 400，避免 Long.valueOf 抛 NumberFormatException 落成 500
+        Long truckId = IdUtils.parseOrNull(id);
+        if (truckId == null) {
+            return Result.error(400, "车辆ID不合法");
+        }
         // 在途任务校验：车辆存在进行中/待确认的运输任务时禁止删除，防止运力数据不一致
         TaskTransportDTO query = new TaskTransportDTO();
-        query.setTruckId(Long.valueOf(id));
+        query.setTruckId(truckId);
         List<TaskTransportDTO> taskList = transportTaskFeign.findAll(query);
         if (taskList != null) {
             for (TaskTransportDTO task : taskList) {
@@ -734,16 +786,16 @@ public class TransforCenterBusinessController {
         dto.setId(truckDto.getTruckLicenseId());
         //加工数据
         if (StringUtils.isNotEmpty(vo.getExpirationDate())) {
-            dto.setExpirationDate(LocalDate.parse(vo.getExpirationDate(), DateTimeFormatter.ISO_LOCAL_DATE));
+            dto.setExpirationDate(parseDateParam(vo.getExpirationDate(), "行驶证有效期"));
         }
         if (StringUtils.isNotEmpty(vo.getMandatoryScrap())) {
-            dto.setMandatoryScrap(LocalDate.parse(vo.getMandatoryScrap(), DateTimeFormatter.ISO_LOCAL_DATE));
+            dto.setMandatoryScrap(parseDateParam(vo.getMandatoryScrap(), "强制报废日期"));
         }
         if (StringUtils.isNotEmpty(vo.getRegistrationDate())) {
-            dto.setRegistrationDate(LocalDate.parse(vo.getRegistrationDate(), DateTimeFormatter.ISO_LOCAL_DATE));
+            dto.setRegistrationDate(parseDateParam(vo.getRegistrationDate(), "注册日期"));
         }
         if (StringUtils.isNotEmpty(vo.getValidityPeriod())) {
-            dto.setValidityPeriod(LocalDate.parse(vo.getValidityPeriod(), DateTimeFormatter.ISO_LOCAL_DATE));
+            dto.setValidityPeriod(parseDateParam(vo.getValidityPeriod(), "年检有效期"));
         }
         TruckLicenseDto resultDto = truckLicenseFeign.saveTruckLicense(dto);
         BeanUtils.copyProperties(resultDto, vo);
@@ -1260,7 +1312,7 @@ public class TransforCenterBusinessController {
                     List<TruckDriverDto> allDrivers = driverFeign.findAllDriver(userIds, null);
                     Map<String, TruckDriverDto> driverDtoMap = allDrivers == null
                             ? new HashMap<>()
-                            : allDrivers.stream().collect(Collectors.toMap(TruckDriverDto::getUserId, dto -> dto));
+                            : allDrivers.stream().collect(Collectors.toMap(TruckDriverDto::getUserId, dto -> dto, (v1, v2) -> v1));
                     records.forEach(user -> {
                         DriverVo driverVo = new DriverVo();
                         BeanUtils.copyProperties(ManagerBeanUtil.parseUser2Vo(user, null, orgFeign), driverVo);
@@ -1471,7 +1523,7 @@ public class TransforCenterBusinessController {
             dto.setQualificationCertificate(null);
         }
         if (StringUtils.isNotEmpty(vo.getInitialCertificateDate())) {
-            dto.setInitialCertificateDate(LocalDate.parse(vo.getInitialCertificateDate(), DateTimeFormatter.ISO_LOCAL_DATE));
+            dto.setInitialCertificateDate(parseDateParam(vo.getInitialCertificateDate(), "初次领证日期"));
         }
         driverFeign.saveDriverLicense(dto);
         BeanUtils.copyProperties(dto, vo);

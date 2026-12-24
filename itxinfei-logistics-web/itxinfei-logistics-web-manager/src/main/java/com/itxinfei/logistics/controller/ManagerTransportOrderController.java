@@ -7,6 +7,7 @@ import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
 import com.itxinfei.logistics.DTO.TaskTransportDTO;
 import com.itxinfei.logistics.DTO.TransportOrderDTO;
 import com.itxinfei.logistics.DTO.webManager.TransportOrderQueryDTO;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskType;
 import com.itxinfei.logistics.feign.AreaFeign;
@@ -81,10 +82,15 @@ public class ManagerTransportOrderController {
     @PostMapping("/page")
     @SaCheckPermission("transport:list")
     public PageResponse<TransportOrderVo> findByPage(@RequestBody TransportOrderVo vo) {
+        // 分页口径统一走 PageQuery：vo 可空、page/pageSize 为空/非法/超大都会被收敛，回显同样用归一化值
+        Integer reqPage = vo == null ? null : vo.getPage();
+        Integer reqSize = vo == null ? null : vo.getPageSize();
+        int page = PageQuery.normalizePage(reqPage, reqSize);
+        int pageSize = PageQuery.normalizeSize(reqPage, reqSize);
         TransportOrderQueryDTO dto = new TransportOrderQueryDTO();
         if (vo != null) {
-            dto.setPage(vo.getPage());
-            dto.setPageSize(vo.getPageSize());
+            dto.setPage(page);
+            dto.setPageSize(pageSize);
             dto.setStatus(vo.getStatus());
             dto.setSchedulingStatus(vo.getSchedulingStatus());
             dto.setStatusList(vo.getStatusList());
@@ -134,7 +140,7 @@ public class ManagerTransportOrderController {
         List<TransportOrderVo> voList = dtoList.stream()
                 .map(transportOrderDTO -> ManagerBeanUtil.parseTransportOrderDTO2Vo(transportOrderDTO, ctx))
                 .collect(Collectors.toList());
-        return PageResponse.<TransportOrderVo>builder().items(voList).pagesize(vo.getPageSize()).page(vo.getPage())
+        return PageResponse.<TransportOrderVo>builder().items(voList).pagesize(pageSize).page(page)
                 .counts(dtoPageResponse != null ? dtoPageResponse.getCounts() : 0L)
                 .pages(dtoPageResponse != null ? dtoPageResponse.getPages() : 0L).build();
     }

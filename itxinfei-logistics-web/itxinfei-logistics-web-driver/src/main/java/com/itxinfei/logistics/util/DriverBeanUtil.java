@@ -6,15 +6,12 @@ import com.itxinfei.logistics.DTO.RoleDTO;
 import com.itxinfei.logistics.DTO.UserDTO;
 import com.itxinfei.logistics.common.utils.Constant;
 import com.itxinfei.logistics.constant.StaticStation;
-import com.itxinfei.logistics.enums.org.OrgType;
-import com.itxinfei.logistics.feign.AreaFeign;
 import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.RoleFeign;
 import com.itxinfei.logistics.vo.*;
 import org.springframework.beans.BeanUtils;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 public class DriverBeanUtil {
     public static SysUserVo parseUser2Vo(UserDTO user, RoleFeign roleFeign, OrgFeign orgFeign) {
@@ -73,73 +70,6 @@ public class DriverBeanUtil {
         return vo;
     }
 
-
-    /**
-     * 机构数据模型转换
-     *
-     * @param org
-     * @return
-     */
-    public static AgencyVo parseOrg2Vo(OrgDTO org, OrgFeign orgFeign, AreaFeign areaFeign) {
-        AgencyVo agencyVo = new AgencyVo();
-        agencyVo.setId(org.getId() + "");
-        agencyVo.setName(org.getName());
-        if (org.getOrgType() != null) {
-            agencyVo.setAgencyType(org.getOrgType());
-            agencyVo.setAgencyTypeName(OrgType.getEnumByType(org.getOrgType()).getName());
-        }
-        agencyVo.setAddress(org.getAddress());
-        agencyVo.setLongitude(org.getLongitude());
-        agencyVo.setLatitude(org.getLatitude());
-        agencyVo.setContractNumber(org.getContractNumber());
-        agencyVo.setStatus(Boolean.TRUE.equals(org.getStatus()) ? 0 : 1);
-        // 负责人信息：由 org.manager 名称承载（如需完整用户对象可再经 userFeign 查询）
-        if (org.getManager() != null) {
-            SysUserVo managerVo = new SysUserVo();
-            managerVo.setName(org.getManager());
-            agencyVo.setManager(managerVo);
-        }
-        //处理父级信息
-        if (org.getParentId() != null && org.getParentId() != 0 && orgFeign != null) {
-            OrgDTO result = orgFeign.get(org.getParentId());
-            if (result != null && result.getId() != null) {
-                AgencySimpleVo simpleVo = new AgencySimpleVo();
-                BeanUtils.copyProperties(result, simpleVo);
-                simpleVo.setId(String.valueOf(result.getId()));
-                agencyVo.setParent(simpleVo);
-            }
-        }
-        //处理省市区信息
-        Set<Long> areaIds = new HashSet<>();
-        boolean provinceOk = org.getProvinceId() != null && org.getProvinceId() != 0;
-        boolean cityOk = org.getCityId() != null && org.getCityId() != 0;
-        boolean countyOk = org.getCountyId() != null && org.getCountyId() != 0;
-        if (provinceOk) {
-            areaIds.add(org.getProvinceId());
-        }
-        if (cityOk) {
-            areaIds.add(org.getCityId());
-        }
-        if (countyOk) {
-            areaIds.add(org.getCountyId());
-        }
-        if (areaIds.size() > 0 && areaFeign != null) {
-            List<AreaDTO> result = areaFeign.findAll(null, new ArrayList<>(areaIds));
-            if (result != null) {
-                Map<Long, AreaDTO> areaMap = result.stream().collect(Collectors.toMap(AreaDTO::getId, area -> area));
-                if (provinceOk) {
-                    agencyVo.setProvince(parseArea2Vo(areaMap.get(org.getProvinceId())));
-                }
-                if (cityOk) {
-                    agencyVo.setCity(parseArea2Vo(areaMap.get(org.getCityId())));
-                }
-                if (countyOk) {
-                    agencyVo.setCounty(parseArea2Vo(areaMap.get(org.getCountyId())));
-                }
-            }
-        }
-        return agencyVo;
-    }
 
     public static AgencySimpleVo parseOrg2SimpleVo(OrgDTO org) {
         AgencySimpleVo vo = new AgencySimpleVo();

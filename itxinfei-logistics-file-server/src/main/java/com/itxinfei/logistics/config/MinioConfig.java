@@ -47,6 +47,11 @@ public class MinioConfig {
     @Bean
     public MinioClient minioClient() {
         log.info("[MinIO] 初始化 MinioClient: endpoint={}, bucket={}", endpoint, bucket);
+        // R-file-003：默认凭据（minioadmin/minioadmin）只应出现在本地开发；
+        // 生产沿用默认凭据等于把附件桶暴露给任何能访问 9000 端口的人。不阻断启动（沿用既有 fallback 口径），但必须高声告警。
+        if ("minioadmin".equals(accessKey) && "minioadmin".equals(secretKey)) {
+            log.warn("[MinIO] 检测到仍在使用的默认凭据 accessKey/secretKey=minioadmin，生产环境请务必通过 MINIO_ACCESS_KEY/MINIO_SECRET_KEY 覆盖");
+        }
         // 显式超时：SDK 不暴露 timeout 方法，只能注入 OkHttpClient；
         // 对象存储抖动/半死连接会拖住 Web 线程（上传/下载/列表都走它），统一收敛上限
         okhttp3.OkHttpClient httpClient = new okhttp3.OkHttpClient.Builder()

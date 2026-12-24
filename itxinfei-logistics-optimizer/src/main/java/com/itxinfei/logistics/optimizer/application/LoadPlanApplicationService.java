@@ -51,9 +51,30 @@ public class LoadPlanApplicationService {
             throw new OptimizerUnsupportedException("Timefold 排班/波次能力属于 P2，当前服务尚未启用");
         }
         if (requested == EngineName.OR_TOOLS) {
+            rejectHardTimeWindow(request);
             return solveWithOrTools(request, problem, startNanos, requested);
         }
         return ruleEngine.solve(request, problem, startNanos);
+    }
+
+    /**
+     * 硬时间窗（softArrival=false）显式拒绝。
+     *
+     * <p>引擎只实现软约束（迟到罚分）；原实现在 hard 配置下静默跳过整段约束，
+     * 求解器照常产出迟到方案，配置语义与实现不符。这里在入口直接拒绝，
+     * 避免「以为设了硬窗、实际没生效」的隐性降级。</p>
+     */
+    private void rejectHardTimeWindow(SolveLoadPlanRequest request) {
+        OptimizerProperties.TimeWindow timeWindow = properties.engines().ortools().timeWindow();
+        if (timeWindow == null || !Boolean.FALSE.equals(timeWindow.softArrival())) {
+            return;
+        }
+        boolean hasTimeWindowData = request.vehicles().stream()
+                .anyMatch(v -> v.departureTimeMinutes() != null && v.estimatedTravelMinutes() != null);
+        if (hasTimeWindowData) {
+            throw new OptimizerUnsupportedException(
+                    "硬时间窗（softArrival=false）暂未实现，请改用软约束（softArrival=true）或调整候选车辆");
+        }
     }
 
     private LoadPlanSolveResponse solveWithOrTools(SolveLoadPlanRequest request,

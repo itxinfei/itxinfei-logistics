@@ -4,6 +4,7 @@ import com.itxinfei.logistics.config.MinioConfig;
 import com.itxinfei.logistics.file.entity.Attachment;
 import com.itxinfei.logistics.file.service.AttachmentService;
 import com.itxinfei.logistics.file.service.MinioAttachmentService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.InputStreamResource;
@@ -44,12 +45,19 @@ import java.util.regex.Pattern;
  * <p>上传契约对齐三端 BFF 的 AttachmentClient（isSingle/id/bizId 为历史兼容位、不落维度）；
  * 查看 URL 经网关匿名路由 /api/file/view/**，token 无法附加到 img src，故 uuid 文件名即访问凭证。</p>
  */
+@Slf4j
 @RestController
 public class AttachmentController {
 
     private static final Set<String> ALLOWED_EXT = Set.of("jpg", "jpeg", "png", "gif", "webp", "bmp", "pdf");
     private static final Pattern BIZ_TYPE = Pattern.compile("^[a-z0-9-]{1,32}$");
     private static final DateTimeFormatter YYYYMM = DateTimeFormatter.ofPattern("yyyyMM");
+
+    /**
+     * 网关注入的操作人 ID 请求头（ForwardSameTokenFilter#USER_ID_HEADER）。
+     * 服务间 Feign 由 SameTokenRequestInterceptor 透传同一头，故 BFF 代传与浏览器直连两条链路口径一致。
+     */
+    private static final String USER_ID_HEADER = "userid";
 
     /** 存储后端：minio（默认）或 local（本地磁盘 fallback） */
     private final String storageType;
@@ -80,6 +88,7 @@ public class AttachmentController {
 
     @PostMapping("/attachment/upload")
     public Map<String, Object> upload(
+            jakarta.servlet.http.HttpServletRequest request,
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "isSingle", required = false) Boolean isSingle,
             @RequestParam(value = "id", required = false) Long id,
@@ -108,19 +117,20 @@ public class AttachmentController {
         }
 
         // ==== 按存储后端分支 ====
+        Long uploadBy = currentUserId(request);
         if ("local".equalsIgnoreCase(storageType)) {
             return uploadLocal(file, original, ext, bizType);
         }
         // 默认 MinIO
-        return uploadMinio(file, original, bizType, bizId);
+        return uploadMinio(file, original, bizType, bizId, uploadBy);
     }
 
     /** MinIO 上传分支 */
-    private Map<String, Object> uploadMinio(MultipartFile file, String original, String bizType, String bizId) {
+    private Map<String, Object> uploadMinio(MultipartFile file, String original, String bizType, String bizId, Long uploadBy) {
         try (InputStream is = file.getInputStream()) {
             String url = attachmentService.upload(
                     original, is, file.getSize(), file.getContentType(),
-                    bizType, bizId, null  // uploadBy 暂不接入 Sa-Token 用户上下文（后续 Controller 层取）
+                    bizType, bizId, uploadBy
             );
             return body(0, "success", url);
         } catch (Exception e) {
@@ -236,15 +246,24 @@ public class AttachmentController {
      * <p>MinIO 后端按主键删（attachment/{id}），local 后端仍禁用（见 P0 安全收口说明）。</p>
      */
     @DeleteMapping("/attachment/{id}")
-    public Map<String, Object> delete(@PathVariable Long id) {
+    public Map<String, Object> delete(jakarta.servlet.http.HttpServletRequest request,
+                                      @PathVariable Long id) {
         if ("local".equalsIgnoreCase(storageType)) {
             return body(1, "local 模式下删除能力已停用，请走 MinIO 模式或手动清理磁盘", null);
+        }
+        Attachment att = attachmentService.getById(id);
+        if (att == null) {
+            return body(1, "附件记录不存在", null);
+        }
+        String denied = ownerDeniedReason(att, currentUserId(request));
+        if (denied != null) {
+            log.warn("[Attachment] 拒绝删除: id={}, owner={}, requester={}, reason={}",
+                    id, att.getUploadBy(), currentUserId(request), denied);
+            return body(1, denied, null);
         }
         try {
             attachmentService.delete(id);
             return body(0, "success", null);
-        } catch (IllegalArgumentException e) {
-            return body(1, e.getMessage(), null);
         } catch (Exception e) {
             return body(1, "删除失败，请稍后再试", null);
         }
@@ -254,15 +273,22 @@ public class AttachmentController {
      * 按 URL 删除（兼容旧 filePath 参数；解析出 objectKey 后查 attachment 表删）。
      */
     @DeleteMapping("/attachment")
-    public Map<String, Object> deleteByUrl(@RequestParam("filePath") String filePath) {
+    public Map<String, Object> deleteByUrl(jakarta.servlet.http.HttpServletRequest request,
+                                           @RequestParam("filePath") String filePath) {
         if ("local".equalsIgnoreCase(storageType)) {
             return body(1, "local 模式下删除能力已停用，请走 MinIO 模式或手动清理磁盘", null);
         }
+        Attachment att = attachmentService.getByUploadUrl(filePath);
+        if (att == null) {
+            return body(1, "未找到对应附件记录", null);
+        }
+        String denied = ownerDeniedReason(att, currentUserId(request));
+        if (denied != null) {
+            log.warn("[Attachment] 拒绝按URL删除: objectKey={}, owner={}, requester={}, reason={}",
+                    att.getObjectKey(), att.getUploadBy(), currentUserId(request), denied);
+            return body(1, denied, null);
+        }
         try {
-            Attachment att = attachmentService.getByUploadUrl(filePath);
-            if (att == null) {
-                return body(1, "未找到对应附件记录", null);
-            }
             attachmentService.delete(att.getId());
             return body(0, "success", null);
         } catch (Exception e) {
@@ -270,35 +296,46 @@ public class AttachmentController {
         }
     }
 
-    // ==================== 工具方法（与原实现一致）====================
-
     /**
-     * 从完整 view URL（http(s)://host/api/file/view/… 或 …/attachment/view/…）或
-     * 相对存储路径（如 common/202610/uuid.jpg）解析出 uploadRoot 相对段并做 URL 解码。
-     * 注意两个前缀的匹配顺序：/attachment/view/ 必须在 /view/ 之前。
+     * 归属校验：只有上传人本人可删。
+     *
+     * <p>存量数据 upload_by 为 null（本功能上线前的历史附件）没有可校验的归属，一律拒绝在线删除——
+     * fail-close，避免「任意登录用户拿到 URL 即可删他人附件」。管理端目前没有可用的角色信号通道，
+     * 因此不做「管理端代删」放行，历史残留只能走数据库/对象存储治理。</p>
+     *
+     * @return 允许删除返回 null；否则返回拒绝原因
      */
-    private static String resolveRelative(String raw) {
-        if (raw == null) {
+    private static String ownerDeniedReason(Attachment att, Long requesterId) {
+        if (requesterId == null) {
+            return "未获取到操作人身份，无法删除附件";
+        }
+        if (att.getUploadBy() == null) {
+            return "该附件为历史数据、无上传人记录，不支持在线删除";
+        }
+        if (!requesterId.equals(att.getUploadBy())) {
+            return "无权删除他人附件";
+        }
+        return null;
+    }
+
+    /** 读取网关注入的操作人 ID（userid 头）；缺失或格式非法返回 null */
+    private static Long currentUserId(jakarta.servlet.http.HttpServletRequest request) {
+        if (request == null) {
             return null;
         }
-        String value = raw.trim();
-        for (String prefix : new String[]{"/attachment/view/", "/view/"}) {
-            int idx = value.indexOf(prefix);
-            if (idx >= 0) {
-                value = value.substring(idx + prefix.length());
-                break;
-            }
+        String raw = request.getHeader(USER_ID_HEADER);
+        if (raw == null || raw.trim().isEmpty()) {
+            return null;
         }
-        // 防御性去除 query 串（view URL 现行不带）
-        int query = value.indexOf('?');
-        if (query >= 0) {
-            value = value.substring(0, query);
+        try {
+            return Long.valueOf(raw.trim());
+        } catch (NumberFormatException e) {
+            log.warn("[Attachment] userid 头格式非法，按未识别处理: {}", raw);
+            return null;
         }
-        while (value.startsWith("/")) {
-            value = value.substring(1);
-        }
-        return value.isEmpty() ? null : UriUtils.decode(value, StandardCharsets.UTF_8);
     }
+
+    // ==================== 工具方法 ====================
 
     private static String extensionOf(String filename) {
         if (filename == null) {

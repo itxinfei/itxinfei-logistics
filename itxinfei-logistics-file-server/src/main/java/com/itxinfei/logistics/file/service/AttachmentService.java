@@ -12,7 +12,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.InputStream;
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 附件业务服务。
@@ -119,22 +118,6 @@ public class AttachmentService {
     }
 
     /**
-     * 根据业务维度查询附件列表。
-     *
-     * @param bizType 业务类型（必填）
-     * @param bizId   业务关联 ID（可空，空则返回该 bizType 全部）
-     */
-    public List<Attachment> listByBiz(String bizType, String bizId) {
-        LambdaQueryWrapper<Attachment> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(Attachment::getBizType, bizType);
-        if (bizId != null && !bizId.isBlank()) {
-            wrapper.eq(Attachment::getBizId, bizId);
-        }
-        wrapper.orderByDesc(Attachment::getUploadTime);
-        return attachmentMapper.selectList(wrapper);
-    }
-
-    /**
      * 获取附件对象流（供 Controller 流式返回）。
      *
      * @param id 附件主键
@@ -169,7 +152,7 @@ public class AttachmentService {
         try {
             minioService.delete(att.getObjectKey());
         } catch (RuntimeException e) {
-            // 记录已删，对象残留仅占存储；告警留痕，可用 listByPrefix 人工清理
+            // 记录已删，对象残留仅占存储；告警留痕，需人工到对象存储按 objectKey 清理
             log.error("[Attachment] 记录已删除但对象删除失败，可能残留孤儿对象，请人工清理: id={}, objectKey={}", id, att.getObjectKey(), e);
         }
         log.info("[Attachment] 删除完成: id={}, objectKey={}", id, att.getObjectKey());

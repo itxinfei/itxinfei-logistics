@@ -34,6 +34,8 @@ public class OrToolsLoadPlanEngine implements LoadPlanEngine {
 
     private static final int WEIGHT_SCALE = 1_000;       // kg -> g
     private static final int VOLUME_SCALE = 1_000_000;  // m3 -> cm3
+    /** 单次求解时间上限（毫秒）：防止调用方传入超大值把请求线程钉死。 */
+    private static final int MAX_TIME_LIMIT_MS = 120_000;
 
     private final OptimizerProperties properties;
     private final OrToolsRuntimeProbe runtimeProbe;
@@ -84,9 +86,11 @@ public class OrToolsLoadPlanEngine implements LoadPlanEngine {
             if (solver == null) {
                 throw new OrToolsSolveException("OR-Tools SCIP backend 创建失败");
             }
-            int timeLimitMs = request.timeLimitMs() != null
+            // 上限保护：调用方传入超大 timeLimitMs 会把请求线程钉死，统一夹到 MAX_TIME_LIMIT_MS
+            int configuredTimeLimit = request.timeLimitMs() != null
                     ? request.timeLimitMs()
                     : properties.previewTimeLimitMs();
+            int timeLimitMs = Math.min(configuredTimeLimit, MAX_TIME_LIMIT_MS);
             solver.setTimeLimit(timeLimitMs);
 
             // --- 读取 OR-Tools 目标函数配置 ---
@@ -197,6 +201,7 @@ public class OrToolsLoadPlanEngine implements LoadPlanEngine {
                 }
             }
             MPVariable[] lateSlack = null;
+            // 只实现软时间窗（softArrival=true）；hard 配置在入口即显式拒绝，绝不静默放行。
             if (timeWindowEnabled && Boolean.TRUE.equals(twCfg.softArrival())) {
                 lateSlack = new MPVariable[vehicleCount];
                 for (int vehicleIndex = 0; vehicleIndex < vehicleCount; vehicleIndex++) {
@@ -211,17 +216,16 @@ public class OrToolsLoadPlanEngine implements LoadPlanEngine {
                             Math.max(0L, departurePlusTravel - maxArrival) + 1440L,
                             "late_slack_" + vehicleIndex);
                     // 硬约束 2：lateSlack[v] ≥ arrival[v] - maxArrival[v]（迟到不小于实际超时）
-                    // vehicleUsed[v]=0 时用 big-M 让 slack 不生效：
-                    //   lateSlack[v] ≥ (departure+travel - maxArrival) - M*(1 - vehicleUsed[v])
-                    //   → vehicleUsed[v]=1: lateSlack[v] ≥ departure+travel-maxArrival
-                    //   → vehicleUsed[v]=0: lateSlack[v] ≥ departure+travel-maxArrival - M（松弛）
+                    // big-M 松弛：lateSlack[v] ≥ minLate - M*(1 - vehicleUsed[v])
+                    //   → vehicleUsed[v]=1: lateSlack[v] ≥ minLate
+                    //   → vehicleUsed[v]=0: lateSlack[v] ≥ minLate - M（松弛成非绑定）
                     long minLate = departurePlusTravel - maxArrival; // 可为负
-                    long bigM = 1440L; // 一天分钟数
+                    long bigM = Math.max(1440L, Math.max(0L, minLate));
                     MPConstraint lateCons = solver.makeConstraint(
-                            Math.max(0L, minLate - bigM), Long.MAX_VALUE, "late_" + vehicleIndex);
+                            Math.min(0L, minLate - bigM), Long.MAX_VALUE, "late_" + vehicleIndex);
                     lateCons.setCoefficient(lateSlack[vehicleIndex], 1);
-                    lateCons.setCoefficient(vehicleUsed[vehicleIndex], bigM);
-                    // 硬约束 3（上界）：lateSlack[v] ≤ 1440 * vehicleUsed[v]
+                    lateCons.setCoefficient(vehicleUsed[vehicleIndex], -bigM);
+                    // 硬约束 3（上界）：lateSlack[v] ≤ bigM * vehicleUsed[v]
                     // 确保未启用车辆的 lateSlack 强制为 0，不浪费目标函数值
                     MPConstraint lateUpper = solver.makeConstraint(Long.MIN_VALUE, 0L, "late_upper_" + vehicleIndex);
                     lateUpper.setCoefficient(lateSlack[vehicleIndex], 1);

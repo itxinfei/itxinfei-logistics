@@ -71,6 +71,14 @@ public class TransportTaskFeignFallback implements TransportTaskFeign {
     }
 
     @Override
+    public List<TaskTransportDTO> findAllByTransportOrderIds(List<Long> transportOrderIds) {
+        // 降级为空列表：调用方（客户 BFF 路由批量预取）需自行容忍空结果，装配退化为无运输段而非报错
+        log.warn("远程调用 itxinfei-logistics-work 失败: findAllByTransportOrderIds(size={}), 返回空列表",
+                transportOrderIds == null ? 0 : transportOrderIds.size());
+        return Collections.emptyList();
+    }
+
+    @Override
     public TaskDashboardSummaryDTO dashboardSummary() {
         log.warn("远程调用 itxinfei-logistics-work 失败: dashboardSummary(), 返回全 0 汇总");
         TaskDashboardSummaryDTO summary = new TaskDashboardSummaryDTO();

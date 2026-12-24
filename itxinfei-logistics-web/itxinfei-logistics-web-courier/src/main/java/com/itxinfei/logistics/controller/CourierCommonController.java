@@ -1,5 +1,7 @@
 package com.itxinfei.logistics.controller;
 
+import com.itxinfei.logistics.common.exception.XfException;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.AreaFeign;
 import com.itxinfei.logistics.util.CourierRx;
@@ -33,8 +35,13 @@ public class CourierCommonController {
     })
     @GetMapping(value = "area/simple")
     public Result areaSimple(@RequestParam(value = "parentId") String parentId) {
+        // 原写法 Long.valueOf(parentId) 遇非数字直接 500；非法入参明确回 400
+        Long parentIdValue = StringUtils.isEmpty(parentId) ? null : IdUtils.parseOrNull(parentId);
+        if (!StringUtils.isEmpty(parentId) && parentIdValue == null) {
+            throw new XfException("父级区划ID不合法", 400);
+        }
         // 修改点：远程调用结果可能为 null，统一通过 CourierRx 安全取值，避免 NPE
-        return Result.ok().put("data", CourierRx.dataList(areaFeign.findAll(StringUtils.isEmpty(parentId) ? null : Long.valueOf(parentId), null)).stream().map(area -> {
+        return Result.ok().put("data", CourierRx.dataList(areaFeign.findAll(parentIdValue, null)).stream().map(area -> {
             CourierAreaSimpleVo vo = new CourierAreaSimpleVo();
             if (area != null && area.getId() != null) {
                 BeanUtils.copyProperties(area, vo);

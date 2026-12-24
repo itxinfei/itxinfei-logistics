@@ -38,6 +38,6 @@ public class SameTokenConfigure implements WebMvcConfigurer {
         // 写请求审计（FEAT-023）：POST/PUT/DELETE 落 OPER 日志，失败不影响业务
         registry.addInterceptor(new OperLogInterceptor(sysOperationLogMapper))
                 .addPathPatterns("/**")
-                .excludePathPatterns("/actuator/**", "/internal/**", "/error");
+                .excludePathPatterns("/actuator/**", "/**/internal/**", "/error");
     }
 }

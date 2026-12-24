@@ -11,6 +11,7 @@ import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.enums.ErrorCode;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.geo.GeoClient;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.OwnershipAssert;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.common.utils.PageResponse;
@@ -131,13 +132,9 @@ public class DriverCargoController {
     @GetMapping("wait")
     public Result waitDelivery(Integer page, Integer pagesize) {
 
-        //  分页参数缺省兜底，避免下方 page == 1 及回传 PageResponse 时 Integer 拆箱 NPE
-        if (page == null || page < 1) {
-            page = 1;
-        }
-        if (pagesize == null || pagesize < 1) {
-            pagesize = 10;
-        }
+        // R-web-driver-006 分页统一走 PageQuery（page>=1、pageSize<=500），与其余各端口径一致
+        page = PageQuery.normalizePage(page, pagesize);
+        pagesize = PageQuery.normalizeSize(page, pagesize);
 
         //  获取司机id 并放入参数
         String driverId = RequestContext.getUserId();
@@ -147,7 +144,7 @@ public class DriverCargoController {
         driverJobDTO.setPage(page);
         driverJobDTO.setPageSize(pagesize);
         driverJobDTO.setStatus(DriverJobStatus.PENDING.getCode());
-        driverJobDTO.setDriverId(Long.valueOf(driverId));
+        driverJobDTO.setDriverId(IdUtils.parseOrNull(driverId));
 
         log.info("待提货列表列表 PARAMS:{}", driverJobDTO);
         // 修改点：远程调用返回 PageResponse 可能为 null，统一通过 DriverRx 安全取值，避免 NPE
@@ -245,7 +242,7 @@ public class DriverCargoController {
         driverJobDTO.setPage(page);
         driverJobDTO.setPageSize(pagesize);
         driverJobDTO.setStatus(DriverJobStatus.COMPLETED.getCode());
-        driverJobDTO.setDriverId(Long.valueOf(driverId));
+        driverJobDTO.setDriverId(IdUtils.parseOrNull(driverId));
         // D-01 一并修：keyword 非数字时不再 Long.valueOf 抛 500，按"无 id 筛选"处理
         driverJobDTO.setId(StringUtils.isBlank(keyword) || !StringUtils.isNumeric(keyword) ? null : Long.valueOf(keyword));
 
@@ -281,13 +278,13 @@ public class DriverCargoController {
         driverJobDTO.setPage(1);
         driverJobDTO.setPageSize(1);
         driverJobDTO.setStatus(DriverJobStatus.PROCESSING.getCode());
-        driverJobDTO.setDriverId(Long.valueOf(driverId));
+        driverJobDTO.setDriverId(IdUtils.parseOrNull(driverId));
 
         log.info("在途任务 PARAMS:{}", driverJobDTO);
         // 修改点：远程调用返回 PageResponse 可能为 null，统一判空避免 NPE
         PageResponse<DriverJobDTO> result = driverJobFeign.findByPage(driverJobDTO);
         // 在途只会有一个
-        if (result == null || result.getItems() == null || result.getCounts() <= 0) {
+        if (result == null || result.getItems() == null || result.getCounts() == null || result.getCounts() <= 0) {
             return Result.ok().put("data", new CargoTranTaskDTO());
         }
         log.info("在途任务 RESULT:{}", result.getItems());
@@ -343,7 +340,12 @@ public class DriverCargoController {
     @ResponseBody
     @GetMapping("detail")
     public Result detail(String id) {
-        DriverJobDTO driverJobDTO = driverJobFeign.findById(Long.valueOf(id));
+        // 原写法 Long.valueOf(id) 遇非数字直接 NumberFormatException 打成 500；宽松解析后给明确 400
+        Long driverJobId = IdUtils.parseOrNull(id);
+        if (driverJobId == null) {
+            return Result.error(400, "作业单ID不合法");
+        }
+        DriverJobDTO driverJobDTO = driverJobFeign.findById(driverJobId);
         if (driverJobDTO == null) {
             return Result.error(404, "司机作业单不存在");
         }
@@ -410,7 +412,12 @@ public class DriverCargoController {
                     .counts(0L).page(0).pagesize(0).pages(0L).build());
         }
 
-        DriverJobDTO driverJob = driverJobFeign.findById(Long.valueOf(id));
+        Long driverJobId = IdUtils.parseOrNull(id);
+        if (driverJobId == null) {
+            return Result.ok().put("data", PageResponse.<String>builder()
+                    .counts(0L).page(0).pagesize(0).pages(0L).build());
+        }
+        DriverJobDTO driverJob = driverJobFeign.findById(driverJobId);
         log.info("获取货物明细 司机任务： {}", driverJob);
         if (driverJob == null) {
             return Result.ok().put("data", PageResponse.<String>builder()
@@ -422,7 +429,12 @@ public class DriverCargoController {
             return deny;
         }
         TaskTransportDTO transportTaskDTO = transportTaskFeign.findById(driverJob.getTaskTransportId());
-        List<String> result = transportTaskDTO.getTransportOrderIds().stream()
+        // 运输任务缺失或字段为空时按空明细返回，避免 NPE（原代码直接 .getTransportOrderIds().stream() 且 Long.valueOf(可空 count) 拆箱必崩）
+        List<Long> transportOrderIds = transportTaskDTO == null || transportTaskDTO.getTransportOrderIds() == null
+                ? new ArrayList<>() : transportTaskDTO.getTransportOrderIds();
+        int orderCount = transportTaskDTO == null || transportTaskDTO.getTransportOrderCount() == null
+                ? 0 : transportTaskDTO.getTransportOrderCount();
+        List<String> result = transportOrderIds.stream()
                 .map(String::valueOf).collect(Collectors.toList());
         log.info("获取货物明细 运输任务： {}", transportTaskDTO);
 
@@ -433,7 +445,7 @@ public class DriverCargoController {
         log.info("获取货物明细 最终返回： {}", result);
 
         return Result.ok().put("data", PageResponse.<String>builder()
-                .counts(Long.valueOf(transportTaskDTO.getTransportOrderCount())).page(1).pagesize(transportTaskDTO.getTransportOrderCount()).pages(1L)
+                .counts((long) orderCount).page(1).pagesize(orderCount).pages(1L)
                 .items(result).build());
     }
 
@@ -470,7 +482,7 @@ public class DriverCargoController {
         processingQuery.setPage(1);
         processingQuery.setPageSize(10);
         processingQuery.setStatus(DriverJobStatus.PROCESSING.getCode());
-        processingQuery.setDriverId(Long.valueOf(driverId));
+        processingQuery.setDriverId(IdUtils.parseOrNull(driverId));
         PageResponse<DriverJobDTO> processingPage = driverJobFeign.findByPage(processingQuery);
         List<DriverJobDTO> processingJobs = DriverRx.items(processingPage);
         if (!processingJobs.isEmpty()) {
@@ -755,7 +767,8 @@ public class DriverCargoController {
         }
 
         // 判断送达网点是否是终点  如果是终点 更改订单状态
-        List<AgencyScopeDto> agencyScope = agencyScopeFeign.findAllAgencyScope(null, String.valueOf(endOrgId), null, null);
+        // R-web-driver-004：远程降级/fallback 返回 null 时 .stream() 会 NPE，交付流程中断；用 DriverRx 安全取值
+        List<AgencyScopeDto> agencyScope = DriverRx.list(agencyScopeFeign.findAllAgencyScope(null, String.valueOf(endOrgId), null, null));
         // 当前网点业务范围
         List<String> areaIds = agencyScope.stream().map(item -> item.getAreaId()).collect(Collectors.toList());
         log.info("当点机构：{} 业务范围：{}", endOrgId, areaIds);

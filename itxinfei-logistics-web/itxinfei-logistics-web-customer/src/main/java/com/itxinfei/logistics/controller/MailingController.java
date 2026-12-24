@@ -10,6 +10,7 @@ import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.geo.GeoClient;
 import com.itxinfei.logistics.common.utils.DateUtils;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.EntCoordSyncJob;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
@@ -391,17 +392,8 @@ public class MailingController {
         pickupDispatchTaskDTO.setCourierId(parseId(courierId));
         // 取件时间只取 HH:mm 用于预计上门时间。原 split("-")+split(":") 写法对标准格式
         // "2026-10-12 21:30"（split 后第二段是 "10" 无冒号）直接数组越界，下单在任务创建前崩溃。
-        // 改为正则提取时:分；解析不出时回退 2 小时后。
-        LocalDateTime pickupDateTime = LocalDateTime.now().plusHours(2);
-        java.util.regex.Matcher timeMatcher = java.util.regex.Pattern
-                .compile("(\\d{1,2}):(\\d{2})").matcher(StringUtils.defaultString(entity.getPickUpTime()));
-        if (timeMatcher.find()) {
-            int hour = Integer.parseInt(timeMatcher.group(1));
-            int minute = Integer.parseInt(timeMatcher.group(2));
-            if (hour <= 23 && minute <= 59) {
-                pickupDateTime = LocalDateTime.now().withHour(hour).withMinute(minute).withSecond(0);
-            }
-        }
+        // 统一走 resolvePickupTime：正则提取时:分；解析不出时回退 2 小时后。
+        LocalDateTime pickupDateTime = resolvePickupTime(entity.getPickUpTime());
         pickupDispatchTaskDTO.setEstimatedStartTime(LocalDateTime.now());
         pickupDispatchTaskDTO.setEstimatedEndTime(DateUtils.shanghaiToUTC(pickupDateTime));
         if (StringUtils.isNotBlank(courierId)) {
@@ -960,9 +952,8 @@ public class MailingController {
                 pickupDispatchTaskDTO.setOrgId(parseId(agencyId));
                 pickupDispatchTaskDTO.setCourierId(parseId(courierId));
                 pickupDispatchTaskDTO.setOrgId(parseId(agencyId));
-                String[] pickupTimes = entity.getPickUpTime().split("-");
-                String[] pickupTimeStrs = pickupTimes[1].split(":");
-                LocalDateTime pickupDateTime = LocalDateTime.now().withHour(Integer.parseInt(pickupTimeStrs[0])).withMinute(Integer.parseInt(pickupTimeStrs[1])).withSecond(00);
+                // 与下单口径一致：正则取 HH:mm，解析失败回退 2 小时后（原 split("-") 对标准格式必越界）
+                LocalDateTime pickupDateTime = resolvePickupTime(entity.getPickUpTime());
                 log.info("预计取件时间：{}  {}", pickupDateTime, LocalDateTime.now());
                 pickupDispatchTaskDTO.setEstimatedStartTime(LocalDateTime.now());
                 pickupDispatchTaskDTO.setEstimatedEndTime(DateUtils.shanghaiToUTC(pickupDateTime));
@@ -988,9 +979,8 @@ public class MailingController {
             pickupDispatchTaskDTO.setOrgId(parseId(agencyId));
             pickupDispatchTaskDTO.setCourierId(parseId(courierId));
             pickupDispatchTaskDTO.setOrgId(parseId(agencyId));
-            String[] pickupTimes = entity.getPickUpTime().split("-");
-            String[] pickupTimeStrs = pickupTimes[1].split(":");
-            LocalDateTime pickupDateTime = LocalDateTime.now().withHour(Integer.parseInt(pickupTimeStrs[0])).withMinute(Integer.parseInt(pickupTimeStrs[1])).withSecond(00);
+            // 与下单口径一致：正则取 HH:mm，解析失败回退 2 小时后（原 split("-") 对标准格式必越界）
+            LocalDateTime pickupDateTime = resolvePickupTime(entity.getPickUpTime());
             pickupDispatchTaskDTO.setEstimatedStartTime(LocalDateTime.now());
             pickupDispatchTaskDTO.setEstimatedEndTime(DateUtils.shanghaiToUTC(pickupDateTime));
             if (StringUtils.isNotBlank(courierId)) {
@@ -1208,11 +1198,31 @@ public class MailingController {
             Map<String, TaskPickupDispatchDTO> taskPickupDispatchPullMap = taskPickupDispatchPullMapFuture.get();
             Map<String, TaskPickupDispatchDTO> taskPickupDispatchPushMap = taskPickupDispatchPushMapFuture.get();
 
+            // ===== 路由阶段批量预取（替代逐行 doRoute）=====
+            // 原来每行至少 2 次串行远程调用（订单+取件任务），页大时线性放大；
+            // 现在整页一次拿运输任务、一次拿机构、一次拿快递员，装配走纯内存 buildRoute。
+            Set<Long> transportOrderIds = transportOrderMap.values().stream()
+                    .map(TransportOrderDTO::getId).filter(Objects::nonNull).collect(Collectors.toSet());
+            List<TaskTransportDTO> allTransportTasks = transportOrderIds.isEmpty() ? new ArrayList<>()
+                    : nullSafeList(transportTaskFeign.findAllByTransportOrderIds(new ArrayList<>(transportOrderIds)));
+            Map<String, List<TaskTransportDTO>> tasksByOrder = groupTasksByOrder(allTransportTasks);
+            Map<Long, OrgDTO> orgMap = loadOrgMap(allTransportTasks);
+            Set<Long> courierIds = taskPickupDispatchPushMap.values().stream()
+                    .filter(task -> task != null && task.getCourierId() != null)
+                    .map(TaskPickupDispatchDTO::getCourierId).collect(Collectors.toSet());
+            Map<Long, UserDTO> userMap = loadUserMap(courierIds);
+
             List<CustomerOrderDTO> newItem = items.stream().map(item -> {
                 CustomerOrderDTO customerOrderDto = new CustomerOrderDTO(item, areaMap, cargoMap, transportOrderMap, taskPickupDispatchPullMap, taskPickupDispatchPushMap);
                 String id = customerOrderDto.getId();
-                // 列表数据已按 memberId/收件手机号过滤，直接调用内部组装，避免被路由入口的归属校验误拦
-                List<CustomerRouteDTO> routeList = (List<CustomerRouteDTO>) doRoute(id).get("data");
+                // 列表数据已按 memberId/收件手机号过滤，直接组装，避免被路由入口的归属校验误拦
+                TransportOrderDTO transportOrder = transportOrderMap.get(id);
+                List<TaskTransportDTO> orderTasks = transportOrder == null ? new ArrayList<>()
+                        : tasksByOrder.getOrDefault(String.valueOf(transportOrder.getId()), new ArrayList<>());
+                // 与单订单口径共用 buildRoute，不再走 doRoute 逐单远程调用
+                List<CustomerRouteDTO> routeList = buildRoute(item, transportOrder,
+                        taskPickupDispatchPullMap.get(id), taskPickupDispatchPushMap.get(id),
+                        orderTasks, orgMap, userMap, cargoMap.get(id));
                 if (!CollectionUtils.isEmpty(routeList)) {
                     customerOrderDto.setRouteDTO(routeList.get(0));
                 } else {
@@ -1338,49 +1348,95 @@ public class MailingController {
     }
 
     /**
-     * 路由数据组装（内部方法，不再重复归属校验）。
-     * 调用方只有两处：公开接口 {@link #route}（已做归属校验）；
-     * 本类 {@link #page}（数据已按"我寄的/我收的"条件过滤，确定属于当前用户）。
+     * 取件时间解析：只取 HH:mm 用于预计上门时间。
+     *
+     * <p>标准格式为 {@code yyyy-MM-dd HH:mm}；历史写法 {@code split("-")[1].split(":")} 对标准格式必越界，
+     * 改为正则提取时:分，解析不出回退 2 小时后（下单/改单三处共用同一口径）。</p>
      */
-    @SneakyThrows
+    private LocalDateTime resolvePickupTime(String pickUpTime) {
+        LocalDateTime fallback = LocalDateTime.now().plusHours(2);
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("(\\d{1,2}):(\\d{2})").matcher(StringUtils.defaultString(pickUpTime));
+        if (matcher.find()) {
+            int hour = Integer.parseInt(matcher.group(1));
+            int minute = Integer.parseInt(matcher.group(2));
+            if (hour <= 23 && minute <= 59) {
+                return LocalDateTime.now().withHour(hour).withMinute(minute).withSecond(0);
+            }
+        }
+        return fallback;
+    }
+
+    /**
+     * 路由数据组装入口（单订单，公开接口用）。
+     * 调用方只有两处：公开接口 {@link #route}（已做归属校验）；本类 {@link #detail}（已做归属校验）。
+     * 列表页为了消除 N+1 不逐单走这里，改为批量预取后直接调 {@link #buildRoute}。
+     */
     private Result doRoute(String id) {
-        List<CustomerRouteDTO> result = new ArrayList<>();
-        //订单信息
         OrderDTO orderDTO = orderFeign.findById(id);
-        //快递员信息
+        if (orderDTO == null) {
+            return Result.ok().put("data", new ArrayList<CustomerRouteDTO>());
+        }
         TaskPickupDispatchDTO queryDTO = new TaskPickupDispatchDTO();
-        queryDTO.setOrderId(Long.valueOf(id));
+        queryDTO.setOrderId(IdUtils.parseOrNull(id));
 
         List<TaskPickupDispatchDTO> pickupDispatchTasks = pickupDispatchTaskFeign.findAll(queryDTO);
         log.info("根据订单id查询取件任务：{}", pickupDispatchTasks);
-        if (orderDTO.getStatus().equals(OrderStatus.CANCELLED.getCode())) {
-            pickupDispatchTasks = pickupDispatchTasks.stream().filter(item -> (PickupDispatchTaskStatus.CANCELLED.getCode().equals(item.getStatus()))).collect(Collectors.toList());
+        if (OrderStatus.CANCELLED.getCode().equals(orderDTO.getStatus())) {
+            pickupDispatchTasks = nullSafeList(pickupDispatchTasks).stream()
+                    .filter(item -> PickupDispatchTaskStatus.CANCELLED.getCode().equals(item.getStatus()))
+                    .collect(Collectors.toList());
         } else {
-            pickupDispatchTasks = pickupDispatchTasks.stream().filter(item -> (!PickupDispatchTaskStatus.CANCELLED.getCode().equals(item.getStatus()))).collect(Collectors.toList());
+            pickupDispatchTasks = nullSafeList(pickupDispatchTasks).stream()
+                    .filter(item -> !PickupDispatchTaskStatus.CANCELLED.getCode().equals(item.getStatus()))
+                    .collect(Collectors.toList());
         }
         Map<Integer, TaskPickupDispatchDTO> taskPickupDispatchDTOMap = pickupDispatchTasks.stream().
                 collect(Collectors.toMap(TaskPickupDispatchDTO::getTaskType, taskPickupDispatchDTO -> taskPickupDispatchDTO, (v1, v2) -> v1));
         log.info("解析取件任务：{}", taskPickupDispatchDTOMap);
         //取件任务
-        TaskPickupDispatchDTO taskPickupDispatchPullDTO = taskPickupDispatchDTOMap.get(1);
+        TaskPickupDispatchDTO taskPickupDispatchPullDTO = taskPickupDispatchDTOMap.get(PickupDispatchTaskType.PICKUP.getCode());
         //派送任务
-        TaskPickupDispatchDTO taskPickupDispatchPushDTO = taskPickupDispatchDTOMap.get(2);
+        TaskPickupDispatchDTO taskPickupDispatchPushDTO = taskPickupDispatchDTOMap.get(PickupDispatchTaskType.DISPATCH.getCode());
 
+        TransportOrderDTO transportOrderDTO = transportOrderFeign.findByOrderId(IdUtils.parseOrNull(orderDTO.getId()));
+        List<TaskTransportDTO> transportTasks = transportOrderDTO == null ? new ArrayList<>()
+                : nullSafeList(transportTaskFeign.findAllByOrderIdOrTaskId(transportOrderDTO.getId(), null));
+        Map<Long, OrgDTO> orgMap = loadOrgMap(transportTasks);
+        Long pushCourierId = taskPickupDispatchPushDTO == null ? null : taskPickupDispatchPushDTO.getCourierId();
+        Map<Long, UserDTO> userMap = loadUserMap(pushCourierId == null ? null : Collections.singletonList(pushCourierId));
+        OrderCargoDto cargo = loadFirstCargo(id);
+
+        List<CustomerRouteDTO> result = buildRoute(orderDTO, transportOrderDTO, taskPickupDispatchPullDTO,
+                taskPickupDispatchPushDTO, transportTasks, orgMap, userMap, cargo);
+        return Result.ok().put("data", result);
+    }
+
+    /**
+     * 路由节点组装（纯内存，不做远程调用）：取件/运送/派送三段，时间倒序返回。
+     * 列表页与详情页共用此口径，避免两处逻辑漂移。
+     */
+    private List<CustomerRouteDTO> buildRoute(OrderDTO orderDTO, TransportOrderDTO transportOrderDTO,
+                                              TaskPickupDispatchDTO taskPickupDispatchPullDTO,
+                                              TaskPickupDispatchDTO taskPickupDispatchPushDTO,
+                                              List<TaskTransportDTO> transportTasks,
+                                              Map<Long, OrgDTO> orgMap, Map<Long, UserDTO> userMap,
+                                              OrderCargoDto cargo) {
+        List<CustomerRouteDTO> result = new ArrayList<>();
         CustomerRouteDTO.CustomerRouteDTOBuilder builder;
         /**
          * 构建取件阶段路由 可能是取消
          */
         builder = CustomerRouteDTO.builder();
-        // 已取消
 
         // 待揽收  计划取件时间  已揽收 实际取件时间
         if (null != taskPickupDispatchPullDTO) {
-            if (PickupDispatchTaskStatus.CANCELLED.getCode() == taskPickupDispatchPullDTO.getStatus()) {
+            if (Objects.equals(PickupDispatchTaskStatus.CANCELLED.getCode(), taskPickupDispatchPullDTO.getStatus())) {
                 builder.time(taskPickupDispatchPullDTO.getCreateTime());
                 builder.status(OrderStatus.CANCELLED.getCode());
                 builder.msg("取消订单");
             } else {
-                if (PickupDispatchTaskStatus.PENDING.getCode() == taskPickupDispatchPullDTO.getStatus()) {
+                if (Objects.equals(PickupDispatchTaskStatus.PENDING.getCode(), taskPickupDispatchPullDTO.getStatus())) {
                     builder.time(taskPickupDispatchPullDTO.getEstimatedStartTime());
                     builder.status(OrderStatus.PENDING.getCode());
                     builder.msg("等待快递员上门取件");
@@ -1396,32 +1452,22 @@ public class MailingController {
         /**
          * 构建运送阶段路由
          */
-        TransportOrderDTO transportOrderDTO = transportOrderFeign.findByOrderId(Long.valueOf(orderDTO.getId()));
         if (transportOrderDTO == null) {
             Collections.reverse(result);
-            return Result.ok().put("data", result);
+            return result;
         }
 
-        List<TaskTransportDTO> transportTaskDTOs = transportTaskFeign.findAllByOrderIdOrTaskId(transportOrderDTO.getId(), null);
-        if (transportTaskDTOs != null && transportTaskDTOs.size() > 0) {
-            // agencySet 供 agencyMapFuture（形参 Set<String>），work 机构 ID 已 Long，转 String 并过滤空值
-            Set<String> agencySet = new HashSet<>();
-            agencySet.addAll(transportTaskDTOs.stream().map(TaskTransportDTO::getStartOrgId)
-                    .filter(Objects::nonNull).map(String::valueOf).collect(Collectors.toSet()));
-            agencySet.addAll(transportTaskDTOs.stream().map(TaskTransportDTO::getEndOrgId)
-                    .filter(Objects::nonNull).map(String::valueOf).collect(Collectors.toSet()));
-
-            CompletableFuture<Map<Long, OrgDTO>> orgMapFeture = CustomerXfCompletableFuture.agencyMapFuture(orgFeign, null, agencySet, null);
-            Map<Long, OrgDTO> orgMap = orgMapFeture.get();
-            for (TaskTransportDTO taskTranSport : transportTaskDTOs) {
+        List<TaskTransportDTO> taskList = nullSafeList(transportTasks);
+        if (!taskList.isEmpty()) {
+            for (TaskTransportDTO taskTranSport : taskList) {
                 if (null != taskTranSport.getActualPickUpTime()) {
                     //实际提货时间 不为空证明已提货
                     builder = CustomerRouteDTO.builder();
                     builder.status(OrderStatus.IN_TRANSIT.getCode());
                     builder.time(taskTranSport.getActualPickUpTime());
-                    // 获取发车机构
-                    OrgDTO org = orgMap.get(taskTranSport.getStartOrgId());
-                    builder.msg("快递在【" + org.getName() + "】已装车，准备发往下一站");
+                    // 机构可能查无（降级/脏数据），名字兜底，避免 NPE
+                    OrgDTO org = orgMap == null ? null : orgMap.get(taskTranSport.getStartOrgId());
+                    builder.msg("快递在【" + orgName(org) + "】已装车，准备发往下一站");
                     result.add(builder.build());
                 }
                 if (null != taskTranSport.getActualDepartureTime()) {
@@ -1434,18 +1480,16 @@ public class MailingController {
                 }
 
                 if (null != taskTranSport.getActualArrivalTime()) {
-                    //实际发车时间
+                    //实际到达时间
                     builder = CustomerRouteDTO.builder();
                     builder.status(OrderStatus.IN_TRANSIT.getCode());
                     builder.time(taskTranSport.getActualArrivalTime());
-                    // 获取发车机构
-                    OrgDTO org = orgMap.get(taskTranSport.getEndOrgId());
-                    builder.msg("快递已到达【" + org.getName() + "】");
+                    OrgDTO org = orgMap == null ? null : orgMap.get(taskTranSport.getEndOrgId());
+                    builder.msg("快递已到达【" + orgName(org) + "】");
                     result.add(builder.build());
                 }
             }
         }
-
 
         /**
          * 构建派送阶段路由
@@ -1458,12 +1502,9 @@ public class MailingController {
                 builder.status(OrderStatus.DISPATCHING.getCode());
                 Long userId = taskPickupDispatchPushDTO.getCourierId();
                 if (userId != null) {
-                    // Feign 直接返回裸 UserDTO，可能为 null
-                    UserDTO user = userFeign.get(userId);
+                    UserDTO user = userMap == null ? null : userMap.get(userId);
                     if (user != null) {
-                        String mobile = user.getMobile();
-                        String name = user.getName();
-                        builder.msg("快件交给" + name + "，正在派送中（联系电话：" + mobile + "）");
+                        builder.msg("快件交给" + user.getName() + "，正在派送中（联系电话：" + user.getMobile() + "）");
                     }
                 }
                 result.add(builder.build());
@@ -1473,13 +1514,9 @@ public class MailingController {
                 builder = CustomerRouteDTO.builder();
                 builder.time(taskPickupDispatchPushDTO.getActualEndTime());
                 builder.status(OrderStatus.RECEIVED.getCode());
-                List<OrderCargoDto> cargos = cargoFeign.findAll(null, id);
-                Integer quantity = 1;
-                if (!CollectionUtils.isEmpty(cargos)) {
-                    quantity = cargos.get(0).getQuantity();
-                }
+                int quantity = cargo == null || cargo.getQuantity() == null ? 1 : cargo.getQuantity();
                 builder.quantity(quantity);
-                if (taskPickupDispatchPushDTO.getSignStatus().equals(1)) {
+                if (Objects.equals(taskPickupDispatchPushDTO.getSignStatus(), 1)) {
                     // 已签收
                     builder.msg(taskPickupDispatchPushDTO.getMark() != null ? taskPickupDispatchPushDTO.getMark() : "已签收! ");
                 } else {
@@ -1488,13 +1525,77 @@ public class MailingController {
                 }
                 result.add(builder.build());
             }
-
         }
         Collections.reverse(result);
         result.forEach(item -> {
             log.info("路由信息：{}", item);
         });
-        return Result.ok().put("data", result);
+        return result;
+    }
+
+    /** 机构名兜底：查无/降级时给「未知网点」，不抛 NPE */
+    private String orgName(OrgDTO org) {
+        return org == null || StringUtils.isBlank(org.getName()) ? "未知网点" : org.getName();
+    }
+
+    /** 批量取机构：一次调用拿整页任务的发车/到达机构，替代逐单 future */
+    private Map<Long, OrgDTO> loadOrgMap(List<TaskTransportDTO> tasks) {
+        Set<String> agencySet = new HashSet<>();
+        for (TaskTransportDTO task : nullSafeList(tasks)) {
+            if (task.getStartOrgId() != null) {
+                agencySet.add(String.valueOf(task.getStartOrgId()));
+            }
+            if (task.getEndOrgId() != null) {
+                agencySet.add(String.valueOf(task.getEndOrgId()));
+            }
+        }
+        if (agencySet.isEmpty()) {
+            return new HashMap<>();
+        }
+        try {
+            return CustomerXfCompletableFuture.agencyMapFuture(orgFeign, null, agencySet, null).get();
+        } catch (Exception e) {
+            log.warn("[路由] 批量取机构失败，机构名按未知网点兜底", e);
+            return new HashMap<>();
+        }
+    }
+
+    /** 批量取快递员：一次 list 调用替代逐单 get；入参可空 */
+    private Map<Long, UserDTO> loadUserMap(Collection<Long> courierIds) {
+        if (CollectionUtils.isEmpty(courierIds)) {
+            return new HashMap<>();
+        }
+        List<UserDTO> users = userFeign.list(new ArrayList<>(courierIds), null, null, null);
+        if (users == null) {
+            return new HashMap<>();
+        }
+        return users.stream()
+                .filter(user -> user != null && user.getId() != null)
+                .collect(Collectors.toMap(UserDTO::getId, user -> user, (v1, v2) -> v1));
+    }
+
+    /** 取订单首条货物明细（数量展示用） */
+    private OrderCargoDto loadFirstCargo(String orderId) {
+        List<OrderCargoDto> cargos = cargoFeign.findAll(null, orderId);
+        return CollectionUtils.isEmpty(cargos) ? null : cargos.get(0);
+    }
+
+    /** 按运单 ID 分组运输任务（任务自身带回 transportOrderIds，无需二次查关联表） */
+    private Map<String, List<TaskTransportDTO>> groupTasksByOrder(List<TaskTransportDTO> tasks) {
+        Map<String, List<TaskTransportDTO>> grouped = new HashMap<>();
+        for (TaskTransportDTO task : nullSafeList(tasks)) {
+            if (task == null || task.getTransportOrderIds() == null) {
+                continue;
+            }
+            for (Long transportOrderId : task.getTransportOrderIds()) {
+                grouped.computeIfAbsent(String.valueOf(transportOrderId), k -> new ArrayList<>()).add(task);
+            }
+        }
+        return grouped;
+    }
+
+    private <T> List<T> nullSafeList(List<T> list) {
+        return list == null ? new ArrayList<>() : list;
     }
 
     /**

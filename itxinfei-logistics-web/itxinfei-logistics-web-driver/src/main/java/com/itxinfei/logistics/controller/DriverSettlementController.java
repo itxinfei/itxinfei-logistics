@@ -1,6 +1,8 @@
 package com.itxinfei.logistics.controller;
 
 import com.itxinfei.logistics.common.context.RequestContext;
+import com.itxinfei.logistics.common.utils.IdUtils;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.DriverSettlementFeign;
 import io.swagger.v3.oas.annotations.Operation;
@@ -53,9 +55,11 @@ public class DriverSettlementController {
         if (driverId == null) {
             return Result.error(401, "登录已过期，请重新登录");
         }
+        // R-web-driver-009：分页参数统一走项目口径（默认 1/10、上限 500），
+        // 避免 App 传 page=0 / pageSize=100000 时把下游打穿或返回异常页
         return driverSettlementFeign.page(
-                page == null ? 1 : page,
-                pageSize == null ? 10 : pageSize,
+                PageQuery.normalizePage(page, pageSize),
+                PageQuery.normalizeSize(page, pageSize),
                 null, driverId, status, periodStart, periodEnd);
     }
 
@@ -86,11 +90,7 @@ public class DriverSettlementController {
     }
 
     private Long currentDriverId() {
-        try {
-            String uid = RequestContext.getUserId();
-            return uid == null ? null : Long.valueOf(uid);
-        } catch (Exception e) {
-            return null;
-        }
+        // 统一用 IdUtils 口径解析登录态用户 id（与批 2 idutils 决策一致），解析不到按未登录处理
+        return IdUtils.parseOrNull(RequestContext.getUserId());
     }
 }

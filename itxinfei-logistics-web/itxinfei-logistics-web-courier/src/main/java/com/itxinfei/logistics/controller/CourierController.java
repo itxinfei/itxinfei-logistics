@@ -9,6 +9,7 @@ import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.pay.PayGate;
 import com.itxinfei.logistics.common.utils.IdCardUtils;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.util.CourierTaskAccess;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.common.utils.PageResponse;
@@ -57,6 +58,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * <p>
@@ -220,14 +222,15 @@ public class CourierController {
         log.info("根据任务信息获取订单数据：{}，result:{}", orderSet, orderMap);
         Collection<OrderDTO> orderDTOs = orderMap.values();
 
-        //查询地址信息
+        //查询地址信息（区划 ID 为 String，脏数据跳过；原 Long.valueOf 遇非数字会打断整个列表）
         Set<Long> addressSet = new HashSet<>();
-        addressSet.addAll(orderDTOs.stream().filter(item -> item.getReceiverProvinceId() != null).map(item -> Long.valueOf(item.getReceiverProvinceId())).collect(Collectors.toSet()));
-        addressSet.addAll(orderDTOs.stream().filter(item -> item.getReceiverCityId() != null).map(item -> Long.valueOf(item.getReceiverCityId())).collect(Collectors.toSet()));
-        addressSet.addAll(orderDTOs.stream().filter(item -> item.getReceiverCountyId() != null).map(item -> Long.valueOf(item.getReceiverCountyId())).collect(Collectors.toSet()));
-        addressSet.addAll(orderDTOs.stream().filter(item -> item.getSenderProvinceId() != null).map(item -> Long.valueOf(item.getSenderProvinceId())).collect(Collectors.toSet()));
-        addressSet.addAll(orderDTOs.stream().filter(item -> item.getSenderCityId() != null).map(item -> Long.valueOf(item.getSenderCityId())).collect(Collectors.toSet()));
-        addressSet.addAll(orderDTOs.stream().filter(item -> item.getSenderCountyId() != null).map(item -> Long.valueOf(item.getSenderCountyId())).collect(Collectors.toSet()));
+        orderDTOs.stream()
+                .filter(Objects::nonNull)
+                .flatMap(item -> Stream.of(item.getReceiverProvinceId(), item.getReceiverCityId(), item.getReceiverCountyId(),
+                        item.getSenderProvinceId(), item.getSenderCityId(), item.getSenderCountyId()))
+                .map(CourierController::toLongOrNull)
+                .filter(Objects::nonNull)
+                .forEach(addressSet::add);
         CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = CourierXfCompletableFuture.areaMapFuture(areaFeign, null, addressSet);
 
         Map<Long, TransportOrderDTO> tranOrderMap = tranOrderMapFuture.get();
@@ -290,7 +293,11 @@ public class CourierController {
         if (StringUtils.isBlank(id)) {
             return Result.error("任务ID不能为空");
         }
-        TaskPickupDispatchDTO pickupDispatchTaskDTO = pickupDispatchTaskFeign.findById(Long.valueOf(id));
+        Long taskId = toLongOrNull(id);
+        if (taskId == null) {
+            return Result.error(400, "任务ID不合法");
+        }
+        TaskPickupDispatchDTO pickupDispatchTaskDTO = pickupDispatchTaskFeign.findById(taskId);
         if (pickupDispatchTaskDTO == null || pickupDispatchTaskDTO.getOrderId() == null) {
             return Result.error(400, "取派件任务不存在");
         }
@@ -311,24 +318,11 @@ public class CourierController {
         log.info("查询运单信息：{},RESULT:{}", orderId, transportOrder);
 
         Set<Long> addressSet = new HashSet<>();
-        if (StringUtils.isNotEmpty(orderDTO.getReceiverProvinceId())) {
-            addressSet.add(Long.valueOf(orderDTO.getReceiverProvinceId()));
-        }
-        if (StringUtils.isNotEmpty(orderDTO.getReceiverCityId())) {
-            addressSet.add(Long.valueOf(orderDTO.getReceiverCityId()));
-        }
-        if (StringUtils.isNotEmpty(orderDTO.getReceiverCountyId())) {
-            addressSet.add(Long.valueOf(orderDTO.getReceiverCountyId()));
-        }
-        if (StringUtils.isNotEmpty(orderDTO.getSenderProvinceId())) {
-            addressSet.add(Long.valueOf(orderDTO.getSenderProvinceId()));
-        }
-        if (StringUtils.isNotEmpty(orderDTO.getSenderCityId())) {
-            addressSet.add(Long.valueOf(orderDTO.getSenderCityId()));
-        }
-        if (StringUtils.isNotEmpty(orderDTO.getSenderCountyId())) {
-            addressSet.add(Long.valueOf(orderDTO.getSenderCountyId()));
-        }
+        Stream.of(orderDTO.getReceiverProvinceId(), orderDTO.getReceiverCityId(), orderDTO.getReceiverCountyId(),
+                        orderDTO.getSenderProvinceId(), orderDTO.getSenderCityId(), orderDTO.getSenderCountyId())
+                .map(CourierController::toLongOrNull)
+                .filter(Objects::nonNull)
+                .forEach(addressSet::add);
         CompletableFuture<Map<Long, AreaDTO>> areaMapFuture = CourierXfCompletableFuture.areaMapFuture(areaFeign, null, addressSet);
         Map<Long, AreaDTO> areaMap = areaMapFuture.get();
         log.info("查询物品类型：{}", orderCargoDto.getGoodsTypeId());
@@ -356,11 +350,11 @@ public class CourierController {
             return Result.error("任务ID不能为空");
         }
         TaskPickupDispatchDTO task;
-        try {
-            task = pickupDispatchTaskFeign.findById(Long.valueOf(id));
-        } catch (RuntimeException e) {
-            return Result.error("任务ID格式不正确");
+        Long taskId = toLongOrNull(id);
+        if (taskId == null) {
+            return Result.error(400, "任务ID不合法");
         }
+        task = pickupDispatchTaskFeign.findById(taskId);
         if (task == null || task.getOrderId() == null) {
             return Result.error(400, "取派件任务不存在");
         }
@@ -389,8 +383,12 @@ public class CourierController {
     @PutMapping("detail/{id}")
     public Result detail(@PathVariable("id") String id, @RequestBody PickupDispatchDetailDTO pickupDispatchDetailDTO) {
         log.info("揽收：{},{}", id, pickupDispatchDetailDTO);
+        Long ownedTaskId = toLongOrNull(id);
+        if (ownedTaskId == null) {
+            return Result.error(400, "任务ID不合法");
+        }
         // 归属校验：取派任务必须属于当前登录快递员，防止水平越权操作他人任务
-        TaskPickupDispatchDTO ownedTask = pickupDispatchTaskFeign.findById(Long.valueOf(id));
+        TaskPickupDispatchDTO ownedTask = pickupDispatchTaskFeign.findById(ownedTaskId);
         if (ownedTask == null || ownedTask.getOrderId() == null) {
             return Result.error(400, "取派件任务不存在");
         }
@@ -480,7 +478,7 @@ public class CourierController {
         TaskPickupDispatchDTO taskPickupDispatchDTO = new TaskPickupDispatchDTO();
         taskPickupDispatchDTO.setStatus(PickupDispatchTaskStatus.CONFIRM.getCode());
         taskPickupDispatchDTO.setActualStartTime(LocalDateTime.now());
-        TaskPickupDispatchDTO taskUpdateResult = pickupDispatchTaskFeign.updateById(Long.valueOf(id), taskPickupDispatchDTO);
+        TaskPickupDispatchDTO taskUpdateResult = pickupDispatchTaskFeign.updateById(ownedTaskId, taskPickupDispatchDTO);
         if (taskUpdateResult == null || taskUpdateResult.getId() == null) {
             log.error("揽收失败：取派件任务更新未生效 taskId={}", id);
             throw new XfException("取派件任务更新失败", 500);
@@ -548,7 +546,11 @@ public class CourierController {
     public Result warehousing(@PathVariable("tranOrderId") String tranOrderId) {
         log.info(" 交件扫描运单号 ：{}", tranOrderId);
 
-        TransportOrderDTO transportOrderDto = transportOrderFeign.findById(Long.valueOf(tranOrderId));
+        Long tranOrderIdValue = toLongOrNull(tranOrderId);
+        if (tranOrderIdValue == null) {
+            return Result.error(400, "运单号不合法");
+        }
+        TransportOrderDTO transportOrderDto = transportOrderFeign.findById(tranOrderIdValue);
         if (ObjectUtils.isEmpty(transportOrderDto)) {
             return Result.error(400, "运单号未找到");
         }
@@ -590,7 +592,11 @@ public class CourierController {
     public Result handover(@PathVariable("tranOrderId") String tranOrderId) {
         log.info("接件：{}", tranOrderId);
         // id 是运单号 扫描到的内容
-        TransportOrderDTO transportOrderDto = transportOrderFeign.findById(Long.valueOf(tranOrderId));
+        Long tranOrderIdValue = toLongOrNull(tranOrderId);
+        if (tranOrderIdValue == null) {
+            return Result.error(400, "运单号不合法");
+        }
+        TransportOrderDTO transportOrderDto = transportOrderFeign.findById(tranOrderIdValue);
         if (ObjectUtils.isEmpty(transportOrderDto)) {
             return Result.error(400, "运单号未找到");
         }
@@ -681,7 +687,11 @@ public class CourierController {
         // C20 部分签收判定见下方（orderId 可得后执行；plan_quantity 取后端 cargo 聚合，不信前端上报，87 红线）
         // ===== 以下为只读查询 + 归属/幂等校验，全部通过后才允许写，避免半成功状态 =====
         // id 是运单号 扫描到的内容
-        TransportOrderDTO transportOrderDto = transportOrderFeign.findById(Long.valueOf(tranOrderId));
+        Long tranOrderIdValue = toLongOrNull(tranOrderId);
+        if (tranOrderIdValue == null) {
+            return Result.error(400, "运单号不合法");
+        }
+        TransportOrderDTO transportOrderDto = transportOrderFeign.findById(tranOrderIdValue);
         if (ObjectUtils.isEmpty(transportOrderDto)) {
             return Result.error(400, "运单号未找到");
         }
@@ -1063,7 +1073,11 @@ public class CourierController {
         if (StringUtils.isBlank(pickupOrgId)) {
             return Result.error(400, "自提点不能为空");
         }
-        TransportOrderDTO transportOrderDto = transportOrderFeign.findById(Long.valueOf(tranOrderId));
+        Long tranOrderIdValue = toLongOrNull(tranOrderId);
+        if (tranOrderIdValue == null) {
+            return Result.error(400, "运单号不合法");
+        }
+        TransportOrderDTO transportOrderDto = transportOrderFeign.findById(tranOrderIdValue);
         if (ObjectUtils.isEmpty(transportOrderDto)) {
             return Result.error(400, "运单号未找到");
         }
@@ -1276,8 +1290,12 @@ public class CourierController {
         }
 
         // 归属校验（唯一入口）：按订单号查全部取派任务，当前快递员必须负责其中一个非取消任务
+        Long orderNumberOfTask = toLongOrNull(orderNumber);
+        if (orderNumberOfTask == null) {
+            return Result.error(400, "订单号不合法");
+        }
         TaskPickupDispatchDTO taskQuery = new TaskPickupDispatchDTO();
-        taskQuery.setOrderId(Long.valueOf(orderNumber));
+        taskQuery.setOrderId(orderNumberOfTask);
         List<TaskPickupDispatchDTO> orderTasks = pickupDispatchTaskFeign.findAll(taskQuery);
         String currentUserId = RequestContext.getUserId();
         boolean ownedByCurrentUser = false;
@@ -1349,12 +1367,11 @@ public class CourierController {
     public Result route(String id) {
         log.info("路由信息 ID：{}", id);
         TaskPickupDispatchDTO pickupDispatchTaskDTO;
-        try {
-            pickupDispatchTaskDTO = pickupDispatchTaskFeign.findById(Long.valueOf(id));
-        } catch (Exception e) {
-            log.error("路由查询失败 id={}", id, e);
-            return Result.error(400, "路由信息查询失败");
+        Long routeTaskId = toLongOrNull(id);
+        if (routeTaskId == null) {
+            return Result.error(400, "任务ID不合法");
         }
+        pickupDispatchTaskDTO = pickupDispatchTaskFeign.findById(routeTaskId);
         log.info("路由信息 TaskPickupDispatchDTO：{}", pickupDispatchTaskDTO);
         if (pickupDispatchTaskDTO == null) {
             return Result.error(404, "取派件任务不存在");
@@ -1527,5 +1544,13 @@ public class CourierController {
      */
     private static String toIdString(Long id) {
         return id == null ? null : String.valueOf(id);
+    }
+
+    /**
+     * 外部传入 ID 的宽松解析：空串/非数字返回 null。
+     * 替代裸 Long.valueOf(...)——后者遇脏入参直接 NumberFormatException，被 @SneakyThrows 打成 500。
+     */
+    private static Long toLongOrNull(String value) {
+        return StringUtils.isBlank(value) ? null : IdUtils.parseOrNull(value.trim());
     }
 }

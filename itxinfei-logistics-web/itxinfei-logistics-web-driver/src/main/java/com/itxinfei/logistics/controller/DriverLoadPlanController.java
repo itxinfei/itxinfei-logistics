@@ -152,15 +152,6 @@ public class DriverLoadPlanController {
     }
 
     /** 方案必须绑定司机，且与当前登录用户一致；防止越权扫码/封签/豁免 */
-    private Result checkOwnership(Long planId) {
-        Result detail = loadPlanFeign.detail(planId);
-        Map<?, ?> data = dataMap(detail);
-        if (data == null) {
-            return Result.error(400, "配载方案不存在");
-        }
-        return checkOwnership(data);
-    }
-
     private Result checkOwnership(Map<?, ?> plan) {
         Object driverId = plan.get("driverId");
         String userId = StringUtils.trimToEmpty(RequestContext.getUserId());

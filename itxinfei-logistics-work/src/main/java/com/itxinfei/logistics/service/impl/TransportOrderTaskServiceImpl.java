@@ -12,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,6 +71,18 @@ public class TransportOrderTaskServiceImpl extends
         if (taskId != null) {
             wrapper.eq(TransportOrderTask::getTaskId, taskId);
         }
+        wrapper.orderByAsc(TransportOrderTask::getId);
+        return list(wrapper);
+    }
+
+    @Override
+    public List<TransportOrderTask> findAllByOrderIds(List<Long> transportOrderIds) {
+        // 空集合守卫：MP 对空 in() 会生成 IN ()，MySQL 直接 1064
+        if (transportOrderIds == null || transportOrderIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        LambdaQueryWrapper<TransportOrderTask> wrapper = new LambdaQueryWrapper<>();
+        wrapper.in(TransportOrderTask::getTransportOrderId, transportOrderIds);
         wrapper.orderByAsc(TransportOrderTask::getId);
         return list(wrapper);
     }

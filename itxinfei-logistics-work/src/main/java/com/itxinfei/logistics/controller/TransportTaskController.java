@@ -174,6 +174,27 @@ public class TransportTaskController {
     }
 
     /**
+     * 按运单 ID 批量获取运输任务（列表页预取，避免逐单调用 N+1）。
+     */
+    @PostMapping("/listByTransportOrderIds")
+    public List<TaskTransportDTO> findAllByTransportOrderIds(@RequestBody List<Long> transportOrderIds) {
+        // 空集合守卫：下游 findAll 无 WHERE 条件会全表扫描
+        if (transportOrderIds == null || transportOrderIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<TransportOrderTask> transportOrderTaskList = transportOrderTaskService.findAllByOrderIds(transportOrderIds);
+        List<Long> transportTaskIds = transportOrderTaskList.stream().map(TransportOrderTask::getTaskId).collect(Collectors.toList());
+        if (transportTaskIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return taskTransportService.findAll(transportTaskIds, null, null, null).stream().map(taskTransport -> {
+            TaskTransportDTO resultDto = new TaskTransportDTO();
+            BeanUtils.copyProperties(taskTransport, resultDto);
+            return resultDto;
+        }).collect(Collectors.toList());
+    }
+
+    /**
      * 根据id获取运输任务信息
      *
      * @param id 运输任务id

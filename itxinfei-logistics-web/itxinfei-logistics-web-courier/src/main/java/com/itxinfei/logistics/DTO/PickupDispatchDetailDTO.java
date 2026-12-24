@@ -247,7 +247,12 @@ public class PickupDispatchDetailDTO implements Serializable {
 
     private static Long parseLong(String value) {
         if (StringUtils.isNotBlank(value)) {
-            return Long.parseLong(value);
+            try {
+                return Long.parseLong(value.trim());
+            } catch (NumberFormatException e) {
+                // 区划脏数据按「未命中」处理，不能抛异常打断整个 DTO 组装
+                return null;
+            }
         }
         return null;
     }

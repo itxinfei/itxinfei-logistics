@@ -34,11 +34,11 @@ public record LoadVehicleInput(
         @PositiveOrZero Double fixedCost,
         Integer sortNo,
         /** 发车时间（epoch minutes）；null 表示未知，时间窗约束自动跳过。 */
-        Long departureTimeMinutes,
+        @PositiveOrZero Long departureTimeMinutes,
         /** 预计耗时（分钟，同一路线单程时间）；null 表示未知。 */
-        Integer estimatedTravelMinutes,
+        @PositiveOrZero Integer estimatedTravelMinutes,
         /** 最晚允许到达（epoch minutes）；null 表示不封顶（软约束迟到罚分不启用）。 */
-        Long maxArrivalMinutes,
+        @PositiveOrZero Long maxArrivalMinutes,
         /**
          * P2-⑤ 车型允许的货物类型 ID 列表（base_truck_type_goods 关联表）。
          */

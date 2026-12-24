@@ -144,7 +144,7 @@ public class ConfigurationSupport implements WebMvcConfigurer {
         // 写请求审计（SYS-06 跨服务埋点）：POST/PUT/DELETE 落 OPER 日志，失败不影响业务
         registry.addInterceptor(operLogInterceptor)
                 .addPathPatterns("/**")
-                .excludePathPatterns("/actuator/**", "/internal/**", "/error");
+                .excludePathPatterns("/actuator/**", "/**/internal/**", "/error");
     }
 
     /**

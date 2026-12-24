@@ -54,19 +54,6 @@ public class BinAssignment {
         totalPieceCount += order.pieceCount();
     }
 
-    /**
-     * 从车辆上移除一单，回滚对应的重量/体积/件数。
-     * 供 RuleBinMerger 空车合并时"挪货失败回滚"使用。
-     */
-    public void remove(PreparedLoadOrder order) {
-        int removed = orders.remove(order) ? 1 : 0;
-        if (removed > 0) {
-            totalWeightKg -= order.weightKg();
-            totalVolumeM3 -= order.volumeM3();
-            totalPieceCount -= order.pieceCount();
-        }
-    }
-
     public double remainingWeightKg() {
         return Math.max(0d, vehicle.effectiveWeightKg() - totalWeightKg);
     }

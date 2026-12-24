@@ -69,23 +69,6 @@ public class ManagerXfCompletableFuture {
     }
 
     /**
-     * 获取用户信息
-     *
-     * @param userFeign 数据接口
-     * @param id  用户id
-     * @return 执行结果
-     */
-    public static final CompletableFuture<SysUserVo> userFuture(UserFeign userFeign, String id) {
-        return AsyncRequestHeaders.supplyAsync(() -> {
-            UserDTO user = userFeign.get(Long.valueOf(id));
-            if (user == null) {
-                return new SysUserVo();
-            }
-            return ManagerBeanUtil.parseUser2Vo(user, null, null);
-        });
-    }
-
-    /**
      * 获取map类型机构数据集合
      *
      * @param orgFeign  数据接口
@@ -339,22 +322,6 @@ public class ManagerXfCompletableFuture {
             return feign.findAll(ids);
         });
     }
-
-    /**
-     * 获取机构详情
-     *
-     * @param orgFeign 数据接口
-     * @param id  机构id
-     * @return 执行结果
-     */
-//    public static final CompletableFuture<AgencyVo> agencyFuture(OrgFeign orgFeign, Long id) {
-//        return AsyncRequestHeaders.supplyAsync(() -> {
-//            UserDTO result = orgFeign.get(id);
-//            AgencySimpleVo agencyVo = new AgencySimpleVo();
-//            // 说明：数据处理逻辑待补全
-//            return ManagerBeanUtil.parseOrg2SimpleVo(result);
-//        });
-//    }
 
     /**
      * 获取线路类型信息

@@ -126,19 +126,20 @@ public class CustomerOrderDTO extends OrderDTO {
 
     public CustomerOrderDTO(OrderDTO orderDTO, Map<Long, AreaDTO> areaMap, Map<String, OrderCargoDto> cargoMap, Map<String, TransportOrderDTO> transportOrderMap, Map<String, TaskPickupDispatchDTO> taskPickupDispatchDTOPullMap, Map<String, TaskPickupDispatchDTO> taskPickupDispatchDTOPushMap) {
         BeanUtils.copyProperties(orderDTO, this);
-        this.receiverProvince = areaMap.get(parseLong(this.getReceiverProvinceId())) != null ? areaMap.get(parseLong(this.getReceiverProvinceId())).getName() : "";
-        this.receiverCity = areaMap.get(parseLong(this.getReceiverCityId())) != null ? areaMap.get(parseLong(this.getReceiverCityId())).getName() : "";
-        this.receiverCounty = areaMap.get(parseLong(this.getReceiverCountyId())) != null ? areaMap.get(parseLong(this.getReceiverCountyId())).getName() : "";
+        // 区划名统一走 areaName：原写法每个字段 parseLong + areaMap.get 各两次，且脏数据（非数字 ID）会 NumberFormatException 打成 500
+        this.receiverProvince = areaName(areaMap, this.getReceiverProvinceId());
+        this.receiverCity = areaName(areaMap, this.getReceiverCityId());
+        this.receiverCounty = areaName(areaMap, this.getReceiverCountyId());
         // 村级快递（P0）：乡镇/村为可空，未选时置空串，不影响拼接口径
-        this.receiverTown = areaMap.get(parseLong(this.getReceiverTownId())) != null ? areaMap.get(parseLong(this.getReceiverTownId())).getName() : "";
-        this.receiverVillage = areaMap.get(parseLong(this.getReceiverVillageId())) != null ? areaMap.get(parseLong(this.getReceiverVillageId())).getName() : "";
+        this.receiverTown = areaName(areaMap, this.getReceiverTownId());
+        this.receiverVillage = areaName(areaMap, this.getReceiverVillageId());
         this.receiverFullAddress = this.receiverProvince + this.receiverCity + this.receiverCounty + this.receiverTown + this.receiverVillage + this.getReceiverAddress();
 
-        this.senderProvince = areaMap.get(parseLong(this.getSenderProvinceId())) != null ? areaMap.get(parseLong(this.getSenderProvinceId())).getName() : "";
-        this.senderCity = areaMap.get(parseLong(this.getSenderCityId())) != null ? areaMap.get(parseLong(this.getSenderCityId())).getName() : "";
-        this.senderCounty = areaMap.get(parseLong(this.getSenderCountyId())) != null ? areaMap.get(parseLong(this.getSenderCountyId())).getName() : "";
-        this.senderTown = areaMap.get(parseLong(this.getSenderTownId())) != null ? areaMap.get(parseLong(this.getSenderTownId())).getName() : "";
-        this.senderVillage = areaMap.get(parseLong(this.getSenderVillageId())) != null ? areaMap.get(parseLong(this.getSenderVillageId())).getName() : "";
+        this.senderProvince = areaName(areaMap, this.getSenderProvinceId());
+        this.senderCity = areaName(areaMap, this.getSenderCityId());
+        this.senderCounty = areaName(areaMap, this.getSenderCountyId());
+        this.senderTown = areaName(areaMap, this.getSenderTownId());
+        this.senderVillage = areaName(areaMap, this.getSenderVillageId());
         this.senderFullAddress = this.senderProvince + this.senderCity + this.senderCounty + this.senderTown + this.senderVillage + this.getSenderAddress();
 
         this.actualDispathedTime = taskPickupDispatchDTOPushMap.get(this.getId()) != null ? taskPickupDispatchDTOPushMap.get(this.getId()).getActualEndTime() : null;
@@ -172,10 +173,33 @@ public class CustomerOrderDTO extends OrderDTO {
         }
     }
 
+    /**
+     * 区划 ID → 名称：ID 为空/非法/未命中一律返回空串，不抛异常。
+     * 地址拼接口径依赖「取不到就是空」而不是报错，故此处刻意吞掉解析异常。
+     */
+    private String areaName(Map<Long, AreaDTO> areaMap, Object areaId) {
+        if (CollectionUtils.isEmpty(areaMap)) {
+            return "";
+        }
+        Long id = parseLong(areaId);
+        if (id == null) {
+            return "";
+        }
+        AreaDTO area = areaMap.get(id);
+        return area != null && area.getName() != null ? area.getName() : "";
+    }
+
+    /**
+     * 宽松解析：null/空串/非数字均返回 null（不再 NumberFormatException）。
+     */
     private Long parseLong(Object value) {
         if (ObjectUtils.isEmpty(value)) {
             return null;
         }
-        return Long.parseLong(value.toString());
+        try {
+            return Long.parseLong(value.toString().trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }

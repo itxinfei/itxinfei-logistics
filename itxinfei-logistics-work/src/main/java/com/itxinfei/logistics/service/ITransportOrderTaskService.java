@@ -38,6 +38,14 @@ public interface ITransportOrderTaskService extends IService<TransportOrderTask>
     List<TransportOrderTask> findAll(Long transportOrderId, Long transportTaskId);
 
     /**
+     * 按运单 ID 批量取关联关系（列表页预取用）。
+     *
+     * @param transportOrderIds 运单 ID 列表，空集合返回空列表
+     * @return 运单与运输任务关联关系列表
+     */
+    List<TransportOrderTask> findAllByOrderIds(List<Long> transportOrderIds);
+
+    /**
      * 统计关联数量
      *
      * @param transportOrderId 运单Id

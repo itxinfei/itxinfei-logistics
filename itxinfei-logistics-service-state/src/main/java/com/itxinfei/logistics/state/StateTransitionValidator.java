@@ -122,6 +122,16 @@ public class StateTransitionValidator {
 
         // 初始化运费审批单状态流转规则（卡 H-4）
         initFreightApprovalTransitions();
+
+        // 全部流转图对外只读：防止调用方拿到内部可变 Set 后改坏唯一的状态机真源（R-state-002）
+        TRANSPORT_ORDER_STATUS_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
+        TRANSPORT_ORDER_SCHEDULING_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
+        TRANSPORT_TASK_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
+        PICKUP_DISPATCH_TASK_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
+        LOAD_PLAN_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
+        EXCEPTION_CLAIM_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
+        COMPLAINT_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
+        FREIGHT_APPROVAL_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
     }
 
     /**
@@ -590,8 +600,12 @@ public class StateTransitionValidator {
     /**
      * 获取订单允许的下一个状态
      *
+     * <p>说明：以下 {@code getAllowedNextXxx} 一族方法并非死代码——
+     * 管理端「可流转状态」下拉、以及本模块单测都直接依赖它们取下一状态集合，
+     * 返回值已统一不可变（见 static 块），禁止删除或改为可变集合。</p>
+     *
      * @param currentStatus 当前状态
-     * @return 允许的下一个状态集合
+     * @return 允许的下一个状态集合（不可变）
      */
     public Set<Integer> getAllowedNextOrderStatuses(Integer currentStatus) {
         return OrderStatusTransitions.allowedNextStatuses(currentStatus);

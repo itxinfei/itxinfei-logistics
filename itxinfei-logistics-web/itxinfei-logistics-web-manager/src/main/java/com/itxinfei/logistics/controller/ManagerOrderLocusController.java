@@ -11,6 +11,8 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
 import com.itxinfei.logistics.DTO.TaskTransportDTO;
 import com.itxinfei.logistics.DTO.TransportOrderDTO;
+import com.itxinfei.logistics.common.exception.XfException;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskType;
 import com.itxinfei.logistics.feign.PickupDispatchTaskFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
@@ -56,9 +58,14 @@ public class ManagerOrderLocusController {
     @SaCheckPermission("order:detail")
     @Operation(summary = "查询订单轨迹参数")
     public List<OrderLocusVo> findLocusByOrderId(@PathVariable("id") String id) {
+        // 外部串统一走 IdUtils：非法 ID 直接 400，避免 Long.valueOf 抛异常落成 500
+        Long orderId = IdUtils.parseOrNull(id);
+        if (orderId == null) {
+            throw new XfException("订单ID不合法", 400);
+        }
         List<OrderLocusVo> orderLocusVos = new ArrayList<>();
         // 根据订单号查询快递员取件任务
-        TaskPickupDispatchDTO pickupDispatchTaskDto = pickupDispatchTaskFeign.findByOrderId(Long.valueOf(id), PickupDispatchTaskType.PICKUP.getCode());
+        TaskPickupDispatchDTO pickupDispatchTaskDto = pickupDispatchTaskFeign.findByOrderId(orderId, PickupDispatchTaskType.PICKUP.getCode());
         log.info("订单轨迹-取件任务：{}", pickupDispatchTaskDto);
         if (pickupDispatchTaskDto != null) {
             OrderLocusVo orderLocusVo = new OrderLocusVo();
@@ -66,18 +73,18 @@ public class ManagerOrderLocusController {
             if (pickupDispatchTaskDto.getCourierId() != null) {
                 orderLocusVo.setBusinessId(String.valueOf(pickupDispatchTaskDto.getCourierId()));
             }
-            orderLocusVo.setGe___time(dtf.format(pickupDispatchTaskDto.getCreateTime())); // 起始时间设置成任务创建时间
+            orderLocusVo.setGe___time(formatLocusTime(pickupDispatchTaskDto.getCreateTime())); // 起始时间设置成任务创建时间
             if (pickupDispatchTaskDto.getActualEndTime() == null) {
-                orderLocusVo.setLe___time(dtf.format(LocalDateTime.now()));
+                orderLocusVo.setLe___time(formatLocusTime(LocalDateTime.now()));
             } else {
-                orderLocusVo.setLe___time(dtf.format(pickupDispatchTaskDto.getActualEndTime()));
+                orderLocusVo.setLe___time(formatLocusTime(pickupDispatchTaskDto.getActualEndTime()));
             }
             orderLocusVos.add(orderLocusVo);
         }
 
 
         // 根据订单号 查询运单信息
-        TransportOrderDTO transportOrderDto = transportOrderFeign.findByOrderId(Long.valueOf(id));
+        TransportOrderDTO transportOrderDto = transportOrderFeign.findByOrderId(orderId);
         log.info("订单轨迹-运输任务：{}", transportOrderDto);
         if (transportOrderDto != null) {
             List<TaskTransportDTO> transportTaskDto = transportTaskFeign.findAllByOrderIdOrTaskId(transportOrderDto.getId(), null);
@@ -92,7 +99,7 @@ public class ManagerOrderLocusController {
         }
 
         // 根据订单号查询快递员派件任务
-        TaskPickupDispatchDTO pickupDispatchTaskPushDto = pickupDispatchTaskFeign.findByOrderId(Long.valueOf(id), PickupDispatchTaskType.DISPATCH.getCode());
+        TaskPickupDispatchDTO pickupDispatchTaskPushDto = pickupDispatchTaskFeign.findByOrderId(orderId, PickupDispatchTaskType.DISPATCH.getCode());
         log.info("订单轨迹-派件任务：{}", pickupDispatchTaskPushDto);
         if (pickupDispatchTaskPushDto != null) {
             OrderLocusVo orderLocusVo = new OrderLocusVo();
@@ -100,16 +107,23 @@ public class ManagerOrderLocusController {
             if (pickupDispatchTaskPushDto.getCourierId() != null) {
                 orderLocusVo.setBusinessId(String.valueOf(pickupDispatchTaskPushDto.getCourierId()));
             }
-            orderLocusVo.setGe___time(dtf.format(pickupDispatchTaskPushDto.getCreateTime())); // 起始时间设置成任务创建时间
+            orderLocusVo.setGe___time(formatLocusTime(pickupDispatchTaskPushDto.getCreateTime())); // 起始时间设置成任务创建时间
             if (pickupDispatchTaskPushDto.getActualEndTime() == null) {
-                orderLocusVo.setLe___time(dtf.format(LocalDateTime.now()));
+                orderLocusVo.setLe___time(formatLocusTime(LocalDateTime.now()));
             } else {
-                orderLocusVo.setLe___time(dtf.format(pickupDispatchTaskPushDto.getActualEndTime()));
+                orderLocusVo.setLe___time(formatLocusTime(pickupDispatchTaskPushDto.getActualEndTime()));
             }
             orderLocusVos.add(orderLocusVo);
         }
 
         log.info("订单轨迹-轨迹参数：{}", orderLocusVos);
         return orderLocusVos;
+    }
+
+    /**
+     * 轨迹时间格式化：为空时回落当前时间，保证前端拿到的起止时间非空（原实现直接 format 会 NPE）。
+     */
+    private String formatLocusTime(LocalDateTime time) {
+        return dtf.format(time == null ? LocalDateTime.now() : time);
     }
 }

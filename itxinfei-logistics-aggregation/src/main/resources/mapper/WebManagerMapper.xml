@@ -232,19 +232,21 @@
     <select id="countTaskTransportByStatus" resultType="com.itxinfei.logistics.DTO.dashboard.NameValueDTO">
         SELECT CAST(status AS CHAR) AS name, COUNT(*) AS value
         FROM work_task_transport
+        WHERE deleted = 0
         GROUP BY status
     </select>
 
     <select id="countTransportOrderByStatus" resultType="com.itxinfei.logistics.DTO.dashboard.NameValueDTO">
         SELECT CAST(status AS CHAR) AS name, COUNT(*) AS value
         FROM work_transport_order
+        WHERE deleted = 0
         GROUP BY status
     </select>
 
     <select id="countTransportOrderBySchedulingStatus" resultType="com.itxinfei.logistics.DTO.dashboard.NameValueDTO">
         SELECT CAST(scheduling_status AS CHAR) AS name, COUNT(*) AS value
         FROM work_transport_order
-        WHERE scheduling_status IS NOT NULL
+        WHERE deleted = 0 AND scheduling_status IS NOT NULL
         GROUP BY scheduling_status
     </select>
 </mapper>

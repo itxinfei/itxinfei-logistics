@@ -13,7 +13,6 @@ import tools.jackson.databind.module.SimpleModule;
 import tools.jackson.databind.ser.jdk.JavaUtilDateSerializer;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 import tools.jackson.databind.ext.javatime.deser.LocalDateDeserializer;
-import tools.jackson.databind.ext.javatime.deser.LocalDateTimeDeserializer;
 import tools.jackson.databind.ext.javatime.deser.LocalTimeDeserializer;
 import tools.jackson.databind.ext.javatime.ser.LocalDateSerializer;
 import tools.jackson.databind.ext.javatime.ser.LocalDateTimeSerializer;
@@ -109,6 +108,12 @@ public class DriverConfigurationSupport implements WebMvcConfigurer {
         module.addDeserializer(LocalDateTime.class, FLEXIBLE_LOCAL_DATE_TIME_DESERIALIZER);
         module.addDeserializer(LocalDate.class, new LocalDateDeserializer(DateTimeFormatter.ofPattern(DatePatterns.DATE)));
         module.addDeserializer(LocalTime.class, new LocalTimeDeserializer(DateTimeFormatter.ofPattern(DatePatterns.TIME)));
+        // R-web-driver-013：序列化侧对齐全局"空格"契约，写法对齐 customer / courier。
+        // 此前只配反序列化，容器 mapper（Feign 解码 + MQ 事件负载）对 LocalDateTime 走 Boot 默认 ISO 输出，
+        // 同一字段在不同端格式不一致，是下游消费端反复打补丁的根源。
+        module.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer(DateTimeFormatter.ofPattern(DatePatterns.DATE_TIME)));
+        module.addSerializer(LocalDate.class, new LocalDateSerializer(DateTimeFormatter.ofPattern(DatePatterns.DATE)));
+        module.addSerializer(LocalTime.class, new LocalTimeSerializer(DateTimeFormatter.ofPattern(DatePatterns.TIME)));
         return builder -> builder.addModule(module);
     }
 
@@ -180,7 +185,6 @@ public class DriverConfigurationSupport implements WebMvcConfigurer {
     private static JsonMapper buildJacksonObjectMapper() {
         SimpleModule simpleModule = new SimpleModule()
 //                .addDeserializer(Enum.class, EnumDeserializer.INSTANCE)
-//                .addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(DateTimeFormatter.ofPattern(DatePatterns.DATE_TIME)))
 //                .addDeserializer(LocalDate.class, new LocalDateDeserializer(DateTimeFormatter.ofPattern(DatePatterns.DATE)))
 //                .addDeserializer(LocalTime.class, new LocalTimeDeserializer(DateTimeFormatter.ofPattern(DatePatterns.TIME)))
 

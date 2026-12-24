@@ -61,6 +61,16 @@ public class CarController {
         TruckTypeDto truckTypeDto = truckTypeFeign.fineById(truckDto.getTruckTypeId());
         log.info("获取车辆信息 车辆类型：{}", truckTypeDto);
 
+        // R-web-driver-007：车辆类型被删除或远程降级时 fineById 返回 null，
+        // 原实现直接 truckTypeDto.getName()/getMeasureXxx() 会 NPE，导致「获取车辆信息」整体 500；
+        // 这里缺失就留空，保证车辆本体信息仍可正常返回
+        String carModel = "";
+        String carSize = "";
+        if (truckTypeDto != null) {
+            carModel = StringUtils.defaultString(truckTypeDto.getName());
+            carSize = str(truckTypeDto.getMeasureLong()) + "*" + str(truckTypeDto.getMeasureWidth()) + "*" + str(truckTypeDto.getMeasureHigh());
+        }
+
         TruckLicenseDto truckLicenseDto = null;
         if (StringUtils.isNotEmpty(truckDto.getTruckLicenseId())) {
             truckLicenseDto = truckLicenseFeign.fineById(truckDto.getTruckLicenseId());
@@ -69,11 +79,16 @@ public class CarController {
 
         return Result.ok().put("data", CarInfoDTO.builder()
                 .brand(truckDto.getBrand())
-                .carModel(truckTypeDto.getName())
-                .carSize(truckTypeDto.getMeasureLong() + "*" + truckTypeDto.getMeasureWidth() + "*" + truckTypeDto.getMeasureHigh())
+                .carModel(carModel)
+                .carSize(carSize)
                 .id(truckDto.getId())
                 .licensePlate(truckDto.getLicensePlate())
                 .load(truckDto.getAllowableLoad() == null ? "" : truckDto.getAllowableLoad().toString())
                 .picture(truckLicenseDto != null ? truckLicenseDto.getPicture() : "").build());
+    }
+
+    /** 尺寸字段统一转字符串，null 输出空串（R-web-driver-007） */
+    private static String str(Object value) {
+        return value == null ? "" : String.valueOf(value);
     }
 }

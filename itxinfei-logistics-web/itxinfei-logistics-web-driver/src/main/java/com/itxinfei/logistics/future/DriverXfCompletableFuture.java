@@ -110,7 +110,10 @@ public class DriverXfCompletableFuture {
                 TaskTransportDTO taskTransportDto = feign.findById(s);
                 taskTransportDTOList.add(taskTransportDto);
             }
-            return taskTransportDTOList.stream().collect(Collectors.toMap(TaskTransportDTO::getId, item -> item));
+            // R-web-driver-003：findById 返回 null（任务不存在/降级）时 toMap 会 NPE，导致待提货/在途列表整体 500，先过滤
+            return taskTransportDTOList.stream()
+                    .filter(item -> item != null)
+                    .collect(Collectors.toMap(TaskTransportDTO::getId, item -> item));
         });
     }
 }

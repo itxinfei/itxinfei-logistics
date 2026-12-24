@@ -62,8 +62,9 @@ public class ReportUtilizationController {
         Result workResult = truckUtilizationFeign.report(startDate, endDate);
         Result maintainResult = truckMaintenanceFeign.frequency(parseDate(startDate), parseDate(endDate));
 
-        List<Map<String, Object>> workRows = asRows(workResult.get("rows"));
-        List<Map<String, Object>> maintainRows = asRows(maintainResult.get("rows"));
+        // Feign 降级/超时封装可能返回 null，统一判空取值，避免 NPE 落成 500
+        List<Map<String, Object>> workRows = asRows(dataOf(workResult, "rows"));
+        List<Map<String, Object>> maintainRows = asRows(dataOf(maintainResult, "rows"));
 
         // 维修频次按 truckId 建索引（base 侧 key 是 Long，Feign 反序列化为 Integer/Long，这里统一转字符串）
         Map<String, Map<String, Object>> maintainByTruck = new HashMap<>();
@@ -95,17 +96,29 @@ public class ReportUtilizationController {
 
         Map<String, Object> vo = new LinkedHashMap<>();
         vo.put("rows", rows);
-        vo.put("total", workResult.get("total"));
+        vo.put("total", dataOf(workResult, "total"));
         vo.put("mileage", null);
-        vo.put("collected", workResult.get("collected"));
-        vo.put("maintainCollected", maintainResult.get("collected"));
-        vo.put("scopeNote", workResult.get("scopeNote"));
+        vo.put("collected", dataOf(workResult, "collected"));
+        vo.put("maintainCollected", dataOf(maintainResult, "collected"));
+        vo.put("scopeNote", dataOf(workResult, "scopeNote"));
         return Result.ok(vo);
     }
 
-    /** yyyy-MM-dd → LocalDate；空串/null 返回 null（Feign 侧按"不设边界"处理） */
+    /** Result 判空取值：Feign 返回 null 时统一按「无数据」处理 */
+    private Object dataOf(Result result, String key) {
+        return result == null ? null : result.get(key);
+    }
+
+    /** yyyy-MM-dd → LocalDate；空串/null 返回 null（Feign 侧按"不设边界"处理），格式错误返回 400 */
     private java.time.LocalDate parseDate(String text) {
-        return text == null || text.isBlank() ? null : java.time.LocalDate.parse(text);
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        try {
+            return java.time.LocalDate.parse(text);
+        } catch (Exception e) {
+            throw new com.itxinfei.logistics.common.exception.XfException("日期格式不正确，应为 yyyy-MM-dd", 400);
+        }
     }
 
     @SuppressWarnings("unchecked")

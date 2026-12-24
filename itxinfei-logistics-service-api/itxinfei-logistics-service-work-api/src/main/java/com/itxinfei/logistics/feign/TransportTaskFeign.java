@@ -86,6 +86,15 @@ public interface TransportTaskFeign {
                                                     @RequestParam(name = "taskTransportId", required = false) Long taskTransportId);
 
     /**
+     * 按运单 ID 批量取运输任务（列表页预取，避免逐单调用产生 N+1）。
+     *
+     * @param transportOrderIds 运单 ID 列表，空集合直接返回空列表
+     * @return 运输任务列表
+     */
+    @PostMapping("/transport-task/listByTransportOrderIds")
+    List<TaskTransportDTO> findAllByTransportOrderIds(@RequestBody List<Long> transportOrderIds);
+
+    /**
      * 大屏/仪表盘运输域汇总：今日运单、今日任务、在途/待执行车辆、任务五态计数。
      *
      * @return 运输域汇总统计

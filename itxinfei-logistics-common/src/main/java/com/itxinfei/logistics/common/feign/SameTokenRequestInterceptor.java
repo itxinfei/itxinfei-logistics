@@ -37,6 +37,9 @@ public class SameTokenRequestInterceptor implements RequestInterceptor {
      */
     public static final String TOKEN_HEADER = "token";
 
+    /** 网关注入的操作人 ID 头（ForwardSameTokenFilter#USER_ID_HEADER），下游据此记录 uploadBy / 做归属校验 */
+    public static final String USER_ID_HEADER = "userid";
+
     @Override
     public void apply(RequestTemplate template) {
         // 1. 注入 Same-Token
@@ -90,6 +93,18 @@ public class SameTokenRequestInterceptor implements RequestInterceptor {
             }
         } catch (Exception e) {
             log.debug("透传 tenantId 失败: {}", e.getMessage());
+        }
+        // 4. 透传操作人 ID：文件服务 uploadBy 落库与删除归属校验依赖该头；
+        //    网关已先剥离客户端伪造的同名头再按 token-session 重新注入，这里只做原样转发。
+        try {
+            ServletRequestAttributes userAttrs =
+                    (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+            String userId = userAttrs == null ? null : userAttrs.getRequest().getHeader(USER_ID_HEADER);
+            if (StringUtils.hasText(userId)) {
+                template.header(USER_ID_HEADER, userId.trim());
+            }
+        } catch (Exception e) {
+            log.debug("透传 userid 失败: {}", e.getMessage());
         }
     }
 }

@@ -3,8 +3,10 @@ package com.itxinfei.logistics.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.itxinfei.logistics.DTO.MemberDTO;
-import com.itxinfei.logistics.controller.support.IdConverter;
+import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.Constant;
+import com.itxinfei.logistics.common.utils.IdUtils;
+import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.common.utils.SensitiveMasker;
@@ -74,7 +76,7 @@ public class MemberController {
     @GetMapping("detail/{id}")
     @Operation(summary = "根据id查询会员详情")
     public MemberDTO detail(@PathVariable(name = "id") String id) {
-        Member member = memberService.getById(IdConverter.toLong(id));
+        Member member = memberService.getById(parseMemberId(id));
         if (member == null) {
             return null;
         }
@@ -95,7 +97,10 @@ public class MemberController {
     public PageResponse<MemberDTO> page(Integer page, Integer pageSize,
                                         @RequestParam(name = "phone", required = false) String phone,
                                         @RequestParam(name = "status", required = false) Integer status) {
-        Page<Member> iPage = new Page(page, pageSize);
+        // 分页口径统一走 PageQuery：原 new Page(page, pageSize) 遇 null/0/负数会直接抛异常或查全表
+        int reqPage = PageQuery.normalizePage(page, pageSize);
+        int reqSize = PageQuery.normalizeSize(page, pageSize);
+        Page<Member> iPage = new Page(reqPage, reqSize);
         LambdaQueryWrapper<Member> queryWrapper = new LambdaQueryWrapper<>();
         if (StringUtils.isNotBlank(phone)) {
             queryWrapper.like(Member::getPhone, phone.trim());
@@ -108,8 +113,8 @@ public class MemberController {
 
         return PageResponse.<MemberDTO>builder()
                 .items(memberConverter.toDtoList(pageResult.getRecords()))
-                .page(page)
-                .pagesize(pageSize)
+                .page(reqPage)
+                .pagesize(reqSize)
                 .pages(pageResult.getPages())
                 .counts(pageResult.getTotal())
                 .build();
@@ -126,7 +131,7 @@ public class MemberController {
     @Operation(summary = "修改会员")
     public Result update(@PathVariable(name = "id") String id, @RequestBody MemberDTO entity) {
         Member member = memberConverter.toEntity(entity);
-        member.setId(IdConverter.toLong(id));
+        member.setId(parseMemberId(id));
         boolean result = memberService.updateById(member);
         if (result) {
             return Result.ok();
@@ -143,7 +148,7 @@ public class MemberController {
     @DeleteMapping("/{id}")
     @Operation(summary = "删除会员")
     public Result del(@PathVariable(name = "id") String id) {
-        boolean result = memberService.removeById(IdConverter.toLong(id));
+        boolean result = memberService.removeById(parseMemberId(id));
         if (result) {
             return Result.ok();
         }
@@ -160,7 +165,7 @@ public class MemberController {
     @Operation(summary = "禁用会员")
     public Result disable(@PathVariable(name = "id") String id) {
         Member member = new Member();
-        member.setId(IdConverter.toLong(id));
+        member.setId(parseMemberId(id));
         member.setStatus(Constant.DATA_DISABLE_STATUS);
         boolean result = memberService.updateById(member);
         return result ? Result.ok() : Result.error();
@@ -176,9 +181,20 @@ public class MemberController {
     @Operation(summary = "启用会员")
     public Result enable(@PathVariable(name = "id") String id) {
         Member member = new Member();
-        member.setId(IdConverter.toLong(id));
+        member.setId(parseMemberId(id));
         member.setStatus(Constant.DATA_DEFAULT_STATUS);
         boolean result = memberService.updateById(member);
         return result ? Result.ok() : Result.error();
+    }
+
+    /**
+     * 会员 ID 宽松解析：非法入参明确回 400，替代 IdConverter.toLong 返回 null 后触发 updateById/removeById 空指针。
+     */
+    private Long parseMemberId(String id) {
+        Long value = IdUtils.parseOrNull(id);
+        if (value == null) {
+            throw new XfException("会员ID不合法", 400);
+        }
+        return value;
     }
 }

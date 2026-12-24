@@ -1,25 +1,19 @@
 package com.itxinfei.logistics.file.service;
 
 import io.minio.GetObjectArgs;
-import io.minio.GetPresignedObjectUrlArgs;
-import io.minio.ListObjectsArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
-import io.minio.Result;
-import io.minio.messages.Item;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * MinIO / rustfs 对象存储服务。
  *
- * <p>封装 {@link MinioClient} 的常用操作：上传、生成预签名 URL、下载、删除、列举。
+ * <p>封装 {@link MinioClient} 的常用操作：上传、下载、删除、拼接访问 URL。
  * 所有方法异常统一包装为 {@link RuntimeException}，由上层 Controller 转义为统一响应。</p>
  */
 @Service
@@ -62,28 +56,6 @@ public class MinioAttachmentService {
     }
 
     /**
-     * 生成预签名下载 URL（临时授权访问）。
-     *
-     * @param objectKey     对象 key
-     * @param expireMinutes 过期时间（分钟）
-     * @return 带签名的下载 URL
-     */
-    public String getPresignedUrl(String objectKey, int expireMinutes) {
-        try {
-            String url = minioClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
-                    .bucket(bucket)
-                    .object(objectKey)
-                    .expiry(expireMinutes * 60)
-                    .build());
-            log.debug("[MinIO] 生成预签名 URL: bucket={}, key={}, expireMin={}", bucket, objectKey, expireMinutes);
-            return url;
-        } catch (Exception e) {
-            log.error("[MinIO] 生成预签名 URL 失败: bucket={}, key={}, reason={}", bucket, objectKey, e.getMessage());
-            throw new RuntimeException("MinIO 生成预签名 URL 失败: " + e.getMessage(), e);
-        }
-    }
-
-    /**
      * 获取对象输入流（供 Controller 直接流回客户端）。
      *
      * @param objectKey 对象 key
@@ -117,39 +89,6 @@ public class MinioAttachmentService {
             log.error("[MinIO] 删除失败: bucket={}, key={}, reason={}", bucket, objectKey, e.getMessage());
             throw new RuntimeException("MinIO 删除失败: " + e.getMessage(), e);
         }
-    }
-
-    /** 单次列举条数上限：listByPrefix 只用于删记录后残留对象的人工核对，需防大前缀下无界拉取撑爆内存 */
-    private static final int MAX_LIST_KEYS = 1000;
-
-    /**
-     * 列出指定前缀下的对象 key（递归），最多 {@value #MAX_LIST_KEYS} 条，超出截断并告警。
-     *
-     * @param prefix 前缀，例如 pod/202612/
-     * @return 对象 key 列表
-     */
-    public List<String> listByPrefix(String prefix) {
-        List<String> keys = new ArrayList<>();
-        try {
-            var iter = minioClient.listObjects(ListObjectsArgs.builder()
-                    .bucket(bucket)
-                    .prefix(prefix)
-                    .recursive(true)
-                    .build());
-            for (Result<Item> result : iter) {
-                if (keys.size() >= MAX_LIST_KEYS) {
-                    log.warn("[MinIO] 列举已达上限{}，结果截断: bucket={}, prefix={}", MAX_LIST_KEYS, bucket, prefix);
-                    break;
-                }
-                Item item = result.get();
-                keys.add(item.objectName());
-            }
-            log.debug("[MinIO] 列举: bucket={}, prefix={}, count={}", bucket, prefix, keys.size());
-        } catch (Exception e) {
-            log.error("[MinIO] 列举失败: bucket={}, prefix={}, reason={}", bucket, prefix, e.getMessage());
-            throw new RuntimeException("MinIO 列举失败: " + e.getMessage(), e);
-        }
-        return keys;
     }
 
     /**

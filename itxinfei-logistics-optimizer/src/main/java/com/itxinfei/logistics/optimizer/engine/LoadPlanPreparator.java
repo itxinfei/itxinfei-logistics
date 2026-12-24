@@ -105,6 +105,9 @@ public class LoadPlanPreparator {
             if (!ids.add(order.orderId())) {
                 throw new OptimizerRequestException("订单 ID 重复: " + order.orderId());
             }
+            // 非有限值/超大量级会变成 MIP 里的 Infinity 或天文系数，轻则求解异常、重则误判不可行
+            requireFiniteRange("weightKg", order.weightKg(), MAX_SINGLE_WEIGHT_KG);
+            requireFiniteRange("volumeM3", order.volumeM3(), MAX_SINGLE_VOLUME_M3);
             int priority = order.priority() == null ? 0 : order.priority();
             result.add(new PreparedLoadOrder(order, priority));
         }
@@ -118,6 +121,8 @@ public class LoadPlanPreparator {
             if (!ids.add(vehicle.vehicleId())) {
                 throw new OptimizerRequestException("车辆 ID 重复: " + vehicle.vehicleId());
             }
+            requireFiniteRange("allowableLoadKg", vehicle.allowableLoadKg(), MAX_VEHICLE_CAPACITY);
+            requireFiniteRange("allowableVolumeM3", vehicle.allowableVolumeM3(), MAX_VEHICLE_CAPACITY);
             boolean available = !Boolean.FALSE.equals(vehicle.available());
             boolean gpsOnline = !Boolean.FALSE.equals(vehicle.gpsOnline());
             boolean licenseValid = !Boolean.FALSE.equals(vehicle.licenseValid());
@@ -137,6 +142,19 @@ public class LoadPlanPreparator {
             result.add(new PreparedVehicle(vehicle, eligible, reason, effectiveWeight, effectiveVolume));
         }
         return result;
+    }
+
+    /** 单票重量上限（kg）：超出视为异常数据，拒绝而不是喂给求解器。 */
+    private static final double MAX_SINGLE_WEIGHT_KG = 1_000_000d;
+    /** 单票体积上限（m3）。 */
+    private static final double MAX_SINGLE_VOLUME_M3 = 1_000_000d;
+    /** 单车容量上限（kg/m3 共用同一量级）。 */
+    private static final double MAX_VEHICLE_CAPACITY = 1_000_000d;
+
+    private static void requireFiniteRange(String field, Double value, double max) {
+        if (value == null || !Double.isFinite(value) || value <= 0 || value > max) {
+            throw new OptimizerRequestException(field + " 必须在 (0, " + max + "] 区间且为有限值，实际=" + value);
+        }
     }
 
     public static double round(double value) {

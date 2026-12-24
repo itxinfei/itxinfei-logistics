@@ -6,6 +6,7 @@ import com.itxinfei.logistics.DTO.transportline.TransportTripsDto;
 import com.itxinfei.logistics.DTO.truck.TruckDto;
 import com.itxinfei.logistics.DTO.user.TruckDriverDto;
 import com.itxinfei.logistics.common.utils.Constant;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.constant.StaticStation;
 import com.itxinfei.logistics.enums.org.OrgType;
 import com.itxinfei.logistics.feign.AreaFeign;
@@ -1002,7 +1003,9 @@ public class ManagerBeanUtil {
     public static DriverVo parseTruckDriverDto2Vo(TruckDriverDto dto, UserFeign userFeign, FleetFeign fleetFeign, OrgFeign orgFeign) {
         DriverVo vo = new DriverVo();
         if (StringUtils.isNotEmpty(dto.getUserId()) && userFeign != null) {
-            UserDTO user = userFeign.get(Long.valueOf(dto.getUserId()));
+            // 外部串统一走 IdUtils：非法 userId 直接跳过，避免 Long.valueOf 抛异常中断整个列表
+            Long userId = IdUtils.parseOrNull(dto.getUserId());
+            UserDTO user = userId == null ? null : userFeign.get(userId);
             if (user != null) {
                 vo.setUserId(dto.getUserId());
                 BeanUtils.copyProperties(user, vo);
@@ -1016,9 +1019,12 @@ public class ManagerBeanUtil {
         }
         if (StringUtils.isNotEmpty(dto.getFleetId()) && fleetFeign != null) {
             FleetDto fleetDto = fleetFeign.fineById(dto.getFleetId());
-            FleetVo fleetVo = new FleetVo();
-            BeanUtils.copyProperties(fleetDto, fleetVo);
-            vo.setFleet(fleetVo);
+            // 车队可能查无/降级返回 null，判空后再拷贝，避免 BeanUtils 对 null source 抛异常
+            if (fleetDto != null) {
+                FleetVo fleetVo = new FleetVo();
+                BeanUtils.copyProperties(fleetDto, fleetVo);
+                vo.setFleet(fleetVo);
+            }
         }
         return vo;
     }
