@@ -274,6 +274,22 @@ node node_modules/vite/bin/vite.js preview --mode demo --port 4173
 
 ---
 
+## 合规参数（sys_config，后台可改）
+
+隐私口径全部落在 `sys_config`（`tenant_id=0`），管理端「参数配置」页可改，经 `DynamicConfigService` 读取，**约 30 秒全网生效、无需发版**。默认值＝当前行为：管理端会员字段保持明文（客服要照号外呼、调度要看地址），靠最小授权 + 查询留痕兜底；机构隔离解析失败时放行并计数。依据《个人信息保护法》第 51 条、GB/T 35273 §6.2/§6.3、等保 GA/T 2380-2026「安全数据处理」核查域。
+
+| config_key | 类型 | 默认 | 含义 |
+| --- | --- | --- | --- |
+| `privacy.member.idcard.mask` | boolean | `false` | 管理端 `/member/page\|detail` 证件号是否打码 |
+| `privacy.member.phone.mask` | boolean | `false` | 同上，手机号 |
+| `privacy.member.name.mask` | boolean | `false` | 同上，姓名 |
+| `privacy.audit.query.prefixes` | string | `/member/detail/,/member/page` | 查询留痕 URL 前缀（逗号分隔），命中的 GET 落一条「查询」操作日志；留空＝关闭 |
+| `privacy.orgscope.fail-policy` | string | `open` | `open`＝机构范围解析失败放行并计数；`strict`＝直接报错拦住请求 |
+
+初始化脚本在本地 `sql/V20261224_1800_privacy_compliance_config.sql`（幂等，按 `config_key` 先删后插）。注意：本仓库约定 **SQL 一律不入库**（`.gitignore` 全局忽略），该文件仅供本地维护与部署时手工执行，换库重装需自己跑一次。对外侧（快递员端、分享链接）的脱敏不受这些开关影响，始终脱敏。
+
+---
+
 ## AI 接入（MCP）
 
 仓库内置只读 MCP server（[`mcp-server/`](mcp-server/)），把订单、运单、运输轨迹、人工排线查询暴露成 MCP 工具，可直接接进 Claude Desktop / Cursor / 妙手等客户端，用自然语言查业务数据。
