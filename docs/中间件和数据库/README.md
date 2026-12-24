@@ -17,7 +17,12 @@
 | Redis | `redis:8.10.3（compose 实测）` | 6379 | 缓存 + 登录会话 |
 | Nacos | `nacos/nacos-server:v3.3.1（compose 实测）` | 8848 / 9848 / 9849 | 注册中心 + 配置中心 |
 | RabbitMQ | `rabbitmq:4.4.1-management（compose 实测）` | 5672 / 15672 | 消息队列 |
-| XXL-Job | `xuxueli/xxl-job-admin:2.4.1` | 8090 | 分布式任务调度（库在 MySQL `xxl_job`） |
+| XXL-Job | 3.5.0（端口 8086 实测；镜像由服务器中间件栈提供） | 8086 | 分布式任务调度（库在 MySQL `xxl_job`） |
+
+> 执行器注册口径：应用侧 `xxl.job.executor.appname` 必须与 `xxl_job_group.app_name` 一致；
+> 3.x 起 accessToken 为执行器维度，须与分组 `access_token` 同值（不一致会注册被拒、地址列表恒为空）；
+> admin 跨 Docker 网回调要求执行器注册成宿主 IP（compose 里 `XXL_JOB_EXECUTOR_IP`），否则调度一直"回调超时"。
+> 本仓两个执行器：`xinfei-base`（回调端口 9998）、`xinfei-dispatch`（8999）。
 
 ---
 

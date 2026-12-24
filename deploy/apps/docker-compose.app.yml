@@ -340,6 +340,11 @@ services:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8185; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
       <<: [*jvm-core, *nacos-env, *redis-env]
+      # XXL-Job 执行器注册（对齐 dispatch 块）：token 必须与 xxl-job-admin/执行器组同值，
+      # 否则注册被拒（"The access token is wrong."）、地址列表恒为 null；IP 固定宿主 IP，
+      # 否则 admin 跨 Docker 网回调到容器网 IP 会超时离线。值在服务器 .env，不进 Git。
+      XXL_JOB_ACCESS_TOKEN: ${XXL_JOB_ACCESS_TOKEN:?缺少 .env 里的 XXL_JOB_ACCESS_TOKEN（与 xxl-job-admin 同值）}
+      XXL_JOB_EXECUTOR_IP: ${NACOS_DISCOVERY_IP:-192.168.20.88}
 
   itxinfei-logistics-oms:
     <<: *app-core
