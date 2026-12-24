@@ -736,9 +736,9 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
             throw new XfException("方案已发车，不允许解封", 400);
         }
         requireStatus(plan, LoadPlanStatus.SEALED, "仅已封签方案可解封");
-        transitionPlan(plan, LoadPlanStatus.LOADING.getCode());
+        // 先清封签（仍按 SEALED 做 CAS），再流转到 LOADING；反序会因状态已变成 LOADING
+        // 导致清封签条件必然 0 行、整个解封事务回滚——即解封接口对任何方案都必定报「状态已变化」
         LambdaUpdateWrapper<WorkLoadPlan> update = new LambdaUpdateWrapper<>();
-        // 带旧状态条件，防止并发下另一请求已把方案推到其它状态后被本请求二次改写
         update.eq(WorkLoadPlan::getId, id)
                 .eq(WorkLoadPlan::getStatus, LoadPlanStatus.SEALED.getCode())
                 .set(WorkLoadPlan::getSealNo, null)
@@ -749,6 +749,7 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
         if (!Integer.valueOf(1).equals(baseMapper.update(null, update))) {
             throw new XfException("方案状态已变化，请刷新后重试", 400);
         }
+        transitionPlan(plan, LoadPlanStatus.LOADING.getCode());
         log.info("配载方案[{}]发车前解封", plan.getPlanNo());
         return true;
     }
@@ -859,11 +860,16 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
                     .eq(DriverJob::getStatus, DriverJobStatus.PENDING.getCode()));
             for (DriverJob job : jobs) {
                 LambdaUpdateWrapper<DriverJob> jobUpdate = new LambdaUpdateWrapper<>();
+                // 补状态条件：上面 select 只过滤了 PENDING，并发下作业单可能刚被改掉，
+                // 无 CAS 会把非待出车的作业单强行拉到进行中
                 jobUpdate.eq(DriverJob::getId, job.getId())
+                        .eq(DriverJob::getStatus, DriverJobStatus.PENDING.getCode())
                         .set(DriverJob::getStatus, DriverJobStatus.PROCESSING.getCode())
                         .set(DriverJob::getActualDepartureTime, LocalDateTime.now())
                         .set(DriverJob::getUpdateTime, LocalDateTime.now());
-                driverJobMapper.update(null, jobUpdate);
+                if (!Integer.valueOf(1).equals(driverJobMapper.update(null, jobUpdate))) {
+                    log.warn("司机作业单状态已变化，发运未改写: jobId={}, 当前期望{}", job.getId(), DriverJobStatus.PENDING.getCode());
+                }
             }
         }
 
@@ -983,7 +989,9 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
                 .set(WorkLoadPlan::getStatus, LoadPlanStatus.UNLOADED.getCode())
                 .set(WorkLoadPlan::getUnloadedTime, LocalDateTime.now())
                 .set(WorkLoadPlan::getUpdateTime, LocalDateTime.now());
-        baseMapper.update(null, planUpdate);
+        if (!Integer.valueOf(1).equals(baseMapper.update(null, planUpdate))) {
+            throw new XfException("方案状态已变化，到车核验未生效，请刷新后重试", 400);
+        }
         log.info("配载方案[{}]到车卸车核验完成：任务[{}]", plan.getPlanNo(), task.getId());
         return true;
     }
@@ -1036,7 +1044,11 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
                 .eq(WorkLoadPlan::getStatus, plan.getStatus())
                 .set(WorkLoadPlan::getStatus, targetStatus)
                 .set(WorkLoadPlan::getUpdateTime, LocalDateTime.now());
-        baseMapper.update(null, update);
+        // CAS 条件更新必须校验影响行数：并发下方案已被别的请求改状态时本次流转等于没发生，
+        // 调用方却会拿到成功，导致 seal/unseal/departure/arrival 全部静默失效
+        if (!Integer.valueOf(1).equals(baseMapper.update(null, update))) {
+            throw new XfException("方案状态已变化，请刷新后重试", 400);
+        }
         plan.setStatus(targetStatus);
     }
 

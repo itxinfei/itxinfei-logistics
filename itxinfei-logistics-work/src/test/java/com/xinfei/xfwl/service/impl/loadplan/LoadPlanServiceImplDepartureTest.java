@@ -90,6 +90,8 @@ class LoadPlanServiceImplDepartureTest {
         stationOpsService = mock(IStationOpsService.class);
         // 默认已交接双方确认：既有用例聚焦发运链路本身，交接门禁用专门用例覆盖
         when(stationOpsService.isHandoverConfirmed(anyLong())).thenReturn(true);
+        // transitionPlan 的 CAS 更新必须返回 1 才算生效；既有用例默认放行状态流转
+        when(baseMapper.update(isNull(), any())).thenReturn(1);
 
         service = new LoadPlanServiceImpl();
         ReflectionTestUtils.setField(service, "baseMapper", baseMapper);
