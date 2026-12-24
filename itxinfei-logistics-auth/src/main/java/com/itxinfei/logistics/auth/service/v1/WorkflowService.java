@@ -25,6 +25,7 @@ import com.itxinfei.logistics.auth.mapper.WfModelMapper;
 import com.itxinfei.logistics.auth.mapper.WfTaskMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -132,7 +133,12 @@ public class WorkflowService {
         LocalDateTime now = LocalDateTime.now();
         model.setCreateTime(now);
         model.setUpdateTime(now);
-        modelMapper.insert(model);
+        try {
+            modelMapper.insert(model);
+        } catch (DuplicateKeyException e) {
+            // 并发新建撞 uk_wf_model_key：按「标识已存在」返回业务提示，不抛 500
+            throw new BizException("流程标识已存在：" + key);
+        }
         return String.valueOf(model.getId());
     }
 

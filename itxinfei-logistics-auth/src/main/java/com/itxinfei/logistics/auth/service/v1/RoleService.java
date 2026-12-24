@@ -106,7 +106,12 @@ public class RoleService {
         r.setDescription(form.getRemark());
         r.setStatus(form.getStatus() == null ? 1 : form.getStatus());
         r.setReadonly(0);
-        roleMapper.insert(r);
+        try {
+            roleMapper.insert(r);
+        } catch (DuplicateKeyException e) {
+            // 并发新增撞 uk_code：按「编码已存在」返回业务提示，不抛 500
+            throw BizException.validFail("角色编码已存在：" + form.getCode());
+        }
         return r.getId();
     }
 

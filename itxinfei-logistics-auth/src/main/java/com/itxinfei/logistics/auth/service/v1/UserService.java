@@ -169,7 +169,12 @@ public class UserService {
         // v1 用户管理与 internal 建号均因 tenant_id 无默认值写入失败）
         u.setTenantId(resolveTenantId(form.getTenantId()));
         u.setPassword(passwordEncoder.encode(DEFAULT_PASSWORD));
-        userMapper.insert(u);
+        try {
+            userMapper.insert(u);
+        } catch (DuplicateKeyException e) {
+            // 并发建号撞 uk_tenant_account：按「账号已存在」返回业务提示，不抛 500
+            throw BizException.validFail("登录账号已存在：" + form.getUsername());
+        }
         replaceRoles(u.getId(), form.getRoleIds());
         return u.getId();
     }
@@ -200,7 +205,12 @@ public class UserService {
         exist.setOrgId(parseLong(form.getDeptId()));
         exist.setStationId(parseLong(form.getStationId()));
         // 密码不在此修改；账号唯一性校验在上方
-        userMapper.updateById(exist);
+        try {
+            userMapper.updateById(exist);
+        } catch (DuplicateKeyException e) {
+            // 并发改账号撞 uk_tenant_account：说明该账号已被其他用户占用
+            throw BizException.validFail("登录账号已存在：" + exist.getAccount());
+        }
         // FEAT-022：调岗（主机构变更）后让数据范围即时生效——
         // ① 清 auth 侧「可见机构」缓存；② 刷新该用户所有 token-session 的 orgId，
         // 否则网关仍按旧机构注入 orgid 头，用户不重登就还是老范围。
@@ -408,11 +418,19 @@ public class UserService {
             throw new ImportRowsException(com.itxinfei.logistics.auth.common.v1.ExcelResult.of(valid,
                     errors.size(), errors));
         }
+        int inserted = 0;
         for (int i = 0; i < toInsert.size(); i++) {
-            userMapper.insert(toInsert.get(i));
+            try {
+                userMapper.insert(toInsert.get(i));
+            } catch (DuplicateKeyException e) {
+                // 同一文件内重复账号或并发导入撞 uk_tenant_account：计入错误清单，不整批中断
+                errors.add("登录账号已存在 " + toInsert.get(i).getAccount());
+                continue;
+            }
             replaceRoles(toInsert.get(i).getId(), roleIdsPerRow.get(i));
+            inserted++;
         }
-        return com.itxinfei.logistics.auth.common.v1.ExcelResult.of(valid, 0, errors);
+        return com.itxinfei.logistics.auth.common.v1.ExcelResult.of(inserted, errors.size(), errors);
     }
 
     private Long matchByName(Map<String, Long> map, String name, String label, int rowNo, List<String> errors) {
@@ -640,6 +658,11 @@ public class UserService {
     }
 
     // ============ 内部辅助 ============
+
+    /** 按 ID 取用户实体（可空）；供 Controller 组装当前登录态，不存在时返回 null，不抛业务异常 */
+    public AuthUser findById(Long userId) {
+        return userMapper.selectById(userId);
+    }
 
     private AuthUser mustGet(Long id) {
         AuthUser u = userMapper.selectById(id);

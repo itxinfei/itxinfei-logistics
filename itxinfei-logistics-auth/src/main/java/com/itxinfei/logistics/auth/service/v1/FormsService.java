@@ -156,7 +156,12 @@ public class FormsService {
         d.setCreateTime(now);
         d.setUpdateBy(d.getCreateBy());
         d.setUpdateTime(now);
-        definitionMapper.insert(d);
+        try {
+            definitionMapper.insert(d);
+        } catch (DuplicateKeyException e) {
+            // 并发新建撞 uk_form_key：按「标识已存在」返回业务提示，不抛 500
+            throw new BizException("表单标识已存在：" + formKey);
+        }
         return String.valueOf(d.getId());
     }
 

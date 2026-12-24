@@ -11,6 +11,7 @@ import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.OmsOrderInternalFeign;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -169,7 +170,13 @@ public class StaffOfflineSyncService {
             record.setSyncStatus(STATUS_SUCCESS);
             record.setRetryCount(0);
             record.setOperatorId(currentUserIdLong());
-            recordMapper.insert(record);
+            try {
+                recordMapper.insert(record);
+            } catch (DuplicateKeyException e) {
+                // 并发同步撞唯一键（同 opType+orderNo）：已有记录，跳过不重复建
+                log.info("离线同步记录并发写入触发唯一键（已存在，跳过）: opType={}, orderNo={}", opType, orderNo);
+                return;
+            }
             return;
         }
         recordMapper.update(null, Wrappers.<StaffOfflineSyncRecord>lambdaUpdate()
@@ -195,7 +202,13 @@ public class StaffOfflineSyncService {
             record.setFailReason(trimmed);
             record.setRetryCount(1);
             record.setOperatorId(currentUserIdLong());
-            recordMapper.insert(record);
+            try {
+                recordMapper.insert(record);
+            } catch (DuplicateKeyException e) {
+                // 并发同步撞唯一键（同 opType+orderNo）：已有记录，跳过不重复建
+                log.info("离线同步记录并发写入触发唯一键（已存在，跳过）: opType={}, orderNo={}", opType, orderNo);
+                return;
+            }
             return;
         }
         Integer retry = exist.getRetryCount() == null ? 0 : exist.getRetryCount();

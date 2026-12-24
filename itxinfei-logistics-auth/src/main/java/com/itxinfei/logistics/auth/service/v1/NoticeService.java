@@ -15,6 +15,8 @@ import com.itxinfei.logistics.auth.mapper.NoticeReadMapper;
 import com.itxinfei.logistics.auth.mapper.SysNoticeMapper;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -30,6 +32,7 @@ import java.util.stream.Collectors;
 /**
  * 通知公告（youlai 契约 /api/v1/notices）：草稿/发布/撤回 + 我的通知 + 已读。
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class NoticeService {
@@ -192,7 +195,12 @@ public class NoticeService {
                 r.setNoticeId(n.getId());
                 r.setUserId(me);
                 r.setReadTime(LocalDateTime.now());
-                readMapper.insert(r);
+                try {
+                    readMapper.insert(r);
+                } catch (DuplicateKeyException e) {
+                    // 并发「全部已读」撞唯一键：重复即已标记，跳过即可
+                    log.info("通知已读并发写入触发唯一键（已存在，跳过）: noticeId={}, userId={}", n.getId(), me);
+                }
             }
         }
     }
@@ -243,7 +251,12 @@ public class NoticeService {
             r.setNoticeId(noticeId);
             r.setUserId(me);
             r.setReadTime(LocalDateTime.now());
-            readMapper.insert(r);
+            try {
+                readMapper.insert(r);
+            } catch (DuplicateKeyException e) {
+                // 重复点击「已读」撞唯一键：重复即已标记，跳过即可
+                log.info("通知已读并发写入触发唯一键（已存在，跳过）: noticeId={}, userId={}", noticeId, me);
+            }
         }
     }
 

@@ -21,6 +21,7 @@ import com.itxinfei.logistics.auth.mapper.AuthUserRoleMapper;
 import com.itxinfei.logistics.auth.mapper.TenantMenuMapper;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -135,7 +136,12 @@ public class TenantService {
         t.setStatus(form.getStatus() == null ? 1 : form.getStatus());
         t.setRemark(form.getRemark());
         t.setExpireTime(parse(form.getExpireTime()));
-        tenantMapper.insert(t);
+        try {
+            tenantMapper.insert(t);
+        } catch (DuplicateKeyException e) {
+            // 并发开户撞 uk_code：按「编码已存在」返回业务提示，不抛 500
+            throw BizException.validFail("租户编码已存在：" + code);
+        }
         Long tenantId = t.getId();
 
         // 初始化管理员账号

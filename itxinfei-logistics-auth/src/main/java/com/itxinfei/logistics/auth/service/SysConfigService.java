@@ -10,6 +10,7 @@ import com.itxinfei.logistics.auth.mapper.SysConfigMapper;
 import com.itxinfei.logistics.common.config.dynamic.ConfigCrypto;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -98,7 +99,12 @@ public class SysConfigService {
         entity.setCreateTime(LocalDateTime.now());
         entity.setUpdateBy(null);
         entity.setUpdateTime(null);
-        configMapper.insert(entity);
+        try {
+            configMapper.insert(entity);
+        } catch (DuplicateKeyException e) {
+            // 并发新增撞 uk_code：按「键名已存在」返回业务提示，不抛 500
+            throw new BizException("参数键名已存在：" + entity.getConfigKey());
+        }
         return entity.getId();
     }
 
@@ -145,7 +151,12 @@ public class SysConfigService {
 
         existing.setUpdateBy(null);
         existing.setUpdateTime(LocalDateTime.now());
-        configMapper.updateById(existing);
+        try {
+            configMapper.updateById(existing);
+        } catch (DuplicateKeyException e) {
+            // 并发改键撞 uk_code：说明该键名已被其他配置占用
+            throw new BizException("参数键名已存在：" + newKey);
+        }
     }
 
     /**
