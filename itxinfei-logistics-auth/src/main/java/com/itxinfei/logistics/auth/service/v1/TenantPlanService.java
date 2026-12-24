@@ -16,12 +16,15 @@ import com.itxinfei.logistics.auth.mapper.SysTenantPlanMapper;
 import com.itxinfei.logistics.auth.mapper.SysTenantPlanMenuMapper;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -30,6 +33,7 @@ import java.util.List;
  * <p>套餐与菜单为多对多（sys_tenant_plan_menu）；租户通过 sys_tenant.plan_id 关联套餐。
  * 删除套餐时校验是否仍被租户引用，被引用则拒绝（占用校验，与"有下级拒绝"同范式）。</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TenantPlanService {
@@ -141,11 +145,16 @@ public class TenantPlanService {
         planMenuMapper.delete(Wrappers.<SysTenantPlanMenu>lambdaQuery()
                 .eq(SysTenantPlanMenu::getPlanId, planId));
         if (menuIds != null) {
-            for (Long menuId : menuIds) {
+            for (Long menuId : new ArrayList<>(menuIds).stream().distinct().toList()) {
                 SysTenantPlanMenu pm = new SysTenantPlanMenu();
                 pm.setPlanId(planId);
                 pm.setMenuId(menuId);
-                planMenuMapper.insert(pm);
+                try {
+                    planMenuMapper.insert(pm);
+                } catch (DuplicateKeyException e) {
+                    // uk_plan_menu：并发授权同一菜单时对方已写入，重复即幂等成功，不能吞掉整次授权
+                    log.info("套餐菜单关联并发写入触发唯一键（已存在，跳过）: planId={}, menuId={}", planId, menuId);
+                }
             }
         }
     }

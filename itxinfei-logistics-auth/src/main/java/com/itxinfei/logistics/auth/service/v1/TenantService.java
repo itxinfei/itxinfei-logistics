@@ -21,6 +21,7 @@ import com.itxinfei.logistics.auth.mapper.AuthUserRoleMapper;
 import com.itxinfei.logistics.auth.mapper.TenantMenuMapper;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -39,6 +40,7 @@ import java.util.Set;
  *
  * <p>sys_tenant 为平台级表（租户插件忽略）。新增租户时一并初始化管理员账号并绑定内置 ADMIN 角色。</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TenantService {
@@ -237,11 +239,16 @@ public class TenantService {
         tenantMenuMapper.delete(Wrappers.<SysTenantMenu>lambdaQuery()
                 .eq(SysTenantMenu::getTenantId, tenantId));
         if (menuIds != null) {
-            for (Long mid : menuIds) {
+            for (Long mid : new ArrayList<>(menuIds).stream().distinct().toList()) {
                 SysTenantMenu tm = new SysTenantMenu();
                 tm.setTenantId(tenantId);
                 tm.setMenuId(mid);
-                tenantMenuMapper.insert(tm);
+                try {
+                    tenantMenuMapper.insert(tm);
+                } catch (DuplicateKeyException e) {
+                    // uk_tenant_menu：并发授权同一菜单时对方已写入，重复即幂等成功，不能吞掉整次授权
+                    log.info("租户菜单关联并发写入触发唯一键（已存在，跳过）: tenantId={}, menuId={}", tenantId, mid);
+                }
             }
         }
     }
@@ -312,7 +319,8 @@ public class TenantService {
 
     private String randomPassword() {
         String chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-        Random r = new Random();
+        // 租户初始管理员口令属敏感凭据，用 SecureRandom（原 new Random() 以时间为种子可预测）
+        Random r = SECURE_RANDOM;
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 10; i++) {
             sb.append(chars.charAt(r.nextInt(chars.length())));
