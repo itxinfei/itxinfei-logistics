@@ -9,6 +9,8 @@ import tools.jackson.databind.SerializationContext;
 
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.Locale;
 import java.util.Objects;
 
 @Slf4j
@@ -18,7 +20,10 @@ public class BigDecimalSerializer extends ValueSerializer<BigDecimal> {
 
     @Override
     public void serialize(BigDecimal bigDecimal, JsonGenerator jsonGenerator, SerializationContext serializerProvider) {
-        jsonGenerator.writeString(new DecimalFormat(format).format(bigDecimal));
+        // Locale.ROOT：默认 DecimalFormat 随系统 Locale 本地化小数点，
+        // 非英语环境下金额会输出 "1.234,56" 之类，前端金额解析失败
+        jsonGenerator.writeString(new DecimalFormat(format,
+                DecimalFormatSymbols.getInstance(Locale.ROOT)).format(bigDecimal));
     }
 
     @Override

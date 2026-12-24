@@ -1,19 +1,42 @@
 package com.itxinfei.logistics.common.context;
 
 import cn.dev33.satoken.stp.StpUtil;
+import com.itxinfei.logistics.common.satoken.SaSessionAuthKeys;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * 请求上下文读取门面（操作人身份/岗位/机构）。
+ *
+ * <p>取值优先级统一为：HTTP 请求头（网关 ForwardSameTokenFilter 注入）→ sa-token 共享 token-session
+ * （auth 登录时写入）→ null。两类来源的键名口径不同，必须分开常量：
+ * 请求头按 HTTP 语义大小写不敏感（{@code userid}/{@code orgid}），
+ * token-session 是大小写敏感的 Map（{@code userId} 不落 session，机构/岗位为 {@code orgId}/{@code stationId}）。
+ *
+ * <p>2026-12-24 修复：原实现把 token-session 键写成 {@code "stationid"}/{@code "orgid"}，
+ * 与 auth 写入的 {@code stationId}/{@code orgId} 不匹配，直连服务（无网关注入头）回退读取恒为 null，
+ * 导致操作人岗位/主机构丢失（FEAT-022 组织隔离随之失效）。
+ */
 @Slf4j
-public class RequestContext {
+public final class RequestContext {
+
     private static final String USER_ID = "userid";
     private static final String USER_NAME = "name";
+    /** 岗位ID 请求头（历史命名；当前网关注入链未使用该头，取值以 token-session 为准） */
     private static final String STATION_ID = "stationid";
     /** 网关注入的操作人主机构（sys_org.id）请求头，FEAT-022 组织行级隔离用 */
     public static final String ORG_ID = "orgid";
+
+    /** token-session 键名（与 itxinfei-logistics-auth 登录写入逐字一致，大小写敏感） */
+    private static final String SESSION_STATION_ID = SaSessionAuthKeys.STATION_ID;
+    private static final String SESSION_ORG_ID = SaSessionAuthKeys.ORG_ID;
+    private static final String SESSION_USER_NAME = SaSessionAuthKeys.NAME;
+
+    private RequestContext() {
+    }
 
     private static HttpServletRequest getCurrentRequest() {
         ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
@@ -34,18 +57,16 @@ public class RequestContext {
     /**
      * 获取当前操作人名称
      *
-     * <p>网关（TokenContextFilter）在校验 JWT 后会把用户名写入 {@code name} 请求头并向下游透传，
-     * 因此此处可直接从请求头读取真实操作人名称，避免把用户 ID 误写为名称。</p>
+     * <p>网关（ForwardSameTokenFilter）只注入 userid/tenantId/orgid，不注入 name 头（且 HTTP 头按
+     * ISO-8859-1 解码会损坏中文）；统一回退到 sa-token 共享 token-session 读取真实姓名。</p>
      *
-     * @return 操作人名称；非 Web 上下文（如异步/定时任务）或缺少该头时返回 null
+     * @return 操作人名称；非 Web 上下文（如异步/定时任务）或缺少该键时返回 null
      */
     public static String getUserName() {
         HttpServletRequest request = getCurrentRequest();
         String username = request == null ? null : request.getHeader(USER_NAME);
-        // 网关 ForwardSameTokenFilter 只注入 userid/tenantId，不注入 name 头（且 HTTP 头按 ISO-8859-1
-        // 解码会损坏中文）；统一回退到 sa-token 共享 token-session 读取真实姓名
         if (username == null || username.trim().isEmpty()) {
-            username = getSessionValue(USER_NAME);
+            username = getSessionValue(SESSION_USER_NAME);
         }
         log.debug("获取上下文用户名：{}", username);
         return username;
@@ -54,10 +75,10 @@ public class RequestContext {
     /**
      * 获取当前操作人岗位ID（stationId）
      *
-     * <p>网关在校验 JWT 后会把岗位ID写入 {@code stationid} 请求头并向下游透传，
-     * 可用于推导操作人类型（司机/快递员/管理员）。</p>
+     * <p>网关注入链当前不注入 stationid 头，实际取值来自共享 token-session
+     * （登录时由 auth 写入 {@code stationId}）。</p>
      *
-     * @return 岗位ID；非 Web 上下文、缺少该头或格式非法时返回 null
+     * @return 岗位ID；非 Web 上下文、缺少该键或格式非法时返回 null
      */
     public static Long getStationId() {
         HttpServletRequest request = getCurrentRequest();
@@ -66,8 +87,7 @@ public class RequestContext {
         }
         String stationId = request.getHeader(STATION_ID);
         if (stationId == null || stationId.trim().isEmpty()) {
-            // 同上：头缺失时回退 token-session（登录时由 auth 写入 stationId）
-            stationId = getSessionValue(STATION_ID);
+            stationId = getSessionValue(SESSION_STATION_ID);
         }
         if (stationId == null || stationId.trim().isEmpty()) {
             return null;
@@ -84,7 +104,7 @@ public class RequestContext {
      * 获取当前操作人主机构ID（sys_org.id）。
      *
      * <p>FEAT-022 组织行级隔离：网关按 token-session 注入 {@code orgid} 请求头，Feign 出站透传同一头，
-     * 下游服务据此得到「数据归属机构」；头缺失时回退共享 token-session（与 stationId 同范式）。</p>
+     * 下游服务据此得到「数据归属机构」；头缺失时回退共享 token-session（键 {@code orgId}）。</p>
      *
      * <p>注意这是<b>主机构</b>，不等于可见范围；可见范围（本机构+下级）由 auth 侧
      * {@code /internal/org/scope-org-ids} 计算，不要自行用主机构推导。</p>
@@ -98,8 +118,7 @@ public class RequestContext {
         }
         String orgId = request.getHeader(ORG_ID);
         if (orgId == null || orgId.trim().isEmpty()) {
-            // 网关注入失败（如直连服务）时回退 token-session，登录时由 auth 写入 orgId
-            orgId = getSessionValue(ORG_ID);
+            orgId = getSessionValue(SESSION_ORG_ID);
         }
         if (orgId == null || orgId.trim().isEmpty()) {
             return null;

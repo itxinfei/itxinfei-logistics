@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.common.satoken;
 
 import cn.dev33.satoken.stp.StpInterface;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -24,10 +25,10 @@ import java.util.List;
  * <p>{@code @ConditionalOnMissingBean(StpInterface.class)}：itxinfei-logistics-auth 自己提供了查库的
  * StpInterfaceImpl，本 Bean 不会覆盖它；BFF 未自定义时才装配共享会话版。</p>
  *
- * <p><b>启用方式</b>：类准备好后，把本类全限定名加入
- * META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports
- * 即自动生效（草稿阶段暂不注册，待 web-manager 接入联调时打开）。</p>
+ * <p><b>启用方式</b>：已加入 META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports，
+ * 凡引 sa-token 的服务自动生效；端级角色绑定需服务显式配置 {@code xinfei.auth.required-roles}。</p>
  */
+@Slf4j
 @AutoConfiguration
 @ConditionalOnClass(StpInterface.class)
 public class SaTokenPermissionAutoConfiguration {
@@ -85,6 +86,15 @@ public class SaTokenPermissionAutoConfiguration {
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .toArray(String[]::new);
+        // 配置了键但值全空白/空串时，RequiredRoleInterceptor.preHandle 的
+        // requiredRoles.length == 0 分支会直接 return true（等于角色校验整体失效），
+        // 与其静默放行不如告警并不注册，避免「配了等于没配」的假安全感。
+        if (roles.length == 0) {
+            log.warn("[端级角色] {} 未解析出任何角色（原始值: '{}'），不注册角色拦截器；"
+                    + "如需启用请配置逗号分隔的角色码", "xinfei.auth.required-roles", requiredRoles);
+            return new WebMvcConfigurer() {
+            };
+        }
         return new WebMvcConfigurer() {
             @Override
             public void addInterceptors(InterceptorRegistry registry) {

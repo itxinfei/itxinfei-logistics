@@ -30,6 +30,9 @@ public final class SaSessionAuthKeys {
     /** 机构ID */
     public static final String ORG_ID = "orgId";
 
+    /** 岗位ID（auth 登录写入，读取方必须逐字一致，SaSession 为大小写敏感 Map） */
+    public static final String STATION_ID = "stationId";
+
     /** 超管角色 code */
     public static final String SUPER_ROLE = "ADMIN";
 

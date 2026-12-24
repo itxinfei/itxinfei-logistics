@@ -5,7 +5,6 @@ import com.itxinfei.logistics.common.context.TenantContextHolder;
 import feign.RequestInterceptor;
 import feign.RequestTemplate;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -23,8 +22,11 @@ import jakarta.servlet.http.HttpServletRequest;
  * 抓取的快照（{@code CompletableFuture} 等异步线程内的 Feign 富化调用，该线程没有请求上下文）；
  * ③ {@link TenantContextHolder} 系统态上下文（MQ 消费/定时任务线程，监听器入口已 setTenantId）。
  * 三处都缺失时不写头，下游按系统态/租户 0 处理。
+ *
+ * <p><b>装配方式</b>：由 {@code CommonFeignAutoConfiguration} 经
+ * {@code META-INF/spring/...AutoConfiguration.imports} 注册为 Bean（各服务启动类扫描根不一，
+ * 单靠组件扫描会静默漏装配）。</p>
  */
-@Component
 public class RequestHeaderInterceptor implements RequestInterceptor {
     @Override
     public void apply(RequestTemplate template) {

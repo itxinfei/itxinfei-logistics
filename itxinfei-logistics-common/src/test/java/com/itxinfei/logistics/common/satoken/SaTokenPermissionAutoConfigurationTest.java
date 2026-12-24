@@ -17,6 +17,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -89,10 +90,13 @@ class SaTokenPermissionAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("单角色与全空白角色都能正常构造（空白仍会注册，由拦截器放行）")
+    @DisplayName("单角色正常注册；全空白角色不注册（RequiredRoleInterceptor 空角色分支会放行，配了等于没配）")
     void singleAndBlankRoles() {
         assertEquals(1, rolesOf(configure("ADMIN")));
-        assertEquals(0, rolesOf(configure("   ")));
+
+        InterceptorRegistry registry = mock(InterceptorRegistry.class);
+        configure("   ").addInterceptors(registry);
+        verifyNoInteractions(registry);
     }
 
     private org.springframework.web.servlet.config.annotation.WebMvcConfigurer configure(String roles) {

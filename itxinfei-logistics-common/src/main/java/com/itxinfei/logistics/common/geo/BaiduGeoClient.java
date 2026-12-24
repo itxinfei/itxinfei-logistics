@@ -13,7 +13,9 @@ import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -125,7 +127,10 @@ public class BaiduGeoClient implements GeoClient {
             double bdLng = Double.parseDouble(location.get("lng").toString());
             double bdLat = Double.parseDouble(location.get("lat").toString());
             double[] wgs = bd09ToWgs84(bdLng, bdLat);
-            DecimalFormat df = new DecimalFormat("#.######");
+            // Locale.ROOT：DecimalFormat 默认取系统 Locale，中文/欧洲环境下小数点会被本地化，
+            // 坐标串变成 "116,404" 之类导致下游解析失败；口径固定为点号。
+            DecimalFormat df = new DecimalFormat("#.######",
+                    DecimalFormatSymbols.getInstance(Locale.ROOT));
             return df.format(wgs[0]) + "," + df.format(wgs[1]);
         }
         onBaiduFailure("地理编码");
@@ -218,6 +223,11 @@ public class BaiduGeoClient implements GeoClient {
         if ("0".equals(map.getOrDefault("status", "500").toString())) {
             Map childMap = (Map) map.get("result");
             JSONArray jsonArray = (JSONArray) childMap.get("routes");
+            // status=0 但无可行路线时 routes 可能缺失/为空，直接 get(0) 会抛越界中断调用
+            if (jsonArray == null || jsonArray.isEmpty()) {
+                log.warn("百度驾车路线返回无 routes，origin={}, destination={}", origin, destination);
+                return null;
+            }
             JSONObject jsonObject = (JSONObject) jsonArray.get(0);
             return Double.parseDouble(jsonObject.get("distance") == null ? "0" : jsonObject.get("distance").toString());
         }

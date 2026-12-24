@@ -96,7 +96,14 @@ public final class ResultUnwrapHttpMessageConverter implements GenericHttpMessag
         if (root == null || !root.isObject() || !root.has("code") || !root.has("msg")) {
             return delegateRead(type, contextClass, bytes, inputMessage.getHeaders());
         }
-        int code = root.path("code").asInt(0);
+        // code 非数字（如 "500" 被写成字符串、或返回体结构异常）时 Jackson 的 asInt(0) 会静默当成功，
+        // 使失败响应被当成 data 拆包返回；这里显式判类型，非法即按远程异常抛出。
+        JsonNode codeNode = root.path("code");
+        if (!codeNode.isNumber()) {
+            throw new FeignResultException(500,
+                    root.path("msg").asText("远程服务响应格式异常"));
+        }
+        int code = codeNode.asInt();
         if (code != 0) {
             String msg = root.path("msg").asText("远程服务调用失败");
             throw new FeignResultException(code, msg);

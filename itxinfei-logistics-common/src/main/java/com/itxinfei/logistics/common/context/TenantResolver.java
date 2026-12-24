@@ -95,10 +95,16 @@ public final class TenantResolver {
     private static String currentTenantHeader() {
         ServletRequestAttributes attributes =
                 (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-        if (attributes == null) {
-            return null;
+        if (attributes != null) {
+            HttpServletRequest request = attributes.getRequest();
+            String value = request.getHeader(AsyncRequestHeaders.TENANT_ID);
+            if (StringUtils.hasText(value)) {
+                return value;
+            }
         }
-        HttpServletRequest request = attributes.getRequest();
-        return request.getHeader(AsyncRequestHeaders.TENANT_ID);
+        // 异步富化线程（AsyncRequestHeaders.supplyAsync）没有请求上下文，
+        // 回退提交线程抓取的头快照；否则租户恒回落 0，造成跨租户可见风险。
+        String snapshot = AsyncRequestHeaders.get(AsyncRequestHeaders.TENANT_ID);
+        return StringUtils.hasText(snapshot) ? snapshot : null;
     }
 }

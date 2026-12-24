@@ -5,3 +5,4 @@ com.itxinfei.logistics.common.context.TenantResolverAutoConfiguration
 com.itxinfei.logistics.common.satoken.EndWhitelistGuardConfiguration
 com.itxinfei.logistics.common.config.FeignResultDecodeAutoConfiguration
 com.itxinfei.logistics.common.config.JacksonDateTimeContractAutoConfiguration
+com.itxinfei.logistics.common.config.CommonFeignAutoConfiguration

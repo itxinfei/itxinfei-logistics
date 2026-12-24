@@ -138,19 +138,23 @@ public class UrlPermMapper {
         return fallback;
     }
 
-    /** 判断 key 是否作为完整的路径 segment 出现在 path 中（前后是 '/' 或 path 边界）。 */
+    /**
+     * 判断 key 是否作为完整的路径 segment 出现在 path 中（前后是 '/' 或 path 边界）。
+     *
+     * <p>segment 形如 {@code carrier-list}、{@code load_plan_page} 时按 {@code -/_} 拆 token 做精确匹配；
+     * <b>不退化到 {@code contains}</b>——原实现会让 {@code get} 命中 {@code budget}/{@code target}，
+     * 使统计类接口被误判成「详情」权限码，导致越权校验口径错乱。</p>
+     */
     private boolean matchesSegment(String path, String key) {
         String[] segs = path.split("/");
         for (String seg : segs) {
-            // segment 里可能是 "carrier-list"、"load_plan_page" 这种，做包含匹配即可
             if (seg.equals(key)) {
                 return true;
             }
-        }
-        // 退而求其次：检查 key 是否出现在 segment 子串里（例如 /dispatch/load-plan/page → 包含 page）
-        for (String seg : segs) {
-            if (seg.contains(key)) {
-                return true;
+            for (String token : seg.split("[-_]")) {
+                if (token.equals(key)) {
+                    return true;
+                }
             }
         }
         return false;

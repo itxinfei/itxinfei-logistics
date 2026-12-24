@@ -2,6 +2,7 @@ package com.itxinfei.logistics.common.context;
 
 import cn.dev33.satoken.session.SaSession;
 import cn.dev33.satoken.stp.StpUtil;
+import com.itxinfei.logistics.common.satoken.SaSessionAuthKeys;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -79,17 +80,17 @@ class RequestContextTest {
     }
 
     @Test
-    @DisplayName("stationid 头缺失 → 回退 session；session 也无值返回 null")
+    @DisplayName("stationid 头缺失 → 回退 session（键 stationId，与 auth 登录写入一致）；session 也无值返回 null")
     void testStationIdFallbackToSession() {
         bindRequest(requestWithHeaders(null, null, null));
         SaSession session = mock(SaSession.class);
-        when(session.get("stationid")).thenReturn("99");
+        when(session.get(SaSessionAuthKeys.STATION_ID)).thenReturn("99");
         try (MockedStatic<StpUtil> stp = mockStatic(StpUtil.class)) {
             stp.when(StpUtil::getTokenSession).thenReturn(session);
             assertEquals(99L, RequestContext.getStationId());
         }
 
-        when(session.get("stationid")).thenReturn(null);
+        when(session.get(SaSessionAuthKeys.STATION_ID)).thenReturn(null);
         try (MockedStatic<StpUtil> stp = mockStatic(StpUtil.class)) {
             stp.when(StpUtil::getTokenSession).thenReturn(session);
             assertNull(RequestContext.getStationId());

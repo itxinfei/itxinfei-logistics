@@ -6,7 +6,6 @@ import com.itxinfei.logistics.common.context.TenantContextHolder;
 import feign.RequestInterceptor;
 import feign.RequestTemplate;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -22,9 +21,13 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  *
  * <p>仅依赖 sa-token-core；Same-Token 的 Redis 共享由调用方引入 sa-token starter +
  * redis-jackson 并配置同一 Redis（token-name 统一为 token）来保证。</p>
+ *
+ * <p><b>装配方式</b>：由 {@code CommonFeignAutoConfiguration} 经
+ * {@code META-INF/spring/...AutoConfiguration.imports} 注册为 Bean。此类不再标 {@code @Component}
+ * ——各服务启动类扫描根不一（auth/gateway/optimizer 位于 {@code com.itxinfei.logistics.*} 子包，
+ * 扫不到 common），单靠组件扫描会静默漏装配；自动配置对全部服务一致生效。</p>
  */
 @Slf4j
-@Component
 public class SameTokenRequestInterceptor implements RequestInterceptor {
 
     public static final String TENANT_HEADER = "tenantId";
