@@ -32,6 +32,8 @@ features:
     details: JDK 25 + Spring Boot 4.0.10 + Spring Cloud 2025.1.5 + Vue 3.5，没有 JDK 8 历史包袱。
   - title: 单库分域
     details: 单库多租户起步，域前缀清晰，量上去可以按域垂直拆库。
+  - title: 全域扫码录单
+    details: PC 扫码枪即扫即录，面单拍照本地 OCR 预填；三端统一解析运单号与取件码。
 ---
 
 ## 30 秒了解

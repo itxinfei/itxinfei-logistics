@@ -30,7 +30,7 @@
 > Xinfei TMS is an open-source transportation management system: the admin console and the customer, courier and driver apps share one backend, built on JDK 25 + Spring Boot 4.0.10 + Vue 3.5. The chain runs from booking, orders, intelligent dispatch and operations through tracking to proof of delivery. Dispatch rules live in Drools, tracking ingestion is a self-built Netty service, and auth is Sa-Token with multi-tenancy.
 
 <p align="center">
-<b><a href="#sec-tech"><code>15</code></a></b> microservices · <b><code>4</code></b> apps · <b><code>115</code></b> functional requirements · <b><code>129</code></b> database tables · <b><code>27</code></b> technologies
+<b><a href="#sec-tech"><code>15</code></a></b> microservices · <b><code>4</code></b> apps · <b><code>117</code></b> functional requirements · <b><code>129</code></b> database tables · <b><code>27</code></b> technologies
 </p>
 
 <p align="center">
@@ -142,7 +142,7 @@ Xinfei TMS puts resource preparation, ordering, dispatch, transport, delivery, s
 | ✅ Order Management | ✅ Intelligent Dispatch | ✅ Operations | ✅ Tracking |
 | ✅ Multi-Tenant Auth | ✅ Master Data | ✅ Waybill | ✅ Reports |
 | ✅ 4-End Apps | ✅ Permission / Menu | ✅ Vehicle / Route | ✅ Personnel |
-| 🔲 Settlement | 🔲 OR-Tools Route Planning | 🔲 POD OCR | 🔲 Dynamic ETA |
+| ✅ Settlement (core landed) | 🟡 OR-Tools route planning (pilot) | 🟡 OCR (waybill pre-fill, offline) | 🔲 Dynamic ETA |
 | 🔲 AI Assistant (Spring AI) | 🔲 ES Search | 🔲 RustFS Object Storage | 🔲 TDengine / Yingyan |
 
 ---
@@ -238,7 +238,7 @@ itxinfei-logistics/
 │   └── itxinfei-logistics-service-api/       # Inter-service API contracts (Feign)
 ├── Frontend (4 ends)
 │   ├── itxinfei-logistics-admin-ui-vue3/     # Admin (Vue3 + Element Plus)
-│   └── itxinfei-logistics-mobile/            # Mobile 3 ends (uni-app Vue3)
+│   └── itxinfei-logistics-mobile/            # Mobile 3 ends (uni-app Vue 3.5 + Vite 8 + TS)
 │       ├── customer/         #   Customer · Xinfei Logistics
 │       ├── courier/          #   Courier · Xinfei Logistics
 │       └── driver/           #   Driver · Xinfei Logistics
@@ -303,9 +303,9 @@ The monolith assembly layer was moved out of this repo on 2026-12-16 and now liv
 | App | Technology | Notes |
 |---|---|---|
 | Admin | Vue 3.5 + Vite + Element Plus + Pinia + ECharts | Management console |
-| Driver | uni-app Vue3 + uview-plus | H5 mobile app |
-| Courier | uni-app Vue3 + uview-plus | H5 mobile app |
-| Customer | uni-app Vue3 + uview-plus | H5 mobile app |
+| Driver | uni-app Vue 3.5 + Vite 8 + TypeScript 6 + uview-plus | H5 mobile app |
+| Courier | uni-app Vue 3.5 + Vite 8 + TypeScript 6 + uview-plus | H5 mobile app |
+| Customer | uni-app Vue 3.5 + Vite 8 + TypeScript 6 + uview-plus | H5 mobile app |
 
 ### 6.4 Tech Highlights
 
@@ -401,7 +401,7 @@ Business tables all live in **one MySQL database** (`xinfei_tms`), prefixed by b
 ### 7.1 Environment &amp; Stack
 
 - **Backend**: JDK 25 + Spring Boot 4.0.10 + Spring Cloud 2025.1.5 (Spring Cloud Alibaba 2025.1.0.0), Nacos registry/config, OpenFeign, Spring Cloud Gateway auth, Sa-Token multi-tenant auth, XXL-Job, Drools.
-- **Frontend**: Admin `itxinfei-logistics-admin-ui-vue3` (Vue 3 + Vite + Element Plus + Pinia + ECharts); Mobile uni-app (Vue 3 / Vite + uview-plus) for 3 apps.
+- **Frontend**: Admin `itxinfei-logistics-admin-ui-vue3` (Vue 3 + Vite + Element Plus + Pinia + ECharts); Mobile uni-app (Vue 3.5 / Vite 8 / TypeScript 6 + uview-plus) for 3 apps.
 - **Storage &amp; middleware**: MySQL (single-db-by-domain), Redis cache, RabbitMQ, Druid; RustFS &amp; ES are planned (see §6.4).
 - **Support**: unified auth center (Sa-Token multi-tenant + captcha), gateway anti-direct-access, Netty tracking ingestion.
 
@@ -685,6 +685,7 @@ A Star is enough. If it saved you real work, sponsoring a little is also welcome
 | --- | --- |
 | 2026-09 | ✅ Project kickoff: 4-end skeleton + 15 microservices + full business closed loop |
 | 2026-10 | ✅ Stack modernization: JDK 25 + SB 4.0.10 + Vue3 + Sa-Token multi-tenant + XXL-Job |
+| 2026-12 | ✅ MCP server (read-only) + rate card & settlement pages (13) + scan-to-record (PC scan gun + offline OCR) + 3-level village outlets; requirement status re-audited item by item (117); monolith assembly moved out to its own repo |
 | 2026-Q4 | 🔲 Tracking pipeline: TDengine / Yingyan + ES waybill search |
 | 2027-H1 | 🔲 OR-Tools route planning + RustFS POD + Doris reports |
 | 2027-H2 | 🔲 Spring AI assistant + POD OCR + dynamic ETA |
