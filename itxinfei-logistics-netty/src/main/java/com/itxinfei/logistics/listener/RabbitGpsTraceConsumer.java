@@ -38,7 +38,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -150,6 +152,30 @@ public class RabbitGpsTraceConsumer {
      */
     @Value("${gps.tenant.default-id:1}")
     private long defaultTenantId;
+
+    /**
+     * 异常检测线程池（R-netty-005）：把「跨服务 Feign + 告警落库」的检测工作从 MQ 消费线程挪走。
+     * 未装配时（单测/降级）退化为同步执行，行为与改造前一致。
+     */
+    @Autowired(required = false)
+    private ThreadPoolExecutor gpsAnomalyExecutor;
+
+    /**
+     * 心跳更新最小间隔（毫秒，R-netty-005）：秒级上报下每点都 HTTP 调 base 更新心跳，
+     * 消费线程被远程调用拖住；按时间窗合并——离线判定阈值是分钟级，窗口取 30s 对判定精度无影响。
+     * 失败也刷新时间戳（best-effort），避免下游抖动时退化成每秒一次重试。
+     */
+    @Value("${gps.heartbeat.update-interval-ms:30000}")
+    private long heartbeatUpdateIntervalMs;
+
+    /** 车辆 → 上次成功发起心跳更新的时间戳（用于合并窗口） */
+    private final Map<String, Long> lastHeartbeatUpdate = new ConcurrentHashMap<>();
+
+    /** 心跳时间戳缓存容量上限：超限整体清空，防伪造 ID 撑爆内存 */
+    private static final int HEARTBEAT_CACHE_MAX = 20_000;
+
+    /** 异常检测被线程池拒绝的累计次数（只记日志，不阻塞主链路） */
+    private final AtomicLong anomalyRejected = new AtomicLong(0);
 
     // ===== A18 最小集（与《10》R2-3 轨迹防伪造硬闸对齐）：车辆标识实存校验 =====
 
@@ -518,12 +544,25 @@ public class RabbitGpsTraceConsumer {
         long count = TRACE_COUNT.incrementAndGet();
         log.debug("[GPS消费] 轨迹点接收(WGS84): businessId={}, lng={}, lat={}, source={}, 累计处理: {}",
                 location.getBusinessId(), location.getLng(), location.getLat(), location.getSource(), count);
-        checkAnomalies(location, cacheKey, recentPoints);
+        submitAnomalyCheck(location, cacheKey, recentPoints);
 
         if ("truck".equalsIgnoreCase(location.getType())) {
-            boolean heartbeatOk = truckBaseClient.updateHeartbeat(location.getBusinessId(), LocalDateTime.now());
-            if (!heartbeatOk) {
-                log.warn("[GPS心跳] 车辆心跳更新失败（已降级，不影响轨迹落库）: businessId={}", location.getBusinessId());
+            // 心跳按时间窗合并（R-netty-005）：窗口内不重复打远程，避免秒级上报把消费线程耗在 HTTP 上；
+            // 离线扫描阈值是分钟级，30s 窗口对「是否离线」的判定无影响
+            String truckId = location.getBusinessId();
+            long now = System.currentTimeMillis();
+            Long last = lastHeartbeatUpdate.get(truckId);
+            if (last != null && now - last < heartbeatUpdateIntervalMs) {
+                log.debug("[GPS心跳] 窗口内已更新，跳过本次远程调用: businessId={}", truckId);
+            } else {
+                boolean heartbeatOk = truckBaseClient.updateHeartbeat(truckId, LocalDateTime.now());
+                lastHeartbeatUpdate.put(truckId, now);
+                if (lastHeartbeatUpdate.size() >= HEARTBEAT_CACHE_MAX) {
+                    lastHeartbeatUpdate.clear();
+                }
+                if (!heartbeatOk) {
+                    log.warn("[GPS心跳] 车辆心跳更新失败（已降级，不影响轨迹落库）: businessId={}", truckId);
+                }
             }
         }
 
@@ -603,6 +642,46 @@ public class RabbitGpsTraceConsumer {
         } catch (Exception e) {
             log.warn("[GPS心跳扫描] 分布式租约不可用，本次直接执行（降级）", e);
             return true;
+        }
+    }
+
+    /**
+     * 异常检测异步提交（R-netty-005）。
+     *
+     * <p>检测链路含 work/base 跨服务 Feign 与告警落库，原先在 MQ 消费线程上逐点同步执行，
+     * 秒级上报下远程调用耗时会直接转化为消费积压。改为投递到专用线程池：</p>
+     * <ul>
+     *   <li>检测用的是 {@code recentPoints} 不可变快照，不依赖锁内状态，异步执行结果一致；</li>
+     *   <li>任务内自设默认租户上下文并在 finally 清理（线程复用，必须清，否则串租户）；</li>
+     *   <li>池满时本点跳过检测并计数——漏一次 best-effort 告警，远低于拖垮轨迹消费链路的代价。</li>
+     * </ul>
+     */
+    private void submitAnomalyCheck(LocationEntity location, String cacheKey, List<LocationEntity> tracePoints) {
+        ThreadPoolExecutor executor = this.gpsAnomalyExecutor;
+        if (executor == null) {
+            // 未装配线程池（单测/降级）：保持原同步链路
+            runAnomalyCheck(location, cacheKey, tracePoints);
+            return;
+        }
+        try {
+            executor.execute(() -> runAnomalyCheck(location, cacheKey, tracePoints));
+        } catch (RejectedExecutionException e) {
+            long rejected = anomalyRejected.incrementAndGet();
+            log.warn("[GPS异常检测] 线程池已满，本点跳过检测（累计跳过 {}）: businessId={}",
+                    rejected, location.getBusinessId());
+        }
+    }
+
+    /** 在异常检测线程中执行：自带租户上下文，任何异常都不允许抛出到提交方 */
+    private void runAnomalyCheck(LocationEntity location, String cacheKey, List<LocationEntity> tracePoints) {
+        TenantContextHolder.setTenantId(defaultTenantId);
+        try {
+            checkAnomalies(location, cacheKey, tracePoints);
+        } catch (Exception e) {
+            // 检测是增强项，异常只记录：此时轨迹已落库（或即将落库），不能反过来打断主流程
+            log.warn("[GPS异常检测] 检测失败（已降级）: businessId={}", location.getBusinessId(), e);
+        } finally {
+            TenantContextHolder.clear();
         }
     }
 

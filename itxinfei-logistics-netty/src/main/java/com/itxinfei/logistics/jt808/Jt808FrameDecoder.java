@@ -3,6 +3,7 @@ package com.itxinfei.logistics.jt808;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.ByteToMessageDecoder;
+import com.itxinfei.logistics.config.GpsMetrics;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
@@ -36,6 +37,19 @@ public class Jt808FrameDecoder extends ByteToMessageDecoder {
     /** 单帧最大长度（含标识位）：808 位置汇报正常不到 100 字节，留足扩展余量防内存打爆 */
     private static final int MAX_FRAME_LENGTH = 4096;
 
+    /**
+     * 丢帧计数（R-netty-021），可为 null（联调 harness 直接 new 时不装配 actuator，计数跳过）。
+     */
+    private final GpsMetrics gpsMetrics;
+
+    public Jt808FrameDecoder() {
+        this(null);
+    }
+
+    public Jt808FrameDecoder(GpsMetrics gpsMetrics) {
+        this.gpsMetrics = gpsMetrics;
+    }
+
     @Override
     protected void decode(ChannelHandlerContext ctx, ByteBuf in, List<Object> out) {
         // 1. 丢弃帧头之前的噪声字节（设备重连时可能残留上次的半帧）
@@ -55,6 +69,9 @@ public class Jt808FrameDecoder extends ByteToMessageDecoder {
             }
             if (i - start > MAX_FRAME_LENGTH) {
                 log.warn("[JT808] 单帧超过 {} 字节仍未见帧尾，丢弃该连接缓冲", MAX_FRAME_LENGTH);
+                if (gpsMetrics != null) {
+                    gpsMetrics.frameOverlong();
+                }
                 in.skipBytes(in.readableBytes());
                 return;
             }
@@ -78,6 +95,9 @@ public class Jt808FrameDecoder extends ByteToMessageDecoder {
         byte[] raw = unescape(escaped);
         if (raw == null || raw.length < 2) {
             log.warn("[JT808] 去转义后长度不足，丢弃该帧");
+            if (raw == null && gpsMetrics != null) {
+                gpsMetrics.frameUnescapeInvalid();
+            }
             return;
         }
 
@@ -89,6 +109,9 @@ public class Jt808FrameDecoder extends ByteToMessageDecoder {
         }
         if (checksum != actual) {
             log.warn("[JT808] 校验码不匹配（期望 {} 实际 {}），丢弃该帧", checksum & 0xFF, actual & 0xFF);
+            if (gpsMetrics != null) {
+                gpsMetrics.frameChecksumMismatch();
+            }
             return;
         }
 

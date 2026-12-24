@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.service;
 
 import com.alibaba.fastjson2.JSON;
+import com.itxinfei.logistics.config.GpsMetrics;
 import com.itxinfei.logistics.entity.LocationEntity;
 import com.itxinfei.logistics.enums.CoordSystem;
 import com.itxinfei.logistics.enums.LocationSource;
@@ -62,6 +63,17 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
     private final Map<String, io.netty.channel.Channel> deviceChannels = new ConcurrentHashMap<>();
 
     private final RabbitSender rabbitSender;
+
+    /**
+     * 帧解析线程池（R-netty-015）：把 JSON 解析 + 必填/坐标系校验挪出 EventLoop。
+     * 未装配时（如纯单测直接 new）退化为同步执行，行为与改造前一致。
+     */
+    @Autowired(required = false)
+    private java.util.concurrent.ThreadPoolExecutor gpsFrameParseExecutor;
+
+    /** 丢帧/异常计数（R-netty-021），未装配 actuator 时为 null 且计数静默跳过 */
+    @Autowired(required = false)
+    private GpsMetrics gpsMetrics;
 
     /**
      * 默认租户ID：TCP 报文未自带 tenantId 时回落（设备直连无 HTTP 头）
@@ -126,6 +138,29 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
         // P1 #15：高频上报下逐帧 info 刷盘是纯浪费，降 debug（异常/拒收分支仍保留 warn）
         log.debug("[TCP上报] 收到报文: remote={}, body={}", ctx.channel().remoteAddress(), line);
 
+        // R-netty-015：解析校验是 CPU 工作，放在 EventLoop 上会在大流量下放大事件循环延迟；
+        // 提交到独立线程池执行，EventLoop 只做收发。未装配线程池时（单测/降级）保持同步链路。
+        java.util.concurrent.ThreadPoolExecutor executor = this.gpsFrameParseExecutor;
+        if (executor == null) {
+            handleFrame(ctx, line);
+            return;
+        }
+        try {
+            executor.execute(() -> handleFrame(ctx, line));
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            // 池满说明流量远超水位：回 ERR 让设备重传，绝不静默丢帧
+            log.warn("[TCP上报] 解析线程池已满，拒收: remote={}", ctx.channel().remoteAddress());
+            ctx.writeAndFlush("ERR:busy\n");
+        }
+    }
+
+    /**
+     * 解析 + 投递（可能在业务线程执行，{@code writeAndFlush} 本身线程安全）。
+     *
+     * <p>为什么异步后仍然回 OK/ERR：设备协议是请求-应答式，异步只改变处理线程，
+     * 不改变应答语义；解析失败、MQ 发送失败仍如实回 ERR。</p>
+     */
+    private void handleFrame(ChannelHandlerContext ctx, String line) {
         LocationEntity message = parseMessage(line);
         if (message == null) {
             ctx.writeAndFlush("ERR:bad-request\n");
@@ -227,6 +262,12 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
             // 车辆在线状态不依赖连接本身，而由心跳超时扫描 base_truck.last_heartbeat_time 置离线。
             log.warn("[TCP连接] 读空闲 {}s 无数据，关闭连接: remote={}",
                     readIdleSeconds, ctx.channel().remoteAddress());
+            // 计数（R-netty-013/021）：重连风暴观测点。这里不做「延迟关闭」——
+            // 连接已判定僵死，继续占用句柄只会加剧重连风暴下的资源压力；
+            // 防风暴由 max-connections 上限 + 同设备踢旧 + 客户端指数退避承担。
+            if (gpsMetrics != null) {
+                gpsMetrics.channelIdleClosed();
+            }
             ctx.close();
             return;
         }
@@ -236,6 +277,9 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         log.error("Netty连接异常，关闭channel: remote={}", ctx.channel().remoteAddress(), cause);
+        if (gpsMetrics != null) {
+            gpsMetrics.channelError();
+        }
         ctx.close();
     }
 }

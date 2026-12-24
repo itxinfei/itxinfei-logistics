@@ -42,6 +42,10 @@ public class Jt808Server implements CommandLineRunner {
     @Autowired
     private Jt808Handler jt808Handler;
 
+    /** 丢帧计数（R-netty-021），未装配 actuator 时为 null */
+    @Autowired(required = false)
+    private com.itxinfei.logistics.config.GpsMetrics gpsMetrics;
+
     /** 监听端口（默认 8613，与既有 TCP 8194 / HTTP 8192 错开，避免端口冲突） */
     @Value("${jt808.port:8613}")
     private int port;
@@ -73,7 +77,7 @@ public class Jt808Server implements CommandLineRunner {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ch.pipeline().addLast(new IdleStateHandler(readIdleSeconds, 0, 0, TimeUnit.SECONDS));
-                        ch.pipeline().addLast(new Jt808FrameDecoder());
+                        ch.pipeline().addLast(new Jt808FrameDecoder(gpsMetrics));
                         ch.pipeline().addLast(jt808Handler);
                     }
                 });

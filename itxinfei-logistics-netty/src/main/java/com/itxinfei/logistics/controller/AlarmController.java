@@ -14,6 +14,7 @@ import com.itxinfei.logistics.enums.ExceptionType;
 import com.itxinfei.logistics.service.GpsAlertService;
 import com.itxinfei.logistics.service.IAlarmRecordService;
 import com.itxinfei.logistics.common.utils.PageQuery;
+import com.itxinfei.logistics.utils.TextTruncator;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -203,7 +204,7 @@ public class AlarmController {
         record.setHandlerName(handlerName == null ? null : String.valueOf(handlerName));
         record.setHandleTime(LocalDateTime.now());
         record.setHandleRemark(param == null ? null
-                : truncate(param.getRemark(), HANDLE_REMARK_MAX_LENGTH));
+                : TextTruncator.truncate(param.getRemark(), HANDLE_REMARK_MAX_LENGTH));
         boolean updated = alarmRecordService.updateById(record);
         if (!updated) {
             return Result.error("标记已处理失败");
@@ -268,7 +269,7 @@ public class AlarmController {
         record.setReporterName(reporterName);
         record.setLongitude(toBigDecimal(dto.getLongitude()));
         record.setLatitude(toBigDecimal(dto.getLatitude()));
-        record.setAlarmContent(truncate(dto.getRemark() + " | 凭证：" + dto.getAttachmentIds(), ALARM_CONTENT_MAX_LENGTH));
+        record.setAlarmContent(TextTruncator.truncate(dto.getRemark() + " | 凭证：" + dto.getAttachmentIds(), ALARM_CONTENT_MAX_LENGTH));
         record.setAlarmTime(now);
         record.setStatus(0);
         record.setCreateTime(now);
@@ -359,19 +360,5 @@ public class AlarmController {
      */
     private BigDecimal toBigDecimal(Double value) {
         return value == null ? null : BigDecimal.valueOf(value);
-    }
-
-    /**
-     * 按最大长度截断字符串，避免超过列长度导致整条告警落库失败
-     *
-     * @param value     原始字符串
-     * @param maxLength 最大长度
-     * @return 截断后的字符串
-     */
-    private String truncate(String value, int maxLength) {
-        if (value == null) {
-            return null;
-        }
-        return value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
 }

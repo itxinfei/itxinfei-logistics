@@ -6,6 +6,7 @@ import com.itxinfei.logistics.config.GpsAlertSettings;
 import com.itxinfei.logistics.entity.AlarmRecord;
 import com.itxinfei.logistics.entity.LocationEntity;
 import com.itxinfei.logistics.enums.AlarmTypeEnum;
+import com.itxinfei.logistics.utils.TextTruncator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
@@ -140,7 +141,7 @@ public class GpsAlertService {
             LocalDateTime now = LocalDateTime.now();
             AlarmRecord record = new AlarmRecord();
             record.setAlarmType(AlarmTypeEnum.ETA_DEVIATION.getCode());
-            record.setAlarmContent(truncate(message, ALARM_CONTENT_MAX_LENGTH));
+            record.setAlarmContent(TextTruncator.truncate(message, ALARM_CONTENT_MAX_LENGTH));
             record.setAlarmTime(now);
             record.setStatus(0);
             record.setCreateTime(now);
@@ -181,7 +182,7 @@ public class GpsAlertService {
             LocalDateTime now = LocalDateTime.now();
             AlarmRecord record = new AlarmRecord();
             record.setAlarmType(AlarmTypeEnum.codeOfKey(alertType));
-            record.setAlarmContent(truncate(message, ALARM_CONTENT_MAX_LENGTH));
+            record.setAlarmContent(TextTruncator.truncate(message, ALARM_CONTENT_MAX_LENGTH));
             record.setAlarmTime(now);
             record.setStatus(0);
             record.setCreateTime(now);
@@ -221,21 +222,5 @@ public class GpsAlertService {
         } catch (NumberFormatException e) {
             return null;
         }
-    }
-
-    /**
-     * 按最大长度截断字符串，避免超过列长度导致整条告警落库失败
-     *
-     * @param value    原始字符串
-     * @param maxLength 最大长度
-     * @return 截断后的字符串
-     */
-    private String truncate(String value, int maxLength) {
-        if (value == null) {
-            return null;
-        }
-        // 按 code point 截断，避免 emoji/代理对被截半产生乱码（R-netty-020）
-        return value.codePointCount(0, value.length()) <= maxLength
-                ? value : value.substring(0, value.offsetByCodePoints(0, maxLength));
     }
 }

@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.jt808;
 
 import com.alibaba.fastjson2.JSON;
+import com.itxinfei.logistics.config.GpsMetrics;
 import com.itxinfei.logistics.entity.LocationEntity;
 import com.itxinfei.logistics.enums.CoordSystem;
 import com.itxinfei.logistics.enums.LocationSource;
@@ -63,6 +64,10 @@ public class Jt808Handler extends SimpleChannelInboundHandler<byte[]> {
     public Jt808Handler(RabbitSender rabbitSender) {
         this.rabbitSender = Objects.requireNonNull(rabbitSender, "rabbitSender must not be null");
     }
+
+    /** 丢帧/异常计数（R-netty-021），未装配 actuator 时为 null 且计数静默跳过 */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private GpsMetrics gpsMetrics;
 
     @Override
     public void channelActive(ChannelHandlerContext ctx) {
@@ -243,6 +248,9 @@ public class Jt808Handler extends SimpleChannelInboundHandler<byte[]> {
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         log.error("[JT808] 连接异常，关闭通道 remote={}", ctx.channel().remoteAddress(), cause);
+        if (gpsMetrics != null) {
+            gpsMetrics.channelError();
+        }
         ctx.close();
     }
 
@@ -254,6 +262,10 @@ public class Jt808Handler extends SimpleChannelInboundHandler<byte[]> {
     public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
         if (evt instanceof io.netty.handler.timeout.IdleStateEvent) {
             log.warn("[JT808] 读空闲超时，关闭连接 remote={}", ctx.channel().remoteAddress());
+            // 计数（R-netty-013/021）：与 TCP 链路同口径观测重连风暴；不做延迟关闭，理由见 NettyServerHandler
+            if (gpsMetrics != null) {
+                gpsMetrics.channelIdleClosed();
+            }
             ctx.close();
             return;
         }
