@@ -18,7 +18,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
+
+import java.time.Duration;
 
 /**
  * 订单领域事件MQ监听器
@@ -63,6 +66,10 @@ public class OrderEventMQListener {
     /** 站内信投递（《79》卡 C / MSG-02）：失败只降级告警，不阻断事件处理 */
     @Autowired
     private NotifyFeign notifyFeign;
+
+    /** 短信去重（B-2）：MQ at-least-once，崩溃重投会重复发短信；按订单+模板去重 */
+    @Autowired
+    private StringRedisTemplate redisTemplate;
 
     /**
      * 监听订单确认事件
@@ -314,7 +321,42 @@ public class OrderEventMQListener {
             }
             String content = messageTemplateService.renderOrDefault(
                     tplCode, messageTemplateService.buildOrderVars(orderDTO), fallback);
-            smsNotificationService.sendSms(mobile, content);
+
+            // B-2 短信去重：MQ 是 at-least-once，消费过程中崩溃重投会重复给客户发短信。
+            // 以「订单+模板」为幂等键，30 分钟窗口内只发一次；orderId 是全局唯一雪花 ID，
+            // 天然区分租户，无需再拼 tenantId。
+            String dedupeKey = "sms:order:" + orderId + ":" + tplCode;
+            boolean firstDelivery;
+            try {
+                Boolean acquired = redisTemplate.opsForValue()
+                        .setIfAbsent(dedupeKey, String.valueOf(System.currentTimeMillis()),
+                                Duration.ofMinutes(30));
+                firstDelivery = Boolean.TRUE.equals(acquired);
+            } catch (Exception re) {
+                // Redis 不可用不能把短信通道一起拖垮：降级为不去重，直接发送并告警
+                log.warn("[短信通知] Redis 去重不可用，本次降级直接发送: orderId={}, tplCode={}",
+                        orderId, tplCode, re);
+                smsNotificationService.sendSms(mobile, content);
+                return;
+            }
+            if (!firstDelivery) {
+                log.info("[短信通知] 订单[{}]模板[{}]在去重窗口内已发送过，跳过重复投递",
+                        orderId, tplCode);
+                return;
+            }
+            try {
+                smsNotificationService.sendSms(mobile, content);
+            } catch (Exception se) {
+                // 真发送异常才回退去重键，让 MQ 重投后还有机会补发；
+                // 注意 SmsNotificationService 对「渠道未配/未成功」只告警不抛异常，
+                // 这类「尝试过但没成功」仍占用窗口，由窗口到期后的事件再触发。
+                try {
+                    redisTemplate.delete(dedupeKey);
+                } catch (Exception de) {
+                    log.warn("[短信通知] 回退去重键失败: key={}", dedupeKey, de);
+                }
+                throw se;
+            }
         } catch (Exception e) {
             // 通知失败不影响业务主流程
             log.error("[短信通知] 订单[{}]短信发送异常", orderId, e);
