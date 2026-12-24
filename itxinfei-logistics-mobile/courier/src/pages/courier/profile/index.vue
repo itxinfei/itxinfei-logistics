@@ -39,7 +39,7 @@ import { maskPhone, maskName } from '@/common/utils/desensitive'
 import { LOGIN_PAGE } from '@/common/config'
 import { onShow } from '@dcloudio/uni-app'
 import { safeReLaunch } from '@/common/nav.js'
-import { version as appVersion } from '../../../../package.json'
+const appVersion = __APP_VERSION__
 
 const profile = ref<any>(null)
 const userStore = useUserStore()

@@ -84,7 +84,7 @@ import { LOGIN_PAGE } from '@/common/config'
 import { maskName, maskPhone } from '@/common/utils/desensitive'
 import { onShow } from '@dcloudio/uni-app'
 import { safeReLaunch } from '@/common/nav.js'
-import { version as appVersion } from '../../../../package.json'
+const appVersion = __APP_VERSION__
 
 const userStore = useUserStore()
 const userInfo = computed(() => userStore.userInfo)

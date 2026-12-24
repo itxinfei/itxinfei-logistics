@@ -1,6 +1,9 @@
 import { defineConfig, loadEnv } from 'vite'
 import uni from '@dcloudio/vite-plugin-uni'
 import { fileURLToPath, URL } from 'node:url'
+import { readFileSync } from 'node:fs'
+
+const pkg = JSON.parse(readFileSync(fileURLToPath(new URL('./package.json', import.meta.url)), 'utf8'))
 
 const DEMO_STUB = fileURLToPath(new URL('./src/demo/mock.stub.js', import.meta.url))
 
@@ -23,6 +26,11 @@ export default defineConfig(({ mode }) => {
     // 演示构建用 .env.demo 的 VITE_BASE 部署到子路径；默认根路径
     base: env.VITE_BASE || '/',
     plugins: [stripDemoLayer(mode), uni()],
+    // 版本号从 package.json 注入，避免在源码里直接 import JSON（Vite 8/rolldown
+    // 对 Vue SFC 内联脚本引用的 JSON 模块导出解析不一致）。
+    define: {
+      __APP_VERSION__: JSON.stringify(pkg.version),
+    },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
