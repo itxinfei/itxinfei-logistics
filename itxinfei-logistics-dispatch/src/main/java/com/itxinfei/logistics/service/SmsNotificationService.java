@@ -47,8 +47,8 @@ public class SmsNotificationService {
      * @param content 短信内容
      */
     public void sendSms(String mobile, String content) {
-        // 1. 日志记录（手机号脱敏）
-        log.info("[短信通知] 收件人: {}, 内容: {}", maskMobile(mobile), content);
+        // 1. 日志记录（手机号脱敏；内容只留前 60 字，避免整段含姓名/地址/单号的正文进日志，R-dispatch-0017）
+        log.info("[短信通知] 收件人: {}, 内容摘要: {}", maskMobile(mobile), abbreviate(content));
 
         if (smsChannels == null || smsChannels.isEmpty()) {
             log.info("[短信通知] 未配置短信渠道，仅记录日志");
@@ -83,5 +83,20 @@ public class SmsNotificationService {
             return "****";
         }
         return mobile.substring(0, 3) + "****" + mobile.substring(mobile.length() - 4);
+    }
+
+    /**
+     * 短信正文摘要：超过 60 字只留前 60 字并标注总长。
+     *
+     * <p>用于日志兜底场景保留可排查线索，同时不把完整正文（常含收件人姓名、地址、单号）写进日志文件。</p>
+     */
+    static String abbreviate(String content) {
+        if (content == null) {
+            return "";
+        }
+        if (content.length() <= 60) {
+            return content;
+        }
+        return content.substring(0, 60) + "…(共 " + content.length() + " 字)";
     }
 }

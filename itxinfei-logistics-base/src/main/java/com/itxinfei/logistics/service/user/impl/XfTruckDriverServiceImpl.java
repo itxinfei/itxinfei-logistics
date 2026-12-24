@@ -26,6 +26,11 @@ public class XfTruckDriverServiceImpl extends ServiceImpl<XfTruckDriverMapper, X
 
     @Override
     public XfTruckDriver saveTruckDriver(XfTruckDriver xfTruckDriver) {
+        // userId 为空时 eq(userId, null) 恒不命中，saveOrUpdate 会变纯 insert：
+        // 前端漏传 userId 就会产生无账号孤儿司机档案（R-base-007）
+        if (xfTruckDriver.getUserId() == null) {
+            throw new IllegalArgumentException("司机档案必须绑定账号 userId");
+        }
         XfTruckDriver existing = baseMapper.selectOne(new LambdaQueryWrapper<XfTruckDriver>()
                 .eq(XfTruckDriver::getUserId, xfTruckDriver.getUserId()));
         if (existing != null) {

@@ -183,8 +183,12 @@ public class DriverController {
 
     @GetMapping("/findAll")
     public List<TruckDriverDto> findAll(@RequestParam(name = "ids", required = false) List<String> ids) {
+        List<Long> idList = IdConverter.toLongList(ids);
         LambdaQueryWrapper<XfTruckDriver> wrapper = new LambdaQueryWrapper<>();
-        wrapper.in(XfTruckDriver::getId, IdConverter.toLongList(ids));
+        // 空集合必须短路：MP 对空 in 会生成 `id IN ()`，MySQL 直接 1064（R-base-005）
+        if (idList != null && !idList.isEmpty()) {
+            wrapper.in(XfTruckDriver::getId, idList);
+        }
         return truckDriverService.list(wrapper).stream()
                 .map(this::toDriverDto)
                 .toList();

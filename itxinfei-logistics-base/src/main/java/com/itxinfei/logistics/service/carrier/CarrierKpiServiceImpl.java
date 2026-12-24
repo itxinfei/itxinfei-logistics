@@ -41,14 +41,19 @@ public class CarrierKpiServiceImpl extends ServiceImpl<CarrierKpiMonthMapper, Ca
     @Autowired
     private XfCarrierMapper carrierMapper;
 
+    /** 单批行数上限（与分页每页上限同口径，防超大 List 造成长事务/DB 压力，R-base-004） */
+    private static final int MAX_BATCH_ROWS = 500;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int batchSave(List<CarrierKpiDto> rows, Long operatorId) {
         if (rows == null || rows.isEmpty()) {
             return 0;
         }
-        LocalDateTime now = LocalDateTime.now();
-        int saved = 0;
+        if (rows.size() > MAX_BATCH_ROWS) {
+            throw new IllegalArgumentException("单批最多 " + MAX_BATCH_ROWS + " 行");
+        }
+        // 先做全量校验，任一非法即整体不落（覆盖式写入的既有口径）
         for (CarrierKpiDto dto : rows) {
             if (dto == null || dto.getCarrierId() == null) {
                 throw new IllegalArgumentException("承运商id不能为空");
@@ -56,21 +61,38 @@ public class CarrierKpiServiceImpl extends ServiceImpl<CarrierKpiMonthMapper, Ca
             if (StringUtils.isBlank(dto.getStatMonth())) {
                 throw new IllegalArgumentException("统计月份不能为空");
             }
-            String statMonth;
             try {
-                statMonth = YearMonth.parse(dto.getStatMonth().trim()).toString();
+                YearMonth.parse(dto.getStatMonth().trim());
             } catch (Exception e) {
                 throw new IllegalArgumentException("月份格式应为 yyyy-MM");
             }
+        }
 
-            CarrierKpiMonth existing = lambdaQuery()
-                    .eq(CarrierKpiMonth::getStatMonth, statMonth)
-                    .eq(CarrierKpiMonth::getCarrierId, dto.getCarrierId())
-                    .one();
+        LocalDateTime now = LocalDateTime.now();
+
+        // 批量预载，消除循环内逐行 selectOne/selectById 的 N+1（R-base-004）：
+        // 1) 既有快照行：按 (月份, 承运商) 装 Map；2) 承运商名称：一次 selectBatchIds
+        List<String> months = rows.stream().map(d -> YearMonth.parse(d.getStatMonth().trim()).toString()).distinct().toList();
+        List<Long> carrierIds = rows.stream().map(CarrierKpiDto::getCarrierId).distinct().toList();
+        Map<String, CarrierKpiMonth> existingMap = new LinkedHashMap<>();
+        for (CarrierKpiMonth row : baseMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<CarrierKpiMonth>()
+                .in(CarrierKpiMonth::getStatMonth, months)
+                .in(CarrierKpiMonth::getCarrierId, carrierIds))) {
+            existingMap.put(row.getStatMonth() + "|" + row.getCarrierId(), row);
+        }
+        Map<Long, String> carrierNames = new LinkedHashMap<>();
+        for (XfCarrier carrier : carrierMapper.selectBatchIds(carrierIds)) {
+            carrierNames.put(carrier.getId(), carrier.getName());
+        }
+
+        int saved = 0;
+        for (CarrierKpiDto dto : rows) {
+            String statMonth = YearMonth.parse(dto.getStatMonth().trim()).toString();
+            CarrierKpiMonth existing = existingMap.get(statMonth + "|" + dto.getCarrierId());
             CarrierKpiMonth entity = existing == null ? new CarrierKpiMonth() : existing;
             entity.setStatMonth(statMonth);
             entity.setCarrierId(dto.getCarrierId());
-            entity.setCarrierName(resolveCarrierName(dto.getCarrierId(), dto.getCarrierName()));
+            entity.setCarrierName(resolveCarrierName(dto.getCarrierId(), dto.getCarrierName(), carrierNames));
             entity.setTaskCount(nvl(dto.getTaskCount()));
             entity.setOnTimeCount(nvl(dto.getOnTimeCount()));
             entity.setLateCount(nvl(dto.getLateCount()));
@@ -120,9 +142,15 @@ public class CarrierKpiServiceImpl extends ServiceImpl<CarrierKpiMonthMapper, Ca
 
     @Override
     public Map<String, Object> summary(String month) {
-        String statMonth = StringUtils.isBlank(month)
-                ? YearMonth.now().toString()
-                : YearMonth.parse(month.trim()).toString();
+        // 非法月份必须转 400 语义，不能抛 DateTimeParseException 让全局兜底成 500（R-base-003）
+        String statMonth;
+        try {
+            statMonth = StringUtils.isBlank(month)
+                    ? YearMonth.now().toString()
+                    : YearMonth.parse(month.trim()).toString();
+        } catch (Exception e) {
+            throw new IllegalArgumentException("月份格式应为 yyyy-MM");
+        }
         List<CarrierKpiMonth> rows = lambdaQuery()
                 .eq(CarrierKpiMonth::getStatMonth, statMonth)
                 .list();
@@ -168,10 +196,15 @@ public class CarrierKpiServiceImpl extends ServiceImpl<CarrierKpiMonthMapper, Ca
      * <p>快照要冗余名称，是为了承运商改名/归档后历史月份仍能显示当时的名字；
      * 但调用方（web-manager）拿 name 需要额外一次远程查询，所以这里兜底补。</p>
      */
-    private String resolveCarrierName(Long carrierId, String provided) {
+    private String resolveCarrierName(Long carrierId, String provided, Map<Long, String> preloaded) {
         if (StringUtils.isNotBlank(provided)) {
             return provided;
         }
+        String name = preloaded.get(carrierId);
+        if (name != null) {
+            return name;
+        }
+        // 预载未命中（档案缺失）时回查一次，保持既有兜底语义
         XfCarrier carrier = carrierMapper.selectById(carrierId);
         return carrier == null ? null : carrier.getName();
     }

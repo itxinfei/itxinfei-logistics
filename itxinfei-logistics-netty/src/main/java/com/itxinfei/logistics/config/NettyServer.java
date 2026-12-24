@@ -149,11 +149,12 @@ public class NettyServer implements CommandLineRunner {
         } catch (Exception e) {
             log.error("Netty关闭channel失败", e);
         }
+        // 先停拉新连接，再等在途任务排空，避免发布时在途帧被直接断掉（R-netty-014）
         if (mainGroup != null) {
-            mainGroup.shutdownGracefully();
+            mainGroup.shutdownGracefully().awaitUninterruptibly(5, java.util.concurrent.TimeUnit.SECONDS);
         }
         if (subGroup != null) {
-            subGroup.shutdownGracefully();
+            subGroup.shutdownGracefully().awaitUninterruptibly(5, java.util.concurrent.TimeUnit.SECONDS);
         }
         log.info("Netty Server 已关闭");
     }

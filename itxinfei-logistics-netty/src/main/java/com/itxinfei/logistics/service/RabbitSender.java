@@ -98,6 +98,15 @@ public class RabbitSender {
 
     @PreDestroy
     public void destroy() {
+        // 等在途投递排空再退，避免发布时把已提交的轨迹消息丢掉
         sendExecutor.shutdown();
+        try {
+            if (!sendExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
+                sendExecutor.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            sendExecutor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
     }
 }

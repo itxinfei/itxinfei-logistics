@@ -91,11 +91,22 @@ public class ScopeController {
             dto.setAgencyId(IdConverter.toStr(scope.getOrgId()));
             dto.setAreaId(scope.getAreaId() == null ? null : scope.getAreaId().toString());
             if (StringUtils.isNotBlank(scope.getPolygonPoints())) {
-                List<List<Map>> points = GSON.fromJson(scope.getPolygonPoints(), List.class);
-                dto.setMutiPoints(points);
+                dto.setMutiPoints(parsePolygon(scope.getPolygonPoints()));
             }
             return dto;
         }).toList();
+    }
+
+    /**
+     * 解析多边形坐标 JSON；历史脏数据/畸形 JSON 按空多边形降级，不再直接抛异常给全局兜底成 500（R-base-006）
+     */
+    private List<List<Map>> parsePolygon(String polygonPoints) {
+        try {
+            return GSON.fromJson(polygonPoints, List.class);
+        } catch (Exception e) {
+            log.warn("[业务范围] 多边形坐标 JSON 非法，按空处理: {}", polygonPoints);
+            return null;
+        }
     }
 
     /**
@@ -149,8 +160,7 @@ public class ScopeController {
             dto.setUserId(IdConverter.toStr(scope.getCourierId()));
             dto.setAreaId(scope.getAreaId() == null ? null : scope.getAreaId().toString());
             if (StringUtils.isNotBlank(scope.getPolygonPoints())) {
-                List<List<Map>> points = GSON.fromJson(scope.getPolygonPoints(), List.class);
-                dto.setMutiPoints(points);
+                dto.setMutiPoints(parsePolygon(scope.getPolygonPoints()));
             }
             return dto;
         }).toList();

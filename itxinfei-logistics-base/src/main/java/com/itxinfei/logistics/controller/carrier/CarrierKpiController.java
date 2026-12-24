@@ -43,7 +43,8 @@ public class CarrierKpiController {
     public Result batch(@RequestBody List<CarrierKpiDto> rows,
                         @RequestParam(value = "operatorId", required = false) String operatorId) {
         try {
-            Long operator = StringUtils.isBlank(operatorId) ? null : Long.valueOf(operatorId.trim());
+            // 外部串转 Long 统一走 IdUtils（口径唯一），不再裸 valueOf（R-base-002）
+            Long operator = com.itxinfei.logistics.common.utils.IdUtils.parseOrNull(operatorId);
             int saved = carrierKpiService.batchSave(rows, operator);
             return Result.ok().put("saved", saved);
         } catch (NumberFormatException e) {

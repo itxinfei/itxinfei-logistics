@@ -74,12 +74,18 @@ public class NettyController {
             return Result.error(400, "数据来源 source 非法，可选值: MOBILE/PDA/JT808/NETTY_TCP/HTTP");
         }
         String message = JSON.toJSONString(locationEntity);
-        boolean sent = rabbitSender.sendGpsTrace(locationEntity.getBusinessId(), message);
-        if (!sent) {
-            log.error("HTTP接口方式推送位置信息到RabbitMQ失败: businessId={}", locationEntity.getBusinessId());
-            return Result.error(500, "轨迹消息投递失败，请稍后重试");
-        }
-        log.info("HTTP接口方式推送位置信息到RabbitMQ:{}", message);
+        // 异步投递：不在 Tomcat 线程上同步等 MQ（最长 5s），MQ 抖动不拖慢上报接口（R-netty-007）；
+        // 投递失败只记日志，由消费侧 DLQ/重投链路兜底，不再向调用方返回 500
+        rabbitSender.sendGpsTraceAsync(locationEntity.getBusinessId(), message)
+                .whenComplete((sent, ex) -> {
+                    if (ex != null || !Boolean.TRUE.equals(sent)) {
+                        log.error("HTTP接口方式推送位置信息到RabbitMQ失败: businessId={}",
+                                locationEntity.getBusinessId(), ex);
+                    }
+                });
+        // 报文含经纬度/手机号，不整包打日志，只留投递线索（R-netty-007）
+        log.info("HTTP接口方式已接收轨迹并提交异步投递: businessId={}, bytes={}",
+                locationEntity.getBusinessId(), message.length());
         return Result.ok();
     }
 }

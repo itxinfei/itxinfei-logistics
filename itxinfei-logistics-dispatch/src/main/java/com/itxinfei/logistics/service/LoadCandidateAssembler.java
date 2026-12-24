@@ -37,6 +37,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -149,6 +150,9 @@ public class LoadCandidateAssembler {
     public Map<Long, List<LoadVehicleCandidate>> assembleBatch(List<Long> transportLineIds, LocalDateTime now,
                                                               LoadPlanRuleConfig ruleConfig) {
         LoadPlanRuleConfig config = ruleConfig == null ? new LoadPlanRuleConfig() : ruleConfig;
+        // 每批次从零计数（R-dispatch-0016）：调度跑在 XXL-Job 复用线程上，若上一批异常未走到
+        // consumeGoodsTypeDegradedCount，ThreadLocal 里的旧值会让本批次降级数被串台。
+        goodsTypeFeignDegraded.get()[0] = 0;
         Map<Long, List<LoadVehicleCandidate>> result = new HashMap<>();
         if (transportLineIds == null || transportLineIds.isEmpty()) {
             return result;
@@ -627,7 +631,10 @@ public class LoadCandidateAssembler {
     }
 
     /**
-     * 解析车次发车时间 "HH:mm" → 当日绝对时间；非法返回 null
+     * 解析车次发车时间 "HH:mm" → 当日绝对时间；非法返回 null。
+     *
+     * <p>显式固定 Asia/Shanghai（R-dispatch-0018）：容器/机器时区不一定是东八区，
+     * 用 {@code LocalDate.now()} 会跟着宿主机走，跨零点或时区不一致时发车日会算错。</p>
      */
     private LocalDateTime parseDepartureTime(String departureTime) {
         if (StringUtils.isBlank(departureTime)) {
@@ -636,7 +643,7 @@ public class LoadCandidateAssembler {
         try {
             String[] parts = departureTime.trim().split(":");
             LocalTime time = LocalTime.of(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
-            return LocalDateTime.of(LocalDate.now(), time);
+            return LocalDateTime.of(LocalDate.now(ZoneId.of("Asia/Shanghai")), time);
         } catch (Exception e) {
             return null;
         }

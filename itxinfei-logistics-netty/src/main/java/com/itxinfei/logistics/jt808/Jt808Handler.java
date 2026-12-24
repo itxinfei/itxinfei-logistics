@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -49,8 +50,52 @@ public class Jt808Handler extends SimpleChannelInboundHandler<byte[]> {
     @Value("${jt808.terminal-map:}")
     private String terminalMap;
 
+    /** 最大活跃连接数（与既有 TCP 接入同口径，防异常终端重连风暴耗尽句柄） */
+    @Value("${jt808.max-connections:1000}")
+    private int maxConnections;
+
+    /** 当前活跃连接数 */
+    private final AtomicInteger connectionCount = new AtomicInteger(0);
+
+    /** 终端号 → 通道：同一终端重复接入时踢掉旧通道，避免轨迹双写（R-netty-012） */
+    private final Map<String, io.netty.channel.Channel> terminalChannels = new ConcurrentHashMap<>();
+
     public Jt808Handler(RabbitSender rabbitSender) {
         this.rabbitSender = Objects.requireNonNull(rabbitSender, "rabbitSender must not be null");
+    }
+
+    @Override
+    public void channelActive(ChannelHandlerContext ctx) {
+        if (connectionCount.incrementAndGet() > maxConnections) {
+            connectionCount.decrementAndGet();
+            log.warn("[JT808] 活跃连接数已达上限 {}，拒绝新连接: remote={}", maxConnections, ctx.channel().remoteAddress());
+            ctx.close();
+            return;
+        }
+        log.info("[JT808] 新连接接入: remote={}, 当前活跃连接数={}", ctx.channel().remoteAddress(), connectionCount.get());
+    }
+
+    @Override
+    public void channelInactive(ChannelHandlerContext ctx) {
+        connectionCount.decrementAndGet();
+        // 只清「仍指向本通道」的终端映射，避免误删已接管的新通道
+        terminalChannels.entrySet().removeIf(e -> e.getValue() == ctx.channel());
+        log.info("[JT808] 连接断开: remote={}, 当前活跃连接数={}", ctx.channel().remoteAddress(), connectionCount.get());
+    }
+
+    /**
+     * 同一终端重复接入时踢旧：旧通道继续收发会造成轨迹双写（R-netty-012）。
+     */
+    private void kickOldChannel(String terminalPhone, ChannelHandlerContext ctx) {
+        if (terminalPhone == null || terminalPhone.isBlank()) {
+            return;
+        }
+        io.netty.channel.Channel old = terminalChannels.put(terminalPhone, ctx.channel());
+        if (old != null && old.isActive() && old != ctx.channel()) {
+            log.warn("[JT808] 同终端重复接入，踢旧通道: phone={}, old={}, new={}",
+                    terminalPhone, old.remoteAddress(), ctx.channel().remoteAddress());
+            old.close();
+        }
     }
 
     @Override
@@ -64,9 +109,26 @@ public class Jt808Handler extends SimpleChannelInboundHandler<byte[]> {
                 Integer.toHexString(parsed.msgId()), parsed.terminalPhone(), parsed.serial(),
                 parsed.bodyLength(), ctx.channel().remoteAddress());
 
+        // 分包帧（bit13=1）：接入层不做重组，显式回「消息有误」让终端重发整包，
+        // 避免按剩余长度截断导致的消息体错位/丢失被当成正常数据入库（R-netty-011）
+        if (parsed.subpackage()) {
+            log.warn("[JT808] 分包帧暂不支持，已拒绝请终端重发整包 phone={} msgId=0x{}",
+                    parsed.terminalPhone(), Integer.toHexString(parsed.msgId()));
+            reply(ctx, parsed, 2);
+            return;
+        }
+
+        kickOldChannel(parsed.terminalPhone(), ctx);
+
         switch (parsed.msgId()) {
             case Jt808Codec.MSG_REGISTER -> {
-                // 注册：接入层不做鉴权/白名单（硬件未到，先打通链路），只回成功并记日志
+                // 注册：未配置 terminal-map 时为模拟器/联调保留回落（手机号即车辆ID）；
+                // 一旦配置了 terminal-map，未登记的终端一律拒绝，防止伪造终端接入（R-netty-003）
+                if (isTerminalUnregistered(parsed.terminalPhone())) {
+                    log.warn("[JT808] 终端未在 jt808.terminal-map 登记，注册被拒 phone={}", parsed.terminalPhone());
+                    reply(ctx, parsed, 1);
+                    return;
+                }
                 log.info("[JT808] 终端注册 phone={}", parsed.terminalPhone());
                 reply(ctx, parsed, 0);
             }
@@ -103,9 +165,10 @@ public class Jt808Handler extends SimpleChannelInboundHandler<byte[]> {
         entity.setType("truck");
         entity.setLng(String.format("%.6f", report.longitude()));
         entity.setLat(String.format("%.6f", report.latitude()));
-        // 时间：设备时钟异常时用服务端时间兜底，避免脏时间把轨迹排序打乱
+        // 时间：设备时钟异常时用服务端时间兜底，避免脏时间把轨迹排序打乱。
+        // 口径必须与消费端一致（14 位 yyyyMMddHHmmss，见 GpsLocationValidator），否则整批位置点会被判非法丢弃（R-netty-001）
         entity.setCurrentTime(report.reportTime() == null || report.reportTime().isEmpty()
-                ? java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+                ? java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
                 : report.reportTime());
         entity.setCoordSystem(CoordSystem.CGCS2000.getCode());
         entity.setSource(LocationSource.JT808.getCode());
@@ -125,6 +188,18 @@ public class Jt808Handler extends SimpleChannelInboundHandler<byte[]> {
                 ctx.executor().execute(replyTask);
             }
         });
+    }
+
+    /**
+     * 配置了 {@code jt808.terminal-map} 时，未登记的终端视为非法接入（返回 true）。
+     * 未配置映射则维持模拟器/联调口径，一律放行。
+     */
+    private boolean isTerminalUnregistered(String terminalPhone) {
+        if (terminalMap == null || terminalMap.isBlank()) {
+            return false;
+        }
+        String phone = terminalPhone == null ? "" : terminalPhone.trim();
+        return !parseTerminalMap().containsKey(phone);
     }
 
     /**

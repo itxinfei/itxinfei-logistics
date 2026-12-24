@@ -13,6 +13,7 @@ import com.xxl.job.core.context.XxlJobHelper;
 import com.xxl.job.core.handler.annotation.XxlJob;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 import java.util.List;
@@ -36,6 +37,14 @@ public class DispatchTask {
     @Autowired
     @Lazy
     private IScheduleJobService scheduleJobService;
+
+    /**
+     * 分片闸门开关（R-dispatch-004）：XXL-Job admin 路由策略决定本段是否必要。
+     * <p>true（默认）= 分片数 &gt; 1 时只由 0 号分片执行，防止「分片广播」下同一机构被多实例重复调度；
+     * 若 admin 明确配的是「第一个/故障转移」，本段冗余可置 false 关闭。</p>
+     */
+    @Value("${xxl.job.dispatch.shard-index-check:true}")
+    private boolean shardIndexCheck;
 
     /**
      * 执行单个机构的智能调度全链路（订单分类 → 路线规划 → 运输任务 → 车次车辆司机）
@@ -75,10 +84,10 @@ public class DispatchTask {
         // P1 #8：XXL-Job 路由策略若配成「分片广播」，同一 jobParam 会推给所有执行器实例，
         // 每个实例都会完整跑一遍同一机构的调度（重复分类/排线/配载）。
         // 约定：分片数 > 1 时只由 0 号分片执行，其余直接成功返回；分片数 = 1（含未配分片的常规部署）维持现状。
-        // 待确认：admin 侧需明确路由策略是「第一个/故障转移」（此时本段是冗余保险）还是「分片广播」（此时本段是唯一闸门）。
+        // 闸门可由 xxl.job.dispatch.shard-index-check 关闭（默认开）：待确认 admin 侧路由策略后按需调整。
         int shardIndex = XxlJobHelper.getShardIndex();
         int shardTotal = XxlJobHelper.getShardTotal();
-        if (shardTotal > 1 && shardIndex != 0) {
+        if (shardIndexCheck && shardTotal > 1 && shardIndex != 0) {
             log.info("[XXL-Job] dispatchTask 当前分片 {}/{}，非主分片，跳过本轮", shardIndex, shardTotal);
             XxlJobHelper.handleSuccess("非主分片，跳过");
             return;

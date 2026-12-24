@@ -49,7 +49,17 @@ public class GpsAlertService {
     @Autowired
     private IAlarmRecordService alarmRecordService;
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    /** Webhook 推送用：必须带超时，外部 URL 挂起不能拖死 MQ 消费线程（R-netty-002） */
+    private final RestTemplate restTemplate = buildRestTemplate();
+
+    private static RestTemplate buildRestTemplate() {
+        org.springframework.http.client.SimpleClientHttpRequestFactory factory =
+                new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        // 与 TruckBaseClient 同口径：连接 3s / 读取 5s
+        factory.setConnectTimeout(3000);
+        factory.setReadTimeout(5000);
+        return new RestTemplate(factory);
+    }
 
     /**
      * 告警内容列长度（iot_alarm_record.alarm_content 为 VARCHAR(255)）
@@ -69,12 +79,13 @@ public class GpsAlertService {
         // 1. 日志告警（始终记录）
         log.error("[GPS告警] type={}, businessId={}, message={}", alertType, businessId, message);
 
-        // 2. 落库告警（best effort：失败只 log，不影响 GPS 主消费链路）
-        persistAlarm(alertType, location, message);
-
+        // 总开关关闭时连落库一起停，避免「关了还在写表」（R-netty-017）
         if (!gpsAlertSettings.enabled()) {
             return;
         }
+
+        // 2. 落库告警（best effort：失败只 log，不影响 GPS 主消费链路）
+        persistAlarm(alertType, location, message);
 
         // 3. HTTP Webhook 推送（可选）
         String webhookUrl = gpsAlertSettings.webhookUrl();
@@ -223,6 +234,8 @@ public class GpsAlertService {
         if (value == null) {
             return null;
         }
-        return value.length() <= maxLength ? value : value.substring(0, maxLength);
+        // 按 code point 截断，避免 emoji/代理对被截半产生乱码（R-netty-020）
+        return value.codePointCount(0, value.length()) <= maxLength
+                ? value : value.substring(0, value.offsetByCodePoints(0, maxLength));
     }
 }

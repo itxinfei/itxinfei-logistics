@@ -310,6 +310,11 @@ public class BusinessOperationServiceImpl implements IBusinessOperationService {
 
     /**
      * 补偿：OMS 回写失败后取消 WORK 方案并复位运单调度标记，避免"WORK 已派车、OMS 仍入库"
+     *
+     * <p><b>已知残余风险（R-dispatch-0015，只登记不改语义）</b>：OMS 回写是逐单循环，
+     * 若在中途失败，前面已经成功的订单已是「待装车」，本方法只能取消 WORK 方案 + 复位运单调度标记，
+     * <b>无法回滚已写进 OMS 的状态</b>，会留下少量「订单已推进、计划已取消」的不一致，
+     * 只能靠对账或人工核查发现。彻底修复需要 Saga / 可靠消息等架构级改造，另行评估。</p>
      */
     private void compensateAfterOmsFailure(Long planId, List<String> orderIds) {
         try {

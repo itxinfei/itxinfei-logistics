@@ -109,7 +109,7 @@ public final class Jt808Codec {
      * @param altitude   高程（米）
      * @param speedKmh   速度（km/h）
      * @param direction  方向（0~359 度）
-     * @param reportTime 终端上报时间（yyyy-MM-dd HH:mm:ss）
+     * @param reportTime 终端上报时间（yyyyMMddHHmmss，14 位；异常时为空串）
      * @param alarmFlag  报警标志位（部标定义，本接入层原样透传）
      * @param status     车辆状态位
      */
@@ -300,7 +300,10 @@ public final class Jt808Codec {
     }
 
     /**
-     * 6 字节 BCD 时间 → yyyy-MM-dd HH:mm:ss（年份按 2000 年段补全，与部标 2000~2099 口径一致）
+     * 6 字节 BCD 时间 → yyyyMMddHHmmss（14 位，年份按 2000 年段补全，与部标 2000~2099 口径一致）。
+     *
+     * <p>必须是 14 位紧凑格式：全链路（GpsLocationValidator / 轨迹缓存 / 落库）只认这一种，
+     * 带分隔符的 dashed 串会被整批判非法丢弃（R-netty-001）。</p>
      */
     private static String decodeBcdTime(byte[] src, int offset) {
         int yy = bcdByte(src[offset]);
@@ -309,11 +312,13 @@ public final class Jt808Codec {
         int hh = bcdByte(src[offset + 3]);
         int mi = bcdByte(src[offset + 4]);
         int ss = bcdByte(src[offset + 5]);
-        if (yy < 0 || mm < 1 || mm > 12 || dd < 1 || dd > 31 || hh > 23 || mi > 59 || ss > 59) {
+        // 六个字段统一判界：非法 BCD（-1）一律拦下，避免出现 "-1" 分钟这类脏时间（R-netty-008）
+        if (yy < 0 || mm < 1 || mm > 12 || dd < 1 || dd > 31
+                || hh < 0 || hh > 23 || mi < 0 || mi > 59 || ss < 0 || ss > 59) {
             // 设备时钟异常（未校时）时不能塞脏时间，回落空串由业务侧决定是否丢弃
             return "";
         }
-        return String.format("20%02d-%02d-%02d %02d:%02d:%02d", yy, mm, dd, hh, mi, ss);
+        return String.format("20%02d%02d%02d%02d%02d%02d", yy, mm, dd, hh, mi, ss);
     }
 
     /** 单字节 BCD → 十进制，非法返回 -1 */

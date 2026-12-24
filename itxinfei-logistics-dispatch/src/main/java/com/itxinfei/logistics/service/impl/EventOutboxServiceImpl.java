@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.entity.EventOutboxEntity;
 import com.itxinfei.logistics.mapper.EventOutboxMapper;
@@ -154,6 +155,10 @@ public class EventOutboxServiceImpl implements IEventOutboxService {
 
     /**
      * 尝试发送并回写状态：成功置「已发送」；失败累加重试计数，未超限进入退避待发，超限置「发送失败」。
+     *
+     * <p>回写用 CAS 条件（id + 读出时的 status + retryCount），同一 eventId 被并发补偿/重发时
+     * 只有一方写入生效，另一方跳过，避免状态互相覆盖与重试计数重复累加（R-dispatch-002）。
+     * 说明：broker 侧的重复投递窗口仍存在，最终由消费端按订单+模板去重兜底（见 OrderEventMQListener）。</p>
      */
     private boolean trySend(EventOutboxEntity entity) {
         boolean sent;
@@ -164,28 +169,46 @@ public class EventOutboxServiceImpl implements IEventOutboxService {
             log.error("[事件待发箱] 发送调用异常: eventId={}", entity.getEventId(), e);
         }
 
+        // 先固定读出时的状态/重试数作为 CAS 条件，再构造更新体（不能边改 entity 边当条件用）
+        Integer oldStatus = entity.getStatus();
+        Integer oldRetry = entity.getRetryCount();
+
+        EventOutboxEntity update = new EventOutboxEntity();
         LocalDateTime now = LocalDateTime.now();
         if (sent) {
-            entity.setStatus(EventOutboxEntity.STATUS_SENT);
-            entity.setSentTime(now);
-            entity.setErrorMsg(null);
+            update.setStatus(EventOutboxEntity.STATUS_SENT);
+            update.setSentTime(now);
+            update.setErrorMsg(null);
         } else {
-            int retry = (entity.getRetryCount() == null ? 0 : entity.getRetryCount()) + 1;
-            entity.setRetryCount(retry);
+            int retry = (oldRetry == null ? 0 : oldRetry) + 1;
+            update.setRetryCount(retry);
             if (retry >= MAX_RETRY_COUNT) {
-                entity.setStatus(EventOutboxEntity.STATUS_FAILED);
-                entity.setNextRetryTime(null);
-                entity.setErrorMsg(truncate("发送失败，累计重试 " + retry + " 次，待人工处理"));
+                update.setStatus(EventOutboxEntity.STATUS_FAILED);
+                update.setNextRetryTime(null);
+                update.setErrorMsg(truncate("发送失败，累计重试 " + retry + " 次，待人工处理"));
                 log.error("[事件待发箱] 事件发送失败（重试超限）: eventId={}, eventType={}",
                         entity.getEventId(), entity.getEventType());
             } else {
-                entity.setStatus(EventOutboxEntity.STATUS_PENDING);
-                entity.setNextRetryTime(now.plusSeconds(backoffSeconds(retry)));
-                entity.setErrorMsg(truncate("发送失败，第 " + retry + " 次重试未完成"));
+                update.setStatus(EventOutboxEntity.STATUS_PENDING);
+                update.setNextRetryTime(now.plusSeconds(backoffSeconds(retry)));
+                update.setErrorMsg(truncate("发送失败，第 " + retry + " 次重试未完成"));
             }
         }
-        entity.setUpdateTime(now);
-        eventOutboxMapper.updateById(entity);
+        update.setUpdateTime(now);
+
+        LambdaUpdateWrapper<EventOutboxEntity> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(EventOutboxEntity::getId, entity.getId())
+                .eq(EventOutboxEntity::getStatus, oldStatus);
+        if (oldRetry == null) {
+            wrapper.isNull(EventOutboxEntity::getRetryCount);
+        } else {
+            wrapper.eq(EventOutboxEntity::getRetryCount, oldRetry);
+        }
+        int rows = eventOutboxMapper.update(update, wrapper);
+        if (rows == 0) {
+            log.warn("[事件待发箱] 记录已被并发处理，跳过本次回写: eventId={}, oldStatus={}, oldRetry={}",
+                    entity.getEventId(), oldStatus, oldRetry);
+        }
         return sent;
     }
 

@@ -1,10 +1,12 @@
 package com.itxinfei.logistics.jt808;
 
 import io.netty.bootstrap.ServerBootstrap;
+import io.netty.buffer.PooledByteBufAllocator;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoopGroup;
+import io.netty.channel.WriteBufferWaterMark;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
@@ -59,8 +61,13 @@ public class Jt808Server implements CommandLineRunner {
         ServerBootstrap bootstrap = new ServerBootstrap();
         bootstrap.group(bossGroup, workerGroup)
                 .option(ChannelOption.SO_BACKLOG, 128)
+                // 与既有 TCP 接入（NettyServer）同姿势：池化分配 + 慢终端写水位，防异常终端拖垮 EventLoop（R-netty-004）
+                .option(ChannelOption.ALLOCATOR, PooledByteBufAllocator.DEFAULT)
+                .childOption(ChannelOption.ALLOCATOR, PooledByteBufAllocator.DEFAULT)
                 .childOption(ChannelOption.SO_KEEPALIVE, true)
                 .childOption(ChannelOption.TCP_NODELAY, true)
+                .childOption(ChannelOption.WRITE_BUFFER_WATER_MARK,
+                        new WriteBufferWaterMark(32 * 1024, 64 * 1024))
                 .channel(NioServerSocketChannel.class)
                 .childHandler(new ChannelInitializer<SocketChannel>() {
                     @Override
@@ -90,11 +97,12 @@ public class Jt808Server implements CommandLineRunner {
         } catch (Exception e) {
             log.error("JT808 关闭 channel 失败", e);
         }
+        // 先停拉新连接，再等在途任务排空（发布时在途帧不直接断）（R-netty-014）
         if (bossGroup != null) {
-            bossGroup.shutdownGracefully();
+            bossGroup.shutdownGracefully().awaitUninterruptibly(5, TimeUnit.SECONDS);
         }
         if (workerGroup != null) {
-            workerGroup.shutdownGracefully();
+            workerGroup.shutdownGracefully().awaitUninterruptibly(5, TimeUnit.SECONDS);
         }
         log.info("JT/T 808 接入网关已关闭");
     }

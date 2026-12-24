@@ -74,19 +74,19 @@ class EventOutboxServiceImplTest {
     void publish_新事件_首次发送成功_置已发送() {
         when(eventOutboxMapper.selectOne(any())).thenReturn(null);
         when(eventPublisher.sendRaw(eq(EVENT_TYPE), any())).thenReturn(true);
+        when(eventOutboxMapper.update(ArgumentMatchers.<EventOutboxEntity>any(), any())).thenReturn(1);
 
         assertTrue(service.publish(cmd("e-new")));
 
-        // 同一实体对象在 insert 后被 trySend 原地修改，故此处只断言不变字段，
-        // 状态流转由下面的 updateById 断言覆盖。
+        // insert 断言不变字段；状态回写改为 CAS 条件更新（R-dispatch-002），故断言 update(entity, wrapper)。
         verify(eventOutboxMapper).insert(ArgumentMatchers.<EventOutboxEntity>argThat(e ->
                 EVENT_TYPE.equals(e.getEventType())
                         && "e-new".equals(e.getEventId())
                         && e.getTenantId() == 1L));
-        verify(eventOutboxMapper).updateById(ArgumentMatchers.<EventOutboxEntity>argThat(e ->
+        verify(eventOutboxMapper).update(ArgumentMatchers.<EventOutboxEntity>argThat(e ->
                 e.getStatus() == EventOutboxEntity.STATUS_SENT
                         && e.getSentTime() != null
-                        && e.getErrorMsg() == null));
+                        && e.getErrorMsg() == null), any());
     }
 
     @Test
@@ -98,6 +98,7 @@ class EventOutboxServiceImplTest {
 
         verify(eventOutboxMapper, never()).insert(ArgumentMatchers.<EventOutboxEntity>any());
         verify(eventPublisher, never()).sendRaw(any(), any());
+        verify(eventOutboxMapper, never()).update(ArgumentMatchers.<EventOutboxEntity>any(), any());
         verify(eventOutboxMapper, never()).updateById(ArgumentMatchers.<EventOutboxEntity>any());
     }
 
@@ -105,33 +106,34 @@ class EventOutboxServiceImplTest {
     void publish_发送失败_累加计数并进入退避待发() {
         when(eventOutboxMapper.selectOne(any())).thenReturn(null);
         when(eventPublisher.sendRaw(any(), any())).thenReturn(false);
+        when(eventOutboxMapper.update(ArgumentMatchers.<EventOutboxEntity>any(), any())).thenReturn(1);
 
         assertFalse(service.publish(cmd("e-fail")));
 
-        verify(eventOutboxMapper).updateById(ArgumentMatchers.<EventOutboxEntity>argThat(e ->
+        verify(eventOutboxMapper).update(ArgumentMatchers.<EventOutboxEntity>argThat(e ->
                 e.getStatus() == EventOutboxEntity.STATUS_PENDING
                         && e.getRetryCount() == 1
-                        && e.getNextRetryTime() != null));
+                        && e.getNextRetryTime() != null), any());
     }
 
     @Test
     void publish_重试超限_置发送失败待人工() {
-        EventOutboxEntity entity = entity("e-max", EventOutboxEntity.STATUS_PENDING, 0, LocalDateTime.now());
+        // 库里已累计 4 次：本次发送再失败即第 5 次，必须转「发送失败」待人工。
+        // 注意 R-dispatch-002 后 trySend 不再原地改 entity，重试数从库里读出的值递增。
+        EventOutboxEntity entity = entity("e-max", EventOutboxEntity.STATUS_PENDING, 4, LocalDateTime.now());
         when(eventOutboxMapper.selectOne(any())).thenReturn(entity);
         when(eventPublisher.sendRaw(any(), any())).thenReturn(false);
+        when(eventOutboxMapper.update(ArgumentMatchers.<EventOutboxEntity>any(), any())).thenReturn(1);
 
-        for (int i = 0; i < 5; i++) {
-            service.publish(cmd("e-max"));
-        }
+        assertFalse(service.publish(cmd("e-max")));
 
         ArgumentCaptor<EventOutboxEntity> captor = ArgumentCaptor.forClass(EventOutboxEntity.class);
-        verify(eventOutboxMapper, times(5)).updateById(captor.capture());
-        List<EventOutboxEntity> all = captor.getAllValues();
-        EventOutboxEntity last = all.get(4);
-        assertEquals(EventOutboxEntity.STATUS_FAILED, last.getStatus());
-        assertEquals(5, last.getRetryCount());
-        assertNotNull(last.getErrorMsg());
-        assertNull(last.getNextRetryTime());
+        verify(eventOutboxMapper).update(captor.capture(), any());
+        EventOutboxEntity written = captor.getValue();
+        assertEquals(EventOutboxEntity.STATUS_FAILED, written.getStatus());
+        assertEquals(5, written.getRetryCount());
+        assertNotNull(written.getErrorMsg());
+        assertNull(written.getNextRetryTime());
     }
 
     @Test
@@ -140,11 +142,13 @@ class EventOutboxServiceImplTest {
                 LocalDateTime.now().minusMinutes(1));
         when(eventOutboxMapper.selectList(any())).thenReturn(Collections.singletonList(due));
         when(eventPublisher.sendRaw(any(), any())).thenReturn(true);
+        when(eventOutboxMapper.update(ArgumentMatchers.<EventOutboxEntity>any(), any())).thenReturn(1);
 
         int ok = service.retryPending();
 
         assertEquals(1, ok);
-        verify(eventOutboxMapper).updateById(ArgumentMatchers.<EventOutboxEntity>argThat(e -> e.getStatus() == EventOutboxEntity.STATUS_SENT));
+        verify(eventOutboxMapper).update(ArgumentMatchers.<EventOutboxEntity>argThat(
+                e -> e.getStatus() == EventOutboxEntity.STATUS_SENT), any());
     }
 
     @Test
@@ -160,15 +164,16 @@ class EventOutboxServiceImplTest {
         EventOutboxEntity failed = entity("e-retry", EventOutboxEntity.STATUS_FAILED, 5, null);
         when(eventOutboxMapper.selectById(9L)).thenReturn(failed);
         when(eventPublisher.sendRaw(any(), any())).thenReturn(true);
+        when(eventOutboxMapper.update(ArgumentMatchers.<EventOutboxEntity>any(), any())).thenReturn(1);
 
         assertTrue(service.resend(9L));
 
-        ArgumentCaptor<EventOutboxEntity> captor = ArgumentCaptor.forClass(EventOutboxEntity.class);
-        verify(eventOutboxMapper, times(2)).updateById(captor.capture());
-        EventOutboxEntity last = captor.getAllValues().get(1);
-        assertEquals(EventOutboxEntity.STATUS_SENT, last.getStatus());
-        assertEquals(0, last.getRetryCount());
-        assertNotNull(last.getSentTime());
+        // 重置走 updateById（复位状态/重试数），发送结果回写走 CAS 条件更新（R-dispatch-002）
+        verify(eventOutboxMapper).updateById(ArgumentMatchers.<EventOutboxEntity>argThat(e ->
+                e.getStatus() == EventOutboxEntity.STATUS_PENDING && e.getRetryCount() == 0));
+        verify(eventOutboxMapper).update(ArgumentMatchers.<EventOutboxEntity>argThat(e ->
+                e.getStatus() == EventOutboxEntity.STATUS_SENT
+                        && e.getSentTime() != null), any());
     }
 
     @Test

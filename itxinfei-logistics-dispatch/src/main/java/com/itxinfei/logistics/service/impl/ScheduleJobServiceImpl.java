@@ -62,7 +62,9 @@ public class ScheduleJobServiceImpl extends ServiceImpl<ScheduleJobMapper, Sched
             orgTreeDTOS = new ArrayList<>();
         }
         List<ScheduleJobEntity> schedulerEntity = baseMapper.selectList(null);
-        Map<Long, ScheduleJobEntity> schedulerMap = schedulerEntity.stream().collect(Collectors.toMap(ScheduleJobEntity::getBusinessId, item -> item));
+        // businessId 理论上每机构一条，但存量重复时 toMap 无合并函数会直接抛 IllegalStateException 让日志查询 500（R-dispatch-0010）
+        Map<Long, ScheduleJobEntity> schedulerMap = schedulerEntity.stream()
+                .collect(Collectors.toMap(ScheduleJobEntity::getBusinessId, item -> item, (a, b) -> b));
 
         List<OrgJobTreeDTO> orgJobTreeDTOS = new ArrayList<>();
         mergeOrgJob(orgJobTreeDTOS, orgTreeDTOS, schedulerMap);
@@ -134,12 +136,21 @@ public class ScheduleJobServiceImpl extends ServiceImpl<ScheduleJobMapper, Sched
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteBatch(Long[] ids) {
+        // 空/null 直接返回：deleteByIds(空集合) 与 in(空集合) 行为不确定，前端漏传时不应产生意外删改（R-dispatch-009）
+        if (ids == null || ids.length == 0) {
+            log.warn("[定时任务] 批量删除收到空ID列表，已忽略");
+            return;
+        }
         //删除数据（原 Quartz 触发器清理已随调度面下线移除）
         baseMapper.deleteByIds(Arrays.asList(ids));
     }
 
     @Override
     public int updateBatch(Long[] ids, int status) {
+        if (ids == null || ids.length == 0) {
+            log.warn("[定时任务] 批量改状态收到空ID列表，已忽略");
+            return 0;
+        }
         ScheduleJobEntity scheduleJobEntity = new ScheduleJobEntity();
         scheduleJobEntity.setStatus(status);
         LambdaQueryWrapper<ScheduleJobEntity> wrapper = new LambdaQueryWrapper<>();

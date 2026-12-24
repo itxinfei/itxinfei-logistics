@@ -200,19 +200,22 @@ public class GoodsTypeController {
         goodsTypeService.updateById(xfGoodsType);
 
         //更新关联信息
+        // 统一覆盖口径：null=不动，空列表=清空（与 XfTruckTypeServiceImpl#updateTruckTypeWithGoodsTypes 对齐，R-base-009）
         List<Long> truckTypeIds = IdConverter.toLongList(dto.getTruckTypeIds());
-        if(truckTypeIds != null && truckTypeIds.size() > 0){
+        if (truckTypeIds != null) {
             //清理原有关联信息
-            truckTypeGoodsTypeService.delete(null,goodsTypeId);
-            //重新建立关联关系
-            List<XfTruckTypeGoodsType> list = truckTypeIds.stream().map(truckTypeId -> {
-                XfTruckTypeGoodsType xfTruckTypeGoodsType = new XfTruckTypeGoodsType();
-                xfTruckTypeGoodsType.setGoodsTypeId(goodsTypeId);//货物类型id
-                xfTruckTypeGoodsType.setTruckTypeId(truckTypeId);//车辆类型id
-                return xfTruckTypeGoodsType;
-            }).toList();
-            //批量保存货物类型和车辆类型的关联信息
-            truckTypeGoodsTypeService.batchSave(list);
+            truckTypeGoodsTypeService.delete(null, goodsTypeId);
+            if (!truckTypeIds.isEmpty()) {
+                //重新建立关联关系
+                List<XfTruckTypeGoodsType> list = truckTypeIds.stream().map(truckTypeId -> {
+                    XfTruckTypeGoodsType xfTruckTypeGoodsType = new XfTruckTypeGoodsType();
+                    xfTruckTypeGoodsType.setGoodsTypeId(goodsTypeId);//货物类型id
+                    xfTruckTypeGoodsType.setTruckTypeId(truckTypeId);//车辆类型id
+                    return xfTruckTypeGoodsType;
+                }).toList();
+                //批量保存货物类型和车辆类型的关联信息
+                truckTypeGoodsTypeService.batchSave(list);
+            }
         }
 
         dto.setId(id);

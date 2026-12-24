@@ -18,6 +18,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Map;
 
 /**
  * netty 业务处理
@@ -54,6 +56,11 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
      */
     private final ChannelGroup activeChannels = new DefaultChannelGroup(GlobalEventExecutor.INSTANCE);
 
+    /**
+     * businessId → 通道：同一设备重复接入时踢掉旧通道，避免旧连接继续上报造成轨迹重复/双写（R-netty-012）
+     */
+    private final Map<String, io.netty.channel.Channel> deviceChannels = new ConcurrentHashMap<>();
+
     private final RabbitSender rabbitSender;
 
     /**
@@ -69,24 +76,47 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
 
     @Override
     public void channelActive(ChannelHandlerContext ctx) {
-        // 连接上限保护，防止异常设备重连风暴耗尽文件句柄
-        if (activeChannels.size() >= maxConnections) {
-            log.warn("[TCP连接] 活跃连接数已达上限 {}，拒绝新连接: remote={}",
-                    maxConnections, ctx.channel().remoteAddress());
-            ctx.writeAndFlush("ERR:too-many-connections\n");
-            ctx.close();
-            return;
+        // 连接上限保护，防止异常设备重连风暴耗尽文件句柄。
+        // size+add 必须原子（DefaultChannelGroup 非线程安全），否则并发建连瞬间可突破上限（R-netty-010）
+        synchronized (activeChannels) {
+            if (activeChannels.size() >= maxConnections) {
+                log.warn("[TCP连接] 活跃连接数已达上限 {}，拒绝新连接: remote={}",
+                        maxConnections, ctx.channel().remoteAddress());
+                ctx.writeAndFlush("ERR:too-many-connections\n");
+                ctx.close();
+                return;
+            }
+            activeChannels.add(ctx.channel());
+            log.info("[TCP连接] 新连接接入: remote={}, 当前活跃连接数={}",
+                    ctx.channel().remoteAddress(), activeChannels.size());
         }
-        activeChannels.add(ctx.channel());
-        log.info("[TCP连接] 新连接接入: remote={}, 当前活跃连接数={}",
-                ctx.channel().remoteAddress(), activeChannels.size());
     }
 
     @Override
     public void channelInactive(ChannelHandlerContext ctx) {
-        activeChannels.remove(ctx.channel());
-        log.info("[TCP连接] 连接断开: remote={}, 当前活跃连接数={}",
-                ctx.channel().remoteAddress(), activeChannels.size());
+        synchronized (activeChannels) {
+            activeChannels.remove(ctx.channel());
+            log.info("[TCP连接] 连接断开: remote={}, 当前活跃连接数={}",
+                    ctx.channel().remoteAddress(), activeChannels.size());
+        }
+        // 只清「仍指向本通道」的设备映射，避免误删已接管的新通道
+        deviceChannels.entrySet().removeIf(e -> e.getValue() == ctx.channel());
+    }
+
+    /**
+     * 同一设备重复接入时踢旧：旧通道继续收发会造成同一车辆轨迹双写（R-netty-012）。
+     */
+    private void kickOldDeviceChannel(String businessId, ChannelHandlerContext ctx) {
+        if (businessId == null || businessId.isBlank()) {
+            return;
+        }
+        io.netty.channel.Channel old = deviceChannels.put(businessId, ctx.channel());
+        if (old != null && old.isActive() && old != ctx.channel()) {
+            log.warn("[TCP连接] 同设备重复接入，踢旧通道: businessId={}, old={}, new={}",
+                    businessId, old.remoteAddress(), ctx.channel().remoteAddress());
+            old.writeAndFlush("ERR:duplicated-connection\n");
+            old.close();
+        }
     }
 
     @Override
@@ -101,6 +131,9 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
             ctx.writeAndFlush("ERR:bad-request\n");
             return;
         }
+
+        // 同设备重复接入踢旧通道，避免旧连接继续上报造成轨迹双写（R-netty-012）
+        kickOldDeviceChannel(message.getBusinessId(), ctx);
 
         // 发送至 RabbitMQ：发送在专用线程池执行，EventLoop 绝不阻塞在 MQ IO 上；
         // 依据真实投递结果回 OK/ERR，发失败不再回 OK 造成轨迹静默丢失。

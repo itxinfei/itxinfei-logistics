@@ -185,12 +185,18 @@ public class RoutePlanServiceImpl extends ServiceImpl<RoutePlanMapper, RoutePlan
         if (RoutePlanEntity.STATUS_ASSIGNED == plan.getStatus()) {
             throw new XfException("排线已指派，请使用「整批撤回」而不是直接取消");
         }
-        RoutePlanEntity update = new RoutePlanEntity();
-        update.setId(id);
-        update.setStatus(RoutePlanEntity.STATUS_CANCELLED);
-        update.setRemark(reason);
-        update.setUpdateTime(new Date());
-        this.updateById(update);
+        // 条件更新（CAS）：仅当状态仍未变成已取消/已指派时才落地，避免与指派/撤回并发时把终态改掉（R-dispatch-006）。
+        // 范式与本类 markAssigned/markWithdrawn 一致。
+        LambdaUpdateWrapper<RoutePlanEntity> update = new LambdaUpdateWrapper<>();
+        update.eq(RoutePlanEntity::getId, id)
+                .ne(RoutePlanEntity::getStatus, RoutePlanEntity.STATUS_CANCELLED)
+                .ne(RoutePlanEntity::getStatus, RoutePlanEntity.STATUS_ASSIGNED)
+                .set(RoutePlanEntity::getStatus, RoutePlanEntity.STATUS_CANCELLED)
+                .set(RoutePlanEntity::getRemark, reason)
+                .set(RoutePlanEntity::getUpdateTime, new Date());
+        if (!this.update(update)) {
+            throw new XfException("排线状态已变化，请刷新后重试");
+        }
         log.info("[排线] 排线[{}]已取消：{}", plan.getPlanNo(), reason);
     }
 

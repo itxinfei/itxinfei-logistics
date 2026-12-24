@@ -3,7 +3,8 @@
 <mapper namespace="com.itxinfei.logistics.mapper.base.XfGoodsTypeMapper">
 
     <select id="findByPage" resultType="com.itxinfei.logistics.entity.base.XfGoodsType">
-        SELECT
+        <!-- DISTINCT 必须保留：下面两个 LEFT JOIN 是一对多，不去重会扇出重复行并让分页总数虚高（R-base-001） -->
+        SELECT DISTINCT
         goods_type.*
         FROM
         base_goods_type goods_type

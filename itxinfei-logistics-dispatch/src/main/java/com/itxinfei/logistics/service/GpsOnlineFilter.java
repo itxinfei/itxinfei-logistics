@@ -35,7 +35,14 @@ public class GpsOnlineFilter {
     /**
      * 判定在线车辆集合：数据源 = itxinfei-logistics-netty /trace/latestAll(type=1 车辆)。
      *
-     * <p>无心跳记录的条目按在线处理（保守放行，仅剔除明确离线的）。</p>
+     * <p><b>口径与实现一致，注意和直觉相反</b>：只有「出现在返回数据里、且心跳新鲜」
+     * （或 reportTime 缺失/解析失败）的车辆才进本集合；<b>完全不在返回数据中的车辆按离线处理</b>，
+     * 不会进集合 —— 下游 {@code LoadCapacityCalculator#checkVehicleEligibility} 会把
+     * onlineStatus 非 1 的候选判成 OFFLINE_TRUCK 直接剔除。仅当整个查询失败/返回空时才降级返回入参全集。</p>
+     *
+     * <p>R-dispatch-0013：原注释写「无心跳记录的条目按在线处理」只覆盖了「在返回里但无 reportTime」
+     * 这一种情况，与实现对「不在返回里」的处理不符，已订正。业务上是否应把「无 GPS 记录的新车」
+     * 视为可配载，属口径取舍，另行拍板，本次不改行为。</p>
      *
      * @param truckIds 待判定车辆ID集合（itxinfei-logistics-base String 边界）
      * @return 在线车辆ID子集；查询失败/为空时返回入参集合（降级不过滤）

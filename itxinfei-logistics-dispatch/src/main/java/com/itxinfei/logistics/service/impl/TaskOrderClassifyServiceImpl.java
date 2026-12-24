@@ -41,6 +41,7 @@ import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 /**
@@ -102,6 +103,11 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
      */
     @Autowired(required = false)
     private LogFeign logFeign;
+
+    /**
+     * 区划批量查询的兜底超时（秒，R-dispatch-0012）：仅用于防止 base 不可用时无限期挂住调度线程。
+     */
+    private static final long AREA_QUERY_TIMEOUT_SECONDS = 30L;
 
     /**
      * 百度地理编码（地址→经纬度）本地缓存：10 分钟 TTL。
@@ -167,10 +173,16 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
         // 把"100 单 × N 次逐单 Feign"收敛成"unique areaId 数 × 1 次 Feign"。
         Map<String, List<AgencyScopeDto>> agencyScopeMap = buildAgencyScopeMap(newOrderList, transferOrderList);
 
+        // 2.6) adcode -> AreaDTO 的本批缓存（R-dispatch-0011）：
+        // getStartAgencyId/getEndAgencyId 里原有一句 areaFeign.getByCode(adcode + "000000")，
+        // 逐单发一次 Feign；同一区县的多单会重复查。缓存只存「查得到」的正结果，
+        // 查不到仍走原路径逐单调（行为不变），且生命周期限本批，避免实例级缓存跨租户串数据。
+        Map<String, AreaDTO> areaByAdcodeCache = new HashMap<>();
+
         // 3) 分类（远程调用主要在拼地址/调地图，已通过 areaMap 批量 + 地图缓存去重）
         List<OrderClassifyDTO> orderClassifyDTOS = new ArrayList<>();
-        orderClassifyDTOS.addAll(classifyNewOrders(newOrderList, orgId, areaMap, agencyScopeMap));
-        orderClassifyDTOS.addAll(classifyTransferOrders(transferOrderList, orgId, areaMap, agencyScopeMap));
+        orderClassifyDTOS.addAll(classifyNewOrders(newOrderList, orgId, areaMap, agencyScopeMap, areaByAdcodeCache));
+        orderClassifyDTOS.addAll(classifyTransferOrders(transferOrderList, orgId, areaMap, agencyScopeMap, areaByAdcodeCache));
 
         // 进行订单分类
         Map<String, List<OrderClassifyDTO>> orderClassifyDTOGroup = orderClassifyDTOS.stream().collect(Collectors.groupingBy(OrderClassifyDTO::groupBy));
@@ -575,16 +587,42 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
     }
 
     /**
+     * 按 adcode 查区域，命中本批缓存则不发起 Feign（R-dispatch-0011）。
+     *
+     * <p>只缓存「查得到」的结果：查不到仍返回 null 并逐单重试，保持原有异常语义与失败可观测性；
+     * 缓存由 {@code execute()} 每批新建，方法结束即释放，不做实例级长生命周期缓存。</p>
+     */
+    private AreaDTO getByCodeCached(String adcode, Map<String, AreaDTO> cache) {
+        if (cache == null) {
+            return areaFeign.getByCode(adcode + "000000");
+        }
+        AreaDTO hit = cache.get(adcode);
+        if (hit != null) {
+            return hit;
+        }
+        AreaDTO area = areaFeign.getByCode(adcode + "000000");
+        if (area != null) {
+            cache.put(adcode, area);
+        }
+        return area;
+    }
+
+    /**
      * 一次性批量查询本批涉及的区划信息（替代原 buildFullAddress 内逐单 .get() 阻塞远程查）。
      */
     private Map<Long, AreaDTO> getAreaMap(Set<Long> areaIds) {
         try {
             CompletableFuture<Map<Long, AreaDTO>> future = XfCompletableFuture.areaMapFuture(areaFeign, null, areaIds);
-            Map<Long, AreaDTO> map = future.get();
+            // R-dispatch-0012：原来裸 get() 没有超时，base 服务挂了会一直挂着调度线程；
+            // 30s 只是兜底上限（正常批量区划查询是毫秒级），超时按失败处理并中断任务，语义与既有失败路径一致。
+            Map<Long, AreaDTO> map = future.get(AREA_QUERY_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             return map == null ? Collections.emptyMap() : map;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw exceptionHappend("地址区划查询被中断");
+        } catch (TimeoutException e) {
+            log.error("[地址区划] 批量查询超时（{}s）: areaIds={}", AREA_QUERY_TIMEOUT_SECONDS, areaIds);
+            throw exceptionHappend("地址区划查询超时");
         } catch (Exception e) {
             throw exceptionHappend("地址区划查询失败: " + e.getMessage());
         }
@@ -674,7 +712,8 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
      */
     private List<OrderClassifyDTO> classifyNewOrders(List<OrderDTO> orderList, Long orgId,
                                                      Map<Long, AreaDTO> areaMap,
-                                                     Map<String, List<AgencyScopeDto>> agencyScopeMap) {
+                                                     Map<String, List<AgencyScopeDto>> agencyScopeMap,
+                                                     Map<String, AreaDTO> areaByAdcodeCache) {
         if (CollectionUtils.isEmpty(orderList)) {
             return new ArrayList<>();
         }
@@ -684,7 +723,7 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
                 OrderClassifyDTO.OrderClassifyDTOBuilder orderBuilder = OrderClassifyDTO.builder();
                 orderBuilder.order(item);//原始订单
                 orderBuilder.startOrgId(orgId);//起始机构（当前入库网点）
-                orderBuilder.endOrgId(IdConvert.toLong(getEndAgencyId(item, areaMap, agencyScopeMap)));//目的地机构（目的地网点）
+                orderBuilder.endOrgId(IdConvert.toLong(getEndAgencyId(item, areaMap, agencyScopeMap, areaByAdcodeCache)));//目的地机构（目的地网点）
                 orderBuilder.orderType(item.getOrderType());
                 orderBuilder.currentOrgId(orgId);
                 return orderBuilder.build();
@@ -706,7 +745,8 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
      */
     private List<OrderClassifyDTO> classifyTransferOrders(List<OrderDTO> orderList, Long orgId,
                                                           Map<Long, AreaDTO> areaMap,
-                                                          Map<String, List<AgencyScopeDto>> agencyScopeMap) {
+                                                          Map<String, List<AgencyScopeDto>> agencyScopeMap,
+                                                          Map<String, AreaDTO> areaByAdcodeCache) {
         if (CollectionUtils.isEmpty(orderList)) {
             return new ArrayList<>();
         }
@@ -717,8 +757,8 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
             try {
                 OrderClassifyDTO.OrderClassifyDTOBuilder orderBuilder = OrderClassifyDTO.builder();
                 orderBuilder.order(item);//原始订单
-                orderBuilder.startOrgId(IdConvert.toLong(getStartAgencyId(item, areaMap, agencyScopeMap)));//起始机构
-                orderBuilder.endOrgId(IdConvert.toLong(getEndAgencyId(item, areaMap, agencyScopeMap)));//目的地机构（目的地网点）
+                orderBuilder.startOrgId(IdConvert.toLong(getStartAgencyId(item, areaMap, agencyScopeMap, areaByAdcodeCache)));//起始机构
+                orderBuilder.endOrgId(IdConvert.toLong(getEndAgencyId(item, areaMap, agencyScopeMap, areaByAdcodeCache)));//目的地机构（目的地网点）
                 orderBuilder.orderType(item.getOrderType());
                 orderBuilder.currentOrgId(orgId);
                 return orderBuilder.build();
@@ -739,7 +779,8 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
      * @return
      */
     private String getStartAgencyId(OrderDTO order, Map<Long, AreaDTO> areaMap,
-                                    Map<String, List<AgencyScopeDto>> agencyScopeMap) {
+                                    Map<String, List<AgencyScopeDto>> agencyScopeMap,
+                                    Map<String, AreaDTO> areaByAdcodeCache) {
         // 根据当前订单获取发件人地址详细信息，包含省市区
         String address = senderFullAddress(order, areaMap);
         if(StringUtils.isBlank(address)){
@@ -770,7 +811,7 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
         String adcode = (String) map.get("adcode");
 
         // 根据adcode（区域编码）查询我们系统中的区域信息
-        AreaDTO area = areaFeign.getByCode(adcode + "000000");
+        AreaDTO area = getByCodeCached(adcode, areaByAdcodeCache);
         if(area == null){
             throw exceptionHappend("没有查询到区域数据");
         }
@@ -873,7 +914,8 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
      * @return
      */
     private String getEndAgencyId(OrderDTO order, Map<Long, AreaDTO> areaMap,
-                                  Map<String, List<AgencyScopeDto>> agencyScopeMap) {
+                                  Map<String, List<AgencyScopeDto>> agencyScopeMap,
+                                  Map<String, AreaDTO> areaByAdcodeCache) {
         // 根据当前订单获取收件人地址详细信息，包含省市区，例如：北京市昌平区建材城西路金燕龙办公楼
         String address = receiverFullAddress(order, areaMap);
         if(StringUtils.isBlank(address)){
@@ -904,7 +946,7 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
         String adcode = (String) map.get("adcode");
 
         // 根据adcode（区域编码）查询我们系统中的区域信息
-        AreaDTO area = areaFeign.getByCode(adcode + "000000");
+        AreaDTO area = getByCodeCached(adcode, areaByAdcodeCache);
         if(area == null){
             throw exceptionHappend("没有查询到区域数据");
         }

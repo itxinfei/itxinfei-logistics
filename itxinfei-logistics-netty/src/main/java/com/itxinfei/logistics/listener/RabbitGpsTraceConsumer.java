@@ -154,10 +154,11 @@ public class RabbitGpsTraceConsumer {
     // ===== A18 最小集（与《10》R2-3 轨迹防伪造硬闸对齐）：车辆标识实存校验 =====
 
     /**
-     * 校验开关：dev 默认关（base_truck 无种子数据，开校验会拒收联调报文，误伤现状）；
-     * 生产上线经 Nacos itxinfei-logistics-netty.yml 置 true 生效（《69》A18：上线前完成的最小集）。
+     * 校验开关：默认开启（R-netty-003，2026-12 拍板收口），伪造车辆轨迹直接进入拒收路径；
+     * 确需联调放行时经 Nacos/环境变量 {@code gps.truck-id-check.enabled=false} 显式关闭。
+     * base 不可用时仍 fail-open 放行并告警（见 {@link #isTrustedBusinessId}），不因防御项打断正常上报。
      */
-    @Value("${gps.truck-id-check.enabled:false}")
+    @Value("${gps.truck-id-check.enabled:true}")
     private boolean truckIdCheckEnabled;
 
     /** 信任/不信任缓存 TTL：5 分钟内同车不重复远程查证（千级设备高频上报不会打爆 itxinfei-logistics-base） */

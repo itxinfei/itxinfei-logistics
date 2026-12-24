@@ -144,12 +144,31 @@ public class RabbitMQConfig {
 
     /**
      * RabbitTemplate配置
+     *
+     * <p>开启 publisher confirm（correlated）+ mandatory/returns：{@code convertAndSend} 同步返回
+     * 只代表「已交给客户端」，不代表 broker 已接收或已路由到队列；未确认/不可路由时在此告警，
+     * 避免 outbox 把实际丢失的消息记成「已发送」（R-dispatch-003）。回调为异步，不改变 sendRaw 的同步返回语义。</p>
      */
     @Bean
     public RabbitTemplate rabbitTemplate(ConnectionFactory connectionFactory,
                                          JacksonJsonMessageConverter messageConverter) {
         RabbitTemplate rabbitTemplate = new RabbitTemplate(connectionFactory);
         rabbitTemplate.setMessageConverter(messageConverter);
+        rabbitTemplate.setMandatory(true);
+        rabbitTemplate.setConfirmCallback((correlationData, ack, cause) -> {
+            if (ack) {
+                log.debug("[MQ] broker 已确认接收: {}", correlationData == null ? null : correlationData.getId());
+            } else {
+                log.error("[MQ] broker 未确认接收（消息可能已丢失，需人工核查 outbox 补偿）: " +
+                                "correlationData={}, cause={}",
+                        correlationData == null ? null : correlationData.getId(), cause);
+            }
+        });
+        rabbitTemplate.setReturnsCallback(returned -> log.error(
+                "[MQ] 消息不可路由（mandatory 触发 returns，未进任何队列）: exchange={}, routingKey={}, " +
+                        "replyCode={}, replyText={}",
+                returned.getExchange(), returned.getRoutingKey(),
+                returned.getReplyCode(), returned.getReplyText()));
         return rabbitTemplate;
     }
 

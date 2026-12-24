@@ -72,9 +72,6 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
     @Autowired(required = false)
     private MeterRegistry meterRegistry;
 
-    /** 本批次 enrichCargoCategories 降级次数。 */
-    private int enrichDegradedCount = 0;
-
     @Override
     public List<OrderLineTripsTruckDriverDTO> execute(List<OrderLineSimpleDTO> orderLineSimpleDTOS,
                                                        Long businessId, Long jobId, Long logId, Long agencyId) {
@@ -121,7 +118,8 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
 
         // ========== 阶段 2：全局运力平衡排序 + 串行 BFD ==========
         // P2-⑤ 货物 categoryCode enrich：收集全线路 goodsTypeIds → 一次 Feign → 回填
-        enrichCargoCategories(itemsByLineId);
+        // 降级计数改为方法内局部变量回传，避免实例字段在并发调度线程间串用（R-dispatch-007）
+        int enrichDegradedCount = enrichCargoCategories(itemsByLineId);
 
         // 识别"共享车辆"：同一 truckId 出现在多条线路候选池里 → 后续按配额分配
         // 先扫一次候选池，算出每个 truckId 被多少条线路引用
@@ -280,7 +278,6 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
                 p25FullyActive ? "完整生效" : "降级",
                 p25FullyActive ? "" : " ⚠️",
                 assemblerDegraded, enrichDegradedCount);
-        enrichDegradedCount = 0; // 重置 ThreadLocal 已在 consume 时完成
         return assignments;
     }
 
@@ -447,8 +444,10 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
      * <p>一个订单含多种货物类型时，取最严格者（HAZARDOUS > REFRIGERATED > FRESH/FRAGILE > GENERAL）；
      * 所有 goodsTypeId 查不到或 goodsTypeIds 为空时 fallback GENERAL。</p>
      */
-    private void enrichCargoCategories(Map<Long, List<LoadCargoItem>> itemsByLineId) {
-        if (itemsByLineId == null || itemsByLineId.isEmpty()) return;
+    private int enrichCargoCategories(Map<Long, List<LoadCargoItem>> itemsByLineId) {
+        if (itemsByLineId == null || itemsByLineId.isEmpty()) {
+            return 0;
+        }
         Set<String> allGoodsTypeIds = new LinkedHashSet<>();
         for (List<LoadCargoItem> items : itemsByLineId.values()) {
             if (items == null) continue;
@@ -461,8 +460,9 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
             }
         }
         if (allGoodsTypeIds.isEmpty()) {
-            return;
+            return 0;
         }
+        int degradedCount = 0;
         Map<String, String> categoryById = new HashMap<>();
         try {
             List<GoodsTypeDto> gts = goodsTypeFeign.findAll(new ArrayList<>(allGoodsTypeIds));
@@ -475,7 +475,7 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
                 }
             }
         } catch (Exception e) {
-            enrichDegradedCount++;
+            degradedCount++;
             if (meterRegistry != null) {
                 Counter.builder("tms.goods-category.feign.degraded")
                         .tag("location", "cargo-enrich")
@@ -485,7 +485,7 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
                         .increment();
             }
             log.warn("[C8] GoodsType.categoryCode enrich 失败（本批次第{}次降级），混装约束降级为 GENERAL: {}",
-                    enrichDegradedCount, e.getMessage());
+                    degradedCount, e.getMessage());
         }
         for (List<LoadCargoItem> items : itemsByLineId.values()) {
             if (items == null) continue;
@@ -494,6 +494,7 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
                 item.setCategoryCode(resolveStrictestCategory(item.getGoodsTypeIds(), categoryById));
             }
         }
+        return degradedCount;
     }
 
     /**

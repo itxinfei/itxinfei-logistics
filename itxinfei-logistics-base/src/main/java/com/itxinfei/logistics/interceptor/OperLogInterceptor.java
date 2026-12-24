@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.interceptor;
 
 import com.itxinfei.logistics.common.audit.AuditObjects;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.entity.SysOperationLog;
 import com.itxinfei.logistics.mapper.SysOperationLogMapper;
 import jakarta.servlet.http.HttpServletRequest;
@@ -62,7 +63,7 @@ public class OperLogInterceptor implements HandlerInterceptor {
             row.setRequestUri(uri);
             row.setRequestMethod(method);
             row.setIp(clientIp(request));
-            row.setOperatorId(parseLong(request.getHeader("userid")));
+            row.setOperatorId(IdUtils.parseOrNull(request.getHeader("userid")));
             row.setOperatorName("");
             boolean failed = ex != null || response.getStatus() >= 400;
             row.setStatus(failed ? 0 : 1);
@@ -77,17 +78,6 @@ public class OperLogInterceptor implements HandlerInterceptor {
             logMapper.insert(row);
         } catch (Exception e) {
             log.warn("操作日志落库失败（不影响业务）: {}", e.getMessage());
-        }
-    }
-
-    private Long parseLong(String s) {
-        if (!StringUtils.hasText(s)) {
-            return null;
-        }
-        try {
-            return Long.parseLong(s.trim());
-        } catch (NumberFormatException e) {
-            return null;
         }
     }
 

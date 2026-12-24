@@ -36,6 +36,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * GPS告警查询与处置接口
@@ -69,6 +70,36 @@ public class AlarmController {
 
     @Autowired
     private TruckBaseClient truckBaseClient;
+
+    /** 车牌展示缓存 TTL：60s 内同车不重复远程查（R-netty-006） */
+    private static final long PLATE_CACHE_TTL_MS = 60_000L;
+
+    /** 车牌缓存容量上限，超限整体清空（防伪造/异常 ID 撑爆内存） */
+    private static final int PLATE_CACHE_MAX = 5000;
+
+    private final Map<Long, PlateEntry> plateCache = new ConcurrentHashMap<>();
+
+    /**
+     * 带缓存的车牌查询（display-only，fail-open）：命中直接用，未命中才走 base；
+     * 查不到（null）也缓存，避免不存在的 ID 反复穿透。
+     */
+    private String resolvePlateCached(Long truckId) {
+        long now = System.currentTimeMillis();
+        PlateEntry entry = plateCache.get(truckId);
+        if (entry != null && now - entry.at < PLATE_CACHE_TTL_MS) {
+            return entry.plate;
+        }
+        if (plateCache.size() >= PLATE_CACHE_MAX) {
+            plateCache.clear();
+        }
+        String plate = truckBaseClient.truckPlate(String.valueOf(truckId));
+        plateCache.put(truckId, new PlateEntry(plate, now));
+        return plate;
+    }
+
+    /** 车牌缓存项（plate 可为 null，表示已查证不存在） */
+    private record PlateEntry(String plate, long at) {
+    }
 
     /**
      * GPS/系统告警统一入口（《79》卡 H-2：ETA 偏离告警走同一落库与去重口径）
@@ -122,12 +153,12 @@ public class AlarmController {
         wrapper.orderByDesc(AlarmRecord::getAlarmTime);
 
         IPage<AlarmRecord> result = alarmRecordService.page(new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize)), wrapper);
-        // 展示富化（display-only，fail-open）：逐行按 truckId 查车牌，
+        // 展示富化（display-only，fail-open）：按 truckId 查车牌，带 60s 本地缓存，
+        // 避免分页（pageSize 上限 200）逐行串行调 base 的 N+1 远程调用（R-netty-006）；
         // itxinfei-logistics-base 不可用/查不到时保持 null，前端回落显示 truckId，不阻断主流程
         for (AlarmRecord record : result.getRecords()) {
             if (record.getTruckId() != null) {
-                String plate = truckBaseClient.truckPlate(String.valueOf(record.getTruckId()));
-                record.setTruckPlate(plate);
+                record.setTruckPlate(resolvePlateCached(record.getTruckId()));
             }
         }
         Map<String, Object> data = new HashMap<>();

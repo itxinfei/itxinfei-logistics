@@ -94,7 +94,8 @@ public class XfCarrierServiceImpl extends ServiceImpl<XfCarrierMapper, XfCarrier
     @Override
     public IPage<XfCarrier> page(Integer page, Integer pageSize, String code, String name, Integer status) {
         int p = page == null || page < 1 ? 1 : page;
-        int ps = pageSize == null || pageSize < 1 ? 10 : Math.min(pageSize, 100);
+        // 只保留 PageQuery 统一口径（页大小上限 500），去掉本地 100 的二次封顶（R-base-018）
+        int ps = pageSize == null || pageSize < 1 ? 10 : pageSize;
         LambdaQueryWrapper<XfCarrier> wrapper = new LambdaQueryWrapper<XfCarrier>()
                 .eq(StringUtils.isNotBlank(code), XfCarrier::getCode, code)
                 .like(StringUtils.isNotBlank(name), XfCarrier::getName, name)

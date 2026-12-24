@@ -16,6 +16,10 @@ spring:
     username: ${RABBITMQ_USERNAME:xf}
     password: ${RABBITMQ_PASSWORD:123456}
     virtual-host: ${RABBITMQ_VHOST:/}
+    # 发送可靠性（R-dispatch-003）：convertAndSend 同步返回≠broker 已接收。
+    # correlated = 异步确认回调；returns = 消息不可路由（无队列绑定）时回调告警。
+    publisher-confirm-type: correlated
+    publisher-returns: true
   # 环境 dev|test|prod|docker；容器镜像由 src/main/docker/Dockerfile 的 CMD 显式指定 docker
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
@@ -186,6 +190,10 @@ xxl:
       port: ${XXL_JOB_EXECUTOR_PORT:8999}
       logpath: ${user.home}/logs/xxl-job/itxinfei-logistics-dispatch
       logretentiondays: 7
+    # dispatchTask 分片闸门（R-dispatch-004）：admin 路由策略=「分片广播」时必须保持 true，
+    # 否则同一机构会被多实例重复调度；若 admin 是「第一个/故障转移」，本段冗余可关。
+    dispatch:
+      shard-index-check: ${XXL_JOB_DISPATCH_SHARD_INDEX_CHECK:true}
 
 # 短信通知网关（可选，配置后推送订单通知到外部短信网关）
 sms:

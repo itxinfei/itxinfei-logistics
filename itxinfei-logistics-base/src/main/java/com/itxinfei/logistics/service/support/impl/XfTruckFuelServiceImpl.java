@@ -90,7 +90,10 @@ public class XfTruckFuelServiceImpl extends ServiceImpl<XfTruckFuelMapper, XfTru
         if (record.getMileage() == null || record.getMileage().signum() <= 0) {
             throw new IllegalArgumentException("行驶里程必须大于 0（百公里油耗的分母）");
         }
-        if (record.getFuelVolume() == null || record.getFuelVolume().signum() < 0) {
+        if (record.getFuelVolume() == null) {
+            throw new IllegalArgumentException("加油量不能为空");
+        }
+        if (record.getFuelVolume().signum() < 0) {
             throw new IllegalArgumentException("加油量不能为负");
         }
         if (record.getAmount() != null && record.getAmount().signum() < 0) {
