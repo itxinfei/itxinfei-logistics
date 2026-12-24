@@ -9,6 +9,7 @@ import com.itxinfei.logistics.auth.mapper.AuthUserMapper;
 import com.itxinfei.logistics.auth.mapper.CoreOrgMapper;
 import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.DTO.OrgTreeDTO;
+import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
@@ -108,9 +109,11 @@ public class OrgQueryService {
     }
 
     /**
-     * 多条件查询。key 由 Spring 默认 SimpleKey 组合全部入参，多参数组合安全不串。
+     * 多条件查询。key 由 Spring 默认 SimpleKey 组合全部入参，多参数组合安全不串；
+     * 但 sys_org 走租户隔离（不在 IGNORE_TABLES 白名单），key 必须带租户前缀，
+     * 否则同参数不同租户会互相命中对方刚写入的缓存，造成跨租户机构串数据。
      */
-    @Cacheable(cacheNames = "orgList")
+    @Cacheable(cacheNames = "orgList", key = "T(com.itxinfei.logistics.common.context.TenantContextHolder).getTenantId() + ':' + #orgType + ':' + #ids + ':' + #countyId + ':' + #parentId + ':' + #parentIds")
     public List<OrgDTO> list(Integer orgType, List<Long> ids, Long countyId,
                              Long parentId, List<Long> parentIds) {
         List<CoreOrg> orgs = orgMapper.selectList(Wrappers.<CoreOrg>lambdaQuery()
@@ -128,8 +131,9 @@ public class OrgQueryService {
     /**
      * 村级末端（VLG-02）：按归属村查自提点（orgType 可空，默认 5 PICKUP_POINT）。
      * 独立端点避免改动 {@link #list} 签名影响既有 Feign 调用方。
+     * 与 {@link #list} 同理，key 带租户前缀防跨租户串缓存。
      */
-    @Cacheable(cacheNames = "orgList")
+    @Cacheable(cacheNames = "orgList", key = "T(com.itxinfei.logistics.common.context.TenantContextHolder).getTenantId() + ':' + #orgType + ':' + #villageId")
     public List<OrgDTO> listByVillage(Integer orgType, Long villageId) {
         int type = orgType == null ? 5 : orgType;
         List<CoreOrg> orgs = orgMapper.selectList(Wrappers.<CoreOrg>lambdaQuery()
