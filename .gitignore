@@ -347,6 +347,12 @@ _shots/
 /*/AGENTS.md
 /*/CLAUDE.md
 
+# 根级内部上下文（2026-12-24 用户定）：含内网 IP/网段/Nacos ns ID/内部授权口径/发布运维流程，本地保留、不入库
+/CLAUDE.md
+/PUBLISHING.md
+# 冒烟表单脚本：明文账号口令，需先改环境变量占位，本地保留、不入库
+/deploy/ops/smoke_forms_20261222.sh
+
 # .ai/ 为本机 AI 开工入口（内网 IP / 私有需求文档索引 / 本机路径），属本地私有上下文，不入库
 .ai/
 
