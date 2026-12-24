@@ -37,21 +37,21 @@
     ├── rabbitmq-defs.json            # RabbitMQ 拓扑定义（交换机/队列/绑定）
     └── nacos-configs/               # Nacos 配置文件（yaml，逐条导入用）
         ├── MANIFEST.txt             # 配置清单
-        ├── xfwl-gateway.yml.xinfei-tms.yaml
-        ├── xfwl-auth.yaml.xinfei-tms.yaml
-        ├── xfwl-base.yml.xinfei-tms.yaml
-        ├── xfwl-oms.yml.xinfei-tms.yaml
-        ├── xfwl-work.yml.xinfei-tms.yaml
-        ├── xfwl-dispatch.yml.xinfei-tms.yaml
-        ├── xfwl-user.yml.xinfei-tms.yaml
-        ├── xfwl-netty.yml.xinfei-tms.yaml
-        ├── xfwl-optimizer.yml.xinfei-tms.yaml
-        ├── xfwl-aggregation.yml.xinfei-tms.yaml
-        ├── xfwl-file-server.yml.xinfei-tms.yaml
-        ├── xfwl-web-manager.yml.xinfei-tms.yaml
-        ├── xfwl-web-driver.yml.xinfei-tms.yaml
-        ├── xfwl-web-courier.yml.xinfei-tms.yaml
-        └── xfwl-web-customer.yml.xinfei-tms.yaml
+        ├── itxinfei-logistics-gateway.yml.xinfei-tms.yaml
+        ├── itxinfei-logistics-auth.yaml.xinfei-tms.yaml
+        ├── itxinfei-logistics-base.yml.xinfei-tms.yaml
+        ├── itxinfei-logistics-oms.yml.xinfei-tms.yaml
+        ├── itxinfei-logistics-work.yml.xinfei-tms.yaml
+        ├── itxinfei-logistics-dispatch.yml.xinfei-tms.yaml
+        ├── itxinfei-logistics-user.yml.xinfei-tms.yaml
+        ├── itxinfei-logistics-netty.yml.xinfei-tms.yaml
+        ├── itxinfei-logistics-optimizer.yml.xinfei-tms.yaml
+        ├── itxinfei-logistics-aggregation.yml.xinfei-tms.yaml
+        ├── itxinfei-logistics-file-server.yml.xinfei-tms.yaml
+        ├── itxinfei-logistics-web-manager.yml.xinfei-tms.yaml
+        ├── itxinfei-logistics-web-driver.yml.xinfei-tms.yaml
+        ├── itxinfei-logistics-web-courier.yml.xinfei-tms.yaml
+        └── itxinfei-logistics-web-customer.yml.xinfei-tms.yaml
 ```
 
 ---
@@ -93,8 +93,8 @@
 
 **方式 A：yaml 文件逐条导入**（推荐，更灵活）
 - 目录：`data/nacos-configs/`
-- 15 个 yaml（xfwl- 前缀命名 + config-list.json，2026-12-23 实测），group 统一为 `xinfei-tms`
-- 命名空间：`xinfei`（ID 见下方说明）
+- 15 个 yaml（dataId 统一为 `itxinfei-logistics-*`，group 统一为 `xinfei-tms`；2026-12-24 经 Nacos v3 OpenAPI 实读现网为 11 条，缺 4 个 web-* BFF 配置，本目录保留完整 15 条快照供新环境导入），命名空间：`xinfei`（ID 见下方说明）
+- ⚠️ 历史包络：本目录文件名早期按旧代号 `xfwl-*` 导出（2026-10-21 快照），2026-12-24 已按现网 dataId 重命名，与 `MANIFEST.txt` 一致。
 
 **方式 B：Derby 库直接还原**（快速）
 - 文件：`data/nacos-data.tar.gz`
@@ -182,7 +182,7 @@ docker exec rabbitmq rabbitmqctl list_queues name messages
 | Redis | - | 123456 |
 | Nacos 控制台 | nacos | 123456 |
 | Nacos 应用账号 | xinfei | 123456 |
-| RabbitMQ 管理台 | xinfei | 123456 |
+| RabbitMQ 管理台 | xf | 123456（2026-12-24 实测：现网唯一管理员为 xf，非 xinfei） |
 | XXL-Job 控制台 | admin | 123456 |
 | 系统登录 | admin | 123456 |
 
