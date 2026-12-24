@@ -30,11 +30,11 @@
 ├── mysql-xinfei.cnf                      # MySQL 运行参数
 ├── rabbitmq-20-xinfei.conf     # RabbitMQ 内存/磁盘水位配置
 ├── README.md                    # 本文件
-└── data/                       # 数据文件（开源分发核心）
-    ├── mysql-all-databases.sql.gz   # MySQL 全库备份（xinfei_tms + xxl_job）
-    ├── redis-data.tar.gz             # Redis 数据目录（AOF/RDB）
-    ├── nacos-data.tar.gz             # Nacos Derby 配置库（快速还原用）
-    ├── rabbitmq-defs.json            # RabbitMQ 拓扑定义（交换机/队列/绑定）
+└── data/                       # 数据文件（※ 标记的未随仓库分发，见第三节）
+    ├── mysql-all-databases.sql.gz   # MySQL 全库备份（xinfei_tms + xxl_job）  ※未分发
+    ├── redis-data.tar.gz             # Redis 数据目录（AOF/RDB）             ※未分发
+    ├── nacos-data.tar.gz             # Nacos Derby 配置库（快速还原用）      ※未分发
+    ├── rabbitmq-defs.json            # RabbitMQ 拓扑定义（交换机/队列/绑定）  ※未分发
     └── nacos-configs/               # Nacos 配置文件（yaml，逐条导入用）
         ├── MANIFEST.txt             # 配置清单
         ├── itxinfei-logistics-gateway.yml.xinfei-tms.yaml
@@ -57,6 +57,21 @@
 ---
 
 ## 三、数据文件说明
+
+> ⚠️ **先说清楚：本节提到的 4 个备份文件都没有随仓库分发。**
+>
+> | 文件 | 状态 |
+> |---|---|
+> | `data/mysql-all-databases.sql.gz` | 未分发（`.gitignore`: `*.sql.gz`） |
+> | `data/redis-data.tar.gz` | 未分发（`.gitignore`: `*.tar.gz`） |
+> | `data/nacos-data.tar.gz` | 未分发（`.gitignore`: `*.tar.gz`） |
+> | `data/rabbitmq-defs.json` | 未分发（`.gitignore`: `/docs/**/*.json`） |
+>
+> 原因：这 4 个是**运行环境的实数据导出**，含真实业务数据（手机号、地址、运单）与运行态口令，公开即泄露。
+>
+> **随仓库分发的只有 `data/nacos-configs/` 下的 15 个 yaml**，且口令已全部脱敏为 `${VAR:默认值}` 占位。
+>
+> 需要备份数据时，请按下面各节给出的「导出方式」从**你自己的运行环境**生成对应文件，再放回 `data/`。
 
 ### 3.1 MySQL 全库备份
 
@@ -132,6 +147,10 @@
 ## 四、快速还原（3 步）
 
 > 前提：已按 `docker-compose.infra.yml` 启动好中间件容器，且数据目录挂载在 `/data/` 下。
+>
+> ⚠️ 本节命令用到的 `mysql-all-databases.sql.gz`、`nacos-data.tar.gz`、`rabbitmq-defs.json` **都没有随仓库分发**，
+> 需要先从你自己的环境导出（见第三节）。**克隆仓库后开箱即用的只有第 2 步的「方式 A：yaml 逐条导入」**，
+> 所以新环境推荐走方式 A，第 1、3 步的备份文件按需自行生成。
 
 ### 第 1 步：导入 MySQL
 
