@@ -27,6 +27,7 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -90,6 +91,20 @@ public class RabbitGpsTraceConsumer {
      */
     private static final String REDIS_KEY_FENCE_COUNTER = "xf:logistics:gps:fence:cnt:";
     private static final String REDIS_KEY_ARRIVAL_STAMPED = "xf:logistics:gps:arrival:stamped:";
+
+    /**
+     * 心跳离线扫描的分布式租约键（A-1）。
+     *
+     * <p>{@link #scanOfflineTrucks()} 是 {@code @Scheduled}，netty 容器每实例各跑一份：
+     * 扩容/多 pod 后每个实例都会调 base 的 markOffline 并落一条 VEHICLE_OFFLINE 告警。
+     * 离线判定本身幂等，但告警会按实例数翻倍。用 Redis 租约把「全局每周期只扫一轮」钉死：
+     * 拿不到租约的实例本轮直接跳过；持锁实例宕机后租约靠 TTL 自然过期，下一轮自动接管。</p>
+     */
+    private static final String REDIS_KEY_OFFLINE_SCAN_LOCK = "xf:logistics:gps:offline-scan:lock";
+
+    /** 扫描周期（毫秒）：租约时长与之对齐，保证上一轮未结束时别的实例抢不到锁 */
+    @Value("${gps.alert.offline-scan-interval-ms:60000}")
+    private long offlineScanIntervalMs;
 
     /** 本地状态保留时长：6 小时（与 Redis TTL 同值），任务结束后不再占内存 */
     private static final long FENCE_STATE_TTL_MS = 6 * 60 * 60 * 1000L;
@@ -539,6 +554,11 @@ public class RabbitGpsTraceConsumer {
 
     @Scheduled(fixedDelayString = "${gps.alert.offline-scan-interval-ms:60000}")
     public void scanOfflineTrucks() {
+        // A-1 分布式租约：多实例部署时只让一个实例真正执行本轮扫描
+        if (!tryAcquireOfflineScanLock()) {
+            log.debug("[GPS心跳扫描] 其他实例已持有本轮租约，跳过");
+            return;
+        }
         // 系统级扫描（非某消息触发），用默认租户上下文后再调 itxinfei-logistics-base 与落离线告警
         TenantContextHolder.setTenantId(defaultTenantId);
         try {
@@ -559,6 +579,29 @@ public class RabbitGpsTraceConsumer {
             log.warn("[GPS心跳扫描] 扫描失败（已降级，不影响主流程）", e);
         } finally {
             TenantContextHolder.clear();
+        }
+    }
+
+    /**
+     * 尝试获取离线扫描租约：抢到返回 {@code true}。
+     *
+     * <p>租约时长取「扫描周期秒数」（下限 10s），且不主动删除、只靠 TTL 过期——
+     * 这样全局每个扫描周期最多只有一轮真实扫描，同时实例宕机后下一轮能被别的实例接管。
+     * Redis 未装配或抖动时降级为直接执行（本进程单实例口径，与围栏计数的降级口径一致）。</p>
+     */
+    private boolean tryAcquireOfflineScanLock() {
+        if (redisTemplate == null) {
+            log.debug("[GPS心跳扫描] Redis 未装配，跳过分布式租约（本地单实例口径）");
+            return true;
+        }
+        long leaseSeconds = Math.max(10L, offlineScanIntervalMs / 1000L);
+        try {
+            Boolean acquired = redisTemplate.opsForValue().setIfAbsent(
+                    REDIS_KEY_OFFLINE_SCAN_LOCK, "1", Duration.ofSeconds(leaseSeconds));
+            return Boolean.TRUE.equals(acquired);
+        } catch (Exception e) {
+            log.warn("[GPS心跳扫描] 分布式租约不可用，本次直接执行（降级）", e);
+            return true;
         }
     }
 
