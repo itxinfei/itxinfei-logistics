@@ -171,7 +171,8 @@ const openAgreement = (type: 'user' | 'privacy') => {
 
 // 记住账号（《70》§3.4.1）：成功登录后保留账号，下次自动回填
 // 三端同源 H5 演示站按端隔离 key，避免 localStorage 互相覆盖；旧共用 key 仅一次性迁移
-const REMEMBER_KEY = 'xfwl_remember_account_courier'
+const REMEMBER_KEY = 'itxinfei_logistics_remember_account_courier'
+// 旧版共用 remember 键（三端同源时按端隔离前的形态），仅用于兼容读取，不写入
 const LEGACY_REMEMBER_KEY = 'xfwl_remember_account'
 const remember = ref(false)
 let savedAccount = uni.getStorageSync(REMEMBER_KEY)

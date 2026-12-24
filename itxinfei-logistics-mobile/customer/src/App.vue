@@ -1,10 +1,14 @@
 <script>
 // 心飞物流TMS 客户端 App 入口
 import { safeReLaunch } from './common/nav.js';
+import { migrateLegacyStorage } from '@shared/storage/legacyKeys';
+import { TOKEN_KEY } from './common/config';
 export default {
   onLaunch: function () {
+    // 旧版 xfwl_* 存储键一次性迁移（ xf* → itxinfei-*），须在读取 token 前执行
+    migrateLegacyStorage();
     // 登录守卫：无 token 引导回登录页（与 driver/courier 一致）
-    const token = uni.getStorageSync('xfwl_token');
+    const token = uni.getStorageSync(TOKEN_KEY);
     if (!token) {
       // 首屏与路由初始化并发跳转时 reLaunch 会被取消并 reject，交给 safeReLaunch 静默处理
       safeReLaunch('/pages/customer/login/index');

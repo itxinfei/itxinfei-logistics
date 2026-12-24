@@ -88,5 +88,5 @@ export function trimQueue(): void {
   const list = getOfflineQueue()
   if (list.length <= OFFLINE_QUEUE_MAX) return
   const kept = list.slice(list.length - OFFLINE_QUEUE_MAX)
-  uni.setStorageSync('xfwl_offline_queue', kept)
+  uni.setStorageSync('itxinfei_logistics_offline_queue', kept)
 }

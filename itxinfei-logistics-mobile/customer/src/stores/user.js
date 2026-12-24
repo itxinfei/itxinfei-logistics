@@ -6,10 +6,11 @@
    ============================================ */
 import { defineStore } from 'pinia';
 import { profile as fetchProfile } from '../common/api/index.js';
+import { TOKEN_KEY } from '../common/config';
 
 export const useUserStore = defineStore('user', {
   state: () => ({
-    token: uni.getStorageSync('xfwl_token') || '',
+    token: uni.getStorageSync(TOKEN_KEY) || '',
     userInfo: uni.getStorageSync('userInfo') || null,
     profile: null,
   }),
@@ -20,9 +21,9 @@ export const useUserStore = defineStore('user', {
     setToken(token) {
       this.token = token || '';
       if (token) {
-        uni.setStorageSync('xfwl_token', token);
+        uni.setStorageSync(TOKEN_KEY, token);
       } else {
-        uni.removeStorageSync('xfwl_token');
+        uni.removeStorageSync(TOKEN_KEY);
       }
     },
     setUserInfo(info) {
@@ -43,7 +44,7 @@ export const useUserStore = defineStore('user', {
       this.token = '';
       this.userInfo = null;
       this.profile = null;
-      uni.removeStorageSync('xfwl_token');
+      uni.removeStorageSync(TOKEN_KEY);
       uni.removeStorageSync('userInfo');
       uni.reLaunch({ url: '/pages/customer/login/index' });
     },

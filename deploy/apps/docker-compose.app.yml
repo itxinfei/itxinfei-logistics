@@ -356,7 +356,7 @@ services:
       MANAGEMENT_HEALTH_RABBIT_ENABLED: "true"
       # RabbitMQ 在 xinfei-infra 网络，跨网走宿主 IP（rabbitmq 在 xinfei-infra_default、itxinfei-logistics-oms 在 xinfei-apps_default）
       RABBITMQ_HOST: ${DEPLOY_HOST:-192.168.20.88}
-      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-xinfei}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-xf}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
 
   itxinfei-logistics-work:

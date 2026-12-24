@@ -7,6 +7,7 @@
    ============================================ */
 
 import { isDemo, resolveDemo, DEMO_MISS } from '../../demo/mock.js';
+import { TOKEN_KEY } from '../config';
 
 // 网关前缀：
 // - H5 产物可能挂在 /app/customer/ 这类子路径（单体版 / 演示站），此时以 / 开头的地址会被
@@ -25,7 +26,7 @@ const BASE_URL =
  */
 /** 401 统一处理：清登录态跳登录（无 refreshToken，禁止静默刷新） */
 export function handle401() {
-  uni.removeStorageSync('xfwl_token');
+  uni.removeStorageSync(TOKEN_KEY);
   uni.removeStorageSync('userInfo');
   uni.reLaunch({ url: '/pages/customer/login/index' });
 }
@@ -47,7 +48,7 @@ export function request(options) {
     return Promise.resolve(mock === DEMO_MISS ? {} : mock);
   }
   return new Promise((resolve, reject) => {
-    const token = uni.getStorageSync('xfwl_token') || '';
+    const token = uni.getStorageSync(TOKEN_KEY) || '';
     // loading 参数：调用方传 { loading: true } 时统一提示（finally 兜底关闭）
     const loading = !!(options && options.loading);
     if (loading) uni.showLoading({ title: '加载中...' });

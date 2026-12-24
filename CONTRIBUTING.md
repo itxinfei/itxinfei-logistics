@@ -30,7 +30,7 @@
 - **模块归属**：订单 → `itxinfei-logistics-oms`、调度 → `itxinfei-logistics-dispatch`、作业 → `itxinfei-logistics-work`、基础 → `itxinfei-logistics-base`、轨迹 → `itxinfei-logistics-netty`，严禁跨模块写业务
 - 不过度设计：只做直接需要的事
 - SQL 与种子数据不进仓库，涉及数据结构变更请在 Issue 中说明方案
-- **站点地址不要改回旧值**：官网和演示页是同一个站点，两个域名同路径各一份 —— GitHub Pages `itxinfei.github.io/itxinfei-logistics/`（仓库改名 `itxinfei/itxinfei-logistics` 后的新前缀；旧 `itxinfei.github.io/itxinfei-logistics/` 由 user 站点仓跳转过渡）、Cloudflare `itxinfei-logistics.pages.dev/itxinfei-logistics/`（镜像，前缀待 CF 关闭 Git 自动部署后统一）；后台演示在 `demo/admin/`，App 演示在 `demo/app/<端>/`。移动端三端与 admin 演示构建统一用相对 base `./`，同一份产物可挂任意子路径；官网 Astro 因不支持文档相对 base，GitHub 侧用 `/itxinfei-logistics/` 绝对前缀。不要再把演示页写回独立仓库 `itxinfei.github.io/itxinfei-logistics-demo/` 或 `xfwl-demo.pages.dev/`，也不要写回旧仓库名 `github.com/itxinfei/xinfei-tms`。原因见 `AGENTS.md`「站点地址约定」
+- **站点地址不要改回旧值**：官网和演示页是同一个站点，两个域名同路径各一份 —— GitHub Pages `itxinfei.github.io/itxinfei-logistics/`（仓库改名 `itxinfei/itxinfei-logistics` 后的新前缀；旧 `itxinfei.github.io/itxinfei-logistics/` 由 user 站点仓跳转过渡）、Cloudflare `itxinfei-logistics.pages.dev/itxinfei-logistics/`（镜像，前缀待 CF 关闭 Git 自动部署后统一）；后台演示在 `demo/admin/`，App 演示在 `demo/app/<端>/`。移动端三端与 admin 演示构建统一用相对 base `./`，同一份产物可挂任意子路径；官网 Astro 因不支持文档相对 base，GitHub 侧用 `/itxinfei-logistics/` 绝对前缀。不要再把演示页写回独立仓库 `itxinfei.github.io/itxinfei-logistics-demo/` 或 `itxinfei-logistics-demo.pages.dev/`，也不要写回旧仓库名 `github.com/itxinfei/xinfei-tms`。原因见 `AGENTS.md`「站点地址约定」
 
 ## 4. PR 流程
 

@@ -82,5 +82,5 @@ export async function flushQueue() {
 export function trimQueue() {
   const list = getOfflineQueue()
   if (list.length <= OFFLINE_QUEUE_MAX) return
-  uni.setStorageSync('xfwl_offline_queue', list.slice(list.length - OFFLINE_QUEUE_MAX))
+  uni.setStorageSync('itxinfei_logistics_offline_queue', list.slice(list.length - OFFLINE_QUEUE_MAX))
 }

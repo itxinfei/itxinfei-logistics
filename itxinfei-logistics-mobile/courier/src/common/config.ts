@@ -20,7 +20,9 @@ export const AUTH_BASE = GATEWAY + '/auth'
 // 轨迹 / 定位前缀（免鉴权）
 export const NETTY_BASE = GATEWAY + '/netty-service'
 
-export const TOKEN_KEY = 'xfwl_token'
+// 本地存储键（2026-12-24 品牌统一：xfwl_* → itxinfei_logistics_*；旧键由 @shared/storage/legacyKeys 一次性迁移）
+export const TOKEN_KEY = 'itxinfei_logistics_token'
+export const USER_INFO_KEY = 'itxinfei_logistics_user_info'
 export const TOKEN_HEADER = 'token'
 // 企业编码（登录必填，后端 LoginParamDTO 校验 @NotBlank；种子租户见 pd_auth_多租户重建_20261009.sql）
 export const TENANT_CODE = 'xinfei'

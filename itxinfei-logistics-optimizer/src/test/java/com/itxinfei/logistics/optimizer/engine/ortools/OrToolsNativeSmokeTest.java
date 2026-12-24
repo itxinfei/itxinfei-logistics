@@ -15,7 +15,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 原生库 smoke test 默认跳过；本地/镜像验证时显式加 -Dxfwl.test.ortools.native=true。
+ * 原生库 smoke test 默认跳过；本地/镜像验证时显式加 -Ditxinfei-logistics.test.ortools.native=true。
  */
 class OrToolsNativeSmokeTest {
 

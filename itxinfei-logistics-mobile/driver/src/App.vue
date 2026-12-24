@@ -1,9 +1,13 @@
 <script>
 // 启动守卫：无 token 跳司机端登录页
 import { safeReLaunch } from './common/nav.js'
+import { migrateLegacyStorage } from '@shared/storage/legacyKeys'
+import { TOKEN_KEY } from './common/config'
 export default {
   onLaunch: function () {
-    const token = uni.getStorageSync('xfwl_token')
+    // 旧版 xfwl_* 存储键一次性迁移（ xf* → itxinfei-*），须在读取 token 前执行
+    migrateLegacyStorage()
+    const token = uni.getStorageSync(TOKEN_KEY)
     if (!token) {
       // 首屏与路由初始化并发跳转时 reLaunch 会被取消并 reject，交给 safeReLaunch 静默处理
       safeReLaunch('/pages/driver/login/index')

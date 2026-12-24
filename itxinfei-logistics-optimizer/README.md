@@ -120,7 +120,7 @@ mvn -pl itxinfei-logistics-optimizer test
 
 # 显式执行本机 OR-Tools 原生库 smoke test
 mvn -pl itxinfei-logistics-optimizer -Dtest=OrToolsNativeSmokeTest \
-  -DargLine=-Dxfwl.test.ortools.native=true test
+  -DargLine=-Ditxinfei-logistics.test.ortools.native=true test
 ```
 
 本地禁用 Nacos 启动 fat jar：

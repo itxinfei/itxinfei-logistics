@@ -10,7 +10,7 @@
 // 两者用途不同（定位/异常补传 vs 网点业务离线操作），故并存不合并，避免互相破坏。
 
 /** 队列存储键 */
-export const STAFF_OFFLINE_QUEUE_KEY = 'xfwl_staff_offline_queue'
+export const STAFF_OFFLINE_QUEUE_KEY = 'itxinfei_logistics_staff_offline_queue'
 
 /** 四类离线操作（与后端 /api/staff/outlet/offline-sync 的 opType 契约一致） */
 export type StaffOfflineOpType =
