@@ -18,6 +18,7 @@ import com.itxinfei.logistics.mapper.user.XfTruckDriverLicenseMapper;
 import com.itxinfei.logistics.service.support.IPdLicenseReminderService;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -257,7 +258,13 @@ public class XfLicenseReminderServiceImpl extends ServiceImpl<XfLicenseReminderM
         reminder.setLevel(level);
         reminder.setStatus(LicenseReminderStatus.REMINDED);
         reminder.setRemindTime(now);
-        save(reminder);
+        try {
+            save(reminder);
+        } catch (DuplicateKeyException e) {
+            // 定时任务多实例并发扫描撞唯一键：提醒已由并发方建好，跳过不重复打扰
+            log.info("[证照提醒] 并发写入触发唯一键（已存在，跳过）: sourceType={}, licenseType={}, licenseId={}",
+                    sourceType, licenseType, licenseId);
+        }
     }
 
     private void runInTenant(Long tenantId, Runnable action) {

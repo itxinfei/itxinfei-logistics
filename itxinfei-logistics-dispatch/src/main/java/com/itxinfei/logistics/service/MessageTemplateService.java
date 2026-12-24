@@ -8,6 +8,7 @@ import com.itxinfei.logistics.entity.MessageTemplate;
 import com.itxinfei.logistics.mapper.MessageTemplateMapper;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -133,13 +134,23 @@ public class MessageTemplateService {
             tpl.setCreateBy(operator);
             tpl.setCreateTime(LocalDateTime.now());
             tpl.setTenantId(tenantId);
-            messageTemplateMapper.insert(tpl);
+            try {
+                messageTemplateMapper.insert(tpl);
+            } catch (DuplicateKeyException e) {
+                // 并发新增撞 uk_tpl_code：按「编码已存在」返回业务提示，不抛 500
+                throw new IllegalArgumentException("模板编码已存在: " + tpl.getTplCode());
+            }
         } else {
             MessageTemplate exist = messageTemplateMapper.selectById(tpl.getId());
             if (exist == null) {
                 throw new IllegalArgumentException("模板不存在或已删除: " + tpl.getId());
             }
-            messageTemplateMapper.updateById(tpl);
+            try {
+                messageTemplateMapper.updateById(tpl);
+            } catch (DuplicateKeyException e) {
+                // 并发改编码撞 uk_tpl_code：说明该编码已被其他模板占用
+                throw new IllegalArgumentException("模板编码已存在: " + tpl.getTplCode());
+            }
         }
         invalidateCache();
         log.info("[消息模板] 保存成功: code={}, id={}, operator={}", tpl.getTplCode(), tpl.getId(), operator);

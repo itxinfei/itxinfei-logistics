@@ -22,6 +22,7 @@ import com.itxinfei.logistics.mapper.station.StationCheckinMapper;
 import com.itxinfei.logistics.mapper.station.WorkReceiptMapper;
 import com.itxinfei.logistics.service.station.IStationOpsService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -93,7 +94,17 @@ public class StationOpsServiceImpl implements IStationOpsService {
         entity.setRemark(StringUtils.trimToNull(dto.getRemark()));
         entity.setCreateBy(entity.getCheckinBy());
         entity.setCreateTime(LocalDateTime.now());
-        checkinMapper.insert(entity);
+        try {
+            checkinMapper.insert(entity);
+        } catch (DuplicateKeyException e) {
+            // 并发签到撞 uk_plan：回读既有记录幂等返回，不抛 500
+            StationCheckin concurrent = findCheckinByPlan(dto.getPlanId());
+            if (concurrent != null) {
+                log.info("方案[{}]并发签到触发唯一键，返回既有记录: id={}", dto.getPlanId(), concurrent.getId());
+                return concurrent;
+            }
+            throw e;
+        }
 
         // 现场分配的月台号回写方案，供后续装车/发车环节沿用同一月台口径
         if (StringUtils.isNotBlank(entity.getDockCode())) {
@@ -142,7 +153,17 @@ public class StationOpsServiceImpl implements IStationOpsService {
         entity.setToOrgId(plan.getEndOrgId());
         entity.setCreateBy(operatorId());
         entity.setCreateTime(LocalDateTime.now());
-        handoverMapper.insert(entity);
+        try {
+            handoverMapper.insert(entity);
+        } catch (DuplicateKeyException e) {
+            // 并发建交接单撞 uk_plan：回读既有单幂等返回，不抛 500
+            HandoverOrder concurrent = findHandoverByPlan(planId);
+            if (concurrent != null) {
+                log.info("方案[{}]并发建交接单触发唯一键，返回既有单: {}", planId, concurrent.getHandoverNo());
+                return concurrent;
+            }
+            throw e;
+        }
         log.info("方案[{}]创建交接单[{}]，待双方确认", plan.getPlanNo(), entity.getHandoverNo());
         return entity;
     }

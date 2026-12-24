@@ -10,6 +10,7 @@ import com.itxinfei.logistics.entity.carrier.XfCarrier;
 import com.itxinfei.logistics.mapper.carrier.CarrierKpiMonthMapper;
 import com.itxinfei.logistics.mapper.carrier.XfCarrierMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -85,7 +86,19 @@ public class CarrierKpiServiceImpl extends ServiceImpl<CarrierKpiMonthMapper, Ca
             if (existing == null) {
                 entity.setCreateBy(operatorId);
                 entity.setCreateTime(now);
-                save(entity);
+                try {
+                    save(entity);
+                } catch (DuplicateKeyException e) {
+                    // 并发批量写入撞 uk_tenant_carrier_month：另一事务已落行，转更新既有行
+                    CarrierKpiMonth concurrent = lambdaQuery()
+                            .eq(CarrierKpiMonth::getStatMonth, statMonth)
+                            .eq(CarrierKpiMonth::getCarrierId, dto.getCarrierId())
+                            .one();
+                    if (concurrent != null) {
+                        entity.setId(concurrent.getId());
+                        updateById(entity);
+                    }
+                }
             } else {
                 updateById(entity);
             }
