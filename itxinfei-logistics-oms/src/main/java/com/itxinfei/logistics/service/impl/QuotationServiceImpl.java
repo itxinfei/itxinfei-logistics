@@ -45,7 +45,10 @@ public class QuotationServiceImpl extends ServiceImpl<QuotationMapper, Quotation
     public Quotation saveQuotation(Quotation quotation, Long operator) {
         LocalDateTime now = LocalDateTime.now();
         if (quotation.getId() != null) {
-            Quotation db = getById(quotation.getId());
+            // 编辑路径锁主单行：明细是「全删重插」，并发保存同一单会互相删插导致重复/丢失明细，
+            // FOR UPDATE 让后到的事务等先提交后再读，串行化同一单的编辑（新建路径靠 uk 撞键换号兜底）
+            Quotation db = getBaseMapper().selectOne(new LambdaQueryWrapper<Quotation>()
+                    .eq(Quotation::getId, quotation.getId()).last("FOR UPDATE"));
             if (db == null) {
                 throw new IllegalArgumentException("报价单不存在");
             }

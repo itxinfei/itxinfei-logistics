@@ -70,7 +70,10 @@ public class RateCardServiceImpl extends ServiceImpl<RateCardMapper, RateCard> i
             card.setCreateBy(operator);
             card.setCreateTime(LocalDateTime.now());
         } else {
-            RateCard db = getById(card.getId());
+            // 编辑路径锁主卡行：明细是「全删重插」，并发保存同一卡会互相删插导致重复/丢失明细，
+            // FOR UPDATE 让后到的事务等先提交后再读，串行化同一卡的编辑（新建路径靠 uk_card_no 兜底）
+            RateCard db = getBaseMapper().selectOne(new LambdaQueryWrapper<RateCard>()
+                    .eq(RateCard::getId, card.getId()).last("FOR UPDATE"));
             if (db == null) {
                 throw new IllegalArgumentException("费率卡不存在或已删除");
             }
