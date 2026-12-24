@@ -43,6 +43,9 @@ class NettyServerHandlerTest {
                 .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
         NettyServerHandler h = new NettyServerHandler(sender);
         ReflectionTestUtils.setField(h, "defaultTenantId", 1L);
+        // 连接上限是 @Value 注入的护栏（生产默认 1000）：单测不配会退化成 0，
+        // channelActive 直接判定超限并 close，writeInbound 抛 ClosedChannelException
+        ReflectionTestUtils.setField(h, "maxConnections", 1000);
         return new EmbeddedChannel(h);
     }
 
