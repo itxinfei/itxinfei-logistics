@@ -51,6 +51,12 @@
             <groupId>com.alibaba.cloud</groupId>
             <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
         </dependency>
+        <!-- Feign 按服务名调用（OutletFeign name=itxinfei-logistics-auth）必须有负载均衡器，
+             否则 FactoryBean 报 "No Feign Client for loadBalancing defined"；版本由 BOM 托管 -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-loadbalancer</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.alibaba.cloud</groupId>
             <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>

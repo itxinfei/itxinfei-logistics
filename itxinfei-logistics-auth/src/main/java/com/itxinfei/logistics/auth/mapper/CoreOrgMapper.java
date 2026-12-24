@@ -85,11 +85,16 @@ public interface CoreOrgMapper extends BaseMapper<CoreOrg> {
      * 原子增减网点当前库存（K1，《107》§SPEC-3.3）。
      *
      * <p>单条 UPDATE 完成读取—计算—写回，避免「先查后改」的并发丢失更新；
-     * GREATEST 兜底不为负（异常多扣时钳到 0，不产生负库存）。租户条件由多租户插件自动追加。</p>
+     * GREATEST 兜底不为负（异常多扣时钳到 0，不产生负库存）。</p>
+     *
+     * <p>绕过租户插件：调用方是 OMS 待发箱补偿任务线程（经 Feign 走 /internal/outlet/stock），
+     * 无租户上下文，若让插件回落 tenant_id=0 将永远命中 0 行。端点受 Same-Token 保护，
+     * 叠加 Redis 事件幂等与待发箱状态机，与 selectAlertList 同口径。</p>
      *
      * @param delta 变化量（+1 入库 / -1 出库）
      * @return 影响行数；0 表示网点不存在
      */
+    @InterceptorIgnore(tenantLine = "1")
     @Update("UPDATE sys_org SET current_stock = GREATEST(current_stock + #{delta}, 0), "
             + "update_time = NOW() WHERE id = #{id}")
     int changeStock(@Param("id") Long id, @Param("delta") Integer delta);

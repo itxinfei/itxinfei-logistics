@@ -35,8 +35,13 @@ public class MybatisPlusConfig {
     }
 
     /**
-     * oms 域租户处理器：oms_ 表全部带 tenant_id，不排除任何表。
+     * oms 域租户处理器：oms_ 表全部带 tenant_id。
+     *
+     * <p>唯一例外：网点库存待发箱（K1，《107》§SPEC-3.3）。与 dispatch 的 event_outbox 同口径——
+     * 补发走 xxl-job 线程、没有租户上下文，若按线程租户（回落 0）过滤，补偿任务将永远扫不到
+     * tenant_id=1 的待发行（实测缺陷）；该表按 event_id 幂等、租户由发布方显式落库。</p>
      */
+    private static final String TABLE_OUTLET_STOCK_OUTBOX = "oms_outlet_stock_outbox";
     private static class OmsTenantLineHandler implements TenantLineHandler {
 
         @Override
@@ -51,7 +56,7 @@ public class MybatisPlusConfig {
 
         @Override
         public boolean ignoreTable(String tableName) {
-            return false;
+            return TABLE_OUTLET_STOCK_OUTBOX.equals(tableName);
         }
     }
 
