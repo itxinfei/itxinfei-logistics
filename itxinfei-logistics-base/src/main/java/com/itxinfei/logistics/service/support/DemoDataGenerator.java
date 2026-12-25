@@ -53,10 +53,9 @@ public class DemoDataGenerator {
     private static final String PREFIX_SETTLEMENT = "88";
     private static final String PREFIX_FREIGHT_BILL = "87";
 
-    /** 演示数据引用的基础档案（来自本机库现网基础数据，启动时从库里读，缺失则跳过对应字段） */
-    private static final long[] FALLBACK_ORG_IDS = {702L, 711L, 712L, 713L, 714L, 715L, 716L};
-    private static final long[] FALLBACK_TRUCK_IDS = {590L, 591L, 592L, 593L, 594L, 595L};
-    private static final long[] FALLBACK_GOODS_TYPE_IDS = {611L, 613L, 614L, 617L, 618L, 620L};
+    // R-base-015（2026-12-25 拍板"删除兜底数组"）：原 FALLBACK_ORG_IDS/TRUCK_IDS/GOODS_TYPE_IDS 已移除。
+    // 基础档案改为「库里有什么用什么」：查不到就返回空列表并 warn，由调用方的 isEmpty 分支跳过对应字段，
+    // 不再拿写死的 ID 凑数（库结构变化后那些 ID 会指向无关实体，制造错关联演示数据）。
 
     /** 收件城市样例（省市区 ID 留空，地址串写全，后台按字符串展示） */
     private static final String[][] RECEIVER_CITIES = {
@@ -120,9 +119,9 @@ public class DemoDataGenerator {
             return 0;
         }
 
-        List<Long> orgIds = loadLongIds("SELECT id FROM sys_org WHERE tenant_id = ? AND status = 1 ORDER BY id", FALLBACK_ORG_IDS, tenantId);
-        List<Long> truckIds = loadLongIds("SELECT id FROM base_truck WHERE tenant_id = ? AND status = 1 ORDER BY id", FALLBACK_TRUCK_IDS, tenantId);
-        List<Long> goodsTypeIds = loadLongIds("SELECT id FROM base_goods_type WHERE tenant_id = ? AND status = 1 ORDER BY id", FALLBACK_GOODS_TYPE_IDS, tenantId);
+        List<Long> orgIds = loadLongIds("SELECT id FROM sys_org WHERE tenant_id = ? AND status = 1 ORDER BY id", new long[0], tenantId);
+        List<Long> truckIds = loadLongIds("SELECT id FROM base_truck WHERE tenant_id = ? AND status = 1 ORDER BY id", new long[0], tenantId);
+        List<Long> goodsTypeIds = loadLongIds("SELECT id FROM base_goods_type WHERE tenant_id = ? AND status = 1 ORDER BY id", new long[0], tenantId);
         List<Long> carrierIds = loadLongIds("SELECT id FROM base_carrier WHERE tenant_id = ? AND deleted = 0 ORDER BY id", new long[0], tenantId);
 
         // 同一批数据用当天日期做随机种子，同一天重复生成结果一致，便于复盘
