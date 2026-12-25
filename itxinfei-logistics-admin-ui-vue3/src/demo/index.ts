@@ -9,8 +9,10 @@ import type { AxiosAdapter, AxiosResponse } from "axios";
 import { ElMessage, ElMessageBox, ElNotification } from "element-plus";
 
 import http from "@/utils/request";
+import router from "@/router";
 import { AuthStorage } from "@/utils/auth";
 import { resolveDemo } from "./mock";
+import demoRoutes from "./data/routes.json";
 import { isPersistent, resetDemoData } from "./store";
 
 /** 是否演示模式（构建时由 VITE_DEMO 决定，真实环境恒为 false） */
@@ -307,30 +309,77 @@ export function setupDemo(): void {
   const baseTitle = document.title.replace(/ · 演示$/, "");
   document.title = `${baseTitle} · 演示`;
 
-  const showNotice = () => {
+  // 通知实例与“本次加载是否已弹过”：整个页面生命周期最多自动弹一次，避免反复打扰
+  let noticeHandle: ReturnType<typeof ElNotification> | null = null;
+  let hasShownNotice = false;
+
+  const showNotice = () =>
     ElNotification({
       title: "在线演示环境",
       message: isPersistent()
-        ? `订单等模块可以直接新建、修改、取消，数据保存在本机浏览器，刷新不会丢；点左下角「重置演示数据」可回到样例。登录用 ${DEMO_ACCOUNT.username} / ${DEMO_ACCOUNT.password}，验证码按图片里的字符填写。`
+        ? `订单等模块可以直接新建、修改、取消，数据保存在本机浏览器，刷新不会丢；点右下角「重置演示数据」可回到样例。登录用 ${DEMO_ACCOUNT.username} / ${DEMO_ACCOUNT.password}，验证码按图片里的字符填写。`
         : `当前浏览器禁用了本地存储，改动只在本次会话内有效。登录用 ${DEMO_ACCOUNT.username} / ${DEMO_ACCOUNT.password}，验证码按图片里的字符填写。`,
       type: "info",
       duration: 5000,
       position: "bottom-right",
+      onClose: () => {
+        noticeHandle = null;
+      },
     });
+
+  // 主页口径与路由守卫 findFirstMenuPath 一致：菜单顺序里第一个可见叶子（演示样例为 /dashboard 仪表盘），
+  // 根 / 会被守卫重定向到该页；不写死路径，菜单顺序调整后自动跟随。
+  const findFirstLeafPath = (list: readonly any[], basePath = ""): string => {
+    for (const route of list ?? []) {
+      if (route?.meta?.hidden) continue;
+      const fullPath: string =
+        typeof route.path === "string" && route.path.startsWith("/")
+          ? route.path
+          : `${basePath}/${route.path ?? ""}`.replace(/\/{2,}/g, "/");
+      if (Array.isArray(route.children) && route.children.length) {
+        const childPath = findFirstLeafPath(route.children, fullPath);
+        if (childPath) return childPath;
+        continue;
+      }
+      if (fullPath && fullPath !== "/" && !fullPath.startsWith("/redirect")) return fullPath;
+    }
+    return "";
+  };
+  const homePath = findFirstLeafPath(demoRoutes) || "/dashboard";
+
+  // 路由 path 归一化：去掉 query 与末尾斜杠（登录落地可能被规范化成 /dashboard/）
+  const normalizePath = (path: string): string =>
+    (path || "/").split("?")[0].replace(/\/+$/, "") || "/";
+  const isHomePath = (path: string) => {
+    const normalized = normalizePath(path);
+    return normalized === "/" || normalized === normalizePath(homePath);
   };
 
-  // 登录页有「演示登录」按钮与账号提示，浮层反而会压住登录按钮与条款，进后台后再提示
-  const onLoginPage = () => location.hash.replace(/^#/, "").startsWith("/login");
-  setTimeout(() => {
-    if (!onLoginPage()) {
-      showNotice();
-      return;
+  const tryShowNoticeOnHome = (path: string) => {
+    if (hasShownNotice || !isHomePath(path)) return;
+    hasShownNotice = true;
+    noticeHandle = showNotice();
+  };
+
+  // 通知停留期间若离开主页，立即收起，保证其他页面不残留该浮层
+  const closeNoticeWhenLeaveHome = (path: string) => {
+    if (noticeHandle && !isHomePath(path)) {
+      noticeHandle.close();
+      noticeHandle = null;
     }
-    const onLeave = () => {
-      if (onLoginPage()) return;
-      window.removeEventListener("hashchange", onLeave);
-      setTimeout(showNotice, 600);
-    };
-    window.addEventListener("hashchange", onLeave);
-  }, 800);
+  };
+
+  // 必须用路由钩子而不是 window hashchange：登录 push、菜单点击、守卫重定向都走 pushState，
+  // 不会触发原生 hashchange；afterEach 统一覆盖登录落地、菜单切换、前进后退与刷新后的首次导航。
+  // setupDemo 早于 app.use(router) 执行，这里注册的 afterEach 能收到首次导航。
+  router.afterEach((to) => {
+    closeNoticeWhenLeaveHome(to.path);
+    tryShowNoticeOnHome(to.path);
+  });
+  // 兜底：若注册时首次导航已完成，isReady 后按当前路由补判一次（hasShown 去重，不会重复弹）
+  void router.isReady().then(() => {
+    const path = router.currentRoute.value.path;
+    closeNoticeWhenLeaveHome(path);
+    tryShowNoticeOnHome(path);
+  });
 }
