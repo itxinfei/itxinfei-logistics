@@ -15,6 +15,8 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.util.Set;
+
 /**
  * Mybatis-Plus 配置：多租户 + 分页（口径对齐 itxinfei-logistics-work）。
  *
@@ -34,9 +36,26 @@ public class MybatisPlusConfig {
     }
 
     /**
-     * 聚合域租户处理器：涉及的 3 张表全部带 tenant_id，不排除任何表。
+     * 聚合域租户处理器：只对本模块 SQL 实际涉及、且确实带 tenant_id 列的表注入租户条件。
+     *
+     * <p>R-agg-005：原实现 {@code ignoreTable} 恒返回 false，等于「所有表都注入 tenant_id」——
+     * 它能跑通纯靠 DDL 巧合（恰好每条 SQL 的表都有该列）。一旦后续新增不含 tenant_id 的
+     * 表（如全局字典、系统表）或引入带别名/自连接的写法，轻则 SQL 报未知列，重则条件歧义。
+     * 现改为显式表白式白名单：名单内注入，名单外一律忽略。</p>
      */
     private static class AggregationTenantLineHandler implements TenantLineHandler {
+
+        /**
+         * 允许注入租户条件的表（口径＝本模块 mapper SQL 实际读过的表，均含 tenant_id 列）：
+         * work 作业链四表 + oms_order + sys_user。
+         */
+        private static final Set<String> TENANT_TABLES = Set.of(
+                "work_transport_order",
+                "work_task_transport",
+                "work_driver_job",
+                "work_pickup_dispatch_task",
+                "oms_order",
+                "sys_user");
 
         @Override
         public Expression getTenantId() {
@@ -50,7 +69,7 @@ public class MybatisPlusConfig {
 
         @Override
         public boolean ignoreTable(String tableName) {
-            return false;
+            return !TENANT_TABLES.contains(tableName);
         }
     }
 
