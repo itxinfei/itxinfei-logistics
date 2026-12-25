@@ -42,7 +42,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/badges/mysql.svg" alt="MySQL 8.4"/> <img src="docs/badges/redis.svg" alt="Redis"/> <img src="docs/badges/rustfs.svg" alt="RustFS"/> <img src="docs/badges/elasticsearch.svg" alt="Elasticsearch"/> <img src="docs/badges/doris.svg" alt="Apache Doris"/> <img src="docs/badges/druid.svg" alt="Druid"/>
+  <img src="docs/badges/mysql.svg" alt="MySQL 8.4"/> <img src="docs/badges/redis.svg" alt="Redis"/> <img src="docs/badges/druid.svg" alt="Druid"/>
 </p>
 
 <p align="center">
@@ -154,6 +154,7 @@
 | Drools 而非 if-else | 规则可视、可热更新，调度和计费改配置不发版 |
 | 单库分域而非 8 分库 | dev 与中小规模运维成本低，量上去再按域拆、再上时序库 |
 | Resilience4j 而非 Hystrix | Hystrix 停更，R4 是 Spring Cloud 官方容错方向（规划中） |
+| ES / Doris / RustFS 暂不接入 | 全仓代码零引用，文件走本地/MySQL；搜索与 OLAP 需求出现时再评估（规划中） |
 
 </details>
 
