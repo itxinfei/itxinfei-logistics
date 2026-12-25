@@ -240,13 +240,14 @@ onShow(() => {
   border-radius: var(--r-sm);
 }
 .offline-bar .u-button { margin-left: var(--s-3); }
+/* 6 个入口挤一行时每格仅约 50px，4 字标签必然折行，改 3 列 2 行 */
 .quick-grid {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--s-3);
   margin-top: var(--s-3);
 }
 .quick-item {
-  flex: 1 1 0;
   min-width: 0;
   background: var(--c-surface);
   border: 1rpx solid var(--c-border);
