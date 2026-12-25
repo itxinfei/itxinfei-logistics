@@ -68,6 +68,12 @@ public class MockWorkService {
     private static final String MOCK_MARK = "AUTO-MOCK";
 
     /**
+     * mock 数据所属租户：演示环境只有租户 1 使用 mock 作业链，生成/清理都按它限定。
+     * docker exec 直调无租户头，必须显式写入上下文，否则多租户插件回落 tenant_id=0 查不到数。
+     */
+    private static final long MOCK_TENANT_ID = 1L;
+
+    /**
      * 城际订单类型码——口径＝oms 域 OrderType.OUTCITY(2)。itxinfei-logistics-work 不依赖
      * itxinfei-logistics-service-oms-domain，为 mock 判断引入跨模块依赖不值当，以常量+出处注释锚定。
      */
@@ -93,8 +99,8 @@ public class MockWorkService {
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> generate(int orderLimit, int taskLimit) {
         // 系统态租户上下文：docker exec 直调无租户头，多租户插件会回落 tenant_id=0
-        // 导致登录租户（1）查不到 mock 数据——必须显式置 1（惯例见 RabbitGpsTraceConsumer）
-        TenantContextHolder.setTenantId(1L);
+        // 导致登录租户（1）查不到 mock 数据——必须显式置 mock 租户（惯例见 RabbitGpsTraceConsumer）
+        TenantContextHolder.setTenantId(MOCK_TENANT_ID);
         try {
             return doGenerate(orderLimit, taskLimit);
         } finally {
@@ -242,35 +248,52 @@ public class MockWorkService {
     /**
      * 清理 AUTO-MOCK 订单关联的全部作业链数据（物理删，逆依赖序：作业单→任务→关联→取派件→运单）。
      * 必须先清 itxinfei-logistics-netty（轨迹/告警引用任务 id），再清本域，最后清 itxinfei-logistics-oms（oms 侧有顺序守护）。
+     *
+     * <p>R-work-013：原 DELETE 语句只有业务 id 条件、没有租户条件，虽然 id 精确匹配、实际误删面小，
+     * 但与其它写路径「一切操作带租户」的口径不一致。现显式建立租户上下文（与 {@link #generate} 同口径，
+     * docker exec 直调无租户头），并在每条 DELETE 上补 {@code AND tenant_id = ?}。</p>
      */
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> cleanup() {
+        // 与 generate 同口径：mock 只在演示租户造数，清理也按同一租户限定
+        TenantContextHolder.setTenantId(MOCK_TENANT_ID);
+        try {
+            return doCleanup();
+        } finally {
+            TenantContextHolder.clear();
+        }
+    }
+
+    private Map<String, Object> doCleanup() {
         JdbcTemplate jdbc = jdbc();
         Map<String, Object> stats = new LinkedHashMap<>();
         List<Long> orderIds = jdbc.queryForList(
-                "SELECT id FROM oms_order WHERE remark LIKE '" + MOCK_MARK + "%'", Long.class);
+                "SELECT id FROM oms_order WHERE remark LIKE '" + MOCK_MARK + "%' AND deleted = 0 AND tenant_id = ?",
+                Long.class, MOCK_TENANT_ID);
         if (orderIds.isEmpty()) {
             stats.put("total", 0);
             return stats;
         }
         String inOrders = joinIds(orderIds);
         List<Long> waybillIds = jdbc.queryForList(
-                "SELECT id FROM work_transport_order WHERE order_id IN (" + inOrders + ")", Long.class);
+                "SELECT id FROM work_transport_order WHERE order_id IN (" + inOrders + ") AND tenant_id = ?",
+                Long.class, MOCK_TENANT_ID);
 
         int total = 0;
         if (!waybillIds.isEmpty()) {
             String inWaybills = joinIds(waybillIds);
             List<Long> taskIds = jdbc.queryForList(
-                    "SELECT task_id FROM work_transport_order_task WHERE transport_order_id IN (" + inWaybills + ")", Long.class);
+                    "SELECT task_id FROM work_transport_order_task WHERE transport_order_id IN (" + inWaybills + ") AND tenant_id = ?",
+                    Long.class, MOCK_TENANT_ID);
             if (!taskIds.isEmpty()) {
                 String inTasks = joinIds(taskIds);
-                total += jdbc.update("DELETE FROM work_driver_job WHERE task_transport_id IN (" + inTasks + ")");
-                total += jdbc.update("DELETE FROM work_task_transport WHERE id IN (" + inTasks + ")");
+                total += jdbc.update("DELETE FROM work_driver_job WHERE task_transport_id IN (" + inTasks + ") AND tenant_id = ?", MOCK_TENANT_ID);
+                total += jdbc.update("DELETE FROM work_task_transport WHERE id IN (" + inTasks + ") AND tenant_id = ?", MOCK_TENANT_ID);
             }
-            total += jdbc.update("DELETE FROM work_transport_order_task WHERE transport_order_id IN (" + inWaybills + ")");
+            total += jdbc.update("DELETE FROM work_transport_order_task WHERE transport_order_id IN (" + inWaybills + ") AND tenant_id = ?", MOCK_TENANT_ID);
         }
-        total += jdbc.update("DELETE FROM work_pickup_dispatch_task WHERE order_id IN (" + inOrders + ")");
-        total += jdbc.update("DELETE FROM work_transport_order WHERE order_id IN (" + inOrders + ")");
+        total += jdbc.update("DELETE FROM work_pickup_dispatch_task WHERE order_id IN (" + inOrders + ") AND tenant_id = ?", MOCK_TENANT_ID);
+        total += jdbc.update("DELETE FROM work_transport_order WHERE order_id IN (" + inOrders + ") AND tenant_id = ?", MOCK_TENANT_ID);
         stats.put("total", total);
         log.info("[mock] work 清理完成: {}", stats);
         return stats;
