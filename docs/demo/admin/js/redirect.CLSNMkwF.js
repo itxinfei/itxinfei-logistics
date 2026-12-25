@@ -1,0 +1,1 @@
+import{Ct as e,Wo as t,ss as n,wt as r,zo as i}from"./index.BRnCuBMe.js";var a=t({__name:`redirect`,setup(t){let a=e(),o=r(),s=a.params.path,c=Array.isArray(s)?s.join(`/`):s;return o.replace({path:`/${c||``}`,query:a.query}),(e,t)=>(n(),i(`div`))}});export{a as default};

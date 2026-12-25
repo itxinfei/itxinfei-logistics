@@ -1,1 +1,0 @@
-import{n as e,t}from"./directive.Dd_h64uv.js";var n={install(n){e._context=n._context,t._context=n._context,n.directive(`loading`,t),n.config.globalProperties.$loading=e},directive:t,service:e};export{n as t};
