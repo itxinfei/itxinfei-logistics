@@ -24,7 +24,7 @@
 ## 2. 网关防护基线（与路由配合）
 
 - `discovery.locator.enabled: false`（按服务名自动路由关闭，影子服务无法凭注册名被意外路由）——**发布检查项：确认保持 false**；
-- 网关登录态鉴权（SaTokenConfigure）：除 `/api/auth/anno/**`、`/api/file/view/**`、`/actuator/health`、`/favicon.ico` 外一律要求登录；
+- 网关登录态鉴权（SaTokenConfigure）：除下列**已核实 8 条**匿名路径外一律要求登录（📌 2026-12-24 订正 Q-O16：原只登记 4 条，漏 `share/public`、`forms/public`、`stream-manager/gps`、`oms/pay/callback`）——`/api/auth/anno/**`、`/api/file/view/**`、`/api/share/public/**`、`/api/v1/forms/public/**`、`/api/manager/stream-manager/gps`、`/api/oms/pay/callback/**`、`/actuator/health`（含 `/**`）、`/favicon.ico`；来源＝`itxinfei-logistics-gateway` `SaTokenConfigure`（`addExclude` + `SaRouter.match(...).stop()`）；
 - 同一 token 透传 + Same-Token 注入（ForwardSameTokenFilter）：下游七服务入站校验（T-SEC-04）；
 - 全局过滤器链：RequestSanitizeFilter(-300，URL 过滤/头剥离/真实IP) → SecurityHeadersFilter(-260，安全响应头) → RateLimitFilter(-250，四档限流) → ForwardSameTokenFilter(-100) → RequestLogFilter(-50，traceId+访问日志)。
 

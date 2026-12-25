@@ -100,7 +100,7 @@ pd-admin-ui/
 # 保留 README.md 引用的 docs/ 图片与 sql 脚本，不匹配 md
 docs/凭据泄露处置方案.md
 docs/**/*.md
-# CLAUDE.md 于 2026-12-23 解除忽略：项目事实唯一真源，脱敏后纳入版本控制（用户批准）
+# ⚠️ 2026-12-24 订正（Q-O28）：本注释原写「CLAUDE.md 已解除忽略、纳入版本控制」**已作废**——现行真源是下方 :358 的 `/CLAUDE.md`（本地保留、不入库），`git check-ignore -v CLAUDE.md` 可复核
 
 # 需求文档（2026-10-26 用户定：整目录禁止推送公开端 gitee/github，取消 git 关联，仅保留本地文件）
 docs/需求文档/

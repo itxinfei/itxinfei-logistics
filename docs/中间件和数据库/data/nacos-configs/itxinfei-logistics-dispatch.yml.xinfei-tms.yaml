@@ -9,7 +9,7 @@ spring:
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: 5672
-    username: ${RABBITMQ_USERNAME:xinfei}
+    username: ${RABBITMQ_USERNAME:xinfei}  # 📌 2026-12-24 Q-O02：现网唯一用户实为 xf（xinfei 认证 401），此处为导出留档保留原值
     password: "${RABBITMQ_PASSWORD:123456}"
     virtual-host: /
     listener:

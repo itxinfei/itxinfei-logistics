@@ -296,7 +296,7 @@ The monolith assembly layer was moved out of this repo on 2026-12-16 and now liv
 | Redis | 8.10.3 | 6379 | Cache + session |
 | Nacos | 3.3.1 | 8848 / 9848 | Registry + config center |
 | RabbitMQ | 4.4.1 | 5672 / 15672 | Message bus |
-| XXL-Job | 3.5.0 | 8090 | Distributed scheduling |
+| XXL-Job | 3.5.0 | 8086 | Distributed scheduling (context path `/`; port corrected 2026-12-24, was 8090) |
 
 #### Frontend Stack
 
