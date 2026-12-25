@@ -1,5 +1,8 @@
 <template>
   <div class="bs-screen">
+    <div class="bs-narrow-tip">
+      大屏按 1920×1080 设计，手机上内容会整体缩小，完整查看建议用电脑
+    </div>
     <div ref="stageRef" class="bs-stage" :style="stageStyle">
       <ScreenHeader />
 
@@ -350,6 +353,33 @@ onBeforeUnmount(() => {
    * 底部托光把地图抬起来，顶部弱光呼应标题，深层深海军蓝保证文字对比度。无图片请求。
    */
   background: var(--bs-screen-bg);
+}
+
+/**
+ * 手机窄屏提示：整屏按 1920×1080 设计稿等比缩放，390 宽下字只剩约 1/5，
+ * 容易被当成故障。提示条本身不参与缩放，只在窄屏出现，不遮挡居中的大屏主体。
+ */
+.bs-narrow-tip {
+  position: absolute;
+  right: var(--bs-s4);
+  bottom: var(--bs-s4);
+  left: var(--bs-s4);
+  z-index: 2;
+  display: none;
+  padding: var(--bs-s3) var(--bs-s4);
+  color: var(--bs-text-warn);
+  font-size: var(--bs-fs-12);
+  line-height: 1.5;
+  text-align: center;
+  background: var(--bs-panel-bg);
+  border: 1px solid var(--bs-yellow);
+  border-radius: var(--bs-radius-md);
+}
+
+@media (max-width: 767px) {
+  .bs-narrow-tip {
+    display: block;
+  }
 }
 
 .bs-stage {
