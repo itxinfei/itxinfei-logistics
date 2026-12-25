@@ -315,7 +315,13 @@ public class PayServiceImplTest {
                 .thenThrow(new RuntimeException("channel down"));
 
         assertNull(payService.createPayment("1"));
-        verify(paymentOrderService, never()).save(any());
+        // R-oms-arch-001 收口：改为「先落 PENDING 单（短事务）→ 事务外调渠道 → 失败即删除」。
+        // uk_order_id 是 order_id 全局唯一，留单会让该订单永远无法再次发起支付。
+        verify(paymentOrderService).save(any());
+        com.itxinfei.logistics.mapper.PaymentOrderMapper mapper =
+                (com.itxinfei.logistics.mapper.PaymentOrderMapper)
+                        ReflectionTestUtils.getField(payService, "paymentOrderMapper");
+        verify(mapper).deleteById(anyString());
     }
 
     @Test

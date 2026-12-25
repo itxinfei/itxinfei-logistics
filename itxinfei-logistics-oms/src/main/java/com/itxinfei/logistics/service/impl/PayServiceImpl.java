@@ -126,11 +126,21 @@ public class PayServiceImpl implements IPayService {
     /**
      * 创建支付（生成支付单并预下单）
      *
+     * <p>事务口径（R-oms-arch-001 专项收口，与 {@link #refund} 同一范式）：
+     * <ol>
+     *   <li>订单校验、支付单复用查询全部在事务外；</li>
+     *   <li>PENDING 支付单落库用短事务包起来（编程式），渠道预下单刻意放事务外——
+     *       真实微信/支付宝渠道是 HTTP 调用，不能把数据库连接和事务拖长；</li>
+     *   <li>预下单成功后单独回写 {@code prepay_params}；</li>
+     *   <li>预下单失败时删除刚创建的 PENDING 单：{@code uk_order_id} 是 order_id 全局唯一，
+     *       留单会导致该订单永远无法再次发起支付。复用已有单时只记日志不删，
+     *       避免误删并发请求正在处理的支付单。</li>
+     * </ol></p>
+     *
      * @param orderId 订单ID
-     * @return 支付单（含 prepayParams）
+     * @return 支付单（含 prepayParams）；失败返回 null
      */
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public PaymentOrder createPayment(String orderId) {
         // 对外保持 String 入参（路径参数/Feign），内部转雪花 Long 查库
         Long orderIdValue = IdConverter.toLong(orderId);
@@ -148,7 +158,7 @@ public class PayServiceImpl implements IPayService {
             log.warn("[支付] 订单已支付，拒绝重复创建: orderId={}", orderId);
             return null;
         }
-        // 已存在待支付支付单则复用
+        // 已存在待支付支付单则复用（口径与改造前一致：复用即返回，不重复预下单）
         LambdaQueryWrapper<PaymentOrder> existsWrapper = new LambdaQueryWrapper<>();
         existsWrapper.eq(PaymentOrder::getOrderId, orderIdValue)
             .eq(PaymentOrder::getStatus, PaymentOrder.STATUS_PENDING);
@@ -162,8 +172,81 @@ public class PayServiceImpl implements IPayService {
             log.error("[支付] 未知支付渠道，无法创建支付单: channel={}", defaultChannel);
             return null;
         }
-        String payNo = idGenerator.nextId(new PaymentOrder()).toString();
 
+        PaymentOrder paymentOrder;
+        boolean createdNow;
+        try {
+            PaymentOrder fresh = newPendingPaymentOrder(orderIdValue, order, channel);
+            // 短事务只包「落库 PENDING 支付单」这一步，渠道调用不进来
+            txTemplate().executeWithoutResult(status -> paymentOrderService.save(fresh));
+            paymentOrder = fresh;
+            createdNow = true;
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            // 并发创建同一订单支付单时，唯一索引(uk_order_id)兜底：复用已创建的支付单
+            log.warn("[支付] 订单[{}]并发创建支付单被唯一索引拦截，复用已有支付单", orderId);
+            LambdaQueryWrapper<PaymentOrder> reuseWrapper = new LambdaQueryWrapper<>();
+            reuseWrapper.eq(PaymentOrder::getOrderId, orderIdValue)
+                .eq(PaymentOrder::getStatus, PaymentOrder.STATUS_PENDING);
+            PaymentOrder reused = paymentOrderService.getOne(reuseWrapper);
+            if (reused == null) {
+                // 极端窗口：并发单已存在却查不到（已被回调改状态）。改造前这里会返回一个未落库的
+                // 游离支付单对象（前端拿到也无法支付），改为明确失败并留痕，由用户重试。
+                log.error("[支付] 唯一索引拦截后未查到可复用的待支付单: orderId={}", orderId);
+                return null;
+            }
+            paymentOrder = reused;
+            createdNow = false;
+        }
+
+        // 渠道预下单：事务外调用（真实渠道为外部 HTTP，避免长事务）
+        String prepayParams;
+        try {
+            prepayParams = channel.createPayment(orderId, paymentOrder.getPayNo(), order.getAmount());
+        } catch (Exception e) {
+            log.error("[支付] 渠道预下单失败: orderId={}, channel={}", orderId, channel.channelCode(), e);
+            if (createdNow) {
+                // 刚建的 PENDING 单没有存在意义，且 uk_order_id 会挡住该订单后续支付，必须清掉
+                paymentOrderMapper.deleteById(paymentOrder.getId());
+            }
+            return null;
+        }
+        paymentOrder.setPrepayParams(prepayParams);
+        PaymentOrder writeBack = new PaymentOrder();
+        writeBack.setId(paymentOrder.getId());
+        writeBack.setPrepayParams(prepayParams);
+        writeBack.setUpdateTime(LocalDateTime.now());
+        paymentOrderMapper.updateById(writeBack);
+
+        // 模拟渠道：服务端直接完成支付，保持"支付即完成"语义（真实渠道由回调驱动）。
+        // handleCallback 是同类自调用，注解事务不会经过代理，这里显式用短事务包它的多步本地写。
+        if (PaymentOrder.CHANNEL_MOCK.equals(paymentOrder.getPayChannel())) {
+            Map<String, String> mockCallback = new HashMap<>();
+            mockCallback.put("payNo", paymentOrder.getPayNo());
+            mockCallback.put("tradeNo", "MOCK" + System.currentTimeMillis());
+            mockCallback.put("amount", paymentOrder.getAmount() == null ? null : paymentOrder.getAmount().toPlainString());
+            boolean paid = txTemplate().execute(status -> handleCallback(PaymentOrder.CHANNEL_MOCK, mockCallback));
+            if (Boolean.TRUE.equals(paid)) {
+                PaymentOrder paidOrder = queryPayment(orderId);
+                if (paidOrder != null) {
+                    return paidOrder;
+                }
+            }
+        }
+        log.info("[支付] 创建支付单成功: orderId={}, payNo={}, channel={}, amount={}",
+            orderId, paymentOrder.getPayNo(), channel.channelCode(), order.getAmount());
+        return paymentOrder;
+    }
+
+    /**
+     * 构造待支付支付单（未落库）。
+     *
+     * @param orderIdValue 订单ID（雪花 Long）
+     * @param order        订单（取金额）
+     * @param channel      支付渠道
+     * @return 状态 PENDING 的支付单
+     */
+    private PaymentOrder newPendingPaymentOrder(Long orderIdValue, Order order, PayChannel channel) {
+        String payNo = idGenerator.nextId(new PaymentOrder()).toString();
         PaymentOrder paymentOrder = new PaymentOrder();
         paymentOrder.setId(idGenerator.nextId(new PaymentOrder()).toString());
         paymentOrder.setOrderId(orderIdValue);
@@ -173,41 +256,6 @@ public class PayServiceImpl implements IPayService {
         paymentOrder.setStatus(PaymentOrder.STATUS_PENDING);
         paymentOrder.setCreateTime(LocalDateTime.now());
         paymentOrder.setUpdateTime(LocalDateTime.now());
-
-        try {
-            String prepayParams = channel.createPayment(orderId, payNo, order.getAmount());
-            paymentOrder.setPrepayParams(prepayParams);
-        } catch (Exception e) {
-            log.error("[支付] 渠道预下单失败: orderId={}, channel={}", orderId, channel.channelCode(), e);
-            return null;
-        }
-        try {
-            paymentOrderService.save(paymentOrder);
-        } catch (org.springframework.dao.DuplicateKeyException e) {
-            // 并发创建同一订单支付单时，唯一索引(uk_order_id)兜底：复用已创建的支付单
-            log.warn("[支付] 订单[{}]并发创建支付单被唯一索引拦截，复用已有支付单", orderId);
-            LambdaQueryWrapper<PaymentOrder> reuseWrapper = new LambdaQueryWrapper<>();
-            reuseWrapper.eq(PaymentOrder::getOrderId, orderIdValue)
-                .eq(PaymentOrder::getStatus, PaymentOrder.STATUS_PENDING);
-            PaymentOrder reused = paymentOrderService.getOne(reuseWrapper);
-            return reused != null ? reused : paymentOrder;
-        }
-        // 模拟渠道：服务端直接完成支付，保持"支付即完成"语义（真实渠道由回调驱动）
-        if (PaymentOrder.CHANNEL_MOCK.equals(paymentOrder.getPayChannel())) {
-            Map<String, String> mockCallback = new HashMap<>();
-            mockCallback.put("payNo", paymentOrder.getPayNo());
-            mockCallback.put("tradeNo", "MOCK" + System.currentTimeMillis());
-            mockCallback.put("amount", paymentOrder.getAmount() == null ? null : paymentOrder.getAmount().toPlainString());
-            boolean paid = handleCallback(PaymentOrder.CHANNEL_MOCK, mockCallback);
-            if (paid) {
-                PaymentOrder paidOrder = queryPayment(orderId);
-                if (paidOrder != null) {
-                    return paidOrder;
-                }
-            }
-        }
-        log.info("[支付] 创建支付单成功: orderId={}, payNo={}, channel={}, amount={}",
-            orderId, payNo, channel.channelCode(), order.getAmount());
         return paymentOrder;
     }
 
