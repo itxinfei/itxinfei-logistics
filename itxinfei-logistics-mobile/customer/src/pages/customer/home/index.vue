@@ -240,16 +240,17 @@ onShow(() => {
   border-radius: var(--r-sm);
 }
 .offline-bar .u-button { margin-left: var(--s-3); }
-/* 6 个入口挤一行时每格仅约 50px，4 字标签必然折行，改 3 列 2 行
-   用 flex 换行而非 grid：小程序端 grid 支持不稳定，flex + gap 与既有写法一致 */
+/* 6 个入口挤一行时每格仅约 50px，4 字标签必然折行，改 3 列 2 行。
+   用 flex + 负边距而非 grid/gap：小程序端 grid 支持不稳定，gap 不计入 flex-basis 百分比基准会算错列宽 */
 .quick-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-3);
+  margin: calc(var(--s-3) / -2);
   margin-top: var(--s-3);
 }
 .quick-item {
-  flex: 0 0 calc((100% - var(--s-3) * 2) / 3);
+  flex: 0 0 calc(33.3333% - var(--s-3));
+  margin: calc(var(--s-3) / 2);
   min-width: 0;
   background: var(--c-surface);
   border: 1rpx solid var(--c-border);
