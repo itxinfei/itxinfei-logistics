@@ -551,6 +551,21 @@ useContextMenuManager();
   border-bottom: 1px solid var(--card-border);
 }
 
+/*
+ * 窄屏（≤767px）：页签区靠 el-scrollbar 横向滑动，不换行挤压；
+ * 右侧操作区收紧间距，避免在 390px 下把页签文字挤没。
+ */
+@media (max-width: 767px) {
+  .layout-tabs {
+    padding: 0 var(--space-2);
+
+    .layout-tabs__actions {
+      flex-shrink: 0;
+      gap: var(--space-1);
+    }
+  }
+}
+
 .layout-tabs__scroll {
   flex: 1;
   min-width: 0;

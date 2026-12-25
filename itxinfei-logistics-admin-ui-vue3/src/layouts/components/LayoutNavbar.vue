@@ -2,7 +2,9 @@
   <div class="layout-navbar">
     <div class="flex-y-center">
       <Hamburger :is-active="sidebarState.opened" @toggle-click="sidebarState.toggle" />
-      <Breadcrumb />
+      <div class="layout-navbar__crumb">
+        <Breadcrumb />
+      </div>
     </div>
 
     <div class="layout-navbar__actions">
@@ -60,11 +62,40 @@ onMounted(() => {
   background-color: var(--content-bg);
   border-bottom: 1px solid var(--card-border);
 
+  &__crumb {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+
   &__actions {
     display: flex;
     gap: var(--space-2);
     align-items: center;
     height: 100%;
+  }
+}
+
+/*
+ * 窄屏（≤767px）：390px 宽下「汉堡 + 面包屑 + 运营大屏 + 账号」挤不下会互相重叠。
+ * 隐藏面包屑、收紧间距与按钮内边距，操作入口全部保留；当前页位置由页签栏表达。
+ */
+@media (max-width: 767px) {
+  .layout-navbar {
+    padding: 0 var(--space-2);
+
+    &__crumb {
+      display: none;
+    }
+
+    &__actions {
+      gap: var(--space-1);
+      min-width: 0;
+
+      .el-button {
+        padding: 0 var(--space-2);
+      }
+    }
   }
 }
 </style>

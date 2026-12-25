@@ -400,3 +400,95 @@
   gap: 8px;
   justify-content: flex-end;
 }
+
+/*
+ * 移动端降级适配（≤767px，断点与 useLayoutDevice.ts 的 MOBILE_BREAKPOINT 对齐）
+ *
+ * 后台管理面向桌面，DESIGN.md 的验收档位是 1280/1366/1440/1920，手机不是目标场景。
+ * 这里只保证"能看、能操作"，不追桌面级版式：
+ * - 表格横向可滚动，不再被 overflow:hidden 把右侧列直接裁掉（原先 7 列挤在 313px 里，每列约 45px）
+ * - 筛选字段一列排布并满宽，固定宽度类在窄屏下失效
+ * - 内边距收窄，给内容让出宽度
+ */
+@media (max-width: 767px) {
+  .page-container {
+    padding: var(--space-2);
+  }
+
+  // 左右分栏在窄屏改成上下堆叠，aside 不占满屏高
+  .page-container--split {
+    flex-direction: column;
+  }
+
+  .page-aside {
+    flex: 0 0 auto;
+    width: 100%;
+    max-height: 40vh;
+  }
+
+  // 表格：容器放开横向滚动，列宽由 min-width 撑开，用户可滑动看全列
+  .page-table-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .page-table {
+    min-width: 680px;
+
+    .el-table__body-wrapper,
+    .el-table__header-wrapper {
+      overflow-x: auto;
+    }
+  }
+
+  // 筛选区：字段一列排布，`.field-w*` 固定宽度在窄屏改满宽
+  .page-search {
+    &.el-form--inline,
+    .el-form--inline {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    &.el-form--inline .el-form-item,
+    .el-form--inline .el-form-item {
+      width: 100%;
+      margin-right: 0;
+    }
+
+    .field-w100,
+    .field-w112,
+    .field-w120,
+    .field-w130,
+    .field-w140,
+    .field-w150,
+    .field-w160,
+    .field-w170,
+    .field-w180,
+    .field-w200,
+    .field-w220,
+    .field-w240,
+    .field-w260,
+    .field-w320 {
+      width: 100%;
+    }
+  }
+
+  // 工具条：改成上下两段左对齐，避免左右两块在窄屏互相挤压
+  .page-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+
+    &__left,
+    &__right {
+      justify-content: flex-start;
+      margin-left: 0;
+    }
+  }
+
+  // 分页：允许换行，页码不挤出容器
+  .page-pagination .el-pagination {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+    justify-content: flex-start;
+  }
+}

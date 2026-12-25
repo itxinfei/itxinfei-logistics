@@ -1,5 +1,8 @@
 <template>
   <section class="layout-content" :style="{ height: appMainHeight }">
+    <!-- 窄屏降级提示：后台管理面向桌面，手机上给出说明（可关闭，只提示一次） -->
+    <LayoutMobileTip />
+
     <router-view>
       <template #default="{ Component, route }">
         <!-- 不要用 transition 包裹 keep-alive：CSS 过渡与缓存叠加时状态会卡死——
@@ -22,6 +25,7 @@ import { type RouteLocationNormalized } from "vue-router";
 import { useSettingsStore, useTagsViewStore } from "@/stores";
 import variables from "@/styles/variables.module.scss";
 import Error404 from "@/views/error/404.vue";
+import LayoutMobileTip from "./LayoutMobileTip.vue";
 
 const { cachedViews } = toRefs(useTagsViewStore());
 
