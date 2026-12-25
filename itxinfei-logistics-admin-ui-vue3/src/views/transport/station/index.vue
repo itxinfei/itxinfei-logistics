@@ -994,4 +994,24 @@ onBeforeUnmount(() => {
   width: var(--space-8);
   height: var(--space-8);
 }
+
+/* 窄屏：本页表格直接放在 .ws-block 里，外层 .el-tabs__content 是 overflow: hidden，
+   会把超宽表格整块裁掉且无法滚动。改由 .ws-block 自身横向滚动兜住：
+   flex 容器的溢出子项不计入 scrollWidth，故此处退回块级布局，标题吸附左侧保持可见 */
+@media (max-width: 767px) {
+  .ws-block {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+
+    > * + * {
+      margin-top: var(--space-3);
+    }
+
+    &__title {
+      position: sticky;
+      left: 0;
+    }
+  }
+}
 </style>
