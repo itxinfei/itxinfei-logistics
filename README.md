@@ -19,12 +19,12 @@
 
 <p align="center">
   <b>GitHub Pages（镜像）</b>　
-  <a href="https://itxinfei.github.io/itxinfei-logistics/"><b>🌐 官网</b></a> ·
-  <a href="https://itxinfei.github.io/itxinfei-logistics/guide/"><b>📚 开发文档</b></a> ·
-  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/admin/"><b>🖥 后台演示</b></a> ·
-  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/customer/"><b>📱 客户端 H5</b></a> ·
-  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/courier/"><b>📦 快递员端</b></a> ·
-  <a href="https://itxinfei.github.io/itxinfei-logistics/demo/app/driver/"><b>🚚 司机端</b></a>
+  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/"><b>🌐 官网</b></a> ·
+  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/guide/"><b>📚 开发文档</b></a> ·
+  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/admin/"><b>🖥 后台演示</b></a> ·
+  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/app/customer/"><b>📱 客户端 H5</b></a> ·
+  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/app/courier/"><b>📦 快递员端</b></a> ·
+  <a href="https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/app/driver/"><b>🚚 司机端</b></a>
 </p>
 
 <p align="center">
@@ -355,7 +355,7 @@ export XINFEI_TOKEN=<管理端登录后的 token>
 以下授权激活与体验机制属于商业版本的功能；按 AGPL-3.0 使用开源版可自行编译部署，不需要授权密钥。
 
 - 商务联系 **QQ 747011882** / 邮箱 **itxinfei@gmail.com** / QQ 群 [661543188](https://qm.qq.com/cgi-bin/qm/qr?k=gNgch-wCkfUu-QbI7DZSudrax2BN7vY0)
-- 欢迎赞助：服务器、域名、地图 Key、短信通道每个月都在花钱，用得顺手就赞助一点，不必多。渠道见官网 [「赞助支持」](https://itxinfei.github.io/itxinfei-logistics/#support)
+- 欢迎赞助：服务器、域名、地图 Key、短信通道每个月都在花钱，用得顺手就赞助一点，不必多。渠道见官网 [「赞助支持」](https://itxinfei-logistics.pages.dev/itxinfei-logistics/#support)
 - 公众号「心飞为你飞」（二维码见 `docs/心飞为你飞.jpg`），回复关键词 `心飞物流` 可获取演示入口与文档资料（不提供体验授权码）
 - 授权激活：登录 → 系统管理 → 授权管理 → 粘贴密钥 → 激活（RSA-2048 本地验签，不联网）
 
