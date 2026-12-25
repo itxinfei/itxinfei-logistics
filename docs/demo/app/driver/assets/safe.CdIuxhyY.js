@@ -1,1 +1,0 @@
-const t=Object.freeze({SUCCESS:"success",FAIL:"fail",EMPTY:"empty"});async function a(a,e={}){const{empty:s=()=>!1,fallback:c="数据暂不可用，请重试"}=e;try{const e=await("function"==typeof a?a():a);return s(e)?{state:t.EMPTY,data:e,message:""}:{state:t.SUCCESS,data:e,message:""}}catch(n){const a=n&&(n.msg||n.message)||"";return{state:t.FAIL,data:null,message:a||c}}}export{t as R,a as r};

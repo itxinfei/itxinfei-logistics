@@ -1,1 +1,0 @@
-import{r as s}from"./index.JOW-VQjl.js";const e=e=>s({url:"/web-customer/address/page",data:e}),r=e=>s({url:"/web-customer/address",method:"POST",data:e}),a=(e,r)=>s({url:`/web-customer/address/${e}`,method:"PUT",data:r}),d=e=>s({url:`/web-customer/address/${e}`,method:"DELETE"}),t=e=>s({url:`/web-customer/address/detail/${e}`});export{t as d,e as p,d as r,r as s,a as u};

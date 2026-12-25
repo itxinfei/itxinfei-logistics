@@ -1,0 +1,1 @@
+function t(t){if(!t)return"-";const n=String(t).trim();return/^1[3-9]\d{9}$/.test(n)?n.slice(0,3)+"****"+n.slice(-4):n}function n(t){if(!t)return"-";const n=String(t).trim();return n.length<=1?n:n[0]+"*".repeat(Math.min(n.length-1,2))}export{t as n,n as t};

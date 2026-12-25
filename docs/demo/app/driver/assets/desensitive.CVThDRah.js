@@ -1,0 +1,1 @@
+function n(n){if(null==n||""===n)return"-";const t=String(n);return/^1[3-9]\d{9}$/.test(t)?t.slice(0,3)+"****"+t.slice(-4):t}function t(n){if(null==n||""===n)return"-";const t=String(n);return t.length<=1?t:t[0]+"*".repeat(Math.min(t.length-1,2))}function r(n){if(null==n||""===n)return"-";const t=String(n);return t.length<=4?t:t.slice(0,2)+"****"+t.slice(-1)}export{n,r,t};

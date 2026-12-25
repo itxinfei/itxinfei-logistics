@@ -1,1 +1,0 @@
-function n(n){if(!n)return"";const t=String(n);return t.length<7?t:t.replace(/(\d{3})\d{4}(\d{4})/,"$1****$2")}function t(n){if(!n)return"";const t=String(n);return t.length<=1?t:2===t.length?t[0]+"*":t[0]+"*".repeat(t.length-2)+t[t.length-1]}export{n as a,t as m};

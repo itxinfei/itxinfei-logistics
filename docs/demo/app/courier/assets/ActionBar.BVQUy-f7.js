@@ -1,1 +1,0 @@
-import{c as a,e as s,w as t,af as e,k as o}from"./index-GQlmt3Ar.js";const r={__name:"ActionBar",setup:r=>(r,l)=>{const n=o;return a(),s(n,{class:"action-bar",role:"group","aria-label":"底部操作栏"},{default:t(()=>[e(r.$slots,"default")]),_:3})}};export{r as _};

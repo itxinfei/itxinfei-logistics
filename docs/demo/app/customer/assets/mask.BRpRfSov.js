@@ -1,1 +1,0 @@
-function t(t){if(!t)return"-";const n=String(t).trim();return n.length<7?n:n.slice(0,3)+"****"+n.slice(-4)}function n(t){if(!t)return"-";const n=String(t).trim();return n.length<=1?n:n[0]+"*".repeat(Math.min(n.length-1,2))}export{t as a,n as m};
