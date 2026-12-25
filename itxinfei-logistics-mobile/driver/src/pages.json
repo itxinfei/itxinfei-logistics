@@ -114,6 +114,12 @@
 				"navigationBarTitleText": "我的结算",
 				"enablePullDownRefresh": true
 			}
+		},
+		{
+			"path": "pages/driver/cash-receipt/report",
+			"style": {
+				"navigationBarTitleText": "线下收款上报"
+			}
 		}
 	],
 	"tabBar": {

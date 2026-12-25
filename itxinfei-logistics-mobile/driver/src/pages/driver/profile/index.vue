@@ -59,6 +59,13 @@
           <u-icon name="arrow-right" color="var(--c-text-4)" size="16" />
         </view>
       </view>
+      <u-line></u-line>
+      <view class="row menu-row" hover-class="row-hover" @click="goCashReceipt">
+        <text class="label">线下收款上报</text>
+        <view class="menu-right">
+          <u-icon name="arrow-right" color="var(--c-text-4)" size="16" />
+        </view>
+      </view>
     </view>
 
     <view class="gap-sm"></view>
@@ -136,6 +143,11 @@ function goKpi() {
 // 我的结算：只查本人结算单，driverId 由 BFF 按登录态取，前端不传
 function goSettlement() {
   uni.navigateTo({ url: '/pages/driver/settlement/index' })
+}
+
+// 线下现金收款上报（C18）：司机现场收现金后上报并上传凭证，财务在管理端核对
+function goCashReceipt() {
+  uni.navigateTo({ url: '/pages/driver/cash-receipt/report' })
 }
 
 function onLogout() {
