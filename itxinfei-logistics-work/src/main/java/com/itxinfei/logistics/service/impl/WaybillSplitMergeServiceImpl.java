@@ -14,7 +14,9 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -57,8 +59,18 @@ public class WaybillSplitMergeServiceImpl extends ServiceImpl<TransportSplitMerg
     @Autowired
     private OrderFeign orderFeign;
 
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    /**
+     * 编程式短事务（与 file-server AttachmentService 同口径）：
+     * 合单把「OMS 远程核对」放在事务外，只把条件更新写段纳入事务（R-oms-arch-001 / R-work 专项）。
+     */
+    private TransactionTemplate txTemplate() {
+        return new TransactionTemplate(transactionManager);
+    }
+
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void merge(Long mainId, List<Long> childIds, String operatorName) {
         if (mainId == null) {
             throw new IllegalArgumentException("主运单ID不能为空");
@@ -88,33 +100,35 @@ public class WaybillSplitMergeServiceImpl extends ServiceImpl<TransportSplitMerg
             }
         }
 
-        // D-50 降级校验：同当前网点 + 同收件区县（经订单 Feign）
+        // D-50 降级校验：同当前网点 + 同收件区县（经订单 Feign）——远程调用留在事务外
         checkSameDestination(orderMap);
 
-        // 主单置 merged，子单挂父单。
+        // 主单置 merged，子单挂父单。写段单独短事务：
         // 条件更新：仅「待调度 + normal」可改，校验影响行数——与调度/重复合单并发时不再覆盖他人状态（P1-#9）
-        boolean mainOk = transportOrderService.lambdaUpdate()
-                .eq(TransportOrder::getId, mainId)
-                .eq(TransportOrder::getSchedulingStatus, TransportOrderSchedulingStatus.TO_BE_SCHEDULED.getCode())
-                .eq(TransportOrder::getMergeStatus, MERGE_STATUS_NORMAL)
-                .set(TransportOrder::getMergeStatus, MERGE_STATUS_MAIN)
-                .update();
-        if (!mainOk) {
-            throw new IllegalArgumentException("主运单[" + mainId + "]状态已被并发操作变更，请刷新后重试");
-        }
-        for (Long childId : distinctChildIds) {
-            boolean childOk = transportOrderService.lambdaUpdate()
-                    .eq(TransportOrder::getId, childId)
+        txTemplate().executeWithoutResult(status -> {
+            boolean mainOk = transportOrderService.lambdaUpdate()
+                    .eq(TransportOrder::getId, mainId)
                     .eq(TransportOrder::getSchedulingStatus, TransportOrderSchedulingStatus.TO_BE_SCHEDULED.getCode())
                     .eq(TransportOrder::getMergeStatus, MERGE_STATUS_NORMAL)
-                    .set(TransportOrder::getParentId, mainId)
-                    .set(TransportOrder::getMergeStatus, MERGE_STATUS_CHILD)
+                    .set(TransportOrder::getMergeStatus, MERGE_STATUS_MAIN)
                     .update();
-            if (!childOk) {
-                throw new IllegalArgumentException("子运单[" + childId + "]状态已被并发操作变更，请刷新后重试");
+            if (!mainOk) {
+                throw new IllegalArgumentException("主运单[" + mainId + "]状态已被并发操作变更，请刷新后重试");
             }
-            logOp(OP_TYPE_MERGE, mainId, childId, null, operatorName);
-        }
+            for (Long childId : distinctChildIds) {
+                boolean childOk = transportOrderService.lambdaUpdate()
+                        .eq(TransportOrder::getId, childId)
+                        .eq(TransportOrder::getSchedulingStatus, TransportOrderSchedulingStatus.TO_BE_SCHEDULED.getCode())
+                        .eq(TransportOrder::getMergeStatus, MERGE_STATUS_NORMAL)
+                        .set(TransportOrder::getParentId, mainId)
+                        .set(TransportOrder::getMergeStatus, MERGE_STATUS_CHILD)
+                        .update();
+                if (!childOk) {
+                    throw new IllegalArgumentException("子运单[" + childId + "]状态已被并发操作变更，请刷新后重试");
+                }
+                logOp(OP_TYPE_MERGE, mainId, childId, null, operatorName);
+            }
+        });
         log.info("[运单拆合] 合单完成: main={}, children={}, operator={}", mainId, distinctChildIds, operatorName);
     }
 

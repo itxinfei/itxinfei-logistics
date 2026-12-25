@@ -60,6 +60,38 @@ public class RoutePlanServiceImpl extends ServiceImpl<RoutePlanMapper, RoutePlan
     private final TransportLineFeign transportLineFeign;
 
     /**
+     * 编程式短事务（与 oms PayServiceImpl / file-server AttachmentService 同口径）：
+     * 排线的「OMS 查单 + base 查线路」远程调用留在事务外，只把方案+明细落库纳入短事务（R-oms-arch-001 同源整改）。
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
+
+    private org.springframework.transaction.support.TransactionTemplate txTemplate() {
+        return new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+    }
+
+    /** 落库段：方案 + 明细同一事务，任一步失败整体回滚 */
+    private void persistPlan(RoutePlanEntity plan, List<OrderDTO> orders) {
+        txTemplate().executeWithoutResult(status -> {
+            this.save(plan);
+            List<RoutePlanOrderEntity> items = new ArrayList<>(orders.size());
+            int seq = 1;
+            for (OrderDTO order : orders) {
+                RoutePlanOrderEntity item = new RoutePlanOrderEntity();
+                item.setPlanId(plan.getId());
+                item.setSeq(seq++);
+                item.setOrderId(IdConvert.toLong(order.getId()));
+                item.setOrderNo(order.getId());
+                item.setReceiverName(order.getReceiverName());
+                item.setReceiverAddress(order.getReceiverAddress());
+                item.setCreateTime(new Date());
+                items.add(item);
+            }
+            routePlanOrderService.saveBatch(items);
+        });
+    }
+
+    /**
      * 单次排线订单条数上限（P1）：原实现按前端传入的订单列表整批 findByIds + saveBatch，
      * 无上限时一次误操作可拖垮 Feign 与数据库（长事务、大 SQL）。超出直接拒绝并提示分批。
      */
@@ -67,7 +99,6 @@ public class RoutePlanServiceImpl extends ServiceImpl<RoutePlanMapper, RoutePlan
     private int maxOrderCount;
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public RoutePlanDetailDTO generate(RoutePlanGenerateDTO dto) {
         if (dto == null || CollectionUtils.isEmpty(dto.getOrderIds())) {
             throw new XfException("请先选择待排线订单");
@@ -120,30 +151,14 @@ public class RoutePlanServiceImpl extends ServiceImpl<RoutePlanMapper, RoutePlan
         plan.setCreateTime(new Date());
         plan.setUpdateTime(new Date());
         try {
-            this.save(plan);
+            persistPlan(plan, orders);
         } catch (DuplicateKeyException e) {
             // plan_no 秒级+4位随机理论足够；真撞号就换一个重试一次，不把脏数据抛给调度
             log.warn("[排线] 编号撞号，重试生成: {}", plan.getPlanNo());
             plan.setId(null);
             plan.setPlanNo(generatePlanNo());
-            this.save(plan);
+            persistPlan(plan, orders);
         }
-
-        List<RoutePlanOrderEntity> items = new ArrayList<>(orders.size());
-        int seq = 1;
-        for (OrderDTO order : orders) {
-            RoutePlanOrderEntity item = new RoutePlanOrderEntity();
-            item.setPlanId(plan.getId());
-            item.setSeq(seq++);
-            item.setOrderId(IdConvert.toLong(order.getId()));
-            item.setOrderNo(order.getId());
-            item.setReceiverName(order.getReceiverName());
-            item.setReceiverAddress(order.getReceiverAddress());
-            item.setCreateTime(new Date());
-            items.add(item);
-        }
-        routePlanOrderService.saveBatch(items);
-
         log.info("[排线] 生成排线[{}] 线路={} 订单数={} 预计里程={}",
                 plan.getPlanNo(), line.getName(), plan.getOrderCount(), plan.getTotalDistance());
         return detail(plan.getId());
