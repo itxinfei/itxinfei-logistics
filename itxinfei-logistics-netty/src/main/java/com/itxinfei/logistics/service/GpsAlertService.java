@@ -137,6 +137,10 @@ public class GpsAlertService {
      */
     public boolean alertEtaDeviation(Long transportTaskId, Long truckId, String message) {
         log.error("[GPS告警] type=ETA_DEVIATION, taskId={}, message={}", transportTaskId, message);
+        // 总开关关闭时连落库一起停，与 alert() 同口径，避免「关了还在写表」（R-netty-017）
+        if (!gpsAlertSettings.enabled()) {
+            return false;
+        }
         try {
             LocalDateTime now = LocalDateTime.now();
             AlarmRecord record = new AlarmRecord();
