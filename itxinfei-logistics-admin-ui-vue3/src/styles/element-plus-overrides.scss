@@ -412,6 +412,29 @@
   }
 }
 
+/* 矮视口（横屏手机、1366×768 小笔记本）：弹窗高度不受宽度断点约束，907px 的「新建订单」
+   在 390px 高的屏幕里要靠整层 overlay 滚动才能摸到按钮，滚动时标题和按钮一起滑出屏幕。
+   这里按高度兜底：弹窗自身限高、正文内滚，标题与操作按钮常驻可见 */
+@media (max-height: 640px) {
+  .el-overlay-dialog .el-dialog {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - var(--space-4) * 2);
+    margin: var(--space-4) auto;
+  }
+
+  .el-overlay-dialog .el-dialog__header,
+  .el-overlay-dialog .el-dialog__footer {
+    flex: 0 0 auto;
+  }
+
+  .el-overlay-dialog .el-dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
 .el-dropdown-menu__item,
 .el-select-dropdown__item {
   margin: 2px 6px;
