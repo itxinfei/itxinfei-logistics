@@ -58,7 +58,9 @@ itxinfei-logistics:
     async-time-limit-ms: 30000
     max-order-count: 500
     max-vehicle-count: 80
-    compare-rule: true
+    # R-opt-008 拍板口径（2026-12-25）：与 OptimizerProperties 注释一致，规则引擎仅作对照、不重复求解。
+    # OR-Tools 未开启时无影响；一旦 engines.ortools.enabled=true，true 会触发双倍耗时。
+    compare-rule: false
     weight-safety-factor: 0.98
     volume-fill-factor: 0.85
     full-threshold-percent: 90
