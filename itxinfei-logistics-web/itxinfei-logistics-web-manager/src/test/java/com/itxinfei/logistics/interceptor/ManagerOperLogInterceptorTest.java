@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -61,7 +62,8 @@ class ManagerOperLogInterceptorTest {
         dispatch("GET", "/user-center/member/9/plaintext", 200);
 
         ArgumentCaptor<AuditLogDTO> captor = ArgumentCaptor.forClass(AuditLogDTO.class);
-        verify(logFeign).record(captor.capture());
+        // 审计上报已改异步投递（R-web-mgr-svc-004），断言需等待线程池执行完成
+        verify(logFeign, timeout(2000)).record(captor.capture());
         AuditLogDTO dto = captor.getValue();
         assertEquals("查看明文", dto.getActionType());
         assertEquals("manager·查看明文", dto.getTitle());
@@ -76,7 +78,7 @@ class ManagerOperLogInterceptorTest {
         dispatch("GET", "/base/carrier/12/plaintext", 200);
 
         ArgumentCaptor<AuditLogDTO> captor = ArgumentCaptor.forClass(AuditLogDTO.class);
-        verify(logFeign).record(captor.capture());
+        verify(logFeign, timeout(2000)).record(captor.capture());
         assertEquals("查看明文", captor.getValue().getActionType());
     }
 
@@ -85,12 +87,12 @@ class ManagerOperLogInterceptorTest {
     void getExportAudited() {
         dispatch("GET", "/statement/9/export", 200);
         ArgumentCaptor<AuditLogDTO> captor = ArgumentCaptor.forClass(AuditLogDTO.class);
-        verify(logFeign).record(captor.capture());
+        verify(logFeign, timeout(2000)).record(captor.capture());
         assertEquals("导出", captor.getValue().getActionType());
         assertEquals("manager·导出", captor.getValue().getTitle());
 
         dispatch("GET", "/payable/monthly-export", 200);
-        verify(logFeign, org.mockito.Mockito.times(2)).record(captor.capture());
+        verify(logFeign, timeout(2000).times(2)).record(captor.capture());
         assertEquals("导出", captor.getValue().getActionType());
     }
 
@@ -109,15 +111,15 @@ class ManagerOperLogInterceptorTest {
     void writeActionsAudited() {
         dispatch("POST", "/user-center/member", 200);
         ArgumentCaptor<AuditLogDTO> captor = ArgumentCaptor.forClass(AuditLogDTO.class);
-        verify(logFeign).record(captor.capture());
+        verify(logFeign, timeout(2000)).record(captor.capture());
         assertEquals("新增", captor.getValue().getActionType());
 
         dispatch("PUT", "/user-center/member/9", 200);
-        verify(logFeign, org.mockito.Mockito.times(2)).record(captor.capture());
+        verify(logFeign, timeout(2000).times(2)).record(captor.capture());
         assertEquals("修改", captor.getValue().getActionType());
 
         dispatch("DELETE", "/user-center/member/9", 200);
-        verify(logFeign, org.mockito.Mockito.times(3)).record(captor.capture());
+        verify(logFeign, timeout(2000).times(3)).record(captor.capture());
         assertEquals("删除", captor.getValue().getActionType());
     }
 
@@ -127,7 +129,7 @@ class ManagerOperLogInterceptorTest {
         dispatch("GET", "/user-center/member/9/plaintext", 403);
 
         ArgumentCaptor<AuditLogDTO> captor = ArgumentCaptor.forClass(AuditLogDTO.class);
-        verify(logFeign).record(captor.capture());
+        verify(logFeign, timeout(2000)).record(captor.capture());
         assertEquals(0, captor.getValue().getStatus());
     }
 
