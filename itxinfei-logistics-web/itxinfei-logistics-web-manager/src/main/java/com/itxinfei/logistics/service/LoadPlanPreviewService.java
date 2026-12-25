@@ -8,6 +8,7 @@ import com.itxinfei.logistics.common.loadplan.model.LoadPlanIssue;
 import com.itxinfei.logistics.common.loadplan.model.LoadPlanResult;
 import com.itxinfei.logistics.common.loadplan.model.LoadPlanRuleConfig;
 import com.itxinfei.logistics.common.loadplan.model.LoadVehicleCandidate;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.DTO.LoadPlanDTO;
@@ -384,18 +385,9 @@ public class LoadPlanPreviewService {
         }
     }
 
+    /** 外部值统一走 IdUtils：Number 直取、字符串安全解析，非法返回 null */
     private Long asLong(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
-        try {
-            return Long.valueOf(String.valueOf(value).trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return IdUtils.parseOrNull(value);
     }
 
     private Integer asInt(Object value) {
@@ -900,15 +892,9 @@ public class LoadPlanPreviewService {
         return value == null ? 0 : value;
     }
 
+    /** 外部串统一走 IdUtils：非法返回 null，避免 NFE 落 500 */
     private Long toLong(String value) {
-        if (StringUtils.isBlank(value)) {
-            return null;
-        }
-        try {
-            return Long.valueOf(value.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return IdUtils.parseOrNull(value);
     }
 
     /**

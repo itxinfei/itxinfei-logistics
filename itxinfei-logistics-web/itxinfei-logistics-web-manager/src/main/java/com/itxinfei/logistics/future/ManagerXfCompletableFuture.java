@@ -10,6 +10,7 @@ import com.itxinfei.logistics.DTO.truck.TruckDto;
 import com.itxinfei.logistics.DTO.truck.TruckTypeDto;
 import com.itxinfei.logistics.common.context.AsyncRequestHeaders;
 import com.itxinfei.logistics.common.utils.Constant;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.constant.StaticStation;
 import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.UserFeign;
@@ -56,11 +57,8 @@ public class ManagerXfCompletableFuture {
             }
             // 仅保留可解析为用户 id 的值；历史脏数据（如 base_fleet.manager 误存姓名）跳过，
             // 避免 NumberFormatException 导致整个分页接口 500，富化不到的关联项显示为空
-            List<Long> ids = userSet.stream()
-                    .filter(StringUtils::isNumeric)
-                    .map(Long::valueOf)
-                    .collect(Collectors.toList());
-            List<UserDTO> userList = userFeign.list(ids, stationId, name, StringUtils.isNotEmpty(agencyId) ? Long.valueOf(agencyId) : null);
+            List<Long> ids = IdUtils.parseList(userSet);
+            List<UserDTO> userList = userFeign.list(ids, stationId, name, IdUtils.parseOrNull(agencyId));
             if (userList == null) {
                 userList = new ArrayList<>();
             }

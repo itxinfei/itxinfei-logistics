@@ -13,6 +13,7 @@ import com.itxinfei.logistics.DTO.transportline.TransportTripsTruckDriverDto;
 import com.itxinfei.logistics.DTO.truck.TruckDto;
 import com.itxinfei.logistics.DTO.truck.TruckTypeDto;
 import com.itxinfei.logistics.common.exception.XfException;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.enums.driverjob.DriverJobStatus;
@@ -573,15 +574,9 @@ public class RoutePlanAssignService {
         }
     }
 
+    /** 外部串统一走 IdUtils：非法返回 null，避免 NFE 落 500 */
     private Long toLong(String value) {
-        if (StringUtils.isBlank(value)) {
-            return null;
-        }
-        try {
-            return Long.valueOf(value.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return IdUtils.parseOrNull(value);
     }
 
     /** 从 Result 的嵌套 data map 中取 Long 字段（Feign 反序列化后为 LinkedHashMap） */

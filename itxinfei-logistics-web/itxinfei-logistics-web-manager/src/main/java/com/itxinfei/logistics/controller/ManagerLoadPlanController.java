@@ -2,6 +2,7 @@ package com.itxinfei.logistics.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.itxinfei.logistics.common.utils.PageResponse;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.DTO.LoadPlanAdjustDTO;
 import com.itxinfei.logistics.DTO.LoadPlanConfirmDTO;
@@ -261,14 +262,8 @@ public class ManagerLoadPlanController {
         }
     }
 
+    /** 外部串统一走 IdUtils：非法返回 null，避免 NFE 落 500 */
     private Long toLong(String value) {
-        if (StringUtils.isBlank(value)) {
-            return null;
-        }
-        try {
-            return Long.valueOf(value.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return IdUtils.parseOrNull(value);
     }
 }

@@ -3,6 +3,7 @@ package com.itxinfei.logistics.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.itxinfei.logistics.DTO.UserDTO;
 import com.itxinfei.logistics.DTO.user.TruckDriverDto;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.UserFeign;
 import com.itxinfei.logistics.feign.user.DriverFeign;
@@ -235,12 +236,9 @@ public class ManagerDriverSettlementController {
         return result;
     }
 
+    /** 外部串统一走 IdUtils：非法返回 null，避免 NFE 落 500 */
     private Long parseLong(String v) {
-        try {
-            return v == null || v.isBlank() ? null : Long.valueOf(v);
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return IdUtils.parseOrNull(v);
     }
 
     private Long toLong(Object v) {

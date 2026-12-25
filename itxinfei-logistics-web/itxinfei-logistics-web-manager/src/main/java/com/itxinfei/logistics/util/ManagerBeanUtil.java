@@ -273,10 +273,8 @@ public class ManagerBeanUtil {
         if (StringUtils.isBlank(rawId)) {
             return null;
         }
-        Long areaId;
-        try {
-            areaId = Long.valueOf(rawId.trim());
-        } catch (NumberFormatException e) {
+        Long areaId = IdUtils.parseOrNull(rawId);
+        if (areaId == null) {
             return null;
         }
         if (areasById != null) {
@@ -313,13 +311,7 @@ public class ManagerBeanUtil {
                             order.getReceiverProvinceId(), order.getReceiverCityId(),
                             order.getReceiverCountyId(), order.getReceiverTownId(), order.getReceiverVillageId()))
                 .filter(StringUtils::isNotBlank)
-                .map(id -> {
-                    try {
-                        return Long.valueOf(id.trim());
-                    } catch (NumberFormatException e) {
-                        return null;
-                    }
-                })
+                .map(IdUtils::parseOrNull)
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
@@ -345,14 +337,7 @@ public class ManagerBeanUtil {
 
     /** 字符串 id 转 Long，非法返回 null（不抛异常） */
     public static Long toLongOrNull(String value) {
-        if (StringUtils.isBlank(value)) {
-            return null;
-        }
-        try {
-            return Long.valueOf(value.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return IdUtils.parseOrNull(value);
     }
 
     /** 收集一页订单涉及的三级区划 id（发件+收件，去重由调用方 Set 承担） */
@@ -474,7 +459,8 @@ public class ManagerBeanUtil {
      * 以下三个方法为 work DTO(Long) 与 VO(String) 在调用边界的转换工具。
      */
     private static Long toLong(String id) {
-        return StringUtils.isBlank(id) ? null : Long.parseLong(id);
+        // 统一走 IdUtils：非数字返回 null（调用方按缺失处理），不抛 NFE
+        return IdUtils.parseOrNull(id);
     }
 
     private static String toStr(Long id) {

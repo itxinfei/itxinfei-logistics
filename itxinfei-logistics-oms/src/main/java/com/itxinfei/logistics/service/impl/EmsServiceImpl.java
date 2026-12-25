@@ -247,8 +247,14 @@ public class EmsServiceImpl implements IEmsService {
             return 0;
         }
 
-        // 3. 规则索引：目的地文本 → 首条命中规则（前缀 startsWith 匹配）
-        Map<String, EmsSortRule> ruleIndex = new HashMap<>();
+        // 3. 批量预取（R-oms-arch-003）：替代逐单 count/selectOne/update 造成的 N+1
+        // 各线路已有装车基数一次 GROUP BY 取回；本批已分配数在内存累加，load_no = 基数 + 批次内序号
+        Map<Long, Integer> lineBaseCounts = countByLines();
+        Map<String, EmsSortResult> existingByWaybill = selectExistingByWaybills(pending);
+        Map<Long, Integer> lineRunning = new HashMap<>();
+        List<Long> sortedIntakeIds = new ArrayList<>(pending.size());
+
+        // 4. 规则匹配：目的地文本 → 首条命中规则（前缀 startsWith 匹配）
         int sorted = 0;
         for (EmsIntakeRecord intake : pending) {
             EmsSortRule hit = null;
@@ -265,27 +271,54 @@ public class EmsServiceImpl implements IEmsService {
                     intake.getWaybillNo(), dest);
                 continue;
             }
-            // 4. 装车序号：同线路内按规则优先级递增（同线路多规则时按命中规则 priority）
-            Integer loadNo = countOnLine(hit.getLineId()) + 1;
-            upsertSortResult(intake, hit, loadNo);
+            // 装车序号：同线路内按规则优先级递增（同线路多规则时按命中规则 priority）
+            int offset = lineRunning.merge(hit.getLineId(), 1, Integer::sum);
+            int loadNo = lineBaseCounts.getOrDefault(hit.getLineId(), 0) + offset;
+            upsertSortResult(intake, hit, loadNo, existingByWaybill);
+            sortedIntakeIds.add(intake.getId());
             sorted++;
         }
+        // 5. 回写分拣状态：一次 IN 批量 update（分批防 SQL 过长），语义与逐单回写一致（同一事务）
+        writeBackSortStatus(sortedIntakeIds);
         log.info("[EMS分拣] 分拣完成: 待分拣={}, 已分拣={}, 规则数={}",
             pending.size(), sorted, rules.size());
         return sorted;
     }
 
-    /** 同线路已有装车数（当前页内按 lineId 计数，供 load_no 递增；幂等重跑时先清同线路旧结果再重排） */
-    private Integer countOnLine(Long lineId) {
-        Long count = resultMapper.selectCount(new LambdaQueryWrapper<EmsSortResult>()
-            .eq(EmsSortResult::getLineId, lineId));
-        return count.intValue();
+    /** 各线路已有装车基数（R-oms-arch-003）：一次 GROUP BY 取回，等价于原逐单 selectCount 的合计 */
+    private Map<Long, Integer> countByLines() {
+        Map<Long, Integer> counts = new HashMap<>();
+        for (Map<String, Object> row : resultMapper.countGroupByLine()) {
+            Object lineId = row.get("line_id");
+            Object total = row.get("total");
+            if (lineId instanceof Number id && total instanceof Number cnt) {
+                counts.put(id.longValue(), cnt.intValue());
+            }
+        }
+        return counts;
+    }
+
+    /** 批量预查本批运单的既有装车结果（R-oms-arch-003）：一次 IN，替代逐单 selectOne LIMIT 1；同运单多行取首条 */
+    private Map<String, EmsSortResult> selectExistingByWaybills(List<EmsIntakeRecord> pending) {
+        List<String> waybillNos = pending.stream()
+            .map(EmsIntakeRecord::getWaybillNo)
+            .filter(no -> no != null && !no.isBlank())
+            .distinct().toList();
+        Map<String, EmsSortResult> existing = new HashMap<>();
+        if (waybillNos.isEmpty()) {
+            return existing;
+        }
+        for (EmsSortResult result : resultMapper.selectList(new LambdaQueryWrapper<EmsSortResult>()
+                .in(EmsSortResult::getWaybillNo, waybillNos))) {
+            existing.putIfAbsent(result.getWaybillNo(), result);
+        }
+        return existing;
     }
 
     /** 幂等写入装车清单：同运单重跑覆盖（uk_waybill），未命中行的旧记录保留 */
-    private void upsertSortResult(EmsIntakeRecord intake, EmsSortRule rule, int loadNo) {
-        EmsSortResult existing = resultMapper.selectOne(new LambdaQueryWrapper<EmsSortResult>()
-            .eq(EmsSortResult::getWaybillNo, intake.getWaybillNo()).last("LIMIT 1"));
+    private void upsertSortResult(EmsIntakeRecord intake, EmsSortRule rule, int loadNo,
+                                   Map<String, EmsSortResult> existingByWaybill) {
+        EmsSortResult existing = existingByWaybill.get(intake.getWaybillNo());
         EmsSortResult result = existing != null ? existing : new EmsSortResult();
         result.setWaybillNo(intake.getWaybillNo());
         result.setOrderId(intake.getOrderId());
@@ -310,12 +343,22 @@ public class EmsServiceImpl implements IEmsService {
         } else {
             resultMapper.updateById(result);
         }
-        // 回写分拣状态
-        LambdaUpdateWrapper<EmsIntakeRecord> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(EmsIntakeRecord::getId, intake.getId())
-            .set(EmsIntakeRecord::getSortStatus, 1)
-            .set(EmsIntakeRecord::getUpdateTime, LocalDateTime.now());
-        intakeMapper.update(null, wrapper);
+    }
+
+    /** 批量回写分拣状态（R-oms-arch-003）：一次 IN update，每批 500 条防 SQL 过长 */
+    private void writeBackSortStatus(List<Long> intakeIds) {
+        if (intakeIds.isEmpty()) {
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        for (int i = 0; i < intakeIds.size(); i += 500) {
+            List<Long> batch = intakeIds.subList(i, Math.min(i + 500, intakeIds.size()));
+            LambdaUpdateWrapper<EmsIntakeRecord> wrapper = new LambdaUpdateWrapper<>();
+            wrapper.in(EmsIntakeRecord::getId, batch)
+                .set(EmsIntakeRecord::getSortStatus, 1)
+                .set(EmsIntakeRecord::getUpdateTime, now);
+            intakeMapper.update(null, wrapper);
+        }
     }
 
     @Override

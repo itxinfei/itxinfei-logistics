@@ -2,6 +2,7 @@ package com.itxinfei.logistics.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.itxinfei.logistics.common.context.RequestContext;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.DTO.carrier.CarrierKpiDto;
 import com.itxinfei.logistics.feign.CarrierPayableFeign;
@@ -259,18 +260,9 @@ public class KpiCarrierController {
         return BigDecimal.valueOf(numerator * 100.0 / denominator).setScale(2, RoundingMode.HALF_UP);
     }
 
+    /** 外部值统一走 IdUtils：Number 直取、字符串安全解析，非法返回 null，避免 NFE 落 500 */
     private Long toLong(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof Number) {
-            return ((Number) value).longValue();
-        }
-        try {
-            return Long.valueOf(String.valueOf(value));
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return IdUtils.parseOrNull(value);
     }
 
     private BigDecimal toDecimal(Object value) {

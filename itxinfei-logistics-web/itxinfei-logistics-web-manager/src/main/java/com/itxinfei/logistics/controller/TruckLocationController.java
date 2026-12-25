@@ -2,6 +2,7 @@ package com.itxinfei.logistics.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.DTO.TaskTransportDTO;
 import com.itxinfei.logistics.DTO.UserDTO;
 import com.itxinfei.logistics.DTO.transportline.TransportTripsTruckDriverDto;
@@ -61,7 +62,8 @@ public class TruckLocationController {
         }
 
         TaskTransportDTO taskTransportDto = new TaskTransportDTO();
-        taskTransportDto.setTruckId(Long.valueOf(truck.getId()));
+        // 下游 DTO 的字符串 id 统一走 IdUtils：非法/空置 null，避免 NFE 落 500
+        taskTransportDto.setTruckId(IdUtils.parseOrNull(truck.getId()));
         taskTransportDto.setStatus(TransportTaskStatus.PROCESSING.getCode());
         List<TaskTransportDTO> transportTaskDtos = transportTaskFeign.findAll(taskTransportDto);
         if (CollectionUtils.isEmpty(transportTaskDtos)) {
@@ -78,8 +80,9 @@ public class TruckLocationController {
 
         TransportTripsTruckDriverDto transportTripsTruckDriverDto = transportTripsTruckDriverDtos.get(0);
         String userId = transportTripsTruckDriverDto.getUserId();
-        // 远程调用可能返回 null，直接判空，避免 NPE
-        UserDTO user = userFeign.get(Long.valueOf(userId));
+        // 下游 DTO 的字符串 id 统一走 IdUtils：非法直接跳过，避免 NFE 落 500
+        Long driverUserId = IdUtils.parseOrNull(userId);
+        UserDTO user = driverUserId == null ? null : userFeign.get(driverUserId);
         if (user != null) {
             truckLocationVo.setName(user.getName());
             truckLocationVo.setMobile(user.getMobile());

@@ -10,6 +10,7 @@ import com.itxinfei.logistics.DTO.transportline.TransportLineDto;
 import com.itxinfei.logistics.DTO.transportline.TransportTripsTruckDriverDto;
 import com.itxinfei.logistics.DTO.truck.TruckDto;
 import com.itxinfei.logistics.DTO.truck.TruckTypeDto;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.enums.loadplan.LoadPlanSource;
@@ -447,14 +448,8 @@ public class DispatchBoardController {
         return map;
     }
 
+    /** 外部串统一走 IdUtils：非法返回 null，避免 NFE 落 500 */
     private Long toLong(String value) {
-        if (StringUtils.isBlank(value)) {
-            return null;
-        }
-        try {
-            return Long.valueOf(value.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return IdUtils.parseOrNull(value);
     }
 }

@@ -15,6 +15,13 @@ spring:
   cloud:
     # 2026-12-13 全栈 Feign 超时收口（《12》§8.5）：此前无 client.config，读超时走 Feign 默认 60s
     openfeign:
+      # A-004 / R-auth-feign-001（2026-12-25 拍板）：auth 未引入 circuitbreaker starter
+      # （spring-cloud-starter-circuitbreaker-resilience4j），熔断降级从未真正启用——
+      # DispatchSmsFeignFallback 形同虚设，调用失败由 UserService 的 try/catch 兜底
+      # （通道故障时降级为固定码写回 Redis）。此处显式标注 false，避免误以为 fallback 生效；
+      # 若后续要真正启用降级，需补 starter 依赖并把本项置 true。
+      circuitbreaker:
+        enabled: false
       client:
         config:
           default:

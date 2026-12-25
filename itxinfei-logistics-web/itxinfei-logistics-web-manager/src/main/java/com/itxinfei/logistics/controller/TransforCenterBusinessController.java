@@ -379,9 +379,10 @@ public class TransforCenterBusinessController {
             OrgType endType = OrgType.getEnumByType(dto.getEndAgencyType());
             vo.setEndAgencyTypeName(endType == null ? null : endType.getName());
         }
-        if (dto.getUpdater() != null) {
+        Long updaterId = IdUtils.parseOrNull(dto.getUpdater());
+        if (updaterId != null) {
             // 远程调用直接返回 UserDTO，可能为 null，判空避免 NPE
-            UserDTO updater = userFeign.get(Long.valueOf(dto.getUpdater()));
+            UserDTO updater = userFeign.get(updaterId);
             if (updater != null) {
                 vo.setUpdater(ManagerBeanUtil.parseUser2Vo(updater, null, null));
             }
@@ -423,9 +424,13 @@ public class TransforCenterBusinessController {
             String currentUserId = RequestContext.getUserId();
             String currentAgencyId = "1";
             if (currentUserId != null) {
-                UserDTO currentUser = userFeign.get(Long.valueOf(currentUserId));
-                if (currentUser != null && currentUser.getOrgId() != null) {
-                    currentAgencyId = String.valueOf(currentUser.getOrgId());
+                // 登录态串统一走 IdUtils：解析失败按缺省机构回退，不再抛 NFE
+                Long uid = IdUtils.parseOrNull(currentUserId);
+                if (uid != null) {
+                    UserDTO currentUser = userFeign.get(uid);
+                    if (currentUser != null && currentUser.getOrgId() != null) {
+                        currentAgencyId = String.valueOf(currentUser.getOrgId());
+                    }
                 }
             }
             dto.setAgencyId(currentAgencyId);
@@ -453,9 +458,13 @@ public class TransforCenterBusinessController {
             String currentUserId = RequestContext.getUserId();
             String currentAgencyId = "1";
             if (currentUserId != null) {
-                UserDTO currentUser = userFeign.get(Long.valueOf(currentUserId));
-                if (currentUser != null && currentUser.getOrgId() != null) {
-                    currentAgencyId = String.valueOf(currentUser.getOrgId());
+                // 登录态串统一走 IdUtils：解析失败按缺省机构回退，不再抛 NFE
+                Long uid = IdUtils.parseOrNull(currentUserId);
+                if (uid != null) {
+                    UserDTO currentUser = userFeign.get(uid);
+                    if (currentUser != null && currentUser.getOrgId() != null) {
+                        currentAgencyId = String.valueOf(currentUser.getOrgId());
+                    }
                 }
             }
             dto.setAgencyId(currentAgencyId);
@@ -477,8 +486,9 @@ public class TransforCenterBusinessController {
         Set<Long> agencySet = new HashSet<>();
         Set<String> userSet = new HashSet<>();
         fleetDtoList.forEach(fleetDto -> {
-            if (fleetDto.getAgencyId() != null) {
-                agencySet.add(Long.valueOf(fleetDto.getAgencyId()));
+            Long agencyId = IdUtils.parseOrNull(fleetDto.getAgencyId());
+            if (agencyId != null) {
+                agencySet.add(agencyId);
             }
             if (fleetDto.getManager() != null) {
                 userSet.add(fleetDto.getManager());
@@ -523,18 +533,20 @@ public class TransforCenterBusinessController {
         FleetDto dto = fleetFeign.fineById(id);
         FleetVo vo = new FleetVo();
         BeanUtils.copyProperties(dto, vo);
-        //负责人信息（manager 契约为用户 id；历史脏数据可能是姓名等非数字，跳过富化避免 500）
-        if (StringUtils.isNumeric(dto.getManager())) {
+        //负责人信息（manager 契约为用户 id；历史脏数据可能是姓名等非数字，非法值跳过富化避免 500）
+        Long managerId = IdUtils.parseOrNull(dto.getManager());
+        if (managerId != null) {
             // 远程调用直接返回 UserDTO，可能为 null，判空避免 NPE
-            UserDTO manager = userFeign.get(Long.valueOf(dto.getManager()));
+            UserDTO manager = userFeign.get(managerId);
             if (manager != null) {
                 vo.setManager(ManagerBeanUtil.parseUser2Vo(manager, null, null));
             }
         }
         //机构信息
-        if (StringUtils.isNotEmpty(dto.getAgencyId())) {
+        Long agencyId = IdUtils.parseOrNull(dto.getAgencyId());
+        if (agencyId != null) {
             // 远程调用直接返回 OrgDTO，可能为 null，判空避免 NPE
-            OrgDTO agency = orgFeign.get(Long.valueOf(dto.getAgencyId()));
+            OrgDTO agency = orgFeign.get(agencyId);
             if (agency != null) {
                 vo.setAgency(ManagerBeanUtil.parseOrg2SimpleVo(agency));
             }
@@ -907,9 +919,13 @@ public class TransforCenterBusinessController {
             String currentUserId = RequestContext.getUserId();
             String currentAgencyId = "1";
             if (currentUserId != null) {
-                UserDTO currentUser = userFeign.get(Long.valueOf(currentUserId));
-                if (currentUser != null && currentUser.getOrgId() != null) {
-                    currentAgencyId = String.valueOf(currentUser.getOrgId());
+                // 登录态串统一走 IdUtils：解析失败按缺省机构回退，不再抛 NFE
+                Long uid = IdUtils.parseOrNull(currentUserId);
+                if (uid != null) {
+                    UserDTO currentUser = userFeign.get(uid);
+                    if (currentUser != null && currentUser.getOrgId() != null) {
+                        currentAgencyId = String.valueOf(currentUser.getOrgId());
+                    }
                 }
             }
             dto.setAgencyId(currentAgencyId);
@@ -954,14 +970,17 @@ public class TransforCenterBusinessController {
         Set<Long> agencySet = new HashSet<>();
         Set<String> transportLineTypeSet = new HashSet<>();
         transportLineDtoList.forEach(dto -> {
-            if (dto.getAgencyId() != null) {
-                agencySet.add(Long.valueOf(dto.getAgencyId()));
+            Long agencyId = IdUtils.parseOrNull(dto.getAgencyId());
+            if (agencyId != null) {
+                agencySet.add(agencyId);
             }
-            if (dto.getStartAgencyId() != null) {
-                agencySet.add(Long.valueOf(dto.getStartAgencyId()));
+            Long startAgencyId = IdUtils.parseOrNull(dto.getStartAgencyId());
+            if (startAgencyId != null) {
+                agencySet.add(startAgencyId);
             }
-            if (dto.getEndAgencyId() != null) {
-                agencySet.add(Long.valueOf(dto.getEndAgencyId()));
+            Long endAgencyId = IdUtils.parseOrNull(dto.getEndAgencyId());
+            if (endAgencyId != null) {
+                agencySet.add(endAgencyId);
             }
             if (dto.getTransportLineTypeId() != null) {
                 transportLineTypeSet.add(dto.getTransportLineTypeId());
@@ -1007,14 +1026,17 @@ public class TransforCenterBusinessController {
         //加工数据
         Set<Long> agencySet = new HashSet<>();
         List<CompletableFuture> futureList = new ArrayList<>();
-        if (dto.getAgencyId() != null) {
-            agencySet.add(Long.valueOf(dto.getAgencyId()));
+        Long agencyId = IdUtils.parseOrNull(dto.getAgencyId());
+        if (agencyId != null) {
+            agencySet.add(agencyId);
         }
-        if (dto.getStartAgencyId() != null) {
-            agencySet.add(Long.valueOf(dto.getStartAgencyId()));
+        Long startAgencyId = IdUtils.parseOrNull(dto.getStartAgencyId());
+        if (startAgencyId != null) {
+            agencySet.add(startAgencyId);
         }
-        if (dto.getEndAgencyId() != null) {
-            agencySet.add(Long.valueOf(dto.getEndAgencyId()));
+        Long endAgencyId = IdUtils.parseOrNull(dto.getEndAgencyId());
+        if (endAgencyId != null) {
+            agencySet.add(endAgencyId);
         }
         if (agencySet != null && agencySet.size() > 0) {
             futureList.add(ManagerXfCompletableFuture.agencyMapFuture(orgFeign, agencySet));
@@ -1525,9 +1547,14 @@ public class TransforCenterBusinessController {
     @GetMapping("/driver/{id}")
     @SaCheckPermission("driver:detail")
     public DriverVo findDriverById(@PathVariable(name = "id") String id) {
+        // 外部串统一走 IdUtils：非法 ID 直接 400，避免 Long.valueOf 抛异常落成 500
+        Long driverId = IdUtils.parseOrNull(id);
+        if (driverId == null) {
+            throw new XfException("司机ID不合法", 400);
+        }
         DriverVo vo = new DriverVo();
         // 远程调用直接返回 UserDTO，可能为 null，判空避免 NPE
-        UserDTO driverUser = userFeign.get(Long.valueOf(id));
+        UserDTO driverUser = userFeign.get(driverId);
         if (driverUser != null) {
             BeanUtils.copyProperties(ManagerBeanUtil.parseUser2Vo(driverUser, null, null), vo);
             if (driverUser.getOrgId() != null) {
@@ -1588,10 +1615,12 @@ public class TransforCenterBusinessController {
         userDto.setStationId(StaticStation.DRIVER_ID);
         // internal 建号无 token-session，租户必须由本端按当前登录态带下去
         Object tenantId = StpUtil.getTokenSession().get("tenantId");
-        if (tenantId == null) {
+        // 会话值统一走 IdUtils：缺失或不可解析都按「无法确定租户」处理，不抛 NFE
+        Long tenantIdValue = IdUtils.parseOrNull(tenantId);
+        if (tenantIdValue == null) {
             throw new XfException("无法确定当前租户，请重新登录后再新增司机", 400);
         }
-        userDto.setTenantId(Long.valueOf(String.valueOf(tenantId)));
+        userDto.setTenantId(tenantIdValue);
         Long userId = userFeign.create(userDto);
 
         TruckDriverDto driverDto = new TruckDriverDto();
