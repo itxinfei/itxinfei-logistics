@@ -1,1 +1,0 @@
-import{w as e}from"./index.B4sGWM0B.js";var t=`/api/manager/report/customer-credit`,n={rebuild(n){return e({url:`${t}/rebuild`,method:`post`,params:n})},page(n){return e({url:`${t}/page`,method:`get`,params:n})},trend(n,r=6){return e({url:`${t}/trend`,method:`get`,params:{clientId:n,months:r}})}};export{n as t};
