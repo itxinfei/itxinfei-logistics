@@ -391,6 +391,13 @@
   .el-picker-panel .el-date-range-picker__content.is-left {
     border-bottom: 1px solid var(--border-color);
   }
+
+  /* 抽屉/弹窗里的 descriptions 多为 4 列，收窄后每个 label 单元仅 79px，4 字 label（所属机构、工作状态）
+     会拆成两行。Element 的 padding 写在 4 个类的选择器上，必须同结构才能压过，收紧后把空间让给文字；
+     不用 white-space: nowrap——那会让 label 列变宽、值列（如"武汉一车队"）反被折断 */
+  .el-descriptions__body .el-descriptions__table.is-bordered .el-descriptions__cell {
+    padding: var(--space-1) var(--space-2);
+  }
 }
 
 .el-dropdown-menu__item,
