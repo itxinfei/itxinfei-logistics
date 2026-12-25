@@ -137,7 +137,13 @@ import { scanWaybill } from '@shared/scan/scan-code'
 
 const userStore = useUserStore()
 const userInfo = computed(() => userStore.userInfo)
-const displayName = computed(() => maskName(userInfo.value?.name) || '司机')
+// 姓名优先取登录态；演示/免登录场景登录态为空，回落到 userProfile 拉到的姓名，最后才用「司机」
+// （maskName 对空值统一返回 '-'，不能靠 || 兜底）
+const profileName = ref('')
+const displayName = computed(() => {
+  const name = userInfo.value?.name || profileName.value
+  return name ? maskName(name) : '司机'
+})
 const today = computed(() => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -433,6 +439,7 @@ async function loadTruck() {
   try {
     const p = await userProfile()
     truckId.value = p?.truckId || ''
+    profileName.value = p?.name || ''
   } catch (e) {
     errorMsg.value = '车辆信息预取失败，进入车辆页时会重试'
   }
