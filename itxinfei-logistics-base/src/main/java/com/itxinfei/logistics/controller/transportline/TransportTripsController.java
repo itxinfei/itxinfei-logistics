@@ -130,15 +130,25 @@ public class TransportTripsController {
      * @param transportTripsId 车次id
      * @param truckId          车辆id
      * @param userId           司机id
+     * @param userIds          司机id批量（分页富化一次查整页；与 userId 互斥，优先批量）
      * @return 车次与车辆和司机关联关系列表
      */
     @GetMapping("/truckDriver")
     public List<TransportTripsTruckDriverDto> findAllTruckDriverTransportTrips(
             @RequestParam(name = "transportTripsId", required = false) String transportTripsId,
             @RequestParam(name = "truckId", required = false) String truckId,
-            @RequestParam(name = "userId", required = false) String userId) {
-        return transportTripsTruckDriverService.findAll(IdConverter.toLong(transportTripsId),
-                IdConverter.toLong(truckId), IdConverter.toLong(userId)).stream().map(relation -> {
+            @RequestParam(name = "userId", required = false) String userId,
+            @RequestParam(name = "userIds", required = false) List<String> userIds) {
+        List<XfTransportTripsTruckDriver> relations;
+        if (userIds != null && !userIds.isEmpty()) {
+            // 批量分支：整页司机的绑定关系一次 IN 查询（R-web-mgr-ctl-012 收尾），空集合由 service 短路
+            relations = transportTripsTruckDriverService.findAllByDriverIds(
+                    userIds.stream().map(IdConverter::toLong).toList());
+        } else {
+            relations = transportTripsTruckDriverService.findAll(IdConverter.toLong(transportTripsId),
+                    IdConverter.toLong(truckId), IdConverter.toLong(userId));
+        }
+        return relations.stream().map(relation -> {
             TransportTripsTruckDriverDto dto = new TransportTripsTruckDriverDto();
             BeanUtils.copyProperties(relation, dto);
             dto.setId(IdConverter.toStr(relation.getId()));

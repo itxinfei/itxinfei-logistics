@@ -427,7 +427,7 @@ public class RoutePlanAssignService {
     private TransportTripsTruckDriverDto findTruckDriverBinding(String truckId, String tripsId) {
         try {
             List<TransportTripsTruckDriverDto> bindings = transportTripsFeign.findAllTruckDriverTransportTrips(
-                    StringUtils.isBlank(tripsId) ? null : tripsId, truckId, null);
+                    StringUtils.isBlank(tripsId) ? null : tripsId, truckId, null, null);
             if (bindings == null || bindings.isEmpty()) {
                 return null;
             }

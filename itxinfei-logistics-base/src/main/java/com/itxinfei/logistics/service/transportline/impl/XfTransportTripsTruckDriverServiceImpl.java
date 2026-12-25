@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,6 +26,9 @@ import java.util.Map;
 public class XfTransportTripsTruckDriverServiceImpl
         extends ServiceImpl<XfTransportTripsTruckDriverMapper, XfTransportTripsTruckDriver>
         implements IPdTransportTripsTruckDriverService {
+
+    /** 批量 IN 查询上限：与 BFF 分页 pageSize 上限一致，防误传全量打爆 SQL */
+    private static final int MAX_IN_BATCH = 500;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -80,5 +84,21 @@ public class XfTransportTripsTruckDriverServiceImpl
             wrapper.eq(XfTransportTripsTruckDriver::getDriverId, driverId);
         }
         return baseMapper.selectList(wrapper);
+    }
+
+    @Override
+    public List<XfTransportTripsTruckDriver> findAllByDriverIds(Collection<Long> driverIds) {
+        List<Long> ids = driverIds == null ? List.of()
+                : driverIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return new ArrayList<>();
+        }
+        // 单页最多 pageSize 个司机（BFF 上限 500），IN 规模可控；仍做上限保护避免误传全量
+        if (ids.size() > MAX_IN_BATCH) {
+            log.warn("按司机批量查绑定关系入参超限，截断至 {}: size={}", MAX_IN_BATCH, ids.size());
+            ids = ids.subList(0, MAX_IN_BATCH);
+        }
+        return baseMapper.selectList(new LambdaQueryWrapper<XfTransportTripsTruckDriver>()
+                .in(XfTransportTripsTruckDriver::getDriverId, ids));
     }
 }

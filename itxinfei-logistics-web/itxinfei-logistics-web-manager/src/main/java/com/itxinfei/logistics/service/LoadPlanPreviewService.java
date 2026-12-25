@@ -529,7 +529,7 @@ public class LoadPlanPreviewService {
                 continue;
             }
             List<TransportTripsTruckDriverDto> bindings = transportTripsFeign.findAllTruckDriverTransportTrips(
-                    trips.getId(), null, null);
+                    trips.getId(), null, null, null);
             if (CollectionUtils.isEmpty(bindings)) {
                 continue;
             }

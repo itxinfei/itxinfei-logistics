@@ -55,9 +55,9 @@ public class TransportTripsFeignFallback implements TransportTripsFeign {
     }
 
     @Override
-    public List<TransportTripsTruckDriverDto> findAllTruckDriverTransportTrips(String transportTripsId, String truckId, String userId) {
+    public List<TransportTripsTruckDriverDto> findAllTruckDriverTransportTrips(String transportTripsId, String truckId, String userId, List<String> userIds) {
         // 返回 null 表示"无法验证"（而非空列表），便于调用方在删除等关键操作上 fail-closed
-        log.warn("远程调用 itxinfei-logistics-base 失败: findAllTruckDriverTransportTrips(transportTripsId={}, truckId={}, userId={}), 返回null", transportTripsId, truckId, userId);
+        log.warn("远程调用 itxinfei-logistics-base 失败: findAllTruckDriverTransportTrips(transportTripsId={}, truckId={}, userId={}, userIds={}), 返回null", transportTripsId, truckId, userId, userIds);
         return null;
     }
 }

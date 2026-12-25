@@ -72,7 +72,7 @@ public class DispatchBoardControllerTest {
         truckTypeFeign = mock(TruckTypeFeign.class);
         loadPlanFeign = mock(LoadPlanFeign.class);
         // 默认：车辆已绑定司机（派单硬前提，缺司机会导致司机端拿不到任务）
-        when(tripsFeign.findAllTruckDriverTransportTrips(any(), any(), any()))
+        when(tripsFeign.findAllTruckDriverTransportTrips(any(), any(), any(), any()))
                 .thenReturn(List.of(truckDriver("9111", "401")));
         controller = new DispatchBoardController(orderFeign, orgFeign, lineFeign, tripsFeign,
                 truckFeign, truckTypeFeign, loadPlanFeign);
@@ -340,7 +340,7 @@ public class DispatchBoardControllerTest {
         when(orderFeign.findByIds(anyList())).thenReturn(List.of(order("9001", "1001")));
         mockLinesAndOrgs();
         when(truckFeign.fineById("501")).thenReturn(truck("501", null, "鄂A10001"));
-        when(tripsFeign.findAllTruckDriverTransportTrips(any(), any(), any())).thenReturn(List.of());
+        when(tripsFeign.findAllTruckDriverTransportTrips(any(), any(), any(), any())).thenReturn(List.of());
 
         DispatchAssignForm form = new DispatchAssignForm();
         form.setOrderIds(List.of("9001"));

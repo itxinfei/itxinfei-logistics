@@ -75,8 +75,9 @@ public interface TransportTripsFeign {
      * @param transportTripsId 车次id
      * @param truckId          车辆id
      * @param userId           司机id
+     * @param userIds          司机id批量（分页富化一次查整页；非空时优先于 userId）
      * @return 车次与车辆和司机关联关系列表
      */
     @GetMapping("/truckDriver")
-    List<TransportTripsTruckDriverDto> findAllTruckDriverTransportTrips(@RequestParam(name = "transportTripsId", required = false) String transportTripsId, @RequestParam(name = "truckId", required = false) String truckId, @RequestParam(name = "userId", required = false) String userId);
+    List<TransportTripsTruckDriverDto> findAllTruckDriverTransportTrips(@RequestParam(name = "transportTripsId", required = false) String transportTripsId, @RequestParam(name = "truckId", required = false) String truckId, @RequestParam(name = "userId", required = false) String userId, @RequestParam(name = "userIds", required = false) List<String> userIds);
 }

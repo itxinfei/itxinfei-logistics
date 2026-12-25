@@ -71,7 +71,7 @@ public class TruckLocationController {
         taskTransportDto = transportTaskDtos.get(0);
         Long currentTripsId = taskTransportDto.getTripsId();
         List<TransportTripsTruckDriverDto> transportTripsTruckDriverDtos = transportTripsFeign.findAllTruckDriverTransportTrips(
-                currentTripsId == null ? null : String.valueOf(currentTripsId), truck.getId(), null);
+                currentTripsId == null ? null : String.valueOf(currentTripsId), truck.getId(), null, null);
         if (CollectionUtils.isEmpty(transportTripsTruckDriverDtos)) {
             return truckLocationVo;
         }

@@ -134,7 +134,7 @@ class LoadCandidateAssemblerTest {
     void testNoBindingsReturnsEmpty() {
         when(transportTripsFeign.findAll(eq("9001"), any()))
                 .thenReturn(List.of(trips("101", 1, "23:59")));
-        when(transportTripsFeign.findAllTruckDriverTransportTrips(eq("101"), any(), any()))
+        when(transportTripsFeign.findAllTruckDriverTransportTrips(eq("101"), any(), any(), any()))
                 .thenReturn(Collections.emptyList());
 
         assertTrue(assembler.assemble(TRANSPORT_LINE_ID, LocalDateTime.now()).isEmpty());
@@ -146,7 +146,7 @@ class LoadCandidateAssemblerTest {
     void testNoValidTruckOrDriverReturnsEmpty() {
         when(transportTripsFeign.findAll(eq("9001"), any()))
                 .thenReturn(List.of(trips("101", 1, "23:59")));
-        when(transportTripsFeign.findAllTruckDriverTransportTrips(eq("101"), any(), any()))
+        when(transportTripsFeign.findAllTruckDriverTransportTrips(eq("101"), any(), any(), any()))
                 .thenReturn(List.of(new TransportTripsTruckDriverDto()));
 
         assertTrue(assembler.assemble(TRANSPORT_LINE_ID, LocalDateTime.now()).isEmpty());
@@ -316,7 +316,7 @@ class LoadCandidateAssemblerTest {
     private void stubSingleTruckLine() {
         when(transportTripsFeign.findAll(eq("9001"), any()))
                 .thenReturn(List.of(trips("101", 1, "23:59")));
-        when(transportTripsFeign.findAllTruckDriverTransportTrips(eq("101"), any(), any()))
+        when(transportTripsFeign.findAllTruckDriverTransportTrips(eq("101"), any(), any(), any()))
                 .thenReturn(List.of(binding("1001", "200")));
     }
 
@@ -324,9 +324,9 @@ class LoadCandidateAssemblerTest {
     private void stubTwoTruckLine() {
         when(transportTripsFeign.findAll(eq("9001"), any()))
                 .thenReturn(List.of(trips("101", 1, "23:59"), trips("102", 1, "23:59")));
-        when(transportTripsFeign.findAllTruckDriverTransportTrips(eq("101"), any(), any()))
+        when(transportTripsFeign.findAllTruckDriverTransportTrips(eq("101"), any(), any(), any()))
                 .thenReturn(List.of(binding("1001", "200")));
-        when(transportTripsFeign.findAllTruckDriverTransportTrips(eq("102"), any(), any()))
+        when(transportTripsFeign.findAllTruckDriverTransportTrips(eq("102"), any(), any(), any()))
                 .thenReturn(List.of(binding("1002", "201")));
     }
 

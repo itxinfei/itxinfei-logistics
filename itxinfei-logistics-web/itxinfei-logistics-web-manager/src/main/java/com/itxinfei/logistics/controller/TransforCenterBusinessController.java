@@ -861,7 +861,7 @@ public class TransforCenterBusinessController {
     @SaCheckPermission("truck:detail")
     public List<TruckDriverVo> findTruckTransportTrips(@PathVariable(name = "id") String id) {
         List<TruckDriverVo> voList = new ArrayList<>();
-        List<TransportTripsTruckDriverDto> tripsTruckDriverList = transportTripsFeign.findAllTruckDriverTransportTrips(null, id, null);
+        List<TransportTripsTruckDriverDto> tripsTruckDriverList = transportTripsFeign.findAllTruckDriverTransportTrips(null, id, null, null);
         if (tripsTruckDriverList == null) {
             return voList; // 远程调用失败(null)，返回空列表
         }
@@ -1117,7 +1117,7 @@ public class TransforCenterBusinessController {
                 List<String> drivers = new ArrayList<>();
                 //建立车次车辆索引
                 List<String> trucks = new ArrayList<>();
-                List<TransportTripsTruckDriverDto> transportTripsTruckDriverDtoList = transportTripsFeign.findAllTruckDriverTransportTrips(dto.getId(), null, null);
+                List<TransportTripsTruckDriverDto> transportTripsTruckDriverDtoList = transportTripsFeign.findAllTruckDriverTransportTrips(dto.getId(), null, null, null);
                 if (transportTripsTruckDriverDtoList != null) {
                     transportTripsTruckDriverDtoMap.put(dto.getId(), transportTripsTruckDriverDtoList);
                     transportTripsTruckDriverDtoList.forEach(transportTripsTruckDriverDto -> {
@@ -1187,7 +1187,7 @@ public class TransforCenterBusinessController {
         }
         Set<String> userSet = new HashSet<>();
         Set<String> truckSet = new HashSet<>();
-        List<TransportTripsTruckDriverDto> transportTripsTruckDriverDtoList = transportTripsFeign.findAllTruckDriverTransportTrips(id, null, null);
+        List<TransportTripsTruckDriverDto> transportTripsTruckDriverDtoList = transportTripsFeign.findAllTruckDriverTransportTrips(id, null, null, null);
         if (transportTripsTruckDriverDtoList != null) {
             transportTripsTruckDriverDtoList.forEach(transportTripsTruckDriverDto -> {
                 if (StringUtils.isNotEmpty(transportTripsTruckDriverDto.getTruckId())) {
@@ -1239,7 +1239,7 @@ public class TransforCenterBusinessController {
     @SaCheckPermission("transport-trips:delete")
     public Result deleteTransportLineTrips(@PathVariable(name = "id") String id) {
         // 关联校验：车次已安排车辆/司机时禁止删除；远程校验失败(null)时 fail-closed 拒绝删除
-        List<TransportTripsTruckDriverDto> refs = transportTripsFeign.findAllTruckDriverTransportTrips(id, null, null);
+        List<TransportTripsTruckDriverDto> refs = transportTripsFeign.findAllTruckDriverTransportTrips(id, null, null, null);
         if (refs == null) {
             log.error("[车次] 关联校验远程调用失败，拒绝删除(安全兜底): id={}", id);
             return Result.error(500, "关联数据校验失败，请稍后重试");
@@ -1360,13 +1360,17 @@ public class TransforCenterBusinessController {
         //实现获取车辆线路等信息
         // R-web-mgr-ctl-012：先整页批量预取（关系按司机逐个查，班次/线路/车辆各一次 IN 查询），
         // 再内存组装；原实现对每个司机每行再发 3 次 RPC，分页越大越慢
-        Set<String> relUserIds = driverVoList.stream().map(DriverVo::getUserId)
-                .filter(StringUtils::isNotEmpty).collect(Collectors.toCollection(LinkedHashSet::new));
+        // R-web-mgr-ctl-012 收尾：整页司机的绑定关系一次 IN 查询 + 内存分组，替代每司机一次 RPC
+        Set<Long> relDriverIds = driverVoList.stream()
+                .map(vo -> IdUtils.parseOrNull(vo.getUserId()))
+                .filter(Objects::nonNull).distinct().collect(Collectors.toCollection(LinkedHashSet::new));
         Map<String, List<TransportTripsTruckDriverDto>> relMap = new HashMap<>();
-        for (String uid : relUserIds) {
-            List<TransportTripsTruckDriverDto> rels = transportTripsFeign.findAllTruckDriverTransportTrips(null, null, uid);
-            if (rels != null && !rels.isEmpty()) {
-                relMap.put(uid, rels);
+        if (!relDriverIds.isEmpty()) {
+            List<String> relDriverIdStrs = relDriverIds.stream().map(String::valueOf).toList();
+            List<TransportTripsTruckDriverDto> allRels =
+                    transportTripsFeign.findAllTruckDriverTransportTrips(null, null, null, relDriverIdStrs);
+            if (allRels != null) {
+                allRels.forEach(rel -> relMap.computeIfAbsent(rel.getUserId(), k -> new ArrayList<>()).add(rel));
             }
         }
         Set<String> tripsIds = relMap.values().stream().flatMap(List::stream)
@@ -1626,7 +1630,7 @@ public class TransforCenterBusinessController {
     @SaCheckPermission("driver:detail")
     public List<TruckDriverVo> findDriverTruckById(@PathVariable(name = "id") String id) {
         List<TruckDriverVo> voList = new ArrayList<>();
-        List<TransportTripsTruckDriverDto> tripsTruckDriverList = transportTripsFeign.findAllTruckDriverTransportTrips(null, null, id);
+        List<TransportTripsTruckDriverDto> tripsTruckDriverList = transportTripsFeign.findAllTruckDriverTransportTrips(null, null, id, null);
         if (tripsTruckDriverList == null) {
             return voList; // 远程调用失败(null)，返回空列表
         }

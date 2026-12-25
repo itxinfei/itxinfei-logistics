@@ -217,7 +217,7 @@ public class LoadCandidateAssembler {
         Map<String, List<TransportTripsTruckDriverDto>> bindingsByTrips = new HashMap<>();
         for (String tripsId : tripsById.keySet()) {
             List<TransportTripsTruckDriverDto> bindings = transportTripsFeign.findAllTruckDriverTransportTrips(
-                    tripsId, null, null);
+                    tripsId, null, null, null);
             if (!CollectionUtils.isEmpty(bindings)) {
                 bindingsByTrips.put(tripsId, bindings);
             }
