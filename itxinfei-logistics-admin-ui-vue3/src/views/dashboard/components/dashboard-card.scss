@@ -449,9 +449,20 @@ $pad: 8px;
 }
 
 @media (max-width: 768px) {
+  /**
+   * 竖屏一屏放不下四段：原来 grid-template-rows 按 1366×768 分配高度 + height: 100%，
+   * 折到手机后每行只剩几十像素，ECharts 被压成一纸条（图例压轴线、x 轴标签糊成一团）。
+   * 窄屏改为行高自适应 + 整页自然滚动，图表卡片各给一个固定高度底，ECharts 的 height: 100% 才有参照。
+   */
   .dash {
+    grid-template-rows: auto;
     gap: var(--space-2);
+    height: auto;
     padding: var(--space-2);
+  }
+
+  .dash-chart .card {
+    min-height: 240px;
   }
 
   .dash-stats {

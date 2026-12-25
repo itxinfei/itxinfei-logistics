@@ -208,6 +208,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
+import { useWindowSize } from "@vueuse/core";
 import type { EChartsCoreOption } from "echarts/core";
 import ECharts from "@/components/ECharts/index.vue";
 import TransportBoardAPI, { type BoardStage, type StatusCount, type TransportBoard } from "@/api/transport-board";
@@ -225,6 +226,10 @@ import TransportOrderAPI, {
 /** 图表色板（《14-管理端UI规范》§2.3，图表允许使用色板常量） */
 // 对齐 tokens.css --chart-1..8（chart-4 = #D93025）
 const CHART_COLORS = ["#CC0029", "#00B42A", "#FF7D00", "#D93025", "#8E44AD", "#13C2C2", "#FFC53D", "#8A93A0"];
+
+/** 窄屏判定：断点与全局样式的 767px 对齐，环图据此收起外引线标签 */
+const { width: winWidth } = useWindowSize();
+const isNarrow = computed(() => winWidth.value <= 767);
 
 const EMPTY_BOARD: TransportBoard = { stages: [], taskStatusCounts: [], transportOrderStatusCounts: [] };
 
@@ -267,8 +272,11 @@ const statusTagType = (name?: string): TagType =>
 const driverNames = (row: { drivers?: { name?: string }[] }) =>
   row.drivers?.map((d) => d.name).filter(Boolean).join("、") || "-";
 
-/** 状态分布饼图（0 计数项不进扇区，保持图例干净） */
-function buildPieOptions(items: StatusCount[]): EChartsCoreOption {
+/** 状态分布饼图（0 计数项不进扇区，保持图例干净）
+ *  narrow = 手机窄屏：画布只剩约 370px，外引线标签「名称 + 数值」两行必然互相压线并溢出，
+ *  而各阶段数值在顶部六宫格里已有，环图只承担比例示意，故窄屏只留底部图例、放大半径。
+ */
+function buildPieOptions(items: StatusCount[], narrow: boolean): EChartsCoreOption {
   const data = items
     .filter((i) => (i.count ?? 0) > 0)
     .map((i) => ({ name: i.name, value: i.count, code: i.code }));
@@ -279,11 +287,12 @@ function buildPieOptions(items: StatusCount[]): EChartsCoreOption {
     series: [
       {
         type: "pie",
-        radius: ["42%", "68%"],
-        center: ["50%", "44%"],
+        radius: narrow ? ["46%", "70%"] : ["42%", "68%"],
+        center: narrow ? ["50%", "46%"] : ["50%", "44%"],
         avoidLabelOverlap: true,
         itemStyle: { borderRadius: 6, borderColor: "#fff", borderWidth: 2 },
-        label: { show: true, formatter: "{b}\n{c}" },
+        label: narrow ? { show: false } : { show: true, formatter: "{b}\n{c}" },
+        labelLine: narrow ? { show: false } : { show: true },
         data,
       },
     ],
@@ -292,8 +301,8 @@ function buildPieOptions(items: StatusCount[]): EChartsCoreOption {
 
 const hasTaskChartData = computed(() => board.value.taskStatusCounts.some((i) => (i.count ?? 0) > 0));
 const hasOrderChartData = computed(() => board.value.transportOrderStatusCounts.some((i) => (i.count ?? 0) > 0));
-const taskChartOptions = computed(() => buildPieOptions(board.value.taskStatusCounts));
-const orderChartOptions = computed(() => buildPieOptions(board.value.transportOrderStatusCounts));
+const taskChartOptions = computed(() => buildPieOptions(board.value.taskStatusCounts, isNarrow.value));
+const orderChartOptions = computed(() => buildPieOptions(board.value.transportOrderStatusCounts, isNarrow.value));
 
 /** 一级下钻抽屉：阶段卡/图表扇区点击进入 */
 const drillVisible = ref(false);
