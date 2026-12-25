@@ -31,7 +31,8 @@ class IdCardUtilsTest {
     @Test
     void 长度既非15也非18_报长度错误() {
         assertEqualsByMessage("12345", "身份证号码长度应该为15位或18位");
-        assertEqualsByMessage("", "身份证号码长度应该为15位或18位");
+        // R-common-015：空串改由前置校验给出"不能为空"，不再落到长度校验
+        assertEqualsByMessage("", "身份证号不能为空");
         assertEqualsByMessage("11010119900307234", "身份证号码长度应该为15位或18位");
     }
 
@@ -72,8 +73,20 @@ class IdCardUtilsTest {
     }
 
     @Test
-    void null输入_捕获异常后返回null而非抛出() {
-        assertNull(IdCardUtils.IdentityCardVerification(null));
+    void null或空白输入_明确拒绝而非当成校验通过() {
+        // R-common-015（2026-12-25 拍板）：入参为空必须给出错误文案，
+        // 旧实现会落到 catch 返回 null，被调用方 isNotBlank 判成"通过"。
+        assertEqualsByMessage(null, "身份证号不能为空");
+        assertEqualsByMessage("   ", "身份证号不能为空");
+    }
+
+    @Test
+    void 畸形输入_一律给出错误文案而非返回null() {
+        // 锁定新口径：任何未明确通过的输入都不得返回 null
+        // （调用方 CourierController 用 isNotBlank 判"非空即失败"，null 等于被放过）。
+        String allNine = "999999999999999999";
+        String msg = IdCardUtils.IdentityCardVerification(allNine);
+        assertTrue(msg != null && !msg.isEmpty(), "畸形输入不得返回 null（会被当成通过）: " + msg);
     }
 
     @Test
