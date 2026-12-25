@@ -1246,6 +1246,39 @@ export function resolveDemo(config: any): DemoHit {
   if (url.endsWith("/api/auth/org/tree")) return { data: buildOrgTree() };
   if (url.endsWith("/api/auth/station/page")) return { data: pageShell(STATIONS, config) };
 
+  // 网点库存看板：页面要三级树数组（KPI 由节点自身 capacity/currentStock 扁平化统计），回分页壳会崩
+  if (url.endsWith("/api/manager/outlet/summary")) {
+    return {
+      data: [
+        {
+          id: 420100, name: "武汉市", level: 1, orgType: 1, capacity: 0, currentStock: 0, usagePercent: 0, alerted: false,
+          children: [
+            {
+              id: 420102, name: "江岸转运中心", level: 2, orgType: 2, capacity: 8000, currentStock: 6120, usagePercent: 77, alerted: false,
+              children: [
+                { id: 42010201, name: "江岸一元路网点", level: 3, orgType: 4, capacity: 1200, currentStock: 1086, usagePercent: 91, alerted: true },
+                { id: 42010202, name: "江岸大智路自提点", level: 3, orgType: 5, capacity: 600, currentStock: 312, usagePercent: 52, alerted: false },
+              ],
+            },
+            {
+              id: 420106, name: "武昌转运中心", level: 2, orgType: 3, capacity: 9000, currentStock: 8420, usagePercent: 94, alerted: true,
+              children: [
+                { id: 42010601, name: "武昌中南路网点", level: 3, orgType: 4, capacity: 1500, currentStock: 1480, usagePercent: 99, alerted: true },
+                { id: 42010602, name: "武昌水果湖自提点", level: 3, orgType: 5, capacity: 500, currentStock: 210, usagePercent: 42, alerted: false },
+              ],
+            },
+            {
+              id: 420103, name: "江汉转运中心", level: 2, orgType: 2, capacity: 7000, currentStock: 4300, usagePercent: 61, alerted: false,
+              children: [
+                { id: 42010301, name: "江汉江汉路网点", level: 3, orgType: 4, capacity: 1000, currentStock: 760, usagePercent: 76, alerted: false },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+  }
+
   // 在线会话：token 用脱敏串，别把公司名顶进去
   if (url.endsWith("/api/v1/online")) return { data: pageShell(onlineUsers(), config) };
   if (/\/api\/v1\/online\/[^/]+$/.test(url) && method === "delete") return { data: null, persisted: true };
@@ -1463,6 +1496,37 @@ export function resolveDemo(config: any): DemoHit {
         { id: 2, feeName: "燃油附加费", amount: 55.8, source: 1, calcBasis: "基础运费 × 3%", operatorName: "系统", createTime: "2026-11-30 09:12:00" },
         { id: 3, feeName: "上楼费", amount: 80, source: 2, calcBasis: "人工录入：6 楼无电梯", operatorName: "李伟", createTime: "2026-11-30 14:26:00" },
       ],
+    };
+  }
+
+  // 运输看板聚合：六阶段 + 任务/运单状态分布，缺字段时页面 computed 直接崩（详情兜底会错回一行任务）
+  if (url.endsWith("/api/manager/transport-task-manager/board")) {
+    return {
+      data: {
+        stages: [
+          { key: "DISPATCH", name: "调度分配", count: 12, drillType: "task", drillField: "status", drillStatuses: [1] },
+          { key: "ASSIGN", name: "已分配", count: 8, drillType: "task", drillField: "status", drillStatuses: [2] },
+          { key: "DEPART", name: "已发车", count: 15, drillType: "task", drillField: "status", drillStatuses: [3] },
+          { key: "TRANSIT", name: "运输在途", count: 23, drillType: "transportOrder", drillField: "schedulingStatus", drillStatuses: [3] },
+          { key: "ARRIVE", name: "到达网点", count: 6, drillType: "transportOrder", drillField: "schedulingStatus", drillStatuses: [4, 5] },
+          { key: "DELIVER", name: "签收交付", count: 31, drillType: "transportOrder", drillField: "schedulingStatus", drillStatuses: [6] },
+        ],
+        taskStatusCounts: [
+          { code: 1, name: "待分配", count: 12 },
+          { code: 2, name: "已分配", count: 8 },
+          { code: 3, name: "已发车", count: 15 },
+          { code: 4, name: "运输中", count: 23 },
+          { code: 5, name: "已完成", count: 40 },
+        ],
+        transportOrderStatusCounts: [
+          { code: 1, name: "待调度", count: 10 },
+          { code: 2, name: "已调度", count: 14 },
+          { code: 3, name: "在途", count: 23 },
+          { code: 4, name: "到达", count: 6 },
+          { code: 5, name: "派送中", count: 9 },
+          { code: 6, name: "已签收", count: 31 },
+        ],
+      },
     };
   }
 

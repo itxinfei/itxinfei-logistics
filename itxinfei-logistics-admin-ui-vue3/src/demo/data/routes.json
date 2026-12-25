@@ -1,548 +1,930 @@
 [
- {
-  "path": "/dashboard",
-  "name": "Dashboard",
-  "component": "dashboard/index",
-  "meta": {
-   "title": "仪表盘",
-   "icon": "el-icon-HomeFilled",
-   "hidden": false,
-   "keepAlive": true
+  {
+    "path": "/dashboard",
+    "name": "Dashboard",
+    "component": "dashboard/index",
+    "meta": {
+      "title": "仪表盘",
+      "icon": "el-icon-HomeFilled",
+      "hidden": false,
+      "keepAlive": true
+    },
+    "children": []
   },
-  "children": []
- },
- {
-  "path": "order-center",
-  "name": "OrderCenter",
-  "component": "Layout",
-  "meta": {
-   "title": "订单中心",
-   "icon": "el-icon-Document",
-   "hidden": false,
-   "keepAlive": false
+  {
+    "path": "order-center",
+    "name": "OrderCenter",
+    "component": "Layout",
+    "meta": {
+      "title": "订单中心",
+      "icon": "el-icon-Document",
+      "hidden": false,
+      "keepAlive": false
+    },
+    "children": [
+      {
+        "path": "/order",
+        "name": "Order",
+        "component": "order/index",
+        "meta": {
+          "title": "订单管理",
+          "icon": "el-icon-Document",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/transport",
+        "name": "Transport",
+        "component": "transport/index",
+        "meta": {
+          "title": "运单管理",
+          "icon": "el-icon-Tickets",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/order-exception",
+        "name": "OrderException",
+        "component": "order/exception",
+        "meta": {
+          "title": "订单异常",
+          "icon": "el-icon-Warning",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/member",
+        "name": "Member",
+        "component": "member/index",
+        "meta": {
+          "title": "会员管理",
+          "icon": "el-icon-UserFilled",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/order/cargoEdit",
+        "name": "OrderCargoEdit",
+        "component": "order/cargoEdit",
+        "meta": {
+          "title": "货物编辑",
+          "icon": "el-icon-Goods",
+          "hidden": true,
+          "keepAlive": true
+        },
+        "children": []
+      }
+    ]
   },
-  "children": [
-   {
-    "path": "/order",
-    "name": "Order",
-    "component": "order/index",
+  {
+    "path": "dispatch-center",
+    "name": "DispatchCenter",
+    "component": "Layout",
     "meta": {
-     "title": "订单管理",
-     "icon": "el-icon-Document",
-     "hidden": false,
-     "keepAlive": true
+      "title": "调度中心",
+      "icon": "el-icon-Operation",
+      "hidden": false,
+      "keepAlive": false
     },
-    "children": []
-   },
-   {
-    "path": "/order/cargoEdit",
-    "name": "OrderCargoEdit",
-    "component": "order/cargoEdit",
-    "meta": {
-     "title": "货物编辑",
-     "icon": "el-icon-Goods",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/transport",
-    "name": "Transport",
-    "component": "transport/index",
-    "meta": {
-     "title": "运单管理",
-     "icon": "el-icon-Tickets",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/decision-log",
-    "name": "DecisionLog",
-    "component": "decision-log/index",
-    "meta": {
-     "title": "决策留痕",
-     "icon": "el-icon-Document",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/member",
-    "name": "Member",
-    "component": "member/index",
-    "meta": {
-     "title": "会员管理",
-     "icon": "el-icon-UserFilled",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/price-agreement",
-    "name": "PriceAgreement",
-    "component": "customer/priceAgreement/index",
-    "meta": {
-     "title": "客户价格协议",
-     "icon": "el-icon-Coin",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   }
-  ]
- },
- {
-  "path": "dispatch-center",
-  "name": "DispatchCenter",
-  "component": "Layout",
-  "meta": {
-   "title": "调度中心",
-   "icon": "el-icon-Operation",
-   "hidden": false,
-   "keepAlive": false
+    "children": [
+      {
+        "path": "/dispatch",
+        "name": "Dispatch",
+        "component": "dispatch/index",
+        "meta": {
+          "title": "调度工作台",
+          "icon": "el-icon-LocationFilled",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/task",
+        "name": "Task",
+        "component": "task/index",
+        "meta": {
+          "title": "运输任务",
+          "icon": "el-icon-Odometer",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/pickup-dispatch",
+        "name": "PickupDispatch",
+        "component": "pickup-dispatch/index",
+        "meta": {
+          "title": "取派件任务",
+          "icon": "el-icon-Aim",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/driver-job",
+        "name": "DriverJob",
+        "component": "driver-job/index",
+        "meta": {
+          "title": "司机作业单",
+          "icon": "el-icon-Avatar",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/route-plan",
+        "name": "RoutePlan",
+        "component": "dispatch/routePlan/index",
+        "meta": {
+          "title": "人工排线",
+          "icon": "",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/transport/load-plan",
+        "name": "LoadPlan",
+        "component": "transport/load-plan/index",
+        "meta": {
+          "title": "配载方案",
+          "icon": "el-icon-Box",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/transport-station",
+        "name": "TransportStation",
+        "component": "transport/station/index",
+        "meta": {
+          "title": "场站作业",
+          "icon": "",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/emergency-disposal",
+        "name": "EmergencyDisposal",
+        "component": "emergency/index",
+        "meta": {
+          "title": "应急处置",
+          "icon": "el-icon-Warning",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      }
+    ]
   },
-  "children": [
-   {
-    "path": "/task",
-    "name": "Task",
-    "component": "task/index",
+  {
+    "path": "transit",
+    "name": "TransitCenter",
+    "component": "Layout",
     "meta": {
-     "title": "运输任务",
-     "icon": "el-icon-Odometer",
-     "hidden": false,
-     "keepAlive": true
+      "title": "运输在途",
+      "icon": "el-icon-Monitor",
+      "hidden": false,
+      "keepAlive": false
     },
-    "children": []
-   },
-   {
-    "path": "/pickup-dispatch",
-    "name": "PickupDispatch",
-    "component": "pickup-dispatch/index",
-    "meta": {
-     "title": "取派件任务",
-     "icon": "el-icon-Aim",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/driver-job",
-    "name": "DriverJob",
-    "component": "driver-job/index",
-    "meta": {
-     "title": "司机作业单",
-     "icon": "el-icon-Avatar",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   }
-  ]
- },
- {
-  "path": "transit",
-  "name": "TransitCenter",
-  "component": "Layout",
-  "meta": {
-   "title": "运输在途",
-   "icon": "el-icon-Monitor",
-   "hidden": false,
-   "keepAlive": false
+    "children": [
+      {
+        "path": "/monitor",
+        "name": "Monitor",
+        "component": "monitor/index",
+        "meta": {
+          "title": "在途监控",
+          "icon": "el-icon-Location",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/monitor/batch-replay",
+        "name": "MonitorBatchReplay",
+        "component": "monitor/batch-replay",
+        "meta": {
+          "title": "批量轨迹回放",
+          "icon": "el-icon-Location",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/transport-board",
+        "name": "TransportBoard",
+        "component": "transport-board/index",
+        "meta": {
+          "title": "运输看板",
+          "icon": "el-icon-DataAnalysis",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/alarm",
+        "name": "Alarm",
+        "component": "alarm/index",
+        "meta": {
+          "title": "告警中心",
+          "icon": "el-icon-Bell",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      }
+    ]
   },
-  "children": [
-   {
-    "path": "/alarm",
-    "name": "Alarm",
-    "component": "alarm/index",
+  {
+    "path": "finance",
+    "name": "Finance",
+    "component": "Layout",
     "meta": {
-     "title": "告警中心",
-     "icon": "el-icon-Bell",
-     "hidden": false,
-     "keepAlive": true
+      "title": "财务结算",
+      "icon": "el-icon-Money",
+      "hidden": false,
+      "keepAlive": false
     },
-    "children": []
-   }
-  ]
- },
- {
-  "path": "archive",
-  "name": "ArchiveCenter",
-  "component": "Layout",
-  "meta": {
-   "title": "基础档案",
-   "icon": "el-icon-Files",
-   "hidden": false,
-   "keepAlive": false
+    "children": [
+      {
+        "path": "/finance-receivable",
+        "name": "FinanceReceivable",
+        "component": "Layout",
+        "meta": {
+          "title": "应收与账单",
+          "icon": "",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": [
+          {
+            "path": "/freight-bill",
+            "name": "FreightBill",
+            "component": "finance/freightBill/index",
+            "meta": {
+              "title": "客户运费账单",
+              "icon": "el-icon-Tickets",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/quotation",
+            "name": "Quotation",
+            "component": "customer/quotation/index",
+            "meta": {
+              "title": "报价单管理",
+              "icon": "el-icon-Document",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/price-agreement",
+            "name": "PriceAgreement",
+            "component": "customer/priceAgreement/index",
+            "meta": {
+              "title": "客户价格协议",
+              "icon": "el-icon-Coin",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "path": "/finance-pricing",
+        "name": "FinancePricing",
+        "component": "Layout",
+        "meta": {
+          "title": "计价与成本",
+          "icon": "",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": [
+          {
+            "path": "/charge-rule",
+            "name": "ChargeRule",
+            "component": "finance/chargeRule/index",
+            "meta": {
+              "title": "计费规则",
+              "icon": "el-icon-Document",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/rate-card",
+            "name": "RateCard",
+            "component": "finance/rateCard/index",
+            "meta": {
+              "title": "费率卡",
+              "icon": "",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/fee-item",
+            "name": "FeeItem",
+            "component": "finance/feeItem/index",
+            "meta": {
+              "title": "费用项配置",
+              "icon": "el-icon-Ticket",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/decision-log",
+            "name": "DecisionLog",
+            "component": "decision-log/index",
+            "meta": {
+              "title": "决策留痕",
+              "icon": "el-icon-Document",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "path": "/invoice",
+        "name": "Invoice",
+        "component": "finance/invoice/index",
+        "meta": {
+          "title": "电子发票",
+          "icon": "el-icon-Tickets",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/finance-payable",
+        "name": "FinancePayable",
+        "component": "Layout",
+        "meta": {
+          "title": "应付与结算",
+          "icon": "",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": [
+          {
+            "path": "/carrier",
+            "name": "Carrier",
+            "component": "base/carrier/index",
+            "meta": {
+              "title": "承运商管理",
+              "icon": "el-icon-OfficeBuilding",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/carrier-payable",
+            "name": "CarrierPayable",
+            "component": "finance/carrierPayable/index",
+            "meta": {
+              "title": "承运商应付",
+              "icon": "el-icon-Money",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "path": "/driverSettlement",
+        "name": "DriverSettlement",
+        "component": "finance/driverSettlement/index",
+        "meta": {
+          "title": "司机结算",
+          "icon": "el-icon-Money",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      }
+    ]
   },
-  "children": [
-   {
-    "path": "/truck",
-    "name": "Truck",
-    "component": "truck/index",
+  {
+    "path": "/complaint",
+    "name": "Complaint",
+    "component": "complaint/index",
     "meta": {
-     "title": "车辆管理",
-     "icon": "el-icon-Van",
-     "hidden": false,
-     "keepAlive": true
+      "title": "客服工单",
+      "icon": "el-icon-Service",
+      "hidden": false,
+      "keepAlive": false
     },
     "children": []
-   },
-   {
-    "path": "/truck-type",
-    "name": "TruckType",
-    "component": "truck-type/index",
-    "meta": {
-     "title": "车型管理",
-     "icon": "el-icon-Car",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/fleet",
-    "name": "Fleet",
-    "component": "fleet/index",
-    "meta": {
-     "title": "车队管理",
-     "icon": "el-icon-OfficeBuilding",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/driver",
-    "name": "Driver",
-    "component": "driver/index",
-    "meta": {
-     "title": "司机管理",
-     "icon": "el-icon-User",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/transport-line",
-    "name": "TransportLine",
-    "component": "transport-line/index",
-    "meta": {
-     "title": "线路管理",
-     "icon": "el-icon-Guide",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/transport-line-type",
-    "name": "TransportLineType",
-    "component": "transport-line-type/index",
-    "meta": {
-     "title": "线路类型",
-     "icon": "el-icon-Connection",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/goods-type",
-    "name": "GoodsType",
-    "component": "goods-type/index",
-    "meta": {
-     "title": "货物类型",
-     "icon": "el-icon-Goods",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/carrier",
-    "name": "Carrier",
-    "component": "base/carrier/index",
-    "meta": {
-     "title": "承运商管理",
-     "icon": "el-icon-OfficeBuilding",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   }
-  ]
- },
- {
-  "path": "system",
-  "name": "System",
-  "component": "Layout",
-  "meta": {
-   "title": "系统管理",
-   "icon": "el-icon-Setting",
-   "hidden": false,
-   "keepAlive": false
   },
-  "children": [
-   {
-    "path": "/user",
-    "name": "User",
-    "component": "system/user/index",
+  {
+    "path": "archive",
+    "name": "ArchiveCenter",
+    "component": "Layout",
     "meta": {
-     "title": "用户管理",
-     "icon": "el-icon-User",
-     "hidden": false,
-     "keepAlive": true
+      "title": "基础档案",
+      "icon": "el-icon-Files",
+      "hidden": false,
+      "keepAlive": false
     },
-    "children": []
-   },
-   {
-    "path": "/role",
-    "name": "Role",
-    "component": "system/role/index",
-    "meta": {
-     "title": "角色管理",
-     "icon": "el-icon-Stamp",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/menu",
-    "name": "Menu",
-    "component": "system/menu/index",
-    "meta": {
-     "title": "菜单管理",
-     "icon": "el-icon-Menu",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/org",
-    "name": "Org",
-    "component": "system/org/index",
-    "meta": {
-     "title": "组织架构",
-     "icon": "el-icon-Share",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/station",
-    "name": "Station",
-    "component": "system/station/index",
-    "meta": {
-     "title": "岗位管理",
-     "icon": "el-icon-UserFilled",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/dict",
-    "name": "Dict",
-    "component": "system/dict/index",
-    "meta": {
-     "title": "字典管理",
-     "icon": "el-icon-Notebook",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/config",
-    "name": "Config",
-    "component": "system/config/index",
-    "meta": {
-     "title": "参数配置",
-     "icon": "el-icon-Tools",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/notice",
-    "name": "Notice",
-    "component": "system/notice/index",
-    "meta": {
-     "title": "消息通知",
-     "icon": "el-icon-Bell",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/log",
-    "name": "Log",
-    "component": "system/log/index",
-    "meta": {
-     "title": "操作日志",
-     "icon": "el-icon-DocumentCopy",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/area",
-    "name": "Area",
-    "component": "system/area/index",
-    "meta": {
-     "title": "行政区划",
-     "icon": "el-icon-MapLocation",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/tenant",
-    "name": "Tenant",
-    "component": "system/tenant/index",
-    "meta": {
-     "title": "租户管理",
-     "icon": "el-icon-Briefcase",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/app",
-    "name": "App",
-    "component": "system/app/index",
-    "meta": {
-     "title": "应用管理",
-     "icon": "el-icon-Iphone",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/online",
-    "name": "Online",
-    "component": "system/online/index",
-    "meta": {
-     "title": "在线用户",
-     "icon": "el-icon-UserFilled",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/health",
-    "name": "ServiceHealth",
-    "component": "system/health/index",
-    "meta": {
-     "title": "服务健康",
-     "icon": "el-icon-Cpu",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/cache",
-    "name": "SysCache",
-    "component": "system/cache/index",
-    "meta": {
-     "title": "缓存管理",
-     "icon": "el-icon-Coin",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   }
-  ]
- },
- {
-  "path": "finance",
-  "name": "Finance",
-  "component": "Layout",
-  "meta": {
-   "title": "财务结算",
-   "icon": "el-icon-Money",
-   "hidden": false,
-   "keepAlive": false
+    "children": [
+      {
+        "path": "/archive-resource",
+        "name": "ArchiveResource",
+        "component": "Layout",
+        "meta": {
+          "title": "运力与人员",
+          "icon": "",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": [
+          {
+            "path": "/truck",
+            "name": "Truck",
+            "component": "truck/index",
+            "meta": {
+              "title": "车辆管理",
+              "icon": "el-icon-Van",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/truck-type",
+            "name": "TruckType",
+            "component": "truck-type/index",
+            "meta": {
+              "title": "车型管理",
+              "icon": "el-icon-Car",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/fleet",
+            "name": "Fleet",
+            "component": "fleet/index",
+            "meta": {
+              "title": "车队管理",
+              "icon": "el-icon-OfficeBuilding",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/driver",
+            "name": "Driver",
+            "component": "driver/index",
+            "meta": {
+              "title": "司机管理",
+              "icon": "el-icon-User",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "path": "/archive-network",
+        "name": "ArchiveNetwork",
+        "component": "Layout",
+        "meta": {
+          "title": "网络与范围",
+          "icon": "",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": [
+          {
+            "path": "/transport-line",
+            "name": "TransportLine",
+            "component": "transport-line/index",
+            "meta": {
+              "title": "线路管理",
+              "icon": "el-icon-Guide",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/transport-line-type",
+            "name": "TransportLineType",
+            "component": "transport-line-type/index",
+            "meta": {
+              "title": "线路类型",
+              "icon": "el-icon-Connection",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/goods-type",
+            "name": "GoodsType",
+            "component": "goods-type/index",
+            "meta": {
+              "title": "货物类型",
+              "icon": "el-icon-Goods",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "path": "/license-reminder",
+        "name": "LicenseReminder",
+        "component": "base/licenseReminder/index",
+        "meta": {
+          "title": "证照到期提醒",
+          "icon": "el-icon-Warning",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/maintenance",
+        "name": "TruckMaintenance",
+        "component": "base/maintenance/index",
+        "meta": {
+          "title": "车辆维保登记",
+          "icon": "el-icon-Tools",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/scope",
+        "name": "Scope",
+        "component": "base/scope/index",
+        "meta": {
+          "title": "业务范围",
+          "icon": "el-icon-MapLocation",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      }
+    ]
   },
-  "children": [
-   {
-    "path": "/fee-item",
-    "name": "FeeItem",
-    "component": "finance/feeItem/index",
+  {
+    "path": "system",
+    "name": "System",
+    "component": "Layout",
     "meta": {
-     "title": "费用项配置",
-     "icon": "el-icon-Ticket",
-     "hidden": false,
-     "keepAlive": true
+      "title": "系统管理",
+      "icon": "el-icon-Setting",
+      "hidden": false,
+      "keepAlive": false
     },
-    "children": []
-   },
-   {
-    "path": "/freight-bill",
-    "name": "FreightBill",
-    "component": "finance/freightBill/index",
+    "children": [
+      {
+        "path": "/system-perm",
+        "name": "SystemPerm",
+        "component": "Layout",
+        "meta": {
+          "title": "权限与组织",
+          "icon": "",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": [
+          {
+            "path": "/user",
+            "name": "User",
+            "component": "system/user/index",
+            "meta": {
+              "title": "用户管理",
+              "icon": "el-icon-User",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/role",
+            "name": "Role",
+            "component": "system/role/index",
+            "meta": {
+              "title": "角色管理",
+              "icon": "el-icon-Stamp",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/menu",
+            "name": "Menu",
+            "component": "system/menu/index",
+            "meta": {
+              "title": "菜单管理",
+              "icon": "el-icon-Menu",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/org",
+            "name": "Org",
+            "component": "system/org/index",
+            "meta": {
+              "title": "组织架构",
+              "icon": "el-icon-Share",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/station",
+            "name": "SysPost",
+            "component": "system/station/index",
+            "meta": {
+              "title": "岗位管理",
+              "icon": "el-icon-UserFilled",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/outlet-stock",
+            "name": "OutletStock",
+            "component": "system/outletStock/index",
+            "meta": {
+              "title": "网点库存看板",
+              "icon": "el-icon-DataBoard",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "path": "/system-config",
+        "name": "SystemConfig",
+        "component": "Layout",
+        "meta": {
+          "title": "业务配置",
+          "icon": "",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": [
+          {
+            "path": "/dict",
+            "name": "Dict",
+            "component": "system/dict/index",
+            "meta": {
+              "title": "字典管理",
+              "icon": "el-icon-Notebook",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/config",
+            "name": "Config",
+            "component": "system/config/index",
+            "meta": {
+              "title": "参数配置",
+              "icon": "el-icon-Tools",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/site",
+            "name": "SiteSetting",
+            "component": "system/site/index",
+            "meta": {
+              "title": "站点设置",
+              "icon": "el-icon-Picture",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/message-template",
+            "name": "MessageTemplate",
+            "component": "system/messageTemplate/index",
+            "meta": {
+              "title": "消息模板",
+              "icon": "el-icon-ChatDotRound",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/notice",
+            "name": "Notice",
+            "component": "system/notice/index",
+            "meta": {
+              "title": "通知公告",
+              "icon": "el-icon-Bell",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/area",
+            "name": "Area",
+            "component": "system/area/index",
+            "meta": {
+              "title": "行政区划",
+              "icon": "el-icon-MapLocation",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "path": "/system-ops",
+        "name": "SystemOps",
+        "component": "Layout",
+        "meta": {
+          "title": "运维监控",
+          "icon": "",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": [
+          {
+            "path": "/log",
+            "name": "Log",
+            "component": "system/log/index",
+            "meta": {
+              "title": "操作日志",
+              "icon": "el-icon-DocumentCopy",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/online",
+            "name": "Online",
+            "component": "system/online/index",
+            "meta": {
+              "title": "在线用户",
+              "icon": "el-icon-UserFilled",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/health",
+            "name": "ServiceHealth",
+            "component": "system/health/index",
+            "meta": {
+              "title": "服务健康",
+              "icon": "el-icon-Cpu",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/cache",
+            "name": "SysCache",
+            "component": "system/cache/index",
+            "meta": {
+              "title": "缓存管理",
+              "icon": "el-icon-Coin",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "path": "/system-platform",
+        "name": "SystemPlatform",
+        "component": "Layout",
+        "meta": {
+          "title": "平台管理",
+          "icon": "",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": [
+          {
+            "path": "/tenant",
+            "name": "Tenant",
+            "component": "system/tenant/index",
+            "meta": {
+              "title": "租户管理",
+              "icon": "el-icon-Briefcase",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/tenant/plan",
+            "name": "TenantPlan",
+            "component": "system/tenant/plan",
+            "meta": {
+              "title": "套餐管理",
+              "icon": "",
+              "hidden": true,
+              "keepAlive": true
+            },
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "path": "/form-center",
+    "name": "FormCenter",
+    "component": "Layout",
     "meta": {
-     "title": "运费账单",
-     "icon": "el-icon-Document",
-     "hidden": false,
-     "keepAlive": true
+      "title": "表单中心",
+      "icon": "el-icon-Document",
+      "hidden": false,
+      "keepAlive": false
     },
-    "children": []
-   },
-   {
-    "path": "/invoice",
-    "name": "Invoice",
-    "component": "finance/invoice/index",
-    "meta": {
-     "title": "电子发票",
-     "icon": "el-icon-Tickets",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/driverSettlement",
-    "name": "DriverSettlement",
-    "component": "finance/driverSettlement/index",
-    "meta": {
-     "title": "司机结算",
-     "icon": "el-icon-Money",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   },
-   {
-    "path": "/carrier-payable",
-    "name": "CarrierPayable",
-    "component": "finance/carrierPayable/index",
-    "meta": {
-     "title": "承运商应付",
-     "icon": "el-icon-Money",
-     "hidden": false,
-     "keepAlive": true
-    },
-    "children": []
-   }
-  ]
- }
+    "children": [
+      {
+        "path": "/form-definition",
+        "name": "FormDefinition",
+        "component": "dynamic-form/index",
+        "meta": {
+          "title": "表单定义",
+          "icon": "el-icon-EditPen",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/form-data",
+        "name": "FormDataList",
+        "component": "dynamic-form/data",
+        "meta": {
+          "title": "表单数据",
+          "icon": "el-icon-Files",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      }
+    ]
+  }
 ]
