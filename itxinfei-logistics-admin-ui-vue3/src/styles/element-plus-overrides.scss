@@ -360,6 +360,37 @@
     flex: 0 0 100%;
     max-width: 100%;
   }
+
+  /* 日期范围面板固定 646px（双月左右并排），手机一屏放不下 257px，日期根本点不到；
+     窄屏改为两个月份上下堆叠单列 */
+  .el-picker-panel.el-date-range-picker {
+    width: calc(100vw - var(--space-2) * 2);
+  }
+
+  /* Element 用 display: table-cell 让双月并排，改宽度无效，必须拍平 display 才能上下堆叠；
+     其 .el-picker-panel__body 还写死 min-width: 513px，要一并放开，否则内部仍撑宽 */
+  .el-picker-panel .el-date-range-picker__body-wrapper,
+  .el-picker-panel .el-date-range-picker__content,
+  .el-picker-panel .el-date-range-picker__content.is-left,
+  .el-picker-panel .el-date-range-picker__content.is-right {
+    display: block;
+    float: none;
+    width: 100%;
+    border-right: 0;
+  }
+
+  .el-picker-panel .el-picker-panel__body {
+    min-width: 0;
+  }
+
+  .el-picker-panel.el-date-range-picker {
+    max-height: calc(100vh - var(--space-4) * 2);
+    overflow-y: auto;
+  }
+
+  .el-picker-panel .el-date-range-picker__content.is-left {
+    border-bottom: 1px solid var(--border-color);
+  }
 }
 
 .el-dropdown-menu__item,
