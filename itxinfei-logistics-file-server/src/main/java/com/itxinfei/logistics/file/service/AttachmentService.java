@@ -12,6 +12,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.InputStream;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 附件业务服务。
@@ -161,6 +162,11 @@ public class AttachmentService {
     /**
      * 根据 uploadUrl 反查 attachment 记录。
      *
+     * <p>表上唯一键是 {@code uk_bucket_object(bucket, object_key)}：同桶内 object_key 唯一，
+     * 但跨桶允许同名 key。本方法只按 object_key 等值查（URL 里不含 bucket），故不能用
+     * {@code selectOne}——真出现跨桶同名 key 会抛 TooManyResultsException 让按 URL 删除接口 500。
+     * 改为列表取首条并对多条情况告警（R-file-002，2026-12-25 dev 库 SHOW CREATE TABLE 实证）。</p>
+     *
      * @param uploadUrl 业务侧存的完整访问 URL
      * @return attachment 记录；找不到返回 null
      */
@@ -172,7 +178,15 @@ public class AttachmentService {
         }
         LambdaQueryWrapper<Attachment> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Attachment::getObjectKey, objectKey);
-        return attachmentMapper.selectOne(wrapper);
+        List<Attachment> list = attachmentMapper.selectList(wrapper);
+        if (list.isEmpty()) {
+            return null;
+        }
+        if (list.size() > 1) {
+            log.warn("[Attachment] uploadUrl 反查命中多条（跨桶同名 key），取首条: objectKey={}, size={}",
+                    objectKey, list.size());
+        }
+        return list.get(0);
     }
 
     /**
