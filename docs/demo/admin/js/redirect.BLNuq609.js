@@ -1,0 +1,1 @@
+import{Bo as e,Go as t,Tt as n,cs as r,wt as i}from"./index.bBNKowAw.js";var a=t({__name:`redirect`,setup(t){let a=i(),o=n(),s=a.params.path,c=Array.isArray(s)?s.join(`/`):s;return o.replace({path:`/${c||``}`,query:a.query}),(t,n)=>(r(),e(`div`))}});export{a as default};

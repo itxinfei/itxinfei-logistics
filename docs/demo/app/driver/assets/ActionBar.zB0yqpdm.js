@@ -1,1 +1,0 @@
-import{G as a,St as t,Tt as s,ut as r,vt as e}from"./index-o60nLKll.js";var o={__name:"ActionBar",setup:o=>(o,l)=>{const n=a;return e(),r(n,{class:"action-bar",role:"group","aria-label":"底部操作栏"},{default:s(()=>[t(o.$slots,"default")]),_:3})}};export{o as t};

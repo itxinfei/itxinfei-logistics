@@ -1,0 +1,1 @@
+import{J as a,Ot as t,gt as s,jt as r,wt as e}from"./index-DaLBon9Q.js";var o={__name:"ActionBar",setup:o=>(o,l)=>{const n=a;return e(),s(n,{class:"action-bar",role:"group","aria-label":"底部操作栏"},{default:r(()=>[t(o.$slots,"default")]),_:3})}};export{o as t};
