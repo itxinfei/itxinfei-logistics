@@ -25,7 +25,13 @@ public interface XfTruckDriverLicenseMapper extends BaseMapper<XfTruckDriverLice
      * <p>{@link InterceptorIgnore} 关闭 base 多租户插件的 tenant_id 条件，见《81-CMP 合规实施任务卡》T1。</p>
      */
     @InterceptorIgnore(tenantLine = "true")
-    @Select("SELECT * FROM base_driver_license WHERE deleted = 0")
+    @Select("""
+            SELECT id, tenant_id, driver_id, allowable_type, initial_certificate_date, valid_period,
+                   license_valid_until, license_number, driver_age, license_type,
+                   qualification_certificate, qualification_valid_until, pass_certificate,
+                   picture, create_by, create_time, update_by, update_time, deleted
+            FROM base_driver_license WHERE deleted = 0
+            """)
     List<XfTruckDriverLicense> selectAllForScan();
 
 }
