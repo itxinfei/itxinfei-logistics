@@ -1,0 +1,6 @@
+# 默认由维护者审阅所有改动
+* @itxinfei
+
+# 关键路径额外指定
+/.github/ @itxinfei
+/sql/ @itxinfei
