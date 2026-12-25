@@ -398,6 +398,18 @@
   .el-descriptions__body .el-descriptions__table.is-bordered .el-descriptions__cell {
     padding: var(--space-1) var(--space-2);
   }
+
+  /* 五级地区级联（省/市/区县/乡镇/村）：每列固定 180px，展开 3 列即 541px、满 5 列 900px，
+     弹层被推出屏幕右侧点不到。窄屏把弹层限宽到视口内、面板内横向滑动，列宽不动以保
+     "恩施州"这类三字项不截断 */
+  .el-cascader__dropdown {
+    max-width: calc(100vw - var(--space-2) * 2);
+  }
+
+  .el-cascader-panel {
+    max-width: 100%;
+    overflow-x: auto;
+  }
 }
 
 .el-dropdown-menu__item,
