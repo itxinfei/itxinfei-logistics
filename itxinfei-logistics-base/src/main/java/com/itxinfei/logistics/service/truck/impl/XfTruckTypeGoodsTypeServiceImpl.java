@@ -80,4 +80,22 @@ public class XfTruckTypeGoodsTypeServiceImpl extends ServiceImpl<XfTruckTypeGood
         }
         return baseMapper.selectList(wrapper);
     }
+
+    @Override
+    public List<XfTruckTypeGoodsType> findAllByTruckTypeIds(List<Long> truckTypeIds) {
+        if (truckTypeIds == null || truckTypeIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return baseMapper.selectList(new LambdaQueryWrapper<XfTruckTypeGoodsType>()
+                .in(XfTruckTypeGoodsType::getTruckTypeId, truckTypeIds));
+    }
+
+    @Override
+    public List<XfTruckTypeGoodsType> findAllByGoodsTypeIds(List<Long> goodsTypeIds) {
+        if (goodsTypeIds == null || goodsTypeIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return baseMapper.selectList(new LambdaQueryWrapper<XfTruckTypeGoodsType>()
+                .in(XfTruckTypeGoodsType::getGoodsTypeId, goodsTypeIds));
+    }
 }

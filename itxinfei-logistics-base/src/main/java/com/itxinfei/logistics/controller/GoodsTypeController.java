@@ -20,6 +20,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * 货物类型管理
@@ -141,14 +144,21 @@ public class GoodsTypeController {
         List<XfGoodsType> goodsTypePageRecords = goodsTypePage.getRecords();
 
         if(goodsTypePageRecords != null && goodsTypePageRecords.size() > 0){
+            // R-base-010：一页一次 IN 查询取回全部关联，替代逐行查库（原来每行一次 SQL）
+            List<Long> goodsTypeIds = goodsTypePageRecords.stream()
+                    .map(XfGoodsType::getId).filter(Objects::nonNull).distinct().toList();
+            Map<Long, List<String>> truckTypeIdsMap = truckTypeGoodsTypeService
+                    .findAllByGoodsTypeIds(goodsTypeIds).stream()
+                    .filter(ref -> ref.getGoodsTypeId() != null && ref.getTruckTypeId() != null)
+                    .collect(Collectors.groupingBy(XfTruckTypeGoodsType::getGoodsTypeId,
+                            Collectors.mapping(XfTruckTypeGoodsType::getTruckTypeId,
+                                    Collectors.collectingAndThen(Collectors.toList(),
+                                            IdConverter::toStrList))));
             List<GoodsTypeDto> goodsTypeDtoList = goodsTypePageRecords.stream().map(goodsType -> {
-                List<XfTruckTypeGoodsType> truckTypeGoodsTypes = truckTypeGoodsTypeService.findAll(null, goodsType.getId());
-                List<String> truckTypeIds = IdConverter.toStrList(truckTypeGoodsTypes.stream()
-                        .map(XfTruckTypeGoodsType::getTruckTypeId).toList());
                 GoodsTypeDto goodsTypeDto = new GoodsTypeDto();
                 BeanUtils.copyProperties(goodsType, goodsTypeDto);
                 goodsTypeDto.setId(IdConverter.toStr(goodsType.getId()));
-                goodsTypeDto.setTruckTypeIds(truckTypeIds);
+                goodsTypeDto.setTruckTypeIds(truckTypeIdsMap.getOrDefault(goodsType.getId(), Collections.emptyList()));
                 return goodsTypeDto;
             }).toList();
 
@@ -168,14 +178,21 @@ public class GoodsTypeController {
     public List<GoodsTypeDto> findAll(@RequestParam(name = "ids", required = false) List<String> ids){
         List<XfGoodsType> list= goodsTypeService.findAll(IdConverter.toLongList(ids));
         if(list != null && list.size() > 0){
+            // R-base-010：同上，一次 IN 查询取回全部关联后按货物类型分组
+            List<Long> goodsTypeIds = list.stream()
+                    .map(XfGoodsType::getId).filter(Objects::nonNull).distinct().toList();
+            Map<Long, List<String>> truckTypeIdsMap = truckTypeGoodsTypeService
+                    .findAllByGoodsTypeIds(goodsTypeIds).stream()
+                    .filter(ref -> ref.getGoodsTypeId() != null && ref.getTruckTypeId() != null)
+                    .collect(Collectors.groupingBy(XfTruckTypeGoodsType::getGoodsTypeId,
+                            Collectors.mapping(XfTruckTypeGoodsType::getTruckTypeId,
+                                    Collectors.collectingAndThen(Collectors.toList(),
+                                            IdConverter::toStrList))));
             List<GoodsTypeDto> goodsTypeDtoList = list.stream().map(xfGoodsType -> {
-                List<XfTruckTypeGoodsType> truckTypeGoodsTypes = truckTypeGoodsTypeService.findAll(null, xfGoodsType.getId());
-                List<String> truckTypeIds = IdConverter.toStrList(truckTypeGoodsTypes.stream()
-                        .map(XfTruckTypeGoodsType::getTruckTypeId).toList());
                 GoodsTypeDto goodsTypeDto = new GoodsTypeDto();
                 BeanUtils.copyProperties(xfGoodsType, goodsTypeDto);
                 goodsTypeDto.setId(IdConverter.toStr(xfGoodsType.getId()));
-                goodsTypeDto.setTruckTypeIds(truckTypeIds);
+                goodsTypeDto.setTruckTypeIds(truckTypeIdsMap.getOrDefault(xfGoodsType.getId(), Collections.emptyList()));
                 return goodsTypeDto;
             }).toList();
             return goodsTypeDtoList;

@@ -2,7 +2,11 @@ package com.itxinfei.logistics.controller.truck;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.itxinfei.logistics.common.utils.Constant;
@@ -93,8 +97,11 @@ public class TruckTypeController {
                                                  @RequestParam(name = "status", required = false) Integer status) {
         IPage<XfTruckType> xfTruckTypePage = truckTypeService.findByPage(page, pageSize, name, allowableLoad,
                 allowableVolume, status);
+        // R-base-010：一页一次 IN 查询取回全部关联，替代逐行查库（原来每行一次 SQL）
+        Map<Long, List<String>> goodsTypeIdsMap = batchGoodsTypeIds(xfTruckTypePage.getRecords().stream()
+                .map(XfTruckType::getId).filter(Objects::nonNull).distinct().toList());
         List<TruckTypeDto> dtoList = new ArrayList<>();
-        xfTruckTypePage.getRecords().forEach(xfTruckType -> dtoList.add(toDto(xfTruckType)));
+        xfTruckTypePage.getRecords().forEach(xfTruckType -> dtoList.add(toDto(xfTruckType, goodsTypeIdsMap)));
         return PageResponse.<TruckTypeDto>builder().items(dtoList).pagesize(pageSize).page(page)
                 .counts(xfTruckTypePage.getTotal()).pages(xfTruckTypePage.getPages()).build();
     }
@@ -107,8 +114,15 @@ public class TruckTypeController {
      */
     @GetMapping("")
     public List<TruckTypeDto> findAll(@RequestParam(name = "ids",required = false) List<String> ids) {
-        return truckTypeService.findAll(IdConverter.toLongList(ids)).stream()
-                .map(this::toDto)
+        List<XfTruckType> list = truckTypeService.findAll(IdConverter.toLongList(ids));
+        if (list == null || list.isEmpty()) {
+            return new ArrayList<>();
+        }
+        // R-base-010：同上，一次 IN 查询取回全部关联后按车辆类型分组
+        Map<Long, List<String>> goodsTypeIdsMap = batchGoodsTypeIds(list.stream()
+                .map(XfTruckType::getId).filter(Objects::nonNull).distinct().toList());
+        return list.stream()
+                .map(entity -> toDto(entity, goodsTypeIdsMap))
                 .toList();
     }
 
@@ -173,17 +187,41 @@ public class TruckTypeController {
     }
 
     /**
-     * 实体 → DTO：id 转回 String，并查询关联货物类型 id 列表
+     * 实体 → DTO：id 转回 String，并查询关联货物类型 id 列表（单条场景）
      */
     private TruckTypeDto toDto(XfTruckType entity) {
+        return toDto(entity, null);
+    }
+
+    /**
+     * 实体 → DTO：id 转回 String；goodsTypeIdsMap 非空时直接取预取结果，否则回落单次查询
+     */
+    private TruckTypeDto toDto(XfTruckType entity, Map<Long, List<String>> goodsTypeIdsMap) {
         TruckTypeDto dto = new TruckTypeDto();
         BeanUtils.copyProperties(entity, dto);
         dto.setId(IdConverter.toStr(entity.getId()));
-        List<String> goodsTypeIds = IdConverter.toStrList(truckTypeGoodsTypeService
-                .findAll(entity.getId(), null).stream()
-                .map(XfTruckTypeGoodsType::getGoodsTypeId)
-                .toList());
+        List<String> goodsTypeIds = goodsTypeIdsMap != null
+                ? goodsTypeIdsMap.getOrDefault(entity.getId(), Collections.emptyList())
+                : IdConverter.toStrList(truckTypeGoodsTypeService
+                        .findAll(entity.getId(), null).stream()
+                        .map(XfTruckTypeGoodsType::getGoodsTypeId)
+                        .toList());
         dto.setGoodsTypeIds(goodsTypeIds);
         return dto;
+    }
+
+    /**
+     * R-base-010：按车辆类型ID批量取回「车型 → 货物类型ID列表」映射；入参为空返回空 Map，不查库。
+     */
+    private Map<Long, List<String>> batchGoodsTypeIds(List<Long> truckTypeIds) {
+        if (truckTypeIds == null || truckTypeIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return truckTypeGoodsTypeService.findAllByTruckTypeIds(truckTypeIds).stream()
+                .filter(ref -> ref.getTruckTypeId() != null && ref.getGoodsTypeId() != null)
+                .collect(Collectors.groupingBy(XfTruckTypeGoodsType::getTruckTypeId,
+                        Collectors.mapping(XfTruckTypeGoodsType::getGoodsTypeId,
+                                Collectors.collectingAndThen(Collectors.toList(),
+                                        IdConverter::toStrList))));
     }
 }
