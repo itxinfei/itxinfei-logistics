@@ -465,6 +465,23 @@ $pad: 8px;
     min-height: 240px;
   }
 
+  /**
+   * 待处理订单行：19 位单号 + 商户名挤在约 141px 里只能显示一半，补位靠 tooltip——
+   * 而手机触屏没有 hover，等于看不到完整单号。窄屏让标题独占一行自然折行，
+   * 状态标签与等待时长落到第二行。
+   */
+  .todo-row {
+    flex-wrap: wrap;
+  }
+
+  .todo-row__title {
+    flex: 1 1 auto;
+    min-width: calc(100% - var(--space-8));
+    overflow: visible;
+    white-space: normal;
+    word-break: break-all;
+  }
+
   .dash-stats {
     grid-template-columns: 1fr;
   }
