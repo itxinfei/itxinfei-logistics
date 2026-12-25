@@ -24,7 +24,8 @@
 #   本脚本只构建/同步/提交/推送，不直接调 wrangler。
 #   - origin = GitHub（itxinfei/itxinfei-logistics）：GitHub Pages 读 master 的 /docs 出站，生效 1–2 分钟；
 #     Cloudflare Pages 由 GHA（deploy-cf-pages.yml）在 docs/** 变更时 wrangler pages deploy docs 直传，生效约 1 分钟内。
-#     推 GitHub 必须绕开本地代理（-c http.https://github.com.proxy=）并强制 HTTP/1.1，失败重试 5 次。
+#     推 GitHub 先试 SSH（git@github.com，复用 ~/.ssh/config 里 ssh.github.com:443 + 本机代理的 CONNECT 隧道，
+#     2026-12-25 实测本机该通道最稳）；SSH 不可用再回退「清空代理 + HTTP/1.1」的 HTTPS 直连重试 5 次。
 #   - gitee = Gitee 镜像：push 不触发任何部署，失败只警告不阻断。
 #   - gitea = 内网 Gitea：不在本脚本发布范围。
 #   - CF 侧 Git 自动构建应在控制台 Branch control 关闭（见 PUBLISHING.md §1.1）。
@@ -139,16 +140,41 @@ $pendingRaw = git -C $RepoRoot rev-list --count "$GithubRemote/master..master" 2
 $pending = if ($LASTEXITCODE -eq 0 -and $pendingRaw) { [int]$pendingRaw } else { 0 }
 Write-Host "  待推送到 $GithubRemote 的提交 $pending 个（攒批；GHA 按 push 事件触发一次部署）" -ForegroundColor DarkGray
 
-# 1) GitHub（主发布链）：国内网络直连 github.com 偶发 Connection reset，
-#    绕开本地代理 + 强制 HTTP/1.1，失败重试到成功为止
-$pushed = $false
-for ($i = 1; $i -le 5; $i++) {
-    git -C $RepoRoot -c http.https://github.com.proxy= -c http.version=HTTP/1.1 push $GithubRemote master
-    if ($LASTEXITCODE -eq 0) { $pushed = $true; break }
-    Write-Host "  GitHub($GithubRemote) 推送第 $i 次失败，6 秒后重试" -ForegroundColor Yellow
-    Start-Sleep -Seconds 6
+# 1) GitHub（主发布链）：2026-12-25 本机实测 HTTPS 直连 github.com 受 DNS 污染 / POST 断连影响
+#    （curl 52 Empty reply），而 ~/.ssh/config 已配 github.com 走 ssh.github.com:443 + 本机代理
+#    CONNECT 隧道，一次成功。故先把 HTTPS 远端地址转成 SSH URL 试推；SSH 不可用（无 key /
+#    代理软件未开）再回退旧的「清空代理 + HTTP/1.1」HTTPS 直连重试，两条路都失败才中断。
+$ghUrl = (git -C $RepoRoot remote get-url $GithubRemote 2>$null | Select-Object -First 1)
+$sshPushUrl = $null
+if ($ghUrl -match '^https?://github\.com/(.+?)(?:\.git)?/?$') {
+    $sshPushUrl = "git@github.com:$($Matches[1]).git"
+} elseif ($ghUrl -match '^(git@github\.com:|ssh://git@github\.com/)') {
+    $sshPushUrl = $ghUrl
 }
-if (-not $pushed) { throw "推送到 GitHub($GithubRemote) 失败；Gitee 未继续推送，网络恢复后重跑本脚本（产物无变化不会重复提交）" }
+
+$pushed = $false
+if ($sshPushUrl) {
+    Write-Host "  GitHub 首选 SSH 通道：$sshPushUrl" -ForegroundColor DarkGray
+    # BatchMode 防止 key 口令/主机确认交互把脚本挂住；ssh 仍读 ~/.ssh/config 的 ProxyCommand
+    $env:GIT_SSH_COMMAND = 'ssh -o BatchMode=yes -o ConnectTimeout=15'
+    for ($i = 1; $i -le 3; $i++) {
+        git -C $RepoRoot push $sshPushUrl master
+        if ($LASTEXITCODE -eq 0) { $pushed = $true; break }
+        Write-Host "  GitHub SSH 推送第 $i 次失败，5 秒后重试（若代理软件未开请先启动）" -ForegroundColor Yellow
+        Start-Sleep -Seconds 5
+    }
+    Remove-Item Env:\GIT_SSH_COMMAND -ErrorAction SilentlyContinue
+}
+if (-not $pushed) {
+    Write-Host "  SSH 通道未成功，回退 HTTPS 直连（清空代理 + HTTP/1.1，重试 5 次）" -ForegroundColor DarkGray
+    for ($i = 1; $i -le 5; $i++) {
+        git -C $RepoRoot -c http.https://github.com.proxy= -c http.version=HTTP/1.1 push $GithubRemote master
+        if ($LASTEXITCODE -eq 0) { $pushed = $true; break }
+        Write-Host "  GitHub($GithubRemote) HTTPS 推送第 $i 次失败，6 秒后重试" -ForegroundColor Yellow
+        Start-Sleep -Seconds 6
+    }
+}
+if (-not $pushed) { throw "推送到 GitHub($GithubRemote) 失败：SSH 与 HTTPS 通道均未成功；检查代理/网络后重跑本脚本（产物无变化不会重复提交），或手动 git push origin master" }
 
 # 2) Gitee（镜像链）：失败只警告不阻断——两站部署只依赖 GitHub 侧
 if ($GiteeRemote) {
