@@ -134,7 +134,10 @@ public class MemberController {
      */
     @PutMapping("/{id}")
     @Operation(summary = "修改会员")
-    public Result update(@PathVariable(name = "id") String id, @RequestBody MemberDTO entity) {
+    public Result update(@PathVariable(name = "id") String id, @Valid @RequestBody MemberDTO entity) {
+        // R-user-005：详情接口在合规开关打开后返回打码串，前端原样回传时若直接入库会覆盖实名信息；
+        // 识别为脱敏形态的字段置 null（MyBatis-Plus NOT_NULL 策略自动跳过该列更新）。
+        stripMaskedFields(entity);
         Member member = memberConverter.toEntity(entity);
         member.setId(parseMemberId(id));
         boolean result = memberService.updateById(member);
@@ -142,6 +145,28 @@ public class MemberController {
             return Result.ok();
         }
         return Result.error();
+    }
+
+    /**
+     * 把脱敏形态字段还原为 null，避免打码串被写回库（R-user-005）。
+     *
+     * <p>口径取自 {@link SensitiveMasker}：手机号含 {@code ****}、证件号含圆点占位符、
+     * 姓名含 {@code *}。仅影响「更新」，建档（save）不允许提交打码串——
+     * 那里由手机号判重与长度校验兜底。</p>
+     */
+    private void stripMaskedFields(MemberDTO entity) {
+        if (SensitiveMasker.isMaskedPhone(entity.getPhone())) {
+            log.info("会员[{}]更新跳过脱敏手机号字段", entity.getId());
+            entity.setPhone(null);
+        }
+        if (SensitiveMasker.isMasked(entity.getIdCardNo())) {
+            log.info("会员[{}]更新跳过脱敏身份证号字段", entity.getId());
+            entity.setIdCardNo(null);
+        }
+        if (entity.getName() != null && entity.getName().contains("*")) {
+            log.info("会员[{}]更新跳过脱敏姓名字段", entity.getId());
+            entity.setName(null);
+        }
     }
 
     /**
