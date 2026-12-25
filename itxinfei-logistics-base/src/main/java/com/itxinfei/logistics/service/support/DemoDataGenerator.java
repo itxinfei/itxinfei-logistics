@@ -159,6 +159,10 @@ public class DemoDataGenerator {
         }
         int createdTasks = 0;
         for (Map.Entry<Integer, List<OrderSeed>> entry : taskGroups.entrySet()) {
+            if (orgIds.isEmpty()) {
+                log.warn("[演示数据] 无启用机构，跳过运输任务/司机作业演示（不写死机构 ID）");
+                break;
+            }
             int taskSeq = entry.getKey();
             List<OrderSeed> group = entry.getValue();
             long taskId = Long.parseLong(snowId(PREFIX_TASK, today, taskSeq));
@@ -447,7 +451,11 @@ public class DemoDataGenerator {
         String[] planNos = {"DEMORP202612001", "DEMORP202612002"};
         int[] planStatus = {2, 1};
         List<Long> orgIds = loadLongIds("SELECT id FROM sys_org WHERE tenant_id = ? AND status = 1 ORDER BY id",
-                new long[]{100L, 201L, 202L}, tenantId);
+                new long[0], tenantId);
+        if (orgIds.isEmpty()) {
+            log.warn("[演示数据] 无启用机构，跳过人工排线演示（不写死机构 ID）");
+            return;
+        }
         List<Long> truckIds = loadLongIds("SELECT id FROM base_truck WHERE tenant_id = ? AND status = 1 ORDER BY id",
                 new long[0], tenantId);
         List<Map<String, Object>> orders = jdbc.queryForList(
@@ -465,7 +473,7 @@ public class DemoDataGenerator {
                 continue;
             }
             long planId = OPS_ID_BASE + 300 + p;
-            long startOrg = orgIds.isEmpty() ? 100L : orgIds.get(0);
+            long startOrg = orgIds.get(0);
             long endOrg = orgIds.size() > 1 ? orgIds.get(Math.min(1 + p, orgIds.size() - 1)) : startOrg;
             jdbc.update("INSERT INTO disp_route_plan (id, tenant_id, plan_no, start_org_id, end_org_id, status, order_count, "
                             + "total_distance, assign_truck_id, assign_time, remark, create_by, create_time, deleted) "
@@ -565,12 +573,24 @@ public class DemoDataGenerator {
         List<Long> truckIds = loadLongIds(
                 "SELECT id FROM base_truck WHERE tenant_id = ? AND deleted = 0 ORDER BY id",
                 new long[0], tenantId);
-        long startOrgId = tasks.isEmpty() ? 100L : ((Number) tasks.get(0).get("start_org_id")).longValue();
-        long endOrgId = tasks.isEmpty() ? 201L : ((Number) tasks.get(0).get("end_org_id")).longValue();
+        List<Long> orgIds = loadLongIds(
+                "SELECT id FROM sys_org WHERE tenant_id = ? AND status = 1 ORDER BY id",
+                new long[0], tenantId);
+        // 起止机构优先取任务自带（真实档案）；任务缺失时回落到启用机构；两者都缺则置 null，由下方跳过写入，不写死 ID
+        Long startOrgId = tasks.isEmpty()
+                ? (orgIds.isEmpty() ? null : orgIds.get(0))
+                : (((Number) tasks.get(0).get("start_org_id")).longValue());
+        Long endOrgId = tasks.isEmpty()
+                ? (orgIds.isEmpty() ? null : orgIds.get(Math.min(1, orgIds.size() - 1)))
+                : (((Number) tasks.get(0).get("end_org_id")).longValue());
 
         // 1. 演示配载方案：001 已封签（可演示签到/交接/发运），002 已确认（待装车）
         int[][] planStates = {{1, 4}, {2, 2}};
         for (int[] ps : planStates) {
+            if (startOrgId == null || endOrgId == null) {
+                log.warn("[演示数据] 无启用机构，跳过配载方案演示（不写死机构 ID）");
+                break;
+            }
             long planId = STATION_ID_BASE + 1000000L + ps[0];
             String planNo = "DEMOPL" + datePart + String.format("%03d", ps[0]);
             Integer exists = jdbc.queryForObject(
@@ -617,6 +637,10 @@ public class DemoDataGenerator {
         long[] handoverPlans = {sealedPlanId, STATION_ID_BASE + 1000002L};
         int[] handoverStatuses = {2, 1};
         for (int i = 0; i < handoverPlans.length; i++) {
+            if (startOrgId == null || endOrgId == null) {
+                log.warn("[演示数据] 无启用机构，跳过交接单演示（不写死机构 ID）");
+                break;
+            }
             long handoverId = STATION_ID_BASE + 3000000L + (i + 1);
             if (existsById("work_handover_order", handoverId)) {
                 continue;
@@ -919,7 +943,8 @@ public class DemoDataGenerator {
             o.status = 12;
         }
         o.memberId = memberIds.isEmpty() ? null : memberIds.get((seq - 1) % memberIds.size());
-        o.orgId = orgIds.isEmpty() ? 100L : orgIds.get((seq - 1) % orgIds.size());
+        // oms_order.current_org_id/pickup_org_id 可空；无启用机构时置 null，不写死 ID
+        o.orgId = orgIds.isEmpty() ? null : orgIds.get((seq - 1) % orgIds.size());
         String[] city = RECEIVER_CITIES[(seq - 1) % RECEIVER_CITIES.length];
         o.senderName = "T7发件" + cnNum(seq) + "·" + String.format("139%08d", 9000 + seq);
         o.senderPhone = String.format("139%08d", 9000 + seq);
@@ -985,7 +1010,8 @@ public class DemoDataGenerator {
     private void insertTask(long tenantId, long taskId, List<OrderSeed> group, List<Long> truckIds, List<Long> carrierIds,
                             List<Long> orgIds, LocalDate today, Random random) {
         OrderSeed first = group.get(0);
-        long startOrg = orgIds.isEmpty() ? 702L : orgIds.get(0);
+        // 调用方已保证 orgIds 非空（无启用机构时整组任务跳过），这里直接取真实机构
+        long startOrg = orgIds.get(0);
         long endOrg = orgIds.size() > 1 ? orgIds.get(1 + (int) (taskId % (orgIds.size() - 1))) : startOrg;
         Long truckId = truckIds.isEmpty() ? null : truckIds.get(random.nextInt(truckIds.size()));
         Long carrierId = carrierIds.isEmpty() ? null : carrierIds.get(random.nextInt(carrierIds.size()));
@@ -1002,7 +1028,8 @@ public class DemoDataGenerator {
 
     private void insertDriverJob(long tenantId, long taskId, Long driverId, List<Long> orgIds,
                                  LocalDate today, Random random) {
-        long startOrg = orgIds.isEmpty() ? 702L : orgIds.get(0);
+        // 与 insertTask 同口径：orgIds 非空由调用方保证
+        long startOrg = orgIds.get(0);
         long endOrg = orgIds.size() > 1 ? orgIds.get(1) : startOrg;
         LocalDateTime depart = today.atTime(9, 0).plusHours(random.nextInt(8));
         jdbc.update("INSERT INTO work_driver_job (id, tenant_id, driver_id, task_transport_id, start_org_id, end_org_id, "
@@ -1198,7 +1225,7 @@ public class DemoDataGenerator {
         String orderNo;
         int status;
         Long memberId;
-        long orgId;
+        Long orgId;
         String senderName;
         String senderPhone;
         String senderAddress;
