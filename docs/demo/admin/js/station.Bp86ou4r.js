@@ -1,0 +1,1 @@
+import{w as e}from"./index.Bhke2tak.js";var t=`/api/auth/station`,n={page(n){return e({url:`${t}/page`,method:`get`,params:n})},create(n){return e({url:`${t}`,method:`post`,data:n})},update(n){return e({url:`${t}`,method:`put`,data:n})},remove(n){return e({url:`${t}`,method:`delete`,params:{id:n}})}};export{n as t};
