@@ -13,6 +13,8 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * 写请求操作日志拦截器（SYS-06 跨服务审计埋点）：POST/PUT/DELETE 经 Feign 上报
@@ -34,6 +36,18 @@ public class ManagerOperLogInterceptor implements HandlerInterceptor {
             Map.of("POST", "新增", "PUT", "修改", "DELETE", "删除");
 
     private final LogFeign logFeign;
+
+    /**
+     * 审计上报专用守护线程池（R-web-mgr-svc-004）：上报走独立线程，auth 抖动/超时不占用
+     * 写请求线程（原实现同步调 {@code logFeign.record}，auth 慢时每个 POST/PUT/DELETE 多等一个
+     * Feign 超时窗口）。必须单线程且 daemon：进程退出时未发完的审计直接丢弃（审计可丢，业务不能拖）。
+     * 操作人/Sa-Token 会话读取仍在请求线程内完成，异步段只发 DTO，不碰 ThreadLocal 上下文。
+     */
+    private static final ExecutorService AUDIT_EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "mgr-audit-report");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     @Override
     public boolean preHandle(@NonNull HttpServletRequest request,
@@ -87,9 +101,18 @@ public class ManagerOperLogInterceptor implements HandlerInterceptor {
             dto.setErrorMsg(ex != null && ex.getMessage() != null
                     ? ex.getMessage().substring(0, Math.min(500, ex.getMessage().length()))
                     : "");
-            logFeign.record(dto);
+            AUDIT_EXECUTOR.execute(() -> safeRecord(dto));
         } catch (Exception e) {
             log.warn("审计上报失败（不影响业务）: {}", e.getMessage());
+        }
+    }
+
+    /** 异步上报：异常只告警，绝不回传请求线程 */
+    private void safeRecord(AuditLogDTO dto) {
+        try {
+            logFeign.record(dto);
+        } catch (Exception e) {
+            log.warn("审计异步上报失败: {}", e.getMessage());
         }
     }
 
