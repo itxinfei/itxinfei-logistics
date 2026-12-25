@@ -249,7 +249,8 @@ onShow(() => {
   margin-top: var(--s-3);
 }
 .quick-item {
-  flex: 0 0 calc(33.3333% - var(--s-3));
+  /* 33% 而非 33.3333%：百分比基准含负边距与亚像素取整，正好 1/3 会把第三格挤到下一行 */
+  flex: 0 0 calc(33% - var(--s-3));
   margin: calc(var(--s-3) / 2);
   min-width: 0;
   background: var(--c-surface);
