@@ -51,7 +51,8 @@ x-jvm-core: &jvm-core
   # 其余无 mock 包的服务带上此变量无任何消费者，无副作用。
   XINFEI_MOCK_ENABLED: "${XINFEI_MOCK_ENABLED:-false}"
   # 弱默认凭据守卫 strict 开关（2026-12-21 R0 收尾，见 com.itxinfei.logistics.common.security.WeakCredentialGuard）：
-  # 缺省空 = 非严格模式（现网/共享 dev 栈仅逐条 warn，不拒绝启动——保持 dev 默认口令 ${MYSQL_PASSWORD:-123456} 可用）。
+  # 凭据口径（R-netty-018，2026-12-25 拍板）：MySQL 密码不再兜底 123456，未在宿主 .env 配置时 compose 直接报错退出；
+  # 服务侧另有启动自检（prod/docker profile 仍用弱口令则拒绝启动）。dev/本地直跑不受影响。
   # 真生产部署在宿主 .env（deploy/apps/.env、0600、不进 Git）设 XF_SECURITY_WEAKCREDENTIALCHECK=strict，
   # 命中弱值即启动失败（fail-fast）。Spring 松弛绑定 XF_SECURITY_WEAKCREDENTIALCHECK -> xf.security.weakCredentialCheck。
   # 本行经锚点透传，覆盖所有继承 jvm-core/jvm-small 的后端服务；dev 不注入即落空。
@@ -87,10 +88,10 @@ x-jvm-core: &jvm-core
   # 这里再用环境变量松弛绑定兜一层，与 CLIENT_USER_URL 同一机制。
   SPRING_DATASOURCE_DRUID_TYPE: "com.alibaba.druid.pool.DruidDataSource"
   SPRING_DATASOURCE_DRUID_DRIVER_CLASS_NAME: "com.mysql.cj.jdbc.Driver"
-  # 凭据从宿主 .env 的 MYSQL_USERNAME / MYSQL_PASSWORD 取，未设置时保持原值；
+  # 凭据从宿主 .env 的 MYSQL_USERNAME / MYSQL_PASSWORD 取，MYSQL_PASSWORD 未设置则 compose 报错退出（R-netty-018）；
   # 写成 env 派生而不是字面量，否则 spring.datasource.druid.* 会以环境变量优先级压住 jar 内的 ${MYSQL_*}。
   SPRING_DATASOURCE_DRUID_USERNAME: "${MYSQL_USERNAME:-root}"
-  SPRING_DATASOURCE_DRUID_PASSWORD: "${MYSQL_PASSWORD:-123456}"
+  SPRING_DATASOURCE_DRUID_PASSWORD: "${MYSQL_PASSWORD:?MYSQL_PASSWORD 未设置：请先在宿主 .env 配置数据库口令}"
   SPRING_DATASOURCE_DRUID_INITIAL_SIZE: "5"
   SPRING_DATASOURCE_DRUID_MIN_IDLE: "5"
   SPRING_DATASOURCE_DRUID_MAX_ACTIVE: "20"
@@ -145,10 +146,10 @@ x-jvm-small: &jvm-small
   # druid.* / servlet.multipart.* / jackson.time-zone / mybatis-plus.* 的自引用占位符。
   SPRING_DATASOURCE_DRUID_TYPE: "com.alibaba.druid.pool.DruidDataSource"
   SPRING_DATASOURCE_DRUID_DRIVER_CLASS_NAME: "com.mysql.cj.jdbc.Driver"
-  # 凭据从宿主 .env 的 MYSQL_USERNAME / MYSQL_PASSWORD 取，未设置时保持原值；
+  # 凭据从宿主 .env 的 MYSQL_USERNAME / MYSQL_PASSWORD 取，MYSQL_PASSWORD 未设置则 compose 报错退出（R-netty-018）；
   # 写成 env 派生而不是字面量，否则 spring.datasource.druid.* 会以环境变量优先级压住 jar 内的 ${MYSQL_*}。
   SPRING_DATASOURCE_DRUID_USERNAME: "${MYSQL_USERNAME:-root}"
-  SPRING_DATASOURCE_DRUID_PASSWORD: "${MYSQL_PASSWORD:-123456}"
+  SPRING_DATASOURCE_DRUID_PASSWORD: "${MYSQL_PASSWORD:?MYSQL_PASSWORD 未设置：请先在宿主 .env 配置数据库口令}"
   SPRING_DATASOURCE_DRUID_INITIAL_SIZE: "5"
   SPRING_DATASOURCE_DRUID_MIN_IDLE: "5"
   SPRING_DATASOURCE_DRUID_MAX_ACTIVE: "20"
