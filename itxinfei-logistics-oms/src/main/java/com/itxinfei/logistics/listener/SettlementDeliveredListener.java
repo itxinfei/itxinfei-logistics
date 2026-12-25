@@ -98,7 +98,15 @@ public class SettlementDeliveredListener {
             }
             // settle 失败不再静默：登记待发箱由 XXL-Job 补偿重试（B-1）；
             // 仍不外抛异常，避免默认容器 requeue 导致消息无限重投。
-            boolean settled = settlementService.settle(event.getOrderId(), event.getTransportOrderId());
+            // R-oms-arch-002：settle 自身抛异常（事务回滚、依赖故障）同样要登记补偿，
+            // 否则异常被外层 catch 吞掉后消息已 ack，结算单永久丢失。
+            boolean settled;
+            try {
+                settled = settlementService.settle(event.getOrderId(), event.getTransportOrderId());
+            } catch (Exception ex) {
+                log.error("[结算-MQ] 结算调用异常，按未结算处理并登记补偿: orderId={}", event.getOrderId(), ex);
+                settled = false;
+            }
             if (!settled) {
                 try {
                     settlementOutboxService.publish(IdConverter.toLong(event.getOrderId()), event.getTransportOrderId());
