@@ -69,6 +69,10 @@ public class DriverCargoController {
     @org.springframework.beans.factory.annotation.Autowired
     private GeoClient geoClient;
 
+    /** 异常上报内部令牌（R-netty-019）：与 netty 侧 itxinfei.logistics.alarm.internal-token 同键，未配置时为空串 */
+    @org.springframework.beans.factory.annotation.Value("${itxinfei.logistics.alarm.internal-token:}")
+    private String alarmInternalToken;
+
     private final DriverJobFeign driverJobFeign;
 
     private final OrgFeign orgFeign;
@@ -1094,7 +1098,7 @@ public class DriverCargoController {
         // 经 body 透传给 netty（netty 侧无登录态，取该值落库）
         dto.setReporterName(currentUserName());
         dto.setCourier(false);
-        Result result = driverExceptionReportFeign.report(dto);
+        Result result = driverExceptionReportFeign.report(dto, alarmInternalToken);
         log.info("司机在途异常上报: driverId={}, type={}, task={}", driverId, dto.getExceptionType(), dto.getTransportTaskId());
         return result;
     }

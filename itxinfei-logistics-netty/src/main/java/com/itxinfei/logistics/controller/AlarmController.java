@@ -23,6 +23,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -71,6 +72,12 @@ public class AlarmController {
 
     @Autowired
     private TruckBaseClient truckBaseClient;
+
+    /**
+     * 异常上报内部令牌（R-netty-019）：留空表示未启用校验；非空时带 userid 头的请求必须持相同令牌。
+     */
+    @Value("${itxinfei.logistics.alarm.internal-token:}")
+    private String alarmInternalToken;
 
     /** 车牌展示缓存 TTL：60s 内同车不重复远程查（R-netty-006） */
     private static final long PLATE_CACHE_TTL_MS = 60_000L;
@@ -224,6 +231,16 @@ public class AlarmController {
     @Operation(summary = "异常上报（快递员/司机）")
     @PostMapping("/report")
     public Result report(@RequestBody ExceptionReportDTO dto, HttpServletRequest request) {
+        // 0. 内部令牌校验（R-netty-019，2026-12-25 拍板）：
+        //    本端点免登录校验，采信网关注入的 userid 头；若端口可被直连，任何人都能自带 userid 冒名上报。
+        //    配置了令牌后，凡带 userid 头的请求必须同时带 X-Internal-Token，且值匹配才受理。
+        //    管理端/终端直连（无 userid 头、走 Sa-Token 登录态）不受影响。
+        String userIdHeader = request.getHeader("userid");
+        if (StringUtils.isNotBlank(alarmInternalToken) && StringUtils.isNotBlank(userIdHeader)
+                && !alarmInternalToken.equals(request.getHeader("X-Internal-Token"))) {
+            log.warn("[异常上报] 内部令牌缺失或不匹配，拒绝: reporter={}", userIdHeader);
+            return Result.error(403, "内部令牌校验失败");
+        }
         // 1. 入参基础校验（三要素：D-46）
         if (dto == null) {
             return Result.error(400, "上报内容不能为空");

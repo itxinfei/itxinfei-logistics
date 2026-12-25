@@ -187,6 +187,14 @@ gps:
     # 轨迹数据保留天数（超过该天数的落库数据将被定时清理；<=0 表示不清理）
     retention-days: ${GPS_TRACE_RETENTION_DAYS:30}
 
+# 异常上报内部令牌（R-netty-019，2026-12-25 拍板）：/alarm/report 排除登录校验、靠 userid 头认定上报人，
+# 留空 = 不启用校验（兼容本地与现状）；线上由环境变量注入共享密钥后，凡带 userid 头的请求必须同时携带
+# X-Internal-Token 请求头（由 web-courier / web-driver 的 Feign 自动带上），否则拒绝——防止直连端口伪造上报人。
+itxinfei:
+  logistics:
+    alarm:
+      internal-token: ${ITXINFEI_LOGISTICS_ALARM_INTERNAL_TOKEN:}
+
 # Sa-Token 配置（与网关/itxinfei-logistics-auth 同一 Redis，登录态与 Same-Token 共享；token 头字段全端统一为 token）
 sa-token:
   token-name: token

@@ -45,6 +45,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.util.ObjectUtils;
 import org.springframework.web.bind.annotation.*;
@@ -97,6 +98,10 @@ public class CourierController {
     private final CourierDispatchEventFeign dispatchEventFeign;
     private final EventPublishGateway eventPublishGateway;
     private final ExceptionReportFeign exceptionReportFeign;
+
+    /** 异常上报内部令牌（R-netty-019）：与 netty 侧 itxinfei.logistics.alarm.internal-token 同键，未配置时为空串 */
+    @Value("${itxinfei.logistics.alarm.internal-token:}")
+    private String alarmInternalToken;
 
     /**
      * Jackson3（tools.jackson）全局 ObjectMapper，Bean 名 jacksonJsonMapper，
@@ -1521,7 +1526,7 @@ public class CourierController {
         // 经 body 透传给 netty（netty 侧无登录态，取该值落库）
         dto.setReporterName(currentUserName());
         dto.setCourier(true);
-        Result result = exceptionReportFeign.report(dto);
+        Result result = exceptionReportFeign.report(dto, alarmInternalToken);
         log.info("快递员异常上报: courierId={}, type={}", courierId, dto.getExceptionType());
         return result;
     }

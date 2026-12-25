@@ -5,6 +5,7 @@ import com.itxinfei.logistics.DTO.ExceptionReportFeignDTO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 
 /**
  * 异常上报 Feign 客户端（指向 itxinfei-logistics-netty）
@@ -24,6 +25,11 @@ public interface ExceptionReportFeign {
      * @param dto 异常上报入参（三要素：类型+照片+备注）
      * @return itxinfei-logistics-netty 返回结果，data 为落库后的告警记录
      */
+    /**
+     * @param internalToken 内部令牌（R-netty-019）：与 netty 侧 itxinfei.logistics.alarm.internal-token 同键，
+     *                      未配置时传空串即不带头；netty 配置了令牌后必须匹配才受理
+     */
     @PostMapping("/alarm/report")
-    Result report(@RequestBody ExceptionReportFeignDTO dto);
+    Result report(@RequestBody ExceptionReportFeignDTO dto,
+                  @RequestHeader(value = "X-Internal-Token", required = false) String internalToken);
 }
