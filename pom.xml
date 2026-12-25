@@ -50,7 +50,7 @@
         <!-- 鉴权：Sa-Token（本次拍板，替代 Shiro） -->
         <sa-token.version>1.46.0</sa-token.version>
         <!-- MyBatis-Plus -->
-        <mybatis-plus.version>3.5.18.1</mybatis-plus.version>
+        <mybatis-plus.version>3.5.19</mybatis-plus.version>
         <!-- MyBatis-Spring 不单独定版：由 mybatis-plus-spring-boot4-starter 传递 4.1.0 -->
         <!-- 算术/图形验证码（登录） -->
         <easy-captcha.version>1.6.2</easy-captcha.version>
