@@ -1285,21 +1285,36 @@ public class TransforCenterBusinessController {
             List<TruckDriverDto> driverDtoList = ManagerRx.items(truckDriverDtoPage);
             total = truckDriverDtoPage != null ? truckDriverDtoPage.getCounts() : 0L;
             pages = truckDriverDtoPage != null ? truckDriverDtoPage.getPages() : 0L;
-            driverDtoList.forEach(driverDto -> {
-                // 远程调用直接返回 UserDTO，可能为 null，判空避免 NPE
-                UserDTO driverUser = userFeign.get(Long.valueOf(driverDto.getUserId()));
-                if (driverUser != null) {
-                    DriverVo driverVo = new DriverVo();
-                    BeanUtils.copyProperties(ManagerBeanUtil.parseUser2Vo(driverUser, null, orgFeign), driverVo);
-                    if (driverDto.getFleetId() != null) {
-                        FleetDto fleetDto = fleetFeign.fineById(driverDto.getFleetId());
-                        FleetVo fleetVo = new FleetVo();
-                        BeanUtils.copyProperties(fleetDto, fleetVo);
-                        driverVo.setFleet(fleetVo);
-                    }
-                    driverVoList.add(driverVo);
+            // R-web-mgr-ctl-012：整页批量预取用户/组织/车队，替代逐行 userFeign.get / orgFeign.get / fleetFeign.fineById
+            Map<Long, UserDTO> userMap = batchUsers(driverDtoList.stream()
+                    .map(dto -> IdUtils.parseOrNull(dto.getUserId()))
+                    .filter(Objects::nonNull).distinct().toList());
+            Map<Long, OrgDTO> orgMap = batchOrgs(userMap.values().stream()
+                    .map(UserDTO::getOrgId).filter(Objects::nonNull).distinct().toList());
+            Map<String, FleetDto> fleetMap = batchFleets(driverDtoList.stream()
+                    .map(TruckDriverDto::getFleetId)
+                    .filter(StringUtils::isNotEmpty).distinct().toList());
+            for (TruckDriverDto driverDto : driverDtoList) {
+                Long userId = IdUtils.parseOrNull(driverDto.getUserId());
+                UserDTO driverUser = userId == null ? null : userMap.get(userId);
+                if (driverUser == null) {
+                    continue;
                 }
-            });
+                DriverVo driverVo = new DriverVo();
+                BeanUtils.copyProperties(ManagerBeanUtil.parseUser2Vo(driverUser, null, null), driverVo);
+                driverVo.setUserId(driverDto.getUserId());
+                OrgDTO org = orgMap.get(driverUser.getOrgId());
+                if (org != null) {
+                    driverVo.setAgency(ManagerBeanUtil.parseOrg2SimpleVo(org));
+                }
+                FleetDto fleetDto = fleetMap.get(driverDto.getFleetId());
+                if (fleetDto != null) {
+                    FleetVo fleetVo = new FleetVo();
+                    BeanUtils.copyProperties(fleetDto, fleetVo);
+                    driverVo.setFleet(fleetVo);
+                }
+                driverVoList.add(driverVo);
+            }
         } else {
             //否则以权限系统用户表为主
             PageResponse<UserDTO> result = userFeign.page(page.longValue(), pageSize.longValue(), null, StaticStation.DRIVER_ID, name, username, null);
@@ -1313,15 +1328,25 @@ public class TransforCenterBusinessController {
                     Map<String, TruckDriverDto> driverDtoMap = allDrivers == null
                             ? new HashMap<>()
                             : allDrivers.stream().collect(Collectors.toMap(TruckDriverDto::getUserId, dto -> dto, (v1, v2) -> v1));
+                    // R-web-mgr-ctl-012：整页批量预取组织/车队，替代逐行 orgFeign.get / fleetFeign.fineById
+                    Map<Long, OrgDTO> orgMap = batchOrgs(records.stream()
+                            .map(UserDTO::getOrgId).filter(Objects::nonNull).distinct().toList());
+                    Map<String, FleetDto> fleetMap = batchFleets(allDrivers == null ? Collections.emptyList()
+                            : allDrivers.stream().map(TruckDriverDto::getFleetId)
+                                    .filter(StringUtils::isNotEmpty).distinct().toList());
                     records.forEach(user -> {
                         DriverVo driverVo = new DriverVo();
-                        BeanUtils.copyProperties(ManagerBeanUtil.parseUser2Vo(user, null, orgFeign), driverVo);
+                        BeanUtils.copyProperties(ManagerBeanUtil.parseUser2Vo(user, null, null), driverVo);
+                        OrgDTO org = orgMap.get(user.getOrgId());
+                        if (org != null) {
+                            driverVo.setAgency(ManagerBeanUtil.parseOrg2SimpleVo(org));
+                        }
                         TruckDriverDto driverDto = driverDtoMap.get(String.valueOf(user.getId()));
                         if (driverDto != null) {
                             BeanUtils.copyProperties(driverDto, driverVo);
                             //处理所属车队
-                            if (driverDto.getFleetId() != null) {
-                                FleetDto fleetDto = fleetFeign.fineById(driverDto.getFleetId());
+                            FleetDto fleetDto = fleetMap.get(driverDto.getFleetId());
+                            if (fleetDto != null) {
                                 FleetVo fleetVo = new FleetVo();
                                 BeanUtils.copyProperties(fleetDto, fleetVo);
                                 driverVo.setFleet(fleetVo);
@@ -1333,16 +1358,39 @@ public class TransforCenterBusinessController {
             }
         }
         //实现获取车辆线路等信息
+        // R-web-mgr-ctl-012：先整页批量预取（关系按司机逐个查，班次/线路/车辆各一次 IN 查询），
+        // 再内存组装；原实现对每个司机每行再发 3 次 RPC，分页越大越慢
+        Set<String> relUserIds = driverVoList.stream().map(DriverVo::getUserId)
+                .filter(StringUtils::isNotEmpty).collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<String, List<TransportTripsTruckDriverDto>> relMap = new HashMap<>();
+        for (String uid : relUserIds) {
+            List<TransportTripsTruckDriverDto> rels = transportTripsFeign.findAllTruckDriverTransportTrips(null, null, uid);
+            if (rels != null && !rels.isEmpty()) {
+                relMap.put(uid, rels);
+            }
+        }
+        Set<String> tripsIds = relMap.values().stream().flatMap(List::stream)
+                .map(TransportTripsTruckDriverDto::getTransportTripsId)
+                .filter(StringUtils::isNotEmpty).collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<String, TransportTripsDto> tripsMap = batchTrips(tripsIds);
+        Set<String> lineIds = tripsMap.values().stream().map(TransportTripsDto::getTransportLineId)
+                .filter(StringUtils::isNotEmpty).collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<String, TransportLineDto> linesMap = batchLines(lineIds);
+        Set<String> truckIds = relMap.values().stream().flatMap(List::stream)
+                .map(TransportTripsTruckDriverDto::getTruckId)
+                .filter(StringUtils::isNotEmpty).collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<String, TruckDto> trucksMap = batchTrucks(truckIds);
+
         driverVoList.forEach(driverVo -> {
             List<TruckDriverVo> voList = new ArrayList<>();
-            List<TransportTripsTruckDriverDto> transportTripsTruckDriverDtoList = transportTripsFeign.findAllTruckDriverTransportTrips(null, null, driverVo.getUserId());
-            if (transportTripsTruckDriverDtoList == null) {
-                return; // 远程调用失败(null)，跳过该司机
+            List<TransportTripsTruckDriverDto> rels = relMap.get(driverVo.getUserId());
+            if (rels == null || rels.isEmpty()) {
+                return; // 无绑定关系（远程调用失败或未绑定，均跳过该司机）
             }
-            transportTripsTruckDriverDtoList.forEach(transportTripsTruckDriverDto -> {
-                TransportTripsDto transportTripsDto = transportTripsFeign.fineById(transportTripsTruckDriverDto.getTransportTripsId());
+            rels.forEach(rel -> {
+                TransportTripsDto transportTripsDto = tripsMap.get(rel.getTransportTripsId());
                 if (transportTripsDto != null && StringUtils.isNotEmpty(transportTripsDto.getTransportLineId())) {
-                    TransportLineDto transportLineDto = transportLineFeign.fineById(transportTripsDto.getTransportLineId());
+                    TransportLineDto transportLineDto = linesMap.get(transportTripsDto.getTransportLineId());
                     if (transportLineDto != null) {
                         TruckDriverVo vo = new TruckDriverVo();
                         TransportTripsVo transportTripsVo = new TransportTripsVo();
@@ -1352,7 +1400,7 @@ public class TransforCenterBusinessController {
                         vo.setTransportTrips(transportTripsVo);
                         vo.setTransportLine(transportLineVo);
                         TruckVo truckVo = new TruckVo();
-                        TruckDto truckDto = truckFeign.fineById(transportTripsTruckDriverDto.getTruckId());
+                        TruckDto truckDto = trucksMap.get(rel.getTruckId());
                         if (truckDto != null) {
                             BeanUtils.copyProperties(truckDto, truckVo);
                             vo.setTruck(truckVo);
@@ -1369,6 +1417,104 @@ public class TransforCenterBusinessController {
             }
         });
         return PageResponse.<DriverVo>builder().items(driverVoList).page(page).pagesize(pageSize).counts(total).pages(pages).build();
+    }
+
+    // ==================== R-web-mgr-ctl-012：分页富化批量预取（替代逐行 RPC）====================
+
+    /** 批量取用户：一次 /internal/user/list 替代逐行 get；入参为空返回空 Map */
+    private Map<Long, UserDTO> batchUsers(Collection<Long> userIds) {
+        List<Long> ids = userIds == null ? Collections.emptyList()
+                : userIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return new HashMap<>();
+        }
+        List<UserDTO> users = userFeign.list(ids, null, null, null);
+        if (users == null || users.isEmpty()) {
+            return new HashMap<>();
+        }
+        Map<Long, UserDTO> map = new HashMap<>(users.size());
+        users.forEach(user -> map.put(user.getId(), user));
+        return map;
+    }
+
+    /** 批量取组织：一次 /internal/org/list 替代逐行 get */
+    private Map<Long, OrgDTO> batchOrgs(Collection<Long> orgIds) {
+        List<Long> ids = orgIds == null ? Collections.emptyList()
+                : orgIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return new HashMap<>();
+        }
+        List<OrgDTO> orgs = orgFeign.list(null, ids, null, null, null);
+        if (orgs == null || orgs.isEmpty()) {
+            return new HashMap<>();
+        }
+        Map<Long, OrgDTO> map = new HashMap<>(orgs.size());
+        orgs.forEach(org -> map.put(org.getId(), org));
+        return map;
+    }
+
+    /** 批量取车队 */
+    private Map<String, FleetDto> batchFleets(Collection<String> fleetIds) {
+        List<String> ids = fleetIds == null ? Collections.emptyList()
+                : fleetIds.stream().filter(StringUtils::isNotEmpty).distinct().toList();
+        if (ids.isEmpty()) {
+            return new HashMap<>();
+        }
+        List<FleetDto> fleets = fleetFeign.findAll(ids, null);
+        if (fleets == null || fleets.isEmpty()) {
+            return new HashMap<>();
+        }
+        Map<String, FleetDto> map = new HashMap<>(fleets.size());
+        fleets.forEach(fleet -> map.put(fleet.getId(), fleet));
+        return map;
+    }
+
+    /** 批量取班次 */
+    private Map<String, TransportTripsDto> batchTrips(Collection<String> tripsIds) {
+        List<String> ids = tripsIds == null ? Collections.emptyList()
+                : tripsIds.stream().filter(StringUtils::isNotEmpty).distinct().toList();
+        if (ids.isEmpty()) {
+            return new HashMap<>();
+        }
+        List<TransportTripsDto> list = transportTripsFeign.findAll(null, ids);
+        if (list == null || list.isEmpty()) {
+            return new HashMap<>();
+        }
+        Map<String, TransportTripsDto> map = new HashMap<>(list.size());
+        list.forEach(trips -> map.put(trips.getId(), trips));
+        return map;
+    }
+
+    /** 批量取线路 */
+    private Map<String, TransportLineDto> batchLines(Collection<String> lineIds) {
+        List<String> ids = lineIds == null ? Collections.emptyList()
+                : lineIds.stream().filter(StringUtils::isNotEmpty).distinct().toList();
+        if (ids.isEmpty()) {
+            return new HashMap<>();
+        }
+        List<TransportLineDto> list = transportLineFeign.findAll(ids, null, null);
+        if (list == null || list.isEmpty()) {
+            return new HashMap<>();
+        }
+        Map<String, TransportLineDto> map = new HashMap<>(list.size());
+        list.forEach(line -> map.put(line.getId(), line));
+        return map;
+    }
+
+    /** 批量取车辆 */
+    private Map<String, TruckDto> batchTrucks(Collection<String> truckIds) {
+        List<String> ids = truckIds == null ? Collections.emptyList()
+                : truckIds.stream().filter(StringUtils::isNotEmpty).distinct().toList();
+        if (ids.isEmpty()) {
+            return new HashMap<>();
+        }
+        List<TruckDto> list = truckFeign.findAll(ids, null);
+        if (list == null || list.isEmpty()) {
+            return new HashMap<>();
+        }
+        Map<String, TruckDto> map = new HashMap<>(list.size());
+        list.forEach(truck -> map.put(truck.getId(), truck));
+        return map;
     }
 
     @Operation(summary = "获取司机基本信息详情")
