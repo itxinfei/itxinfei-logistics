@@ -830,7 +830,7 @@ public class CourierController {
         // C2/SIG-006 边界：事件只在编排被确认为成功后发布；走 work 补偿路径时若首次响应为
         // 「已登记补偿」，本次不补发事件（三方状态仍会由 work 补偿对齐），详见设计文档待办项。
         // C20：部分签收按后台策略 sign.partial.settle-mode 决定是否发交付事件
-        //   SUSPEND(默认) → 不发事件（不自动结算，转人工核）；FULL/PRORATE → 照常发（PRORATE 折算待批④）
+        //   SUSPEND(默认) → 不发事件（不自动结算，转人工核）；FULL/PRORATE → 照常发（PRORATE 折算已实现，见下方 C20 PRORATE 段）
         if (partial && isPartialSuspend()) {
             log.info("[C20部分签收] settle-mode=SUSPEND：不发交付事件、不自动结算，转人工核 orderId={}, 实收{}/计划{}",
                     orderId, recvQty, planQty);
@@ -993,7 +993,7 @@ public class CourierController {
      * C20 部分签收结算策略读取（sys_config {@code sign.partial.settle-mode}，「参数配置」页可改，约 30s 热生效）。
      *
      * <p>SUSPEND(默认)＝部分签收不发交付事件、不自动结算，转人工核；FULL/PRORATE＝照常发事件
-     * （PRORATE 按比例折算结算待批④）。读不到或异常一律按 SUSPEND（安全侧：宁可不自动结算，
+     * （PRORATE 按比例折算结算已实现——批④落地，落点见本文件 C20 PRORATE 段）。读不到或异常一律按 SUSPEND（安全侧：宁可不自动结算，
      * 也不出现「少收货却全额找客户收钱」的资损）。</p>
      *
      * @return true＝SUSPEND（不发事件）
