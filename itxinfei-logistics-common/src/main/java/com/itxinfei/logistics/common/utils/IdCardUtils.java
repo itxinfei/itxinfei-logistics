@@ -18,6 +18,10 @@ public class IdCardUtils {
      * @return
      */
     public static String IdentityCardVerification(String idStr) {
+        // R-common-015（2026-12-25 拍板）：入参为空直接判失败，不再落到 catch 里被当作"校验通过"
+        if (idStr == null || idStr.trim().isEmpty()) {
+            return "身份证号不能为空";
+        }
         String[] wf = {"1", "0", "x", "9", "8", "7", "6", "5", "4", "3", "2"};
         String[] checkCode = {"7", "9", "10", "5", "8", "4", "2", "1", "6", "3", "7", "9", "10", "5", "8", "4", "2"};
         String iDCardNo = "";
@@ -69,9 +73,30 @@ public class IdCardUtils {
                 return "身份证无效，不是合法的身份证号码";
             }
         } catch (Exception e) {
-            log.error("身份证号解析失败", e);
+            // R-common-015（2026-12-25 拍板）：解析异常一律判失败，不再返回 null（null 会被调用方当成校验通过）。
+            // 日志只留长度与脱敏结果，不记录完整证件号（个人信息保护要求）。
+            log.warn("身份证号解析失败，判定为不通过: len={}, masked={}",
+                    idStr.length(), maskIdCardNo(idStr), e);
+            return "身份证号解析失败";
         }
         return null;
+    }
+
+    /**
+     * 证件号脱敏：保留前 3 位与后 2 位，其余打码；过短输入整体打码。
+     * 仅供日志定位使用，不用于展示。
+     *
+     * @param idStr 原始证件号（可能为 null）
+     * @return 脱敏后的字符串
+     */
+    private static String maskIdCardNo(String idStr) {
+        if (idStr == null || idStr.isEmpty()) {
+            return "";
+        }
+        if (idStr.length() <= 5) {
+            return "***";
+        }
+        return idStr.substring(0, 3) + "*".repeat(idStr.length() - 5) + idStr.substring(idStr.length() - 2);
     }
 
     /**
