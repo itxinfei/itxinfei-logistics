@@ -3,6 +3,7 @@ package com.itxinfei.logistics.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.itxinfei.logistics.DTO.UserDTO;
 import com.itxinfei.logistics.common.context.RequestContext;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.DispatchOpsFeign;
 import com.itxinfei.logistics.feign.UserFeign;
@@ -55,8 +56,13 @@ public class DispatchOpsController {
         if (userId == null || userId.isBlank()) {
             return null;
         }
+        // 登录态串统一走 IdUtils：解析失败按未登录处理，不抛 NFE
+        Long uid = IdUtils.parseOrNull(userId);
+        if (uid == null) {
+            return null;
+        }
         try {
-            UserDTO currentUser = userFeign.get(Long.valueOf(userId));
+            UserDTO currentUser = userFeign.get(uid);
             return currentUser == null ? null : currentUser.getOrgId();
         } catch (Exception e) {
             return null;

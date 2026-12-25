@@ -2,6 +2,7 @@ package com.itxinfei.logistics.interceptor;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.itxinfei.logistics.DTO.AuditLogDTO;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.feign.LogFeign;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -134,15 +135,9 @@ public class ManagerOperLogInterceptor implements HandlerInterceptor {
         dto.setOperatorName("");
     }
 
+    /** 统一改走 common 的 IdUtils：非数字（无会话上下文/脏头）返回 null */
     private Long parseLong(String s) {
-        if (!StringUtils.hasText(s)) {
-            return null;
-        }
-        try {
-            return Long.parseLong(s.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return IdUtils.parseOrNull(s);
     }
 
     private String clientIp(HttpServletRequest request) {

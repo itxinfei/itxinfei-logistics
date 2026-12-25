@@ -8,8 +8,10 @@ import com.itxinfei.logistics.DTO.angency.AgencyScopeDto;
 import com.itxinfei.logistics.DTO.base.GoodsTypeDto;
 import com.itxinfei.logistics.DTO.truck.TruckTypeDto;
 import com.itxinfei.logistics.DTO.user.CourierScopeDto;
+import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.geo.GeoClient;
 import com.itxinfei.logistics.common.utils.Constant;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.constant.StaticStation;
@@ -195,8 +197,13 @@ public class BusinessHallController {
     @GetMapping("/courier/{id}")
     @SaCheckPermission("courier:detail")
     public SysUserVo findCourierById(@PathVariable(name = "id") String id) {
+        // 外部串统一走 IdUtils：非法 ID 直接 400，避免 Long.valueOf 抛异常落成 500
+        Long userId = IdUtils.parseOrNull(id);
+        if (userId == null) {
+            throw new XfException("快递员ID不合法", 400);
+        }
         // 远程调用直接返回 UserDTO，可能为 null，判空避免 NPE
-        UserDTO user = userFeign.get(Long.valueOf(id));
+        UserDTO user = userFeign.get(userId);
         SysUserVo vo = null;
         if (user != null) {
             vo = ManagerBeanUtil.parseUser2Vo(user, null, orgFeign);
@@ -319,12 +326,19 @@ public class BusinessHallController {
     @GetMapping("/courier/scope/{id}")
     @SaCheckPermission("courier:detail")
     public CourierScopeVo findAllCourierScope(@PathVariable(name = "id") String id) {
+        // 外部串统一走 IdUtils：非法 ID 直接 400，避免 Long.valueOf 抛异常落成 500
+        Long userId = IdUtils.parseOrNull(id);
+        if (userId == null) {
+            throw new XfException("快递员ID不合法", 400);
+        }
         // Feign 直接返回 List 可能为 null，统一通过 ManagerRx 安全取值
         List<CourierScopeDto> courierScopeDtoList = ManagerRx.list(courierScopeFeign.findAllCourierScope(null, id));
-        List<Long> areaIds = courierScopeDtoList.stream().map(dto -> Long.valueOf(dto.getAreaId())).collect(Collectors.toList());
+        // 区域 ID 来自 Feign DTO 字符串，非法项跳过而不是抛异常中断整个列表
+        List<Long> areaIds = courierScopeDtoList.stream().map(dto -> IdUtils.parseOrNull(dto.getAreaId()))
+                .filter(Objects::nonNull).collect(Collectors.toList());
         CourierScopeVo vo = new CourierScopeVo();
         // 远程调用直接返回 UserDTO，可能为 null，判空避免 NPE
-        UserDTO user = userFeign.get(Long.valueOf(id));
+        UserDTO user = userFeign.get(userId);
         if (user != null) {
             vo.setCourier(ManagerBeanUtil.parseUser2Vo(user, null, null));
         }

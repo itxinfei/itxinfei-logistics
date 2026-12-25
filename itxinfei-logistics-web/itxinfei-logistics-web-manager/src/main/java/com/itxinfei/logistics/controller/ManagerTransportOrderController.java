@@ -7,6 +7,8 @@ import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
 import com.itxinfei.logistics.DTO.TaskTransportDTO;
 import com.itxinfei.logistics.DTO.TransportOrderDTO;
 import com.itxinfei.logistics.DTO.webManager.TransportOrderQueryDTO;
+import com.itxinfei.logistics.common.exception.XfException;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskType;
@@ -149,8 +151,13 @@ public class ManagerTransportOrderController {
     @GetMapping("/{id}")
     @SaCheckPermission("transport:detail")
     public TransportOrderVo findById(@PathVariable(name = "id") String id) {
+        // 外部串统一走 IdUtils：非法 ID 直接 400，避免 Long.valueOf 抛异常落成 500
+        Long transportOrderId = IdUtils.parseOrNull(id);
+        if (transportOrderId == null) {
+            throw new XfException("运单ID不合法", 400);
+        }
         // 远程查询可能返回 null，先判空避免后续转换 NPE
-        TransportOrderDTO dto = transportOrderFeign.findById(Long.valueOf(id));
+        TransportOrderDTO dto = transportOrderFeign.findById(transportOrderId);
         if (dto == null) {
             TransportOrderVo empty = new TransportOrderVo();
             empty.setId(id);
@@ -158,26 +165,32 @@ public class ManagerTransportOrderController {
         }
         TransportOrderVo vo = ManagerBeanUtil.parseTransportOrderDTO2Vo(dto, orderFeign, areaFeign);
         if (vo.getOrder() != null && StringUtils.isNotEmpty(vo.getOrder().getId())) {
-            //查询取派件任务信息
-            TaskPickupDispatchDTO taskPickupDispatchQueryDTO = new TaskPickupDispatchDTO();
-            taskPickupDispatchQueryDTO.setOrderId(Long.valueOf(vo.getOrder().getId()));
-            List<TaskPickupDispatchDTO> taskPickupDispatchDTOList = pickupDispatchTaskFeign.findAll(taskPickupDispatchQueryDTO);
-            if (taskPickupDispatchDTOList != null && taskPickupDispatchDTOList.size() > 0) {
-                taskPickupDispatchDTOList.forEach(taskPickupDispatchDTO -> {
-                    if (String.valueOf(taskPickupDispatchDTO.getOrderId()).equals(vo.getOrder().getId()) && taskPickupDispatchDTO.getTaskType() == PickupDispatchTaskType.PICKUP.getCode()) {
-                        //取件信息
-                        vo.setTaskPickup(ManagerBeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, orderFeign, areaFeign, orgFeign, userFeign));
-                    }
-                    if (String.valueOf(taskPickupDispatchDTO.getOrderId()).equals(vo.getOrder().getId()) && taskPickupDispatchDTO.getTaskType() == PickupDispatchTaskType.DISPATCH.getCode()) {
-                        //派件信息
-                        vo.setTaskDispatch(ManagerBeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, orderFeign, areaFeign, orgFeign, userFeign));
-                    }
-                });
+            // 内部串统一走 IdUtils：解析失败跳过关联查询，不再抛 NFE 落 500
+            Long relOrderId = IdUtils.parseOrNull(vo.getOrder().getId());
+            if (relOrderId != null) {
+                //查询取派件任务信息
+                TaskPickupDispatchDTO taskPickupDispatchQueryDTO = new TaskPickupDispatchDTO();
+                taskPickupDispatchQueryDTO.setOrderId(relOrderId);
+                List<TaskPickupDispatchDTO> taskPickupDispatchDTOList = pickupDispatchTaskFeign.findAll(taskPickupDispatchQueryDTO);
+                if (taskPickupDispatchDTOList != null && taskPickupDispatchDTOList.size() > 0) {
+                    taskPickupDispatchDTOList.forEach(taskPickupDispatchDTO -> {
+                        if (String.valueOf(taskPickupDispatchDTO.getOrderId()).equals(vo.getOrder().getId()) && taskPickupDispatchDTO.getTaskType() == PickupDispatchTaskType.PICKUP.getCode()) {
+                            //取件信息
+                            vo.setTaskPickup(ManagerBeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, orderFeign, areaFeign, orgFeign, userFeign));
+                        }
+                        if (String.valueOf(taskPickupDispatchDTO.getOrderId()).equals(vo.getOrder().getId()) && taskPickupDispatchDTO.getTaskType() == PickupDispatchTaskType.DISPATCH.getCode()) {
+                            //派件信息
+                            vo.setTaskDispatch(ManagerBeanUtil.parseTaskPickupDispatchDTO2Vo(taskPickupDispatchDTO, orderFeign, areaFeign, orgFeign, userFeign));
+                        }
+                    });
+                }
             }
         }
         //获取运输信息
         List<TaskTransportVo> taskTransportVoList = new ArrayList<>();
-        List<TaskTransportDTO> taskTransportDTOList = transportTaskFeign.findAllByOrderIdOrTaskId(Long.valueOf(vo.getId()), null);
+        // 内部串统一走 IdUtils：解析失败按空列表处理，不抛 NFE
+        Long queryId = IdUtils.parseOrNull(vo.getId());
+        List<TaskTransportDTO> taskTransportDTOList = queryId == null ? null : transportTaskFeign.findAllByOrderIdOrTaskId(queryId, null);
         if (taskTransportDTOList != null) {
             // 与运输任务分页同一口径：司机信息批量预置，避免逐个任务远程查（昨天只改了分页，此处遗漏）
             Map<Long, List<SysUserVo>> driversByTaskId = ManagerBeanUtil.parseTaskDriversBatch(

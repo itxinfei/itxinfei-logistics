@@ -2,6 +2,7 @@ package com.itxinfei.logistics.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.itxinfei.logistics.DTO.MemberDTO;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.InvoiceFeign;
 import com.itxinfei.logistics.feign.MemberFeign;
@@ -45,16 +46,9 @@ public class ManagerInvoiceController {
     private final InvoiceFeign invoiceFeign;
     private final MemberFeign memberFeign;
 
-    /** oms IdConverter 不在本模块 classpath，本地等价实现：非数字（如 GUEST）返回 null */
+    /** oms IdConverter 不在本模块 classpath，统一改走 common 的 IdUtils：非数字（如 GUEST）返回 null */
     private static Long toLong(String id) {
-        if (id == null || id.trim().isEmpty()) {
-            return null;
-        }
-        try {
-            return Long.parseLong(id.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return IdUtils.parseOrNull(id);
     }
 
     @Operation(summary = "申请开票（按账单）")

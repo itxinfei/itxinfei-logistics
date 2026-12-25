@@ -10,6 +10,8 @@ import com.itxinfei.logistics.DTO.transportline.TransportTripsDto;
 import com.itxinfei.logistics.DTO.truck.TruckDto;
 import com.itxinfei.logistics.DTO.webManager.TaskTransportQueryDTO;
 import com.itxinfei.logistics.DTO.webManager.TransportBoardDTO;
+import com.itxinfei.logistics.common.exception.XfException;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.AreaFeign;
@@ -145,7 +147,12 @@ public class ManagerTransportTaskController {
     @GetMapping("/{id}")
     @SaCheckPermission("task:detail")
     public TaskTransportVo findById(@PathVariable(name = "id") String id) {
-        TaskTransportDTO dto = transportTaskFeign.findById(Long.valueOf(id));
+        // 外部串统一走 IdUtils：非法 ID 直接 400，避免 Long.valueOf 抛异常落成 500
+        Long taskId = IdUtils.parseOrNull(id);
+        if (taskId == null) {
+            throw new XfException("任务ID不合法", 400);
+        }
+        TaskTransportDTO dto = transportTaskFeign.findById(taskId);
         TaskTransportVo vo;
         // 说明：任务实时轨迹已由 GPS 模块提供（itxinfei-logistics-netty /trace/replay），此处返回任务基础信息
         if (dto != null) {
@@ -161,8 +168,13 @@ public class ManagerTransportTaskController {
     @GetMapping("point/{id}")
     @SaCheckPermission("task:detail")
     public LinkedHashSet<PointDTO> findPointById(@PathVariable(name = "id") String id) {
+        // 外部串统一走 IdUtils：非法 ID 直接 400，避免 Long.valueOf 抛异常落成 500
+        Long taskId = IdUtils.parseOrNull(id);
+        if (taskId == null) {
+            throw new XfException("任务ID不合法", 400);
+        }
         LinkedHashSet<PointDTO> pointDTOS = new LinkedHashSet<>();
-        TaskTransportDTO dto = transportTaskFeign.findById(Long.valueOf(id));
+        TaskTransportDTO dto = transportTaskFeign.findById(taskId);
         if (dto == null) {
             return pointDTOS;
         }
@@ -196,7 +208,12 @@ public class ManagerTransportTaskController {
     @PutMapping("/{id}")
     @SaCheckPermission("task:update")
     public Object update(@PathVariable(name = "id") String id, @RequestBody TaskTransportVo vo) {
-        TaskTransportDTO dto = transportTaskFeign.updateById(Long.valueOf(id), ManagerBeanUtil.parseTaskTransportVo2DTO(vo));
+        // 外部串统一走 IdUtils：非法 ID 直接 400，避免 Long.valueOf 抛异常落成 500
+        Long taskId = IdUtils.parseOrNull(id);
+        if (taskId == null) {
+            throw new XfException("任务ID不合法", 400);
+        }
+        TaskTransportDTO dto = transportTaskFeign.updateById(taskId, ManagerBeanUtil.parseTaskTransportVo2DTO(vo));
         // work 下游校验失败时返回 {"code":500,"msg":"...","data":null}，而 Feign 声明裸 DTO，
         // Jackson 把 code/msg/data 全部忽略后得到「全字段 null 对象」；若不判空，会被 GlobalResponseAdvice
         // 包成 code=0 success 对外谎报成功（实测踩中）。此处显式透出失败。

@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.itxinfei.logistics.DTO.EmergencyDisposalCreateDTO;
 import com.itxinfei.logistics.DTO.EmergencyDisposalQueryDTO;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.EmergencyDisposalFeign;
 import io.swagger.v3.oas.annotations.Operation;
@@ -44,7 +45,11 @@ public class ManagerEmergencyDisposalController {
     public Result create(@RequestBody EmergencyDisposalCreateDTO dto) {
         // 操作人取当前登录用户（不采信前端自报），留痕要能追到人
         if (StpUtil.isLogin()) {
-            dto.setOperatorId(Long.valueOf(StpUtil.getLoginIdAsString()));
+            // 登录态串统一走 IdUtils：解析失败不写操作人，不抛 NFE
+            Long operatorId = IdUtils.parseOrNull(StpUtil.getLoginIdAsString());
+            if (operatorId != null) {
+                dto.setOperatorId(operatorId);
+            }
             Object name = StpUtil.getTokenSession().get("name");
             dto.setOperatorName(name == null ? null : String.valueOf(name));
         }
@@ -69,7 +74,8 @@ public class ManagerEmergencyDisposalController {
     @PostMapping("/{id}/close")
     @SaCheckPermission("emergency:disposal:close")
     public Result close(@PathVariable("id") Long id, @RequestParam("handleRemark") String handleRemark) {
-        Long handlerId = StpUtil.isLogin() ? Long.valueOf(StpUtil.getLoginIdAsString()) : null;
+        // 登录态串统一走 IdUtils：解析失败按未登录处理，不抛 NFE
+        Long handlerId = StpUtil.isLogin() ? IdUtils.parseOrNull(StpUtil.getLoginIdAsString()) : null;
         Object name = StpUtil.isLogin() ? StpUtil.getTokenSession().get("name") : null;
         return emergencyDisposalFeign.close(id, handleRemark, handlerId, name == null ? null : String.valueOf(name));
     }

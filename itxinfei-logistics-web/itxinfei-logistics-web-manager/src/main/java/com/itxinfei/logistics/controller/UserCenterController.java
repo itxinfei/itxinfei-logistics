@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.controller;
 
 import com.itxinfei.logistics.DTO.UserDTO;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.exception.XfException;
@@ -39,8 +40,8 @@ public class UserCenterController {
     @Operation(summary = "获取个人信息")
     @GetMapping("/info")
     public SysUserVo info() {
-        // 从 token 上下文获取用户ID（网关透传 userid 头）
-        Long userId = RequestContext.getUserId() == null ? null : Long.valueOf(RequestContext.getUserId());
+        // 从 token 上下文获取用户ID（网关透传 userid 头）；统一走 IdUtils，非法值按未登录处理
+        Long userId = IdUtils.parseOrNull(RequestContext.getUserId());
         if (userId == null) {
             throw new XfException("用户未登录");
         }

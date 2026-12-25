@@ -10,6 +10,7 @@ import com.itxinfei.logistics.DTO.TransportOrderDTO;
 import com.itxinfei.logistics.DTO.AreaDTO;
 import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.common.exception.XfException;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.enums.OrderDeliveryMode;
@@ -86,12 +87,12 @@ public class ManagerOrderController {
             if (StringUtils.isBlank(dto.getPickupOrgId())) {
                 throw new XfException("请选择自提点", 400);
             }
-            OrgDTO pickupOrg;
-            try {
-                pickupOrg = orgFeign.get(Long.valueOf(dto.getPickupOrgId().trim()));
-            } catch (NumberFormatException e) {
+            // 外部串统一走 IdUtils：非法值不再抛 NFE，直接 400（口径与原 try/catch 一致）
+            Long pickupOrgId = IdUtils.parseOrNull(dto.getPickupOrgId());
+            if (pickupOrgId == null) {
                 throw new XfException("自提点参数非法", 400);
             }
+            OrgDTO pickupOrg = orgFeign.get(pickupOrgId);
             if (pickupOrg == null || !Integer.valueOf(OrgType.PICKUP_POINT.getType()).equals(pickupOrg.getOrgType())) {
                 throw new XfException("所选自提点不存在或不是自提点类型", 400);
             }
@@ -127,9 +128,14 @@ public class ManagerOrderController {
         }
         OrderVo vo = ManagerBeanUtil.parseOrderDTO2Vo(orderDTO, areaFeign);
         if (StringUtils.isNotEmpty(vo.getId())) {
+            // 内部串统一走 IdUtils：解析失败跳过关联查询，不再抛 NFE 落 500
+            Long relOrderId = IdUtils.parseOrNull(vo.getId());
+            if (relOrderId == null) {
+                return vo;
+            }
             //查询取派件任务信息
             TaskPickupDispatchDTO taskPickupDispatchQueryDTO = new TaskPickupDispatchDTO();
-            taskPickupDispatchQueryDTO.setOrderId(Long.valueOf(vo.getId()));
+            taskPickupDispatchQueryDTO.setOrderId(relOrderId);
             List<TaskPickupDispatchDTO> taskPickupDispatchDTOList = pickupDispatchTaskFeign.findAll(taskPickupDispatchQueryDTO);
             if (taskPickupDispatchDTOList != null && taskPickupDispatchDTOList.size() > 0) {
                 taskPickupDispatchDTOList.forEach(taskPickupDispatchDTO -> {
@@ -144,7 +150,7 @@ public class ManagerOrderController {
                 });
             }
             //查询运单信息
-            TransportOrderDTO transportOrderDTO = transportOrderFeign.findByOrderId(Long.valueOf(vo.getId()));
+            TransportOrderDTO transportOrderDTO = transportOrderFeign.findByOrderId(relOrderId);
             if (transportOrderDTO != null) {
                 vo.setTransportOrder(ManagerBeanUtil.parseTransportOrderDTO2Vo(transportOrderDTO, null, null));
             }
@@ -191,6 +197,11 @@ public class ManagerOrderController {
     @PutMapping("/{id}/cancel")
     @SaCheckPermission("order:cancel")
     public Map<String, Object> cancelOrder(@PathVariable(name = "id") String id, @RequestBody OrderCancelDTO cancelDTO) {
+        // 外部串统一走 IdUtils：非法 ID 直接 400，避免 Long.valueOf 抛异常落成 500
+        Long orderId = IdUtils.parseOrNull(id);
+        if (orderId == null) {
+            throw new XfException("订单ID不合法", 400);
+        }
         // 主动作：订单本体取消。Result 是含 "code" 的 Map，GlobalResponseAdvice 会原样透传
         Result cancelResult = orderFeign.cancel(id, cancelDTO);
         if (cancelResult == null || !Integer.valueOf(0).equals(cancelResult.get("code"))) {
@@ -198,7 +209,6 @@ public class ManagerOrderController {
             return cancelResult;
         }
 
-        Long orderId = Long.valueOf(id);
         String reason = cancelDTO.getReason() == null ? "" : cancelDTO.getReason().trim();
         List<String> warnings = new ArrayList<>();
 

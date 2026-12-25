@@ -7,7 +7,9 @@ import com.itxinfei.logistics.DTO.transportline.TransportLineTypeDto;
 import com.itxinfei.logistics.DTO.truck.TruckDto;
 import com.itxinfei.logistics.DTO.truck.TruckTypeDto;
 import com.itxinfei.logistics.DTO.user.TruckDriverDto;
+import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.Constant;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.constant.StaticStation;
 import com.itxinfei.logistics.feign.AreaFeign;
 import com.itxinfei.logistics.feign.UserFeign;
@@ -66,8 +68,16 @@ public class ManagerCommonController {
     @Operation(summary = "获取行政区域简要信息列表")
     @GetMapping(value = "area/simple")
     public List<AreaSimpleVo> areaSimple(@RequestParam(value = "parentId") String parentId) {
+        // 外部串统一走 IdUtils：非空但非法时 400，避免 Long.valueOf 抛异常落成 500
+        Long parentAreaId = null;
+        if (StringUtils.isNotEmpty(parentId)) {
+            parentAreaId = IdUtils.parseOrNull(parentId);
+            if (parentAreaId == null) {
+                throw new XfException("父级区域ID不合法", 400);
+            }
+        }
         // 远程调用结果可能返回 null，统一通过 ManagerRx 安全取值，避免 NPE
-        return ManagerRx.list(areaFeign.findAll(StringUtils.isEmpty(parentId) ? null : Long.valueOf(parentId), null))
+        return ManagerRx.list(areaFeign.findAll(parentAreaId, null))
                 .stream().map(ManagerBeanUtil::parseArea2Vo).collect(Collectors.toList());
     }
 
@@ -110,7 +120,8 @@ public class ManagerCommonController {
                 }
                 List<TruckDriverDto> driverDtoList = driverFeign.findAllDriver(null, fleetDto.getId());
                 if (driverDtoList != null && driverDtoList.size() > 0) {
-                    List<Long> driverIds = driverDtoList.stream().map(driverDto -> Long.valueOf(driverDto.getUserId())).collect(Collectors.toList());
+                    // 列表项统一走 IdUtils：非法 userId 跳过，不抛 NFE
+                    List<Long> driverIds = driverDtoList.stream().map(driverDto -> IdUtils.parseOrNull(driverDto.getUserId())).filter(java.util.Objects::nonNull).collect(Collectors.toList());
                     List<UserDTO> users = userFeign.list(driverIds, null, null, null);
                     List<SysUserVo> driverVoList = new ArrayList<>();
                     if (users != null) {

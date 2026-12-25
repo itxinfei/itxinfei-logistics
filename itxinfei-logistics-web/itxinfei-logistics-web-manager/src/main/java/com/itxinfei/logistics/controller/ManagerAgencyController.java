@@ -6,7 +6,9 @@ import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.DTO.OrgTreeDTO;
 import com.itxinfei.logistics.DTO.UserDTO;
 import com.itxinfei.logistics.DTO.angency.AgencyScopeDto;
+import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.geo.GeoClient;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.enums.org.OrgType;
@@ -72,8 +74,13 @@ public class ManagerAgencyController {
     @Operation(summary = "获取机构详情")
     @GetMapping("/{id}")
     public AgencyVo findAgencyById(@PathVariable(name = "id") String id) {
+        // 外部串统一走 IdUtils：非法 ID 直接 400，避免 Long.valueOf 抛异常落成 500
+        Long orgId = IdUtils.parseOrNull(id);
+        if (orgId == null) {
+            throw new XfException("机构ID不合法", 400);
+        }
         // 远程调用可能返回 null，直接判空，避免 NPE
-        OrgDTO org = orgFeign.get(Long.valueOf(id));
+        OrgDTO org = orgFeign.get(orgId);
         if (org != null) {
             return ManagerBeanUtil.parseOrg2Vo(org, orgFeign, areaFeign);
         }
@@ -83,8 +90,13 @@ public class ManagerAgencyController {
     @Operation(summary = "获取员工详情")
     @GetMapping("/user/{id}")
     public SysUserVo findById(@PathVariable(name = "id") String id) {
+        // 外部串统一走 IdUtils：非法 ID 直接 400，避免 Long.valueOf 抛异常落成 500
+        Long userId = IdUtils.parseOrNull(id);
+        if (userId == null) {
+            throw new XfException("用户ID不合法", 400);
+        }
         // 远程调用可能返回 null，直接判空，避免 NPE
-        UserDTO user = userFeign.get(Long.valueOf(id));
+        UserDTO user = userFeign.get(userId);
         SysUserVo vo = null;
         if (user != null) {
             vo = ManagerBeanUtil.parseUser2Vo(user, roleFeign, orgFeign);
@@ -97,8 +109,14 @@ public class ManagerAgencyController {
     public PageResponse<SysUserVo> findUserByPage(@RequestParam(name = "page") Integer page,
                                                   @RequestParam(name = "pageSize") Integer pageSize,
                                                   @RequestParam(name = "agencyId", required = false) String agencyId) {
-        // 远程调用可能返回 null，直接判空，避免 NPE
-        Long orgId = StringUtils.isNotEmpty(agencyId) ? Long.valueOf(agencyId) : null;
+        // 外部串统一走 IdUtils：非空但非法时 400，避免 Long.valueOf 抛异常落成 500
+        Long orgId = null;
+        if (StringUtils.isNotEmpty(agencyId)) {
+            orgId = IdUtils.parseOrNull(agencyId);
+            if (orgId == null) {
+                throw new XfException("机构ID不合法", 400);
+            }
+        }
         PageResponse<UserDTO> userPage = userFeign.page(page.longValue(), pageSize.longValue(), orgId, null, null, null, null);
         if (userPage != null) {
             //处理对象转换：items 可能为 null，统一通过 ManagerRx 安全取值
@@ -223,8 +241,13 @@ public class ManagerAgencyController {
     @Operation(summary = "获取机构业务范围")
     @GetMapping("/{id}/scope")
     public AgencyScopeVo findAllAgencyScope(@PathVariable(name = "id") String id) {
+        // 外部串统一走 IdUtils：非法 ID 直接 400，避免 Long.valueOf 抛异常落成 500
+        Long agencyId = IdUtils.parseOrNull(id);
+        if (agencyId == null) {
+            throw new XfException("机构ID不合法", 400);
+        }
         // 远程调用可能返回 null，直接判空，避免 NPE
-        OrgDTO org = orgFeign.get(Long.valueOf(id));
+        OrgDTO org = orgFeign.get(agencyId);
         if (org != null) {
             List<AgencyScopeDto> agencyScopeDtoList = null;
             if (org.getOrgType() != null) {
@@ -233,18 +256,18 @@ public class ManagerAgencyController {
                     agencyScopeDtoList = getAgencyScopes(id, null);
                 } else if (org.getOrgType() == OrgType.SECONDARY_TRANSFER_CENTER.getType()) {
                     //当前机构为二级转运中心
-                    List<String> agencyIds = getOrgIds(Long.valueOf(id), null).stream().map(item -> String.valueOf(item)).collect(Collectors.toList());
+                    List<String> agencyIds = getOrgIds(agencyId, null).stream().map(item -> String.valueOf(item)).collect(Collectors.toList());
                     agencyScopeDtoList = getAgencyScopes(null, agencyIds);
                 } else if (org.getOrgType() == OrgType.TOP_TRANSFER_CENTER.getType()) {
                     //当前机构为一级转运中心
-                    List<Long> parentIds = getOrgIds(Long.valueOf(id), null);
+                    List<Long> parentIds = getOrgIds(agencyId, null);
                     if (parentIds.size() > 0) {
                         List<String> agencyIds = getOrgIds(null, parentIds).stream().map(item -> String.valueOf(item)).collect(Collectors.toList());
                         agencyScopeDtoList = getAgencyScopes(null, agencyIds);
                     }
                 } else if (org.getOrgType() == OrgType.BRANCH_OFFICE.getType()) {
                     //当前机构为分公司
-                    List<Long> firstLevels = getOrgIds(Long.valueOf(id), null);
+                    List<Long> firstLevels = getOrgIds(agencyId, null);
                     if (firstLevels.size() > 0) {
                         List<Long> secondLevels = getOrgIds(null, firstLevels);
                         if (secondLevels.size() > 0) {
@@ -260,7 +283,8 @@ public class ManagerAgencyController {
             vo.setAgency(agencyVo);
             List<AreaSimpleVo> areas = new ArrayList<>();
             if (agencyScopeDtoList != null) {
-                List<Long> areaIds = agencyScopeDtoList.stream().map(dto -> Long.valueOf(dto.getAreaId())).collect(Collectors.toList());
+                // 列表项统一走 IdUtils：非法 areaId 跳过，不抛 NFE
+                List<Long> areaIds = agencyScopeDtoList.stream().map(dto -> IdUtils.parseOrNull(dto.getAreaId())).filter(java.util.Objects::nonNull).collect(Collectors.toList());
                 if (areaIds.size() > 0) {
                     List<AreaDTO> areaList = areaFeign.findAll(null, areaIds);
                     if (areaList != null) {

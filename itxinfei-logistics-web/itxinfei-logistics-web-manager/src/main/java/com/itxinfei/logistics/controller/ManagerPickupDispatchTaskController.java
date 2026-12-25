@@ -8,6 +8,7 @@ import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
 import com.itxinfei.logistics.DTO.UserDTO;
 import com.itxinfei.logistics.DTO.webManager.TaskPickupDispatchQueryDTO;
 import com.itxinfei.logistics.common.exception.XfException;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.enums.org.OrgType;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskType;
@@ -132,7 +133,12 @@ public class ManagerPickupDispatchTaskController {
     @PutMapping("/{id}")
     @SaCheckPermission("pickup:update")
     public TaskPickupDispatchVo update(@PathVariable(name = "id") String id, @RequestBody TaskPickupDispatchVo vo) {
-        TaskPickupDispatchDTO dto = pickupDispatchTaskFeign.updateById(Long.valueOf(id), ManagerBeanUtil.parseTaskPickupDispatchVo2DTO(vo));
+        // 外部串统一走 IdUtils：非法 ID 直接 400，避免 Long.valueOf 抛异常落成 500
+        Long taskId = IdUtils.parseOrNull(id);
+        if (taskId == null) {
+            throw new XfException("任务ID不合法", 400);
+        }
+        TaskPickupDispatchDTO dto = pickupDispatchTaskFeign.updateById(taskId, ManagerBeanUtil.parseTaskPickupDispatchVo2DTO(vo));
         return ManagerBeanUtil.parseTaskPickupDispatchDTO2Vo(dto, orderFeign, areaFeign, orgFeign, userFeign);
     }
 
@@ -315,16 +321,12 @@ public class ManagerPickupDispatchTaskController {
         return new VillageBatchAssignResultVo(successCount, failures);
     }
 
-    /** 订单 id 字符串转 Long（雪花 id 为纯数字；异常数据返回 null 由调用方降级） */
+    /** 订单 id 字符串转 Long（雪花 id 为纯数字；异常数据返回 null 由调用方降级），统一走 IdUtils */
     private Long parseOrderId(String id) {
-        if (id == null || id.isBlank()) {
-            return null;
-        }
-        try {
-            return Long.valueOf(id.trim());
-        } catch (NumberFormatException e) {
+        Long orderId = IdUtils.parseOrNull(id);
+        if (orderId == null && id != null && !id.isBlank()) {
             log.warn("非法订单 id: {}", id);
-            return null;
         }
+        return orderId;
     }
 }

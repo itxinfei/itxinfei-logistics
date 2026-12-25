@@ -2,6 +2,7 @@ package com.itxinfei.logistics.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.ShareLinkFeign;
 import io.swagger.v3.oas.annotations.Operation;
@@ -41,8 +42,8 @@ public class ManagerShareLinkController {
     public Result create(@RequestParam("orderId") Long orderId,
                          @RequestParam(value = "expireHours", required = false) Integer expireHours,
                          @RequestParam(value = "maxViews", required = false) Integer maxViews) {
-        // 操作人取当前登录用户：撤销审计要能追到人，不让前端传
-        Long operatorId = StpUtil.isLogin() ? Long.valueOf(StpUtil.getLoginIdAsString()) : null;
+        // 操作人取当前登录用户：撤销审计要能追到人，不让前端传；登录态串统一走 IdUtils
+        Long operatorId = StpUtil.isLogin() ? IdUtils.parseOrNull(StpUtil.getLoginIdAsString()) : null;
         return Result.ok().put("data", shareLinkFeign.create(orderId, expireHours, maxViews, operatorId));
     }
 

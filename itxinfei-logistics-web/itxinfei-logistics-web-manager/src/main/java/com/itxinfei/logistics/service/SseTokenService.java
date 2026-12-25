@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.service;
 
+import com.itxinfei.logistics.common.utils.IdUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -133,12 +134,9 @@ public class SseTokenService {
         if (idx <= 0 || idx == token.length() - 1) {
             return null;
         }
-        try {
-            long userId = Long.parseLong(token.substring(0, idx));
-            return userId > 0 ? userId : null;
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        // 统一走 IdUtils：非数字返回 null，再由正数校验兜底
+        Long userId = IdUtils.parseOrNull(token.substring(0, idx));
+        return userId != null && userId > 0 ? userId : null;
     }
 
     /**
