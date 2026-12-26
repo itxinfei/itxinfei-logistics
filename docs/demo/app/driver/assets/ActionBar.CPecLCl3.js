@@ -1,1 +1,0 @@
-import{At as a,Ct as t,Dt as s,ht as r,q as e}from"./index-tyo93FCu.js";var o={__name:"ActionBar",setup:o=>(o,l)=>{const n=e;return t(),r(n,{class:"action-bar",role:"group","aria-label":"底部操作栏"},{default:a(()=>[s(o.$slots,"default")]),_:3})}};export{o as t};
