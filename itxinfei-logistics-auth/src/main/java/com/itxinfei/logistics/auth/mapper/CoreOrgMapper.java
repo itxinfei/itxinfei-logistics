@@ -33,8 +33,18 @@ public interface CoreOrgMapper extends BaseMapper<CoreOrg> {
      */
     @Select("""
             <script>
-            SELECT *,(ST_DISTANCE(POINT(CAST(latitude AS DECIMAL(10,6)),CAST(longitude AS DECIMAL(10,6))),
-            POINT(CAST(#{latitude} AS DECIMAL(10,6)),CAST(#{longitude} AS DECIMAL(10,6))))*111195/1000) AS jl
+            SELECT
+                   id, tenant_id, name, abbreviation,
+                   parent_id, org_type, province_id, city_id,
+                   county_id, village_id, address, contract_number,
+                   manager_id, tree_path, sort_value, status,
+                   longitude, latitude, business_hours, description,
+                   create_by, create_time, update_by, update_time,
+                   deleted, level, biz_mode, capacity,
+                   current_stock, alert_threshold, service_radius_km, subsidy_rule_id,
+                   weaknet, contact_name,
+                   (ST_DISTANCE(POINT(CAST(latitude AS DECIMAL(10,6)),CAST(longitude AS DECIMAL(10,6))),
+                    POINT(CAST(#{latitude} AS DECIMAL(10,6)),CAST(#{longitude} AS DECIMAL(10,6))))*111195/1000) AS jl
             FROM sys_org
             <where>
                 deleted = 0
@@ -108,7 +118,17 @@ public interface CoreOrgMapper extends BaseMapper<CoreOrg> {
      */
     @InterceptorIgnore(tenantLine = "1")
     @Select("""
-            SELECT * FROM sys_org
+            SELECT
+                   id, tenant_id, name, abbreviation,
+                   parent_id, org_type, province_id, city_id,
+                   county_id, village_id, address, contract_number,
+                   manager_id, tree_path, sort_value, status,
+                   longitude, latitude, business_hours, description,
+                   create_by, create_time, update_by, update_time,
+                   deleted, level, biz_mode, capacity,
+                   current_stock, alert_threshold, service_radius_km, subsidy_rule_id,
+                   weaknet, contact_name
+            FROM sys_org
             WHERE deleted = 0 AND capacity IS NOT NULL AND capacity > 0
               AND alert_threshold IS NOT NULL
               AND current_stock IS NOT NULL

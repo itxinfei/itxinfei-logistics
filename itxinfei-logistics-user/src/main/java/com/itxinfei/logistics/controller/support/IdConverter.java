@@ -1,14 +1,18 @@
 package com.itxinfei.logistics.controller.support;
 
-import java.util.ArrayList;
+import com.itxinfei.logistics.common.utils.BoundaryIdConverter;
+
 import java.util.List;
 
 /**
- * Controller / Converter 层 ID 类型转换工具
+ * Controller / Converter 层 ID 类型转换工具（R-base-016 兼容薄壳）。
  *
  * <p>对外 Feign DTO（itxinfei-logistics-service-user-domain）仍使用 String 类型 ID，
- * 而 member_ 新表实体已改为雪花 Long 主键。本工具负责两类边界转换：
- * String ↔ Long、String ↔ Integer。</p>
+ * 而 member_ 新表实体已改为雪花 Long 主键。</p>
+ *
+ * <p>唯一语义已收口到 common 的 {@link BoundaryIdConverter}（内部复用 IdUtils）；
+ * 本模块此前单独维护一份且缺 toIntegerList，现统一为同一套 6 个方法。
+ * 本类保留原签名委托调用，存量调用点零改动；<b>新代码请直接使用 BoundaryIdConverter</b>。</p>
  */
 public final class IdConverter {
 
@@ -19,65 +23,41 @@ public final class IdConverter {
      * String ID → Long，空白或非法时返回 null
      */
     public static Long toLong(String id) {
-        if (id == null || id.trim().isEmpty()) {
-            return null;
-        }
-        try {
-            return Long.parseLong(id.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return BoundaryIdConverter.toLong(id);
     }
 
     /**
      * Long ID → String，null 安全
      */
     public static String toStr(Long id) {
-        return id == null ? null : id.toString();
+        return BoundaryIdConverter.toStr(id);
     }
 
     /**
      * String → Integer，空白或非法时返回 null
      */
     public static Integer toInteger(String value) {
-        if (value == null || value.trim().isEmpty()) {
-            return null;
-        }
-        try {
-            return Integer.parseInt(value.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return BoundaryIdConverter.toInteger(value);
     }
 
     /**
-     * String ID 列表 → Long 列表；入参为 null 时返回 null（保持"不加 in 条件"语义）
+     * String ID 列表 → Long 列表；入参为 null 时返回 null（保持"不加 in 条件"语义），非法元素剔除
      */
     public static List<Long> toLongList(List<String> ids) {
-        if (ids == null) {
-            return null;
-        }
-        List<Long> result = new ArrayList<>(ids.size());
-        for (String id : ids) {
-            Long converted = toLong(id);
-            if (converted != null) {
-                result.add(converted);
-            }
-        }
-        return result;
+        return BoundaryIdConverter.toLongList(ids);
     }
 
     /**
      * Long ID 列表 → String 列表；入参为 null 时返回 null
      */
     public static List<String> toStrList(List<Long> ids) {
-        if (ids == null) {
-            return null;
-        }
-        List<String> result = new ArrayList<>(ids.size());
-        for (Long id : ids) {
-            result.add(toStr(id));
-        }
-        return result;
+        return BoundaryIdConverter.toStrList(ids);
+    }
+
+    /**
+     * String 列表 → Integer 列表；入参为 null 时返回 null
+     */
+    public static List<Integer> toIntegerList(List<String> values) {
+        return BoundaryIdConverter.toIntegerList(values);
     }
 }

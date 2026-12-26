@@ -209,13 +209,60 @@ public class DriverStandaloneModeConfig {
 
         @Override
         public String getHeader(String name) {
+            String injected = injectedValue(name);
+            return injected != null ? injected : super.getHeader(name);
+        }
+
+        /**
+         * R-web-courier-005：批量读头同样生效——下游若经 getHeaders/getHeaderNames 遍历请求头，
+         * 网关注入的 userid/tenantId 不再「看不见」（此前只覆写了 getHeader(String)）。
+         */
+        @Override
+        public java.util.Enumeration<String> getHeaders(String name) {
+            java.util.List<String> values = new java.util.ArrayList<>();
+            java.util.Enumeration<String> parentValues = super.getHeaders(name);
+            if (parentValues != null) {
+                while (parentValues.hasMoreElements()) {
+                    values.add(parentValues.nextElement());
+                }
+            }
+            String injected = injectedValue(name);
+            if (injected != null && !values.contains(injected)) {
+                values.add(injected);
+            }
+            return java.util.Collections.enumeration(values);
+        }
+
+        @Override
+        public java.util.Enumeration<String> getHeaderNames() {
+            java.util.Set<String> names = new java.util.LinkedHashSet<>();
+            java.util.Enumeration<String> parentNames = super.getHeaderNames();
+            if (parentNames != null) {
+                while (parentNames.hasMoreElements()) {
+                    names.add(parentNames.nextElement());
+                }
+            }
+            if (userId != null) {
+                names.add("userid");
+            }
+            if (tenantId != null) {
+                names.add("tenantId");
+            }
+            return java.util.Collections.enumeration(names);
+        }
+
+        /** 注入头取值（名字大小写不敏感）；未注入返回 null。 */
+        private String injectedValue(String name) {
+            if (name == null) {
+                return null;
+            }
             if (userId != null && "userid".equalsIgnoreCase(name)) {
                 return userId;
             }
             if (tenantId != null && "tenantId".equalsIgnoreCase(name)) {
                 return tenantId;
             }
-            return super.getHeader(name);
+            return null;
         }
     }
 }
