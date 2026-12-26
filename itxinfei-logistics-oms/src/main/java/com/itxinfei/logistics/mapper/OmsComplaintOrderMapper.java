@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.mapper;
 
+import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.itxinfei.logistics.entity.OmsComplaintOrder;
 import org.apache.ibatis.annotations.Mapper;
@@ -35,4 +36,17 @@ public interface OmsComplaintOrderMapper extends BaseMapper<OmsComplaintOrder> {
             + "GROUP BY responsible_driver_id")
     List<Map<String, Object>> countClosedByDriverInMonth(@Param("from") LocalDateTime from,
                                                          @Param("to") LocalDateTime to);
+
+    /**
+     * 系统任务跨租户扫描未结工单（C19 Job94 SLA 监控）。
+     *
+     * <p>XXL-Job 线程无 HTTP 租户头，多租户插件会把普通 selectList 拼成 {@code tenant_id = 0}
+     * 而漏扫真实租户数据（2026-12-26 单体 E2E general_log 实锤：库内有 tenant_id=1 的未结工单，
+     * Job 却 scanned=0）。此处显式忽略租户插件扫全表，由 Service 按行 tenantId 分组并绑定
+     * {@code TenantContextHolder} 后逐组处理；自定义 SQL 需手写逻辑删除条件 deleted=0。</p>
+     */
+    @InterceptorIgnore(tenantLine = "true")
+    @Select("SELECT * FROM exc_complaint_order "
+            + "WHERE deleted = 0 AND status IN (1, 2, 3, 4) AND sla_deadline IS NOT NULL")
+    List<OmsComplaintOrder> selectSlaOpenAllTenants();
 }

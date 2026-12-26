@@ -294,8 +294,34 @@ public class ComplaintServiceImplTest {
         o.setCreateTime(LocalDateTime.now().minusHours(3));
         o.setSlaDeadline(LocalDateTime.now().minusHours(1));
         o.setEscalationLevel(2);
-        when(mapper.selectList(any())).thenReturn(java.util.List.of(o));
+        when(mapper.selectSlaOpenAllTenants()).thenReturn(java.util.List.of(o));
         assertEquals(0, service.runSlaMonitor().get("escalated"));
         verify(mapper, never()).updateById(any(OmsComplaintOrder.class));
+    }
+
+    @Test
+    @DisplayName("SLA 监控跨租户：全表扫描结果按 tenantId 分组计数，null 归 0 组，结束清理 ThreadLocal")
+    public void testSlaMonitorGroupsByTenantAndClearsContext() {
+        OmsComplaintOrder t1 = order(ComplaintStatus.ACCEPTED.getCode());
+        t1.setTenantId(1L);
+        t1.setEscalationLevel(2);
+        OmsComplaintOrder t2 = order(ComplaintStatus.ACCEPTED.getCode());
+        t2.setTenantId(2L);
+        t2.setEscalationLevel(2);
+        OmsComplaintOrder t3 = order(ComplaintStatus.ACCEPTED.getCode());
+        t3.setTenantId(null);
+        t3.setEscalationLevel(2);
+        when(mapper.selectSlaOpenAllTenants()).thenReturn(java.util.List.of(t1, t2, t3));
+
+        java.util.Map<String, Object> r = service.runSlaMonitor();
+
+        assertEquals(3, r.get("scanned"));
+        assertEquals(3, r.get("tenants"));
+        assertEquals(0, r.get("escalated"));
+        // 三条均已到 2 级，target<=current 幂等跳过，不产生更新与通知
+        verify(mapper, never()).updateById(any(OmsComplaintOrder.class));
+        // 每组处理完必须 clear，避免 XXL 线程池复用导致租户串号
+        org.junit.jupiter.api.Assertions.assertNull(
+                com.itxinfei.logistics.common.context.TenantContextHolder.getTenantId());
     }
 }

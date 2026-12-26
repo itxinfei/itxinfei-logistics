@@ -10,6 +10,7 @@ import com.itxinfei.logistics.DTO.ComplaintProcessDTO;
 import com.itxinfei.logistics.DTO.ComplaintQueryDTO;
 import com.itxinfei.logistics.DTO.ComplaintRejectDTO;
 import com.itxinfei.logistics.DTO.ExceptionClaimRegisterDTO;
+import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.entity.OmsComplaintKpiOutbox;
 import com.itxinfei.logistics.entity.OmsComplaintOrder;
@@ -395,34 +396,48 @@ public class ComplaintServiceImpl extends ServiceImpl<OmsComplaintOrderMapper, O
     @Override
     public Map<String, Object> runSlaMonitor() {
         LocalDateTime now = LocalDateTime.now();
-        List<OmsComplaintOrder> open = listSlaOpen();
+        // Job 线程无 HTTP 租户上下文：先绕租户插件扫全表，再按工单自身 tenantId 分组绑定上下文处理。
+        // 不能直接调 listSlaOpen()——普通 selectList 会被拼成 tenant_id=0 漏扫真实租户数据
+        // （2026-12-26 单体 E2E general_log 实锤：库内有 tenant_id=1 未结工单，Job 却 scanned=0）。
+        List<OmsComplaintOrder> open = baseMapper.selectSlaOpenAllTenants();
         int escalated = 0;
-        for (OmsComplaintOrder order : open) {
-            int target = ComplaintSlaPolicy.computeEscalationLevel(
-                    now, order.getCreateTime(), order.getSlaDeadline());
-            int current = order.getEscalationLevel() == null ? 0 : order.getEscalationLevel();
-            // 幂等：只升不降，重复扫描不重复升级
-            if (target <= current) {
-                continue;
+        Map<Long, List<OmsComplaintOrder>> byTenant = open.stream()
+                .collect(java.util.stream.Collectors.groupingBy(
+                        o -> o.getTenantId() == null ? 0L : o.getTenantId()));
+        for (Map.Entry<Long, List<OmsComplaintOrder>> entry : byTenant.entrySet()) {
+            Long tenantId = entry.getKey();
+            TenantContextHolder.setTenantId(tenantId);
+            try {
+                for (OmsComplaintOrder order : entry.getValue()) {
+                    int target = ComplaintSlaPolicy.computeEscalationLevel(
+                            now, order.getCreateTime(), order.getSlaDeadline());
+                    int current = order.getEscalationLevel() == null ? 0 : order.getEscalationLevel();
+                    // 幂等：只升不降，重复扫描不重复升级
+                    if (target <= current) {
+                        continue;
+                    }
+                    ComplaintSlaPolicy policy = ComplaintSlaPolicy.lookup(order.getComplaintScene());
+                    String role = target == 1
+                            ? (policy == null ? "客服组长" : policy.getFirstEscalationRole())
+                            : (policy == null ? "客服总监" : policy.getSecondEscalationRole());
+                    OmsComplaintOrder update = new OmsComplaintOrder();
+                    update.setId(order.getId());
+                    update.setEscalationLevel(target);
+                    update.setSlaBreached(target);
+                    update.setUpdateTime(now);
+                    if (!updateById(update)) {
+                        continue;
+                    }
+                    escalated++;
+                    log.warn("[客服工单SLA] 升级: tenantId={}, orderNo={}, level={}, role={}, slaDeadline={}",
+                            tenantId, order.getOrderNo(), target, role, order.getSlaDeadline());
+                    notifyEscalation(order.getId(), target, role);
+                }
+            } finally {
+                TenantContextHolder.clear();
             }
-            ComplaintSlaPolicy policy = ComplaintSlaPolicy.lookup(order.getComplaintScene());
-            String role = target == 1
-                    ? (policy == null ? "客服组长" : policy.getFirstEscalationRole())
-                    : (policy == null ? "客服总监" : policy.getSecondEscalationRole());
-            OmsComplaintOrder update = new OmsComplaintOrder();
-            update.setId(order.getId());
-            update.setEscalationLevel(target);
-            update.setSlaBreached(target);
-            update.setUpdateTime(now);
-            if (!updateById(update)) {
-                continue;
-            }
-            escalated++;
-            log.warn("[客服工单SLA] 升级: orderNo={}, level={}, role={}, slaDeadline={}",
-                    order.getOrderNo(), target, role, order.getSlaDeadline());
-            notifyEscalation(order.getId(), target, role);
         }
-        return Map.of("scanned", open.size(), "escalated", escalated);
+        return Map.of("scanned", open.size(), "escalated", escalated, "tenants", byTenant.size());
     }
 
     /** 按 complaint.escalation.chain 配置投递站内信；未配置则仅日志留痕，不臆造收件人 */
@@ -448,45 +463,59 @@ public class ComplaintServiceImpl extends ServiceImpl<OmsComplaintOrderMapper, O
 
     @Override
     public Map<String, Object> retryKpiOutbox() {
-        List<OmsComplaintKpiOutbox> pending = kpiOutboxMapper.selectList(
-                new LambdaQueryWrapper<OmsComplaintKpiOutbox>()
-                        .in(OmsComplaintKpiOutbox::getStatus,
-                                OmsComplaintKpiOutbox.PENDING, OmsComplaintKpiOutbox.FAILED)
-                        .orderByAsc(OmsComplaintKpiOutbox::getCreateTime));
+        // 跨租户扫待补偿消息，再按租户分组绑定上下文：update 与 KPI rebuild Feign 都在对应租户内执行，
+        // 否则普通 selectList 被拼成 tenant_id=0 漏扫，且跨租户共用一个月份集合会只按最后一个租户 rebuild。
+        List<OmsComplaintKpiOutbox> pending = kpiOutboxMapper.selectPendingAllTenants();
         if (pending.isEmpty()) {
-            return Map.of("pending", 0, "months", 0);
+            return Map.of("pending", 0, "done", 0, "months", 0, "failed", 0, "tenants", 0);
         }
-        java.util.Set<String> months = new java.util.LinkedHashSet<>();
+        Map<Long, List<OmsComplaintKpiOutbox>> byTenant = pending.stream()
+                .collect(java.util.stream.Collectors.groupingBy(
+                        item -> item.getTenantId() == null ? 0L : item.getTenantId()));
         int done = 0;
         int failed = 0;
-        for (OmsComplaintKpiOutbox item : pending) {
-            months.add(item.getStatMonth());
-            OmsComplaintKpiOutbox update = new OmsComplaintKpiOutbox();
-            update.setId(item.getId());
-            update.setRetryCount((item.getRetryCount() == null ? 0 : item.getRetryCount()) + 1);
-            update.setUpdateTime(LocalDateTime.now());
-            update.setStatus(OmsComplaintKpiOutbox.DONE);
-            kpiOutboxMapper.updateById(update);
-            done++;
-        }
-        // 按月份触发一次覆盖式 rebuild，与月末 rebuild 完全同源，不重复累加
-        for (String month : months) {
-            if (driverKpiFeign == null) {
-                log.warn("[客服工单KPI] work Feign 不可用，月份 {} 待月末 rebuild 校正", month);
-                continue;
-            }
+        java.util.Set<String> monthsAll = new java.util.LinkedHashSet<>();
+        for (Map.Entry<Long, List<OmsComplaintKpiOutbox>> entry : byTenant.entrySet()) {
+            Long tenantId = entry.getKey();
+            TenantContextHolder.setTenantId(tenantId);
             try {
-                com.itxinfei.logistics.common.utils.Result result = driverKpiFeign.rebuild(month);
-                if (result == null || !Integer.valueOf(0).equals(result.get("code"))) {
-                    failed++;
-                    log.warn("[客服工单KPI] rebuild 失败: month={}, result={}", month, result);
+                // 租户内月份去重，每月只 rebuild 一次（覆盖式，不重复累加）
+                java.util.Set<String> months = new java.util.LinkedHashSet<>();
+                for (OmsComplaintKpiOutbox item : entry.getValue()) {
+                    months.add(item.getStatMonth());
+                    monthsAll.add(item.getStatMonth());
+                    OmsComplaintKpiOutbox update = new OmsComplaintKpiOutbox();
+                    update.setId(item.getId());
+                    update.setRetryCount((item.getRetryCount() == null ? 0 : item.getRetryCount()) + 1);
+                    update.setUpdateTime(LocalDateTime.now());
+                    update.setStatus(OmsComplaintKpiOutbox.DONE);
+                    kpiOutboxMapper.updateById(update);
+                    done++;
                 }
-            } catch (Exception e) {
-                failed++;
-                log.warn("[客服工单KPI] rebuild 异常: month={}", month, e);
+                for (String month : months) {
+                    if (driverKpiFeign == null) {
+                        log.warn("[客服工单KPI] work Feign 不可用，租户{}月份 {} 待月末 rebuild 校正",
+                                tenantId, month);
+                        continue;
+                    }
+                    try {
+                        com.itxinfei.logistics.common.utils.Result result = driverKpiFeign.rebuild(month);
+                        if (result == null || !Integer.valueOf(0).equals(result.get("code"))) {
+                            failed++;
+                            log.warn("[客服工单KPI] rebuild 失败: tenantId={}, month={}, result={}",
+                                    tenantId, month, result);
+                        }
+                    } catch (Exception e) {
+                        failed++;
+                        log.warn("[客服工单KPI] rebuild 异常: tenantId={}, month={}", tenantId, month, e);
+                    }
+                }
+            } finally {
+                TenantContextHolder.clear();
             }
         }
-        return Map.of("pending", pending.size(), "done", done, "months", months.size(), "failed", failed);
+        return Map.of("pending", pending.size(), "done", done, "months", monthsAll.size(),
+                "failed", failed, "tenants", byTenant.size());
     }
 
     @Override
