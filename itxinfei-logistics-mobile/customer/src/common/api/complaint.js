@@ -1,5 +1,5 @@
 /* 心飞物流TMS 客户端 · 客服工单 API（/web-customer/complaint/**）
- * 只有「发起」和「我的工单」两个动作：受理、定责、关闭、取消是客服与运营的事，
+ * 只有「发起」「我的工单」「工单详情」三个动作：受理、定责、赔付、驳回、关闭是客服与运营的事，
  * 货主端出现这些入口等于让当事人自己处理自己的投诉。
  */
 import { request } from '../request/index.js'
@@ -21,13 +21,14 @@ export const COMPLAINT_PRIORITIES = [
   { value: 3, label: '低' },
 ]
 
-/** 状态文案（与后端 ComplaintStatus 对齐：1待受理 2处理中 3已解决 4已关闭 5已取消） */
+/** 状态文案（《86》§7.3 6 态：1已提交 2已受理 3已定责 4已赔付 5已关闭 6已驳回） */
 export const COMPLAINT_STATUS_LABELS = {
-  1: '待受理',
-  2: '处理中',
-  3: '已解决',
-  4: '已关闭',
-  5: '已取消',
+  1: '已提交',
+  2: '已受理',
+  3: '已定责',
+  4: '已赔付',
+  5: '已关闭',
+  6: '已驳回',
 }
 
 /** 发起工单 POST /complaint → 有单则后端校验归属，无单投诉 orderId 传空 */
@@ -42,6 +43,10 @@ export const myComplaints = (page = 1, pageSize = 10) =>
     data: { page, pageSize },
   })
 
+/** 工单详情 GET /complaint/{id} → 后端校验仅本人可看 */
+export const complaintDetail = (id) =>
+  request({ url: `/web-customer/complaint/${id}`, method: 'GET' })
+
 export function complaintTypeLabel(v) {
   const hit = COMPLAINT_TYPES.find((t) => t.value === v)
   return hit ? hit.label : v || ''
@@ -52,8 +57,8 @@ export function complaintStatusText(s) {
 }
 
 export function complaintStatusTagType(s) {
-  if (s === 3) return 'success'
+  if (s === 3 || s === 4) return 'success'
   if (s === 2) return 'primary'
-  if (s === 4 || s === 5) return 'info'
+  if (s === 5 || s === 6) return 'info'
   return 'warning'
 }

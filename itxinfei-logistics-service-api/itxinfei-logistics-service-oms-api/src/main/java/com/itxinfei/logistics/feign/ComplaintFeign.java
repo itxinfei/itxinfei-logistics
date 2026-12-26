@@ -1,7 +1,9 @@
 package com.itxinfei.logistics.feign;
 
+import com.itxinfei.logistics.DTO.ComplaintCompensateDTO;
 import com.itxinfei.logistics.DTO.ComplaintCreateDTO;
 import com.itxinfei.logistics.DTO.ComplaintProcessDTO;
+import com.itxinfei.logistics.DTO.ComplaintRejectDTO;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.fallback.ComplaintFeignFallback;
 import io.swagger.v3.oas.annotations.Hidden;
@@ -32,7 +34,9 @@ public interface ComplaintFeign {
                 @RequestParam(value = "type", required = false) String type,
                 @RequestParam(value = "responsibleParty", required = false) String responsibleParty,
                 @RequestParam(value = "overdue", required = false) Boolean overdue,
-                @RequestParam(value = "createBy", required = false) String createBy);
+                @RequestParam(value = "createBy", required = false) String createBy,
+                @RequestParam(value = "complaintScene", required = false) String complaintScene,
+                @RequestParam(value = "escalationLevel", required = false) Integer escalationLevel);
 
     @GetMapping("/{id}")
     Result detail(@PathVariable("id") Long id);
@@ -40,11 +44,20 @@ public interface ComplaintFeign {
     @PutMapping("/{id}/accept")
     Result accept(@PathVariable("id") Long id);
 
+    @PutMapping("/{id}/fault")
+    Result fault(@PathVariable("id") Long id, @RequestBody ComplaintProcessDTO dto);
+
     @PutMapping("/{id}/process")
     Result process(@PathVariable("id") Long id, @RequestBody ComplaintProcessDTO dto);
 
+    @PutMapping("/{id}/compensate")
+    Result compensate(@PathVariable("id") Long id, @RequestBody ComplaintCompensateDTO dto);
+
     @PutMapping("/{id}/close")
     Result close(@PathVariable("id") Long id);
+
+    @PutMapping("/{id}/reject")
+    Result reject(@PathVariable("id") Long id, @RequestBody ComplaintRejectDTO dto);
 
     @PutMapping("/{id}/cancel")
     Result cancel(@PathVariable("id") Long id);

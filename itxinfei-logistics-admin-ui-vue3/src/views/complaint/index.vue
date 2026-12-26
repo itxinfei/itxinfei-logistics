@@ -110,7 +110,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="220" align="center">
+          <el-table-column label="操作" min-width="240" align="center">
             <template #default="scope">
               <div class="table-actions">
                 <el-button type="primary" link size="small" @click="openDetail(scope.row)">
@@ -127,14 +127,24 @@
                   受理
                 </el-button>
                 <el-button
-                  v-if="canProcess(scope.row)"
+                  v-if="canFault(scope.row)"
                   v-hasPerm="'exc:complaint:process'"
                   type="primary"
                   link
                   size="small"
                   @click="openProcess(scope.row)"
                 >
-                  处理
+                  定责
+                </el-button>
+                <el-button
+                  v-if="canCompensate(scope.row)"
+                  v-hasPerm="'exc:complaint:process'"
+                  type="success"
+                  link
+                  size="small"
+                  @click="openCompensate(scope.row)"
+                >
+                  赔付
                 </el-button>
                 <el-button
                   v-if="canClose(scope.row)"
@@ -145,6 +155,16 @@
                   @click="onClose(scope.row)"
                 >
                   关闭
+                </el-button>
+                <el-button
+                  v-if="canReject(scope.row)"
+                  v-hasPerm="'exc:complaint:cancel'"
+                  type="danger"
+                  link
+                  size="small"
+                  @click="openReject(scope.row)"
+                >
+                  驳回
                 </el-button>
                 <el-button
                   v-if="canCancel(scope.row)"
@@ -216,23 +236,38 @@
         <el-descriptions v-if="current" :column="2" border size="small">
           <el-descriptions-item label="工单号">{{ current.orderNo }}</el-descriptions-item>
           <el-descriptions-item label="订单ID">{{ current.orderId ?? "—" }}</el-descriptions-item>
-          <el-descriptions-item label="类型">{{ typeLabel(current.type) }}</el-descriptions-item>
+          <el-descriptions-item label="类型">{{ typeLabel(current.reasonType ?? current.type) }}</el-descriptions-item>
           <el-descriptions-item label="优先级">
             {{ COMPLAINT_PRIORITY_LABELS[current.priority] ?? "—" }}
           </el-descriptions-item>
           <el-descriptions-item label="来源">
             {{ COMPLAINT_SOURCE_LABELS[current.source] ?? "—" }}
           </el-descriptions-item>
+          <el-descriptions-item label="SLA 场景">
+            {{ sceneLabel(current.complaintScene) }}（升级 {{ current.escalationLevel ?? 0 }} 级）
+          </el-descriptions-item>
+          <el-descriptions-item label="SLA 截止">{{ current.slaDeadline ?? "—" }}</el-descriptions-item>
           <el-descriptions-item label="处理时限">{{ current.deadline ?? "—" }}</el-descriptions-item>
-          <el-descriptions-item label="责任方">
-            {{ responsiblePartyLabel(current.responsibleParty) }}
+          <el-descriptions-item label="定责方向">
+            {{ responsiblePartyLabel(current.faultDirection ?? current.responsibleParty) }}
           </el-descriptions-item>
           <el-descriptions-item label="定责司机">{{ current.responsibleDriverId ?? "—" }}</el-descriptions-item>
           <el-descriptions-item label="受理人">{{ operatorName(current.handlerId) }}</el-descriptions-item>
-          <el-descriptions-item label="关闭时间">{{ current.closeTime ?? "—" }}</el-descriptions-item>
-          <el-descriptions-item label="关联理赔">{{ current.claimId ?? "—" }}</el-descriptions-item>
+          <el-descriptions-item label="解决时间">{{ current.resolveTime ?? current.closeTime ?? "—" }}</el-descriptions-item>
+          <el-descriptions-item label="关联理赔">
+            {{ current.exceptionClaimId ?? current.claimId ?? "—" }}
+          </el-descriptions-item>
+          <el-descriptions-item label="定责明细" :span="2">
+            {{ current.faultDetail ?? "—" }}
+          </el-descriptions-item>
           <el-descriptions-item label="处理结论" :span="2">
             {{ current.handleResult ?? "—" }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="current.rejectReason" label="驳回原因" :span="2">
+            {{ current.rejectReason }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="current.closeRemark" label="关闭备注" :span="2">
+            {{ current.closeRemark }}
           </el-descriptions-item>
           <el-descriptions-item label="诉求描述" :span="2">{{ current.description }}</el-descriptions-item>
         </el-descriptions>
@@ -270,15 +305,15 @@
             <template #dot>
               <span
                 class="trace-dot w-3 h-3"
-                :class="current.responsibleParty ? 'trace-dot--done' : 'trace-dot--pending'"
+                :class="(current.faultDirection ?? current.responsibleParty) ? 'trace-dot--done' : 'trace-dot--pending'"
               ></span>
             </template>
             <div class="trace-item gap-2">
-              <b>处理定责</b>
+              <b>定责</b>
               <span>
                 {{
-                  current.responsibleParty
-                    ? `${current.updateTime ?? "—"} · ${responsiblePartyLabel(current.responsibleParty)}`
+                  (current.faultDirection ?? current.responsibleParty)
+                    ? `${current.updateTime ?? "—"} · ${responsiblePartyLabel(current.faultDirection ?? current.responsibleParty)}`
                     : "未处理"
                 }}
               </span>
@@ -289,7 +324,7 @@
               <span class="trace-dot w-3 h-3" :class="endDotClass(current.status)"></span>
             </template>
             <div class="trace-item gap-2">
-              <b>{{ current.status === ComplaintStatus.CANCELLED ? "取消" : "关闭" }}</b>
+              <b>{{ current.status === ComplaintStatus.REJECTED ? "驳回" : "关闭" }}</b>
               <span>{{ endTraceText(current) }}</span>
             </div>
           </el-timeline-item>
@@ -307,12 +342,21 @@
             受理
           </el-button>
           <el-button
-            v-if="canProcess(current)"
+            v-if="canFault(current)"
             v-hasPerm="'exc:complaint:process'"
             type="primary"
             @click="openProcess(current!)"
           >
-            处理
+            定责
+          </el-button>
+          <el-button
+            v-if="canCompensate(current)"
+            v-hasPerm="'exc:complaint:process'"
+            type="success"
+            plain
+            @click="openCompensate(current!)"
+          >
+            赔付
           </el-button>
           <el-button
             v-if="canClose(current)"
@@ -321,7 +365,16 @@
             plain
             @click="onClose(current!)"
           >
-            关闭
+            关闭工单
+          </el-button>
+          <el-button
+            v-if="canReject(current)"
+            v-hasPerm="'exc:complaint:cancel'"
+            type="danger"
+            plain
+            @click="openReject(current!)"
+          >
+            驳回
           </el-button>
           <el-button
             v-if="canCancel(current)"
@@ -332,7 +385,7 @@
           >
             取消工单
           </el-button>
-          <el-button @click="detailVisible = false">关闭</el-button>
+          <el-button @click="detailVisible = false">返回</el-button>
         </div>
       </template>
     </el-drawer>
@@ -347,6 +400,16 @@
           <el-select v-model="createForm.type" class="w-full" placeholder="请选择工单类型">
             <el-option
               v-for="item in COMPLAINT_TYPE_OPTIONS"
+              :key="item.value"
+              :value="item.value"
+              :label="item.label"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="SLA 场景" prop="complaintScene">
+          <el-select v-model="createForm.complaintScene" class="w-full" placeholder="按类型自动推断">
+            <el-option
+              v-for="item in COMPLAINT_SCENE_OPTIONS"
               :key="item.value"
               :value="item.value"
               :label="item.label"
@@ -383,15 +446,15 @@
       </template>
     </el-dialog>
 
-    <!-- 处理弹窗（定责 + 结论） -->
-    <el-dialog v-model="processVisible" title="工单处理" width="520px" append-to-body destroy-on-close>
+    <!-- 定责弹窗（已受理 → 已定责） -->
+    <el-dialog v-model="processVisible" title="工单定责" width="520px" append-to-body destroy-on-close>
       <el-descriptions v-if="current" :column="1" border size="small" class="mb-3">
         <el-descriptions-item label="工单号">{{ current.orderNo }}</el-descriptions-item>
         <el-descriptions-item label="标题">{{ current.title }}</el-descriptions-item>
       </el-descriptions>
       <el-form ref="processFormRef" :model="processForm" :rules="processRules" label-width="90px" @submit.prevent>
-        <el-form-item label="责任方" prop="responsibleParty">
-          <el-select v-model="processForm.responsibleParty" class="w-full" placeholder="请选择责任方">
+        <el-form-item label="定责方向" prop="responsibleParty">
+          <el-select v-model="processForm.responsibleParty" class="w-full" placeholder="请选择定责方向">
             <el-option
               v-for="item in RESPONSIBLE_PARTY_OPTIONS"
               :key="item.value"
@@ -408,9 +471,9 @@
           <el-input v-model.trim="processForm.responsibleDriverId" placeholder="请输入 sys_user.id（必填）" />
           <div class="form-hint mt-1">责任方为司机时必填，KPI complaintCount 按此 ID 归因</div>
         </el-form-item>
-        <el-form-item label="处理结论" prop="handleResult">
+        <el-form-item label="定责明细" prop="faultDetail">
           <el-input
-            v-model="processForm.handleResult"
+            v-model="processForm.faultDetail"
             type="textarea"
             :rows="4"
             maxlength="1000"
@@ -424,6 +487,57 @@
         <el-button type="primary" :loading="submitting" @click="submitProcess">保存</el-button>
       </template>
     </el-dialog>
+
+    <!-- 赔付弹窗（已定责 → 已赔付） -->
+    <el-dialog v-model="compensateVisible" title="赔付登记" width="520px" append-to-body destroy-on-close>
+      <el-descriptions v-if="current" :column="1" border size="small" class="mb-3">
+        <el-descriptions-item label="工单号">{{ current.orderNo }}</el-descriptions-item>
+        <el-descriptions-item label="标题">{{ current.title }}</el-descriptions-item>
+      </el-descriptions>
+      <el-form @submit.prevent>
+        <el-form-item label="赔付结论" label-width="90px">
+          <el-input
+            v-model.trim="compensateForm.handleResult"
+            type="textarea"
+            :rows="3"
+            maxlength="1000"
+            show-word-limit
+            placeholder="选填，记录 EXC-01 赔付结论（≤1000字）"
+          />
+        </el-form-item>
+        <el-form-item label="理赔单ID" label-width="90px">
+          <el-input v-model.trim="compensateForm.exceptionClaimId" placeholder="选填，回填 EXC-01 理赔单ID" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="compensateVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitCompensate">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 驳回弹窗（已提交/已受理 → 已驳回） -->
+    <el-dialog v-model="rejectVisible" title="驳回工单" width="520px" append-to-body destroy-on-close>
+      <el-descriptions v-if="current" :column="1" border size="small" class="mb-3">
+        <el-descriptions-item label="工单号">{{ current.orderNo }}</el-descriptions-item>
+        <el-descriptions-item label="标题">{{ current.title }}</el-descriptions-item>
+      </el-descriptions>
+      <el-form ref="rejectFormRef" :model="rejectForm" :rules="rejectRules" label-width="90px" @submit.prevent>
+        <el-form-item label="驳回原因" prop="rejectReason">
+          <el-input
+            v-model.trim="rejectForm.rejectReason"
+            type="textarea"
+            :rows="3"
+            maxlength="500"
+            show-word-limit
+            placeholder="必填，说明驳回依据（≤500字）"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="rejectVisible = false">取消</el-button>
+        <el-button type="danger" :loading="submitting" @click="submitReject">确认驳回</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -433,12 +547,14 @@ import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "elem
 import CommonSimpleAPI from "@/api/common-simple";
 import ComplaintAPI, {
   COMPLAINT_PRIORITY_LABELS,
+  COMPLAINT_SCENE_OPTIONS,
   COMPLAINT_SOURCE_LABELS,
   COMPLAINT_STATUS_LABELS,
   COMPLAINT_TYPE_OPTIONS,
   ComplaintStatus,
   RESPONSIBLE_PARTY_OPTIONS,
   type ComplaintRecord,
+  type ComplaintScene,
   type ComplaintType,
   type ResponsibleParty,
 } from "@/api/complaint";
@@ -452,14 +568,18 @@ type TagType = "primary" | "success" | "info" | "warning" | "danger";
 
 const statusTagType = (status?: number): TagType => {
   const map: Record<number, TagType> = {
-    [ComplaintStatus.PENDING]: "warning",
-    [ComplaintStatus.PROCESSING]: "primary",
-    [ComplaintStatus.RESOLVED]: "success",
+    [ComplaintStatus.SUBMITTED]: "warning",
+    [ComplaintStatus.ACCEPTED]: "primary",
+    [ComplaintStatus.FAULT_CONFIRMED]: "warning",
+    [ComplaintStatus.COMPENSATED]: "success",
     [ComplaintStatus.CLOSED]: "info",
-    [ComplaintStatus.CANCELLED]: "info",
+    [ComplaintStatus.REJECTED]: "danger",
   };
   return (status != null && map[status]) || "info";
 };
+
+const sceneLabel = (scene?: string) =>
+  COMPLAINT_SCENE_OPTIONS.find((item) => item.value === scene)?.label ?? (scene || "默认");
 
 const typeLabel = (type?: string) =>
   COMPLAINT_TYPE_OPTIONS.find((item) => item.value === type)?.label ?? (type || "—");
@@ -488,12 +608,10 @@ const responsiblePartyLabel = (party?: string) => {
   return RESPONSIBLE_PARTY_OPTIONS.find((o) => o.value === party)?.label ?? party;
 };
 
-/** 前端读时计算超期：未结（待受理/处理中）且已过 deadline。 */
+/** 前端读时计算超期：未结（已提交/已受理/已定责/已赔付）且已过 deadline。 */
 const isRowOverdue = (row?: ComplaintRecord): boolean => {
   if (!row) return false;
-  if (row.status !== ComplaintStatus.PENDING && row.status !== ComplaintStatus.PROCESSING) {
-    return false;
-  }
+  if (![1, 2, 3, 4].includes(row.status)) return false;
   if (!row.deadline) return false;
   const t = new Date(row.deadline).getTime();
   return Number.isFinite(t) && t < Date.now();
@@ -501,13 +619,13 @@ const isRowOverdue = (row?: ComplaintRecord): boolean => {
 
 const endDotClass = (status?: ComplaintStatus): string => {
   if (status === ComplaintStatus.CLOSED) return "trace-dot--done";
-  if (status === ComplaintStatus.CANCELLED) return "trace-dot--cancelled";
+  if (status === ComplaintStatus.REJECTED) return "trace-dot--cancelled";
   return "trace-dot--pending";
 };
 
 const endTraceText = (row: ComplaintRecord): string => {
-  if (row.status === ComplaintStatus.CLOSED) return row.closeTime ?? "—";
-  if (row.status === ComplaintStatus.CANCELLED) return row.updateTime ?? "—";
+  if (row.status === ComplaintStatus.CLOSED) return row.resolveTime ?? row.closeTime ?? "—";
+  if (row.status === ComplaintStatus.REJECTED) return row.rejectReason ?? row.updateTime ?? "—";
   return "未处理";
 };
 
@@ -539,18 +657,28 @@ const operatorName = (userId?: string | number | null) => {
 
 const can = (perm: string) => hasPerm(perm);
 const canAccept = (row?: ComplaintRecord) =>
-  !!row && row.status === ComplaintStatus.PENDING && can("exc:complaint:accept");
-const canProcess = (row?: ComplaintRecord) =>
-  !!row && row.status === ComplaintStatus.PROCESSING && can("exc:complaint:process");
+  !!row && row.status === ComplaintStatus.SUBMITTED && can("exc:complaint:accept");
+const canFault = (row?: ComplaintRecord) =>
+  !!row && row.status === ComplaintStatus.ACCEPTED && can("exc:complaint:process");
+const canCompensate = (row?: ComplaintRecord) =>
+  !!row && row.status === ComplaintStatus.FAULT_CONFIRMED && can("exc:complaint:process");
 const canClose = (row?: ComplaintRecord) =>
-  !!row && row.status === ComplaintStatus.RESOLVED && can("exc:complaint:close");
+  !!row &&
+  (row.status === ComplaintStatus.FAULT_CONFIRMED || row.status === ComplaintStatus.COMPENSATED) &&
+  can("exc:complaint:close");
+const canReject = (row?: ComplaintRecord) =>
+  !!row &&
+  (row.status === ComplaintStatus.SUBMITTED || row.status === ComplaintStatus.ACCEPTED) &&
+  can("exc:complaint:cancel");
 const canCancel = (row?: ComplaintRecord) =>
-  !!row && row.status === ComplaintStatus.PENDING && can("exc:complaint:cancel");
+  !!row && row.status === ComplaintStatus.SUBMITTED && can("exc:complaint:cancel");
 const canToClaim = (row?: ComplaintRecord) =>
   !!row &&
-  row.type === "DAMAGE" &&
-  !row.claimId &&
-  (row.status === ComplaintStatus.PROCESSING || row.status === ComplaintStatus.RESOLVED) &&
+  (row.reasonType ?? row.type) === "DAMAGE" &&
+  !(row.exceptionClaimId ?? row.claimId) &&
+  [ComplaintStatus.ACCEPTED, ComplaintStatus.FAULT_CONFIRMED, ComplaintStatus.COMPENSATED].includes(
+    row.status
+  ) &&
   can("exc:complaint:toclaim");
 
 /* ---------- 列表 ---------- */
@@ -563,6 +691,8 @@ const query = ref<{
   type?: ComplaintType;
   responsibleParty?: ResponsibleParty;
   overdue?: boolean;
+  complaintScene?: ComplaintScene;
+  escalationLevel?: number;
 }>({ page: 1, pageSize: 10 });
 
 const loading = ref(false);
@@ -635,10 +765,18 @@ const submitting = ref(false);
 const createForm = reactive<{
   orderId: string;
   type?: ComplaintType;
+  complaintScene?: ComplaintScene;
   title: string;
   description: string;
   priority?: number;
-}>({ orderId: "", type: undefined, title: "", description: "", priority: undefined });
+}>({
+  orderId: "",
+  type: undefined,
+  complaintScene: undefined,
+  title: "",
+  description: "",
+  priority: undefined,
+});
 
 const optionalPositiveIntValidator = (
   _rule: unknown,
@@ -659,6 +797,7 @@ const createRules: FormRules<typeof createForm> = {
 function openCreate(): void {
   createForm.orderId = "";
   createForm.type = undefined;
+  createForm.complaintScene = undefined;
   createForm.title = "";
   createForm.description = "";
   createForm.priority = undefined;
@@ -679,6 +818,7 @@ async function submitCreate(): Promise<void> {
       description: createForm.description.trim(),
       orderId: createForm.orderId ? Number(createForm.orderId) : undefined,
       priority: createForm.priority,
+      complaintScene: createForm.complaintScene,
       source: 3, // 管理端固定 3=后台代录
     });
     ElMessage.success("工单已发起");
@@ -691,7 +831,7 @@ async function submitCreate(): Promise<void> {
   }
 }
 
-/* ---------- 处理（定责） ---------- */
+/* ---------- 定责（已受理 → 已定责） ---------- */
 
 const processVisible = ref(false);
 const processFormRef = ref<FormInstance>();
@@ -699,8 +839,8 @@ const processFormRef = ref<FormInstance>();
 const processForm = reactive<{
   responsibleParty?: ResponsibleParty;
   responsibleDriverId: string;
-  handleResult: string;
-}>({ responsibleParty: undefined, responsibleDriverId: "", handleResult: "" });
+  faultDetail: string;
+}>({ responsibleParty: undefined, responsibleDriverId: "", faultDetail: "" });
 
 const driverIdRequiredWhenDriver = (
   _rule: unknown,
@@ -714,16 +854,16 @@ const driverIdRequiredWhenDriver = (
 };
 
 const processRules: FormRules<typeof processForm> = {
-  responsibleParty: [{ required: true, message: "请选择责任方", trigger: "change" }],
+  responsibleParty: [{ required: true, message: "请选择定责方向", trigger: "change" }],
   responsibleDriverId: [{ validator: driverIdRequiredWhenDriver, trigger: "blur" }],
-  handleResult: [{ required: true, message: "请填写处理结论", trigger: "blur" }],
+  faultDetail: [{ required: true, message: "请填写定责明细", trigger: "blur" }],
 };
 
 function openProcess(row: ComplaintRecord): void {
   current.value = row;
   processForm.responsibleParty = undefined;
   processForm.responsibleDriverId = "";
-  processForm.handleResult = "";
+  processForm.faultDetail = "";
   processVisible.value = true;
 }
 
@@ -736,19 +876,89 @@ async function submitProcess(): Promise<void> {
   if (!current.value) return;
   submitting.value = true;
   try {
-    await ComplaintAPI.process(current.value.id, {
+    await ComplaintAPI.fault(current.value.id, {
       responsibleParty: processForm.responsibleParty!,
       responsibleDriverId:
         processForm.responsibleParty === "DRIVER" && processForm.responsibleDriverId
           ? Number(processForm.responsibleDriverId)
           : undefined,
-      handleResult: processForm.handleResult.trim(),
+      faultDetail: processForm.faultDetail.trim(),
     });
-    ElMessage.success("已处理定责");
+    ElMessage.success("已定责");
     processVisible.value = false;
     await refreshAfterAction();
   } catch {
     // 拦截器提示
+  } finally {
+    submitting.value = false;
+  }
+}
+
+/* ---------- 赔付（已定责 → 已赔付） ---------- */
+
+const compensateVisible = ref(false);
+const compensateForm = reactive<{ handleResult: string; exceptionClaimId: string }>({
+  handleResult: "",
+  exceptionClaimId: "",
+});
+
+function openCompensate(row: ComplaintRecord): void {
+  current.value = row;
+  compensateForm.handleResult = "";
+  compensateForm.exceptionClaimId = "";
+  compensateVisible.value = true;
+}
+
+async function submitCompensate(): Promise<void> {
+  if (!current.value) return;
+  submitting.value = true;
+  try {
+    await ComplaintAPI.compensate(current.value.id, {
+      handleResult: compensateForm.handleResult || undefined,
+      exceptionClaimId: compensateForm.exceptionClaimId
+        ? Number(compensateForm.exceptionClaimId)
+        : undefined,
+    });
+    ElMessage.success("已登记赔付");
+    compensateVisible.value = false;
+    await refreshAfterAction();
+  } catch {
+    /* 拦截器提示 */
+  } finally {
+    submitting.value = false;
+  }
+}
+
+/* ---------- 驳回（已提交/已受理 → 已驳回） ---------- */
+
+const rejectVisible = ref(false);
+const rejectFormRef = ref<FormInstance>();
+const rejectForm = reactive<{ rejectReason: string }>({ rejectReason: "" });
+const rejectRules: FormRules<typeof rejectForm> = {
+  rejectReason: [{ required: true, message: "请填写驳回原因", trigger: "blur" }],
+};
+
+function openReject(row: ComplaintRecord): void {
+  current.value = row;
+  rejectForm.rejectReason = "";
+  rejectVisible.value = true;
+}
+
+async function submitReject(): Promise<void> {
+  try {
+    await rejectFormRef.value?.validate();
+  } catch {
+    return;
+  }
+  if (!current.value) return;
+  submitting.value = true;
+  try {
+    await ComplaintAPI.reject(current.value.id, { rejectReason: rejectForm.rejectReason.trim() });
+    ElMessage.success("已驳回");
+    rejectVisible.value = false;
+    await refreshAfterAction();
+  } catch {
+    /* 拦截器提示 */
   } finally {
     submitting.value = false;
   }

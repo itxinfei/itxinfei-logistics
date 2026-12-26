@@ -1,17 +1,21 @@
 package com.itxinfei.logistics.enums.exception;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 客服工单状态（C19，《C19落地方案》D2）。
+ * 客服工单状态（C19，《86》§7.3 用户拍板 6 态重做，2026-12-26 落地）。
  *
- * <p>PENDING(1) 待受理 → PROCESSING(2) 处理中 → RESOLVED(3) 已解决 → CLOSED(4) 已关闭；
- * PENDING(1) → CANCELLED(5) 已取消（仅未受理可撤）。CLOSED(4) / CANCELLED(5) 为终态。</p>
+ * <p>SUBMITTED(1) 已提交 → ACCEPTED(2) 已受理 → FAULT_CONFIRMED(3) 已定责
+ * → COMPENSATED(4) 已赔付 → CLOSED(5) 已关闭；SUBMITTED/ACCEPTED 可 → REJECTED(6) 已驳回。
+ * CLOSED(5) / REJECTED(6) 为终态。</p>
  *
- * <p>流转由 {@code StateTransitionValidator#validateComplaintTransition} 统一校验，
+ * <p>旧 5 态别名常量仅作过渡兼容，值已按《86》§7.3 映射：PENDING→SUBMITTED、
+ * PROCESSING→ACCEPTED、RESOLVED→FAULT_CONFIRMED、CLOSED→CLOSED(5)、CANCELLED→REJECTED(6)。
+ * 流转由 {@code StateTransitionValidator#validateComplaintTransition} 统一校验，
  * 禁止在任何业务模块另建状态机（与 {@link ExceptionClaimStatus} 同纪律）。</p>
  *
  * @author itxinfei
@@ -19,11 +23,22 @@ import java.util.stream.Collectors;
  */
 public enum ComplaintStatus {
 
-    PENDING(1, "待受理"),
-    PROCESSING(2, "处理中"),
-    RESOLVED(3, "已解决"),
-    CLOSED(4, "已关闭"),
-    CANCELLED(5, "已取消");
+    SUBMITTED(1, "已提交"),
+    ACCEPTED(2, "已受理"),
+    FAULT_CONFIRMED(3, "已定责"),
+    COMPENSATED(4, "已赔付"),
+    CLOSED(5, "已关闭"),
+    REJECTED(6, "已驳回");
+
+    /** 旧 5 态兼容别名（过渡期用，新代码请直接使用 6 态名） */
+    public static final ComplaintStatus PENDING = SUBMITTED;
+    public static final ComplaintStatus PROCESSING = ACCEPTED;
+    public static final ComplaintStatus RESOLVED = FAULT_CONFIRMED;
+    public static final ComplaintStatus CANCELLED = REJECTED;
+
+    /** 未结状态（SLA 监控与超期筛选共用） */
+    public static final List<Integer> OPEN_CODES =
+            List.of(SUBMITTED.code, ACCEPTED.code, FAULT_CONFIRMED.code, COMPENSATED.code);
 
     private final Integer code;
     private final String name;

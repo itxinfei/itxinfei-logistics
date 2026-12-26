@@ -1,8 +1,10 @@
 package com.itxinfei.logistics.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.itxinfei.logistics.DTO.ComplaintCompensateDTO;
 import com.itxinfei.logistics.DTO.ComplaintCreateDTO;
 import com.itxinfei.logistics.DTO.ComplaintProcessDTO;
+import com.itxinfei.logistics.DTO.ComplaintRejectDTO;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.ComplaintFeign;
 import io.swagger.v3.oas.annotations.Operation;
@@ -41,8 +43,11 @@ public class ManagerComplaintController {
                        @RequestParam(value = "source", required = false) Integer source,
                        @RequestParam(value = "type", required = false) String type,
                        @RequestParam(value = "responsibleParty", required = false) String responsibleParty,
-                       @RequestParam(value = "overdue", required = false) Boolean overdue) {
-        return complaintFeign.page(page, pageSize, orderId, status, source, type, responsibleParty, overdue, null);
+                       @RequestParam(value = "overdue", required = false) Boolean overdue,
+                       @RequestParam(value = "complaintScene", required = false) String complaintScene,
+                       @RequestParam(value = "escalationLevel", required = false) Integer escalationLevel) {
+        return complaintFeign.page(page, pageSize, orderId, status, source, type, responsibleParty,
+                overdue, null, complaintScene, escalationLevel);
     }
 
     @Operation(summary = "详情")
@@ -66,11 +71,25 @@ public class ManagerComplaintController {
         return complaintFeign.accept(id);
     }
 
-    @Operation(summary = "处理（定责 + 结论）")
+    @Operation(summary = "定责（已受理 → 已定责）")
+    @PutMapping("/{id}/fault")
+    @SaCheckPermission("exc:complaint:process")
+    public Result fault(@PathVariable("id") Long id, @RequestBody ComplaintProcessDTO dto) {
+        return complaintFeign.fault(id, dto);
+    }
+
+    @Operation(summary = "处理（兼容旧端点，委托定责）")
     @PutMapping("/{id}/process")
     @SaCheckPermission("exc:complaint:process")
     public Result process(@PathVariable("id") Long id, @RequestBody ComplaintProcessDTO dto) {
         return complaintFeign.process(id, dto);
+    }
+
+    @Operation(summary = "赔付登记（已定责 → 已赔付）")
+    @PutMapping("/{id}/compensate")
+    @SaCheckPermission("exc:complaint:process")
+    public Result compensate(@PathVariable("id") Long id, @RequestBody ComplaintCompensateDTO dto) {
+        return complaintFeign.compensate(id, dto);
     }
 
     @Operation(summary = "关闭")
@@ -80,7 +99,14 @@ public class ManagerComplaintController {
         return complaintFeign.close(id);
     }
 
-    @Operation(summary = "取消")
+    @Operation(summary = "驳回（已提交/已受理 → 已驳回）")
+    @PutMapping("/{id}/reject")
+    @SaCheckPermission("exc:complaint:cancel")
+    public Result reject(@PathVariable("id") Long id, @RequestBody ComplaintRejectDTO dto) {
+        return complaintFeign.reject(id, dto);
+    }
+
+    @Operation(summary = "取消（兼容旧端点，委托驳回）")
     @PutMapping("/{id}/cancel")
     @SaCheckPermission("exc:complaint:cancel")
     public Result cancel(@PathVariable("id") Long id) {

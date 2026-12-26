@@ -4,16 +4,21 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.itxinfei.logistics.DTO.ComplaintCompensateDTO;
 import com.itxinfei.logistics.DTO.ComplaintCreateDTO;
 import com.itxinfei.logistics.DTO.ComplaintProcessDTO;
 import com.itxinfei.logistics.DTO.ComplaintQueryDTO;
+import com.itxinfei.logistics.DTO.ComplaintRejectDTO;
 import com.itxinfei.logistics.DTO.ExceptionClaimRegisterDTO;
 import com.itxinfei.logistics.common.utils.PageQuery;
+import com.itxinfei.logistics.entity.OmsComplaintKpiOutbox;
 import com.itxinfei.logistics.entity.OmsComplaintOrder;
+import com.itxinfei.logistics.enums.exception.ComplaintSlaPolicy;
 import com.itxinfei.logistics.enums.exception.ComplaintStatus;
 import com.itxinfei.logistics.enums.exception.ComplaintType;
 import com.itxinfei.logistics.enums.exception.ExceptionClaimType;
 import com.itxinfei.logistics.enums.exception.ResponsibleParty;
+import com.itxinfei.logistics.mapper.OmsComplaintKpiOutboxMapper;
 import com.itxinfei.logistics.mapper.OmsComplaintOrderMapper;
 import com.itxinfei.logistics.service.IComplaintService;
 import com.itxinfei.logistics.service.IExceptionClaimService;
@@ -24,6 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
@@ -32,20 +38,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 客服工单服务实现（C19）。
+ * 客服工单服务实现（C19，《86》§7.3 6 态重做）。
  *
- * <p>口径：发起→受理→处理(定责)→关闭；状态流转一律调 {@link StateTransitionValidator#validateComplaintTransition}；
- * deadline 外部化（{@code itxinfei-logistics.complaint.deadline-days}，默认 7）。破损工单转理赔复用 {@link IExceptionClaimService}。</p>
+ * <p>SUBMITTED → ACCEPTED → FAULT_CONFIRMED → COMPENSATED → CLOSED；SUBMITTED/ACCEPTED → REJECTED。
+ * 状态流转一律调 {@link StateTransitionValidator#validateComplaintTransition}；
+ * deadline 外部化（{@code itxinfei-logistics.complaint.deadline-days}，默认 7），
+ * SLA 截止时间按 {@link ComplaintSlaPolicy} 场景分级计算。
+ * 关闭同事务落 KPI 本地消息表（outbox），由 Job 触发 work 侧 rebuild 覆盖校正。</p>
  */
 @Slf4j
 @Service
 public class ComplaintServiceImpl extends ServiceImpl<OmsComplaintOrderMapper, OmsComplaintOrder>
         implements IComplaintService {
-
-    /** 未结状态（超期判定只对未结有效） */
-    private static final List<Integer> OPEN_STATUSES = List.of(
-            ComplaintStatus.PENDING.getCode(),
-            ComplaintStatus.PROCESSING.getCode());
 
     @Value("${itxinfei-logistics.complaint.deadline-days:7}")
     private int deadlineDays;
@@ -60,6 +64,21 @@ public class ComplaintServiceImpl extends ServiceImpl<OmsComplaintOrderMapper, O
     @Autowired
     @Lazy
     private IExceptionClaimService exceptionClaimService;
+
+    @Autowired
+    private OmsComplaintKpiOutboxMapper kpiOutboxMapper;
+
+    /** 非关键路径通知：投递失败不打断主业务 */
+    @Autowired(required = false)
+    private com.itxinfei.logistics.feign.NotifyFeign notifyFeign;
+
+    /** KPI 覆盖式重算（关闭同事务发本地消息，Job 触发本 Feign） */
+    @Autowired(required = false)
+    private com.itxinfei.logistics.feign.DriverKpiFeign driverKpiFeign;
+
+    /** 升级通知链：逗号分隔「级别:接收人sys_user.id」，如 1:101,2:102 */
+    @Value("${complaint.escalation.chain:}")
+    private String escalationChain;
 
     @Override
     public OmsComplaintOrder create(ComplaintCreateDTO dto, Long operatorId) {
@@ -86,18 +105,23 @@ public class ComplaintServiceImpl extends ServiceImpl<OmsComplaintOrderMapper, O
             throw new IllegalArgumentException("关联运单不存在");
         }
 
+        String reasonType = ComplaintType.lookup(dto.getType()).name();
+        ComplaintSlaPolicy slaPolicy = ComplaintSlaPolicy.infer(dto.getComplaintScene(), reasonType);
         LocalDateTime now = LocalDateTime.now();
         OmsComplaintOrder entity = new OmsComplaintOrder();
         entity.setOrderId(dto.getOrderId());
-        // 归一化枚举名，防前端大小写漂移
-        entity.setType(ComplaintType.lookup(dto.getType()).name());
+        entity.setReasonType(reasonType);
         entity.setTitle(dto.getTitle().trim());
         entity.setDescription(dto.getDescription().trim());
         entity.setAttachments(StringUtils.hasText(dto.getAttachments()) ? dto.getAttachments() : null);
         entity.setPriority(dto.getPriority() == null ? 2 : dto.getPriority());
         entity.setSource(dto.getSource() == null ? 1 : dto.getSource());
-        entity.setStatus(ComplaintStatus.PENDING.getCode());
+        entity.setStatus(ComplaintStatus.SUBMITTED.getCode());
         entity.setDeadline(now.plusDays(deadlineDays));
+        entity.setComplaintScene(slaPolicy.name());
+        entity.setSlaDeadline(slaPolicy.deadlineFrom(now));
+        entity.setSlaBreached(0);
+        entity.setEscalationLevel(0);
         entity.setOrderNo("TMP-" + System.nanoTime()); // 占位过 DB NOT NULL，落库后回填雪花号
         entity.setCreateBy(operatorId);
         entity.setCreateTime(now);
@@ -106,8 +130,9 @@ public class ComplaintServiceImpl extends ServiceImpl<OmsComplaintOrderMapper, O
         lambdaUpdate().set(OmsComplaintOrder::getOrderNo, entity.getOrderNo())
                 .eq(OmsComplaintOrder::getId, entity.getId()).update();
         fillDisplayNames(entity);
-        log.info("[客服工单] 发起成功: orderNo={}, type={}, id={}, deadline={}",
-                entity.getOrderNo(), entity.getType(), entity.getId(), entity.getDeadline());
+        log.info("[客服工单] 发起成功: orderNo={}, reasonType={}, id={}, slaScene={}, slaDeadline={}",
+                entity.getOrderNo(), entity.getReasonType(), entity.getId(),
+                entity.getComplaintScene(), entity.getSlaDeadline());
         return entity;
     }
 
@@ -126,14 +151,18 @@ public class ComplaintServiceImpl extends ServiceImpl<OmsComplaintOrderMapper, O
             wrapper.eq(query.getOrderId() != null, OmsComplaintOrder::getOrderId, query.getOrderId());
             wrapper.eq(query.getStatus() != null, OmsComplaintOrder::getStatus, query.getStatus());
             wrapper.eq(query.getSource() != null, OmsComplaintOrder::getSource, query.getSource());
-            wrapper.eq(StringUtils.hasText(query.getType()), OmsComplaintOrder::getType,
+            wrapper.eq(StringUtils.hasText(query.getType()), OmsComplaintOrder::getReasonType,
                     StringUtils.hasText(query.getType()) ? ComplaintType.lookup(query.getType()).name() : null);
-            wrapper.eq(StringUtils.hasText(query.getResponsibleParty()), OmsComplaintOrder::getResponsibleParty,
+            wrapper.eq(StringUtils.hasText(query.getResponsibleParty()), OmsComplaintOrder::getFaultDirection,
                     StringUtils.hasText(query.getResponsibleParty())
                             ? ResponsibleParty.lookup(query.getResponsibleParty()).name() : null);
+            wrapper.eq(StringUtils.hasText(query.getComplaintScene()), OmsComplaintOrder::getComplaintScene,
+                    query.getComplaintScene());
+            wrapper.eq(query.getEscalationLevel() != null, OmsComplaintOrder::getEscalationLevel,
+                    query.getEscalationLevel());
             wrapper.eq(query.getCreateBy() != null, OmsComplaintOrder::getCreateBy, query.getCreateBy());
             if (Boolean.TRUE.equals(query.getOverdue())) {
-                wrapper.in(OmsComplaintOrder::getStatus, OPEN_STATUSES);
+                wrapper.in(OmsComplaintOrder::getStatus, ComplaintStatus.OPEN_CODES);
                 wrapper.lt(OmsComplaintOrder::getDeadline, LocalDateTime.now());
             }
         }
@@ -153,19 +182,17 @@ public class ComplaintServiceImpl extends ServiceImpl<OmsComplaintOrderMapper, O
 
     @Override
     public OmsComplaintOrder accept(Long id, Long handlerId) {
-        if (id == null) {
-            throw new IllegalArgumentException("工单ID不能为空");
-        }
+        requireId(id);
         OmsComplaintOrder existing = getById(id);
         if (existing == null) {
             throw new IllegalArgumentException("工单不存在");
         }
-        assertTransitionAllowed(existing, ComplaintStatus.PROCESSING);
+        assertTransitionAllowed(existing, ComplaintStatus.ACCEPTED);
 
         OmsComplaintOrder update = new OmsComplaintOrder();
         update.setId(id);
         update.setHandlerId(handlerId);
-        update.setStatus(ComplaintStatus.PROCESSING.getCode());
+        update.setStatus(ComplaintStatus.ACCEPTED.getCode());
         if (!updateById(update)) {
             throw new IllegalStateException("受理失败：更新未生效");
         }
@@ -174,113 +201,175 @@ public class ComplaintServiceImpl extends ServiceImpl<OmsComplaintOrderMapper, O
     }
 
     @Override
-    public OmsComplaintOrder process(Long id, ComplaintProcessDTO dto, Long operatorId) {
-        if (id == null) {
-            throw new IllegalArgumentException("工单ID不能为空");
-        }
+    public OmsComplaintOrder fault(Long id, ComplaintProcessDTO dto, Long operatorId) {
+        requireId(id);
         if (dto == null || !StringUtils.hasText(dto.getResponsibleParty())) {
             throw new IllegalArgumentException("定责方不能为空");
         }
         if (!ResponsibleParty.isValid(dto.getResponsibleParty())) {
             throw new IllegalArgumentException("定责方非法（司机/快递员/网点/承运商/客户）");
         }
-        String party = ResponsibleParty.lookup(dto.getResponsibleParty()).name();
-        if (ResponsibleParty.DRIVER.name().equals(party) && dto.getResponsibleDriverId() == null) {
+        String direction = ResponsibleParty.lookup(dto.getResponsibleParty()).name();
+        if (ResponsibleParty.DRIVER.name().equals(direction) && dto.getResponsibleDriverId() == null) {
             throw new IllegalArgumentException("责任方为司机时必须指定定责司机ID");
         }
-        if (!StringUtils.hasText(dto.getHandleResult())) {
-            throw new IllegalArgumentException("处理结论不能为空");
+        String faultDetail = firstText(dto.getFaultDetail(), dto.getHandleResult());
+        if (!StringUtils.hasText(faultDetail)) {
+            throw new IllegalArgumentException("定责明细不能为空");
         }
-        if (dto.getHandleResult().length() > 1000) {
-            throw new IllegalArgumentException("处理结论不能超过1000字");
+        if (faultDetail.length() > 1000) {
+            throw new IllegalArgumentException("定责明细不能超过1000字");
         }
         OmsComplaintOrder existing = getById(id);
         if (existing == null) {
             throw new IllegalArgumentException("工单不存在");
         }
-        assertTransitionAllowed(existing, ComplaintStatus.RESOLVED);
+        assertTransitionAllowed(existing, ComplaintStatus.FAULT_CONFIRMED);
 
         OmsComplaintOrder update = new OmsComplaintOrder();
         update.setId(id);
-        update.setResponsibleParty(party);
+        update.setFaultDirection(direction);
         // 非司机责任方不写归因司机，避免 KPI 误计
-        update.setResponsibleDriverId(ResponsibleParty.DRIVER.name().equals(party)
+        update.setResponsibleDriverId(ResponsibleParty.DRIVER.name().equals(direction)
                 ? dto.getResponsibleDriverId() : null);
-        update.setHandleResult(dto.getHandleResult().trim());
-        update.setStatus(ComplaintStatus.RESOLVED.getCode());
+        update.setFaultDetail(faultDetail.trim());
+        update.setStatus(ComplaintStatus.FAULT_CONFIRMED.getCode());
         update.setUpdateBy(operatorId);
         update.setUpdateTime(LocalDateTime.now());
         if (!updateById(update)) {
-            throw new IllegalStateException("处理失败：更新未生效");
+            throw new IllegalStateException("定责失败：更新未生效");
         }
-        log.info("[客服工单] 已处理定责: id={}, party={}, driverId={}",
-                id, party, dto.getResponsibleDriverId());
+        log.info("[客服工单] 已定责: id={}, direction={}, driverId={}",
+                id, direction, dto.getResponsibleDriverId());
         return getById(id);
     }
 
     @Override
-    public OmsComplaintOrder close(Long id, Long operatorId) {
-        if (id == null) {
-            throw new IllegalArgumentException("工单ID不能为空");
+    public OmsComplaintOrder process(Long id, ComplaintProcessDTO dto, Long operatorId) {
+        return fault(id, dto, operatorId);
+    }
+
+    @Override
+    public OmsComplaintOrder compensate(Long id, ComplaintCompensateDTO dto, Long operatorId) {
+        requireId(id);
+        OmsComplaintOrder existing = getById(id);
+        if (existing == null) {
+            throw new IllegalArgumentException("工单不存在");
         }
+        assertTransitionAllowed(existing, ComplaintStatus.COMPENSATED);
+
+        OmsComplaintOrder update = new OmsComplaintOrder();
+        update.setId(id);
+        update.setStatus(ComplaintStatus.COMPENSATED.getCode());
+        if (dto != null) {
+            if (StringUtils.hasText(dto.getHandleResult())) {
+                if (dto.getHandleResult().length() > 1000) {
+                    throw new IllegalArgumentException("赔付结论不能超过1000字");
+                }
+                update.setHandleResult(dto.getHandleResult().trim());
+            }
+            if (dto.getExceptionClaimId() != null) {
+                update.setExceptionClaimId(dto.getExceptionClaimId());
+            }
+        }
+        update.setUpdateBy(operatorId);
+        update.setUpdateTime(LocalDateTime.now());
+        if (!updateById(update)) {
+            throw new IllegalStateException("赔付登记失败：更新未生效");
+        }
+        log.info("[客服工单] 已赔付: id={}, claimId={}", id, update.getExceptionClaimId());
+        return getById(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public OmsComplaintOrder close(Long id, Long operatorId) {
+        requireId(id);
         OmsComplaintOrder existing = getById(id);
         if (existing == null) {
             throw new IllegalArgumentException("工单不存在");
         }
         assertTransitionAllowed(existing, ComplaintStatus.CLOSED);
 
+        LocalDateTime now = LocalDateTime.now();
         OmsComplaintOrder update = new OmsComplaintOrder();
         update.setId(id);
         update.setStatus(ComplaintStatus.CLOSED.getCode());
-        update.setCloseTime(LocalDateTime.now());
+        update.setResolveTime(now);
         update.setUpdateBy(operatorId);
-        update.setUpdateTime(LocalDateTime.now());
+        update.setUpdateTime(now);
         if (!updateById(update)) {
             throw new IllegalStateException("关闭失败：更新未生效");
         }
-        log.info("[客服工单] 已关闭: id={}", id);
+        // KPI 双轨：关闭同事务写本地消息表，Job 触发 work rebuild 覆盖校正；两处条件同源于 countClosedByDriverInMonth
+        if (ResponsibleParty.DRIVER.name().equals(existing.getFaultDirection())
+                && existing.getResponsibleDriverId() != null) {
+            String month = YearMonth.from(now).toString();
+            OmsComplaintKpiOutbox outbox = new OmsComplaintKpiOutbox();
+            outbox.setComplaintId(id);
+            outbox.setDriverId(existing.getResponsibleDriverId());
+            outbox.setStatMonth(month);
+            outbox.setStatus(OmsComplaintKpiOutbox.PENDING);
+            outbox.setRetryCount(0);
+            outbox.setCreateTime(now);
+            outbox.setUpdateTime(now);
+            kpiOutboxMapper.insert(outbox);
+        }
+        log.info("[客服工单] 已关闭: id={}, faultDirection={}, driverId={}",
+                id, existing.getFaultDirection(), existing.getResponsibleDriverId());
+        return getById(id);
+    }
+
+    @Override
+    public OmsComplaintOrder reject(Long id, ComplaintRejectDTO dto, Long operatorId) {
+        requireId(id);
+        if (dto == null || !StringUtils.hasText(dto.getRejectReason())) {
+            throw new IllegalArgumentException("驳回原因不能为空");
+        }
+        if (dto.getRejectReason().length() > 500) {
+            throw new IllegalArgumentException("驳回原因不能超过500字");
+        }
+        OmsComplaintOrder existing = getById(id);
+        if (existing == null) {
+            throw new IllegalArgumentException("工单不存在");
+        }
+        assertTransitionAllowed(existing, ComplaintStatus.REJECTED);
+
+        OmsComplaintOrder update = new OmsComplaintOrder();
+        update.setId(id);
+        update.setStatus(ComplaintStatus.REJECTED.getCode());
+        update.setRejectReason(dto.getRejectReason().trim());
+        update.setUpdateBy(operatorId);
+        update.setUpdateTime(LocalDateTime.now());
+        if (!updateById(update)) {
+            throw new IllegalStateException("驳回失败：更新未生效");
+        }
+        log.info("[客服工单] 已驳回: id={}, reason={}", id, update.getRejectReason());
         return getById(id);
     }
 
     @Override
     public boolean cancel(Long id, Long operatorId) {
-        if (id == null) {
-            throw new IllegalArgumentException("工单ID不能为空");
-        }
-        OmsComplaintOrder existing = getById(id);
-        if (existing == null) {
-            throw new IllegalArgumentException("工单不存在");
-        }
-        assertTransitionAllowed(existing, ComplaintStatus.CANCELLED);
-
-        OmsComplaintOrder update = new OmsComplaintOrder();
-        update.setId(id);
-        update.setStatus(ComplaintStatus.CANCELLED.getCode());
-        update.setUpdateBy(operatorId);
-        update.setUpdateTime(LocalDateTime.now());
-        boolean ok = updateById(update);
-        if (ok) {
-            log.info("[客服工单] 已取消: id={}, operatorId={}", id, operatorId);
-        }
-        return ok;
+        ComplaintRejectDTO dto = new ComplaintRejectDTO();
+        dto.setRejectReason("客户撤销");
+        reject(id, dto, operatorId);
+        return true;
     }
 
     @Override
     public OmsComplaintOrder toClaim(Long id, Long operatorId) {
-        if (id == null) {
-            throw new IllegalArgumentException("工单ID不能为空");
-        }
+        requireId(id);
         OmsComplaintOrder existing = getById(id);
         if (existing == null) {
             throw new IllegalArgumentException("工单不存在");
         }
-        if (!ComplaintType.DAMAGE.name().equals(existing.getType())) {
+        if (!ComplaintType.DAMAGE.name().equals(existing.getReasonType())) {
             throw new IllegalArgumentException("仅「货物破损」工单可转理赔");
         }
         if (existing.getOrderId() == null) {
             throw new IllegalArgumentException("破损工单缺少关联运单，无法转理赔");
         }
-        if (existing.getClaimId() != null) {
+        if (existing.getExceptionClaimId() != null) {
             throw new IllegalArgumentException("该工单已转理赔，不能重复操作");
         }
         ExceptionClaimRegisterDTO register = new ExceptionClaimRegisterDTO();
@@ -290,10 +379,114 @@ public class ComplaintServiceImpl extends ServiceImpl<OmsComplaintOrderMapper, O
         com.itxinfei.logistics.entity.OmsExceptionClaim claim =
                 exceptionClaimService.register(register, operatorId);
 
-        lambdaUpdate().set(OmsComplaintOrder::getClaimId, claim.getId())
+        lambdaUpdate().set(OmsComplaintOrder::getExceptionClaimId, claim.getId())
                 .eq(OmsComplaintOrder::getId, id).update();
         log.info("[客服工单] 转理赔成功: complaintId={}, claimId={}", id, claim.getId());
         return getById(id);
+    }
+
+    @Override
+    public List<OmsComplaintOrder> listSlaOpen() {
+        return baseMapper.selectList(new LambdaQueryWrapper<OmsComplaintOrder>()
+                .in(OmsComplaintOrder::getStatus, ComplaintStatus.OPEN_CODES)
+                .isNotNull(OmsComplaintOrder::getSlaDeadline));
+    }
+
+    @Override
+    public Map<String, Object> runSlaMonitor() {
+        LocalDateTime now = LocalDateTime.now();
+        List<OmsComplaintOrder> open = listSlaOpen();
+        int escalated = 0;
+        for (OmsComplaintOrder order : open) {
+            int target = ComplaintSlaPolicy.computeEscalationLevel(
+                    now, order.getCreateTime(), order.getSlaDeadline());
+            int current = order.getEscalationLevel() == null ? 0 : order.getEscalationLevel();
+            // 幂等：只升不降，重复扫描不重复升级
+            if (target <= current) {
+                continue;
+            }
+            ComplaintSlaPolicy policy = ComplaintSlaPolicy.lookup(order.getComplaintScene());
+            String role = target == 1
+                    ? (policy == null ? "客服组长" : policy.getFirstEscalationRole())
+                    : (policy == null ? "客服总监" : policy.getSecondEscalationRole());
+            OmsComplaintOrder update = new OmsComplaintOrder();
+            update.setId(order.getId());
+            update.setEscalationLevel(target);
+            update.setSlaBreached(target);
+            update.setUpdateTime(now);
+            if (!updateById(update)) {
+                continue;
+            }
+            escalated++;
+            log.warn("[客服工单SLA] 升级: orderNo={}, level={}, role={}, slaDeadline={}",
+                    order.getOrderNo(), target, role, order.getSlaDeadline());
+            notifyEscalation(order.getId(), target, role);
+        }
+        return Map.of("scanned", open.size(), "escalated", escalated);
+    }
+
+    /** 按 complaint.escalation.chain 配置投递站内信；未配置则仅日志留痕，不臆造收件人 */
+    private void notifyEscalation(Long complaintId, int level, String role) {
+        if (notifyFeign == null || !StringUtils.hasText(escalationChain)) {
+            return;
+        }
+        for (String entry : escalationChain.split(",")) {
+            String[] pair = entry.trim().split(":");
+            if (pair.length != 2 || !String.valueOf(level).equals(pair[0].trim())) {
+                continue;
+            }
+            try {
+                Long receiverId = Long.valueOf(pair[1].trim());
+                notifyFeign.push(1, receiverId, 1, "COMPLAINT_SLA", complaintId,
+                        "SLA_LEVEL_" + level, "客服工单SLA升级",
+                        "工单 " + complaintId + " 需升级至" + role + "优先处理", false);
+            } catch (Exception e) {
+                log.warn("[客服工单SLA] 站内信投递失败(非关键路径): complaintId={}, level={}", complaintId, level);
+            }
+        }
+    }
+
+    @Override
+    public Map<String, Object> retryKpiOutbox() {
+        List<OmsComplaintKpiOutbox> pending = kpiOutboxMapper.selectList(
+                new LambdaQueryWrapper<OmsComplaintKpiOutbox>()
+                        .in(OmsComplaintKpiOutbox::getStatus,
+                                OmsComplaintKpiOutbox.PENDING, OmsComplaintKpiOutbox.FAILED)
+                        .orderByAsc(OmsComplaintKpiOutbox::getCreateTime));
+        if (pending.isEmpty()) {
+            return Map.of("pending", 0, "months", 0);
+        }
+        java.util.Set<String> months = new java.util.LinkedHashSet<>();
+        int done = 0;
+        int failed = 0;
+        for (OmsComplaintKpiOutbox item : pending) {
+            months.add(item.getStatMonth());
+            OmsComplaintKpiOutbox update = new OmsComplaintKpiOutbox();
+            update.setId(item.getId());
+            update.setRetryCount((item.getRetryCount() == null ? 0 : item.getRetryCount()) + 1);
+            update.setUpdateTime(LocalDateTime.now());
+            update.setStatus(OmsComplaintKpiOutbox.DONE);
+            kpiOutboxMapper.updateById(update);
+            done++;
+        }
+        // 按月份触发一次覆盖式 rebuild，与月末 rebuild 完全同源，不重复累加
+        for (String month : months) {
+            if (driverKpiFeign == null) {
+                log.warn("[客服工单KPI] work Feign 不可用，月份 {} 待月末 rebuild 校正", month);
+                continue;
+            }
+            try {
+                com.itxinfei.logistics.common.utils.Result result = driverKpiFeign.rebuild(month);
+                if (result == null || !Integer.valueOf(0).equals(result.get("code"))) {
+                    failed++;
+                    log.warn("[客服工单KPI] rebuild 失败: month={}, result={}", month, result);
+                }
+            } catch (Exception e) {
+                failed++;
+                log.warn("[客服工单KPI] rebuild 异常: month={}", month, e);
+            }
+        }
+        return Map.of("pending", pending.size(), "done", done, "months", months.size(), "failed", failed);
     }
 
     @Override
@@ -312,6 +505,16 @@ public class ComplaintServiceImpl extends ServiceImpl<OmsComplaintOrderMapper, O
         return baseMapper.countClosedByDriverInMonth(from, to);
     }
 
+    private static void requireId(Long id) {
+        if (id == null) {
+            throw new IllegalArgumentException("工单ID不能为空");
+        }
+    }
+
+    private static String firstText(String primary, String fallback) {
+        return StringUtils.hasText(primary) ? primary : fallback;
+    }
+
     /** 状态闸门：不允许的流转抛 400 语义异常（与 ExceptionClaimServiceImpl 同纪律）。 */
     private void assertTransitionAllowed(OmsComplaintOrder existing, ComplaintStatus target) {
         boolean allowed = stateTransitionValidator.validateComplaintTransition(
@@ -323,11 +526,11 @@ public class ComplaintServiceImpl extends ServiceImpl<OmsComplaintOrderMapper, O
         }
     }
 
-    /** 填充展示字段：状态名/类型名 + 超期标记（读时计算）。 */
+    /** 填充展示字段：状态名/类型名（读时按枚举翻译）。 */
     private void fillDisplayNames(OmsComplaintOrder entity) {
         ComplaintStatus status = ComplaintStatus.lookup(entity.getStatus());
         entity.setStatusName(status == null ? null : status.getName());
-        ComplaintType type = ComplaintType.lookup(entity.getType());
+        ComplaintType type = ComplaintType.lookup(entity.getReasonType());
         entity.setTypeName(type == null ? null : type.getLabel());
     }
 }

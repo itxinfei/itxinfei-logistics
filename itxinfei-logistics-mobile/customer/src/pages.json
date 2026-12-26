@@ -123,6 +123,12 @@
 			"style": {
 				"navigationBarTitleText": "我的工单"
 			}
+		},
+		{
+			"path": "pages/customer/complaint/detail",
+			"style": {
+				"navigationBarTitleText": "工单详情"
+			}
 		}
 	],
 	"tabBar": {

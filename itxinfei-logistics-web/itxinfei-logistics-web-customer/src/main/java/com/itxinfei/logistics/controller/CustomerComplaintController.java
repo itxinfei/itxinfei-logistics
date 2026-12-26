@@ -10,11 +10,14 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
 
 /**
  * 货主端「客服工单」自助发起 + 我的工单（C19）。
@@ -58,7 +61,27 @@ public class CustomerComplaintController {
         Result r = complaintFeign.page(
                 page == null ? 1 : page,
                 pageSize == null ? 10 : pageSize,
-                null, null, null, null, null, null, userId);
+                null, null, null, null, null, null, userId, null, null);
         return r == null ? Result.error("工单查询失败，请稍后重试") : r;
+    }
+
+    /** 工单详情（《86》§SPEC-7 G-4）：仅本人发起的工单可看 */
+    @Operation(summary = "我的工单详情")
+    @GetMapping("/{id}")
+    public Result detail(@PathVariable("id") Long id) {
+        String userId = RequestContext.getUserId();
+        Result r = complaintFeign.detail(id);
+        if (r == null) {
+            return Result.error("工单查询失败，请稍后重试");
+        }
+        // Feign 反序列化 Result extends HashMap，data 实际是 Map，按 Map 取 createBy 做归属校验
+        Object data = r.get("data");
+        if (data instanceof Map<?, ?> map) {
+            Object owner = map.get("createBy");
+            if (owner != null && userId != null && !String.valueOf(owner).equals(userId.trim())) {
+                return Result.error(403, "无权查看他人客服工单");
+            }
+        }
+        return r;
     }
 }

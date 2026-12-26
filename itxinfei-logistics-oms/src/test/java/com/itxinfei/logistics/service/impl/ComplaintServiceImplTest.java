@@ -2,10 +2,14 @@ package com.itxinfei.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.itxinfei.logistics.DTO.ComplaintCompensateDTO;
 import com.itxinfei.logistics.DTO.ComplaintCreateDTO;
 import com.itxinfei.logistics.DTO.ComplaintProcessDTO;
+import com.itxinfei.logistics.DTO.ComplaintRejectDTO;
 import com.itxinfei.logistics.entity.OmsComplaintOrder;
+import com.itxinfei.logistics.enums.exception.ComplaintSlaPolicy;
 import com.itxinfei.logistics.enums.exception.ComplaintStatus;
+import com.itxinfei.logistics.mapper.OmsComplaintKpiOutboxMapper;
 import com.itxinfei.logistics.mapper.OmsComplaintOrderMapper;
 import com.itxinfei.logistics.service.IOrderService;
 import com.itxinfei.logistics.state.StateTransitionValidator;
@@ -16,6 +20,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -28,18 +34,18 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * C19 客服工单服务单测。
+ * C19 客服工单服务单测（《86》§7.3 6 态重做）。
  *
  * <p>纯 Mockito：mapper / orderService 走 mock，状态机用真实 {@link StateTransitionValidator}，
- * 重点验证工单发起口径与受理/处理/关闭/取消的闸门与非法跳变拦截（与 EXC-01 测试同纪律）。</p>
+ * 验证 6 态合法流转、SLA 分级与升级幂等、KPI outbox 落库及非法跳变拦截。</p>
  */
 public class ComplaintServiceImplTest {
 
     private OmsComplaintOrderMapper mapper;
+    private OmsComplaintKpiOutboxMapper kpiMapper;
     private IOrderService orderService;
     private ComplaintServiceImpl service;
 
-    /** lambdaUpdate（create 回填工单号）需实体表单元数据 */
     @BeforeAll
     static void initTableMeta() {
         MapperBuilderAssistant assistant =
@@ -50,22 +56,22 @@ public class ComplaintServiceImplTest {
     @BeforeEach
     public void setUp() {
         mapper = mock(OmsComplaintOrderMapper.class);
+        kpiMapper = mock(OmsComplaintKpiOutboxMapper.class);
         orderService = mock(IOrderService.class);
         service = new ComplaintServiceImpl();
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
         ReflectionTestUtils.setField(service, "orderService", orderService);
         ReflectionTestUtils.setField(service, "stateTransitionValidator", new StateTransitionValidator());
+        ReflectionTestUtils.setField(service, "kpiOutboxMapper", kpiMapper);
         ReflectionTestUtils.setField(service, "deadlineDays", 7);
     }
-
-    // ==================== helpers ====================
 
     private ComplaintCreateDTO createDto(String type) {
         ComplaintCreateDTO dto = new ComplaintCreateDTO();
         dto.setType(type);
         dto.setTitle("司机态度差");
         dto.setDescription("派送过程中态度恶劣，请核实处理");
-        dto.setOrderId(null); // 无单投诉，不触发 orderService 查询
+        dto.setOrderId(null);
         return dto;
     }
 
@@ -73,8 +79,14 @@ public class ComplaintServiceImplTest {
         OmsComplaintOrder o = new OmsComplaintOrder();
         o.setId(8001L);
         o.setStatus(status);
-        o.setType("ATTITUDE");
+        o.setReasonType("ATTITUDE");
         o.setOrderNo("CP8001");
+        o.setFaultDirection("DRIVER");
+        o.setResponsibleDriverId(555L);
+        o.setCreateTime(LocalDateTime.now().minusMinutes(10));
+        o.setComplaintScene("DEFAULT");
+        o.setSlaDeadline(LocalDateTime.now().plusHours(1));
+        o.setEscalationLevel(0);
         return o;
     }
 
@@ -82,126 +94,208 @@ public class ComplaintServiceImplTest {
         when(mapper.updateById(any(OmsComplaintOrder.class))).thenReturn(1);
     }
 
+    // ==================== 状态机 6 态 ====================
+
+    @Test
+    @DisplayName("状态机：6 态合法流转与非法跳变")
+    public void testTransitionTable() {
+        StateTransitionValidator v = new StateTransitionValidator();
+        assertTrue(v.validateComplaintTransition(1, 2));
+        assertTrue(v.validateComplaintTransition(1, 6));
+        assertTrue(v.validateComplaintTransition(2, 3));
+        assertTrue(v.validateComplaintTransition(2, 6));
+        assertTrue(v.validateComplaintTransition(3, 4));
+        assertTrue(v.validateComplaintTransition(3, 5));
+        assertTrue(v.validateComplaintTransition(4, 5));
+        org.junit.jupiter.api.Assertions.assertFalse(v.validateComplaintTransition(5, 5)); // 终态不允许流转
+        assertEquals(6, ComplaintStatus.values().length);
+    }
+
     // ==================== 发起 ====================
 
     @Test
-    @DisplayName("发起：状态=待受理、类型归一化枚举名、deadline=now+7天、工单号回填CP前缀")
+    @DisplayName("发起：状态=已提交、SLA场景与截止时间按策略计算、工单号回填CP前缀")
     public void testCreateSuccess() {
         when(mapper.insert(any(OmsComplaintOrder.class))).thenAnswer(inv -> {
             OmsComplaintOrder e = inv.getArgument(0);
             e.setId(8001L);
             return 1;
         });
-        when(mapper.update(any(), any())).thenReturn(1); // create 回填 orderNo 的 lambdaUpdate
+        when(mapper.update(any(), any())).thenReturn(1);
 
         OmsComplaintOrder saved = service.create(createDto("ATTITUDE"), 77L);
 
         ArgumentCaptor<OmsComplaintOrder> captor = ArgumentCaptor.forClass(OmsComplaintOrder.class);
         verify(mapper).insert(captor.capture());
         OmsComplaintOrder inserted = captor.getValue();
-        assertEquals(ComplaintStatus.PENDING.getCode(), inserted.getStatus());
-        assertEquals("ATTITUDE", inserted.getType());
+        assertEquals(ComplaintStatus.SUBMITTED.getCode(), inserted.getStatus());
+        assertEquals("ATTITUDE", inserted.getReasonType());
         assertEquals(77L, inserted.getCreateBy());
         assertNotNull(inserted.getDeadline());
-        assertTrue(inserted.getDeadline().isAfter(java.time.LocalDateTime.now().plusDays(6)),
-                "deadline 应约为发起时间+7天");
-        assertTrue(saved.getOrderNo().startsWith("CP"), "工单号回填 CP 前缀");
+        assertEquals("DEFAULT", inserted.getComplaintScene());
+        assertTrue(inserted.getSlaDeadline().isAfter(LocalDateTime.now().plusMinutes(110)));
+        assertTrue(saved.getOrderNo().startsWith("CP"));
     }
 
     @Test
-    @DisplayName("发起：类型非法 / 类型为空 / 标题为空 / 描述为空 一律拒绝，不落库")
+    @DisplayName("发起：SLA 场景显式指定村级网点时 1 小时截止")
+    public void testCreateVillageSla() {
+        when(mapper.insert(any(OmsComplaintOrder.class))).thenAnswer(inv -> {
+            OmsComplaintOrder e = inv.getArgument(0);
+            e.setId(8002L);
+            return 1;
+        });
+        when(mapper.update(any(), any())).thenReturn(1);
+        ComplaintCreateDTO dto = createDto("DELAY");
+        dto.setComplaintScene("VILLAGE_OUTLET");
+        service.create(dto, 77L);
+        ArgumentCaptor<OmsComplaintOrder> captor = ArgumentCaptor.forClass(OmsComplaintOrder.class);
+        verify(mapper).insert(captor.capture());
+        assertEquals("VILLAGE_OUTLET", captor.getValue().getComplaintScene());
+        assertTrue(captor.getValue().getSlaDeadline().isBefore(LocalDateTime.now().plusMinutes(61)));
+    }
+
+    @Test
+    @DisplayName("发起：类型非法 / 标题为空 / 描述为空 一律拒绝，不落库")
     public void testCreateGuards() {
         assertThrows(IllegalArgumentException.class, () -> service.create(createDto("NOT_A_TYPE"), 1L));
         assertThrows(IllegalArgumentException.class, () -> service.create(createDto(" "), 1L));
-
         ComplaintCreateDTO noTitle = createDto("ATTITUDE");
         noTitle.setTitle(" ");
         assertThrows(IllegalArgumentException.class, () -> service.create(noTitle, 1L));
-
         ComplaintCreateDTO noDesc = createDto("ATTITUDE");
         noDesc.setDescription(" ");
         assertThrows(IllegalArgumentException.class, () -> service.create(noDesc, 1L));
-
         verify(mapper, never()).insert(any(OmsComplaintOrder.class));
     }
 
-    // ==================== 受理 / 处理 / 关闭 / 取消 ====================
+    // ==================== 受理 → 定责 → 赔付 → 关闭 ====================
 
     @Test
-    @DisplayName("受理：待受理→处理中，写入受理人")
-    public void testAcceptFromPending() {
-        when(mapper.selectById(8001L)).thenReturn(order(ComplaintStatus.PENDING.getCode()));
+    @DisplayName("受理：已提交→已受理，写入受理人")
+    public void testAcceptFromSubmitted() {
+        when(mapper.selectById(8001L)).thenReturn(order(ComplaintStatus.SUBMITTED.getCode()));
         mockUpdateOk();
-
         service.accept(8001L, 66L);
-
         ArgumentCaptor<OmsComplaintOrder> captor = ArgumentCaptor.forClass(OmsComplaintOrder.class);
         verify(mapper).updateById(captor.capture());
-        assertEquals(ComplaintStatus.PROCESSING.getCode(), captor.getValue().getStatus());
+        assertEquals(ComplaintStatus.ACCEPTED.getCode(), captor.getValue().getStatus());
         assertEquals(66L, captor.getValue().getHandlerId());
     }
 
     @Test
-    @DisplayName("处理：处理中→已解决，定责到司机时写 driverId")
-    public void testProcessFromProcessing() {
-        when(mapper.selectById(8001L)).thenReturn(order(ComplaintStatus.PROCESSING.getCode()));
+    @DisplayName("定责：已受理→已定责，定责到司机时写 driverId 与 faultDetail")
+    public void testFaultFromAccepted() {
+        when(mapper.selectById(8001L)).thenReturn(order(ComplaintStatus.ACCEPTED.getCode()));
         mockUpdateOk();
-
         ComplaintProcessDTO dto = new ComplaintProcessDTO();
         dto.setResponsibleParty("DRIVER");
         dto.setResponsibleDriverId(555L);
-        dto.setHandleResult("已核实，向客户致歉并扣减该司机服务分");
-
-        service.process(8001L, dto, 66L);
-
+        dto.setFaultDetail("已核实，向客户致歉并扣减该司机服务分");
+        service.fault(8001L, dto, 66L);
         ArgumentCaptor<OmsComplaintOrder> captor = ArgumentCaptor.forClass(OmsComplaintOrder.class);
         verify(mapper).updateById(captor.capture());
         OmsComplaintOrder updated = captor.getValue();
-        assertEquals(ComplaintStatus.RESOLVED.getCode(), updated.getStatus());
-        assertEquals("DRIVER", updated.getResponsibleParty());
+        assertEquals(ComplaintStatus.FAULT_CONFIRMED.getCode(), updated.getStatus());
+        assertEquals("DRIVER", updated.getFaultDirection());
         assertEquals(555L, updated.getResponsibleDriverId());
+        assertEquals("已核实，向客户致歉并扣减该司机服务分", updated.getFaultDetail());
     }
 
     @Test
-    @DisplayName("处理：责任方为司机但未指定 driverId → 拒绝，不更新")
-    public void testProcessDriverRequiresDriverId() {
+    @DisplayName("定责：责任方为司机但未指定 driverId → 拒绝")
+    public void testFaultDriverRequiresDriverId() {
         ComplaintProcessDTO dto = new ComplaintProcessDTO();
         dto.setResponsibleParty("DRIVER");
         dto.setResponsibleDriverId(null);
         dto.setHandleResult("x");
-
-        assertThrows(IllegalArgumentException.class, () -> service.process(8001L, dto, 66L));
+        assertThrows(IllegalArgumentException.class, () -> service.fault(8001L, dto, 66L));
         verify(mapper, never()).updateById(any(OmsComplaintOrder.class));
     }
 
     @Test
-    @DisplayName("非法跳变：待受理直接处理 / 处理中取消 / 已解决退回处理中 全部拦截")
-    public void testIllegalTransitionsRejected() {
-        // 待受理 → 已解决（跳过受理）非法
-        when(mapper.selectById(8001L)).thenReturn(order(ComplaintStatus.PENDING.getCode()));
-        ComplaintProcessDTO dto = new ComplaintProcessDTO();
-        dto.setResponsibleParty("STATION");
-        dto.setHandleResult("结论");
-        assertThrows(IllegalArgumentException.class, () -> service.process(8001L, dto, 66L));
-
-        // 处理中 → 已取消 非法（进入处理只能走向解决）
-        when(mapper.selectById(8001L)).thenReturn(order(ComplaintStatus.PROCESSING.getCode()));
-        assertThrows(IllegalArgumentException.class, () -> service.cancel(8001L, 66L));
-
-        verify(mapper, never()).updateById(any(OmsComplaintOrder.class));
-    }
-
-    @Test
-    @DisplayName("关闭：已解决→已关闭，写关闭时间（KPI 归因口径终点）")
-    public void testCloseFromResolved() {
-        when(mapper.selectById(8001L)).thenReturn(order(ComplaintStatus.RESOLVED.getCode()));
+    @DisplayName("赔付：已定责→已赔付，回填理赔单号")
+    public void testCompensate() {
+        when(mapper.selectById(8001L)).thenReturn(order(ComplaintStatus.FAULT_CONFIRMED.getCode()));
         mockUpdateOk();
+        ComplaintCompensateDTO dto = new ComplaintCompensateDTO();
+        dto.setHandleResult("已按 EXC-01 完成赔付");
+        dto.setExceptionClaimId(9001L);
+        service.compensate(8001L, dto, 66L);
+        ArgumentCaptor<OmsComplaintOrder> captor = ArgumentCaptor.forClass(OmsComplaintOrder.class);
+        verify(mapper).updateById(captor.capture());
+        assertEquals(ComplaintStatus.COMPENSATED.getCode(), captor.getValue().getStatus());
+        assertEquals(9001L, captor.getValue().getExceptionClaimId());
+    }
 
+    @Test
+    @DisplayName("关闭：已赔付→已关闭，写解决时间与 KPI outbox")
+    public void testCloseFromCompensated() {
+        when(mapper.selectById(8001L)).thenReturn(order(ComplaintStatus.COMPENSATED.getCode()));
+        mockUpdateOk();
+        when(kpiMapper.insert(any(com.itxinfei.logistics.entity.OmsComplaintKpiOutbox.class))).thenReturn(1);
         service.close(8001L, 66L);
-
         ArgumentCaptor<OmsComplaintOrder> captor = ArgumentCaptor.forClass(OmsComplaintOrder.class);
         verify(mapper).updateById(captor.capture());
         assertEquals(ComplaintStatus.CLOSED.getCode(), captor.getValue().getStatus());
-        assertNotNull(captor.getValue().getCloseTime());
+        assertNotNull(captor.getValue().getResolveTime());
+        verify(kpiMapper).insert(any(com.itxinfei.logistics.entity.OmsComplaintKpiOutbox.class));
+    }
+
+    @Test
+    @DisplayName("驳回：已受理→已驳回，原因必填")
+    public void testRejectFromAccepted() {
+        when(mapper.selectById(8001L)).thenReturn(order(ComplaintStatus.ACCEPTED.getCode()));
+        mockUpdateOk();
+        ComplaintRejectDTO dto = new ComplaintRejectDTO();
+        dto.setRejectReason("经核实与客户描述不符");
+        service.reject(8001L, dto, 66L);
+        ArgumentCaptor<OmsComplaintOrder> captor = ArgumentCaptor.forClass(OmsComplaintOrder.class);
+        verify(mapper).updateById(captor.capture());
+        assertEquals(ComplaintStatus.REJECTED.getCode(), captor.getValue().getStatus());
+        assertEquals("经核实与客户描述不符", captor.getValue().getRejectReason());
+    }
+
+    @Test
+    @DisplayName("非法跳变：已提交直接定责 / 已关闭退回 / 终态再驳回 全部拦截")
+    public void testIllegalTransitionsRejected() {
+        when(mapper.selectById(8001L)).thenReturn(order(ComplaintStatus.SUBMITTED.getCode()));
+        ComplaintProcessDTO dto = new ComplaintProcessDTO();
+        dto.setResponsibleParty("STATION");
+        dto.setHandleResult("结论");
+        assertThrows(IllegalArgumentException.class, () -> service.fault(8001L, dto, 66L));
+
+        when(mapper.selectById(8001L)).thenReturn(order(ComplaintStatus.CLOSED.getCode()));
+        assertThrows(IllegalArgumentException.class, () -> service.close(8001L, 66L));
+
+        when(mapper.selectById(8001L)).thenReturn(order(ComplaintStatus.REJECTED.getCode()));
+        ComplaintRejectDTO rejectDto = new ComplaintRejectDTO();
+        rejectDto.setRejectReason("重复驳回");
+        assertThrows(IllegalArgumentException.class, () -> service.reject(8001L, rejectDto, 66L));
+
+        verify(mapper, never()).updateById(any(OmsComplaintOrder.class));
+    }
+
+    // ==================== SLA 升级 ====================
+
+    @Test
+    @DisplayName("SLA 计算：超时 100% 为 2 级，剩余不足 50% 为 1 级")
+    public void testSlaEscalationLevel() {
+        LocalDateTime created = LocalDateTime.now().minusHours(1).minusMinutes(40);
+        LocalDateTime deadline = created.plusHours(2);
+        assertEquals(1, ComplaintSlaPolicy.computeEscalationLevel(LocalDateTime.now(), created, deadline));
+        assertEquals(2, ComplaintSlaPolicy.computeEscalationLevel(LocalDateTime.now().plusHours(1), created, deadline));
+    }
+
+    @Test
+    @DisplayName("SLA 监控幂等：已升级到 2 级的工单重复扫描不重复更新")
+    public void testSlaMonitorIdempotent() {
+        OmsComplaintOrder o = order(ComplaintStatus.ACCEPTED.getCode());
+        o.setCreateTime(LocalDateTime.now().minusHours(3));
+        o.setSlaDeadline(LocalDateTime.now().minusHours(1));
+        o.setEscalationLevel(2);
+        when(mapper.selectList(any())).thenReturn(java.util.List.of(o));
+        assertEquals(0, service.runSlaMonitor().get("escalated"));
+        verify(mapper, never()).updateById(any(OmsComplaintOrder.class));
     }
 }

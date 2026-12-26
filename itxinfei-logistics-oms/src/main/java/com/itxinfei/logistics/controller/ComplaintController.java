@@ -1,8 +1,10 @@
 package com.itxinfei.logistics.controller;
 
+import com.itxinfei.logistics.DTO.ComplaintCompensateDTO;
 import com.itxinfei.logistics.DTO.ComplaintCreateDTO;
 import com.itxinfei.logistics.DTO.ComplaintProcessDTO;
 import com.itxinfei.logistics.DTO.ComplaintQueryDTO;
+import com.itxinfei.logistics.DTO.ComplaintRejectDTO;
 import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.utils.IdConverter;
 import com.itxinfei.logistics.common.utils.Result;
@@ -74,7 +76,9 @@ public class ComplaintController {
                        @RequestParam(value = "type", required = false) String type,
                        @RequestParam(value = "responsibleParty", required = false) String responsibleParty,
                        @RequestParam(value = "overdue", required = false) Boolean overdue,
-                       @RequestParam(value = "createBy", required = false) String createBy) {
+                       @RequestParam(value = "createBy", required = false) String createBy,
+                       @RequestParam(value = "complaintScene", required = false) String complaintScene,
+                       @RequestParam(value = "escalationLevel", required = false) Integer escalationLevel) {
         Result deny = denyIfNoIdentity();
         if (deny != null) {
             return deny;
@@ -86,6 +90,8 @@ public class ComplaintController {
         query.setType(type);
         query.setResponsibleParty(responsibleParty);
         query.setOverdue(overdue);
+        query.setComplaintScene(complaintScene);
+        query.setEscalationLevel(escalationLevel);
         if (StringUtils.isNotBlank(createBy)) {
             query.setCreateBy(IdConverter.toLong(createBy));
         }
@@ -120,7 +126,21 @@ public class ComplaintController {
         }
     }
 
-    @Operation(summary = "处理（定责 + 结论）")
+    @Operation(summary = "定责（已受理 → 已定责）")
+    @PutMapping("/{id}/fault")
+    public Result fault(@PathVariable("id") Long id, @RequestBody ComplaintProcessDTO dto) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        try {
+            return Result.ok().put("data", complaintService.fault(id, dto, currentOperator()));
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        }
+    }
+
+    @Operation(summary = "处理（兼容旧端点，委托定责）")
     @PutMapping("/{id}/process")
     public Result process(@PathVariable("id") Long id, @RequestBody ComplaintProcessDTO dto) {
         Result deny = denyIfNoIdentity();
@@ -134,7 +154,21 @@ public class ComplaintController {
         }
     }
 
-    @Operation(summary = "关闭")
+    @Operation(summary = "赔付登记（已定责 → 已赔付）")
+    @PutMapping("/{id}/compensate")
+    public Result compensate(@PathVariable("id") Long id, @RequestBody ComplaintCompensateDTO dto) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        try {
+            return Result.ok().put("data", complaintService.compensate(id, dto, currentOperator()));
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        }
+    }
+
+    @Operation(summary = "关闭（已定责/已赔付 → 已关闭）")
     @PutMapping("/{id}/close")
     public Result close(@PathVariable("id") Long id) {
         Result deny = denyIfNoIdentity();
@@ -148,7 +182,21 @@ public class ComplaintController {
         }
     }
 
-    @Operation(summary = "取消（仅待受理）")
+    @Operation(summary = "驳回（已提交/已受理 → 已驳回）")
+    @PutMapping("/{id}/reject")
+    public Result reject(@PathVariable("id") Long id, @RequestBody ComplaintRejectDTO dto) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        try {
+            return Result.ok().put("data", complaintService.reject(id, dto, currentOperator()));
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        }
+    }
+
+    @Operation(summary = "取消（兼容旧端点，委托驳回）")
     @PutMapping("/{id}/cancel")
     public Result cancel(@PathVariable("id") Long id) {
         Result deny = denyIfNoIdentity();

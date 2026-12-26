@@ -38,4 +38,7 @@ public class ComplaintCreateDTO implements Serializable {
 
     @Schema(description = "附件URL（JSON 文本，一期可空）")
     private String attachments;
+
+    @Schema(description = "SLA 场景 VILLAGE_OUTLET/TRUNK_LINE/CROSS_BORDER/VALUE_ADDED/DEFAULT（可空，按类型推断）")
+    private String complaintScene;
 }

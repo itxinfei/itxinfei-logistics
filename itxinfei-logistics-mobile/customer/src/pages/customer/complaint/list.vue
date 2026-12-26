@@ -23,9 +23,9 @@
     </view>
 
     <view v-else-if="complaints.length" class="card">
-      <view v-for="c in complaints" :key="c.id" class="complaint-item">
+      <view v-for="c in complaints" :key="c.id" class="complaint-item" @click="goDetail(c.id)">
         <view class="complaint-head">
-          <text class="complaint-type">{{ complaintTypeLabel(c.type) }}</text>
+          <text class="complaint-type">{{ complaintTypeLabel(c.reasonType || c.type) }}</text>
           <u-tag
             :text="complaintStatusText(c.status)"
             :type="complaintStatusTagType(c.status)"
@@ -36,7 +36,9 @@
         <text class="complaint-title">{{ c.title }}</text>
         <text class="complaint-meta">工单号 {{ c.orderNo }} · {{ c.createTime || '—' }}</text>
         <text v-if="c.description" class="complaint-desc">{{ c.description }}</text>
+        <text v-if="c.faultDetail" class="complaint-result">定责明细：{{ c.faultDetail }}</text>
         <text v-if="c.handleResult" class="complaint-result">处理结论：{{ c.handleResult }}</text>
+        <text v-if="c.rejectReason" class="complaint-result">驳回原因：{{ c.rejectReason }}</text>
       </view>
     </view>
 
@@ -85,6 +87,10 @@ async function load() {
 
 function goCreate() {
   uni.navigateTo({ url: '/pages/customer/complaint/create' })
+}
+
+function goDetail(id) {
+  uni.navigateTo({ url: `/pages/customer/complaint/detail?id=${id}` })
 }
 
 onShow(() => {

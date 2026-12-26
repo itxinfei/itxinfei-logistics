@@ -85,10 +85,11 @@ public class StateTransitionValidator {
     private static final Map<Integer, Set<Integer>> EXCEPTION_CLAIM_TRANSITIONS = new HashMap<>();
 
     /**
-     * 客服工单状态流转图（C19）
+     * 客服工单状态流转图（C19，《86》§7.3 6 态重做）
      *
-     * <p>PENDING(1) → PROCESSING(2) / CANCELLED(5)；PROCESSING(2) → RESOLVED(3)；
-     * RESOLVED(3) → CLOSED(4)；CLOSED(4) / CANCELLED(5) 为终态。倒退/跳变一律拒绝。</p>
+     * <p>SUBMITTED(1) → ACCEPTED(2) / REJECTED(6)；ACCEPTED(2) → FAULT_CONFIRMED(3) / REJECTED(6)；
+     * FAULT_CONFIRMED(3) → COMPENSATED(4) / CLOSED(5)；COMPENSATED(4) → CLOSED(5)；
+     * CLOSED(5) / REJECTED(6) 为终态。倒退/跳变一律拒绝。</p>
      */
     private static final Map<Integer, Set<Integer>> COMPLAINT_TRANSITIONS = new HashMap<>();
 
@@ -328,25 +329,32 @@ public class StateTransitionValidator {
      * 初始化客服工单状态流转规则（C19）
      */
     private static void initComplaintTransitions() {
-        // 待受理 → 处理中 / 已取消（未受理可直接撤销）
-        COMPLAINT_TRANSITIONS.put(ComplaintStatus.PENDING.getCode(), new HashSet<>(Arrays.asList(
-                ComplaintStatus.PROCESSING.getCode(),
-                ComplaintStatus.CANCELLED.getCode()
+        // 已提交 → 已受理 / 已驳回
+        COMPLAINT_TRANSITIONS.put(ComplaintStatus.SUBMITTED.getCode(), new HashSet<>(Arrays.asList(
+                ComplaintStatus.ACCEPTED.getCode(),
+                ComplaintStatus.REJECTED.getCode()
         )));
 
-        // 处理中 → 已解决
-        COMPLAINT_TRANSITIONS.put(ComplaintStatus.PROCESSING.getCode(), Collections.singleton(
-                ComplaintStatus.RESOLVED.getCode()
-        ));
+        // 已受理 → 已定责 / 已驳回
+        COMPLAINT_TRANSITIONS.put(ComplaintStatus.ACCEPTED.getCode(), new HashSet<>(Arrays.asList(
+                ComplaintStatus.FAULT_CONFIRMED.getCode(),
+                ComplaintStatus.REJECTED.getCode()
+        )));
 
-        // 已解决 → 已关闭（终态，KPI 归因触发点）
-        COMPLAINT_TRANSITIONS.put(ComplaintStatus.RESOLVED.getCode(), Collections.singleton(
+        // 已定责 → 已赔付 / 已关闭（未涉及赔付可直接关闭）
+        COMPLAINT_TRANSITIONS.put(ComplaintStatus.FAULT_CONFIRMED.getCode(), new HashSet<>(Arrays.asList(
+                ComplaintStatus.COMPENSATED.getCode(),
+                ComplaintStatus.CLOSED.getCode()
+        )));
+
+        // 已赔付 → 已关闭（KPI 归因触发点）
+        COMPLAINT_TRANSITIONS.put(ComplaintStatus.COMPENSATED.getCode(), Collections.singleton(
                 ComplaintStatus.CLOSED.getCode()
         ));
 
-        // 已关闭、已取消 → 终态（倒退/跳变禁写）
+        // 已关闭、已驳回 → 终态（倒退/跳变禁写）
         COMPLAINT_TRANSITIONS.put(ComplaintStatus.CLOSED.getCode(), Collections.emptySet());
-        COMPLAINT_TRANSITIONS.put(ComplaintStatus.CANCELLED.getCode(), Collections.emptySet());
+        COMPLAINT_TRANSITIONS.put(ComplaintStatus.REJECTED.getCode(), Collections.emptySet());
     }
 
     /**

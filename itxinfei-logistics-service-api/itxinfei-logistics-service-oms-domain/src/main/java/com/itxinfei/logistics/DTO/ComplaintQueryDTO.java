@@ -35,4 +35,10 @@ public class ComplaintQueryDTO implements Serializable {
     /** 发起人（客户端「我的工单」按当前登录用户 createBy 过滤） */
     @Schema(description = "发起人 sys_user.id")
     private Long createBy;
+
+    @Schema(description = "SLA 场景 VILLAGE_OUTLET/TRUNK_LINE/CROSS_BORDER/VALUE_ADDED/DEFAULT")
+    private String complaintScene;
+
+    @Schema(description = "升级级别 0未升级 1剩余50% 2超时100%")
+    private Integer escalationLevel;
 }
