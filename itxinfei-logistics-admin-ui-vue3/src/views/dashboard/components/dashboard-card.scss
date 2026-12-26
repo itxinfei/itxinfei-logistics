@@ -26,6 +26,70 @@ $pad: 8px;
   > * {
     min-width: 0;
   }
+
+  // 首页演示提示条显示时由 4 行变 5 行：提示条占首行 auto，原 KPI/图表/底部四块顺延到第 2–5 行；
+  // 关闭提示条后移除 has-tip，行模板恢复原样，避免底部列表掉进隐式行
+  &.has-tip {
+    grid-template-rows: auto auto minmax(160px, 1.15fr) minmax(130px, 0.95fr) minmax(205px, 1.1fr);
+  }
+}
+
+// 演示模式首页顶部说明条：走文档流的卡片而非 fixed 浮层，不遮挡「最新告警」；仅 demo 构建渲染
+.dash-demo-tip {
+  display: flex;
+  gap: var(--space-3);
+  // 多行（尤其手机端）时图标与关闭钮统一钉在顶部标题行，避免关闭钮被居中到长文中部
+  align-items: flex-start;
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  color: var(--text-body);
+  font-size: var(--font-aux);
+  line-height: 1.6;
+
+  &__icon {
+    flex: 0 0 auto;
+    font-size: var(--font-sub);
+    color: var(--brand);
+  }
+
+  &__content {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  &__title {
+    display: block;
+    margin-bottom: var(--space-1);
+    color: var(--text-title);
+    font-size: var(--font-body);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  &__text b {
+    color: var(--brand);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  &__close {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-1);
+    color: var(--text-caption);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-xs);
+
+    &:hover {
+      color: var(--text-title);
+      background: var(--fill-hover);
+    }
+  }
 }
 
 // 卡片内紧凑错误态：去掉大图标与大留白，只留文案 + 重试
@@ -478,7 +542,9 @@ $pad: 8px;
 // 长单号/时长把卡片撑破又被 overflow 裁掉。此档改为整页自然流：行高自适应、图表与底部全部单列、
 // 列表 body 取消内部滚动交由 .layout-content 统一滚动；图表卡给确定高度，ECharts height:100% 才有参照。
 @media (max-width: 1200px) {
-  .dash {
+  // 含演示提示条时一并回到自然流，否则桌面端 .has-tip 的五行固定模板会因选择器特异性更高而在窄屏残留
+  .dash,
+  .dash.has-tip {
     grid-template-rows: auto;
     height: auto;
   }

@@ -1,5 +1,20 @@
 <template>
-  <div class="dash">
+  <div class="dash" :class="{ 'has-tip': isDemoMode && demoTipVisible }">
+    <!-- 演示站首页提示条：仅 demo 构建显示，走文档流占位不遮挡下方告警；真实环境 isDemo=false 不渲染 -->
+    <div v-if="isDemoMode && demoTipVisible" class="dash-demo-tip" role="note">
+      <el-icon class="dash-demo-tip__icon"><InfoFilled /></el-icon>
+      <div class="dash-demo-tip__content">
+        <span class="dash-demo-tip__title">在线演示环境</span>
+        <span class="dash-demo-tip__text">
+          订单等模块可直接新建、修改、取消，数据保存在本机浏览器，刷新不会丢；点右下角「重置演示数据」可回到样例。登录账号
+          <b>admin / 123456</b>，验证码按图片里的字符填写。
+        </span>
+      </div>
+      <button type="button" class="dash-demo-tip__close" aria-label="关闭演示提示" @click="demoTipVisible = false">
+        <el-icon><Close /></el-icon>
+      </button>
+    </div>
+
     <!-- 4 个核心 KPI（数字均来自后端聚合接口，无环比数据源故不展示假箭头） -->
     <StatCards
       v-if="panels.kpi"
@@ -94,7 +109,7 @@ defineOptions({ name: "Dashboard", inheritAttrs: false });
 import { ref, reactive, computed, watch, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import type { EChartsOption } from "echarts";
-import { Document, Van, Warning, CircleCheck } from "@element-plus/icons-vue";
+import { Document, Van, Warning, CircleCheck, InfoFilled, Close } from "@element-plus/icons-vue";
 import DashboardAPI, {
   type DashboardOverview,
   type NameValue,
@@ -112,8 +127,13 @@ import ChartRank from "./components/chart-rank.vue";
 import BottomLists from "./components/bottom-lists.vue";
 import { storeToRefs } from "pinia";
 import { useSiteStore } from "@/stores";
+import { isDemo } from "@/demo";
 
 const router = useRouter();
+
+// 演示模式首页顶部提示条：仅本次挂载内可手动关闭，刷新后再现，方便新访客看到演示账号
+const isDemoMode = isDemo;
+const demoTipVisible = ref(true);
 
 // 首页面板开关（后台「参数配置」的 dashboard.panel.* 维护，缺省全开）
 const siteStore = useSiteStore();
