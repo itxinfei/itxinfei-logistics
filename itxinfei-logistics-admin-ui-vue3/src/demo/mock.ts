@@ -1230,11 +1230,20 @@ function demoFormRows(formKey: string): Array<Record<string, unknown>> {
     ["恒信商贸", "136****0444", "1", "5.2", "2026-12-23", "轻抛货，按体积计费", "赵强"],
     ["长江电子", "135****0555", "2", "15.8", "2026-12-24", "高价值电子件，需签收回单", "孙倩"],
   ];
+  // 首行客户名跟随当前表单：切换表单时数据有可见差异，避免"看起来没切换"
+  const currentName = demoFormDefinition(formKey)?.formName;
   return samples.map(([customerName, contactPhone, cargoType, weight, pickupDate, remark, createByName], i) => ({
     id: `FD${1001 + i}`,
     formKey,
     formVersion: 1,
-    dataJson: JSON.stringify({ customerName, contactPhone, cargoType, weight, pickupDate, remark }),
+    dataJson: JSON.stringify({
+      customerName: i === 0 && currentName ? currentName : customerName,
+      contactPhone,
+      cargoType,
+      weight,
+      pickupDate,
+      remark,
+    }),
     createByName,
     createTime: fmt(new Date(TODAY.getTime() - (i + 1) * 6 * 3600 * 1000)),
   }));

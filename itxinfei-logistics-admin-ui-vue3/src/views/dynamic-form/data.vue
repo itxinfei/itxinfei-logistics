@@ -4,7 +4,22 @@
       <div class="page-toolbar">
         <div class="page-toolbar__left">
           <span class="data-toolbar__title">{{ formName || title }}</span>
-          <el-tag v-if="formKey" type="info" effect="plain">{{ formKey }}</el-tag>
+          <!-- 多个表单时给切换入口：菜单直进默认看第一个，但不用退回列表页也能换 -->
+          <el-select
+            v-if="formOptions.length > 1"
+            v-model="activeFormKey"
+            class="data-toolbar__form"
+            placeholder="选择表单"
+            @change="handleSwitchForm"
+          >
+            <el-option
+              v-for="option in formOptions"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
+          <el-tag v-else-if="formKey" type="info" effect="plain">{{ formKey }}</el-tag>
           <el-button
             v-hasPerm="['form:data:delete']"
             type="danger"
@@ -147,10 +162,14 @@ const route = useRoute();
 // 表单唯一标识（列表"数据"按钮携带）
 const routeFormKey = computed(() => String(route.query.formKey ?? ""));
 
-// 菜单直接进入时 URL 不带 formKey：自动落到第一个表单，而不是弹一句"缺少表单标识参数"
-const resolvedFormKey = ref("");
+// 当前正在看的表单：菜单直接进入时由页面自己落到第一个表单（而不是弹一句"缺少表单标识参数"），
+// 之后可在工具栏下拉里切换
+const activeFormKey = ref("");
 
-const formKey = computed(() => routeFormKey.value || resolvedFormKey.value);
+const formKey = computed(() => activeFormKey.value);
+
+// 工具栏表单切换下拉（只有多个表单时才显示）
+const formOptions = ref<Array<{ label: string; value: string }>>([]);
 
 // 一个表单都没有时给空态引导，不当作错误
 const noForm = ref(false);
@@ -201,34 +220,47 @@ const detailData = ref<Record<string, unknown>>({});
 const detailRule = shallowRef<Rule[]>([]);
 const detailOption = ref<Options>({ submitBtn: false, resetBtn: false });
 
-onMounted(async () => {
-  let key = formKey.value;
-  if (!key) {
-    // 菜单入口不带 formKey：取第一个表单作为默认上下文
-    try {
-      const page = await FormAPI.getPage({ pageNum: 1, pageSize: 1 });
-      const first = page.list?.[0];
-      if (!first?.formKey) {
-        noForm.value = true;
-        return;
-      }
-      resolvedFormKey.value = String(first.formKey);
-      formName.value = first.formName;
-      key = resolvedFormKey.value;
-    } catch {
-      // 失败已由请求拦截器统一提示，保留空表供刷新重试
-      return;
-    }
-  }
+/**
+ * 加载指定表单的规则与数据
+ *
+ * @param key 表单唯一标识
+ */
+async function loadForm(key: string): Promise<void> {
+  if (!key) return;
   try {
     // 先拉表单规则提取动态列，再查数据（表格列依赖字段元数据）
     const renderData = await FormAPI.getRender(key);
     formName.value = renderData.formName;
     rule.value = JSON.parse(renderData.formJson);
     fields.value = extractFields(rule.value);
+    params.pageNum = 1;
     fetchData();
   } catch {
     // 失败已由请求拦截器统一提示；保留空表供刷新重试
+  }
+}
+
+/** 工具栏下拉切换表单 */
+function handleSwitchForm(value: string): void {
+  void loadForm(value);
+}
+
+onMounted(async () => {
+  try {
+    const page = await FormAPI.getPage({ pageNum: 1, pageSize: 200 });
+    const rows = page.list ?? [];
+    if (!rows.length) {
+      noForm.value = true;
+      return;
+    }
+    formOptions.value = rows.map((row) => ({ label: row.formName, value: String(row.formKey) }));
+    // 从「表单定义」带参数进来就按参数，菜单直进则落到第一个表单
+    const wanted = routeFormKey.value;
+    const hit = formOptions.value.some((option) => option.value === wanted);
+    activeFormKey.value = hit ? wanted : formOptions.value[0].value;
+    await loadForm(activeFormKey.value);
+  } catch {
+    // 失败已由请求拦截器统一提示，保留空表供刷新重试
   }
 });
 
@@ -384,6 +416,10 @@ async function handleExport(): Promise<void> {
   font-size: var(--font-body);
   font-weight: var(--font-weight-semibold);
   color: var(--el-text-color-primary);
+}
+
+.data-toolbar__form {
+  width: var(--field-w-200);
 }
 
 .data-detail__desc {
