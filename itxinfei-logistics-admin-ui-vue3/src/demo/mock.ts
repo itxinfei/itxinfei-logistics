@@ -902,6 +902,10 @@ const TRACE_SPEC: [string, string, string, string, number, number, string, strin
   ["TRK1013", "鄂A·DE459", "湘北专线", "TT20261204014", 113.118, 29.362, "罗健", "岳阳"],
 ];
 
+/** BD09 相对 WGS84 在国内的近似偏移（度）：真实后端用标准算法转换，演示站只需量级一致 */
+const BD09_LNG_OFFSET = 0.0065;
+const BD09_LAT_OFFSET = 0.006;
+
 /** 在途车辆最新定位（每个 businessId 一条，车牌/司机/上报时间齐全） */
 function latestLocations() {
   return TRACE_SPEC.map(([businessId, licensePlate, team, transportTaskId, lng, lat, driver], i) => {
@@ -920,6 +924,10 @@ function latestLocations() {
       speed: 42 + ((i * 7) % 46),
       reportTime: fmt(reportedAt),
       createTime: fmt(reportedAt),
+      // 真实后端按 coordSystem 转好百度坐标下发（BD09 相对 WGS84 在国内约 +0.0065/+0.006）；
+      // 演示站按同一偏移近似给出，否则监控页按 bd09 过滤后会整页「暂无车辆位置数据」
+      bd09Lng: (lng + BD09_LNG_OFFSET).toFixed(5),
+      bd09Lat: (lat + BD09_LAT_OFFSET).toFixed(5),
     };
   });
 }
@@ -956,6 +964,8 @@ function buildTraceReplay(businessId: string) {
       speed: Math.max(18, Math.round(62 + Math.sin(r * 8) * 18)),
       reportTime: fmt(at),
       createTime: fmt(at),
+      bd09Lng: (lng + BD09_LNG_OFFSET).toFixed(5),
+      bd09Lat: (lat + BD09_LAT_OFFSET).toFixed(5),
     };
   });
 }

@@ -6,7 +6,9 @@
 <template>
   <div class="map-container">
     <div ref="mapRef" class="map-container__map" />
-    <div v-if="error" class="map-container__mask">
+    <!-- 演示模式：不加载真实地图 SDK（无 AK），用示意底图明确告知，避免误判成"地图坏了" -->
+    <DemoMapCanvas v-if="isDemoMode" />
+    <div v-else-if="error" class="map-container__mask">
       <el-empty :description="error" :image-size="80">
         <el-button type="primary" size="small" @click="init">重试</el-button>
       </el-empty>
@@ -21,9 +23,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import MapConfigAPI from "@/api/map-config";
+import { isDemo } from "@/demo";
+import DemoMapCanvas from "@/demo/DemoMapCanvas.vue";
 import { createMapProvider, type LngLat, type MapProvider } from "@/utils/map";
 
 defineOptions({ name: "MapContainer" });
+
+/** 演示模式不拉 AK、不加载 SDK，改为渲染示意底图 */
+const isDemoMode = isDemo;
 
 const props = withDefaults(
   defineProps<{
@@ -101,7 +108,14 @@ async function init() {
   }
 }
 
-onMounted(init);
+onMounted(() => {
+  // 演示模式无 AK 可用：直接停在示意底图，不 emit ready，页面也就不会去画覆盖物
+  if (isDemoMode) {
+    loading.value = false;
+    return;
+  }
+  void init();
+});
 
 onBeforeUnmount(() => {
   // GL SDK 无官方 dispose 入口，解除引用交由 GC 回收 WebGL 上下文（全站既有口径）

@@ -131,7 +131,7 @@
       <MapContainer class="alarm-page__map" @ready="onLocMapReady" />
       <div class="alarm-page__loc-meta">
         <div class="alarm-page__loc-address">
-          {{ locAddress || (locAddressLoading ? "定位解析中…" : "未能解析出地址，请参考经纬度") }}
+          {{ locAddress || (locAddressLoading ? "定位解析中…" : isDemoMode ? "演示环境未接入地图地址解析，请参考经纬度" : "未能解析出地址，请参考经纬度") }}
         </div>
         <div class="page-text-sub alarm-page__loc-coords">{{ locCoordsText }}</div>
       </div>
@@ -145,6 +145,7 @@ import AlarmAPI from "@/api/alarm";
 import TruckAPI from "@/api/truck";
 import MapContainer from "@/components/MapContainer/index.vue";
 import MapConfigAPI from "@/api/map-config";
+import { isDemo } from "@/demo";
 import { createMapProvider, type MapProvider } from "@/utils/map";
 import {
   AlarmHandleStatus,
@@ -209,7 +210,12 @@ function locationText(row: AlarmRecord): string {
 
 /** 列表回填用 provider（SDK 全局单例，与 MapContainer 的加载互不冲突）；AK 未配置等失败返回 null 降级 */
 let geoProvider: MapProvider | null = null;
+/** 演示模式没有可用 AK，地址解析直接降级，模板据此给演示口径文案 */
+const isDemoMode = isDemo;
 async function ensureGeoProvider(): Promise<MapProvider | null> {
+  if (isDemoMode) {
+    return null;
+  }
   if (geoProvider) {
     return geoProvider;
   }
@@ -262,7 +268,8 @@ const locCoordsText = ref("-");
 function openLocation(row: AlarmRecord) {
   currentRow.value = row;
   locAddress.value = addressByCoord[coordKey(row)] || "";
-  locAddressLoading.value = !locAddress.value;
+  // 演示模式没有地图与地址解析能力，直接落到文案，避免一直停在"定位解析中…"
+  locAddressLoading.value = isDemoMode ? false : !locAddress.value;
   locCoordsText.value = formatLocation(row);
   locDialogVisible.value = true;
 }

@@ -166,11 +166,12 @@
 
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from "vue";
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { Search, VideoPause, VideoPlay } from "@element-plus/icons-vue";
 import TraceAPI, { type LocationRecordItem } from "@/api/trace";
 import MapContainer from "@/components/MapContainer/index.vue";
+import { isDemo } from "@/demo";
 import { createMapProvider, type LngLat, type MapProvider } from "@/utils/map";
 import { MarkerClusterLayer } from "@/utils/map/cluster";
 
@@ -320,6 +321,11 @@ function bindMapEvents() {
     followReplay.value = false;
   });
 }
+
+// 演示模式不加载地图 SDK（无 AK），但左侧车辆列表仍按样例数据填充；无地图实例，标记渲染自动跳过
+onMounted(() => {
+  if (isDemo) void loadVehicles();
+});
 
 /** keepAlive：激活恢复轮询，失活停轮询停播放 */
 onActivated(() => {

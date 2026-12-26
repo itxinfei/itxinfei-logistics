@@ -130,6 +130,8 @@
         />
         <div v-else class="dispatch-board__map-wrap">
           <div ref="mapRef" v-loading="loading" class="dispatch-board__map"></div>
+          <!-- 演示模式无 AK：用示意底图替代真实地图，订单/车辆/线路仍按样例数据在侧栏展示 -->
+          <DemoMapCanvas v-if="isDemoMode" />
           <!-- 加载失败：明确区分于真空态，提供重试入口 -->
           <div v-if="boardError" class="dispatch-board__map-empty">
             <el-empty :image-size="80" description="调度数据加载失败，请点击重试">
@@ -315,6 +317,8 @@ import LoadPlanAPI, { type LoadPlanPreview } from "@/api/load-plan";
 import TraceAPI, { type LocationRecordItem } from "@/api/trace";
 import TruckAPI, { type TruckRecord } from "@/api/truck";
 import MapConfigAPI from "@/api/map-config";
+import { isDemo } from "@/demo";
+import DemoMapCanvas from "@/demo/DemoMapCanvas.vue";
 import {
   createLabeledMarker,
   fitViewport,
@@ -365,6 +369,16 @@ const truckLoading = ref(false);
 const selectedTruckId = ref("");
 /** 右栏候选车辆面板（窄屏默认收起，onMounted 判定） */
 const showTruckPanel = ref(true);
+
+/** 上一次视口是否处于宽屏（≥1440）：只在「宽→窄」跨断点时自动收右栏一次，窄屏内手动展开不被 resize 反复打断 */
+let dispatchWasWide = typeof window !== "undefined" ? window.innerWidth >= 1440 : true;
+function handleDispatchResize(): void {
+  const wide = window.innerWidth >= 1440;
+  if (dispatchWasWide && !wide) {
+    showTruckPanel.value = false;
+  }
+  dispatchWasWide = wide;
+}
 /** 仅看可派：隐藏离线/无定位/超限车辆，默认开 */
 const assignableOnly = ref(true);
 /** 车辆档案（TruckAPI 分页全量，补 latestAll 缺失的载重/容积/车队），key=truckId */
@@ -827,8 +841,12 @@ function openLineInfo(line: DispatchLine, point: any): void {
 }
 
 // ===== 地图渲染 =====
+/** 演示模式不拉 AK、不加载 SDK，模板改渲染示意底图 */
+const isDemoMode = isDemo;
+
 async function initMap() {
   if (!mapRef.value) return;
+  if (isDemoMode) return;
   const { ak } = await MapConfigAPI.get();
   if (!ak) {
     mapError.value = "未配置百度地图 AK（后端 map-config-manager 返回 ak 为空）";
@@ -1189,6 +1207,7 @@ async function doAssign() {
 onMounted(async () => {
   // 窄屏默认收起右栏（规格：三栏 <1440px 可折叠）
   showTruckPanel.value = window.innerWidth >= 1440;
+  window.addEventListener("resize", handleDispatchResize);
   try {
     await initMap();
   } catch (error: any) {
@@ -1243,6 +1262,7 @@ const unregisterDispatchScan = registerScanHandler((code) => {
 onBeforeUnmount(() => {
   unregisterDispatchScan();
   stopPolling();
+  window.removeEventListener("resize", handleDispatchResize);
   map.value = null;
 });
 </script>
@@ -1677,6 +1697,47 @@ onBeforeUnmount(() => {
     margin-top: var(--space-1);
     font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
+  }
+
+  /* 平板/窄窗（≤1100）：三栏改纵向堆叠，避免中栏地图被压到几十像素、AK 提示逐字竖排。
+     改自然整页流（板高 auto，交给外层 layout-content 滚动），避免固定高 + 内部滚动在无数据时大片留白、
+     以及触摸端嵌套滚动冲突；左右订单/车辆栏固定视口高度由内部 el-scrollbar 滚，地图给足最小高度。 */
+  @media (max-width: 1100px) {
+    height: auto;
+    min-height: calc(100vh - 130px);
+
+    &__main {
+      flex-direction: column;
+      overflow: visible;
+    }
+
+    &__side,
+    &__trucks {
+      flex: 0 0 auto;
+      width: 100%;
+      height: 42vh;
+    }
+
+    &__map-card {
+      flex: 0 0 auto;
+    }
+
+    &__map-wrap,
+    &__map {
+      min-height: 320px;
+    }
+  }
+
+  @media (max-width: 767px) {
+    &__side,
+    &__trucks {
+      height: 38vh;
+    }
+
+    &__map-wrap,
+    &__map {
+      min-height: 260px;
+    }
   }
 }
 
