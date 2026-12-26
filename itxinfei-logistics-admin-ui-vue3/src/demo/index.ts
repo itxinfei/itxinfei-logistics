@@ -227,11 +227,13 @@ function injectDemoWatermark(): void {
 }
 
 /**
- * 左下角固定一枚「重置演示数据」按钮：
- * 演示者把数据点乱了，一键回到出厂样例，不用教他去清浏览器缓存
+ * 右下角固定一枚「重置演示数据」按钮，只在仪表盘首页出现：
+ * 演示者把数据点乱了，回首页一键恢复到出厂样例，不用教他去清浏览器缓存。
+ * 内页不挂该按钮，避免压住内页右下角的分页、抽屉手柄等操作区。
  */
-function injectDemoResetButton(): void {
-  if (document.getElementById("xf-demo-reset")) return;
+function injectDemoResetButton(isHome: () => boolean): () => void {
+  // 已注入过就复用：返回 no-op，保证调用方拿到函数也不会报错
+  if (document.getElementById("xf-demo-reset")) return () => undefined;
   const btn = document.createElement("button");
   btn.id = "xf-demo-reset";
   btn.type = "button";
@@ -241,6 +243,11 @@ function injectDemoResetButton(): void {
   // 该按钮曾钉在左下角：侧栏二级菜单展开后会一直排到侧栏底部，按钮压住"服务健康"等末位菜单项
   // （Playwright 实测点击被拦截），因此统一改钉右下角，不再与侧栏、菜单项抢位置
   const applySkin = () => {
+    // 只在首页：内页不显示，回首页再重置
+    if (!isHome()) {
+      btn.style.display = "none";
+      return;
+    }
     const onBigScreen = location.hash.includes("bigscreen");
     // 大屏是纯展示场景，左下角浮一颗按钮会压在轨迹回放面板上，直接隐藏
     if (onBigScreen) {
@@ -283,6 +290,7 @@ function injectDemoResetButton(): void {
       .catch(() => undefined);
   });
   document.body.appendChild(btn);
+  return applySkin;
 }
 
 /**
@@ -292,9 +300,41 @@ export function setupDemo(): void {
   if (!isDemo) return;
 
   http.defaults.adapter = demoAdapter;
+
+  // 水印全站铺满（明示虚构数据的合规标识）；重置按钮与首屏通知只在仪表盘首页
+  // 首页口径与路由守卫 findFirstMenuPath 一致：菜单顺序里第一个可见叶子（演示样例为 /dashboard 仪表盘），
+  // 根 / 会被守卫重定向到该页；不写死路径，菜单顺序调整后自动跟随。
+  const findFirstLeafPath = (list: readonly any[], basePath = ""): string => {
+    for (const route of list ?? []) {
+      if (route?.meta?.hidden) continue;
+      const fullPath: string =
+        typeof route.path === "string" && route.path.startsWith("/")
+          ? route.path
+          : `${basePath}/${route.path ?? ""}`.replace(/\/{2,}/g, "/");
+      if (Array.isArray(route.children) && route.children.length) {
+        const childPath = findFirstLeafPath(route.children, fullPath);
+        if (childPath) return childPath;
+        continue;
+      }
+      if (fullPath && fullPath !== "/" && !fullPath.startsWith("/redirect")) return fullPath;
+    }
+    return "";
+  };
+  const homePath = findFirstLeafPath(demoRoutes) || "/dashboard";
+
+  // 路由 path 归一化：去掉 query 与末尾斜杠（登录落地可能被规范化成 /dashboard/）
+  const normalizePath = (path: string): string =>
+    (path || "/").split("?")[0].replace(/\/+$/, "") || "/";
+  const isHomePath = (path: string) => {
+    const normalized = normalizePath(path);
+    return normalized === "/" || normalized === normalizePath(homePath);
+  };
+  const currentIsHome = () => isHomePath(location.hash.replace(/^#/, ""));
+
   injectDemoStyles();
   injectDemoWatermark();
-  injectDemoResetButton();
+  // vue-router 用 pushState 跳转，不触发 hashchange，按钮显隐必须由路由钩子驱动
+  const refreshDemoResetButton = injectDemoResetButton(currentIsHome);
 
   // 清掉真实环境遗留的令牌，避免带着过期 token 去请求演示数据
   const token = AuthStorage.getAccessToken();
@@ -327,33 +367,6 @@ export function setupDemo(): void {
       },
     });
 
-  // 主页口径与路由守卫 findFirstMenuPath 一致：菜单顺序里第一个可见叶子（演示样例为 /dashboard 仪表盘），
-  // 根 / 会被守卫重定向到该页；不写死路径，菜单顺序调整后自动跟随。
-  const findFirstLeafPath = (list: readonly any[], basePath = ""): string => {
-    for (const route of list ?? []) {
-      if (route?.meta?.hidden) continue;
-      const fullPath: string =
-        typeof route.path === "string" && route.path.startsWith("/")
-          ? route.path
-          : `${basePath}/${route.path ?? ""}`.replace(/\/{2,}/g, "/");
-      if (Array.isArray(route.children) && route.children.length) {
-        const childPath = findFirstLeafPath(route.children, fullPath);
-        if (childPath) return childPath;
-        continue;
-      }
-      if (fullPath && fullPath !== "/" && !fullPath.startsWith("/redirect")) return fullPath;
-    }
-    return "";
-  };
-  const homePath = findFirstLeafPath(demoRoutes) || "/dashboard";
-
-  // 路由 path 归一化：去掉 query 与末尾斜杠（登录落地可能被规范化成 /dashboard/）
-  const normalizePath = (path: string): string =>
-    (path || "/").split("?")[0].replace(/\/+$/, "") || "/";
-  const isHomePath = (path: string) => {
-    const normalized = normalizePath(path);
-    return normalized === "/" || normalized === normalizePath(homePath);
-  };
 
   const tryShowNoticeOnHome = (path: string) => {
     if (hasShownNotice || !isHomePath(path)) return;
@@ -373,12 +386,14 @@ export function setupDemo(): void {
   // 不会触发原生 hashchange；afterEach 统一覆盖登录落地、菜单切换、前进后退与刷新后的首次导航。
   // setupDemo 早于 app.use(router) 执行，这里注册的 afterEach 能收到首次导航。
   router.afterEach((to) => {
+    refreshDemoResetButton();
     closeNoticeWhenLeaveHome(to.path);
     tryShowNoticeOnHome(to.path);
   });
   // 兜底：若注册时首次导航已完成，isReady 后按当前路由补判一次（hasShown 去重，不会重复弹）
   void router.isReady().then(() => {
     const path = router.currentRoute.value.path;
+    refreshDemoResetButton();
     closeNoticeWhenLeaveHome(path);
     tryShowNoticeOnHome(path);
   });
