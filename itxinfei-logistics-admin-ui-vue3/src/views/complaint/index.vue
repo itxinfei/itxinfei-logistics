@@ -100,7 +100,7 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="来源" width="80" align="center">
+          <el-table-column label="来源" width="96" align="center">
             <template #default="scope">{{ COMPLAINT_SOURCE_LABELS[scope.row.source] ?? "—" }}</template>
           </el-table-column>
           <el-table-column label="优先级" width="80" align="center">
