@@ -1144,6 +1144,596 @@ function emptyPage(config: any) {
   };
 }
 
+/**
+ * 客服工单专用样例：状态机 1-6、来源/优先级/类型均为前端枚举映射，
+ * 通用生成器会把 statusName/source 等填成非枚举值导致标签显示原始值，这里手工保证可渲染。
+ */
+const complaintRows: Record<string, unknown>[] = [
+  {
+    id: "9101",
+    orderNo: "TS20261221001",
+    orderId: "100238",
+    memberId: "M100238",
+    title: "快件在武汉转运中心滞留三天没有物流更新",
+    description: "客户反馈快件 12 月 21 日到达武汉转运中心后一直未发出，内件为生鲜，担心变质，要求尽快派送并说明原因。",
+    type: "DELAY",
+    reasonType: "DELAY",
+    source: 1,
+    priority: 1,
+    status: 1,
+    complaintScene: "TRUNK_LINE",
+    escalationLevel: 1,
+    slaBreached: 1,
+    createBy: "客户 138****6621",
+    createTime: "2026-12-21 08:32:15",
+    slaDeadline: "2026-12-21 12:32:15",
+    deadline: "2026-12-22 18:00:00",
+  },
+  {
+    id: "9102",
+    orderNo: "TS20261226002",
+    orderId: "100241",
+    memberId: "M100241",
+    title: "到付运费与下单报价不一致，被多收 36 元",
+    description: "客户下单时系统预估到付 58 元，派送员实际收取 94 元，要求核对计费重量与增值服务费并退还差价。",
+    type: "OVERCHARGE",
+    reasonType: "OVERCHARGE",
+    source: 3,
+    priority: 2,
+    status: 1,
+    complaintScene: "DEFAULT",
+    escalationLevel: 0,
+    createBy: "后台客服 周敏",
+    createTime: "2026-12-26 09:05:42",
+    slaDeadline: "2026-12-26 11:05:42",
+    deadline: "2026-12-27 18:00:00",
+  },
+  {
+    id: "9103",
+    orderNo: "TS20261222003",
+    orderId: "100217",
+    memberId: "M100217",
+    title: "签收时发现外包装破损、内件受潮",
+    description: "纸箱底部浸水变形，内装两箱坚果外包装受潮，客户当场拍照并拒收其中一箱，要求理赔。",
+    type: "DAMAGE",
+    reasonType: "DAMAGE",
+    source: 2,
+    priority: 2,
+    status: 2,
+    complaintScene: "VILLAGE_OUTLET",
+    escalationLevel: 0,
+    slaBreached: 1,
+    handlerId: "周敏",
+    createBy: "快递员 李建国",
+    createTime: "2026-12-22 10:18:00",
+    updateBy: "周敏",
+    updateTime: "2026-12-22 11:02:20",
+    slaDeadline: "2026-12-22 11:18:00",
+    deadline: "2026-12-24 18:00:00",
+  },
+  {
+    id: "9104",
+    orderNo: "TS20261225004",
+    orderId: "100220",
+    memberId: "M100220",
+    title: "物流显示已签收，但本人并未收到快件",
+    description: "轨迹显示 12 月 25 日下午签收，客户本人在外地，家人也未取件，要求核实签收网点与签收人。",
+    type: "INFO_MISMATCH",
+    reasonType: "INFO_MISMATCH",
+    source: 1,
+    priority: 3,
+    status: 2,
+    complaintScene: "DEFAULT",
+    escalationLevel: 0,
+    handlerId: "李伟",
+    createBy: "客户 159****0817",
+    createTime: "2026-12-25 16:40:11",
+    updateBy: "李伟",
+    updateTime: "2026-12-25 17:05:53",
+    slaDeadline: "2026-12-25 18:40:11",
+    deadline: "2026-12-27 20:00:00",
+  },
+  {
+    id: "9105",
+    orderNo: "TS20261220005",
+    orderId: "100198",
+    memberId: "M100198",
+    title: "价值 2800 元的快件遗失，索赔处理缓慢",
+    description: "快件为电子配件，保价 3000 元，干线转运后下落不明，客户多次催促未定责，要求尽快赔付。",
+    type: "LOSS",
+    reasonType: "LOSS",
+    source: 1,
+    priority: 1,
+    status: 3,
+    complaintScene: "TRUNK_LINE",
+    escalationLevel: 2,
+    slaBreached: 1,
+    handlerId: "周敏",
+    faultDirection: "CARRIER",
+    faultDetail: "武汉至广州干线交接封签完好但件数短少 1 件，称重记录与分拣记录不一致，定责承运商武汉干线。",
+    createBy: "客户 186****3345",
+    createTime: "2026-12-20 09:12:33",
+    updateBy: "周敏",
+    updateTime: "2026-12-24 15:20:00",
+    slaDeadline: "2026-12-20 13:12:33",
+    deadline: "2026-12-23 18:00:00",
+  },
+  {
+    id: "9106",
+    orderNo: "TS20261221006",
+    orderId: "100176",
+    memberId: "M100176",
+    title: "易碎品运输破损，客户要求按保价赔偿",
+    description: "六瓶红酒运输途中破损两瓶，网点已现场拍照留证，客户提供购买凭证与保价单号。",
+    type: "DAMAGE",
+    reasonType: "DAMAGE",
+    source: 3,
+    priority: 2,
+    status: 4,
+    complaintScene: "DEFAULT",
+    escalationLevel: 0,
+    slaBreached: 1,
+    handlerId: "陈立",
+    faultDirection: "STATION",
+    faultDetail: "网点揽收时未按易碎品规范加固包装，定责揽收网点黄冈营业部。",
+    handleResult: "已按保价与破损比例赔付 650 元，客户确认到账并认可处理结果，待关单归档。",
+    exceptionClaimId: "SP20261225009",
+    claimId: "SP20261225009",
+    resolveTime: "2026-12-25 17:26:00",
+    closeTime: "2026-12-25 17:26:00",
+    createBy: "后台客服 陈立",
+    createTime: "2026-12-21 11:30:00",
+    updateBy: "陈立",
+    updateTime: "2026-12-25 17:26:00",
+    slaDeadline: "2026-12-21 13:30:00",
+    deadline: "2026-12-24 18:00:00",
+  },
+  {
+    id: "9107",
+    orderNo: "TS20261219007",
+    orderId: "",
+    memberId: "M100155",
+    title: "建议城区增加夜间配送时段",
+    description: "客户上班族白天不便收件，建议开通 18:00-21:00 夜间配送时段，愿意为此支付少量增值服务费。",
+    type: "OTHER",
+    reasonType: "OTHER",
+    source: 1,
+    priority: 3,
+    status: 5,
+    complaintScene: "VALUE_ADDED",
+    escalationLevel: 0,
+    handlerId: "李伟",
+    closeRemark: "已纳入下月城区配送时段优化评估，电话回访客户无异议，工单关闭。",
+    resolveTime: "2026-12-21 10:15:00",
+    closeTime: "2026-12-21 10:15:00",
+    createBy: "客户 135****7790",
+    createTime: "2026-12-19 19:02:00",
+    updateBy: "李伟",
+    updateTime: "2026-12-21 10:15:00",
+    slaDeadline: "2026-12-20 03:02:00",
+    deadline: "2026-12-21 18:00:00",
+  },
+  {
+    id: "9108",
+    orderNo: "TS20261218008",
+    orderId: "100140",
+    memberId: "M100140",
+    title: "投诉快递员未送货上门",
+    description: "客户认为快递员未经同意将快件放置代收点，要求送货上门并致歉。",
+    type: "ATTITUDE",
+    reasonType: "ATTITUDE",
+    source: 2,
+    priority: 2,
+    status: 6,
+    complaintScene: "VILLAGE_OUTLET",
+    escalationLevel: 0,
+    handlerId: "周敏",
+    rejectReason: "经核实该地址超出派送范围，快递员已电话征得客户同意后放置合作代收点，通话记录与代收凭证齐全，投诉不成立，予以驳回。",
+    createBy: "快递员 李建国",
+    createTime: "2026-12-18 15:22:00",
+    updateBy: "周敏",
+    updateTime: "2026-12-20 16:40:00",
+    slaDeadline: "2026-12-18 16:22:00",
+    deadline: "2026-12-20 18:00:00",
+  },
+];
+
+/** 客服工单分页：支持搜索栏的状态/来源/类型/责任方/超期/订单ID 条件，静态数据内存过滤 */
+function queryComplaints(config: any) {
+  const p = config?.params ?? {};
+  let rows = complaintRows.slice();
+  if (p.status !== undefined && p.status !== null && p.status !== "") {
+    rows = rows.filter((r) => Number(r.status) === Number(p.status));
+  }
+  if (p.source !== undefined && p.source !== null && p.source !== "") {
+    rows = rows.filter((r) => Number(r.source) === Number(p.source));
+  }
+  if (p.type) {
+    rows = rows.filter((r) => r.type === p.type || r.reasonType === p.type);
+  }
+  if (p.responsibleParty) {
+    rows = rows.filter((r) => r.faultDirection === p.responsibleParty);
+  }
+  if (p.orderId !== undefined && p.orderId !== null && String(p.orderId).trim() !== "") {
+    const kw = String(p.orderId).trim();
+    rows = rows.filter((r) => String(r.orderId ?? "").includes(kw) || String(r.orderNo ?? "").includes(kw));
+  }
+  if (p.overdue === true || p.overdue === "true") {
+    const now = Date.now();
+    rows = rows.filter(
+      (r) =>
+        [1, 2, 3, 4].includes(Number(r.status)) &&
+        !!r.deadline &&
+        new Date(String(r.deadline)).getTime() < now
+    );
+  }
+  return pageShell(rows, config);
+}
+
+/** 报价单专用样例：状态 1 草稿 / 2 已转协议 / 3 已作废，计价方式对齐 PriceType 1按票 2按吨 3按方 */
+const quotationRows: Record<string, unknown>[] = [
+  {
+    id: "9201",
+    quotationNo: "BJ20261201001",
+    memberId: "M100238",
+    memberName: "武汉鑫茂商贸有限公司",
+    priceType: 1,
+    weightMin: null,
+    weightMax: null,
+    price: 128.0,
+    discount: 1,
+    effectiveFrom: "2026-12-01",
+    effectiveTo: "2026-12-31",
+    totalAmount: 128.0,
+    status: 1,
+    remark: "武汉城区至黄冈干线，按票计价，含基础装卸。",
+    createTime: "2026-12-01 10:20:00",
+    items: [
+      { id: "q1", itemName: "基础运费", feeType: 1, amount: 118.0, sortNo: 1 },
+      { id: "q2", itemName: "保价费", feeType: 2, amount: 10.0, sortNo: 2 },
+    ],
+  },
+  {
+    id: "9202",
+    quotationNo: "BJ20261215002",
+    memberId: "M100241",
+    memberName: "黄冈惠农合作社",
+    priceType: 2,
+    weightMin: 1,
+    weightMax: 3,
+    price: 85.5,
+    discount: 0.95,
+    effectiveFrom: "2026-12-15",
+    effectiveTo: "2027-01-20",
+    totalAmount: 256.5,
+    status: 1,
+    remark: "农产品整车按吨计价，1-3 吨区间，长期合作可再议。",
+    createTime: "2026-12-15 14:05:00",
+    items: [
+      { id: "q3", itemName: "基础运费（3 吨）", feeType: 1, amount: 243.0, sortNo: 1 },
+      { id: "q4", itemName: "上楼搬运", feeType: 3, amount: 13.5, sortNo: 2 },
+    ],
+  },
+  {
+    id: "9203",
+    quotationNo: "BJ20261220003",
+    memberId: "M100198",
+    memberName: "鄂州迅捷电子科技有限公司",
+    priceType: 1,
+    weightMin: null,
+    weightMax: null,
+    price: 260.0,
+    discount: 1,
+    effectiveFrom: "2026-12-20",
+    effectiveTo: "2027-03-31",
+    totalAmount: 260.0,
+    status: 1,
+    remark: "电子配件易碎品，含防震包装与保价。",
+    createTime: "2026-12-20 09:40:00",
+    items: [{ id: "q5", itemName: "基础运费", feeType: 1, amount: 260.0, sortNo: 1 }],
+  },
+  {
+    id: "9204",
+    quotationNo: "BJ20261222004",
+    memberId: "M100220",
+    memberName: "黄石顺达汽配经营部",
+    priceType: 3,
+    weightMin: null,
+    weightMax: null,
+    price: 48.0,
+    discount: 1,
+    effectiveFrom: "2026-12-22",
+    effectiveTo: null,
+    totalAmount: 48.0,
+    status: 1,
+    remark: "汽配轻泡货按方计价，长期有效，到期前 30 天复核。",
+    createTime: "2026-12-22 16:12:00",
+    items: [{ id: "q6", itemName: "基础运费（每方）", feeType: 1, amount: 48.0, sortNo: 1 }],
+  },
+  {
+    id: "9205",
+    quotationNo: "BJ20261120005",
+    memberId: "M100176",
+    memberName: "孝感佳美食品有限公司",
+    priceType: 2,
+    weightMin: 3,
+    weightMax: 10,
+    price: 92.0,
+    discount: 1,
+    effectiveFrom: "2026-11-20",
+    effectiveTo: "2027-11-19",
+    totalAmount: 920.0,
+    status: 2,
+    agreementId: 5001,
+    remark: "已转年度价格协议，下单优先命中协议价。",
+    createTime: "2026-11-20 11:00:00",
+    items: [{ id: "q7", itemName: "基础运费（10 吨）", feeType: 1, amount: 920.0, sortNo: 1 }],
+  },
+  {
+    id: "9206",
+    quotationNo: "BJ20261128006",
+    memberId: "M100155",
+    memberName: "咸宁山泉饮品有限公司",
+    priceType: 1,
+    weightMin: null,
+    weightMax: null,
+    price: 150.0,
+    discount: 0.9,
+    effectiveFrom: "2026-11-28",
+    effectiveTo: "2027-05-31",
+    totalAmount: 150.0,
+    status: 2,
+    agreementId: 5002,
+    remark: "饮品固定班次，已转半年协议价。",
+    createTime: "2026-11-28 15:30:00",
+    items: [{ id: "q8", itemName: "基础运费", feeType: 1, amount: 150.0, sortNo: 1 }],
+  },
+  {
+    id: "9207",
+    quotationNo: "BJ20261110007",
+    memberId: "M100140",
+    memberName: "随州鑫源农机销售有限公司",
+    priceType: 1,
+    weightMin: null,
+    weightMax: null,
+    price: 300.0,
+    discount: 1,
+    effectiveFrom: "2026-11-10",
+    effectiveTo: "2026-12-10",
+    totalAmount: 300.0,
+    status: 3,
+    remark: "客户未确认，报价超期作废。",
+    createTime: "2026-11-10 10:00:00",
+    items: [{ id: "q9", itemName: "基础运费", feeType: 1, amount: 300.0, sortNo: 1 }],
+  },
+  {
+    id: "9208",
+    quotationNo: "BJ20261205008",
+    memberId: "M100205",
+    memberName: "荆门绿源农产品合作社",
+    priceType: 2,
+    weightMin: 5,
+    weightMax: 20,
+    price: 78.0,
+    discount: 1,
+    effectiveFrom: "2026-12-05",
+    effectiveTo: "2027-06-30",
+    totalAmount: 1560.0,
+    status: 3,
+    remark: "客户改走铁路干线，本报价作废留存。",
+    createTime: "2026-12-05 09:15:00",
+    items: [{ id: "q10", itemName: "基础运费（20 吨）", feeType: 1, amount: 1560.0, sortNo: 1 }],
+  },
+];
+
+/** 报价单分页：支持状态 / 客户ID / 关键词（单号、客户名）筛选 */
+function queryQuotations(config: any) {
+  const p = config?.params ?? {};
+  let rows = quotationRows.slice();
+  if (p.status !== undefined && p.status !== null && p.status !== "") {
+    rows = rows.filter((r) => Number(r.status) === Number(p.status));
+  }
+  if (p.memberId !== undefined && p.memberId !== null && String(p.memberId).trim() !== "") {
+    rows = rows.filter((r) => String(r.memberId ?? "").includes(String(p.memberId).trim()));
+  }
+  if (p.keyword !== undefined && p.keyword !== null && String(p.keyword).trim() !== "") {
+    const kw = String(p.keyword).trim().toLowerCase();
+    rows = rows.filter(
+      (r) =>
+        String(r.quotationNo ?? "").toLowerCase().includes(kw) ||
+        String(r.memberName ?? "").toLowerCase().includes(kw)
+    );
+  }
+  return pageShell(rows, config);
+}
+
+/** 应急处置专用样例：状态 0待处置 1处置中 2已闭环 3已取消；类型为字符串枚举 */
+const emergencyRows: Record<string, unknown>[] = [
+  {
+    id: "9301",
+    disposalNo: "YJ20261226001",
+    transportTaskId: "TASK2026122601",
+    transportOrderIds: "YD20261226008,YD20261226009",
+    truckId: "TRK1001",
+    truckPlate: "鄂A·D1234",
+    driverId: "D1012",
+    driverName: "张伟",
+    longitude: 114.3,
+    latitude: 30.59,
+    locationDesc: "武汉绕城高速花山段应急车道",
+    emergencyType: "BREAKDOWN",
+    description: "行驶中水温报警，车辆靠边停放，疑似冷却系统故障，车上货物需接驳。",
+    cargoSummary: "坚果礼盒×40 件×320kg；饮料×20 箱×240kg",
+    status: 0,
+    createTime: "2026-12-26 08:12:00",
+  },
+  {
+    id: "9302",
+    disposalNo: "YJ20261226002",
+    transportTaskId: "TASK2026122602",
+    transportOrderIds: "YD20261226015",
+    truckId: "TRK1056",
+    truckPlate: "鄂J·D5678",
+    driverId: "D1031",
+    driverName: "李强",
+    longitude: 114.87,
+    latitude: 30.45,
+    locationDesc: "黄冈市黄州区路口大道与明珠大道交叉口",
+    emergencyType: "ACCIDENT",
+    description: "城区路口轻微追尾，前保险杠受损，无人员伤亡，已摆放警示标志并报保险。",
+    cargoSummary: "日用百货×18 件×210kg",
+    status: 0,
+    createTime: "2026-12-26 09:40:00",
+  },
+  {
+    id: "9303",
+    disposalNo: "YJ20261225003",
+    transportTaskId: "TASK2026122507",
+    transportOrderIds: "YD20261225031,YD20261225032,YD20261225033",
+    truckId: "TRK1088",
+    truckPlate: "鄂A·D8888",
+    driverId: "D1045",
+    driverName: "王磊",
+    longitude: 115.04,
+    latitude: 30.2,
+    locationDesc: "黄石市福银高速服务区",
+    emergencyType: "CARGO_DAMAGE",
+    description: "急刹导致托盘倾倒，部分纸箱挤压破损，正在清点货损并安排接驳车辆。",
+    cargoSummary: "小家电×60 件×780kg；陶瓷餐具×12 箱×160kg",
+    status: 1,
+    handlerId: "U12",
+    handlerName: "李伟",
+    handleRemark: "已调度就近车辆前往黄石服务区接驳，货损清点中，稍后补充照片与理赔清单。",
+    createTime: "2026-12-25 14:05:00",
+  },
+  {
+    id: "9304",
+    disposalNo: "YJ20261224004",
+    transportTaskId: "TASK2026122411",
+    transportOrderIds: "YD20261224077",
+    truckId: "TRK1022",
+    truckPlate: "鄂J·D2222",
+    driverId: "D1058",
+    driverName: "周涛",
+    longitude: null,
+    latitude: null,
+    locationDesc: "大广高速鄂州段 K1206 应急车道",
+    emergencyType: "OTHER",
+    description: "右后轮胎爆胎，车辆停于应急车道，已联系道路救援更换备胎。",
+    cargoSummary: "服装×35 包×420kg",
+    status: 1,
+    handlerId: "U12",
+    handlerName: "李伟",
+    handleRemark: "救援车辆已出发，预计 40 分钟到达，已提醒司机人员撤到护栏外。",
+    createTime: "2026-12-24 21:18:00",
+  },
+  {
+    id: "9305",
+    disposalNo: "YJ20261223005",
+    transportTaskId: "TASK2026122303",
+    transportOrderIds: "YD20261223019,YD20261223020",
+    truckId: "TRK1066",
+    truckPlate: "鄂A·D6666",
+    driverId: "D1073",
+    driverName: "陈刚",
+    longitude: 114.32,
+    latitude: 30.62,
+    locationDesc: "武汉东西湖转运中心 3 号月台",
+    emergencyType: "CARGO_LOST",
+    description: "干线交接清点时少 1 件电子配件，封签完好，需排查分拣与交接环节。",
+    cargoSummary: "电子配件×2 件×6kg（其中 1 件短少，保价 2800 元）",
+    status: 2,
+    handlerId: "U18",
+    handlerName: "周敏",
+    handleRemark: "调取月台监控与称重记录，定位为分拣漏扫，快件已找回并改发；对责任班组登记考核，客户理赔撤销。",
+    handleTime: "2026-12-23 16:40:00",
+    createTime: "2026-12-23 10:22:00",
+  },
+  {
+    id: "9306",
+    disposalNo: "YJ20261222006",
+    transportTaskId: "TASK2026122206",
+    transportOrderIds: "YD20261222041",
+    truckId: "TRK1099",
+    truckPlate: "鄂J·D9999",
+    driverId: "D1086",
+    driverName: "吴勇",
+    longitude: 114.87,
+    latitude: 30.45,
+    locationDesc: "黄冈营业部院内",
+    emergencyType: "BREAKDOWN",
+    description: "发车前检查发现发动机水泵异响、冷却液渗漏，暂停发运维修。",
+    cargoSummary: "粮油×50 件×1200kg（已换装至备用车辆）",
+    status: 2,
+    handlerId: "U31",
+    handlerName: "赵强",
+    handleRemark: "更换水泵与冷却液，试车 30 公里正常，货物已由备用车辆发运，未造成晚点。",
+    handleTime: "2026-12-22 18:10:00",
+    createTime: "2026-12-22 07:50:00",
+  },
+  {
+    id: "9307",
+    disposalNo: "YJ20261221007",
+    transportTaskId: "TASK2026122109",
+    transportOrderIds: "YD20261221060,YD20261221061",
+    truckId: "TRK1033",
+    truckPlate: "鄂A·D3333",
+    driverId: "D1092",
+    driverName: "郑华",
+    longitude: null,
+    latitude: null,
+    locationDesc: "孝感市孝南区中转站卸货月台",
+    emergencyType: "CARGO_DAMAGE",
+    description: "途中突降暴雨，篷布接缝渗水，2 票纸箱货出现水渍，现场拍照留证。",
+    cargoSummary: "图书×14 箱×210kg；纸品×8 件×160kg",
+    status: 2,
+    handlerId: "U18",
+    handlerName: "周敏",
+    handleRemark: "更换加厚篷布并重新捆扎，湿损 2 票转理赔流程，其余货物烘干后正常中转。",
+    handleTime: "2026-12-21 19:00:00",
+    createTime: "2026-12-21 13:30:00",
+  },
+  {
+    id: "9308",
+    disposalNo: "YJ20261220008",
+    transportTaskId: "TASK2026122002",
+    transportOrderIds: "YD20261220012",
+    truckId: "TRK1011",
+    truckPlate: "鄂J·D1111",
+    driverId: "D1105",
+    driverName: "孙鹏",
+    longitude: 114.87,
+    latitude: 30.45,
+    locationDesc: "黄冈市黄州区东门路",
+    emergencyType: "ACCIDENT",
+    description: "起步时与相邻小车轻微剐蹭，双方对责任无异议，现场拍照后自行协商处理。",
+    cargoSummary: "快递包裹×22 件×95kg",
+    status: 3,
+    handlerId: "U12",
+    handlerName: "李伟",
+    handleRemark: "核实无人员受伤、货损轻微，双方现场和解并撤离，无需启动应急响应，单据取消。",
+    handleTime: "2026-12-20 17:40:00",
+    createTime: "2026-12-20 17:05:00",
+  },
+];
+
+/** 应急处置分页：POST /page，筛选条件在 body（status=0 为合法值，不能用真值判断） */
+function queryEmergency(config: any) {
+  const body = bodyOf(config);
+  let rows = emergencyRows.slice();
+  if (body.status !== undefined && body.status !== null && body.status !== "") {
+    rows = rows.filter((r) => Number(r.status) === Number(body.status));
+  }
+  if (body.truckPlate !== undefined && body.truckPlate !== null && String(body.truckPlate).trim() !== "") {
+    const kw = String(body.truckPlate).trim();
+    rows = rows.filter((r) => String(r.truckPlate ?? "").includes(kw) || String(r.truckId ?? "").includes(kw));
+  }
+  if (body.emergencyType) {
+    rows = rows.filter((r) => r.emergencyType === body.emergencyType);
+  }
+  return pageShell(rows, config);
+}
+
 type DemoPageEntry = { rows: Record<string, unknown>[]; total: number; method: string; kind: string };
 
 /** 把逐页假数据包成各页面能读懂的分页壳（items/records/list + counts/total 全给） */
@@ -1718,6 +2308,29 @@ export function resolveDemo(config: any): DemoHit {
   const formDataMatch = url.match(/\/api\/v1\/forms\/([^/]+)\/data$/);
   if (formDataMatch && method === "get") {
     return { data: pageShell(demoFormRows(decodeURIComponent(formDataMatch[1])), config) };
+  }
+
+  // 客服工单：强状态机 + 枚举字段，走专用样例与内存筛选（见 complaintRows）
+  if (url.endsWith("/api/manager/complaint/page")) {
+    return { data: queryComplaints(config) };
+  }
+
+  // 报价单：GET 分页 + GET /{id} 详情（编辑/详情需要 items 明细）
+  if (url.endsWith("/api/manager/quotation/page")) {
+    return { data: queryQuotations(config) };
+  }
+  const quotationDetail = url.match(/\/api\/manager\/quotation\/([^/]+)$/);
+  if (quotationDetail && method === "get") {
+    return { data: quotationRows.find((r) => String(r.id) === quotationDetail[1]) ?? quotationRows[0] };
+  }
+
+  // 应急处置：POST /page（筛选在 body）+ GET /{id} 详情（页面会用详情结果覆盖行，必须返回对象）
+  if (url.endsWith("/api/manager/emergency-disposal/page") && method === "post") {
+    return { data: queryEmergency(config) };
+  }
+  const emergencyDetail = url.match(/\/api\/manager\/emergency-disposal\/([^/]+)$/);
+  if (emergencyDetail && method === "get") {
+    return { data: emergencyRows.find((r) => String(r.id) === emergencyDetail[1]) ?? emergencyRows[0] };
   }
 
   // 逐页演示数据：scripts/gen-demo-pages.py 按各页表格列定义生成，保证单元格不空
