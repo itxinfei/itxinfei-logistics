@@ -49,7 +49,7 @@ volumes:
 docker compose -f deploy/middleware/docker-compose.infra.yml up -d
 ```
 
-可选中间件（按需）：XXL-Job（分布式定时任务）、RustFS / MinIO（对象存储，默认 9000）、InfluxDB（时序指标）。
+可选中间件（按需）：XXL-Job（分布式定时任务）、MinIO（对象存储，endpoint 默认 `.88:9000`）。**未实装**：RustFS（S3 兼容备选，仓库未提供部署样例，规划中）、InfluxDB（时序指标，规划中，无任何依赖与配置）。
 
 ## 第二步：初始化数据库
 

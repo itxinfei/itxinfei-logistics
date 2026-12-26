@@ -71,7 +71,7 @@
 | Nacos | 3.3.1 | 注册中心 + 配置中心（`deploy/middleware/docker-compose.infra.yml` 镜像 tag） |
 | RabbitMQ | 4.4.1 | 跨域事件、轨迹异步分发 |
 | XXL-Job | — | 分布式定时调度 |
-| RustFS / MinIO | — | 对象存储（附件、POD 照片） |
+| MinIO | SDK 8.6.0 | 对象存储（附件、POD 照片），S3 协议；RustFS 为兼容备选（规划中，未验证） |
 
 > 版本以根 `pom.xml` 与各端 `package.json` 实测为准；中间件版本以实际部署的镜像 tag 为准。
 
