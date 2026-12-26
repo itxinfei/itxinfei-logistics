@@ -57,7 +57,7 @@ async function loadSummary(id: string) {
   try {
     summary.value = await taskDetail(id)
   } catch {
-    // 概要只是辅助核对，归属与状态由 handover 接口权威校验，不阻断交接
+    // guard-allow R1: 概要是辅助核对区，归属与状态由 handover 接口权威校验，失败留空不阻断交接
     summary.value = null
   }
 }

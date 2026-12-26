@@ -255,7 +255,7 @@ const onConfirm = () => {
         uni.showToast({ title: '已确认对账单', icon: 'none' });
         await load();
       } catch (e) {
-        // 失败文案已由请求层统一提示
+        // guard-allow R1: 失败文案已由请求层（request 封装）统一 toast，这里不重复提示
       } finally {
         acting.value = false;
       }
@@ -284,7 +284,7 @@ const onObjection = () => {
         uni.showToast({ title: '异议已提交，等待财务核对', icon: 'none' });
         await load();
       } catch (e) {
-        // 失败文案已由请求层统一提示
+        // guard-allow R1: 失败文案已由请求层（request 封装）统一 toast，这里不重复提示
       } finally {
         acting.value = false;
       }
@@ -299,7 +299,7 @@ const onExport = async () => {
     exportRowsList.value = Array.isArray(rows) ? rows : [];
     exportOpen.value = true;
   } catch (e) {
-    // 失败文案已由请求层统一提示
+    // guard-allow R1: 失败文案已由请求层（request 封装）统一 toast，这里不重复提示
   } finally {
     exporting.value = false;
   }

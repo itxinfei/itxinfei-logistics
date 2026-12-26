@@ -120,11 +120,11 @@ onLoad((options) => {
 <style lang="scss" scoped>
 .share-page {
   min-height: 100vh;
-  padding: 24rpx 24rpx 48rpx;
+  padding: var(--s-6) var(--s-6) var(--s-10);
   background: var(--c-bg);
   display: flex;
   flex-direction: column;
-  gap: 20rpx;
+  gap: var(--s-5);
 }
 
 .share-state {
@@ -133,55 +133,55 @@ onLoad((options) => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16rpx;
-  padding: 80rpx 24rpx;
+  gap: var(--s-4);
+  padding: var(--sz-88) var(--s-6);
   text-align: center;
 }
 
 .share-state__title {
-  font-size: 32rpx;
-  font-weight: 600;
+  font-size: var(--f-sub);
+  font-weight: var(--fw-semibold);
   color: var(--c-text-1);
 }
 
 .share-state__text {
-  font-size: 26rpx;
+  font-size: var(--f-aux);
   color: var(--c-text-3);
-  line-height: 1.6;
+  line-height: var(--lh-body);
 }
 
 .share-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding: 24rpx;
-  border-radius: 16rpx;
+  padding: var(--s-6);
+  border-radius: var(--r-md);
   background: var(--c-surface);
   border: 1rpx solid var(--c-border);
 }
 
 .share-head__no {
-  font-size: 30rpx;
-  font-weight: 600;
+  font-size: var(--f-sub);
+  font-weight: var(--fw-semibold);
   color: var(--c-text-1);
 }
 
 .share-head__status {
-  font-size: 26rpx;
+  font-size: var(--f-aux);
   color: var(--c-primary);
 }
 
 .share-card {
-  padding: 8rpx 24rpx;
-  border-radius: 16rpx;
+  padding: var(--s-2) var(--s-6);
+  border-radius: var(--r-md);
   background: var(--c-surface);
   border: 1rpx solid var(--c-border);
 }
 
 .share-row {
   display: flex;
-  gap: 16rpx;
-  padding: 20rpx 0;
+  gap: var(--s-4);
+  padding: var(--s-5) 0;
   border-bottom: 1rpx solid var(--c-fill-1);
 }
 
@@ -190,26 +190,26 @@ onLoad((options) => {
 }
 
 .share-row__label {
-  flex: 0 0 140rpx;
-  font-size: 26rpx;
+  flex: 0 0 var(--sz-140);
+  font-size: var(--f-aux);
   color: var(--c-text-3);
 }
 
 .share-row__value {
   flex: 1 1 0;
   min-width: 0;
-  font-size: 26rpx;
+  font-size: var(--f-aux);
   color: var(--c-text-1);
   word-break: break-all;
 }
 
 .share-foot {
-  padding: 8rpx 8rpx 0;
+  padding: var(--s-2) var(--s-2) 0;
 }
 
 .share-foot__text {
-  font-size: 24rpx;
+  font-size: var(--f-tip);
   color: var(--c-text-2);
-  line-height: 1.6;
+  line-height: var(--lh-body);
 }
 </style>

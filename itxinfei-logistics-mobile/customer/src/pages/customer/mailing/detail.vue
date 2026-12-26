@@ -310,6 +310,7 @@ const handlePay = async () => {
         try {
           prepay = payment && payment.prepayParams ? JSON.parse(payment.prepayParams) : {};
         } catch (e) {
+          // guard-allow R1: prepayParams 解析失败按空对象处理，支付结果以外层接口返回为准
           prepay = {};
         }
 

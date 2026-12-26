@@ -115,7 +115,7 @@
       <view class="pickup-field">
         <text class="pickup-label">验视结论</text>
         <u-radio-group v-model="pickupForm.inspectResult" placement="row">
-          <u-radio :name="1" label="通过" :customStyle="{ marginRight: '24rpx' }"></u-radio>
+          <u-radio :name="1" label="通过" :customStyle="{ marginRight: 'var(--s-6)' }"></u-radio>
           <u-radio :name="3" label="需开箱复核"></u-radio>
         </u-radio-group>
       </view>
@@ -189,7 +189,7 @@ async function loadWatermark() {
     const who = u?.name || u?.phone || '快递员'
     wmText.value = `${who} ${formatNow()}`
   } catch (e) {
-    // 水印失败不阻断详情主流程，但保底给「快递员 + 时间」，避免地址区裸奔
+    // guard-allow R1: 水印属辅助标记，失败即回落「快递员 + 时间」保底文案，不打扰操作人
     wmText.value = `快递员 ${formatNow()}`
   }
 }
@@ -595,9 +595,9 @@ onShow(() => {
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
-  width: 620rpx;
+  width: var(--sz-620);
   padding: var(--s-5);
-  background: var(--c-bg-card, #ffffff);
+  background: var(--c-surface);
   box-sizing: border-box;
 }
 .pickup-title {

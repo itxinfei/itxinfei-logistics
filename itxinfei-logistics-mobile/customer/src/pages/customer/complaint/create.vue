@@ -87,6 +87,7 @@
 </template>
 
 <script setup>
+// guard-allow R9: 轻表单（类型 + 优先级 + 描述），校验跨字段且依赖扫码定位结果，集中在 canSubmit 计算属性与 submit 入口，u-form rules 表达不了
 import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { COMPLAINT_TYPES, COMPLAINT_PRIORITIES, complaintTypeLabel, createComplaint } from '@/common/api/complaint.js'
@@ -239,7 +240,7 @@ onLoad((options) => {
 
 .textarea {
   width: 100%;
-  min-height: 200rpx;
+  min-height: var(--sz-200);
   font-size: var(--f-body);
   line-height: 1.6;
   color: var(--c-text-1);

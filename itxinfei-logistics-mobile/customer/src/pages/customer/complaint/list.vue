@@ -18,6 +18,10 @@
       <text>加载中…</text>
     </view>
 
+    <view v-else-if="loadError && !complaints.length" class="empty">
+      <u-empty mode="network" text="工单加载失败，请稍后重试" />
+    </view>
+
     <view v-else-if="complaints.length" class="card">
       <view v-for="c in complaints" :key="c.id" class="complaint-item">
         <view class="complaint-head">
@@ -61,15 +65,18 @@ import {
 
 const complaints = ref([])
 const loading = ref(false)
+const loadError = ref(false)
 
 async function load() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await myComplaints(1, 50)
     const data = res && (res.data || res)
     complaints.value = (data && data.records) || []
   } catch (e) {
-    // 查询失败静默降级为空列表，不影响进入发起页
+    // 查询失败不能显示成「还没有工单」，否则用户会误以为工单丢了
+    loadError.value = true
     complaints.value = []
   } finally {
     loading.value = false;

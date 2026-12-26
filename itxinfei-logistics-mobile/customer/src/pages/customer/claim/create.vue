@@ -78,10 +78,16 @@
         <text v-if="c.responsibleParty" class="claim-party">责任方：{{ c.responsibleParty }}</text>
       </view>
     </view>
+
+    <!-- 历史查询失败要显式说明，否则会被读成「本单没有理赔记录」而重复申请 -->
+    <view v-else-if="claimsError" class="tips">
+      <text class="tip-line">本单历史理赔记录加载失败，不影响本次申请；可重新扫码定位后再试。</text>
+    </view>
   </view>
 </template>
 
 <script setup>
+// guard-allow R9: 轻表单（异常类型 + 备注），校验跨字段且依赖扫码定位结果，集中在 canSubmit 计算属性与 submit 入口，u-form rules 表达不了
 import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { CLAIM_TYPES, registerClaim, claimByOrder } from '@/common/api/claim.js'
@@ -100,6 +106,7 @@ const orderNo = ref('')
 const lastClaimNo = ref('')
 const submitting = ref(false)
 const claims = ref([])
+const claimsError = ref(false)
 
 const form = reactive({ exceptionType: '', remark: '' })
 
@@ -138,13 +145,14 @@ function openTypePicker() {
 
 async function loadClaims() {
   if (!orderId.value) return
+  claimsError.value = false
   try {
     const res = await claimByOrder(orderId.value)
     const data = res && (res.data || res)
     claims.value = (data && data.records) || []
     if (claims.value.length) lastClaimNo.value = claims.value[0].claimNo || ''
   } catch (e) {
-    // 查历史失败不影响发起，静默降级为空列表
+    claimsError.value = true
     claims.value = []
   }
 }
@@ -246,7 +254,7 @@ onLoad((options) => {
 
 .textarea {
   width: 100%;
-  min-height: 180rpx;
+  min-height: var(--sz-180);
   font-size: var(--f-body);
   line-height: 1.6;
   color: var(--c-text-1);

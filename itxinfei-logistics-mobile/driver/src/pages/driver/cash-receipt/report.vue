@@ -62,6 +62,7 @@
     <view class="card">
       <view class="card-title">我的上报记录</view>
       <view v-if="loadingList" class="empty">加载中…</view>
+      <view v-else-if="listError && records.length === 0" class="empty">上报记录加载失败，请稍后重试</view>
       <view v-else-if="records.length === 0" class="empty">暂无上报记录</view>
       <view v-for="item in records" :key="item.id" class="rec">
         <view class="rec-row">
@@ -87,6 +88,7 @@
 </template>
 
 <script setup lang="ts">
+// guard-allow R9: 轻表单（订单ID + 金额 + 凭证照片），金额需数值区间校验、照片需上传完成态，集中在 submit 入口逐项提示，u-form rules 表达不了
 import { reactive, ref } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { attachmentUpload } from "@/common/api/driver";
@@ -109,6 +111,7 @@ const photoUrl = ref("");
 
 const records = ref<CashReceiptItem[]>([]);
 const loadingList = ref(false);
+const listError = ref(false);
 
 const STATUS_LABELS: Record<number, string> = {
   0: "待核对",
@@ -191,11 +194,14 @@ async function onSubmit() {
 }
 
 async function loadList() {
-  loadingList.value = true;
+  loadingList.value = true
+  listError.value = false
   try {
     const page = await myCashReceipts({ page: 1, pageSize: 10 });
     records.value = page?.records ?? [];
   } catch (e) {
+    // 查询失败不能显示成「暂无上报记录」，否则司机会以为上报丢了而重复提交
+    listError.value = true;
     records.value = [];
   } finally {
     loadingList.value = false;
@@ -215,72 +221,72 @@ onShow(() => {
 <style lang="scss" scoped>
 .page {
   min-height: 100vh;
-  padding: 24rpx;
-  background: var(--c-bg, #f5f6f8);
+  padding: var(--s-6);
+  background: var(--c-bg);
   box-sizing: border-box;
 }
 
 .card {
-  margin-bottom: 24rpx;
-  padding: 28rpx;
-  background: var(--c-card-bg, #ffffff);
-  border-radius: 20rpx;
+  margin-bottom: var(--s-6);
+  padding: var(--s-7);
+  background: var(--c-surface);
+  border-radius: var(--r-md);
 }
 
 .card-title {
-  margin-bottom: 24rpx;
-  font-size: 32rpx;
-  font-weight: 600;
-  color: var(--c-text-1, #1f2329);
+  margin-bottom: var(--s-6);
+  font-size: var(--f-sub);
+  font-weight: var(--fw-semibold);
+  color: var(--c-text-1);
 }
 
 .field {
-  margin-bottom: 28rpx;
+  margin-bottom: var(--s-7);
 }
 
 .label {
   display: block;
-  margin-bottom: 12rpx;
-  font-size: 28rpx;
-  color: var(--c-text-1, #1f2329);
+  margin-bottom: var(--s-3);
+  font-size: var(--f-body);
+  color: var(--c-text-1);
 }
 
 .req {
-  margin-right: 6rpx;
-  color: var(--c-danger, #f56c6c);
+  margin-right: var(--sz-6);
+  color: var(--c-error);
 }
 
 .input {
   width: 100%;
-  height: 84rpx;
-  padding: 0 20rpx;
-  font-size: 28rpx;
-  background: var(--c-fill, #f7f8fa);
-  border-radius: 12rpx;
+  height: var(--sz-88);
+  padding: 0 var(--s-5);
+  font-size: var(--f-body);
+  background: var(--c-fill-1);
+  border-radius: var(--r-sm);
   box-sizing: border-box;
 }
 
 .textarea {
   width: 100%;
-  height: 140rpx;
-  padding: 16rpx 20rpx;
-  font-size: 28rpx;
-  background: var(--c-fill, #f7f8fa);
-  border-radius: 12rpx;
+  height: var(--sz-140);
+  padding: var(--s-4) var(--s-5);
+  font-size: var(--f-body);
+  background: var(--c-fill-1);
+  border-radius: var(--r-sm);
   box-sizing: border-box;
 }
 
 .ph {
-  color: var(--c-text-4, #b0b6bf);
+  color: var(--c-text-4);
 }
 
 .photo-box {
-  width: 180rpx;
-  height: 180rpx;
+  width: var(--sz-180);
+  height: var(--sz-180);
   overflow: hidden;
-  background: var(--c-fill, #f7f8fa);
-  border: 2rpx dashed var(--c-border, #dcdfe6);
-  border-radius: 12rpx;
+  background: var(--c-fill-1);
+  border: 2rpx dashed var(--c-border);
+  border-radius: var(--r-sm);
 }
 
 .photo {
@@ -297,34 +303,34 @@ onShow(() => {
 }
 
 .photo-plus {
-  font-size: 48rpx;
-  color: var(--c-text-4, #b0b6bf);
-  line-height: 1;
+  font-size: var(--f-hero);
+  color: var(--c-text-4);
+  line-height: var(--lh-tight);
 }
 
 .photo-tip {
-  margin-top: 10rpx;
-  font-size: 22rpx;
-  color: var(--c-text-4, #909399);
+  margin-top: var(--sz-10);
+  font-size: var(--f-tip);
+  color: var(--c-text-3);
 }
 
 .tip {
   display: block;
-  margin-top: 10rpx;
-  font-size: 22rpx;
-  color: var(--c-text-4, #909399);
+  margin-top: var(--sz-10);
+  font-size: var(--f-tip);
+  color: var(--c-text-3);
 }
 
 .empty {
-  padding: 32rpx 0;
-  font-size: 26rpx;
+  padding: var(--s-8) 0;
+  font-size: var(--f-aux);
   text-align: center;
-  color: var(--c-text-4, #909399);
+  color: var(--c-text-3);
 }
 
 .rec {
-  padding: 20rpx 0;
-  border-bottom: 1rpx solid var(--c-border-light, #f0f1f3);
+  padding: var(--s-5) 0;
+  border-bottom: 1rpx solid var(--c-border);
 }
 
 .rec:last-child {
@@ -335,62 +341,62 @@ onShow(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10rpx;
+  margin-bottom: var(--sz-10);
 }
 
 .rec-order {
-  font-size: 28rpx;
-  color: var(--c-text-1, #1f2329);
+  font-size: var(--f-body);
+  color: var(--c-text-1);
 }
 
 .rec-status {
-  font-size: 24rpx;
-  padding: 2rpx 16rpx;
-  border-radius: 999rpx;
+  font-size: var(--f-tip);
+  padding: 2rpx var(--s-4);
+  border-radius: var(--r-round);
 }
 
 .st-0 {
-  color: var(--c-warning, #b88230);
-  background: var(--c-warning-bg, #fdf6ec);
+  color: var(--c-warning);
+  background: var(--c-warning-light);
 }
 
 .st-1 {
-  color: var(--c-success, #529b2e);
-  background: var(--c-success-bg, #f0f9eb);
+  color: var(--c-success);
+  background: var(--c-success-light);
 }
 
 .st-2 {
-  color: var(--c-danger, #c45656);
-  background: var(--c-danger-bg, #fef0f0);
+  color: var(--c-error);
+  background: var(--c-error-light);
 }
 
 .rec-amount {
-  font-size: 30rpx;
-  font-weight: 600;
-  color: var(--c-danger, #f56c6c);
+  font-size: var(--f-sub);
+  font-weight: var(--fw-semibold);
+  color: var(--c-error);
 }
 
 .rec-time {
-  font-size: 22rpx;
-  color: var(--c-text-4, #909399);
+  font-size: var(--f-tip);
+  color: var(--c-text-3);
 }
 
 .rec-photo {
-  width: 120rpx;
-  height: 120rpx;
-  margin: 10rpx 0;
-  border-radius: 10rpx;
+  width: var(--sz-120);
+  height: var(--sz-120);
+  margin: var(--sz-10) 0;
+  border-radius: var(--r-sm);
 }
 
 .rec-remark,
 .rec-dispute {
   display: block;
-  margin-top: 6rpx;
-  font-size: 24rpx;
-  color: var(--c-text-4, #606266);
+  margin-top: var(--sz-6);
+  font-size: var(--f-tip);
+  color: var(--c-text-3);
 }
 
 .rec-dispute {
-  color: var(--c-danger, #f56c6c);
+  color: var(--c-error);
 }
 </style>

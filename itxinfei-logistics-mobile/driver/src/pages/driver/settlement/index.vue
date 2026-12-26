@@ -74,7 +74,7 @@ import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import StatusBlock from '@/components/StatusBlock.vue'
 import { mySettlements, type SettlementItem } from '@/common/api/settlement'
-import { requestSafe, RequestState } from '@/common/request/safe'
+import { debounce, requestSafe, RequestState } from '@/common/request/safe'
 
 /**
  * 我的结算（司机端只读页）。
@@ -162,12 +162,13 @@ function loadMore() {
   fetchPage(page.value + 1, true)
 }
 
-function onStatusChange(e: any): void {
+// picker 连选加 200ms 防抖：只按最后一次状态查询，避免并发响应乱序覆盖
+const onStatusChange = debounce((e: any): void => {
   const idx = Number(e?.detail?.value ?? 0)
   if (idx === statusIndex.value) return
   statusIndex.value = Number.isFinite(idx) ? idx : 0
   reload()
-}
+}, 200)
 
 onShow(() => {
   reload()

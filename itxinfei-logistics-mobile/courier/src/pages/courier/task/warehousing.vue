@@ -63,6 +63,7 @@
 </template>
 
 <script setup lang="ts">
+// guard-allow R9: 轻表单（运单ID + 扫码），校验是「单条 / 连续扫码批量」两条分支的手写前置判断，u-form rules 表达不了
 // 入库：单条（带 tranOrderId 从任务详情进入）+ 连续扫码批量（无 param 时扫码逐条入库）
 // 后端仅单条 PUT /courier/warehousing/{id}，批量由前端循环调用实现，不新增后端契约。
 import { ref, computed } from 'vue'

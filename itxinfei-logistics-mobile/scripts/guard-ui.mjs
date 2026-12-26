@@ -41,7 +41,20 @@ export const FEEDBACK_TOKENS = [
   /\bmsg\.value\s*=/,
   /\bmessage\.value\s*=/,
   /\buni\.\$emit\s*\(/,
+  // 2026-12-26 补漏报：扫码反馈封装的内部就是 uni.showToast（shared/scan/scan-code.ts）
+  /\bfeedbackScan\s*\(/,
+  // 2026-12-26 补漏报：任意 xxxError / xxxErrMsg 前缀命名，如 nearbyError.value = '附近自提点加载失败'
+  /\b\w*[eE]rror(?:Msg|Text|Message)?\.value\s*=/,
+  // 2026-12-26 补漏报：任意 xxxState / xxxStatus 状态机写法，如 notifyState.value = 'fail'
+  /\b\w*(?:[sS]tatus|[sS]tate)\.value\s*=\s*['"](?:error|fail)['"]/,
 ]
+
+/**
+ * R1 显式放行标记：`// guard-allow R1: <理由>`。
+ * 用于「静默是刻意设计且无法给出界面反馈」的场景（辅助信息降级、上游已统一提示），
+ * 让开发者显式声明意图而不是让规则沉默；理由必填，便于 grep 审计。
+ */
+export const GUARD_ALLOW_R1 = /guard-allow\s+R1\s*[:：]\s*\S/
 
 /** R2：URL 含 login 视为「启动守卫 / 登出清栈」，属合理的一次性清栈，不计违规 */
 export const REASONABLE_CLEAR_STACK = /login/i
@@ -164,6 +177,7 @@ export const RULES = [
       while ((m = re.exec(ctx.raw))) {
         const open = m.index + m[0].lastIndexOf('{')
         const body = blockBody(ctx.raw, open)
+        if (GUARD_ALLOW_R1.test(body)) continue
         if (!FEEDBACK_TOKENS.some(t => t.test(body))) {
           out.push(v(ctx, 'R1', m.index, '静默 catch：块内无任何可见反馈或错误态', body.trim().slice(0, 72)))
         }
@@ -174,6 +188,7 @@ export const RULES = [
       while ((m = pre.exec(ctx.raw))) {
         const open = m.index + m[0].lastIndexOf('{')
         const body = blockBody(ctx.raw, open)
+        if (GUARD_ALLOW_R1.test(body)) continue
         if (!FEEDBACK_TOKENS.some(t => t.test(body))) {
           out.push(v(ctx, 'R1', m.index, '静默 Promise catch：.catch(() => {}) 吞掉错误且无可见反馈', body.trim().slice(0, 72)))
         }
@@ -234,7 +249,11 @@ export const RULES = [
           // 页面内对 .action-bar / .bar-fixed 的重复定义与模板元素同一个，不重复计数
           if (/action-bar|bar-fixed/.test(selector)) continue
           // bottom 可以是 0，也可以是 calc(var(--window-bottom) + 24rpx)（悬浮 FAB），两者都是底部固定层
-          if (/position\s*:\s*fixed/i.test(m[2]) && /\bbottom\s*:/i.test(m[2])) layers.push(selector)
+          if (/position\s*:\s*fixed/i.test(m[2]) && /\bbottom\s*:/i.test(m[2])) {
+            // 全屏遮罩/抽屉浮层（top 与 bottom 双拉伸或 inset 全填）不是常驻底栏，不参与唯一性计数
+            if (/(?:^|[;\s])top\s*:|(?:^|[;\s])inset\s*:/.test(m[2])) continue
+            layers.push(selector)
+          }
         }
       }
       if (layers.length > 1) {
@@ -314,6 +333,9 @@ export const RULES = [
     id: 'R9',
     name: '有表单 + 提交动作但无 <u-form>',
     test(ctx) {
+      // 轻表单豁免：≤3 字段且校验条件跨字段/依赖扫码结果时，u-form rules 表达不了，
+      // 页面须写 `// guard-allow R9: <理由>` 说明校验落在哪（canSubmit 或 submit 内集中 if）
+      if (/guard-allow R9/.test(ctx.raw)) return []
       const hasInput = /<u-input\b|<input\b|placeholder=/.test(ctx.template)
       const hasSubmit = /@click\s*=\s*"([^"]+)"/g
       let hasSubmitHandler = false

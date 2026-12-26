@@ -55,7 +55,7 @@ import { ref, computed } from 'vue';
 import { onShow, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app';
 import { page } from '../../../common/api/statement.js';
 import { useUserStore } from '../../../stores/user.js';
-import { createInFlight, requestSafe, RequestState, pageParams, pagePayload } from '../../../common/request/safe.js';
+import { createInFlight, debounce, requestSafe, RequestState, pageParams, pagePayload } from '../../../common/request/safe.js';
 import StatusBlock from '../../../components/StatusBlock.vue';
 import AppTabBar from '../../../components/AppTabBar.vue';
 import { safeReLaunch } from '../../../common/nav.js';
@@ -105,11 +105,12 @@ const money = (v) => {
 // 账期/到期是 LocalDate，后端输出 ISO 串（2026-12-01），直接截前 10 位，避免时区换算漂移
 const fmtDate = (v) => (v ? String(v).slice(0, 10) : '-');
 
-const switchStatus = (key) => {
+// 状态切换加 200ms 防抖：连点 tab 只发最后一次，配合 in-flight 去重避免旧响应覆盖新筛选
+const switchStatus = debounce((key) => {
   if (statusKey.value === key) return;
   statusKey.value = key;
   reload();
-};
+}, 200);
 
 const loadList = async (reset = false) => {
   if (reset) {
