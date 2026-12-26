@@ -1,7 +1,7 @@
 <template>
   <view class="page">
     <view class="card placeholder">
-      <u-icon name="video" size="72" color="var(--c-text-4)"></u-icon>
+      <u-icon name="movie" size="72" color="var(--c-text-4)"></u-icon>
       <text class="ph-title">{{ running ? "模拟推流中" : "车载视频推流" }}</text>
       <text class="ph-desc">
         {{

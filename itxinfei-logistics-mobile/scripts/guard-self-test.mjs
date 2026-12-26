@@ -91,6 +91,11 @@ const cases = {
     good: sfc('<view />', 'const a = 1', '.accent-dot { background: var(--c-primary-bright); }'),
     bad: sfc('<view />', 'const a = 1', '.a { background: var(--c-primary-bright); }'),
   },
+  R18: {
+    // uView 图标名不存在时字体会渲染成字面文字；movie 在清单内，video 不在
+    good: sfc('<u-icon name="movie" />', 'const a = 1'),
+    bad: sfc('<u-icon name="video" />', 'const a = 1'),
+  },
 }
 
 const failures = []

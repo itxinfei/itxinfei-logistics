@@ -80,6 +80,27 @@ export const canonPageName = (s) => String(s).toLowerCase().replace(/[_-]/g, '')
 /** R9：判定「提交动作」的函数名 */
 export const SUBMIT_HANDLER = /submit|login|confirm|save|send|pay/i
 
+/**
+ * R18：uView 图标名全集（字体图标，name 不存在则不报错、直接渲染字面文字）。
+ * 从已安装的 uview-plus 包实时读取，不手抄、不跟版本走；包未安装时为空集，规则自动跳过。
+ */
+export const UVIEW_ICON_SET = (() => {
+  const candidates = [
+    path.join(ROOT, 'node_modules/uview-plus/components/u-icon/icons.js'),
+    ...APPS.map(a => path.join(ROOT, a, 'node_modules/uview-plus/components/u-icon/icons.js')),
+  ]
+  for (const file of candidates) {
+    try {
+      const src = fs.readFileSync(file, 'utf8')
+      const names = [...src.matchAll(/'(uicon-[a-z0-9-]+)'/g)].map(m => m[1])
+      if (names.length) return new Set(names)
+    } catch {
+      // 该位置没有包，试下一个
+    }
+  }
+  return new Set()
+})()
+
 /* ------------------------------------------------------------------ *
  * 纯函数工具
  * ------------------------------------------------------------------ */
@@ -479,6 +500,27 @@ export const RULES = [
           if (selector === '.accent-dot') continue
         }
         out.push(v(ctx, 'R17', at, '品牌亮色 #FF0033 作背景承载白字约 3.96:1 不达标；底色用 $c-primary (#CC0029)', value.trim().slice(0, 48)))
+      }
+      return out
+    },
+  },
+  {
+    // 2026-12-26 新增：uView 图标是字体，name 不在清单内不报错、直接退回渲染字面文字。
+    // 实例：driver/video/push.vue 的 name="video" 在页面上顶出一个大号 "video" 单词。
+    // 清单从已安装的 uview-plus 包实时读取，避免手抄；包缺失时跳过（不阻塞 CI）。
+    id: 'R18',
+    name: 'u-icon name 不在 uView 图标集内（会渲染成字面文字）',
+    test(ctx) {
+      if (/\bguard-allow R18\b/.test(ctx.raw)) return []
+      if (!UVIEW_ICON_SET.size) return []
+      const out = []
+      const re = /<u-icon\b[^>]*?\sname="([^"{}]+)"/g
+      let m
+      while ((m = re.exec(ctx.template))) {
+        const name = m[1].trim()
+        if (!UVIEW_ICON_SET.has('uicon-' + name)) {
+          out.push(v(ctx, 'R18', 0, `u-icon name="${name}" 不在 uView 图标集内，页面会渲染成字面文字`, name))
+        }
       }
       return out
     },
