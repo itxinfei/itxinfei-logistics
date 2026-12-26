@@ -6,8 +6,8 @@
  *
  * 一期 · 本地固定码模式（零服务器，推荐 P0 灰度）：
  *   <script src="https://itxinfei-hub.pages.dev/demo-gate/demo-gate.js"
- *     data-demo-project="itxinfei-logistics"
- *     data-demo-title="心飞物流 TMS"
+ *     data-demo-project="itxinfei-example"
+ *     data-demo-title="心飞示例项目"
  *     data-demo-code="itxinfei"
  *     data-demo-qrcode="./images/qrcode/mp-account-qrcode.jpg"
  *     data-demo-mp-name="心飞为你飞"></script>
@@ -16,7 +16,7 @@
  * 二期 · B1 服务端验码模式（CF Workers + KV，可限流/审计/吊销/轮换）：
  *   <script src=".../demo-gate.js"
  *     data-demo-api="https://<worker>.workers.dev"
- *     data-demo-project="itxinfei-logistics"
+ *     data-demo-project="itxinfei-example"
  *     data-demo-qrcode="./images/qrcode/mp-account-qrcode.jpg"></script>
  *   可选 data-demo-check="1" 每次加载调 /check 强校验会话；data-demo-fail-open="0" 网络故障时不放行。
  *
@@ -24,7 +24,7 @@
  * 静态资源直链与强制关注需 CF Access / B2 配对码。
  *
  * 2026-12-08 新增 · 链接带码自动放行：演示链接可带 ?code=<访问码>（短写法 ?k=），
- *   例：https://itxinfei-logistics.pages.dev/itxinfei-logistics/demo/admin/?code=itxinfei
+ *   例：https://<项目>.pages.dev/<项目>/demo/admin/?code=itxinfei
  *   访客点开即自动通过门禁、无需复制粘贴；命中后参数从地址栏抹掉并写 12h 会话。
  *   仅本地固定码模式生效，码不匹配按普通访问照常弹门禁；大小写不敏感。
  */
@@ -110,7 +110,7 @@
     var style = document.createElement('style');
     style.textContent = [
       '.dg-mask{--dg-primary:#1f4ed8;--dg-primary-dark:#1a42bd;--dg-danger:#d93026;--dg-text:#14181f;--dg-sub:#646d79;--dg-border:#e6e8eb;--dg-bg:#f4f6fb;',
-      'position:fixed;inset:0;z-index:2147483647;overflow-y:auto;overflow-x:hidden;display:flex;justify-content:center;padding:24px 16px;background:rgba(15,23,42,.14);-webkit-backdrop-filter:blur(2px) saturate(104%);backdrop-filter:blur(2px) saturate(104%);box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;}',
+      'position:fixed;inset:0;z-index:2147483647;overflow-y:auto;overflow-x:hidden;display:flex;justify-content:center;padding:24px 16px;background:rgba(15,23,42,.14);-webkit-backdrop-filter:blur(2px) saturate(104%);backdrop-filter:blur(2px) saturate(104%);box-sizing:border-box;font-family:"Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;}',
       '.dg-mask--boot{background:var(--dg-bg);-webkit-backdrop-filter:none;backdrop-filter:none;}',
       'html.dg-locked,html.dg-locked body{overflow:hidden;}',
       '.dg-card{width:100%;max-width:420px;min-width:0;flex:0 1 auto;margin:auto;background:#fff;border:1px solid rgba(255,255,255,.7);border-radius:14px;box-shadow:0 24px 60px rgba(8,14,24,.30),0 2px 6px rgba(8,14,24,.10);padding:28px 28px 24px;box-sizing:border-box;}',
@@ -138,7 +138,7 @@
       '.dg-btn:disabled{opacity:.6;cursor:not-allowed;}',
       '.dg-foot{margin:14px 0 0;font-size:12px;color:#9aa3af;text-align:center;line-height:1.6;}',
       '.dg-loading{padding:40px 0;text-align:center;color:var(--dg-sub);font-size:14px;}',
-      '.dg-login{position:fixed;inset:0;z-index:2147483646;display:flex;background:#eef2f8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;}',
+      '.dg-login{position:fixed;inset:0;z-index:2147483646;display:flex;background:#eef2f8;font-family:"Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;}',
       '.dg-login__brand{flex:0 0 44%;max-width:560px;padding:56px 48px;box-sizing:border-box;background:linear-gradient(150deg,#0f172a,#1e3a8a 62%,#1f4ed8);color:#fff;display:flex;flex-direction:column;justify-content:center;gap:16px;}',
       '.dg-login__logo{width:48px;height:48px;border-radius:12px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;}',
       '.dg-login__name{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em;overflow-wrap:break-word;}',
