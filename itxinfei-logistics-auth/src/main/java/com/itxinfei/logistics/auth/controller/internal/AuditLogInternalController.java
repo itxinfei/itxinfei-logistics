@@ -42,6 +42,12 @@ public class AuditLogInternalController {
             row.setStatus(dto.getStatus() == null ? 1 : dto.getStatus());
             row.setExecutionTime(dto.getExecutionTime());
             row.setErrorMsg(dto.getErrorMsg() == null ? "" : dto.getErrorMsg());
+            // 2026-12-26 补齐：原 Feign 通道缺这 5 列，导致上报侧 device/browser/os/content 恒为空
+            row.setContent(dto.getContent());
+            row.setRegion(dto.getRegion());
+            row.setDevice(dto.getDevice());
+            row.setBrowser(dto.getBrowser());
+            row.setOs(dto.getOs());
             // 变更前后值只在有内容时落库，避免空串占位（FEAT-023）
             row.setBeforeValue(StringUtils.hasText(dto.getBeforeValue()) ? dto.getBeforeValue() : null);
             row.setAfterValue(StringUtils.hasText(dto.getAfterValue()) ? dto.getAfterValue() : null);

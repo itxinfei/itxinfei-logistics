@@ -1,6 +1,8 @@
 package com.itxinfei.logistics.interceptor;
 
 import com.itxinfei.logistics.DTO.AuditLogDTO;
+import com.itxinfei.logistics.common.operationlog.OperLogRecorder;
+import com.itxinfei.logistics.common.operationlog.SysOperationLogMapper;
 import com.itxinfei.logistics.feign.LogFeign;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -34,6 +36,9 @@ class ManagerOperLogInterceptorTest {
     private LogFeign logFeign;
 
     @Mock
+    private SysOperationLogMapper logMapper;
+
+    @Mock
     private HttpServletRequest request;
 
     @Mock
@@ -43,7 +48,7 @@ class ManagerOperLogInterceptorTest {
 
     @BeforeEach
     void setUp() {
-        interceptor = new ManagerOperLogInterceptor(logFeign);
+        interceptor = new ManagerOperLogInterceptor(logFeign, new OperLogRecorder(logMapper));
     }
 
     private void dispatch(String method, String uri, int status) {
@@ -138,5 +143,26 @@ class ManagerOperLogInterceptorTest {
     void otherMethodsNotAudited() {
         dispatch("OPTIONS", "/user-center/member/9/plaintext", 200);
         verify(logFeign, never()).record(any());
+    }
+
+    @Test
+    @DisplayName("IP 与 User-Agent 经公共组件填入上报字段（2026-12-26 口径统一）")
+    void ipAndUserAgentFilled() {
+        org.mockito.Mockito.lenient().when(request.getMethod()).thenReturn("POST");
+        org.mockito.Mockito.lenient().when(request.getRequestURI()).thenReturn("/user-center/member");
+        org.mockito.Mockito.lenient().when(request.getHeader("X-Real-IP")).thenReturn("1.2.3.4");
+        org.mockito.Mockito.lenient().when(request.getHeader("User-Agent"))
+                .thenReturn("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                        + "(KHTML, like Gecko) Chrome/126.0 Safari/537.36");
+        org.mockito.Mockito.lenient().when(response.getStatus()).thenReturn(200);
+        interceptor.preHandle(request, response, new Object());
+        interceptor.afterCompletion(request, response, new Object(), null);
+
+        ArgumentCaptor<AuditLogDTO> captor = ArgumentCaptor.forClass(AuditLogDTO.class);
+        verify(logFeign, timeout(2000)).record(captor.capture());
+        assertEquals("1.2.3.4", captor.getValue().getIp());
+        assertEquals("PC", captor.getValue().getDevice());
+        assertEquals("Chrome", captor.getValue().getBrowser());
+        assertEquals("Windows", captor.getValue().getOs());
     }
 }

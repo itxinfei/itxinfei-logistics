@@ -2,7 +2,10 @@ package com.itxinfei.logistics.interceptor;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.itxinfei.logistics.DTO.AuditLogDTO;
+import com.itxinfei.logistics.common.operationlog.OperLogRecorder;
+import com.itxinfei.logistics.common.operationlog.SysOperationLog;
 import com.itxinfei.logistics.common.utils.IdUtils;
+import com.itxinfei.logistics.common.utils.SensitiveMasker;
 import com.itxinfei.logistics.feign.LogFeign;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -10,7 +13,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.util.Map;
@@ -20,8 +22,11 @@ import java.util.concurrent.Executors;
 /**
  * 写请求操作日志拦截器（SYS-06 跨服务审计埋点）：POST/PUT/DELETE 经 Feign 上报
  * itxinfei-logistics-auth /internal/log 统一落 sys_operation_log（本服务为纯 BFF 无数据源）。
- * 操作人优先 token 会话账号（manager 有 sa-token），回退网关 userid 头。
- * 上报失败静默吞掉（fallback 只告警），绝不打断业务请求。
+ *
+ * <p>2026-12-26：字段填充（IP / UA 三段 / 对象定位 / 操作人 / 耗时 / 成败 / 脱敏）统一复用 common
+ * {@link OperLogRecorder}，与五处直写服务同口径；本模块保留的差异只有「异步上报」与
+ * 「Sa-Token 登录态优先」的操作人取值。补齐 content/region/device/browser/os 五列，
+ * 修复原先 Feign 通道（AuditLogDTO）缺列导致这几项恒为空的问题。</p>
  *
  * <p>GET 仅两类关键动作入审计：①「查看明文」URI 以 {@code /plaintext} 结尾（会员身份证、承运商/车辆/司机证件等
  * reveal 端点）；②「导出」URI 以 {@code /export} 或 {@code -export} 结尾（KPI、决策日志、索赔、运费审批、
@@ -37,6 +42,8 @@ public class ManagerOperLogInterceptor implements HandlerInterceptor {
             Map.of("POST", "新增", "PUT", "修改", "DELETE", "删除");
 
     private final LogFeign logFeign;
+
+    private final OperLogRecorder operLogRecorder;
 
     /**
      * 审计上报专用守护线程池（R-web-mgr-svc-004）：上报走独立线程，auth 抖动/超时不占用
@@ -86,26 +93,37 @@ public class ManagerOperLogInterceptor implements HandlerInterceptor {
             }
 
             Long start = (Long) request.getAttribute(ManagerOperLogInterceptor.class.getName() + ".start");
-            AuditLogDTO dto = new AuditLogDTO();
-            dto.setLogType("OPER");
-            dto.setModule("manager");
-            dto.setActionType(actionType);
-            dto.setTitle("manager·" + actionType);
-            dto.setRequestUri(uri);
-            dto.setRequestMethod(method);
-            dto.setIp(clientIp(request));
+            SysOperationLog row = operLogRecorder.newRow("manager", actionType);
+            operLogRecorder.fillRequest(row, request, start, ex, response.getStatus());
+            AuditLogDTO dto = toDto(row);
             fillOperator(dto, request);
-            boolean failed = ex != null || response.getStatus() >= 400;
-            dto.setStatus(failed ? 0 : 1);
-            dto.setExecutionTime(start == null ? null
-                    : (int) Math.min(Integer.MAX_VALUE, System.currentTimeMillis() - start));
-            dto.setErrorMsg(ex != null && ex.getMessage() != null
-                    ? ex.getMessage().substring(0, Math.min(500, ex.getMessage().length()))
-                    : "");
             AUDIT_EXECUTOR.execute(() -> safeRecord(dto));
         } catch (Exception e) {
             log.warn("审计上报失败（不影响业务）: {}", e.getMessage());
         }
+    }
+
+    /** 实体行 → 上报 DTO：uri/content/errorMsg 统一脱敏后再过网（服务端仍会再脱敏一次，幂等） */
+    private AuditLogDTO toDto(SysOperationLog row) {
+        AuditLogDTO dto = new AuditLogDTO();
+        dto.setLogType(row.getLogType());
+        dto.setModule(row.getModule());
+        dto.setActionType(row.getActionType());
+        dto.setTitle(row.getTitle());
+        dto.setObjectType(row.getObjectType());
+        dto.setObjectId(row.getObjectId());
+        dto.setRequestUri(SensitiveMasker.mask(row.getRequestUri()));
+        dto.setRequestMethod(row.getRequestMethod());
+        dto.setIp(row.getIp());
+        dto.setStatus(row.getStatus());
+        dto.setExecutionTime(row.getExecutionTime());
+        dto.setErrorMsg(SensitiveMasker.mask(row.getErrorMsg()));
+        dto.setContent(SensitiveMasker.mask(row.getContent()));
+        dto.setRegion(row.getRegion());
+        dto.setDevice(row.getDevice());
+        dto.setBrowser(row.getBrowser());
+        dto.setOs(row.getOs());
+        return dto;
     }
 
     /** 异步上报：异常只告警，绝不回传请求线程 */
@@ -131,24 +149,7 @@ public class ManagerOperLogInterceptor implements HandlerInterceptor {
         } catch (Exception ignore) {
             // 无会话上下文
         }
-        dto.setOperatorId(parseLong(request.getHeader("userid")));
+        dto.setOperatorId(IdUtils.parseOrNull(request.getHeader("userid")));
         dto.setOperatorName("");
-    }
-
-    /** 统一改走 common 的 IdUtils：非数字（无会话上下文/脏头）返回 null */
-    private Long parseLong(String s) {
-        return IdUtils.parseOrNull(s);
-    }
-
-    private String clientIp(HttpServletRequest request) {
-        String[] headers = {"X-Real-IP", "X-Forwarded-For", "Proxy-Client-IP"};
-        for (String header : headers) {
-            String value = request.getHeader(header);
-            if (StringUtils.hasText(value) && !"unknown".equalsIgnoreCase(value)) {
-                int comma = value.indexOf(',');
-                return comma > 0 ? value.substring(0, comma).trim() : value.trim();
-            }
-        }
-        return request.getRemoteAddr();
     }
 }

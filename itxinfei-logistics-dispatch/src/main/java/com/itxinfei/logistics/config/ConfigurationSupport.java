@@ -66,7 +66,7 @@ public class ConfigurationSupport implements WebMvcConfigurer {
     @Value("${xinfei.json.empty-null-contract:true}")
     private boolean emptyNullContract;
 
-    private final com.itxinfei.logistics.interceptor.OperLogInterceptor operLogInterceptor;
+    private final com.itxinfei.logistics.common.operationlog.OperLogRecorder operLogRecorder;
 
     /**
      * deserializerByType 解决string类型入参转为 LocalDateTime 格式问题
@@ -142,7 +142,7 @@ public class ConfigurationSupport implements WebMvcConfigurer {
                 .excludePathPatterns("/actuator/**", "/favicon.ico", "/error",
                         "/swagger-ui/**", "/v3/api-docs/**", "/webjars/**");
         // 写请求审计（SYS-06 跨服务埋点）：POST/PUT/DELETE 落 OPER 日志，失败不影响业务
-        registry.addInterceptor(operLogInterceptor)
+        registry.addInterceptor(new com.itxinfei.logistics.interceptor.OperLogInterceptor(operLogRecorder))
                 .addPathPatterns("/**")
                 .excludePathPatterns("/actuator/**", "/**/internal/**", "/error");
     }

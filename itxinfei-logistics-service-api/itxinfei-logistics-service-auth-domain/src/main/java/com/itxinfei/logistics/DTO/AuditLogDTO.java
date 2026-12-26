@@ -55,4 +55,19 @@ public class AuditLogDTO implements Serializable {
     private Integer executionTime;
 
     private String errorMsg;
+
+    /** 变更内容摘要（2026-12-26 补齐：原 Feign 通道缺该列，恒为空） */
+    private String content;
+
+    /** IP 归属地（预留；暂无归属地能力时为空） */
+    private String region;
+
+    /** 设备类型（Mobile/PC） */
+    private String device;
+
+    /** 浏览器（Edge/Chrome/Firefox/Safari） */
+    private String browser;
+
+    /** 操作系统（Windows/macOS/Android/iOS） */
+    private String os;
 }

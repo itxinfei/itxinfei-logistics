@@ -2,8 +2,8 @@ package com.itxinfei.logistics.config;
 
 import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import com.itxinfei.logistics.common.interceptor.SameTokenAuthInterceptor;
+import com.itxinfei.logistics.common.operationlog.OperLogRecorder;
 import com.itxinfei.logistics.interceptor.OperLogInterceptor;
-import com.itxinfei.logistics.mapper.SysOperationLogMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -25,7 +25,7 @@ public class SameTokenConfigure implements WebMvcConfigurer {
 
     private final DynamicConfigService config;
 
-    private final SysOperationLogMapper sysOperationLogMapper;
+    private final OperLogRecorder operLogRecorder;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
@@ -33,8 +33,8 @@ public class SameTokenConfigure implements WebMvcConfigurer {
                 .addPathPatterns("/**")
                 .excludePathPatterns("/actuator/**", "/favicon.ico", "/error",
                         "/swagger-ui/**", "/v3/api-docs/**", "/webjars/**");
-        // 写请求审计（FEAT-023）：POST/PUT/DELETE 落 OPER 日志，失败不影响业务
-        registry.addInterceptor(new OperLogInterceptor(config, sysOperationLogMapper))
+        // 写请求审计 + 会员查询留痕（FEAT-023 / R-user-006），失败不影响业务
+        registry.addInterceptor(new OperLogInterceptor(config, operLogRecorder))
                 .addPathPatterns("/**")
                 .excludePathPatterns("/actuator/**", "/**/internal/**", "/error");
     }
