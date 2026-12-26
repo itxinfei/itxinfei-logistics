@@ -405,65 +405,79 @@ public class StateTransitionValidatorTest {
         assertEquals(0, validator.getAllowedNextExceptionClaimStatuses(999999).size());
     }
 
-    // ==================== 客服工单状态机（C19） ====================
+    // ==================== 客服工单状态机（C19，六态 SUBMITTED/ACCEPTED/FAULT_CONFIRMED/COMPENSATED/CLOSED/REJECTED） ====================
 
     @Test
     public void testComplaintNormalFlow() {
-        Integer pending = ComplaintStatus.PENDING.getCode();
-        Integer processing = ComplaintStatus.PROCESSING.getCode();
-        Integer resolved = ComplaintStatus.RESOLVED.getCode();
+        Integer submitted = ComplaintStatus.SUBMITTED.getCode();
+        Integer accepted = ComplaintStatus.ACCEPTED.getCode();
+        Integer faultConfirmed = ComplaintStatus.FAULT_CONFIRMED.getCode();
+        Integer compensated = ComplaintStatus.COMPENSATED.getCode();
         Integer closed = ComplaintStatus.CLOSED.getCode();
-        Integer cancelled = ComplaintStatus.CANCELLED.getCode();
 
-        // 待受理 → 处理中 → 已解决 → 已关闭
-        assertTrue(validator.validateComplaintTransition(pending, processing));
-        assertTrue(validator.validateComplaintTransition(processing, resolved));
-        assertTrue(validator.validateComplaintTransition(resolved, closed));
-        // 待受理 → 已取消（未受理直接撤销）
-        assertTrue(validator.validateComplaintTransition(pending, cancelled));
+        // 已提交 → 已受理 → 已定责 → 已赔付 → 已关闭
+        assertTrue(validator.validateComplaintTransition(submitted, accepted));
+        assertTrue(validator.validateComplaintTransition(accepted, faultConfirmed));
+        assertTrue(validator.validateComplaintTransition(faultConfirmed, compensated));
+        assertTrue(validator.validateComplaintTransition(compensated, closed));
+        // 已定责 → 已关闭（未涉及赔付可直接关闭）
+        assertTrue(validator.validateComplaintTransition(faultConfirmed, closed));
+    }
+
+    @Test
+    public void testComplaintRejectBranches() {
+        Integer submitted = ComplaintStatus.SUBMITTED.getCode();
+        Integer accepted = ComplaintStatus.ACCEPTED.getCode();
+        Integer rejected = ComplaintStatus.REJECTED.getCode();
+
+        // 已提交 / 已受理 → 已驳回（C19 六态口径：受理后仍可驳回）
+        assertTrue(validator.validateComplaintTransition(submitted, rejected));
+        assertTrue(validator.validateComplaintTransition(accepted, rejected));
     }
 
     @Test
     public void testComplaintIllegalJumpRejected() {
-        Integer pending = ComplaintStatus.PENDING.getCode();
-        Integer processing = ComplaintStatus.PROCESSING.getCode();
-        Integer resolved = ComplaintStatus.RESOLVED.getCode();
-        Integer cancelled = ComplaintStatus.CANCELLED.getCode();
+        Integer submitted = ComplaintStatus.SUBMITTED.getCode();
+        Integer accepted = ComplaintStatus.ACCEPTED.getCode();
+        Integer faultConfirmed = ComplaintStatus.FAULT_CONFIRMED.getCode();
+        Integer rejected = ComplaintStatus.REJECTED.getCode();
 
-        // 待受理 → 已解决：跳过受理，拦截
-        assertFalse(validator.validateComplaintTransition(pending, resolved));
-        // 处理中 → 已取消：进入处理只能走向解决，不能撤
-        assertFalse(validator.validateComplaintTransition(processing, cancelled));
-        // 回退：处理中 → 待受理
-        assertFalse(validator.validateComplaintTransition(processing, pending));
+        // 已提交 → 已定责：跳过受理，拦截
+        assertFalse(validator.validateComplaintTransition(submitted, faultConfirmed));
+        // 回退：已受理 → 已提交
+        assertFalse(validator.validateComplaintTransition(accepted, submitted));
+        // 已定责 → 已驳回：定责后只能赔付/关闭，不能回头驳回
+        assertFalse(validator.validateComplaintTransition(faultConfirmed, rejected));
     }
 
     @Test
     public void testComplaintTerminalStatesLocked() {
-        Integer pending = ComplaintStatus.PENDING.getCode();
+        Integer submitted = ComplaintStatus.SUBMITTED.getCode();
         Integer closed = ComplaintStatus.CLOSED.getCode();
-        Integer cancelled = ComplaintStatus.CANCELLED.getCode();
+        Integer rejected = ComplaintStatus.REJECTED.getCode();
 
-        assertFalse(validator.validateComplaintTransition(closed, pending));
-        assertFalse(validator.validateComplaintTransition(cancelled, pending));
+        assertFalse(validator.validateComplaintTransition(closed, submitted));
+        assertFalse(validator.validateComplaintTransition(rejected, submitted));
+        assertFalse(validator.validateComplaintTransition(rejected, closed));
     }
 
     @Test
     public void testComplaintNullAndUnknownRejected() {
-        assertFalse(validator.validateComplaintTransition(null, ComplaintStatus.PROCESSING.getCode()));
-        assertFalse(validator.validateComplaintTransition(ComplaintStatus.PENDING.getCode(), null));
-        assertFalse(validator.validateComplaintTransition(999999, ComplaintStatus.PROCESSING.getCode()));
+        assertFalse(validator.validateComplaintTransition(null, ComplaintStatus.ACCEPTED.getCode()));
+        assertFalse(validator.validateComplaintTransition(ComplaintStatus.SUBMITTED.getCode(), null));
+        assertFalse(validator.validateComplaintTransition(999999, ComplaintStatus.ACCEPTED.getCode()));
     }
 
     @Test
     public void testGetAllowedNextComplaintStatuses() {
-        Set<Integer> fromPending = validator.getAllowedNextComplaintStatuses(ComplaintStatus.PENDING.getCode());
-        assertEquals(2, fromPending.size());
-        assertTrue(fromPending.contains(ComplaintStatus.PROCESSING.getCode()));
-        assertTrue(fromPending.contains(ComplaintStatus.CANCELLED.getCode()));
+        Set<Integer> fromSubmitted = validator.getAllowedNextComplaintStatuses(ComplaintStatus.SUBMITTED.getCode());
+        assertEquals(2, fromSubmitted.size());
+        assertTrue(fromSubmitted.contains(ComplaintStatus.ACCEPTED.getCode()));
+        assertTrue(fromSubmitted.contains(ComplaintStatus.REJECTED.getCode()));
 
         // 终态与未知状态返回空集合而非异常
         assertEquals(0, validator.getAllowedNextComplaintStatuses(ComplaintStatus.CLOSED.getCode()).size());
+        assertEquals(0, validator.getAllowedNextComplaintStatuses(ComplaintStatus.REJECTED.getCode()).size());
         assertEquals(0, validator.getAllowedNextComplaintStatuses(999999).size());
     }
 }
