@@ -64,7 +64,7 @@
           <el-table-column label="订单数" width="70" align="center">
             <template #default="scope">{{ (scope.row as RoutePlanRow).orderCount ?? "-" }}</template>
           </el-table-column>
-          <el-table-column label="预计里程(km)" width="100" align="center">
+          <el-table-column label="预计里程(km)" width="124" align="center">
             <template #default="scope">
               {{ (scope.row as RoutePlanRow).totalDistance != null ? (scope.row as RoutePlanRow).totalDistance : "-" }}
             </template>

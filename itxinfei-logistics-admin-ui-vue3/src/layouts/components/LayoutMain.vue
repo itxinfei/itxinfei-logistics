@@ -14,20 +14,24 @@
       </template>
     </router-view>
 
-    <el-backtop target=".layout-content">
+    <el-backtop target=".layout-content" :bottom="backtopBottom">
       <div class="i-svg:backtop w-6 h-6" />
     </el-backtop>
   </section>
 </template>
 
 <script setup lang="ts">
-import { type RouteLocationNormalized } from "vue-router";
+import { useRoute, type RouteLocationNormalized } from "vue-router";
 import { useSettingsStore, useTagsViewStore } from "@/stores";
 import variables from "@/styles/variables.module.scss";
 import Error404 from "@/views/error/404.vue";
 import LayoutMobileTip from "./LayoutMobileTip.vue";
 
 const { cachedViews } = toRefs(useTagsViewStore());
+
+const route = useRoute();
+// 仪表盘首页右下角有 demo「重置演示数据」胶囊，回到顶部钮上移到其上方避免两钮重叠；其余页用 EP 默认 40
+const backtopBottom = computed(() => (route.path.startsWith("/dashboard") ? 64 : 40));
 
 const settingsStore = useSettingsStore();
 

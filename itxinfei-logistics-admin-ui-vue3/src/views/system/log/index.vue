@@ -148,7 +148,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="执行时间(ms)" prop="executionTime" width="110" align="center" />
+          <el-table-column label="执行时间(ms)" prop="executionTime" width="122" align="center" />
           <!-- 操作人与 IP 合并双行，1280 下不再横向滚动 -->
           <el-table-column label="操作人 / IP" min-width="120" align="center">
             <template #default="{ row }">
@@ -156,7 +156,7 @@
               <div class="page-text-sub">{{ row.ip || "-" }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="操作时间" prop="createTime" width="170" align="center">
+          <el-table-column label="操作时间" prop="createTime" width="158" align="center">
             <template #default="{ row }">
               <span class="page-cell-nowrap">{{ row.createTime || "-" }}</span>
             </template>

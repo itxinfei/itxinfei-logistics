@@ -30,7 +30,7 @@
       <div class="page-table-wrapper">
         <AppTable v-loading="loading" :data="list" class="page-table" border>
           <!-- 名称+编码、联系人+电话各并一列，操作列去掉 fixed，1280 下不再横向滚动 -->
-          <el-table-column label="承运商" min-width="150" show-overflow-tooltip align="center">
+          <el-table-column label="承运商" min-width="132" show-overflow-tooltip align="center">
             <template #default="scope">
               <div>{{ scope.row.name }}</div>
               <div class="page-text-sub">{{ scope.row.code }}</div>
@@ -42,10 +42,10 @@
               <div v-if="scope.row.contactPhone" class="page-text-sub">{{ scope.row.contactPhone }}</div>
             </template>
           </el-table-column>
-          <el-table-column prop="licenseNo" label="运输许可证号" min-width="110" show-overflow-tooltip align="center">
+          <el-table-column prop="licenseNo" label="许可证号" min-width="108" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.licenseNo || "-" }}</template>
           </el-table-column>
-          <el-table-column label="许可证有效期" width="105" align="center">
+          <el-table-column label="有效期至" width="104" align="center">
             <template #default="scope">
               <span
                 class="page-cell-nowrap"
@@ -55,7 +55,7 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="合同到期日" width="105" align="center">
+          <el-table-column label="合同到期日" width="100" align="center">
             <template #default="scope">
               <span
                 class="page-cell-nowrap"
@@ -65,7 +65,7 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="结算方式" width="80" align="center">
+          <el-table-column label="结算方式" width="84" align="center">
             <template #default="scope">{{ SETTLE_TYPE_LABELS[scope.row.settleType] ?? scope.row.settleType }}</template>
           </el-table-column>
           <el-table-column label="状态" width="80" align="center">
@@ -75,12 +75,12 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="createTime" label="创建时间" width="170" align="center">
+          <el-table-column prop="createTime" label="创建时间" width="152" align="center">
             <template #default="scope">
-              <span class="page-cell-nowrap">{{ scope.row.createTime || "-" }}</span>
+              <span class="page-cell-nowrap">{{ formatMinute(scope.row.createTime) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="150" align="center">
+          <el-table-column label="操作" width="132" align="center">
             <template #default="scope">
               <div class="table-actions">
                 <el-button
@@ -501,6 +501,12 @@ function isExpiringDate(date?: string | null): boolean {
 
 function isExpiring(row: CarrierRecord): boolean {
   return isExpiringDate(row.licenseExpiry);
+}
+
+/** 列表创建时间只展示到分钟（秒对档案无意义），完整值在详情抽屉可见 */
+function formatMinute(value?: string | null): string {
+  if (!value) return "-";
+  return String(value).replace("T", " ").slice(0, 16);
 }
 
 function truckTypeName(typeId: number | string | null | undefined): string {

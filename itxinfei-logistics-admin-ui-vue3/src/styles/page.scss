@@ -426,19 +426,15 @@
     max-height: 40vh;
   }
 
-  // 表格：容器放开横向滚动，列宽由 min-width 撑开，用户可滑动看全列
+  // 表格：横向滚动统一交给 el-table 内部 body wrap（单层滚动）。
+  // 原先外层 wrapper overflow-x:auto 再叠加 .page-table min-width:680，会和 EP 内部滚动形成
+  // 双层嵌套横滚，末列 sticky 被内部 overflow 容器挡住、吸附不到视口右缘（实测 390 两层各滚 300+px）。
   .page-table-wrapper {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+    overflow: hidden;
   }
 
   .page-table {
-    min-width: 680px;
-
-    .el-table__body-wrapper,
-    .el-table__header-wrapper {
-      overflow-x: auto;
-    }
+    min-width: 0;
   }
 
   // 筛选区：字段一列排布，`.field-w*` 固定宽度在窄屏改满宽
@@ -490,5 +486,131 @@
     flex-wrap: wrap;
     row-gap: var(--space-1);
     justify-content: flex-start;
+  }
+}
+
+/*
+ * 宽表末列（多数列表即操作列）响应式冻结与右缘提示（2026-12-26 重做）
+ *
+ * 断点与 useLayoutDevice.ts 对齐：≥1280 桌面列宽预算内不横滚，保持普通文档流（DESIGN：操作列不默认 fixed=right）。
+ * 768–1279 平板：列总宽超出容器时，只要可横滚（data-scrollable 由 utils/table-sticky 计算）就把末列常驻
+ *   冻结在右侧并给左侧投影，操作入口首屏可见；
+ * ≤767 手机：操作列普遍较宽（150–205px），常驻会占掉半屏，改为初始自然流 + 右缘渐隐/箭头提示可滑，
+ *   用户向右滚动后（data-scrolled=true）再冻结末列。
+ * 背景显式跟随 EP 行/悬停/斑马底色，防止横滚时其他单元格从冻结列下方穿透；表头同步冻结并抬高层级。
+ */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .layout-root .el-table[data-scrollable="true"] {
+    .el-table__header-wrapper th.el-table__cell:last-child {
+      position: sticky;
+      right: 0;
+      z-index: 3;
+      background-color: var(--el-table-header-bg-color, var(--el-fill-color-light));
+      box-shadow: var(--shadow-sticky-col);
+    }
+
+    .el-table__body-wrapper td.el-table__cell:last-child {
+      position: sticky;
+      right: 0;
+      z-index: 2;
+      background-color: var(--el-table-tr-bg-color, var(--el-table-bg-color, var(--el-bg-color)));
+      box-shadow: var(--shadow-sticky-col);
+    }
+
+    // 悬停行：冻结末列同步悬停底色（选择器权重高于 EP 默认 hover 规则，无需 !important）
+    .el-table__body tr:hover > td.el-table__cell:last-child {
+      background-color: var(--el-table-row-hover-bg-color, var(--el-fill-color-light));
+    }
+
+    // 斑马行：冻结末列同步斑马底色
+    &.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell:last-child {
+      background-color: var(--el-table-striped-bg-color, var(--el-fill-color-lighter));
+    }
+  }
+}
+
+@media (max-width: 767px) {
+  // 手机端横向滚动统一走 EP 内部 wrap，保留 iOS 惯性滚动
+  .layout-root .page-table .el-scrollbar__wrap {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  // 初始（未向右滑）右缘渐隐 + 箭头，提示右侧还有列；开始滑动或到末端后消失
+  .layout-root .el-table[data-scrollable="true"]:not([data-scrolled="true"]):not([data-end="true"]) {
+    &::after {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30; // 高于 EP 表格内部单元格/滚动容器层叠（订单等宽表实测 z8 仍被压，需到 30）
+      display: block; // 覆盖上方 .page-table::after 隐藏 EP 边框线的 display:none
+      width: 36px;
+      pointer-events: none;
+      content: "";
+      // 终点色提前到 72%，右缘形成足够宽的近白过渡，柔化被切的文字而不是硬切
+      background: linear-gradient(to right, transparent 0%, var(--content-bg) 72%);
+    }
+
+    // 右滑箭头用 border 画 chevron（不依赖 › 字符在表格字体栈里的字形回退）
+    &::before {
+      position: absolute;
+      top: 50%;
+      right: 12px;
+      bottom: auto; // 覆盖 EP .el-table::before 底部边框线自带的 bottom:0
+      left: auto; // 覆盖 EP 自带的 left:0；否则 left+right+固定 width 过度约束，LTR 忽略 right，箭头跑到左缘
+      z-index: 31; // 高于渐隐层，避免被同层级后绘制的 ::after 盖住
+      display: block; // 覆盖 .page-table::before 的 display:none
+      width: 9px;
+      height: 9px;
+      pointer-events: none;
+      content: "";
+      border-top: 2px solid var(--el-text-color-secondary);
+      border-right: 2px solid var(--el-text-color-secondary);
+      transform: translateY(-50%) rotate(45deg);
+    }
+  }
+
+  // 用户向右滚动后冻结末列（操作列），底色/层级口径与平板一致
+  .layout-root .el-table[data-scrolled="true"] {
+    .el-table__header-wrapper th.el-table__cell:last-child {
+      position: sticky;
+      right: 0;
+      z-index: 3;
+      background-color: var(--el-table-header-bg-color, var(--el-fill-color-light));
+      box-shadow: var(--shadow-sticky-col);
+    }
+
+    .el-table__body-wrapper td.el-table__cell:last-child {
+      position: sticky;
+      right: 0;
+      z-index: 2;
+      background-color: var(--el-table-tr-bg-color, var(--el-table-bg-color, var(--el-bg-color)));
+      box-shadow: var(--shadow-sticky-col);
+    }
+
+    .el-table__body tr:hover > td.el-table__cell:last-child {
+      background-color: var(--el-table-row-hover-bg-color, var(--el-fill-color-light));
+    }
+
+    &.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell:last-child {
+      background-color: var(--el-table-striped-bg-color, var(--el-fill-color-lighter));
+    }
+  }
+}
+
+/*
+ * 统计卡行（财务/客户等页 el-row.stat-row > el-col > .stat-card）：
+ * ≥768 默认按 el-col-sm-6 一行 4 列，平板竖屏/窄窗每卡仅百余 px，标签竖排、金额被裁。
+ * 768–1279 降为一行 2 列给足宽度，并用 row-gap 补两行之间的垂直间距；
+ * ≥1280 桌面仍 4 列，≤767 手机沿用页面既有的 xs=12 两列（实测可读，不覆盖）。
+ */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .layout-root .stat-row {
+    row-gap: var(--space-3);
+  }
+
+  .layout-root .stat-row .el-col {
+    max-width: 50%;
+    flex: 0 0 50%;
   }
 }

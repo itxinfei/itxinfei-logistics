@@ -20,6 +20,12 @@ $pad: 8px;
   min-height: 0;
   padding: $pad;
   background: var(--page-bg);
+
+  // grid 子项默认 min-width:auto，长单号/长标签会把轨道撑破后被外层 overflow 裁掉；
+  // 统一允许收缩到 0，配合轨道 minmax(0,1fr) 与行内 ellipsis，右侧内容不再被切
+  > * {
+    min-width: 0;
+  }
 }
 
 // 卡片内紧凑错误态：去掉大图标与大留白，只留文案 + 重试
@@ -48,7 +54,7 @@ $pad: 8px;
 // Stat cards
 .dash-stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: $gap;
 
   &__skeleton {
@@ -166,6 +172,8 @@ $pad: 8px;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
+  // grid/flex 子项允许收缩，长内容不撑破卡片轨道
+  min-width: 0;
   min-height: 0;
   @extend %card;
 
@@ -204,6 +212,7 @@ $pad: 8px;
 
   &__body {
     flex: 1 1 auto;
+    min-width: 0;
     min-height: 0;
     padding: var(--space-2) var(--space-4) var(--space-2);
     overflow-y: auto;
@@ -227,22 +236,54 @@ $pad: 8px;
 .dash-chart {
   display: grid;
   // 首行趋势图与任务状态环各占一半（原 3fr:1.15fr，环图过窄趋势图过宽）
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: $gap;
   min-height: 0;
 
   // 第二行（三桶 + 排行）等宽，避免进度条被拉得过宽
   &--half {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
   // 后台关掉其中一个图表时单图占满整行
   &.is-single {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   &__skeleton {
     padding: var(--space-1) var(--space-1);
+  }
+}
+
+// 任务环图：HTML 中心总数覆盖层，垂直锚点 38% 与 series.center 保持一致
+.dash-pie-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.dash-pie-center {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+
+  &__label {
+    font-size: var(--font-tip);
+    color: var(--el-text-color-secondary);
+    white-space: nowrap;
+  }
+
+  &__value {
+    font-size: var(--font-hero);
+    font-weight: 700;
+    color: var(--el-text-color-primary);
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -317,13 +358,13 @@ $pad: 8px;
 
 .dash-bottom {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: $gap;
   min-height: 0;
 
   // 后台关掉其中一张卡时单卡占满，不留半屏空白
   &.is-single {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -432,32 +473,44 @@ $pad: 8px;
 }
 
 // Responsive
+// 平板与窄屏（≤1200，覆盖 1024 / 820 / 777）：桌面那套「.dash 锁一屏高度 + 四行 fr 分配 +
+// 列表卡 body 内部滚动」是为 1366×768 一屏收口设计的；宽度收窄后每块被压成小滚动窗，
+// 长单号/时长把卡片撑破又被 overflow 裁掉。此档改为整页自然流：行高自适应、图表与底部全部单列、
+// 列表 body 取消内部滚动交由 .layout-content 统一滚动；图表卡给确定高度，ECharts height:100% 才有参照。
 @media (max-width: 1200px) {
+  .dash {
+    grid-template-rows: auto;
+    height: auto;
+  }
+
   .dash-stats {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 992px) {
-  .dash-chart {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .dash-chart,
+  .dash-chart--half,
   .dash-bottom {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dash-chart .card {
+    min-height: 280px;
+  }
+
+  // 待办/告警都在 .dash-bottom 内：取消卡片内部滚动，5 条完整展开，
+  // 避免触摸端嵌套滚动以及右侧时长被裁切
+  .dash-bottom .card__body {
+    overflow: visible;
   }
 }
 
 @media (max-width: 768px) {
   /**
-   * 竖屏一屏放不下四段：原来 grid-template-rows 按 1366×768 分配高度 + height: 100%，
-   * 折到手机后每行只剩几十像素，ECharts 被压成一纸条（图例压轴线、x 轴标签糊成一团）。
-   * 窄屏改为行高自适应 + 整页自然滚动，图表卡片各给一个固定高度底，ECharts 的 height: 100% 才有参照。
+   * 手机竖屏沿用自然流：收紧间距、图表卡高度降到 240，避免 ECharts 被压成一纸条
+   * （图例压轴线、x 轴标签糊成一团）。
    */
   .dash {
-    grid-template-rows: auto;
     gap: var(--space-2);
-    height: auto;
     padding: var(--space-2);
   }
 
@@ -465,24 +518,76 @@ $pad: 8px;
     min-height: 240px;
   }
 
+  // 手机统计卡单列（平板 769–1200 仍保持两列）
+  .dash-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   /**
-   * 待处理订单行：19 位单号 + 商户名挤在约 141px 里只能显示一半，补位靠 tooltip——
-   * 而手机触屏没有 hover，等于看不到完整单号。窄屏让标题独占一行自然折行，
-   * 状态标签与等待时长落到第二行。
+   * 待处理订单 / 告警行：窄屏 flex 收缩链会失效，长文本与右侧时长挤在同一行重叠、
+   * 顶出卡片被裁。改用显式 grid：主文本独占一行可折行，标签与时长收进首/次行两端，
+   * 不再依赖 min-width 的 flex 收缩。
    */
   .todo-row {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: var(--space-4) minmax(0, 1fr) auto;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+    align-items: center;
+  }
+
+  .todo-row__icon--pending {
+    grid-column: 1;
+    grid-row: 1;
   }
 
   .todo-row__title {
-    flex: 1 1 auto;
-    min-width: calc(100% - var(--space-8));
+    grid-column: 2 / -1;
+    grid-row: 1;
+    min-width: 0;
     overflow: visible;
     white-space: normal;
-    word-break: break-all;
+    overflow-wrap: anywhere;
   }
 
-  .dash-stats {
-    grid-template-columns: 1fr;
+  .todo-row__tag {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .todo-row__wait {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: end;
+  }
+
+  .feed__item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+    align-items: center;
+  }
+
+  .feed__tag {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  .feed__time {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .feed__text {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-width: 0;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }

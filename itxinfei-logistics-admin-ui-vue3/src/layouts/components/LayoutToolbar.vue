@@ -1,7 +1,7 @@
 <template>
   <div :class="['layout-toolbar', toolbarToneClass]">
     <template v-if="isDesktop">
-      <div class="layout-toolbar__item layout-toolbar__item--search">
+      <div class="layout-toolbar__item layout-toolbar__item--search layout-toolbar__item--hide-narrow">
         <CommandPalette />
       </div>
 
@@ -9,11 +9,11 @@
         <Fullscreen />
       </div>
 
-      <div class="layout-toolbar__item">
+      <div class="layout-toolbar__item layout-toolbar__item--hide-medium">
         <SizeSelect />
       </div>
 
-      <div class="layout-toolbar__item">
+      <div class="layout-toolbar__item layout-toolbar__item--hide-medium">
         <LangSelect />
       </div>
 
@@ -257,6 +257,24 @@ function handleSettingsClick() {
     &:hover {
       background: transparent;
     }
+  }
+}
+
+/* 平板/窄窗精简右侧操作区，给顶部面包屑让出宽度（桌面 ≥1280 不受影响）：
+   ≤1100 隐藏低频的尺寸/语言切换与问候文字（只留头像）；≤900 再隐藏最宽的菜单搜索框。 */
+@media (max-width: 1100px) {
+  .layout-toolbar__item--hide-medium {
+    display: none;
+  }
+
+  .layout-user__name {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .layout-toolbar__item--hide-narrow {
+    display: none;
   }
 }
 

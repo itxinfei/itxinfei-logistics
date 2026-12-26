@@ -1,6 +1,6 @@
 <template>
   <div class="layout-navbar">
-    <div class="flex-y-center">
+    <div class="flex-y-center layout-navbar__left">
       <Hamburger :is-active="sidebarState.opened" @toggle-click="sidebarState.toggle" />
       <div class="layout-navbar__crumb">
         <Breadcrumb />
@@ -62,13 +62,19 @@ onMounted(() => {
   background-color: var(--content-bg);
   border-bottom: 1px solid var(--card-border);
 
-  &__crumb {
-    display: flex;
-    align-items: center;
+  &__left {
+    flex: 1 1 auto;
     min-width: 0;
   }
 
+  &__crumb {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
   &__actions {
+    flex-shrink: 0;
     display: flex;
     gap: var(--space-2);
     align-items: center;

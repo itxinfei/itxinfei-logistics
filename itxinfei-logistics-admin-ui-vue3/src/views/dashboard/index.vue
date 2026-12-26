@@ -31,6 +31,7 @@
       <ChartTaskPie
         v-if="panels.taskPie"
         :options="taskPieOptions"
+        :total="taskTotal"
         :loading="overviewLoading"
         :error="overviewError"
         :empty="taskPieEmpty"
@@ -310,11 +311,15 @@ const taskPieEmpty = computed(() => {
   return counts.length === 0 || counts.every((item) => !item.value);
 });
 
+// 环心 HTML 覆盖层展示的任务总数（与环图各分类求和同源）
+const taskTotal = computed(() =>
+  (overview.taskStatusCounts ?? []).reduce((sum, item) => sum + (item.value ?? 0), 0),
+);
+
 // 运输任务五态环形图（中文名后端给出，前端按状态语义配色：待执行橙 / 执行中红 / 已完成绿 / 已取消中性 / 异常深红）
 // 颜色跟状态含义走，不再按数组顺序硬塞，避免"已完成是橙色、异常是灰色"这种反直觉配色
 const taskPieOptions = computed<EChartsOption>(() => {
   const textSecondary = getCssVar("--el-text-color-secondary", "#909399");
-  const textPrimary = getCssVar("--el-text-color-primary", "#1d2129");
   const taskStatusColors = [
     getCssVar("--el-color-warning", "#ff7d00"),
     getCssVar("--el-color-primary", "#CC0029"),
@@ -354,36 +359,12 @@ const taskPieOptions = computed<EChartsOption>(() => {
       },
     },
     color: taskStatusColors,
-    graphic: [
-      // 中心文字三段：环心下移到 38% 给两行图例让位，三段文字按环心比例排布
-      {
-        type: "text",
-        left: "center",
-        top: "24%",
-        style: { text: "任务总数", fontSize: 12, fill: textSecondary, textAlign: "center" },
-      },
-      {
-        type: "text",
-        left: "center",
-        top: "31%",
-        style: { text: String(total), fontSize: 22, fontWeight: 700, fill: textPrimary, textAlign: "center" },
-      },
-      {
-        type: "text",
-        left: "center",
-        top: "45%",
-        style: {
-          text: `今日新增 ${Number(overview.todayTaskCount) || 0}`,
-          fontSize: 12,
-          fill: textSecondary,
-          textAlign: "center",
-        },
-      },
-    ],
+    // 中心总数改由 chart-task-pie.vue 的 HTML 覆盖层渲染（两行），这里不再放 graphic 文字，
+    // 避免桌面矮画布（实测约 489×133）下多行文字与圆环交叠
     series: [
       {
         type: "pie",
-        radius: ["44%", "60%"],
+        radius: ["50%", "66%"],
         center: ["50%", "38%"],
         avoidLabelOverlap: true,
         emphasis: { scaleSize: 4, itemStyle: { shadowBlur: 12, shadowColor: "rgba(0,0,0,0.15)" } },
@@ -445,7 +426,9 @@ function renderTrend(points: OrderTrendPoint[]) {
       axisLabel: {
         fontSize: 12,
         color: textSecondary,
-        interval: dense ? 1 : 0,
+        // 近 7 天在手机窄屏也会挤：auto 让 ECharts 按绘图宽度自动抽稀，hideOverlap 兜底隐藏重叠标签
+        interval: dense ? 1 : "auto",
+        hideOverlap: true,
         rotate: dense ? 35 : 0,
         // alignMinLabel/alignMaxLabel：让首尾日期标签分别"左/右对齐"到各自刻度，
         // 不再以刻度为中心向两侧各探出半字宽。否则真实字体下末尾标签半宽(~18px)被

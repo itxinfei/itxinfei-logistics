@@ -26,6 +26,8 @@ import { useSse } from "@/utils/sse";
 import { useDictStoreHook } from "@/stores/dict";
 import { useSiteStoreHook } from "@/stores/site";
 import { setupDemo } from "@/demo";
+// 平板宽表横滚后吸附末列的滚动状态接线（副作用模块，配合 page.scss 平板档）
+import "@/utils/table-sticky";
 
 const app = createApp(App);
 

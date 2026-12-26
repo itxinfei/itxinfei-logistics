@@ -290,12 +290,34 @@
   }
 }
 
-/* 折叠态：菜单只剩图标，缩进台阶必须让位给居中图标，避免图标被 padding 顶偏 */
+/* 折叠态：菜单只剩图标，缩进台阶必须让位给居中图标，避免图标被 padding 顶偏。
+   基础规则给了 padding:0 16px、图标 margin-right:8px；只清左 padding 时，flex 居中的是
+   「图标 + 右 margin + 右 padding」盒，实测 54px 栏内图标中心落在 x=15（栏中心应为 27），视觉左偏。
+   故左右 padding 一起清零、折叠态图标右间距清零。 */
 .layout-root .layout-sidebar .el-menu--collapse {
   .menu-node > .el-menu-item,
   .menu-node > .el-sub-menu > .el-sub-menu__title {
     justify-content: center;
-    padding-left: 0;
+    padding: 0;
+
+    .layout-menu-icon {
+      margin-right: 0;
+    }
+  }
+}
+
+/* 仪表盘底部留白：右下角有悬浮控件栈——演示站「重置演示数据」胶囊（#xf-demo-reset，
+   仅 demo 首页，bottom:16、高约 40）与回到顶部钮（仪表盘页由 LayoutMain 抬到 bottom:64 避让）。
+   桌面 >1200 锁一屏不滚动、回到顶部不出现，留 56 仅避让重置胶囊；
+   ≤1200 改整页自然流可滚动，留白加大到 112，保证滚到底时最后一张卡末行不被两个悬浮钮压住。
+   ≤640 重置钮自身隐藏，但回到顶部仍在，故留白不归零。生产构建无重置钮，留白同样服务回到顶部。 */
+.layout-content:has(.dash) {
+  padding-bottom: calc(var(--space-8) + var(--space-4) + var(--space-2));
+}
+
+@media (max-width: 1200px) {
+  .layout-content:has(.dash) {
+    padding-bottom: calc(var(--space-10) * 2 + var(--space-4));
   }
 }
 
@@ -363,4 +385,30 @@ html.sidebar-color-blue .layout-root.layout--mix .layout-sidebar .el-menu {
     }
   }
 }
+/* 顶部面包屑：导航左侧收缩链生效后，面包屑保持单行、当前页超长省略，
+   避免 768–1279 平板/窄窗被右侧操作区挤压成中文逐字竖排；≤900 只留当前页。 */
+.layout-navbar .app-breadcrumb {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+
+  .el-breadcrumb__item {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .el-breadcrumb__item:last-child {
+    overflow: hidden;
+
+    .el-breadcrumb__inner {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
 /* stylelint-enable no-descending-specificity */
