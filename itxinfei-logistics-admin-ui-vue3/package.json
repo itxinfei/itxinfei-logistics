@@ -75,7 +75,7 @@
     "qs": "6.15.3",
     "sortablejs": "1.15.7",
     "tesseract.js": "7.0.0",
-    "vue": "3.5.46",
+    "vue": "3.5.48",
     "vue-draggable-plus": "0.6.1",
     "vue-i18n": "11.4.8",
     "vue-router": "5.6.0",
@@ -128,7 +128,7 @@
     "unocss": "66.7.5",
     "unplugin-auto-import": "21.1.0",
     "unplugin-vue-components": "32.1.0",
-    "vite": "8.4.1",
+    "vite": "8.4.6",
     "vite-plugin-mock-dev-server": "2.4.2",
     "vue-eslint-parser": "10.4.1",
     "vue-tsc": "3.3.14"
