@@ -18,9 +18,13 @@
       <text>加载中…</text>
     </view>
 
-    <view v-else-if="loadError && !complaints.length" class="empty">
-      <u-empty mode="network" text="工单加载失败，请稍后重试" />
-    </view>
+    <!-- 网络/接口失败用统一 StatusBlock（u-empty 内置 network 插图在当前版本缺失，会把模式名渲染成大字） -->
+    <StatusBlock
+      v-else-if="loadError && !complaints.length"
+      state="fail"
+      message="工单加载失败，请稍后重试"
+      @retry="load"
+    />
 
     <view v-else-if="complaints.length" class="card">
       <view v-for="c in complaints" :key="c.id" class="complaint-item" @click="goDetail(c.id)">
@@ -51,6 +55,7 @@
 <script setup>
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
+import StatusBlock from '../../../components/StatusBlock.vue'
 import {
   myComplaints,
   complaintTypeLabel,

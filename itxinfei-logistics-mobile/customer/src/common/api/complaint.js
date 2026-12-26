@@ -53,7 +53,8 @@ export function complaintTypeLabel(v) {
 }
 
 export function complaintStatusText(s) {
-  return COMPLAINT_STATUS_LABELS[s] || '处理中'
+  // 未知/缺失状态不能兜底成「处理中」，否则异常空壳数据会伪装成进行中的工单
+  return COMPLAINT_STATUS_LABELS[s] || '—'
 }
 
 export function complaintStatusTagType(s) {
