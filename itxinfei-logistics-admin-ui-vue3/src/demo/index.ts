@@ -148,8 +148,11 @@ const demoAdapter: AxiosAdapter = async (config) => {
     }
   } else {
     const body = hit && "data" in hit ? hit.data : {};
+    // 登录/登出是认证会话动作而非业务数据改动，不应提示“改动不会保留”
+    const isAuthAction = /\/api\/auth\/(anno\/)?(login|logout)$/.test(urlPath);
     const isWrite =
       method !== "get" &&
+      !isAuthAction &&
       !/\/page$|\/list$|\/options$|\/orderMsg$|\/export|\/tree$/.test(urlPath);
     // 真落库的模块（订单）由页面自己提示成功，这里只对"看起来成功、其实没存"的模块补一句说明
     if (isWrite) {
