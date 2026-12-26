@@ -270,8 +270,8 @@ public class WorkSignCompensationServiceImpl implements IWorkSignCompensationSer
         }
         // C20 部分签收：签收态且 0<实收<计划 → PARTIAL_RECEIVED；否则维持全签/拒收
         boolean partial = signed
-                && row.getReceivedCount() != null && row.getPlanQuantity() != null
-                && row.getPlanQuantity() > 0
+                && row.getReceivedCount() != null && row.getReceivedCount() > 0
+                && row.getPlanQuantity() != null && row.getPlanQuantity() > 0
                 && row.getReceivedCount() < row.getPlanQuantity();
         int signTarget;
         if (!signed) {

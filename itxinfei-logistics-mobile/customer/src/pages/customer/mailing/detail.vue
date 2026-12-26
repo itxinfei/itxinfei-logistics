@@ -57,6 +57,15 @@
             {{ detail.signStatus === 2 ? '拒收' : detail.signStatus === 4 ? '部分签收' : '已签收' }}
           </text>
         </view>
+        <!-- C20 部分签收：实收/计划件数与少签原因（后端权威计划件数，不信前端上报） -->
+        <view v-if="receivedPlanText" class="info-row">
+          <text class="info-label">实收件数</text>
+          <text class="info-value">{{ receivedPlanText }}</text>
+        </view>
+        <view v-if="detail.partialReason" class="info-row">
+          <text class="info-label">少签原因</text>
+          <text class="info-value">{{ detail.partialReason }}</text>
+        </view>
         <view v-if="detail.signRemark" class="info-row">
           <text class="info-label">{{ detail.signStatus === 2 ? '拒收原因' : '签收备注' }}</text>
           <text class="info-value">{{ detail.signRemark }}</text>
@@ -255,6 +264,13 @@ const canPay = computed(() => detail.value && detail.value.status === 1);
 const canPickup = computed(() => detail.value && detail.value.customerStatus === '待自取');
 // 取件二维码内容：orderId:pickupCode，与后端 PICKUP_VERIFY 载荷对齐
 const pickupQrValue = computed(() => `${id.value || ''}:${detail.value?.pickupCode || ''}`);
+// C20 部分签收件数展示：实收与计划都有时显示「实收 X / 计划 Y 件」，缺项只展示已知值
+const receivedPlanText = computed(() => {
+  const d = detail.value;
+  if (!d || d.receivedCount == null) return '';
+  if (d.planQuantity != null) return `实收 ${d.receivedCount} / 计划 ${d.planQuantity} 件`;
+  return `实收 ${d.receivedCount} 件`;
+});
 
 // 三态出口：加载中 / 失败（带诊断文案与重试）/ 不存在（无重试意义）/ 正常
 const detailState = computed(() =>

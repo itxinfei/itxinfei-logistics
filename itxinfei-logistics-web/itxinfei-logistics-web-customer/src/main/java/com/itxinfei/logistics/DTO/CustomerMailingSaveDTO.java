@@ -3,6 +3,8 @@ package com.itxinfei.logistics.DTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
+import java.time.LocalTime;
+
 @Data
 @Schema(description = "寄件保存入参")
 public class CustomerMailingSaveDTO {
@@ -10,7 +12,21 @@ public class CustomerMailingSaveDTO {
     private String sendAddress;
     @Schema(description = "收件方地址簿id")
     private String receiptAddress;
-    @Schema(description = "取件时间")
+    /**
+     * 取件时段开始时间（C24，同一天内 HH:mm，须早于 pickupEndTime）
+     */
+    @Schema(description = "取件时段开始时间 HH:mm")
+    private LocalTime pickupStartTime;
+    /**
+     * 取件时段结束时间（C24，同一天内 HH:mm，须晚于 pickupStartTime）
+     */
+    @Schema(description = "取件时段结束时间 HH:mm")
+    private LocalTime pickupEndTime;
+    /**
+     * 旧版字符串取件时间（过渡兼容，如 "HH:mm-HH:mm" 或 "yyyy-MM-dd HH:mm"）；新客户端请传两个 LocalTime
+     */
+    @Deprecated
+    @Schema(description = "旧版取件时间字符串（过渡兼容）")
     private String pickUpTime;
     @Schema(description = "取件方式")
     private Integer pickupType;

@@ -643,18 +643,18 @@ public class CourierController {
     @Operation(summary = "妥投")
     @Parameters({
             @Parameter(name = "tranOrderId", description = "运单号", required = true, example = ""),
-            @Parameter(name = "status", description = "状态 1签收 0拒收", required = true, example = "")
+            @Parameter(name = "status", description = "状态 1签收 2部分签收（兼容旧规格，映射为签收+部分签收判定） 0拒收", required = true, example = "")
     })
     @ResponseBody
     @PutMapping("delivered/{tranOrderId}/{status}")
     public Result delivered(@PathVariable("tranOrderId") String tranOrderId, @PathVariable("status") String status,
                             @RequestBody(required = false) DeliveredSignDTO body) {
         log.info("妥投 运单号：{} ，{}", tranOrderId, status);
-        // 状态白名单：仅支持 "1"签收、"0"拒收，其余直接拒绝
-        if (!"1".equals(status) && !"0".equals(status)) {
-            return Result.error(400, "妥投状态只支持 1签收 0拒收");
+        // 状态白名单：支持 "1"签收、"2"部分签收（《87》§SPEC-4.2 D-2 拍板补码，映射 status=1+partial）、"0"拒收
+        if (!"1".equals(status) && !"2".equals(status) && !"0".equals(status)) {
+            return Result.error(400, "妥投状态只支持 1签收 2部分签收 0拒收");
         }
-        boolean state = "1".equals(status); // 1签收 0拒收
+        boolean state = !"0".equals(status); // 1/2 签收，0 拒收
         // 条件必填（跨字段校验按模块既有风格在方法开头手写，不引入校验器；@Size 契约见 DeliveredSignDTO）：
         // 旧版 App 不带 body 时 body 为 null，同样按缺失凭证拒绝
         // 照片 URL 先剔空白元素再计数（防 null/空串落库后前端破图）；过滤后的列表供后续落库与必填判定共用
@@ -730,15 +730,29 @@ public class CourierController {
             }
         }
         // ===== C20 部分签收判定（orderId 可得后执行；plan_quantity 取后端 SUM(oms_order_cargo.quantity)，不信客户端上报，87 红线） =====
+        boolean partialRequested = "2".equals(status);
         boolean partial = false;
         Integer planQty = null;
         Integer recvQty = null;
         String partialReason = null;
-        if (state && body != null && body.getReceivedCount() != null && body.getReceivedCount() > 0) {
-            recvQty = body.getReceivedCount();
-            partialReason = StringUtils.trimToNull(body.getPartialReason());
-            planQty = backendCargoPlanQty(orderId);
-            if (planQty != null && planQty > 0) {
+        if (state) {
+            Integer reportedPlanQty = body == null ? null : body.getPlanQuantity();
+            Integer reportedRecvQty = body == null ? null : body.getReceivedCount();
+            if (reportedRecvQty != null && reportedRecvQty <= 0) {
+                return Result.error(400, "实收件数必须大于0");
+            }
+            if (partialRequested && reportedRecvQty == null) {
+                return Result.error(400, "部分签收必须填写实收件数");
+            }
+            if (reportedRecvQty != null) {
+                recvQty = reportedRecvQty;
+                partialReason = StringUtils.trimToNull(body.getPartialReason());
+                planQty = backendCargoPlanQty(orderId);
+                // D-1：App 申报的 planQuantity 不参与比例计算，只做差异告警留痕
+                if (reportedPlanQty != null && !reportedPlanQty.equals(planQty)) {
+                    log.warn("[C20部分签收] App 申报计划件数与后端基准不一致，以后端为准: orderId={}, appPlan={}, backendPlan={}",
+                            orderId, reportedPlanQty, planQty);
+                }
                 if (recvQty > planQty) {
                     return Result.error(400, "实收件数不能大于计划件数");
                 }
@@ -747,9 +761,10 @@ public class CourierController {
                     if (partialReason == null) {
                         return Result.error(400, "部分签收必须填写原因");
                     }
+                } else if (partialRequested) {
+                    return Result.error(400, "实收件数等于计划件数，请按全签提交");
                 }
             }
-            // planQty 为空(无货物明细/Feign 降级)或相等：无少件基准，按全签处理（保守，绝不误标部分签收）
         }
         // ===== 校验通过，写三方状态：开关开 → work 补偿编排；关 → BFF 本地三连写（灰度回退口径） =====
         if (signCompensationEnabled) {
@@ -1033,16 +1048,22 @@ public class CourierController {
 
     /**
      * C20（b）：取订单货物总件数作**后端权威计划件数**（87 红线，不信客户端上报）。
-     * 经 orderFeign.getCargoQuantity → oms SUM(oms_order_cargo.quantity)；降级/无值返回 null（调用方按全签保守处理）。
+     * 经 orderFeign.getCargoQuantity → oms SUM(oms_order_cargo.quantity)；
+     * 无货物明细或 Feign 降级时按《87》§7.1 兜底基准 1 并告警（实收 1 判全签，绝不误标部分签收）。
      */
     private Integer backendCargoPlanQty(String orderId) {
         try {
             Result r = orderFeign.getCargoQuantity(orderId);
             Object data = r == null ? null : r.get("data");
-            return data instanceof Number ? ((Number) data).intValue() : null;
+            Integer qty = data instanceof Number ? ((Number) data).intValue() : null;
+            if (qty == null || qty <= 0) {
+                log.warn("[C20部分签收] 订单无有效货物件数，按基准1兜底: orderId={}, raw={}", orderId, data);
+                return 1;
+            }
+            return qty;
         } catch (Exception e) {
-            log.warn("[C20部分签收] 取后端货物件数失败，按无计划基准处理（不判部分签收）: orderId={}", orderId, e);
-            return null;
+            log.warn("[C20部分签收] 取后端货物件数失败，按基准1兜底: orderId={}", orderId, e);
+            return 1;
         }
     }
 

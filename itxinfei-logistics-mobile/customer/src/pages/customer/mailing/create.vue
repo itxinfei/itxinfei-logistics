@@ -52,11 +52,11 @@
             </u-radio-group>
           </view>
         </u-form-item>
-        <u-form-item prop="pickUpTime" :borderBottom="false">
-          <view id="field-pickUpTime" class="form-row" @click="showTimePicker = true">
+        <u-form-item prop="pickupStartTime" :borderBottom="false">
+          <view id="field-pickupStartTime" class="form-row" @click="showTimePicker = true">
             <text class="form-label t-body">取件时间</text>
             <view class="time-picker">
-              <text class="time-value t-body">{{ form.pickUpTime || '选择时间段（如 09:00-18:00）' }}</text>
+              <text class="time-value t-body">{{ pickupTimeText || '选择时间段（如 09:00-18:00）' }}</text>
               <u-icon name="clock" color="var(--c-text-3)" size="18" />
             </view>
           </view>
@@ -238,7 +238,9 @@ const againNeedPick = ref(false);
 const form = reactive({
   sendAddress: '',
   receiptAddress: '',
-  pickUpTime: '',
+  // C24：两段 LocalTime（HH:mm），同一天内 start < end
+  pickupStartTime: '',
+  pickupEndTime: '',
   pickupType: 2, // 1网点自寄 2上门取件
   deliveryMode: 1, // 1送上门 2自提点自取（VLG-03，对应 oms delivery_mode）
   pickupOrgId: '',
@@ -251,7 +253,7 @@ const form = reactive({
 const rules = {
   sendAddress: [{ required: true, message: '请选择发件地址', trigger: ['change', 'blur'] }],
   receiptAddress: [{ required: true, message: '请选择收件地址', trigger: ['change', 'blur'] }],
-  pickUpTime: [{ required: true, message: '请选择取件时间', trigger: ['change', 'blur'] }],
+  pickupStartTime: [{ required: true, message: '请选择取件时间', trigger: ['change', 'blur'] }],
   goodsType: [{ required: true, message: '请选择物品类型', trigger: ['change', 'blur'] }],
   goodsName: [{ required: true, message: '请填写物品名称', trigger: ['change', 'blur'] }],
   goodsWeight: [{ required: true, message: '请填写物品重量', trigger: ['change', 'blur'] }],
@@ -358,7 +360,7 @@ const scheduleCalc = debounce(calcPrice, 300);
 watch(
   () => [
     form.sendAddress, form.receiptAddress, form.pickupType, form.payMethod,
-    form.pickUpTime, form.goodsType, form.goodsName, form.goodsWeight,
+    form.pickupStartTime, form.pickupEndTime, form.goodsType, form.goodsName, form.goodsWeight,
   ],
   () => scheduleCalc()
 );
@@ -377,9 +379,22 @@ watch(recvVillageId, (villageId, old) => {
   if (form.deliveryMode === 2) loadPickupPoints(villageId);
 });
 
+// C24：前端展示文案由两段 LocalTime 派生，提交时只传 pickupStartTime / pickupEndTime
+const pickupTimeText = computed(() =>
+  form.pickupStartTime && form.pickupEndTime ? `${form.pickupStartTime}-${form.pickupEndTime}` : ''
+);
+
 const onTimeConfirm = (e) => {
   const values = e.value || [];
-  if (values.length === 2 && values[0] && values[1]) form.pickUpTime = `${values[0]}-${values[1]}`;
+  if (values.length === 2 && values[0] && values[1]) {
+    if (values[0] >= values[1]) {
+      uni.showToast({ title: '开始时间须早于结束时间', icon: 'none' });
+      showTimePicker.value = false;
+      return;
+    }
+    form.pickupStartTime = values[0];
+    form.pickupEndTime = values[1];
+  }
   showTimePicker.value = false;
 };
 const onGoodsConfirm = (e) => {

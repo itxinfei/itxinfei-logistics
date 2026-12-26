@@ -136,8 +136,13 @@ public class OrderInternalController {
             if (orderId == null) {
                 return Result.error(400, "orderId 须为数字");
             }
-            // plan_quantity 后端权威：SUM(oms_order_cargo.quantity)，不信客户端上报（87 红线）
-            int planQty = orderCargoService.sumQuantityByOrderId(orderId);
+            // plan_quantity 后端权威：SUM(oms_order_cargo.quantity)，不信客户端上报（87 红线）；
+            // 无货物明细按《87》§7.1 兜底 1，与 courier 侧同口径
+            int rawPlanQty = orderCargoService.sumQuantityByOrderId(orderId);
+            int planQty = rawPlanQty > 0 ? rawPlanQty : 1;
+            if (rawPlanQty <= 0) {
+                log.warn("[部分核减] 订单无有效货物件数，按基准1兜底: orderId={}", orderId);
+            }
             int recvQty = Integer.parseInt(String.valueOf(body.get("receivedCount")));
             Object opId = body.get("operatorId");
             Long operatorId = opId == null || String.valueOf(opId).isBlank()

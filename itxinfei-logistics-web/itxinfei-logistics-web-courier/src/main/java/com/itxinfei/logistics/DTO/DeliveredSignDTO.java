@@ -12,8 +12,9 @@ import java.util.List;
  * 条件必填规则在 CourierController.delivered 方法开头手写校验（web-courier 模块无 bean validation 触发先例，
  * 故本类不声明校验注解，约束以控制器手写为准）：</p>
  * <ul>
- *     <li>status=1 签收：默认要求 {@link #signSignature} 必填（非空白）；配置
+ *     <li>status=1 签收 / 2 部分签收（映射 status=1 + partial）：默认要求 {@link #signSignature} 必填（非空白）；配置
  *         {@code pod.sign.required-mode=ANY_OF_PHOTO_SIGNATURE} 时放宽为「签名或现场照片至少其一」</li>
+ *     <li>status=2 部分签收：{@link #receivedCount} 与 {@link #partialReason} 必填，且实收必须小于后端计划件数</li>
  *     <li>status=0 拒收：{@link #signRemark} 必填（非空白，即拒收原因）</li>
  *     <li>{@link #signPictures} 过滤空白元素后最多 3 个；签名图/备注最长 500 字符</li>
  *     <li>{@link #signLng}/{@link #signLat}/{@link #signTime} 选填，由移动端上报，落库供结构化追溯</li>
@@ -57,18 +58,19 @@ public class DeliveredSignDTO implements Serializable {
     private String signTime;
 
     /**
-     * 计划件数（C20 部分签收基准；选填，快递员按面单录入；缺省视为全量签收）
+     * 计划件数（C20；选填，仅用于差异告警留痕，不参与判定与结算比例；
+     * 权威基准为后端 SUM(oms_order_cargo.quantity)）
      */
     private Integer planQuantity;
 
     /**
-     * 实收件数（C20；0 &lt; receivedCount &lt; planQuantity 判为部分签收。本字段仅承载入参，
-     * 判定与写库留批②-2，批②-1 不接业务）
+     * 实收件数（C20；0 &lt; receivedCount &lt; 后端 planQuantity 判为部分签收；
+     * 传 0/负数、大于后端计划、或 status=2 未传均返回 400）
      */
     private Integer receivedCount;
 
     /**
-     * 部分签收原因（C20；实收少于计划时必填，校验留批②-2）
+     * 部分签收原因（C20；实收少于计划时必填，一期自由文本）
      */
     private String partialReason;
 }

@@ -17,6 +17,7 @@ import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.component.MemberIdentityResolver;
 import com.itxinfei.logistics.component.OrderAccess;
 import com.itxinfei.logistics.util.CustomerRx;
+import com.itxinfei.logistics.util.PickupTimeValidator;
 import com.itxinfei.logistics.DTO.MemberDTO;
 import com.itxinfei.logistics.DTO.base.GoodsTypeDto;
 import com.itxinfei.logistics.enums.OrderDeliveryMode;
@@ -260,6 +261,8 @@ public class MailingController {
         log.info("预估总价：{}", entity);
         // 预估也要校验收发地址归属本人，先解析会员身份；禁用会员在此即被拦截（USR-01）
         MemberDTO activeMember = memberIdentityResolver.requireActiveMember();
+        // C24：取件时段契约前置校验，非法入参在写任何数据前即 400
+        PickupTimeValidator.parse(entity.getPickupStartTime(), entity.getPickupEndTime(), entity.getPickUpTime());
         String memberId = activeMember.getId();
         OrderDTO orderAddDto = buildOrderAndPrice(entity, memberId);
         log.info("结果：{}", orderAddDto);
@@ -289,6 +292,8 @@ public class MailingController {
         log.info("下单：{}", entity);
         // 认证账号 ID 解析为会员雪花 ID，订单归属会员而非认证账号；禁用会员拒绝下单（USR-01）
         MemberDTO activeMember = memberIdentityResolver.requireActiveMember();
+        // C24：取件时段契约前置校验，拦截发生在 orderFeign.save 之前，避免留下半截订单
+        PickupTimeValidator.parse(entity.getPickupStartTime(), entity.getPickupEndTime(), entity.getPickUpTime());
         String memberId = activeMember.getId();
 
         // 获取地址详细信息
@@ -390,10 +395,9 @@ public class MailingController {
         pickupDispatchTaskDTO.setCreateTime(LocalDateTime.now());
         pickupDispatchTaskDTO.setOrgId(parseId(agencyId));
         pickupDispatchTaskDTO.setCourierId(parseId(courierId));
-        // 取件时间只取 HH:mm 用于预计上门时间。原 split("-")+split(":") 写法对标准格式
-        // "2026-10-12 21:30"（split 后第二段是 "10" 无冒号）直接数组越界，下单在任务创建前崩溃。
-        // 统一走 resolvePickupTime：正则提取时:分；解析不出时回退 2 小时后。
-        LocalDateTime pickupDateTime = resolvePickupTime(entity.getPickUpTime());
+        // C24 取件时段：由 PickupTimeValidator 统一校验，取当日结束时刻作为预计上门时间；
+        // 老客户端未传任何时段字段时回退 2 小时后，不断单。
+        LocalDateTime pickupDateTime = resolvePickupTime(entity);
         pickupDispatchTaskDTO.setEstimatedStartTime(LocalDateTime.now());
         pickupDispatchTaskDTO.setEstimatedEndTime(DateUtils.shanghaiToUTC(pickupDateTime));
         if (StringUtils.isNotBlank(courierId)) {
@@ -853,6 +857,8 @@ public class MailingController {
 
         // 归属校验唯一入口：非本人订单直接拒绝（订单不存在 400 / 越权 403）
         OrderDTO order = orderAccess.requireOwned(id);
+        // C24：取件时段契约前置校验，拦截发生在改价/改单之前
+        PickupTimeValidator.parse(entity.getPickupStartTime(), entity.getPickupEndTime(), entity.getPickUpTime());
         log.info("原订单 id:{} result：{}", id, order);
         String oldSenderCountId = order.getSenderCountyId();
         String oldSendAdress = order.getSenderAddress();
@@ -967,8 +973,8 @@ public class MailingController {
                 pickupDispatchTaskDTO.setOrgId(parseId(agencyId));
                 pickupDispatchTaskDTO.setCourierId(parseId(courierId));
                 pickupDispatchTaskDTO.setOrgId(parseId(agencyId));
-                // 与下单口径一致：正则取 HH:mm，解析失败回退 2 小时后（原 split("-") 对标准格式必越界）
-                LocalDateTime pickupDateTime = resolvePickupTime(entity.getPickUpTime());
+                // 与下单口径一致：C24 取件时段结束时刻，未传回退 2 小时后（原 split("-") 对标准格式必越界）
+                LocalDateTime pickupDateTime = resolvePickupTime(entity);
                 log.info("预计取件时间：{}  {}", pickupDateTime, LocalDateTime.now());
                 pickupDispatchTaskDTO.setEstimatedStartTime(LocalDateTime.now());
                 pickupDispatchTaskDTO.setEstimatedEndTime(DateUtils.shanghaiToUTC(pickupDateTime));
@@ -994,8 +1000,8 @@ public class MailingController {
             pickupDispatchTaskDTO.setOrgId(parseId(agencyId));
             pickupDispatchTaskDTO.setCourierId(parseId(courierId));
             pickupDispatchTaskDTO.setOrgId(parseId(agencyId));
-            // 与下单口径一致：正则取 HH:mm，解析失败回退 2 小时后（原 split("-") 对标准格式必越界）
-            LocalDateTime pickupDateTime = resolvePickupTime(entity.getPickUpTime());
+            // 与下单口径一致：C24 取件时段结束时刻，未传回退 2 小时后（原 split("-") 对标准格式必越界）
+            LocalDateTime pickupDateTime = resolvePickupTime(entity);
             pickupDispatchTaskDTO.setEstimatedStartTime(LocalDateTime.now());
             pickupDispatchTaskDTO.setEstimatedEndTime(DateUtils.shanghaiToUTC(pickupDateTime));
             if (StringUtils.isNotBlank(courierId)) {
@@ -1336,6 +1342,15 @@ public class MailingController {
             builder.signStatus(taskPickupDispatchPushDTO.getSignStatus());
             builder.signRemark(taskPickupDispatchPushDTO.getSignRemark());
             builder.signPictures(parseSignPictures(taskPickupDispatchPushDTO.getSignPictures()));
+            // C20 部分签收：实收/计划/原因/时间透传给客户端，计划件数缺失时按订单货物汇总兜底
+            builder.receivedCount(taskPickupDispatchPushDTO.getReceivedCount());
+            Integer planQty = taskPickupDispatchPushDTO.getPlanQuantity();
+            if (planQty == null || planQty <= 0) {
+                planQty = backendCargoPlanQty(id);
+            }
+            builder.planQuantity(planQty);
+            builder.partialReason(taskPickupDispatchPushDTO.getPartialReason());
+            builder.partialSignTime(taskPickupDispatchPushDTO.getPartialSignTime());
         }
         // 运单号
         TransportOrderDTO transportOrderDTO = transportOrderFeign.findByOrderId(Long.valueOf(orderDTO.getId()));
@@ -1363,23 +1378,11 @@ public class MailingController {
     }
 
     /**
-     * 取件时间解析：只取 HH:mm 用于预计上门时间。
-     *
-     * <p>标准格式为 {@code yyyy-MM-dd HH:mm}；历史写法 {@code split("-")[1].split(":")} 对标准格式必越界，
-     * 改为正则提取时:分，解析不出回退 2 小时后（下单/改单三处共用同一口径）。</p>
+     * 取件时段 → 预计上门结束时间（C24）：统一委托 {@link PickupTimeValidator}，
+     * 与 C10 ETA 共用「当日上门」时效口径；全字段未传时回落 2 小时后（下单/改单三处共用）。
      */
-    private LocalDateTime resolvePickupTime(String pickUpTime) {
-        LocalDateTime fallback = LocalDateTime.now().plusHours(2);
-        java.util.regex.Matcher matcher = java.util.regex.Pattern
-                .compile("(\\d{1,2}):(\\d{2})").matcher(StringUtils.defaultString(pickUpTime));
-        if (matcher.find()) {
-            int hour = Integer.parseInt(matcher.group(1));
-            int minute = Integer.parseInt(matcher.group(2));
-            if (hour <= 23 && minute <= 59) {
-                return LocalDateTime.now().withHour(hour).withMinute(minute).withSecond(0);
-            }
-        }
-        return fallback;
+    private LocalDateTime resolvePickupTime(CustomerMailingSaveDTO entity) {
+        return PickupTimeValidator.resolveEstimatedEnd(entity);
     }
 
     /**
@@ -1632,6 +1635,21 @@ public class MailingController {
             return urls == null ? null : new ArrayList<>(Arrays.asList(urls));
         } catch (Exception e) {
             log.warn("[签收凭证] 客户详情签收照片JSON解析失败，按无照片处理: {}", signPicturesJson, e);
+            return null;
+        }
+    }
+
+    /**
+     * C20 部分签收展示兜底：派件任务未落 plan_quantity 时，取订单货物总件数（后端权威源）。
+     * 仅用于展示，异常返回 null，不阻断订单详情。
+     */
+    private Integer backendCargoPlanQty(String orderId) {
+        try {
+            Result r = orderFeign.getCargoQuantity(orderId);
+            Object data = r == null ? null : r.get("data");
+            return data instanceof Number ? ((Number) data).intValue() : null;
+        } catch (Exception e) {
+            log.warn("[C20部分签收] 客户详情取订单货物件数失败，按无计划基准展示: orderId={}", orderId, e);
             return null;
         }
     }

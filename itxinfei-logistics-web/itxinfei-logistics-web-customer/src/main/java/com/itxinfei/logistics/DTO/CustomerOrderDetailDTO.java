@@ -39,7 +39,7 @@ public class CustomerOrderDetailDTO {
     private LocalDateTime cancelTime;
 
     /**
-     * 签收状态：1签收 2拒收（来自派件任务 sign_status）
+     * 签收状态：1签收 2拒收 4部分签收（来自派件任务 sign_status）
      */
     private Integer signStatus;
 
@@ -52,6 +52,26 @@ public class CustomerOrderDetailDTO {
      * 签收备注/拒收原因（签收=备注，拒收时为拒收原因）
      */
     private String signRemark;
+
+    /**
+     * C20 部分签收：实收件数（来自派件任务 received_count）
+     */
+    private Integer receivedCount;
+
+    /**
+     * C20 部分签收：计划件数（优先派件任务 plan_quantity，缺失时取订单货物汇总）
+     */
+    private Integer planQuantity;
+
+    /**
+     * C20 部分签收：少签原因（来自派件任务 partial_reason）
+     */
+    private String partialReason;
+
+    /**
+     * C20 部分签收：部分签收时间（来自派件任务 partial_sign_time）
+     */
+    private LocalDateTime partialSignTime;
 
     /**
      * 姓名
