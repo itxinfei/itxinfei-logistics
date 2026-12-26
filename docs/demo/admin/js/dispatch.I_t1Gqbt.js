@@ -1,1 +1,0 @@
-import{w as e}from"./index.CrcZHyms.js";var t=`/api/manager/dispatch`,n={board(n){return e({url:`${t}/board/page`,method:`post`,params:{currentAgencyId:n}})},line(n,r){return e({url:`${t}/line/${n}/${r}`,method:`get`})},assign(n){return e({url:`${t}/assign`,method:`post`,data:n})}};export{n as t};

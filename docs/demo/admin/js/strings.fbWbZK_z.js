@@ -1,0 +1,1 @@
+import{Vs as e}from"./index.D5td2YN0.js";var t=(e=``)=>e.replace(/[|\\{}()[\]^$+*?.]/g,`\\$&`).replace(/-/g,`\\x2d`),n=t=>e(t);export{t as n,n as t};
