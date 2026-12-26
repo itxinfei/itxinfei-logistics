@@ -105,14 +105,19 @@ public class PickupDispatchDTO implements Serializable {
     public PickupDispatchDTO(TaskPickupDispatchDTO item, Map<Long, TransportOrderDTO> tranOrderMap, Map<String, OrderDTO> orderMap, Map<Long, AreaDTO> areaMap) {
         OrderDTO order = orderMap.get(String.valueOf(item.getOrderId()));
         log.info("构建快递员取件任务：{},{}", item.getOrderId(), order);
+        // 订单查无或下游降级时按「空信息」组装，不能抛 NPE 让整页 500（R-web-courier-002）
+        final boolean orderMissing = order == null;
+        if (orderMissing) {
+            log.warn("取件任务关联订单缺失，降级为空信息返回：taskId={}, orderId={}", item.getId(), item.getOrderId());
+        }
         this.id = String.valueOf(item.getId());
         this.orderNumber = String.valueOf(item.getOrderId());
         TransportOrderDTO tranOrder = tranOrderMap.get(item.getOrderId());
         this.tranOrderId = tranOrder != null ? String.valueOf(tranOrder.getId()) : "";
         this.taskType = item.getTaskType();
         this.status = item.getStatus();
-        this.receiver = order.getReceiverName();
-        this.sender = order.getSenderName();
+        this.receiver = orderMissing ? "" : order.getReceiverName();
+        this.sender = orderMissing ? "" : order.getSenderName();
         this.estimatedTime = item.getEstimatedEndTime();
         this.actualTime = item.getActualEndTime();
         if (estimatedTime != null) {
@@ -125,19 +130,15 @@ public class PickupDispatchDTO implements Serializable {
             this.finishTime = 0L;
         }
 
-        // 发件人地址
-        this.senderAddress = "";
-        this.senderAddress += areaMap.get(parseLong(order.getSenderProvinceId())) == null ? "" : areaMap.get(parseLong(order.getSenderProvinceId())).getName();
-        this.senderAddress += areaMap.get(parseLong(order.getSenderCityId())) == null ? "" : areaMap.get(parseLong(order.getSenderCityId())).getName();
-        this.senderAddress += areaMap.get(parseLong(order.getSenderCountyId())) == null ? "" : areaMap.get(parseLong(order.getSenderCountyId())).getName();
-        this.senderAddress += order.getSenderAddress();
+        // 发件人地址（订单缺失时整体留空）
+        this.senderAddress = orderMissing ? ""
+                : buildAreaAddress(areaMap, order.getSenderProvinceId(), order.getSenderCityId(),
+                        order.getSenderCountyId(), order.getSenderAddress());
 
         // 收件人地址
-        this.receiverAddress = "";
-        this.receiverAddress += areaMap.get(parseLong(order.getReceiverProvinceId())) == null ? "" : areaMap.get(parseLong(order.getReceiverProvinceId())).getName();
-        this.receiverAddress += areaMap.get(parseLong(order.getReceiverCityId())) == null ? "" : areaMap.get(parseLong(order.getReceiverCityId())).getName();
-        this.receiverAddress += areaMap.get(parseLong(order.getReceiverCountyId())) == null ? "" : areaMap.get(parseLong(order.getReceiverCountyId())).getName();
-        this.receiverAddress += order.getReceiverAddress();
+        this.receiverAddress = orderMissing ? ""
+                : buildAreaAddress(areaMap, order.getReceiverProvinceId(), order.getReceiverCityId(),
+                        order.getReceiverCountyId(), order.getReceiverAddress());
 
         if (taskType == PickupDispatchTaskType.PICKUP.getCode()) {
             // 发件人地址
@@ -158,5 +159,24 @@ public class PickupDispatchDTO implements Serializable {
             }
         }
         return null;
+    }
+
+    /**
+     * 拼接「省 + 市 + 区 + 详细地址」，任一级区划未命中只跳过该级，不产生字面 "null"（R-web-courier-002）。
+     */
+    private String buildAreaAddress(Map<Long, AreaDTO> areaMap, String provinceId, String cityId,
+                                    String countyId, String detail) {
+        StringBuilder sb = new StringBuilder();
+        appendAreaName(sb, areaMap, parseLong(provinceId));
+        appendAreaName(sb, areaMap, parseLong(cityId));
+        appendAreaName(sb, areaMap, parseLong(countyId));
+        return sb.append(detail == null ? "" : detail).toString();
+    }
+
+    private static void appendAreaName(StringBuilder sb, Map<Long, AreaDTO> areaMap, Long areaId) {
+        AreaDTO area = areaId == null ? null : areaMap.get(areaId);
+        if (area != null && area.getName() != null) {
+            sb.append(area.getName());
+        }
     }
 }

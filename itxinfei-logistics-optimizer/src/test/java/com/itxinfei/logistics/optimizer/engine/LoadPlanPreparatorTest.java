@@ -90,4 +90,40 @@ class LoadPlanPreparatorTest {
                 .isInstanceOf(OptimizerRequestException.class)
                 .hasMessageContaining("订单数量超过求解上限");
     }
+
+    @Test
+    void shouldRejectOversizedEpochMinutes() {
+        // R-opt-003：epoch 分钟量级错误（如把毫秒当分钟）必须拒绝，不能喂给 MIP 乘法
+        LoadVehicleInput oversized = new LoadVehicleInput("V1", "TRIPS-001", "DRIVER-001", "TRUCK-4M2",
+                true, true, true, 100d, 10d, 100d, 1,
+                2_000_000_000L, null, null, null, null);
+        SolveLoadPlanRequest request = OptimizerTestFixtures.request(
+                List.of(OptimizerTestFixtures.order("O1", 1, 1d, 1d)),
+                List.of(oversized),
+                EngineName.RULE,
+                true
+        );
+
+        assertThatThrownBy(() -> preparator.prepare(request))
+                .isInstanceOf(OptimizerRequestException.class)
+                .hasMessageContaining("departureTimeMinutes");
+    }
+
+    @Test
+    void shouldRejectOversizedTravelMinutes() {
+        // R-opt-003：单程耗时上限比 epoch 更紧（约 1.9 年），同样不允许天文值
+        LoadVehicleInput oversized = new LoadVehicleInput("V1", "TRIPS-001", "DRIVER-001", "TRUCK-4M2",
+                true, true, true, 100d, 10d, 100d, 1,
+                null, 2_000_000, null, null, null);
+        SolveLoadPlanRequest request = OptimizerTestFixtures.request(
+                List.of(OptimizerTestFixtures.order("O1", 1, 1d, 1d)),
+                List.of(oversized),
+                EngineName.RULE,
+                true
+        );
+
+        assertThatThrownBy(() -> preparator.prepare(request))
+                .isInstanceOf(OptimizerRequestException.class)
+                .hasMessageContaining("estimatedTravelMinutes");
+    }
 }

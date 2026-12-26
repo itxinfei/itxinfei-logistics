@@ -123,6 +123,11 @@ public class LoadPlanPreparator {
             }
             requireFiniteRange("allowableLoadKg", vehicle.allowableLoadKg(), MAX_VEHICLE_CAPACITY);
             requireFiniteRange("allowableVolumeM3", vehicle.allowableVolumeM3(), MAX_VEHICLE_CAPACITY);
+            // 时间字段允许 null（=该维度不约束），但给了就必须落在合理量级，
+            // 否则超大值参与 slack 上界乘法会溢出成错误约束（R-opt-003）
+            requireTimeRange("departureTimeMinutes", vehicle.departureTimeMinutes(), MAX_EPOCH_MINUTES);
+            requireTimeRange("estimatedTravelMinutes", vehicle.estimatedTravelMinutes(), MAX_TRAVEL_MINUTES);
+            requireTimeRange("maxArrivalMinutes", vehicle.maxArrivalMinutes(), MAX_EPOCH_MINUTES);
             boolean available = !Boolean.FALSE.equals(vehicle.available());
             boolean gpsOnline = !Boolean.FALSE.equals(vehicle.gpsOnline());
             boolean licenseValid = !Boolean.FALSE.equals(vehicle.licenseValid());
@@ -151,9 +156,31 @@ public class LoadPlanPreparator {
     /** 单车容量上限（kg/m3 共用同一量级）。 */
     private static final double MAX_VEHICLE_CAPACITY = 1_000_000d;
 
+    /**
+     * epoch 分钟上限（发车/最晚到达）：约 1902 年，足够覆盖任何真实时间戳，
+     * 又能挡掉「把毫秒/微秒当分钟」这类量级错误进入 MIP 乘法。
+     */
+    private static final long MAX_EPOCH_MINUTES = 1_000_000_000L;
+
+    /** 单程耗时上限（分钟，非 epoch）：约 1.9 年。 */
+    private static final long MAX_TRAVEL_MINUTES = 1_000_000L;
+
     private static void requireFiniteRange(String field, Double value, double max) {
         if (value == null || !Double.isFinite(value) || value <= 0 || value > max) {
             throw new OptimizerRequestException(field + " 必须在 (0, " + max + "] 区间且为有限值，实际=" + value);
+        }
+    }
+
+    /**
+     * 时间字段范围校验：null 表示该维度不约束（合法），非 null 时须落在 [0, max]。
+     */
+    private static void requireTimeRange(String field, Number value, long max) {
+        if (value == null) {
+            return;
+        }
+        long actual = value.longValue();
+        if (actual < 0 || actual > max) {
+            throw new OptimizerRequestException(field + " 必须在 [0, " + max + "] 区间，实际=" + actual);
         }
     }
 
