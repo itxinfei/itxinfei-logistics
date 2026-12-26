@@ -4,6 +4,7 @@ import com.itxinfei.logistics.common.interceptor.OrgScopeCleanupInterceptor;
 import com.itxinfei.logistics.common.interceptor.SameTokenAuthInterceptor;
 import com.itxinfei.logistics.common.operationlog.OperLogRecorder;
 import com.itxinfei.logistics.interceptor.OperLogInterceptor;
+import com.itxinfei.logistics.interceptor.UserIdentityInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -36,6 +37,11 @@ public class SameTokenConfigure implements WebMvcConfigurer {
                 .excludePathPatterns("/actuator/**", "/favicon.ico", "/error",
                         "/swagger-ui/**", "/v3/api-docs/**", "/webjars/**",
                         "/pay/callback/**", "/mock/**");
+        // R-oms-authz-002：统一身份兜底（缺 userid 头即 401），替代 19 份私有 denyIfNoIdentity() 的漏网面；
+        // 系统态路径走 UserIdentityInterceptor 自身白名单（/internal/**、回调、mock、匿名分享页等）
+        registry.addInterceptor(new UserIdentityInterceptor())
+                .addPathPatterns("/**")
+                .excludePathPatterns(UserIdentityInterceptor.EXCLUDE_PATH_PATTERNS.toArray(String[]::new));
         // FEAT-022：请求结束清理组织数据范围 ThreadLocal，防止线程复用串号（必须在最后一次 DB 访问之后）
         registry.addInterceptor(new OrgScopeCleanupInterceptor()).addPathPatterns("/**");
         // 写请求审计（FEAT-023）：POST/PUT/DELETE 落 OPER 日志，失败不影响业务

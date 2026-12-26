@@ -120,10 +120,11 @@ public class DriverSettlementServiceImpl extends ServiceImpl<DriverSettlementMap
         try {
             baseMapper.insert(settlement);
         } catch (DuplicateKeyException e) {
-            // uk_settle_no：取号已原子化，仍兜底并发/历史数据撞号，转成业务提示而不是 500
-            log.info("司机结算单并发建单触发唯一键: settleNo={}, driverId={}",
-                    settlement.getSettleNo(), driverId);
-            throw new IllegalArgumentException("结算单号冲突，请重试");
+            // uk_tenant_driver_period：同司机同账期的并发建单由库级唯一键兜底（R-work-006）；
+            // uk_settle_no：取号已原子化，仍兜底并发/历史撞号。两者都转业务提示而不是 500
+            log.info("司机结算单并发建单触发唯一键: settleNo={}, driverId={}, period={}~{}",
+                    settlement.getSettleNo(), driverId, periodStart, periodEnd);
+            throw new IllegalArgumentException("该司机在此账期已有结算单，请勿重复提交");
         }
 
         List<DriverSettlementDetail> details = new ArrayList<>(jobs.size());

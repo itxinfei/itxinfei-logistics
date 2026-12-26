@@ -6,13 +6,10 @@ import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.handler.TenantLineHandler;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
+import com.itxinfei.logistics.common.context.TenantResolver;
 import net.sf.jsqlparser.expression.LongValue;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.util.StringUtils;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
-
 import java.util.Set;
 
 /**
@@ -64,30 +61,18 @@ public class MybatisPlusConfigure {
         interceptor.addInnerInterceptor(new TenantLineInnerInterceptor(new TenantLineHandler() {
             @Override
             public net.sf.jsqlparser.expression.Expression getTenantId() {
-                // 1. 登录态：token-session
+                // 1. 登录态：token-session（沿用历史口径，session 优先；非法值落入 common 解析）
                 try {
                     Object tenantId = StpUtil.getTokenSession().get(SESSION_TENANT_ID);
-                    if (tenantId instanceof Number number) {
+                    if (tenantId instanceof Number number && number.longValue() > 0) {
                         return new LongValue(number.longValue());
                     }
                 } catch (Exception ignore) {
-                    // 未登录（内部免登录请求）转下方 header 解析
+                    // 未登录（内部免登录请求）转 common 解析
                 }
-                // 2. 内部 Feign 请求：上游透传的 tenantId 头
-                try {
-                    ServletRequestAttributes attributes =
-                            (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-                    if (attributes != null) {
-                        String header = attributes.getRequest().getHeader(TENANT_HEADER);
-                        if (StringUtils.hasText(header)) {
-                            return new LongValue(Long.parseLong(header.trim()));
-                        }
-                    }
-                } catch (Exception ignore) {
-                    // 头缺失或格式异常，回落 0
-                }
-                // 取不到租户时回落 0，不泄露任何租户数据
-                return new LongValue(0L);
+                // 2. 统一到 common TenantResolver（R-auth-cfg-001）：
+                //    header（含异步快照）→ 正数校验 → strict 拦截；非严格模式仍回落 0，行为与切换前一致
+                return new LongValue(TenantResolver.getTenantId());
             }
 
             @Override

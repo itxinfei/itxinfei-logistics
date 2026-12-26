@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 public class ShareLinkFeignFallback implements ShareLinkFeign {
 
     @Override
-    public Result create(Long orderId, Integer expireHours, Integer maxViews, Long operatorId) {
+    public Result create(Long orderId, Integer expireHours, Integer maxViews) {
         log.error("远程调用 itxinfei-logistics-oms 失败: /share/link（orderId={}）", orderId);
         return Result.error("服务降级，分享链接未生成");
     }

@@ -1,8 +1,6 @@
 package com.itxinfei.logistics.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import cn.dev33.satoken.stp.StpUtil;
-import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.ShareLinkFeign;
 import io.swagger.v3.oas.annotations.Operation;
@@ -42,9 +40,8 @@ public class ManagerShareLinkController {
     public Result create(@RequestParam("orderId") Long orderId,
                          @RequestParam(value = "expireHours", required = false) Integer expireHours,
                          @RequestParam(value = "maxViews", required = false) Integer maxViews) {
-        // 操作人取当前登录用户：撤销审计要能追到人，不让前端传；登录态串统一走 IdUtils
-        Long operatorId = StpUtil.isLogin() ? IdUtils.parseOrNull(StpUtil.getLoginIdAsString()) : null;
-        return Result.ok().put("data", shareLinkFeign.create(orderId, expireHours, maxViews, operatorId));
+        // 操作人由 oms 从网关注入的 userid 头解析（R-oms-authz-002），BFF 不再计算/透传 operatorId
+        return Result.ok().put("data", shareLinkFeign.create(orderId, expireHours, maxViews));
     }
 
     @Operation(summary = "订单分享链接列表")

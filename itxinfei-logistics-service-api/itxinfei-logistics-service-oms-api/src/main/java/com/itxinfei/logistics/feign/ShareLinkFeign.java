@@ -19,11 +19,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Hidden
 public interface ShareLinkFeign {
 
+    /**
+     * 操作人不再作为入参：oms 侧从网关注入的 userid 头解析（R-oms-authz-002），调用方传了也不生效。
+     */
     @PostMapping("")
     Result create(@RequestParam("orderId") Long orderId,
                   @RequestParam(value = "expireHours", required = false) Integer expireHours,
-                  @RequestParam(value = "maxViews", required = false) Integer maxViews,
-                  @RequestParam(value = "operatorId", required = false) Long operatorId);
+                  @RequestParam(value = "maxViews", required = false) Integer maxViews);
 
     @GetMapping("/list")
     Result list(@RequestParam("orderId") Long orderId);
