@@ -1,0 +1,1 @@
+import{w as e}from"./index.BPeBTqwO.js";var t=`/api/manager/dashboard`,n={getOverview(){return e({url:`${t}/overview`,method:`get`})},getTrend(n=7){return e({url:`${t}/trend`,method:`get`,params:{days:n}})},getTodo(n=5){return e({url:`${t}/todo`,method:`get`,params:{limit:n}})},getBigScreenSummary(){return e({url:`${t}/bigscreen/summary`,method:`get`})}};export{n as t};

@@ -1,0 +1,1 @@
+import{S as e}from"./index.BPeBTqwO.js";function t(t,n){let r=[];try{r=e().getDictItems(t)}catch{return n}return r.length?n.map(e=>{let t=r.find(t=>String(t.value)===String(e.value));if(!t)return e;let n={...e,label:t.label};return t.tagType&&(n.type=t.tagType),n}):n}export{t};
