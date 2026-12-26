@@ -29,15 +29,29 @@
       </view>
     </view>
 
-    <!-- 进行中订单：加载中 / 成功 / 失败三态，失败给可见文案与重试 -->
-    <view class="card count-card">
+    <!-- 进行中订单：整卡可点进运单列表；加载/成功/失败三态，失败重试按钮阻止冒泡 -->
+    <view
+      class="card count-card"
+      hover-class="count-card-hover"
+      :hover-stay-time="80"
+      role="button"
+      aria-label="查看进行中的订单"
+      @click="goMailingList"
+    >
       <view class="count-main">
         <text class="t-aux">进行中的订单</text>
         <text class="t-display count-num">{{ countText }}</text>
       </view>
       <view class="count-side">
-        <text class="t-tip" :class="{ 'is-error': countFailed }">{{ countState }}</text>
-        <u-button v-if="countFailed" type="primary" plain size="mini" text="重试" @click="loadCount" />
+        <template v-if="countFailed">
+          <text class="t-tip is-error">{{ countState }}</text>
+          <u-button type="primary" plain size="mini" text="重试" @click.stop="loadCount" />
+        </template>
+        <text v-else-if="countLoading" class="t-tip">{{ countState }}</text>
+        <view v-else class="count-link">
+          <text class="count-link-text">查看全部</text>
+          <u-icon name="arrow-right" size="13" color="var(--c-primary)"></u-icon>
+        </view>
       </view>
     </view>
 
@@ -225,10 +239,17 @@ onShow(() => {
 .search-row .u-input { flex: 1; margin-right: var(--s-2); }
 .search-row .u-button { flex-shrink: 0; }
 .count-card { display: flex; justify-content: space-between; align-items: center; }
+.count-card-hover { background: var(--c-primary-light); }
 .count-main { display: flex; flex-direction: column; }
 .count-num { margin-top: var(--s-1); }
 .count-side { display: flex; flex-direction: column; align-items: flex-end; }
 .count-side .u-button { margin-top: var(--s-2); }
+.count-link { display: inline-flex; align-items: center; }
+.count-link-text {
+  font-size: var(--f-aux);
+  color: var(--c-primary);
+  margin-right: var(--s-1);
+}
 .is-error { color: var(--c-error); }
 .offline-bar {
   display: flex;

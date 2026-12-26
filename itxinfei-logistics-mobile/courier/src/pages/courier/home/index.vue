@@ -1,5 +1,5 @@
 <template>
-  <view class="page">
+  <view class="page courier-home">
     <!-- 中性标题区：品牌 + 问候；不再用红渐变 hero 承载白字 -->
     <view class="home-head">
       <text class="head-brand t-aux">心飞物流 · 快递员工作台</text>
@@ -58,25 +58,41 @@
       <OfflineQueueIndicator :count="staffPending" @open-detail="goOfflineCenter" />
     </view>
 
-    <!-- 扫单快捷入口：交接、异常上报直达，不与主扫码按钮争主视觉 -->
-    <view class="quick-scan-row">
-      <u-button size="mini" plain type="primary" text="扫单交接" @click="onScanHandover"></u-button>
-      <u-button size="mini" plain type="primary" text="扫单报异常" @click="onScanException"></u-button>
+    <!-- 常用功能：原“扫单交接/异常”按钮行与三宫格合并为一张宫格卡，动作与处理函数不变 -->
+    <view class="card func-card">
+      <text class="func-title">常用功能</text>
+      <view class="func-grid">
+        <view class="func-item" hover-class="func-item-hover" @click="goTab('pages/courier/task/list')">
+          <view class="func-icon"><u-icon name="list" size="24" color="var(--c-primary)"></u-icon></view>
+          <text class="func-text">我的任务</text>
+        </view>
+        <view class="func-item" hover-class="func-item-hover" @click="onScanHandover">
+          <view class="func-icon"><u-icon name="scan" size="24" color="var(--c-primary)"></u-icon></view>
+          <text class="func-text">扫单交接</text>
+        </view>
+        <view class="func-item" hover-class="func-item-hover" @click="goWarehousing">
+          <view class="func-icon"><u-icon name="grid" size="24" color="var(--c-primary)"></u-icon></view>
+          <text class="func-text">批量入库</text>
+        </view>
+        <view class="func-item" hover-class="func-item-hover" @click="onScanException">
+          <view class="func-icon"><u-icon name="error-circle" size="24" color="var(--c-primary)"></u-icon></view>
+          <text class="func-text">扫单报异常</text>
+        </view>
+        <view class="func-item" hover-class="func-item-hover" @click="goStats">
+          <view class="func-icon"><u-icon name="star" size="24" color="var(--c-primary)"></u-icon></view>
+          <text class="func-text">绩效统计</text>
+        </view>
+      </view>
     </view>
 
-    <!-- 其余入口降为次要宫格，不与扫码争主视觉 -->
-    <view class="entry-grid">
-      <view class="entry" @click="goTab('pages/courier/task/list')">
-        <view class="entry-icon"><u-icon name="list" size="24" color="var(--c-primary)"></u-icon></view>
-        <text class="entry-text">我的任务</text>
-      </view>
-      <view class="entry" @click="goStats">
-        <view class="entry-icon"><u-icon name="star" size="24" color="var(--c-primary)"></u-icon></view>
-        <text class="entry-text">绩效统计</text>
-      </view>
-      <view class="entry" @click="goWarehousing">
-        <view class="entry-icon"><u-icon name="grid" size="24" color="var(--c-primary)"></u-icon></view>
-        <text class="entry-text">批量入库</text>
+    <!-- 作业流程指引：纯说明，四步均对应上方真实功能，不编造业务数据 -->
+    <view class="card flow-card">
+      <text class="func-title">作业流程</text>
+      <view class="flow-steps">
+        <view class="flow-step"><text class="flow-no">1</text><text class="flow-text">扫码接单，验视揽收</text></view>
+        <view class="flow-step"><text class="flow-no">2</text><text class="flow-text">批量入库或扫单交接</text></view>
+        <view class="flow-step"><text class="flow-no">3</text><text class="flow-text">末端签收 / 身份证核验</text></view>
+        <view class="flow-step"><text class="flow-no">4</text><text class="flow-text">异常件扫码上报留痕</text></view>
       </view>
     </view>
 
@@ -335,22 +351,40 @@ onShow(() => {
   justify-content: flex-end;
   margin-bottom: var(--s-4);
 }
-.quick-scan-row {
-  display: flex;
-  gap: var(--s-3);
-  margin-top: var(--s-3);
+/* tabBar 根页：补足底部原生栏 + 安全区高度，避免新增卡片滚到底时被遮挡（与客户首页同口径） */
+.courier-home {
+  padding-bottom: calc(var(--tabbar-h) + var(--s-6) + env(safe-area-inset-bottom));
 }
-.quick-scan-row > * { flex: 1; }
-.entry-grid { display: flex; justify-content: space-around; margin-top: var(--s-3); }
-.entry {
-  flex: 1;
+/* 常用功能宫格：3 列 flex 负边距，兼容小程序端（grid/gap 基准不稳，沿用客户首页方案） */
+.func-title {
+  display: block;
+  font-size: var(--f-sub);
+  font-weight: var(--fw-semibold);
+  color: var(--c-text-1);
+  margin-bottom: var(--s-4);
+}
+.func-grid {
+  display: flex;
+  flex-wrap: wrap;
+  margin: calc(var(--s-3) / -2);
+}
+.func-item {
+  flex: 0 0 calc(33% - var(--s-3));
+  margin: calc(var(--s-3) / 2);
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  transition: transform 100ms var(--ease-out);
+  justify-content: center;
+  padding: var(--s-4) 0;
+  border-radius: var(--r-md);
+  transition: transform 100ms var(--ease-out), background-color 150ms ease;
 }
-.entry:active { transform: scale(var(--tap-scale)); }
-.entry-icon {
+.func-item-hover {
+  transform: scale(var(--tap-scale));
+  background: var(--c-primary-light);
+}
+.func-icon {
   width: var(--s-13);
   height: var(--s-13);
   border-radius: var(--r-md);
@@ -358,10 +392,35 @@ onShow(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+  margin-bottom: var(--s-2);
 }
-.entry-text {
+.func-text {
+  margin-top: var(--s-1);
   font-size: var(--f-aux);
   color: var(--c-text-2);
-  margin-top: var(--s-2);
+  text-align: center;
+}
+/* 作业流程指引 */
+.flow-steps { display: flex; flex-direction: column; gap: var(--s-3); }
+.flow-step { display: flex; align-items: center; gap: var(--s-3); }
+.flow-no {
+  flex-shrink: 0;
+  width: var(--s-6);
+  height: var(--s-6);
+  border-radius: var(--r-round);
+  background: var(--c-primary-light);
+  color: var(--c-primary);
+  font-size: var(--f-tip);
+  font-weight: var(--fw-semibold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.flow-text {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: var(--f-aux);
+  line-height: var(--lh-body);
+  color: var(--c-text-2);
 }
 </style>

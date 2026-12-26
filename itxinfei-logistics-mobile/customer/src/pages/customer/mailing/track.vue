@@ -45,6 +45,31 @@
           <text class="panel-value">{{ statusInfo(orderStatus).label }}</text>
         </view>
       </view>
+
+      <!-- 物流轨迹时间线：倒序展示全部节点；字段做多来源兜底，兼容真实后端与演示 mock -->
+      <view v-if="timeline.length" class="card track-timeline">
+        <text class="timeline-title">轨迹详情</text>
+        <view class="tl-list">
+          <view
+            v-for="(node, idx) in timeline"
+            :key="(node.time || '') + '-' + idx"
+            class="tl-item"
+            :class="{ 'is-latest': idx === 0 }"
+          >
+            <view class="tl-axis">
+              <view class="tl-dot"></view>
+              <view v-if="idx < timeline.length - 1" class="tl-line"></view>
+            </view>
+            <view class="tl-body">
+              <view class="tl-head">
+                <text class="tl-msg">{{ node.msg }}</text>
+                <text v-if="node.time" class="tl-time">{{ node.time }}</text>
+              </view>
+              <text v-if="node.location" class="tl-location">{{ node.location }}</text>
+            </view>
+          </view>
+        </view>
+      </view>
     </template>
   </view>
 </template>
@@ -103,6 +128,23 @@ const startPolling = () => {
 };
 
 const hasTrack = computed(() => tracks.value && tracks.value.length > 0);
+
+// 时间线倒序（最新在上）；只做映射副本，不改动 tracks 原数组——地图 markers/polyline 仍按正序坐标
+const timeline = computed(() => {
+  const list = Array.isArray(tracks.value) ? tracks.value : [];
+  return list
+    .map((t) => ({
+      time: t.time || t.trackTime || t.createTime || '',
+      location: t.location || t.address || t.siteName || t.stationName || '',
+      msg:
+        t.msg
+        || t.content
+        || t.desc
+        || t.statusText
+        || (t.status !== undefined && t.status !== null ? statusInfo(t.status).label : '轨迹更新'),
+    }))
+    .reverse();
+});
 
 // 轨迹点（后端 WGS84）→ 地图点（GCJ-02）
 const points = computed(() => {
@@ -227,4 +269,73 @@ onShow(() => {
 }
 .panel-label { color: var(--c-text-3); }
 .panel-value { color: var(--c-text-1); }
+/* 轨迹时间线卡片：与上方概览卡同一边距节奏 */
+.track-timeline {
+  margin: 0 var(--s-6) var(--s-8);
+  padding: var(--s-6);
+}
+.timeline-title {
+  display: block;
+  font-size: var(--f-sub);
+  font-weight: var(--fw-semibold);
+  color: var(--c-text-1);
+  margin-bottom: var(--s-4);
+}
+.tl-list { display: flex; flex-direction: column; }
+.tl-item { display: flex; align-items: stretch; }
+.tl-axis {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--s-5);
+  flex-shrink: 0;
+}
+.tl-dot {
+  width: var(--s-3);
+  height: var(--s-3);
+  border-radius: var(--r-round);
+  background: var(--c-text-4);
+  margin-top: var(--s-1);
+  flex-shrink: 0;
+}
+.tl-line {
+  flex: 1;
+  width: 2rpx;
+  min-height: var(--s-6);
+  background: var(--c-border);
+  margin: var(--s-1) 0;
+}
+.tl-body {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 0 var(--s-5) var(--s-3);
+}
+.tl-item:last-child .tl-body { padding-bottom: 0; }
+.tl-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-3);
+}
+.tl-msg { font-size: var(--f-body); color: var(--c-text-2); }
+.tl-time {
+  font-size: var(--f-tip);
+  color: var(--c-text-3);
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.tl-location {
+  display: block;
+  margin-top: var(--s-1);
+  font-size: var(--f-aux);
+  color: var(--c-text-3);
+}
+.tl-item.is-latest .tl-dot {
+  background: var(--c-primary);
+  box-shadow: 0 0 0 var(--s-1) var(--c-primary-light);
+}
+.tl-item.is-latest .tl-msg {
+  color: var(--c-text-1);
+  font-weight: var(--fw-semibold);
+}
 </style>

@@ -102,12 +102,27 @@
       <text class="cta-note t-tip">户外单手操作 · 待提货任务一键直达</text>
     </view>
 
-    <!-- 次级入口用文字链，不再平铺 4 张入口卡 -->
-    <view class="sub-links">
-      <text class="sub-link t-body" @click="goOnTheWay">在途任务</text>
-      <text class="sub-link t-body" @click="goCar">车辆信息</text>
-      <text class="sub-link t-body" @click="goHistory">历史任务</text>
-      <text class="sub-link t-body" @click="onScanException">扫单报异常</text>
+    <!-- 次级入口：4 列图标宫格（与客户/快递员端统一），点击处理函数不变；主 CTA 仍保留流内、不做 fixed 底栏 -->
+    <view class="card sub-grid-card">
+      <text class="grid-title">常用功能</text>
+      <view class="sub-grid">
+        <view class="sub-grid-item" hover-class="sub-grid-item-hover" @click="goOnTheWay">
+          <view class="sub-grid-icon"><u-icon name="list" size="24" color="var(--c-primary)"></u-icon></view>
+          <text class="sub-grid-text">在途任务</text>
+        </view>
+        <view class="sub-grid-item" hover-class="sub-grid-item-hover" @click="goCar">
+          <view class="sub-grid-icon"><u-icon name="map" size="24" color="var(--c-primary)"></u-icon></view>
+          <text class="sub-grid-text">车辆信息</text>
+        </view>
+        <view class="sub-grid-item" hover-class="sub-grid-item-hover" @click="goHistory">
+          <view class="sub-grid-icon"><u-icon name="clock" size="24" color="var(--c-primary)"></u-icon></view>
+          <text class="sub-grid-text">历史任务</text>
+        </view>
+        <view class="sub-grid-item" hover-class="sub-grid-item-hover" @click="onScanException">
+          <view class="sub-grid-icon"><u-icon name="error-circle" size="24" color="var(--c-primary)"></u-icon></view>
+          <text class="sub-grid-text">扫单报异常</text>
+        </view>
+      </view>
     </view>
 
     <ErrorBar :message="errorMsg" />
@@ -598,19 +613,47 @@ onUnmounted(() => {
 }
 .cta-hint { margin-bottom: var(--s-3); }
 .cta-note { margin-top: var(--s-3); }
-.sub-links {
-  display: flex;
-  justify-content: space-around;
-  margin-top: var(--s-8);
-  padding: var(--s-4) 0;
-  border-top: 1rpx solid var(--c-border);
+/* tabBar 根页底部留白与客户/快递员端对齐，避开原生栏 + 安全区 */
+.driver-home {
+  padding-bottom: calc(var(--tabbar-h) + var(--s-6) + env(safe-area-inset-bottom));
 }
-/* 次要入口是 text 元素，用 inline-flex 才能撑出 44px 命中区 */
-.sub-link {
-  display: inline-flex;
+/* 次级入口：4 列图标宫格 */
+.sub-grid-card { margin-top: var(--s-6); }
+.grid-title {
+  display: block;
+  font-size: var(--f-sub);
+  font-weight: var(--fw-semibold);
+  color: var(--c-text-1);
+  margin-bottom: var(--s-3);
+}
+.sub-grid { display: flex; }
+.sub-grid-item {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  min-height: var(--sz-88);
-  padding: 0 var(--s-4);
+  padding: var(--s-3) 0;
+  border-radius: var(--r-md);
+  transition: transform 100ms var(--ease-out), background-color 150ms ease;
+}
+.sub-grid-item-hover {
+  transform: scale(var(--tap-scale));
+  background: var(--c-primary-light);
+}
+.sub-grid-icon {
+  width: var(--s-13);
+  height: var(--s-13);
+  border-radius: var(--r-md);
+  background: var(--c-primary-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--s-2);
+}
+.sub-grid-text {
+  font-size: var(--f-aux);
   color: var(--c-text-2);
+  text-align: center;
 }
 </style>
