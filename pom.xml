@@ -85,7 +85,7 @@
         <archunit.version>1.4.2</archunit.version>
         <!-- ↓↓↓ SCA 供应链安全（T-SEC-E4：《72》依赖漏洞扫描；不绑 lifecycle，sca.yml 显式调 goal） ↓↓↓ -->
         <dependency-check.version>12.1.0</dependency-check.version>
-        <cyclonedx.version>2.9.1</cyclonedx.version>
+        <cyclonedx.version>2.9.3</cyclonedx.version>
         <maven-enforcer.version>3.6.3</maven-enforcer.version>
         <!-- SCA 2026-12-21（OSV 全量扫描）：以下为安全补丁覆盖，不动 Spring Boot 4.0.10 / Cloud 2025.1.5 / SCA 2025.1.0.0 冻结线 -->
         <!-- amqp-client 5.27.1 含 4 个 HIGH（CVE-2026-69219 / 63337 / 69220 / 75516）与 3 个 MODERATE；
