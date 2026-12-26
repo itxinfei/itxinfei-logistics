@@ -92,7 +92,7 @@ public class TruckBaseClient {
      * @return true-itxinfei-logistics-base 更新成功；false-itxinfei-logistics-base 不可用或车辆不存在/已禁用
      */
     public boolean updateHeartbeat(String truckId, LocalDateTime heartbeatTime) {
-        String baseUrl = chooseInstanceUrl();
+        String baseUrl = resolveBaseUrl();
         if (baseUrl == null) {
             return false;
         }
@@ -116,7 +116,7 @@ public class TruckBaseClient {
      * @return true-存在；false-不存在；null-itxinfei-logistics-base 不可用或调用异常（调用方按 fail-open 放行，防抖动打断正常上报）
      */
     public Boolean truckExists(String truckId) {
-        String baseUrl = chooseInstanceUrl();
+        String baseUrl = resolveBaseUrl();
         if (baseUrl == null) {
             return null;
         }
@@ -141,7 +141,7 @@ public class TruckBaseClient {
      * @return 车牌号；车辆不存在 / itxinfei-logistics-base 不可用 / 解析失败均返回 null
      */
     public String truckPlate(String truckId) {
-        String baseUrl = chooseInstanceUrl();
+        String baseUrl = resolveBaseUrl();
         if (baseUrl == null || truckId == null || truckId.isBlank()) {
             return null;
         }
@@ -182,7 +182,7 @@ public class TruckBaseClient {
      * @return 受影响行数；-1 表示调用失败（调用方按降级处理）
      */
     public int markOffline(LocalDateTime threshold) {
-        String baseUrl = chooseInstanceUrl();
+        String baseUrl = resolveBaseUrl();
         if (baseUrl == null) {
             return -1;
         }
@@ -200,6 +200,33 @@ public class TruckBaseClient {
             log.warn("[GPS心跳扫描] 调用 itxinfei-logistics-base 置离线接口失败", e);
             return -1;
         }
+    }
+
+    /**
+     * 单体形态下 base 服务的内部路径前缀（由单体 application.yml 注入，
+     * 形如 {@code /__svc/itxinfei-logistics-base}）；微服务形态留空，直连 base 实例裸路径。
+     *
+     * <p>背景：单体用 PrefixRequestMappingHandlerMapping 给各模块 Controller 统一加
+     * /__svc/&lt;服务名&gt; 前缀，Feign 回环由 FeignLoopbackConfig 自动补此前缀；本类是手写
+     * RestTemplate 不走 Feign，必须自行补前缀，否则单体下回环裸 /base/** 恒 404
+     * （GPS 心跳扫描 mark-offline 实测）。</p>
+     */
+    @org.springframework.beans.factory.annotation.Value("${itxinfei-logistics.loopback.base-service-prefix:}")
+    private String baseServicePrefix;
+
+    /**
+     * 解析最终调用根地址：服务发现实例根地址 + 单体内部前缀（微服务下前缀为空，行为不变）。
+     */
+    private String resolveBaseUrl() {
+        String root = chooseInstanceUrl();
+        if (root == null) {
+            return null;
+        }
+        String prefix = baseServicePrefix == null ? "" : baseServicePrefix.trim();
+        while (prefix.endsWith("/")) {
+            prefix = prefix.substring(0, prefix.length() - 1);
+        }
+        return root + prefix;
     }
 
     /**

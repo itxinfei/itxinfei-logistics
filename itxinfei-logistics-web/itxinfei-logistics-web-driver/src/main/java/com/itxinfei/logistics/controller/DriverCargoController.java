@@ -334,7 +334,10 @@ public class DriverCargoController {
             return agencyVo;
         }).collect(Collectors.toMap(AgencyVo::getId, vo -> vo));
 
-        CargoTranTaskDTO cargoTranTaskDTO = new CargoTranTaskDTO(driverJobDTO, transportTaskDTOMap, agencyMap);
+        // 修复 NPE：onTheWay 中 driverJobDTO 是查询条件对象（只设 status/driverId，taskTransportId 为 null），
+        // 当前在途作业单是分页结果里的 driverJob；误传查询对象会使构造器 map.get(null) 得到 null，
+        // 进而在 CargoTranTaskDTO 构造器 getPickupPicture() 处 NPE。必须传真实结果 driverJob。
+        CargoTranTaskDTO cargoTranTaskDTO = new CargoTranTaskDTO(driverJob, transportTaskDTOMap, agencyMap);
         return Result.ok().put("data", cargoTranTaskDTO);
     }
 
