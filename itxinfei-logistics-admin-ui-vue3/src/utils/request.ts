@@ -54,7 +54,21 @@ http.interceptors.response.use(
       return response;
     }
 
-    const { code, data, msg } = response.data;
+    const payload = response.data;
+
+    // 后端部分聚合/报表接口直接返回裸 JSON（对象或数组，无 code/msg/data 外壳，如 dashboard 四接口）：
+    // HTTP 2xx 即成功，原样返回，避免 code=undefined 被误判成“系统出错”并 reject。
+    // 先判空：null 没有 code 字段，直接用 in 会抛 TypeError；数组对象自身也没有 code 属性。
+    if (
+      payload === null ||
+      payload === undefined ||
+      typeof payload !== "object" ||
+      !("code" in payload)
+    ) {
+      return payload;
+    }
+
+    const { code, data, msg } = payload;
 
     // 兼容两种成功码：前端模板的 "00000" 和心飞的 0
     if (code === ApiCodeEnum.SUCCESS || code === 0) {
