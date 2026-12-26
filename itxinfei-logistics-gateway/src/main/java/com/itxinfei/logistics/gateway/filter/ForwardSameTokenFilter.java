@@ -60,13 +60,11 @@ public class ForwardSameTokenFilter implements GlobalFilter, Ordered {
                     builder.header(ORG_ID_HEADER, String.valueOf(orgId));
                 }
 
-                // 登录用户ID走独立的 token→loginId 映射，供下游 TokenAuthInterceptor 兜底校验。
-                // 说明：Sa-Token 的 SaSession#getLoginId() 仅对 Account-Session 有效，
-                // Token-Session 上不携带 loginId，公开 API 无法从同一次 token-session 读取中派生，
-                // 故此处保留第二次读取；不在本次改造范围内臆造内部键拼接方式。
-                Object loginId = StpUtil.getLoginIdByToken(tokenValue);
-                if (loginId != null) {
-                    builder.header(USER_ID_HEADER, String.valueOf(loginId));
+                // 登录用户ID走独立入口，供下游 TokenAuthInterceptor 兜底校验。
+                // R-gateway-001：全链路统一由 GatewayIdentity 解析（每请求至多一次），本处读缓存即可
+                String loginId = GatewayIdentity.resolveUserId(exchange);
+                if (loginId != null && !loginId.isEmpty()) {
+                    builder.header(USER_ID_HEADER, loginId);
                 }
             } catch (Exception e) {
                 // token 失效/Redis 抖动等不阻断转发：缺头时下游按未登录鉴权自行拒绝

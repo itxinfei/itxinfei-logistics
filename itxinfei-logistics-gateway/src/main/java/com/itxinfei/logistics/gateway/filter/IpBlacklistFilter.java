@@ -58,6 +58,12 @@ public class IpBlacklistFilter implements GlobalFilter, Ordered {
     private volatile long lastRefreshMillis = 0L;
     private volatile boolean loadedOnce = false;
 
+    /**
+     * 刷新单飞标记（R-gateway-003）：缓存到期瞬间的并发请求只允许一个真正打 SMEMBERS，
+     * 其余请求直接用当前缓存判定（安全侧与 fail-open 口径一致），避免重连风暴/突发流量下 N 倍放大。
+     */
+    private final java.util.concurrent.atomic.AtomicBoolean refreshing = new java.util.concurrent.atomic.AtomicBoolean(false);
+
     public IpBlacklistFilter(ReactiveStringRedisTemplate redis) {
         this.redis = redis;
     }
@@ -79,13 +85,15 @@ public class IpBlacklistFilter implements GlobalFilter, Ordered {
     }
 
     /**
-     * 判断是否命中名单：缓存过期时先从 Redis SET 拉全量名单重建缓存（重建动作为纯内存操作，
-     * 并发请求同时触发只会多几次 SMEMBERS，结果一致、无正确性问题）。
+     * 判断是否命中名单：缓存过期时先从 Redis SET 拉全量名单重建缓存。
+     * R-gateway-003：并发触发只允许一个请求真正拉取（单飞 CAS），其余请求沿用当前缓存判定，
+     * 结果仍一致（名单按周期整体替换，不存在部分更新语义）。
      */
     private Mono<Boolean> isBlocked(String ip) {
         long now = System.currentTimeMillis();
         long intervalMillis = Math.max(refreshSeconds, 1L) * 1000L;
-        if (!loadedOnce || now - lastRefreshMillis >= intervalMillis) {
+        if ((!loadedOnce || now - lastRefreshMillis >= intervalMillis)
+                && refreshing.compareAndSet(false, true)) {
             return redis.opsForSet().members(blacklistKey)
                     .map(String::trim)
                     .filter(item -> !item.isEmpty())
@@ -103,8 +111,10 @@ public class IpBlacklistFilter implements GlobalFilter, Ordered {
                         log.warn("[IP黑名单] Redis 读取失败，fail-open 沿用本地缓存: key={}, reason={}",
                                 blacklistKey, e.getMessage());
                         return Mono.just(blacklist.matches(ip));
-                    });
+                    })
+                    .doFinally(sig -> refreshing.set(false));
         }
+        // 已有刷新在途或未到刷新周期：用当前缓存判定
         return Mono.just(blacklist.matches(ip));
     }
 

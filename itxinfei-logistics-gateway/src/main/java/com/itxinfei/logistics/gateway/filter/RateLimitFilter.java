@@ -1,6 +1,5 @@
 package com.itxinfei.logistics.gateway.filter;
 
-import cn.dev33.satoken.stp.StpUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -170,19 +169,11 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
     }
 
     /**
-     * 从 token 解析登录用户ID（匿名返回 null）；解析失败不阻断（下游鉴权兜底）
+     * 当前请求登录用户ID（匿名返回 null）。R-gateway-001：统一走 {@link GatewayIdentity}，
+     * 与其余两个过滤器共享同一次解析结果，不再各自查会话存储。
      */
     private String resolveUserId(ServerWebExchange exchange) {
-        String token = exchange.getRequest().getHeaders().getFirst("token");
-        if (token == null || token.isEmpty()) {
-            return null;
-        }
-        try {
-            Object loginId = StpUtil.getLoginIdByToken(token);
-            return loginId == null ? null : String.valueOf(loginId);
-        } catch (Exception e) {
-            return null;
-        }
+        return GatewayIdentity.resolveUserId(exchange);
     }
 
     /**

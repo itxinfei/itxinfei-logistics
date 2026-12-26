@@ -1,6 +1,5 @@
 package com.itxinfei.logistics.gateway.filter;
 
-import cn.dev33.satoken.stp.StpUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -84,7 +83,7 @@ public class RequestLogFilter implements GlobalFilter, Ordered {
                     : String.valueOf(request.getRemoteAddress().getAddress());
         }
         final String ip = realIp;
-        final String userId = resolveUserId(request);
+        final String userId = resolveUserId(exchange);
         final String method = request.getMethod() == null ? "-" : request.getMethod().name();
         final String path = request.getPath().value();
         final String rawQuery = request.getURI().getRawQuery();
@@ -125,16 +124,11 @@ public class RequestLogFilter implements GlobalFilter, Ordered {
         return -50;
     }
 
-    private String resolveUserId(ServerHttpRequest request) {
-        String token = request.getHeaders().getFirst("token");
-        if (token == null || token.isEmpty()) {
-            return null;
-        }
-        try {
-            Object loginId = StpUtil.getLoginIdByToken(token);
-            return loginId == null ? null : String.valueOf(loginId);
-        } catch (Exception e) {
-            return null;
-        }
+    /**
+     * 当前请求登录用户ID（匿名返回 null）。R-gateway-001：统一走 {@link GatewayIdentity}，
+     * 与其余两个过滤器共享同一次解析结果，不再各自查会话存储。
+     */
+    private String resolveUserId(ServerWebExchange exchange) {
+        return GatewayIdentity.resolveUserId(exchange);
     }
 }
