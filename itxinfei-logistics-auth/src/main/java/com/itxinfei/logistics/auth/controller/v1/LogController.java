@@ -9,7 +9,7 @@ import com.itxinfei.logistics.auth.common.v1.LogVO;
 import com.itxinfei.logistics.auth.common.v1.PageResult;
 import com.itxinfei.logistics.auth.common.v1.VisitOverviewDetail;
 import com.itxinfei.logistics.auth.common.v1.VisitTrendDetail;
-import com.itxinfei.logistics.auth.entity.SysOperationLog;
+import com.itxinfei.logistics.common.operationlog.SysOperationLog;
 import com.itxinfei.logistics.auth.service.v1.LogService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;

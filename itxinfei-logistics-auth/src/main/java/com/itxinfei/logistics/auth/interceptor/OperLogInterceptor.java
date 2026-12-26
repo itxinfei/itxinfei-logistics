@@ -2,7 +2,7 @@ package com.itxinfei.logistics.auth.interceptor;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.itxinfei.logistics.auth.common.ClientIps;
-import com.itxinfei.logistics.auth.entity.SysOperationLog;
+import com.itxinfei.logistics.common.operationlog.SysOperationLog;
 import com.itxinfei.logistics.auth.service.v1.LogService;
 import com.itxinfei.logistics.common.utils.SensitiveMasker;
 import jakarta.servlet.http.HttpServletRequest;

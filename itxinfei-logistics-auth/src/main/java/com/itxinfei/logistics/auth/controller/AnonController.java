@@ -5,7 +5,7 @@ import com.itxinfei.logistics.auth.common.R;
 import com.itxinfei.logistics.auth.common.BizException;
 import com.itxinfei.logistics.auth.dto.LoginDTO;
 import com.itxinfei.logistics.auth.dto.LoginParamDTO;
-import com.itxinfei.logistics.auth.entity.SysOperationLog;
+import com.itxinfei.logistics.common.operationlog.SysOperationLog;
 import com.itxinfei.logistics.auth.service.AuthLoginService;
 import com.itxinfei.logistics.auth.service.CaptchaService;
 import com.itxinfei.logistics.auth.service.report.ReportSsoService;

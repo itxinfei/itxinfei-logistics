@@ -1,7 +1,7 @@
 package com.itxinfei.logistics.auth.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.itxinfei.logistics.auth.entity.SysOperationLog;
+import com.itxinfei.logistics.common.operationlog.SysOperationLog;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;

@@ -1,7 +1,7 @@
 package com.itxinfei.logistics.auth.controller.internal;
 
 import com.itxinfei.logistics.DTO.AuditLogDTO;
-import com.itxinfei.logistics.auth.entity.SysOperationLog;
+import com.itxinfei.logistics.common.operationlog.SysOperationLog;
 import com.itxinfei.logistics.auth.service.v1.LogService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
