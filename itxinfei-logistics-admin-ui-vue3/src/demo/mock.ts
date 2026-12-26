@@ -1734,6 +1734,258 @@ function queryEmergency(config: any) {
   return pageShell(rows, config);
 }
 
+/** 调度工作台聚合：POST /dispatch/board/page 返回裸 DispatchBoard（orders/lines/summary），不能套分页壳 */
+const dispatchBoard: Record<string, unknown> = {
+  summary: { pendingOrderCount: 7, lineCount: 4, orgCount: 6 },
+  orders: [
+    {
+      id: "9401",
+      orderNo: "DD20261226001",
+      senderName: "王建国",
+      receiverName: "李慧",
+      currentOrgId: "ORG-WH-01",
+      currentOrgName: "武汉运营中心",
+      longitude: "114.305",
+      latitude: "30.593",
+      createTime: "2026-12-26 07:50:00",
+      quantity: 12,
+      totalWeight: 180,
+      totalVolume: 1.2,
+    },
+    {
+      id: "9402",
+      orderNo: "DD20261226002",
+      senderName: "陈立",
+      receiverName: "周敏",
+      currentOrgId: "ORG-WH-01",
+      currentOrgName: "武汉运营中心",
+      longitude: "114.312",
+      latitude: "30.598",
+      createTime: "2026-12-26 08:05:00",
+      quantity: 8,
+      totalWeight: 96,
+      totalVolume: 0.8,
+    },
+    {
+      id: "9403",
+      orderNo: "DD20261226003",
+      senderName: "赵强",
+      receiverName: "孙鹏",
+      currentOrgId: "ORG-HG-01",
+      currentOrgName: "黄冈营业部",
+      longitude: "114.872",
+      latitude: "30.454",
+      createTime: "2026-12-26 08:20:00",
+      quantity: 15,
+      totalWeight: 210,
+      totalVolume: 1.6,
+    },
+    {
+      id: "9404",
+      orderNo: "DD20261226004",
+      senderName: "郑华",
+      receiverName: "吴勇",
+      currentOrgId: "ORG-EZ-01",
+      currentOrgName: "鄂州网点",
+      longitude: "114.895",
+      latitude: "30.39",
+      createTime: "2026-12-26 08:32:00",
+      quantity: 6,
+      totalWeight: 45,
+      totalVolume: 0.5,
+    },
+    {
+      id: "9405",
+      orderNo: "DD20261226005",
+      senderName: "钱雨桐",
+      receiverName: "冯磊",
+      currentOrgId: "ORG-HS-01",
+      currentOrgName: "黄石网点",
+      longitude: "115.039",
+      latitude: "30.199",
+      createTime: "2026-12-26 08:48:00",
+      quantity: 20,
+      totalWeight: 320,
+      totalVolume: 2.4,
+    },
+    {
+      id: "9406",
+      orderNo: "DD20261226006",
+      senderName: "蒋雯",
+      receiverName: "韩雪",
+      currentOrgId: "ORG-XG-01",
+      currentOrgName: "孝感网点",
+      longitude: "113.927",
+      latitude: "30.926",
+      createTime: "2026-12-26 09:02:00",
+      quantity: 9,
+      totalWeight: 130,
+      totalVolume: 0.9,
+    },
+    {
+      id: "9407",
+      orderNo: "DD20261226007",
+      senderName: "杨帆",
+      receiverName: "朱婷",
+      currentOrgId: "ORG-XN-01",
+      currentOrgName: "咸宁网点",
+      longitude: "",
+      latitude: "",
+      createTime: "2026-12-26 09:15:00",
+      quantity: 11,
+      totalWeight: 150,
+      totalVolume: 1.1,
+    },
+  ],
+  lines: [
+    {
+      id: "L-WH-HG",
+      name: "武汉—黄冈干线",
+      startOrgId: "ORG-WH-01",
+      endOrgId: "ORG-HG-01",
+      startOrgName: "武汉运营中心",
+      endOrgName: "黄冈营业部",
+      startOrgLng: "114.305",
+      startOrgLat: "30.593",
+      endOrgLng: "114.872",
+      endOrgLat: "30.454",
+      distance: 78,
+      cost: 420,
+      estimatedTime: 95,
+    },
+    {
+      id: "L-WH-EZ",
+      name: "武汉—鄂州干线",
+      startOrgId: "ORG-WH-01",
+      endOrgId: "ORG-EZ-01",
+      startOrgName: "武汉运营中心",
+      endOrgName: "鄂州网点",
+      startOrgLng: "114.305",
+      startOrgLat: "30.593",
+      endOrgLng: "114.895",
+      endOrgLat: "30.39",
+      distance: 62,
+      cost: 360,
+      estimatedTime: 80,
+    },
+    {
+      id: "L-HG-HS",
+      name: "黄冈—黄石支线",
+      startOrgId: "ORG-HG-01",
+      endOrgId: "ORG-HS-01",
+      startOrgName: "黄冈营业部",
+      endOrgName: "黄石网点",
+      startOrgLng: "114.872",
+      startOrgLat: "30.454",
+      endOrgLng: "115.039",
+      endOrgLat: "30.199",
+      distance: 58,
+      cost: 320,
+      estimatedTime: 75,
+    },
+    {
+      id: "L-WH-XG",
+      name: "武汉—孝感干线",
+      startOrgId: "ORG-WH-01",
+      endOrgId: "ORG-XG-01",
+      startOrgName: "武汉运营中心",
+      endOrgName: "孝感网点",
+      startOrgLng: "114.305",
+      startOrgLat: "30.593",
+      endOrgLng: "113.927",
+      endOrgLat: "30.926",
+      distance: 72,
+      cost: 380,
+      estimatedTime: 85,
+    },
+  ],
+};
+
+/** 人工排线主单：列表直接渲染 startOrgId/endOrgId/assignTruckId 字段，故给中文名与车牌 */
+const routePlanRows: Record<string, unknown>[] = [
+  {
+    id: "RP20261226001",
+    planNo: "RP20261226001",
+    lineId: "L-WH-HG",
+    startOrgId: "武汉运营中心",
+    endOrgId: "黄冈营业部",
+    status: 1,
+    orderCount: 3,
+    totalDistance: 78.5,
+    assignTruckId: "",
+    remark: "黄冈方向早班排线，优先派送生鲜件",
+    createTime: "2026-12-26 08:40:00",
+  },
+  {
+    id: "RP20261225002",
+    planNo: "RP20261225002",
+    lineId: "L-WH-EZ",
+    startOrgId: "武汉运营中心",
+    endOrgId: "鄂州网点",
+    status: 2,
+    orderCount: 3,
+    totalDistance: 62.3,
+    assignTruckId: "鄂A·D1234",
+    assignTime: "2026-12-25 16:20:00",
+    workPlanId: "WP20261225008",
+    workTaskId: "TASK20261225018",
+    remark: "鄂州方向午后班次",
+    createTime: "2026-12-25 15:50:00",
+  },
+  {
+    id: "RP20261224003",
+    planNo: "RP20261224003",
+    lineId: "L-HG-HS",
+    startOrgId: "黄冈营业部",
+    endOrgId: "黄石网点",
+    status: 2,
+    orderCount: 3,
+    totalDistance: 58.0,
+    assignTruckId: "鄂J·D5678",
+    assignTime: "2026-12-24 10:12:00",
+    workPlanId: "WP20261224006",
+    workTaskId: "TASK20261224014",
+    remark: "黄石支线当日往返",
+    createTime: "2026-12-24 09:30:00",
+  },
+  {
+    id: "RP20261223004",
+    planNo: "RP20261223004",
+    lineId: "L-WH-XG",
+    startOrgId: "武汉运营中心",
+    endOrgId: "孝感网点",
+    status: 3,
+    orderCount: 2,
+    totalDistance: 72.4,
+    assignTruckId: "",
+    remark: "原车辆故障，排线取消，订单并入次日班次",
+    createTime: "2026-12-23 14:00:00",
+  },
+];
+
+/** 人工排线明细（按主单 id 分组，详情接口返回 {plan, orders}） */
+const routePlanOrderMap: Record<string, Record<string, unknown>[]> = {
+  RP20261226001: [
+    { id: "rpo1", planId: "RP20261226001", seq: 1, orderId: "9501", orderNo: "YD20261226101", receiverName: "陈丽华", receiverAddress: "黄冈市黄州区东门路 18 号" },
+    { id: "rpo2", planId: "RP20261226001", seq: 2, orderId: "9502", orderNo: "YD20261226102", receiverName: "刘志强", receiverAddress: "黄冈市黄州区路口大道 66 号" },
+    { id: "rpo3", planId: "RP20261226001", seq: 3, orderId: "9503", orderNo: "YD20261226103", receiverName: "张敏", receiverAddress: "黄冈市团风县团风大道 9 号" },
+  ],
+  RP20261225002: [
+    { id: "rpo4", planId: "RP20261225002", seq: 1, orderId: "9504", orderNo: "YD20261225201", receiverName: "周敏", receiverAddress: "鄂州市鄂城区滨湖北路 88 号" },
+    { id: "rpo5", planId: "RP20261225002", seq: 2, orderId: "9505", orderNo: "YD20261225202", receiverName: "吴勇", receiverAddress: "鄂州市华容区楚藩大道 21 号" },
+    { id: "rpo6", planId: "RP20261225002", seq: 3, orderId: "9506", orderNo: "YD20261225203", receiverName: "郑华", receiverAddress: "鄂州市梁子湖区太和镇幸福路 6 号" },
+  ],
+  RP20261224003: [
+    { id: "rpo7", planId: "RP20261224003", seq: 1, orderId: "9507", orderNo: "YD20261224301", receiverName: "孙鹏", receiverAddress: "黄石市黄石港区天津路 129 号" },
+    { id: "rpo8", planId: "RP20261224003", seq: 2, orderId: "9508", orderNo: "YD20261224302", receiverName: "冯磊", receiverAddress: "黄石市西塞山区黄石大道 288 号" },
+    { id: "rpo9", planId: "RP20261224003", seq: 3, orderId: "9509", orderNo: "YD20261224303", receiverName: "蒋雯", receiverAddress: "黄石市下陆区发展大道 33 号" },
+  ],
+  RP20261223004: [
+    { id: "rpo10", planId: "RP20261223004", seq: 1, orderId: "9510", orderNo: "YD20261223401", receiverName: "韩雪", receiverAddress: "孝感市孝南区城站路 77 号" },
+    { id: "rpo11", planId: "RP20261223004", seq: 2, orderId: "9511", orderNo: "YD20261223402", receiverName: "杨帆", receiverAddress: "孝感市孝昌县花园大道 12 号" },
+  ],
+};
+
 type DemoPageEntry = { rows: Record<string, unknown>[]; total: number; method: string; kind: string };
 
 /** 把逐页假数据包成各页面能读懂的分页壳（items/records/list + counts/total 全给） */
@@ -2331,6 +2583,30 @@ export function resolveDemo(config: any): DemoHit {
   const emergencyDetail = url.match(/\/api\/manager\/emergency-disposal\/([^/]+)$/);
   if (emergencyDetail && method === "get") {
     return { data: emergencyRows.find((r) => String(r.id) === emergencyDetail[1]) ?? emergencyRows[0] };
+  }
+
+  // 调度工作台聚合：POST /dispatch/board/page 返回裸 DispatchBoard（页面直接取 orders/lines/summary，不能套分页壳）
+  if (url.endsWith("/api/manager/dispatch/board/page")) {
+    return { data: dispatchBoard };
+  }
+  // 车辆实时轨迹：工作台首载对该请求无 catch，必须返回数组；演示地图用内置 DemoMapCanvas，空数组即可
+  if (url.endsWith("/trace/latestAll")) {
+    return { data: [] };
+  }
+  // 人工排线分页
+  if (url.endsWith("/api/manager/route-plan/page")) {
+    return { data: pageShell(routePlanRows, config) };
+  }
+  // 人工排线详情：结构为 { plan, orders }
+  const routePlanDetail = url.match(/\/api\/manager\/route-plan\/([^/]+)$/);
+  if (routePlanDetail && method === "get") {
+    const plan = routePlanRows.find((r) => String(r.id) === routePlanDetail[1]) ?? routePlanRows[0];
+    return { data: { plan, orders: routePlanOrderMap[String(plan.id)] ?? [] } };
+  }
+  // 线路方案：工作台点选起终点时返回候选线路数组
+  const dispatchLineMatch = url.match(/\/api\/manager\/dispatch\/line\/[^/]+\/[^/]+$/);
+  if (dispatchLineMatch && method === "get") {
+    return { data: dispatchBoard.lines };
   }
 
   // 逐页演示数据：scripts/gen-demo-pages.py 按各页表格列定义生成，保证单元格不空
