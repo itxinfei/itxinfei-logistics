@@ -40,7 +40,7 @@
           <el-table-column label="目的机构类型" min-width="125" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.endAgencyTypeName || orgTypeLabel(scope.row.endAgencyType) }}</template>
           </el-table-column>
-          <el-table-column label="更新人" width="100" show-overflow-tooltip align="center">
+          <el-table-column label="更新人" width="120" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.updater?.name || "-" }}</template>
           </el-table-column>
           <el-table-column label="最后更新时间" width="165" align="center">

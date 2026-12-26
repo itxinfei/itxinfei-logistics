@@ -2,17 +2,19 @@
   <div class="page-container">
     <el-card class="page-content" shadow="never">
       <!-- 方案定位：场站三张单据都以配载方案为锚点 -->
-      <el-form class="page-search" inline @submit.prevent>
-        <el-form-item label="配载方案ID">
-          <el-input
-            ref="planInputRef"
-            v-model="planId"
-            placeholder="扫码或输入方案ID后加载，签到/交接按方案作业"
-            clearable
-            class="ws-plan-input"
-            @keyup.enter="loadPlan"
-          />
-          <el-button @click="focusScan('plan')">扫码</el-button>
+      <el-form class="page-search ws-plan-search" inline @submit.prevent>
+        <el-form-item label="配载方案ID" class="ws-plan-field">
+          <div class="ws-plan-input-row">
+            <el-input
+              ref="planInputRef"
+              v-model="planId"
+              placeholder="扫码或输入方案ID后加载，签到/交接按方案作业"
+              clearable
+              class="ws-plan-input"
+              @keyup.enter="loadPlan"
+            />
+            <el-button @click="focusScan('plan')">扫码</el-button>
+          </div>
         </el-form-item>
         <el-form-item>
           <el-button type="primary" :loading="planLoading" @click="loadPlan">加载方案</el-button>
@@ -953,6 +955,25 @@ onBeforeUnmount(() => {
   margin-bottom: var(--space-4);
 }
 
+/* 方案定位行：输入框 + 扫码成组留在左侧，「加载方案」由全局 .page-search 规则推到最右。
+   全局会把所有含按钮的 form-item 推右，这里用更高特异性把字段项拉回，避免输入框被挤到换行 */
+.ws-plan-search.page-search .el-form-item.ws-plan-field {
+  margin-right: var(--space-3);
+  margin-left: 0;
+}
+
+.ws-plan-input-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.ws-plan-input {
+  flex: 0 1 400px;
+  width: 400px;
+  max-width: 100%;
+}
+
 .ws-hint {
   margin-bottom: var(--space-3);
   font-size: var(--font-tip);
@@ -1012,6 +1033,16 @@ onBeforeUnmount(() => {
       position: sticky;
       left: 0;
     }
+  }
+
+  .ws-plan-input-row {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .ws-plan-input {
+    flex: 1 1 220px;
+    width: auto;
   }
 }
 </style>

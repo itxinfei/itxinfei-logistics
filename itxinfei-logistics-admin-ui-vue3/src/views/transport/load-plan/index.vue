@@ -73,7 +73,7 @@
           <el-table-column prop="transportLineName" label="线路" min-width="120" show-overflow-tooltip align="center">
             <template #default="{ row }">{{ row.transportLineName || row.transportLineId || "-" }}</template>
           </el-table-column>
-          <el-table-column prop="tripsName" label="车次" min-width="72" show-overflow-tooltip align="center">
+          <el-table-column prop="tripsName" label="车次" min-width="108" show-overflow-tooltip align="center">
             <template #default="{ row }">{{ row.tripsName || row.tripsId || "-" }}</template>
           </el-table-column>
           <el-table-column label="车辆" min-width="124" show-overflow-tooltip align="center">
@@ -84,8 +84,10 @@
               <el-tag :type="statusTagType(row.status)" effect="plain">{{ statusLabel(row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="planDepartureTime" label="计划发车" width="148" align="center">
-            <template #default="{ row }">{{ formatTime(row.planDepartureTime) }}</template>
+          <el-table-column prop="planDepartureTime" label="计划发车" width="168" align="center">
+            <template #default="{ row }">
+              <span class="page-cell-nowrap">{{ formatTime(row.planDepartureTime) }}</span>
+            </template>
           </el-table-column>
           <el-table-column label="异常" width="72" align="center">
             <template #default="{ row }">

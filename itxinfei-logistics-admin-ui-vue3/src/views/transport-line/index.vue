@@ -40,7 +40,7 @@
           <el-table-column prop="lineNumber" label="线路编号" min-width="110" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.lineNumber || "-" }}</template>
           </el-table-column>
-          <el-table-column label="起始 → 目的机构" min-width="200" show-overflow-tooltip align="center">
+          <el-table-column label="起始 → 目的机构" min-width="240" show-overflow-tooltip align="center">
             <template #default="scope">{{ routeText(scope.row as TransportLineRecord) }}</template>
           </el-table-column>
           <el-table-column label="线路类型" width="110" show-overflow-tooltip align="center">

@@ -68,7 +68,7 @@
               <el-tag :type="statusTagType(scope.row.status)">{{ statusLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="schedulingStatus" label="调度状态" width="90" align="center">
+          <el-table-column prop="schedulingStatus" label="调度状态" width="116" align="center">
             <template #default="scope">
               <el-tag :type="schedulingTagType(scope.row.schedulingStatus)" effect="plain">
                 {{ schedulingStatusLabel(scope.row.schedulingStatus) }}

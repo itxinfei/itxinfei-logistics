@@ -2011,6 +2011,22 @@ function pageShell(rows: Record<string, unknown>[], config: any) {
 const WRITE_OK = null;
 
 /**
+ * 线路类型演示数据（transportLineType）。
+ * pages.json 由 gen-demo-pages.py 按列生成，会把 startAgencyTypeName 等后端回填字段误生成数字、
+ * 还会出现 status=2；这里按真实契约给规范行：*TypeName 给中文、起止机构类型不同、status 仅 0/1。
+ */
+const lineTypeRows: Array<Record<string, unknown>> = [
+  { id: "XF20261100", name: "心飞供应链", typeNumber: "LT1001", startAgencyType: 1, startAgencyTypeName: "分公司", endAgencyType: 2, endAgencyTypeName: "一级转运中心", lastUpdateTime: "2026-11-28 08:00:00", status: 1, updater: { name: "心飞供应链1" } },
+  { id: "XF20261101", name: "江城物流", typeNumber: "LT1002", startAgencyType: 2, startAgencyTypeName: "一级转运中心", endAgencyType: 4, endAgencyTypeName: "网点", lastUpdateTime: "2026-11-29 09:07:00", status: 0, updater: { name: "江城物流2" } },
+  { id: "XF20261102", name: "中科精密", typeNumber: "LT1003", startAgencyType: 1, startAgencyTypeName: "分公司", endAgencyType: 3, endAgencyTypeName: "二级转运中心", lastUpdateTime: "2026-11-30 10:14:00", status: 1, updater: { name: "中科精密3" } },
+  { id: "XF20261103", name: "云途电商仓", typeNumber: "LT1004", startAgencyType: 3, startAgencyTypeName: "二级转运中心", endAgencyType: 4, endAgencyTypeName: "网点", lastUpdateTime: "2026-11-28 11:21:00", status: 0, updater: { name: "云途电商仓4" } },
+  { id: "XF20261104", name: "吉泰机电", typeNumber: "LT1005", startAgencyType: 2, startAgencyTypeName: "一级转运中心", endAgencyType: 5, endAgencyTypeName: "自提点", lastUpdateTime: "2026-11-29 12:28:00", status: 1, updater: { name: "吉泰机电5" } },
+  { id: "XF20261105", name: "恒信工贸", typeNumber: "LT1006", startAgencyType: 1, startAgencyTypeName: "分公司", endAgencyType: 4, endAgencyTypeName: "网点", lastUpdateTime: "2026-11-30 13:35:00", status: 0, updater: { name: "恒信工贸6" } },
+  { id: "XF20261106", name: "光谷电子", typeNumber: "LT1007", startAgencyType: 3, startAgencyTypeName: "二级转运中心", endAgencyType: 5, endAgencyTypeName: "自提点", lastUpdateTime: "2026-11-28 14:42:00", status: 1, updater: { name: "光谷电子7" } },
+  { id: "XF20261107", name: "欧派家居", typeNumber: "LT1008", startAgencyType: 2, startAgencyTypeName: "一级转运中心", endAgencyType: 3, endAgencyTypeName: "二级转运中心", lastUpdateTime: "2026-11-29 15:49:00", status: 0, updater: { name: "欧派家居8" } },
+];
+
+/**
  * 表单中心演示规则：字段名与物流业务对得上，下拉项带 label，
  * 列表才能把提交的 value 翻译成中文（表单数据页的列头由这份规则提取）。
  */
@@ -2633,6 +2649,15 @@ export function resolveDemo(config: any): DemoHit {
   const dispatchLineMatch = url.match(/\/api\/manager\/dispatch\/line\/[^/]+\/[^/]+$/);
   if (dispatchLineMatch && method === "get") {
     return { data: dispatchBoard.lines };
+  }
+
+  // 线路类型：用规范演示数据覆盖 pages.json 生成快照（*TypeName 数字、status=2 等问题），列表 + 详情
+  if (url.endsWith("/api/manager/transfor-center/bussiness/transportLineType/page")) {
+    return { data: pageShell(lineTypeRows, config) };
+  }
+  const lineTypeDetail = url.match(/\/api\/manager\/transfor-center\/bussiness\/transportLineType\/([^/]+)$/);
+  if (lineTypeDetail && method === "get") {
+    return { data: lineTypeRows.find((r) => String(r.id) === lineTypeDetail[1]) ?? lineTypeRows[0] };
   }
 
   // 逐页演示数据：scripts/gen-demo-pages.py 按各页表格列定义生成，保证单元格不空
