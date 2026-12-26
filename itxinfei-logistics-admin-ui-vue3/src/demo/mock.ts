@@ -1168,6 +1168,77 @@ function pageShell(rows: Record<string, unknown>[], config: any) {
 /** 未知写操作统一返回成功空值 */
 const WRITE_OK = null;
 
+/**
+ * 表单中心演示规则：字段名与物流业务对得上，下拉项带 label，
+ * 列表才能把提交的 value 翻译成中文（表单数据页的列头由这份规则提取）。
+ */
+const DEMO_FORM_FIELDS: Array<{
+  field: string;
+  title: string;
+  options?: Array<{ value: string; label: string }>;
+}> = [
+  { field: "customerName", title: "客户名称" },
+  { field: "contactPhone", title: "联系电话" },
+  {
+    field: "cargoType",
+    title: "货物类型",
+    options: [
+      { value: "1", label: "普通货物" },
+      { value: "2", label: "冷链货物" },
+      { value: "3", label: "大件设备" },
+    ],
+  },
+  { field: "weight", title: "重量(吨)" },
+  { field: "pickupDate", title: "提货日期" },
+  { field: "remark", title: "备注" },
+];
+
+/** form-create 规则数组（只给字段与选项，够列表提列与详情只读回显） */
+function demoFormRule(): Array<Record<string, unknown>> {
+  return DEMO_FORM_FIELDS.map((item) => ({
+    type: item.options ? "select" : "input",
+    field: item.field,
+    title: item.title,
+    ...(item.options ? { options: item.options.map((option) => ({ ...option })) } : {}),
+  }));
+}
+
+/** 表单定义快照（pages.json 里已有 formName/formKey），按 key 找名字 */
+function demoFormDefinition(formKey: string): Record<string, any> {
+  const rows = ((demoPages as Record<string, any>)["/api/v1/forms"]?.rows ?? []) as Array<Record<string, any>>;
+  return rows.find((row) => String(row.formKey) === formKey) ?? rows[0] ?? {};
+}
+
+/** 表单渲染配置：缺它「表单数据」页提不出动态列，表格只剩固定几列 */
+function demoFormRender(formKey: string) {
+  const definition = demoFormDefinition(formKey);
+  return {
+    formKey,
+    formName: String(definition.formName ?? formKey),
+    version: 1,
+    formJson: JSON.stringify(demoFormRule()),
+    optionsJson: "{}",
+  };
+}
+
+/** 表单提交数据：客户/货物都是样例值，字段与 DEMO_FORM_FIELDS 对齐 */
+function demoFormRows(formKey: string): Array<Record<string, unknown>> {
+  const samples: Array<[string, string, string, string, string, string, string]> = [
+    ["心飞供应链", "138****0111", "1", "12.6", "2026-12-20", "整批同城配送，上午到仓", "李伟"],
+    ["江城物流", "139****0222", "2", "8.4", "2026-12-21", "冷链，全程 2-8℃", "周敏"],
+    ["中科精密", "137****0333", "3", "26.0", "2026-12-22", "大件设备，需随车吊", "陈立"],
+    ["恒信商贸", "136****0444", "1", "5.2", "2026-12-23", "轻抛货，按体积计费", "赵强"],
+    ["长江电子", "135****0555", "2", "15.8", "2026-12-24", "高价值电子件，需签收回单", "孙倩"],
+  ];
+  return samples.map(([customerName, contactPhone, cargoType, weight, pickupDate, remark, createByName], i) => ({
+    id: `FD${1001 + i}`,
+    formKey,
+    formVersion: 1,
+    dataJson: JSON.stringify({ customerName, contactPhone, cargoType, weight, pickupDate, remark }),
+    createByName,
+    createTime: fmt(new Date(TODAY.getTime() - (i + 1) * 6 * 3600 * 1000)),
+  }));
+}
 /** 判断是否写操作（订单分页虽然走 POST，但语义是读） */
 function isWrite(method: string, url: string): boolean {
   if (method === "get") return false;
@@ -1622,6 +1693,22 @@ export function resolveDemo(config: any): DemoHit {
   }
   if (orderDetailMatch && method === "post") {
     return { data: updateOrder(orderDetailMatch[1], bodyOf(config)), persisted: true };
+  }
+
+  // 表单中心：「表单数据」页需要 render（提动态列）+ 提交数据，缺这段从菜单进来就是一张空表
+  const formRenderMatch = url.match(/\/api\/v1\/forms\/([^/]+)\/render$/);
+  if (formRenderMatch) {
+    return { data: demoFormRender(decodeURIComponent(formRenderMatch[1])) };
+  }
+  const formDataDetailMatch = url.match(/\/api\/v1\/forms\/([^/]+)\/data\/([^/]+)$/);
+  if (formDataDetailMatch && method === "get") {
+    const rows = demoFormRows(decodeURIComponent(formDataDetailMatch[1]));
+    const row = rows.find((item) => String(item.id) === formDataDetailMatch[2]) ?? rows[0];
+    return { data: { ...row, formJson: JSON.stringify(demoFormRule()) } };
+  }
+  const formDataMatch = url.match(/\/api\/v1\/forms\/([^/]+)\/data$/);
+  if (formDataMatch && method === "get") {
+    return { data: pageShell(demoFormRows(decodeURIComponent(formDataMatch[1])), config) };
   }
 
   // 逐页演示数据：scripts/gen-demo-pages.py 按各页表格列定义生成，保证单元格不空

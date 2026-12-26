@@ -3,7 +3,7 @@
     <el-card ref="tableWrapperRef" class="page-content" shadow="never">
       <div class="page-toolbar">
         <div class="page-toolbar__left">
-          <span class="data-toolbar__title">{{ title }}</span>
+          <span class="data-toolbar__title">{{ formName || title }}</span>
           <el-tag v-if="formKey" type="info" effect="plain">{{ formKey }}</el-tag>
           <el-button
             v-hasPerm="['form:data:delete']"
@@ -32,7 +32,12 @@
       </div>
 
       <div class="page-table-wrapper">
+        <el-empty
+          v-if="noForm"
+          description="还没有可查看的表单，请先到「表单定义」新建一个表单"
+        />
         <AppTable
+          v-else
           v-loading="loading"
           highlight-current-row
           :data="list"
@@ -140,7 +145,15 @@ defineOptions({
 const route = useRoute();
 
 // 表单唯一标识（列表"数据"按钮携带）
-const formKey = computed(() => String(route.query.formKey ?? ""));
+const routeFormKey = computed(() => String(route.query.formKey ?? ""));
+
+// 菜单直接进入时 URL 不带 formKey：自动落到第一个表单，而不是弹一句"缺少表单标识参数"
+const resolvedFormKey = ref("");
+
+const formKey = computed(() => routeFormKey.value || resolvedFormKey.value);
+
+// 一个表单都没有时给空态引导，不当作错误
+const noForm = ref(false);
 
 // 页面标题（列表页携带）
 const title = computed(() => String(route.query.title ?? "表单数据"));
@@ -189,13 +202,27 @@ const detailRule = shallowRef<Rule[]>([]);
 const detailOption = ref<Options>({ submitBtn: false, resetBtn: false });
 
 onMounted(async () => {
-  if (!formKey.value) {
-    ElMessage.error("缺少表单标识参数");
-    return;
+  let key = formKey.value;
+  if (!key) {
+    // 菜单入口不带 formKey：取第一个表单作为默认上下文
+    try {
+      const page = await FormAPI.getPage({ pageNum: 1, pageSize: 1 });
+      const first = page.list?.[0];
+      if (!first?.formKey) {
+        noForm.value = true;
+        return;
+      }
+      resolvedFormKey.value = String(first.formKey);
+      formName.value = first.formName;
+      key = resolvedFormKey.value;
+    } catch {
+      // 失败已由请求拦截器统一提示，保留空表供刷新重试
+      return;
+    }
   }
   try {
     // 先拉表单规则提取动态列，再查数据（表格列依赖字段元数据）
-    const renderData = await FormAPI.getRender(formKey.value);
+    const renderData = await FormAPI.getRender(key);
     formName.value = renderData.formName;
     rule.value = JSON.parse(renderData.formJson);
     fields.value = extractFields(rule.value);
