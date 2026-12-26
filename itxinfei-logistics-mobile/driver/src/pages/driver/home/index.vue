@@ -89,7 +89,7 @@
       </view>
     </view>
 
-    <!-- 单手主操作：屏幕下 1/3，热区不小于主按钮标尺，与 courier/customer 结构不同 -->
+    <!-- 单手主操作：流内居中的主 CTA（非 fixed 底栏），热区不小于主按钮标尺，与 courier/customer 结构不同 -->
     <view class="main-cta-wrap">
       <text class="cta-hint t-aux">当前最优先</text>
       <u-button
@@ -99,7 +99,7 @@
         :customStyle="ctaStyle"
         @click="goPrimary"
       />
-      <text class="cta-note t-tip">户外单手操作 · 按钮固定在拇指可达区</text>
+      <text class="cta-note t-tip">户外单手操作 · 待提货任务一键直达</text>
     </view>
 
     <!-- 次级入口用文字链，不再平铺 4 张入口卡 -->
@@ -491,7 +491,8 @@ onUnmounted(() => {
 
 <style lang="scss" scoped>
 .head {
-  padding: var(--s-5) var(--s-1) var(--s-6);
+  /* custom 导航页自行让出刘海/状态栏高度，与 courier/customer 首页一致；普通 H5 浏览器 inset 为 0，不多留间距 */
+  padding: calc(var(--s-5) + env(safe-area-inset-top)) var(--s-1) var(--s-6);
   display: flex;
   flex-direction: column;
 }

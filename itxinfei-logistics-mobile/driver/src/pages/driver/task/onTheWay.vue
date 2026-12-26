@@ -19,11 +19,9 @@
         />
       </view>
       <view class="order-body">
-        <text class="order-line">运单号：{{ single.tranOrderNum || '—' }}</text>
+        <text class="order-line">运单号：{{ waybillText(single.tranOrderNum) }}</text>
         <text class="order-line">
-          起：{{ (single.startAgency && single.startAgency.name) || '—' }} → 终：{{
-            (single.endAgency && single.endAgency.name) || '—'
-          }}
+          起：{{ agencyName(single.startAgency) }} → 终：{{ agencyName(single.endAgency) }}
         </text>
       </view>
       <view class="order-foot">
@@ -49,7 +47,10 @@
           />
         </view>
         <view class="order-body">
-          <text class="order-line">运单号：{{ item.tranOrderNum || '—' }}</text>
+          <text class="order-line">运单号：{{ waybillText(item.tranOrderNum) }}</text>
+          <text class="order-line">
+            起：{{ agencyName(item.startAgency) }} → 终：{{ agencyName(item.endAgency) }}
+          </text>
         </view>
       </view>
     </template>
@@ -62,6 +63,7 @@ import { ref, computed } from 'vue'
 import StatusBlock from '@/components/StatusBlock.vue'
 import { cargoOnTheWay } from '@/common/api/driver'
 import { transportTaskStatusView } from '@/common/constants'
+import { agencyName, waybillText } from '@/common/utils/agency'
 import { onShow } from '@dcloudio/uni-app'
 
 const loading = ref(false)

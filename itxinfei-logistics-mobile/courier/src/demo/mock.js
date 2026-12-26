@@ -451,9 +451,26 @@ if (import.meta.env.VITE_DEMO === 'true' && typeof document !== 'undefined') {
       'position:fixed;right:12px;bottom:20px;z-index:10000;padding:6px 12px;border-radius:999px;border:1px solid rgba(15,23,42,.16);background:rgba(255,255,255,.94);color:#475569;font-size:12px;line-height:1.4;box-shadow:0 2px 8px rgba(15,23,42,.08);cursor:pointer;';
     // 登录页底部是协议链接与页脚，浮钮改停右上角，避免压住《隐私政策》文字
     const isLoginPage = () => /pages\/[a-z]+\/login\/index/.test(location.hash);
+    // 非登录页要让开原生 tabBar 与页面底部操作条：优先实测贴底固定栏高度，测不到时用保守高度兜底（含刘海安全区）
+    const FALLBACK_BOTTOM = 'calc(84px + env(safe-area-inset-bottom))';
     const applyPos = () => {
-      btn.style.top = isLoginPage() ? '12px' : 'auto';
-      btn.style.bottom = isLoginPage() ? 'auto' : '20px';
+      if (isLoginPage()) {
+        btn.style.top = '12px';
+        btn.style.bottom = 'auto';
+        return;
+      }
+      btn.style.top = 'auto';
+      let avoid = 0;
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      document
+        .querySelectorAll('uni-tabbar, .action-bar, [class*="action-bar"], [class*="footer-bar"], [class*="bottom-bar"], [class*="tabbar"]')
+        .forEach((el) => {
+          const r = el.getBoundingClientRect();
+          const st = getComputedStyle(el);
+          if (st.display === 'none' || st.visibility === 'hidden' || r.height < 24 || r.height > 220) return;
+          if (r.bottom >= vh - 24 && r.top < vh) avoid = Math.max(avoid, r.height + 12);
+        });
+      btn.style.bottom = avoid > 0 ? avoid + 'px' : FALLBACK_BOTTOM;
     };
     applyPos();
     // uni-app H5 首屏路由用 history.replaceState 初始化 hash，不触发 hashchange；

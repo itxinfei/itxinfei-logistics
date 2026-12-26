@@ -26,14 +26,14 @@
         </view>
         <view class="row">
           <text class="label">运单号</text>
-          <text class="value">{{ task.tranOrderNum || '—' }}</text>
+          <text class="value">{{ waybillText(task.tranOrderNum) }}</text>
         </view>
         <view class="row">
           <text class="label">起始网点</text>
           <view class="value-link" @click="navToStart">
-            <text class="value">{{ (task.startAgency && task.startAgency.name) || '—' }}</text>
+            <text class="value">{{ agencyName(task.startAgency) }}</text>
             <u-icon
-              v-if="task.startAgency && task.startAgency.name"
+              v-if="agencyName(task.startAgency, '')"
               name="arrow-right"
               color="var(--c-primary)"
               size="14"
@@ -43,9 +43,9 @@
         <view class="row">
           <text class="label">目的网点</text>
           <view class="value-link" @click="navToEnd">
-            <text class="value">{{ (task.endAgency && task.endAgency.name) || '—' }}</text>
+            <text class="value">{{ agencyName(task.endAgency) }}</text>
             <u-icon
-              v-if="task.endAgency && task.endAgency.name"
+              v-if="agencyName(task.endAgency, '')"
               name="arrow-right"
               color="var(--c-primary)"
               size="14"
@@ -217,6 +217,7 @@ import { requestSafe, RequestState } from '@/common/request/safe'
 import { useUserStore } from '@/common/store/user'
 import { DRIVER_JOB_STATUS, driverJobStatusView, orderStatusView } from '@/common/constants'
 import { onLoad } from '@dcloudio/uni-app'
+import { agencyName, waybillText } from '@/common/utils/agency'
 
 const userStore = useUserStore()
 const id = ref('')
@@ -463,14 +464,14 @@ function goException() {
   })
 }
 
-// 导航到起始网点：任务 DTO 无网点坐标，按地名检索（《70》§3.2②）
+// 导航到起始网点：任务 DTO 无网点坐标，按地名检索（《70》§3.2②）；网点名兼容 name/transport
 function navToStart() {
-  navToAgencyName(task.value?.startAgency?.name)
+  navToAgencyName(agencyName(task.value?.startAgency, ''))
 }
 
 // 导航到目的网点（《70》§3.2② 起点/终点双导航）
 function navToEnd() {
-  navToAgencyName(task.value?.endAgency?.name)
+  navToAgencyName(agencyName(task.value?.endAgency, ''))
 }
 
 // 网点导航公共实现：任务 DTO 无坐标，按地名检索

@@ -19,12 +19,13 @@
         </view>
         <view class="order-body">
           <text class="order-line">
-            运单号：{{ item.tranOrderNum || '—' }}
+            运单号：{{ waybillText(item.tranOrderNum) }}
           </text>
           <text class="order-line">
-            起：{{ (item.startAgency && item.startAgency.name) || '—' }} → 终：{{
-              (item.endAgency && item.endAgency.name) || '—'
-            }}
+            起：{{ agencyName(item.startAgency) }} → 终：{{ agencyName(item.endAgency) }}
+          </text>
+          <text v-if="item.planPickUpGoodsTime" class="order-line order-time">
+            计划提货：{{ formatTime(item.planPickUpGoodsTime) }}
           </text>
         </view>
         <view class="order-foot">
@@ -62,6 +63,20 @@ const total = ref(0)
 
 function statusView(s?: number) {
   return driverJobStatusView(s)
+}
+
+// 网点名：后端 DTO 放在 transport（网点名称），这里兼容可能的 name 字段
+function agencyName(a: any): string {
+  return (a && (a.name || a.transport)) || '—'
+}
+// 待提货阶段 tranOrderNum 可能为 0 / null（尚未关联运单），不能让 0 被 || 当成空值显示成「—」
+function waybillText(n: any): string {
+  return n && Number(n) > 0 ? String(n) : '待生成'
+}
+// "2026-10-12 12:00:00" → "10-12 12:00"，户外列表只保留月日时分
+function formatTime(t: string): string {
+  const m = String(t || '').match(/\d{4}-(\d{2}-\d{2})[ ](\d{2}:\d{2})/)
+  return m ? `${m[1]} ${m[2]}` : String(t || '')
 }
 
 async function loadData(refresh = true) {
