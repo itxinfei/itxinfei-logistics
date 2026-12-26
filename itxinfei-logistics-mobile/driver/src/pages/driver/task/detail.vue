@@ -6,7 +6,7 @@
     <StatusBlock
       :state="taskState"
       :message="errorMsg"
-      empty-text="未获取到任务"
+      :empty-text="missingId ? '缺少任务参数，请从任务列表进入' : '未获取到任务'"
       @retry="loadAll"
     >
       <!-- 任务信息 -->
@@ -227,6 +227,8 @@ const latest = ref<any>(null)
 const loading = ref(true)
 const error = ref(false)
 const errorMsg = ref('')
+// 缺参态：无任务 id（异常入口/直接访问）时不再永久停在骨架加载，落明确空态引导
+const missingId = ref(false)
 
 // 配载方案（C8 T6）：任务未配载时为 null（空态）；errorText 承载可见的加载失败反馈
 const plan = ref<LoadPlan | null>(null)
@@ -490,6 +492,12 @@ function navToAgencyName(name?: string) {
 
 onLoad((opt: any) => {
   id.value = opt.id || ''
+  // 无 id 直接落缺参空态：否则 loadAll 首行 return 后 loading 恒为 true，页面永久骨架假加载
+  if (!id.value) {
+    missingId.value = true
+    loading.value = false
+    return
+  }
   loadAll()
 })
 </script>
