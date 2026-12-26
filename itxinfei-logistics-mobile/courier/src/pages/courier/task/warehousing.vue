@@ -17,7 +17,7 @@
       <text class="desc">连续扫码逐条入库，扫完自动记录，无需退出本页。</text>
       <view class="expected-row">
         <text class="expected-label">应扫件数（选填）</text>
-        <input v-model="expectedInput" class="expected-input" type="number" placeholder="用于显示进度" />
+        <input v-model="expectedInput" class="expected-input" type="number" aria-label="应扫件数" placeholder="选填，填写后显示进度" />
       </view>
 
       <view v-if="batch.length" class="batch-list">

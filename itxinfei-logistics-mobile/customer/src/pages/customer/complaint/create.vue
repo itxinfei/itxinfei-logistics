@@ -15,6 +15,7 @@
       <view class="info-row">
         <text class="info-label">关联运单号</text>
         <input
+          aria-label="关联运单号"
           v-model="form.orderNoInput"
           class="info-input"
           type="number"
@@ -47,6 +48,7 @@
       <view class="card-title">诉求描述</view>
       <view class="info-row">
         <input
+          aria-label="工单标题"
           v-model="form.title"
           class="info-input"
           placeholder="一句话概括（128 字以内）"
@@ -57,6 +59,7 @@
       <u-line></u-line>
       <view class="textarea-wrap">
         <textarea
+          aria-label="问题详细描述"
           v-model="form.description"
           class="textarea"
           placeholder="请详细描述遇到的问题、发生时间地点，便于客服核实（1000 字以内）"

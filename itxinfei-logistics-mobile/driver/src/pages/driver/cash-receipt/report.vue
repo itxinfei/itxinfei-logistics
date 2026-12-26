@@ -7,6 +7,7 @@
       <view class="field">
         <text class="label"><text class="req">*</text>订单ID</text>
         <input
+          aria-label="订单ID"
           v-model="form.orderId"
           class="input"
           type="text"
@@ -18,6 +19,7 @@
       <view class="field">
         <text class="label"><text class="req">*</text>收款金额（元）</text>
         <input
+          aria-label="收款金额（元）"
           v-model="form.amount"
           class="input"
           type="digit"
@@ -41,6 +43,7 @@
       <view class="field">
         <text class="label">备注</text>
         <textarea
+          aria-label="备注"
           v-model="form.remark"
           class="textarea"
           maxlength="255"

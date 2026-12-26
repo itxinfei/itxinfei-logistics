@@ -62,7 +62,7 @@
       <text class="block-title">实收/部分签收（选填）</text>
       <view class="qty-row">
         <text class="qty-label">实收件数</text>
-        <input v-model="recvQtyInput" class="qty-input" type="number" placeholder="留空视为全部签收" />
+        <input v-model="recvQtyInput" class="qty-input" type="number" aria-label="实收件数" placeholder="留空视为全部签收" />
       </view>
       <view class="qty-partial">
         <u--textarea v-model="partialReason" placeholder="实收少于整单时请填写原因（少收必填，由系统按货物清单判定）" :maxlength="200"></u--textarea>

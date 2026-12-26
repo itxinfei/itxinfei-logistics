@@ -39,6 +39,7 @@
       <u-line></u-line>
       <view class="textarea-wrap">
         <textarea
+          aria-label="异常情况描述"
           v-model="form.remark"
           class="textarea"
           placeholder="请描述货物受损/丢失情况、发生时间地点，便于客服核实（500 字以内）"

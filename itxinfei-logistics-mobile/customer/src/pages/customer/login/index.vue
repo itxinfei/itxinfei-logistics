@@ -427,7 +427,8 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
   align-items: center;
   justify-content: center;
   margin-right: var(--s-3);
-  transition: all 150ms var(--ease-spring, cubic-bezier(.34,1.4,.5,1));
+  transition: background-color 150ms var(--ease-spring, cubic-bezier(.34,1.4,.5,1)),
+    border-color 150ms var(--ease-spring, cubic-bezier(.34,1.4,.5,1));
 }
 .remember-box.on {
   background: var(--c-primary);
@@ -543,5 +544,13 @@ if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_DEMO_TITLE) {
   border-color: var(--c-primary);
   color: var(--c-primary-on);
   font-weight: var(--fw-semibold);
+}
+/* 系统开启“减弱动态效果”时，关闭本页入场与底部弹层动画 */
+@media (prefers-reduced-motion: reduce) {
+  .login-mark,
+  .login-card,
+  .privacy-sheet {
+    animation: none;
+  }
 }
 </style>
