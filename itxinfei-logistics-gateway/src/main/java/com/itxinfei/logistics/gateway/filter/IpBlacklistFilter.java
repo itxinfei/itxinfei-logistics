@@ -92,8 +92,7 @@ public class IpBlacklistFilter implements GlobalFilter, Ordered {
     private Mono<Boolean> isBlocked(String ip) {
         long now = System.currentTimeMillis();
         long intervalMillis = Math.max(refreshSeconds, 1L) * 1000L;
-        if ((!loadedOnce || now - lastRefreshMillis >= intervalMillis)
-                && refreshing.compareAndSet(false, true)) {
+        if (shouldRefresh(now, intervalMillis)) {
             return redis.opsForSet().members(blacklistKey)
                     .map(String::trim)
                     .filter(item -> !item.isEmpty())
@@ -116,6 +115,19 @@ public class IpBlacklistFilter implements GlobalFilter, Ordered {
         }
         // 已有刷新在途或未到刷新周期：用当前缓存判定
         return Mono.just(blacklist.matches(ip));
+    }
+
+    /**
+     * R-gateway-003：本次请求是否应当真正拉取名单（刷新单飞 CAS）。
+     *
+     * <p>抽成包级可见方法仅为单测可测；不改变外部行为——返回 {@code true} 即代表已把
+     * {@link #refreshing} 置为 true，调用方须在 {@code doFinally} 中复位。</p>
+     */
+    boolean shouldRefresh(long now, long intervalMillis) {
+        if (loadedOnce && now - lastRefreshMillis < intervalMillis) {
+            return false;
+        }
+        return refreshing.compareAndSet(false, true);
     }
 
     private Mono<Void> forbidden(ServerWebExchange exchange, String ip) {
