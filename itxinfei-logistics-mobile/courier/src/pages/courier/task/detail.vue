@@ -88,22 +88,25 @@
     </view>
   </view>
 
-  <!-- 操作按钮（按状态显示：未完成时可操作） -->
-  <ActionBar v-if="canOperate">
-    <u-button v-if="canPickup" type="primary" text="揽收" shape="circle" @click="openPickup"></u-button>
-    <u-button type="success" text="扫取件码出库" shape="circle" @click="onScanPickupQrcode"></u-button>
-    <u-button v-if="!isSelfPick" type="primary" text="去签收" shape="circle" @click="goSign"></u-button>
+  <!-- 操作按钮（按状态显示：未完成时可操作）。
+       底栏只外露 1 个当前主操作 + 「更多」，其余动作收进系统 action-sheet，
+       避免 6+ 按钮单行横滑把末位「核验」截断；原有动作与显隐条件一个不删，只改收纳位置。 -->
+  <ActionBar v-if="canOperate && primaryAction">
     <u-button
-      v-if="isSelfPick && !detail.pickupArriveTime"
-      type="success"
-      text="入自提点"
+      class="primary-action-btn"
+      type="primary"
+      :text="primaryAction.text"
       shape="circle"
-      @click="handlePickupArrive"
+      @click="primaryAction.run()"
     ></u-button>
-    <u-button type="success" text="入库" shape="circle" @click="goWarehousing"></u-button>
-    <u-button type="warning" text="交接" shape="circle" @click="goHandover"></u-button>
-    <u-button type="info" text="核验" shape="circle" @click="goVerify"></u-button>
-    <u-button type="error" text="异常上报" shape="circle" @click="goException"></u-button>
+    <u-button
+      v-if="moreActions.length"
+      class="more-action-btn"
+      plain
+      text="更多"
+      shape="circle"
+      @click="openMoreActions"
+    ></u-button>
   </ActionBar>
 
   <!-- P0-4 收寄验视弹窗：后端硬校验（未验视/无结论/拒收一律拒绝揽收），此处只负责录入 -->
@@ -387,6 +390,55 @@ function goRoute() {
   uni.navigateTo({ url: '/pages/courier/task/route?id=' + id.value })
 }
 
+// 底部操作收敛（P2-1）：按原模板顺序收集当前状态下全部可见动作，主操作按业务优先级挑 1 个外露，
+// 其余进「更多」系统 action-sheet；不删除任何动作与显隐条件。
+interface TaskAction {
+  key: string
+  text: string
+  run: () => void
+}
+const allActions = computed<TaskAction[]>(() => {
+  const d = detail.value
+  if (!d) return []
+  const list: TaskAction[] = []
+  if (canPickup.value) list.push({ key: 'pickup', text: '揽收', run: openPickup })
+  list.push({ key: 'scanOut', text: '扫取件码出库', run: onScanPickupQrcode })
+  if (!isSelfPick.value) list.push({ key: 'sign', text: '去签收', run: goSign })
+  if (isSelfPick.value && !d.pickupArriveTime) {
+    list.push({ key: 'arrive', text: '入自提点', run: handlePickupArrive })
+  }
+  list.push({ key: 'warehouse', text: '入库', run: goWarehousing })
+  list.push({ key: 'handover', text: '交接', run: goHandover })
+  list.push({ key: 'verify', text: '核验', run: goVerify })
+  list.push({ key: 'exception', text: '异常上报', run: goException })
+  return list
+})
+// 主操作优先级：取件任务先揽收 → 自提件先入点 → 上门件去签收 → 兜底扫码出库
+const primaryAction = computed<TaskAction | null>(() => {
+  const d = detail.value
+  let key = 'scanOut'
+  if (canPickup.value) key = 'pickup'
+  else if (isSelfPick.value && d && !d.pickupArriveTime) key = 'arrive'
+  else if (!isSelfPick.value) key = 'sign'
+  return allActions.value.find((a) => a.key === key) || allActions.value[0] || null
+})
+const moreActions = computed<TaskAction[]>(() =>
+  allActions.value.filter((a) => a.key !== primaryAction.value?.key)
+)
+function openMoreActions() {
+  const items = moreActions.value
+  if (!items.length) return
+  uni.showActionSheet({
+    itemList: items.map((a) => a.text),
+    success: (res) => {
+      const action = items[res.tapIndex]
+      if (action) action.run()
+    },
+    // 用户取消不提示
+    fail: () => {},
+  })
+}
+
 // 联系客户（PI-02）：详情里的号码已脱敏展示，拨号前按次向服务端取真号，
 // 服务端做归属校验 + 审计日志，前端不缓存也不落明文
 async function callPhone(type: 'sender' | 'receiver') {
@@ -623,5 +675,13 @@ onShow(() => {
   display: flex;
   gap: var(--s-3);
   margin-top: var(--s-2);
+}
+/* 底栏收敛为「主操作 + 更多」：主按钮占满剩余宽度，更多按钮固定不缩 */
+.primary-action-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.more-action-btn {
+  flex: 0 0 auto;
 }
 </style>

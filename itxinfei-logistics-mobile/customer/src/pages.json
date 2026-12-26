@@ -39,6 +39,7 @@
 		{
 			"path": "pages/customer/mailing/list",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": "我的运单",
 				"enablePullDownRefresh": true
 			}
@@ -46,24 +47,28 @@
 		{
 			"path": "pages/customer/mailing/detail",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": "运单详情"
 			}
 		},
 		{
 			"path": "pages/customer/mailing/create",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": "我要寄件"
 			}
 		},
 		{
 			"path": "pages/customer/mailing/track",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": "实时轨迹"
 			}
 		},
 		{
 			"path": "pages/customer/address/list",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": "地址簿",
 				"enablePullDownRefresh": true
 			}
@@ -71,12 +76,14 @@
 		{
 			"path": "pages/customer/address/edit",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": "编辑地址"
 			}
 		},
 		{
 			"path": "pages/customer/agency/list",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": "网点查询",
 				"enablePullDownRefresh": true
 			}
@@ -84,12 +91,14 @@
 		{
 			"path": "pages/customer/price/query",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": "运费查询"
 			}
 		},
 		{
 			"path": "pages/customer/statement/list",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": "我的账单",
 				"enablePullDownRefresh": true
 			}
@@ -97,36 +106,42 @@
 		{
 			"path": "pages/customer/statement/detail",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": "对账单详情"
 			}
 		},
 		{
 			"path": "pages/customer/profile/index",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": "我的"
 			}
 		},
 		{
 			"path": "pages/customer/claim/create",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": "申请理赔"
 			}
 		},
 		{
 			"path": "pages/customer/complaint/create",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": "提交工单"
 			}
 		},
 		{
 			"path": "pages/customer/complaint/list",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": "我的工单"
 			}
 		},
 		{
 			"path": "pages/customer/complaint/detail",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": "工单详情"
 			}
 		}

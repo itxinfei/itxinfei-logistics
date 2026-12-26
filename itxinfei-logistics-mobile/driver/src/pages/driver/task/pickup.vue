@@ -7,12 +7,14 @@
         <text class="value">{{ id || '—' }}</text>
       </view>
       <text class="tip">请上传提货照片作为提货凭证</text>
+      <!-- 缺参引导：无作业单 id 时不渲染上传与底部操作，避免司机对着空单号作业 -->
+      <view v-if="!ready" class="missing-guide">缺少作业任务参数，请从任务详情进入</view>
     </view>
 
     <view v-if="errorText" class="gate-error">{{ errorText }}</view>
 
     <!-- 修改点：拍照上传，禁 base64 直塞业务请求体 -->
-    <view class="card upload-card">
+    <view v-if="ready" class="card upload-card">
       <u-upload
         :fileList="fileList"
         @afterRead="onAfterRead"
@@ -28,7 +30,7 @@
       </view>
     </view>
 
-    <ActionBar>
+    <ActionBar v-if="ready">
       <u-button
         type="primary"
         text="确认提货"
@@ -42,7 +44,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import { cargoPickUp, cargoDetail, attachmentUpload } from '@/common/api/driver'
 import { LOAD_PLAN_STATUS, loadPlanByTask } from '@/common/api/loadPlan'
@@ -51,6 +53,8 @@ import { parseScanResult, feedbackScan } from '@shared/scan/scan-code'
 
 // 修改点：作业单 id（容错：taskTransportId 实为 DriverJobId）
 const id = ref('')
+// 缺参态：与 task/scan 同一口径，无 id 时只给引导、不放开作业操作
+const ready = computed(() => !!id.value)
 const fileList = ref<any[]>([])
 const picture = ref('')
 const submitting = ref(false)
@@ -193,6 +197,14 @@ onLoad((opt: any) => {
   font-size: var(--f-aux);
   color: var(--c-text-3);
   margin-top: var(--s-2);
+}
+/* 缺参引导与 task/scan 同口径：居中、弱色、留白充足 */
+.missing-guide {
+  margin-top: var(--s-4);
+  padding: var(--s-6) var(--s-4);
+  text-align: center;
+  font-size: var(--f-aux);
+  color: var(--c-text-3);
 }
 .gate-error {
   padding: var(--s-3);

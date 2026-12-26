@@ -23,10 +23,12 @@
         :text="locReady ? '定位已获取' : '获取定位'"
         @click="getLocation"
       ></u-button>
+      <!-- 缺参引导：无作业单 id 时不渲染签收区与底部操作，避免空单号送达 -->
+      <view v-if="!ready" class="missing-guide">缺少作业任务参数，请从任务详情进入</view>
     </view>
 
     <!-- 签收照片 -->
-    <view class="card upload-card">
+    <view v-if="ready" class="card upload-card">
       <u-upload
         :fileList="fileList"
         @afterRead="onAfterRead"
@@ -42,7 +44,7 @@
       </view>
     </view>
 
-    <ActionBar>
+    <ActionBar v-if="ready">
       <u-button
         type="success"
         text="确认送达"
@@ -57,7 +59,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import ErrorBar from '@shared/ui/ErrorBar.vue'
 import { cargoFinish, cargoDetail, attachmentUpload } from '@/common/api/driver'
@@ -65,6 +67,8 @@ import { onLoad } from '@dcloudio/uni-app'
 import { parseScanResult, feedbackScan } from '@shared/scan/scan-code'
 
 const id = ref('')
+// 缺参态：与 task/scan 同一口径，无 id 时只给引导、不放开作业操作
+const ready = computed(() => !!id.value)
 const fileList = ref<any[]>([])
 const picture = ref('')
 const lng = ref<number | null>(null)
@@ -222,6 +226,14 @@ onLoad((opt: any) => {
   color: var(--c-text-3);
   margin-top: var(--s-2);
   display: block;
+}
+/* 缺参引导与 task/scan 同口径：居中、弱色、留白充足 */
+.missing-guide {
+  margin-top: var(--s-4);
+  padding: var(--s-6) var(--s-4);
+  text-align: center;
+  font-size: var(--f-aux);
+  color: var(--c-text-3);
 }
 .upload-card {
   padding: var(--s-4);

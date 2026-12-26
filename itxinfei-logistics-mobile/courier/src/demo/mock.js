@@ -448,14 +448,23 @@ if (import.meta.env.VITE_DEMO === 'true' && typeof document !== 'undefined') {
     btn.type = 'button';
     btn.textContent = '重置演示数据';
     btn.style.cssText =
-      'position:fixed;right:12px;bottom:20px;z-index:10000;padding:6px 12px;border-radius:999px;border:1px solid rgba(15,23,42,.16);background:rgba(255,255,255,.94);color:#475569;font-size:12px;line-height:1.4;box-shadow:0 2px 8px rgba(15,23,42,.08);cursor:pointer;';
+      'position:fixed;right:12px;bottom:20px;z-index:var(--z-fixed, 10);padding:6px 12px;border-radius:999px;border:1px solid rgba(15,23,42,.16);background:rgba(255,255,255,.94);color:#475569;font-size:12px;line-height:1.4;box-shadow:0 2px 8px rgba(15,23,42,.08);cursor:pointer;';
     // 登录页底部是协议链接与页脚，浮钮改停右上角，避免压住《隐私政策》文字
     const isLoginPage = () => /pages\/[a-z]+\/login\/index/.test(location.hash);
-    // 非登录页要让开原生 tabBar 与页面底部操作条：优先实测贴底固定栏高度，测不到时用保守高度兜底（含刘海安全区）
+    // 扫码 / 视频推流等沉浸式全屏页：底部是自定义拍摄区与主按钮（没有 .action-bar），
+    // 贴底避让会压住主 CTA，这类页面统一把浮钮移到导航栏下方的顶部区域
+    const isImmersivePage = () => /\/(scan|video)(\/|$|\?)/.test(location.hash);
+    const TOP_OFFSET = 'calc(env(safe-area-inset-top, 0px) + 52px)';
+    // 常规页要让开原生 tabBar 与页面底部操作条：优先实测贴底固定栏高度，测不到时用保守高度兜底（含刘海安全区）
     const FALLBACK_BOTTOM = 'calc(84px + env(safe-area-inset-bottom))';
     const applyPos = () => {
       if (isLoginPage()) {
         btn.style.top = '12px';
+        btn.style.bottom = 'auto';
+        return;
+      }
+      if (isImmersivePage()) {
+        btn.style.top = TOP_OFFSET;
         btn.style.bottom = 'auto';
         return;
       }
