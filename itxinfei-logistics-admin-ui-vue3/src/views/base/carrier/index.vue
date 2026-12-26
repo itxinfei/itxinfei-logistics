@@ -80,7 +80,7 @@
               <span class="page-cell-nowrap">{{ formatMinute(scope.row.createTime) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="132" align="center">
+          <el-table-column label="操作" width="120" align="center">
             <template #default="scope">
               <div class="table-actions">
                 <el-button
@@ -91,37 +91,42 @@
                 >
                   详情
                 </el-button>
-                <el-button
-                  v-hasPerm="'base:carrier:save'"
-                  link
-                  type="primary"
-                  @click="openForm(scope.row as CarrierRecord)"
-                >
-                  编辑
-                </el-button>
-                <el-dropdown
-                  v-if="scope.row.status === CarrierStatus.ACTIVE"
-                  v-hasPerm="'base:carrier:disable'"
-                  trigger="click"
-                  @command="(cmd: number) => handleChangeStatus(scope.row as CarrierRecord, cmd)"
-                >
-                  <el-button link type="warning">状态</el-button>
+                <el-dropdown trigger="click" @command="(cmd: number) => handleChangeStatus(scope.row as CarrierRecord, cmd)">
+                  <el-button link type="primary">更多</el-button>
                   <template #dropdown>
                     <el-dropdown-menu>
-                      <el-dropdown-item :command="CarrierStatus.SUSPENDED">暂停合作</el-dropdown-item>
-                      <el-dropdown-item :command="CarrierStatus.BLACKLIST">拉黑</el-dropdown-item>
+                      <el-dropdown-item
+                        v-hasPerm="'base:carrier:save'"
+                        @click="openForm(scope.row as CarrierRecord)"
+                      >
+                        编辑
+                      </el-dropdown-item>
+                      <template v-if="scope.row.status === CarrierStatus.ACTIVE">
+                        <el-dropdown-item
+                          v-hasPerm="'base:carrier:disable'"
+                          :command="CarrierStatus.SUSPENDED"
+                          divided
+                        >
+                          暂停合作
+                        </el-dropdown-item>
+                        <el-dropdown-item
+                          v-hasPerm="'base:carrier:disable'"
+                          :command="CarrierStatus.BLACKLIST"
+                        >
+                          拉黑
+                        </el-dropdown-item>
+                      </template>
+                      <el-dropdown-item
+                        v-else
+                        v-hasPerm="'base:carrier:disable'"
+                        :command="CarrierStatus.ACTIVE"
+                        divided
+                      >
+                        恢复合作
+                      </el-dropdown-item>
                     </el-dropdown-menu>
                   </template>
                 </el-dropdown>
-                <el-button
-                  v-else
-                  v-hasPerm="'base:carrier:disable'"
-                  link
-                  type="success"
-                  @click="handleChangeStatus(scope.row as CarrierRecord, CarrierStatus.ACTIVE)"
-                >
-                  恢复合作
-                </el-button>
               </div>
             </template>
           </el-table-column>
