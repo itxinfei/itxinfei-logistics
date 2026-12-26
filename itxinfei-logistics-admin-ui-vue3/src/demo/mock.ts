@@ -2301,6 +2301,36 @@ export function resolveDemo(config: any): DemoHit {
   if (url.endsWith("/api/manager/transfor-center/bussiness/truckType/page")) {
     return { data: pageShell(TRUCK_TYPES, config) };
   }
+  // 车辆档案：id/车牌/车队与 netty 实时轨迹 TRACE_SPEC 严格对齐，
+  // 调度工作台用 businessId join 档案补载重/容积/车型，否则右栏全部“载重未知”
+  if (url.endsWith("/api/manager/transfor-center/bussiness/truck/page")) {
+    const profiles: [string, number, number][] = [
+      ["4.2 米厢式", 5000, 18],
+      ["6.8 米厢式", 10000, 38],
+      ["9.6 米厢式", 18000, 55],
+      ["13 米高栏", 31000, 75],
+      ["17.5 米平板", 32000, 90],
+      ["9.6 米冷藏", 16000, 48],
+    ];
+    const brands = ["东风", "解放", "重汽", "陕汽"];
+    const rows = TRACE_SPEC.map(([id, plate, team], i) => {
+      const [typeName, load, volume] = profiles[i % profiles.length];
+      return {
+        id,
+        licensePlate: plate,
+        brand: brands[i % brands.length],
+        allowableLoad: load,
+        allowableVolume: volume,
+        deviceGpsId: `GPS-${2000 + i}`,
+        onlineStatus: i < 12 ? 1 : 2,
+        lastHeartbeatTime: fmt(new Date()),
+        name: `心飞运力${String(i + 1).padStart(2, "0")}`,
+        truckType: { id: `TT-${1000 + i}`, name: typeName },
+        fleet: { id: `F-${1000 + i}`, name: team },
+      };
+    });
+    return { data: pageShell(rows, config) };
+  }
   // 承运商详情是 {carrier, trucks, drivers} 三段结构，直接回列表行会导致 detail.carrier 为 undefined
   const carrierDetailMatch = url.match(/\/api\/manager\/carrier\/([^/]+)$/);
   if (carrierDetailMatch && method === "get" && !/^(page|capacity|truck|driver)$/.test(carrierDetailMatch[1])) {
@@ -2588,10 +2618,6 @@ export function resolveDemo(config: any): DemoHit {
   // 调度工作台聚合：POST /dispatch/board/page 返回裸 DispatchBoard（页面直接取 orders/lines/summary，不能套分页壳）
   if (url.endsWith("/api/manager/dispatch/board/page")) {
     return { data: dispatchBoard };
-  }
-  // 车辆实时轨迹：工作台首载对该请求无 catch，必须返回数组；演示地图用内置 DemoMapCanvas，空数组即可
-  if (url.endsWith("/trace/latestAll")) {
-    return { data: [] };
   }
   // 人工排线分页
   if (url.endsWith("/api/manager/route-plan/page")) {
