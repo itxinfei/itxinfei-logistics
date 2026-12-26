@@ -1033,4 +1033,20 @@ onMounted(() => {
     }
   }
 }
+/* 手机窄屏：权限工具条搜索框与按钮组换行，避免 segmented + 图标按钮溢出右边界 */
+@media (max-width: 767px) {
+  .role-perm__row {
+    flex-wrap: wrap;
+  }
+
+  .role-perm__search {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .role-perm__row .ml-auto {
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+}
 </style>

@@ -1,7 +1,7 @@
 <template>
   <el-card ref="tableWrapperRef" class="page-content" shadow="never">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-      <div class="flex items-center gap-2">
+      <div class="dict-item-panel__query flex items-center gap-2">
         <el-input
           v-model="params.keywords"
           class="w-56"
@@ -394,5 +394,19 @@ onMounted(() => {
 .dict-item-panel__plain {
   font-size: var(--font-aux);
   color: var(--el-text-color-placeholder);
+}
+
+/* 手机窄屏：查询组占满整行，关键词输入框换行到按钮上方，避免 w-56 固定宽 + 两按钮溢出 */
+@media (max-width: 767px) {
+  .dict-item-panel__query {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .dict-item-panel__query .el-input {
+    flex: 1 1 100%;
+    width: 100%;
+  }
 }
 </style>

@@ -479,6 +479,25 @@
       justify-content: flex-start;
       margin-left: 0;
     }
+
+    // 左筛选区内的 inline 表单在手机端同样一列排布（与 .page-search 同范式）；
+    // 否则 toolbar 型筛选（如司机结算的账期 daterange）会按内容固有宽度溢出右边界
+    .el-form--inline {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      width: 100%;
+    }
+
+    .el-form--inline .el-form-item {
+      width: 100%;
+      margin-right: 0;
+    }
+
+    .el-form--inline .el-form-item__content {
+      width: 100%;
+      min-width: 0;
+    }
   }
 
   // 分页：允许换行，页码不挤出容器
@@ -486,6 +505,68 @@
     flex-wrap: wrap;
     row-gap: var(--space-1);
     justify-content: flex-start;
+  }
+
+  // 日期控件在窄屏可收缩：toolbar 筛选区普通日期占满整行；范围选择器（含批量回放等
+  // 非 toolbar 场景）覆盖 EP daterange/datetimerange 的固有宽度，内部输入框允许收缩
+  .layout-root .page-toolbar .el-date-editor {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .layout-root .el-date-editor--daterange,
+  .layout-root .el-date-editor--datetimerange,
+  .layout-root .el-date-editor--monthrange {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .layout-root .el-range-editor .el-range-input {
+    min-width: 0;
+  }
+
+  // 穿梭框手机端纵向：两面板上下堆叠、移动按钮横排居中，避免三列挤在 390 宽内
+  .layout-root .el-transfer {
+    display: flex;
+    --el-transfer-panel-width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .layout-root .el-transfer__buttons {
+    flex-direction: row;
+    justify-content: center;
+    padding: var(--space-2) 0;
+  }
+
+  .layout-root .el-transfer__panel {
+    width: 100%;
+  }
+
+  /*
+   * 财务/客户统计卡（el-row.stat-row > .el-col > .stat-card，结构 label/value/hint）：
+   * dashboard-card.scss 的同名 .stat-card 样式块未 scoped，其横向 flex 规则全局波及到这里，
+   * 宽卡尚可；≤767 两列窄卡内三段互相压缩、hint 被挤出右边界。仅在手机档、且限定 .stat-row
+   * 夺回为纵向三行；dashboard 专用 KPI 卡容器不使用 .stat-row，不受影响。
+   */
+  .layout-root .stat-row .stat-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    min-height: 0;
+    cursor: default;
+
+    .stat-card__label,
+    .stat-card__value,
+    .stat-card__hint {
+      width: 100%;
+      min-width: 0;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
   }
 }
 

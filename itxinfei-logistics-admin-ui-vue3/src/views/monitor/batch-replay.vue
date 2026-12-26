@@ -319,4 +319,41 @@ const batchMapRef = ref<InstanceType<typeof TrackBatchMap> | null>(null);
     color: var(--text-placeholder);
   }
 }
+
+/* 手机窄屏：左右分栏改纵向堆叠，侧栏不再固定 420 溢出、地图不再被压成 2px；
+   穿梭框两栏收窄，查询按钮取消吸底跟随页面滚动 */
+@media (max-width: 767px) {
+  .batch-replay {
+    flex-direction: column;
+    gap: var(--space-3);
+    height: auto;
+    min-height: calc(100vh - 56px);
+    padding: var(--space-3);
+
+    &__side {
+      flex: none;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      max-height: none;
+      overflow: visible;
+    }
+
+    &__map {
+      flex: none;
+      width: 100%;
+      min-width: 0;
+      height: 320px;
+      min-height: 320px;
+    }
+
+    &__transfer {
+      max-width: 100%;
+    }
+
+    &__actions {
+      position: static;
+    }
+  }
+}
 </style>
