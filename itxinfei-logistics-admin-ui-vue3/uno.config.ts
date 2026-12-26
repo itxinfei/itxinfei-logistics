@@ -70,6 +70,10 @@ export default defineConfig({
       },
     }),
   ],
+  // w-100 在本项目被 src/styles/page.scss 自定义为 width:100%（满宽工具类）。
+  // 屏蔽 UnoCSS presetUno 的同名原子（其默认 spacing 下为 25rem=400px），
+  // 避免同名冲突把满宽按钮/控件撑成固定 400px（390 窄屏溢出）。
+  blocklist: [/^w-100$/],
   safelist: generateSafeList(),
   transformers: [transformerDirectives(), transformerVariantGroup()],
 });
