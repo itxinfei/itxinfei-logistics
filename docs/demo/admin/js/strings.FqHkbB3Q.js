@@ -1,1 +1,0 @@
-import{Vs as e}from"./index.pnJC5JR5.js";var t=(e=``)=>e.replace(/[|\\{}()[\]^$+*?.]/g,`\\$&`).replace(/-/g,`\\x2d`),n=t=>e(t);export{t as n,n as t};
