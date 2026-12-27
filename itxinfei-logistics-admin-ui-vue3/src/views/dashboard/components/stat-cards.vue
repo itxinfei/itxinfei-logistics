@@ -12,21 +12,21 @@
       </template>
     </el-result>
     <template v-else>
-      <div v-for="card in cards" :key="card.label" class="stat-card" @click="card.action">
-        <div class="stat-card__icon" :class="`stat-card__icon--${card.tone}`">
+      <div v-for="card in cards" :key="card.label" class="dash-stat-card" @click="card.action">
+        <div class="dash-stat-card__icon" :class="`dash-stat-card__icon--${card.tone}`">
           <el-icon :size="18"><component :is="card.icon" /></el-icon>
         </div>
-        <div class="stat-card__body">
-          <div class="stat-card__top">
-            <span class="stat-card__label">{{ card.label }}</span>
-            <span class="stat-card__badge" :class="card.badgeClass">{{ card.badge }}</span>
+        <div class="dash-stat-card__body">
+          <div class="dash-stat-card__top">
+            <span class="dash-stat-card__label">{{ card.label }}</span>
+            <span class="dash-stat-card__badge" :class="card.badgeClass">{{ card.badge }}</span>
           </div>
-          <div class="stat-card__bottom">
-            <span class="stat-card__num">{{ card.value }}</span>
+          <div class="dash-stat-card__bottom">
+            <span class="dash-stat-card__num">{{ card.value }}</span>
             <svg
               v-if="card.spark && sparkPath(card.spark)"
-              class="stat-card__spark"
-              :class="`stat-card__spark--${card.tone}`"
+              class="dash-stat-card__spark"
+              :class="`dash-stat-card__spark--${card.tone}`"
               viewBox="0 0 100 24"
               preserveAspectRatio="none"
               :aria-label="`近 7 日${card.label}趋势`"
@@ -82,7 +82,7 @@ defineProps<{
 /**
  * spark 迷你线颜色跟卡片语义走（原全用品牌红，签收率/告警曲线与下单混色难辨）：
  * 签收率=success 绿、告警=danger、订单/在途车辆=品牌主色。
- * 色值下沉到样式里的 .stat-card__spark--<tone>，模板只挂 class，不再写内联 CSS 变量。
+ * 色值下沉到样式里的 .dash-stat-card__spark--<tone>，模板只挂 class，不再写内联 CSS 变量。
  */
 
 const emit = defineEmits<{ retry: [] }>();

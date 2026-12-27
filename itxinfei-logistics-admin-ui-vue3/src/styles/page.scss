@@ -545,10 +545,10 @@
   }
 
   /*
-   * 财务/客户统计卡（el-row.stat-row > .el-col > .stat-card，结构 label/value/hint）：
-   * dashboard-card.scss 的同名 .stat-card 样式块未 scoped，其横向 flex 规则全局波及到这里，
-   * 宽卡尚可；≤767 两列窄卡内三段互相压缩、hint 被挤出右边界。仅在手机档、且限定 .stat-row
-   * 夺回为纵向三行；dashboard 专用 KPI 卡容器不使用 .stat-row，不受影响。
+   * 财务/客户统计卡（el-row.stat-row > .el-col > .stat-card，结构 label/value/hint）手机档兜底：
+   * dashboard KPI 卡已于 2026-12-27 改名 .dash-stat-card 做类名隔离，其全局横向 flex 不再污染这里；
+   * 本块仅在 ≤767 统一纵向三行、允许长文本断行，防止个别页面 scoped 样式差异导致挤压溢出。
+   * 规则限定 .stat-row，dashboard 专用 KPI 卡容器不使用 .stat-row，不受影响。
    */
   .layout-root .stat-row .stat-card {
     display: flex;
