@@ -81,8 +81,9 @@
               {{ scope.row.createdAt || "—" }}
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="300" align="center">
+          <el-table-column label="操作" width="150" align="center">
             <template #default="scope">
+              <!-- 行内收敛为「1 主操作 + 更多」：详情最常用，打印类动作收进下拉不丢能力 -->
               <el-button
                 v-hasPerm="'waybill:view'"
                 type="primary"
@@ -92,35 +93,35 @@
               >
                 详情
               </el-button>
-              <el-button
-                v-hasPerm="'waybill:print'"
-                type="warning"
-                link
-                size="small"
-                :loading="printingId === String(scope.row.id)"
-                @click="onPrintRow(scope.row)"
+              <el-dropdown
+                trigger="click"
+                @command="(command: string) => onRowCommand(command, scope.row)"
               >
-                打印
-              </el-button>
-              <el-button
-                v-hasPerm="'waybill:print'"
-                type="info"
-                link
-                size="small"
-                :loading="regeneratingId === String(scope.row.orderId)"
-                @click="onRegenerate(scope.row)"
-              >
-                重新生成
-              </el-button>
-              <el-button
-                v-hasPerm="'waybill:view'"
-                type="success"
-                link
-                size="small"
-                @click="onDownloadPdf(scope.row)"
-              >
-                下载 PDF
-              </el-button>
+                <el-button type="primary" link size="small" @click.stop>
+                  更多<el-icon class="row-more__icon"><ArrowDown /></el-icon>
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item
+                      v-if="hasPerm(['waybill:print'])"
+                      command="print"
+                      :disabled="!!printingId"
+                    >
+                      {{ printingId === String(scope.row.id) ? "打印中…" : "打印" }}
+                    </el-dropdown-item>
+                    <el-dropdown-item
+                      v-if="hasPerm(['waybill:print'])"
+                      command="regenerate"
+                      :disabled="!!regeneratingId"
+                    >
+                      {{ regeneratingId === String(scope.row.orderId) ? "生成中…" : "重新生成" }}
+                    </el-dropdown-item>
+                    <el-dropdown-item v-if="hasPerm(['waybill:view'])" command="pdf" divided>
+                      下载 PDF
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
             </template>
           </el-table-column>
           <template #empty>
@@ -228,6 +229,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
+import { ArrowDown } from "@element-plus/icons-vue";
 import WaybillAPI, {
   WAYBILL_STATUS_LABELS,
   WAYBILL_STATUS_OPTIONS,
@@ -316,6 +318,28 @@ async function fillDetail(row: WaybillRecordVO): Promise<void> {
 function openDetail(row: WaybillRecordVO): void {
   if (!hasPerm("waybill:view")) return;
   void fillDetail(row);
+}
+
+/**
+ * 行内「更多」下拉的命令分发
+ *
+ * @param command 命令名
+ * @param row 当前面单行
+ */
+function onRowCommand(command: string, row: WaybillRecordVO): void {
+  switch (command) {
+    case "print":
+      void onPrintRow(row);
+      break;
+    case "regenerate":
+      void onRegenerate(row);
+      break;
+    case "pdf":
+      void onDownloadPdf(row);
+      break;
+    default:
+      break;
+  }
 }
 
 /* ---------- 打印 ---------- */
@@ -414,6 +438,11 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
+/* 「更多」下拉的箭头，与文字留一点呼吸 */
+.row-more__icon {
+  margin-left: var(--space-1);
+  font-size: var(--font-tip);
+}
 /* 详情抽屉头部 */
 .detail-header {
   display: flex;

@@ -17,17 +17,17 @@
             <el-form-item label="状态" prop="status">
               <el-select v-model="query.status" placeholder="全部状态" clearable class="field-w140">
                 <el-option
-                  v-for="(label, value) in COMPLAINT_STATUS_LABELS"
-                  :key="value"
-                  :value="Number(value)"
-                  :label="label"
+                  v-for="item in statusOptions"
+                  :key="item.value"
+                  :value="item.value"
+                  :label="item.label"
                 />
               </el-select>
             </el-form-item>
             <el-form-item label="类型" prop="type">
               <el-select v-model="query.type" placeholder="全部类型" clearable class="field-w140">
                 <el-option
-                  v-for="item in COMPLAINT_TYPE_OPTIONS"
+                  v-for="item in typeOptions"
                   :key="item.value"
                   :value="item.value"
                   :label="item.label"
@@ -42,7 +42,7 @@
                 class="field-w140"
               >
                 <el-option
-                  v-for="item in RESPONSIBLE_PARTY_OPTIONS"
+                  v-for="item in partyOptions"
                   :key="item.value"
                   :value="item.value"
                   :label="item.label"
@@ -90,11 +90,7 @@
             <template #default="scope">
               <div class="status-cell gap-1">
                 <el-tag :type="statusTagType(scope.row.status)" effect="light">
-                  {{
-                    scope.row.statusName ??
-                    COMPLAINT_STATUS_LABELS[scope.row.status] ??
-                    scope.row.status
-                  }}
+                  {{ scope.row.statusName ?? statusLabel(scope.row.status) }}
                 </el-tag>
                 <el-tag v-if="isRowOverdue(scope.row)" type="danger" effect="dark">已超期</el-tag>
               </div>
@@ -110,82 +106,46 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" min-width="240" align="center">
+          <el-table-column label="操作" width="150" align="center">
             <template #default="scope">
+              <!-- 行内收敛为「1 主操作 + 更多」：详情最常用，其余动作收进下拉不丢能力 -->
               <div class="table-actions">
                 <el-button type="primary" link size="small" @click="openDetail(scope.row)">
                   详情
                 </el-button>
-                <el-button
-                  v-if="canAccept(scope.row)"
-                  v-hasPerm="'exc:complaint:accept'"
-                  type="primary"
-                  link
-                  size="small"
-                  @click="onAccept(scope.row)"
+                <el-dropdown
+                  trigger="click"
+                  @command="(command: string) => onRowCommand(command, scope.row as ComplaintRecord)"
                 >
-                  受理
-                </el-button>
-                <el-button
-                  v-if="canFault(scope.row)"
-                  v-hasPerm="'exc:complaint:process'"
-                  type="primary"
-                  link
-                  size="small"
-                  @click="openProcess(scope.row)"
-                >
-                  定责
-                </el-button>
-                <el-button
-                  v-if="canCompensate(scope.row)"
-                  v-hasPerm="'exc:complaint:process'"
-                  type="success"
-                  link
-                  size="small"
-                  @click="openCompensate(scope.row)"
-                >
-                  赔付
-                </el-button>
-                <el-button
-                  v-if="canClose(scope.row)"
-                  v-hasPerm="'exc:complaint:close'"
-                  type="success"
-                  link
-                  size="small"
-                  @click="onClose(scope.row)"
-                >
-                  关闭
-                </el-button>
-                <el-button
-                  v-if="canReject(scope.row)"
-                  v-hasPerm="'exc:complaint:cancel'"
-                  type="danger"
-                  link
-                  size="small"
-                  @click="openReject(scope.row)"
-                >
-                  驳回
-                </el-button>
-                <el-button
-                  v-if="canCancel(scope.row)"
-                  v-hasPerm="'exc:complaint:cancel'"
-                  type="danger"
-                  link
-                  size="small"
-                  @click="onCancel(scope.row)"
-                >
-                  取消
-                </el-button>
-                <el-button
-                  v-if="canToClaim(scope.row)"
-                  v-hasPerm="'exc:complaint:toclaim'"
-                  type="warning"
-                  link
-                  size="small"
-                  @click="onToClaim(scope.row)"
-                >
-                  转理赔
-                </el-button>
+                  <el-button type="primary" link size="small" @click.stop>
+                    更多<el-icon class="row-more__icon"><ArrowDown /></el-icon>
+                  </el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item v-if="canAccept(scope.row)" command="accept">
+                        受理
+                      </el-dropdown-item>
+                      <el-dropdown-item v-if="canFault(scope.row)" command="fault">
+                        定责
+                      </el-dropdown-item>
+                      <el-dropdown-item v-if="canCompensate(scope.row)" command="compensate">
+                        赔付
+                      </el-dropdown-item>
+                      <el-dropdown-item v-if="canClose(scope.row)" command="close">
+                        关闭
+                      </el-dropdown-item>
+                      <el-dropdown-item v-if="canReject(scope.row)" command="reject">
+                        驳回
+                      </el-dropdown-item>
+                      <el-dropdown-item v-if="canCancel(scope.row)" command="cancel">
+                        取消
+                      </el-dropdown-item>
+                      <el-dropdown-item v-if="canToClaim(scope.row)" command="toclaim">
+                        转理赔
+                      </el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
               </div>
             </template>
           </el-table-column>
@@ -218,7 +178,7 @@
         <div class="detail-header gap-2">
           <span>工单详情 · {{ current?.orderNo }}</span>
           <el-tag v-if="current" :type="statusTagType(current.status)" effect="light">
-            {{ current.statusName ?? COMPLAINT_STATUS_LABELS[current.status] }}
+            {{ current.statusName ?? statusLabel(current.status) }}
           </el-tag>
         </div>
       </template>
@@ -249,7 +209,7 @@
           <el-descriptions-item label="SLA 截止">{{ current.slaDeadline ?? "—" }}</el-descriptions-item>
           <el-descriptions-item label="处理时限">{{ current.deadline ?? "—" }}</el-descriptions-item>
           <el-descriptions-item label="定责方向">
-            {{ responsiblePartyLabel(current.faultDirection ?? current.responsibleParty) }}
+            {{ partyLabel(current.faultDirection ?? current.responsibleParty) }}
           </el-descriptions-item>
           <el-descriptions-item label="定责司机">{{ current.responsibleDriverId ?? "—" }}</el-descriptions-item>
           <el-descriptions-item label="受理人">{{ operatorName(current.handlerId) }}</el-descriptions-item>
@@ -313,7 +273,7 @@
               <span>
                 {{
                   (current.faultDirection ?? current.responsibleParty)
-                    ? `${current.updateTime ?? "—"} · ${responsiblePartyLabel(current.faultDirection ?? current.responsibleParty)}`
+                    ? `${current.updateTime ?? "—"} · ${partyLabel(current.faultDirection ?? current.responsibleParty)}`
                     : "未处理"
                 }}
               </span>
@@ -399,7 +359,7 @@
         <el-form-item label="工单类型" prop="type">
           <el-select v-model="createForm.type" class="w-full" placeholder="请选择工单类型">
             <el-option
-              v-for="item in COMPLAINT_TYPE_OPTIONS"
+              v-for="item in typeOptions"
               :key="item.value"
               :value="item.value"
               :label="item.label"
@@ -409,7 +369,7 @@
         <el-form-item label="SLA 场景" prop="complaintScene">
           <el-select v-model="createForm.complaintScene" class="w-full" placeholder="按类型自动推断">
             <el-option
-              v-for="item in COMPLAINT_SCENE_OPTIONS"
+              v-for="item in sceneOptions"
               :key="item.value"
               :value="item.value"
               :label="item.label"
@@ -456,7 +416,7 @@
         <el-form-item label="定责方向" prop="responsibleParty">
           <el-select v-model="processForm.responsibleParty" class="w-full" placeholder="请选择定责方向">
             <el-option
-              v-for="item in RESPONSIBLE_PARTY_OPTIONS"
+              v-for="item in partyOptions"
               :key="item.value"
               :value="item.value"
               :label="item.label"
@@ -544,21 +504,31 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
+import { ArrowDown } from "@element-plus/icons-vue";
 import CommonSimpleAPI from "@/api/common-simple";
 import ComplaintAPI, {
   COMPLAINT_PRIORITY_LABELS,
-  COMPLAINT_SCENE_OPTIONS,
   COMPLAINT_SOURCE_LABELS,
-  COMPLAINT_STATUS_LABELS,
-  COMPLAINT_TYPE_OPTIONS,
   ComplaintStatus,
-  RESPONSIBLE_PARTY_OPTIONS,
   type ComplaintRecord,
   type ComplaintScene,
   type ComplaintType,
   type ResponsibleParty,
 } from "@/api/complaint";
 import { hasPerm } from "@/utils/auth";
+import { useComplaintDicts } from "@/utils/business-dicts";
+
+// Q-X56：下拉与文案优先取字典（枚举为码值真源，字典未就绪时回落本地常量）
+const {
+  statusOptions,
+  typeOptions,
+  partyOptions,
+  sceneOptions,
+  statusLabel,
+  typeLabel,
+  partyLabel,
+  sceneLabel,
+} = useComplaintDicts();
 
 defineOptions({ name: "Complaint" });
 
@@ -578,12 +548,6 @@ const statusTagType = (status?: number): TagType => {
   return (status != null && map[status]) || "info";
 };
 
-const sceneLabel = (scene?: string) =>
-  COMPLAINT_SCENE_OPTIONS.find((item) => item.value === scene)?.label ?? (scene || "默认");
-
-const typeLabel = (type?: string) =>
-  COMPLAINT_TYPE_OPTIONS.find((item) => item.value === type)?.label ?? (type || "—");
-
 const typeTagType = (type?: string): TagType => {
   const map: Record<string, TagType> = {
     ATTITUDE: "warning",
@@ -601,11 +565,6 @@ const priorityTagType = (p?: number): TagType => {
   if (p === 1) return "danger";
   if (p === 3) return "info";
   return "warning";
-};
-
-const responsiblePartyLabel = (party?: string) => {
-  if (!party) return "—";
-  return RESPONSIBLE_PARTY_OPTIONS.find((o) => o.value === party)?.label ?? party;
 };
 
 /** 前端读时计算超期：未结（已提交/已受理/已定责/已赔付）且已过 deadline。 */
@@ -680,6 +639,40 @@ const canToClaim = (row?: ComplaintRecord) =>
     row.status
   ) &&
   can("exc:complaint:toclaim");
+
+/**
+ * 行内「更多」下拉的命令分发
+ *
+ * @param command 命令名
+ * @param row 当前工单行
+ */
+function onRowCommand(command: string, row: ComplaintRecord): void {
+  switch (command) {
+    case "accept":
+      void onAccept(row);
+      break;
+    case "fault":
+      openProcess(row);
+      break;
+    case "compensate":
+      openCompensate(row);
+      break;
+    case "close":
+      void onClose(row);
+      break;
+    case "reject":
+      openReject(row);
+      break;
+    case "cancel":
+      void onCancel(row);
+      break;
+    case "toclaim":
+      void onToClaim(row);
+      break;
+    default:
+      break;
+  }
+}
 
 /* ---------- 列表 ---------- */
 
@@ -1052,6 +1045,12 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
+/* 「更多」下拉的箭头，与文字留一点呼吸 */
+.row-more__icon {
+  margin-left: var(--space-1);
+  font-size: var(--font-tip);
+}
+
 /* 状态单元格：状态标签与超期标记并排 */
 .status-cell {
   display: flex;

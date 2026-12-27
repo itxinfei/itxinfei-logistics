@@ -60,35 +60,38 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="230" align="center">
+          <el-table-column label="操作" width="150" align="center">
             <template #default="scope">
+              <!-- 行内收敛为「1 主操作 + 更多」：编辑最常用，其余收进下拉不丢能力 -->
               <el-button v-hasPerm="'member:update'" type="primary" link size="small" @click="openEdit(scope.row as MemberRecord)">编辑</el-button>
-              <el-button
-                v-hasPerm="'member:reveal'"
-                link
-                size="small"
-                @click="handleRevealIdCard(scope.row as MemberRecord)"
-                >明文</el-button
+              <el-dropdown
+                trigger="click"
+                @command="(command: string) => onRowCommand(command, scope.row as MemberRecord)"
               >
-              <el-button
-                v-if="scope.row.status === MemberStatus.ENABLED"
-                v-hasPerm="'member:update'"
-                type="danger"
-                link
-                size="small"
-                @click="handleDisable(scope.row as MemberRecord)"
-                >禁用</el-button
-              >
-              <el-button
-                v-else
-                v-hasPerm="'member:update'"
-                type="success"
-                link
-                size="small"
-                @click="handleEnable(scope.row as MemberRecord)"
-                >启用</el-button
-              >
-              <el-button v-hasPerm="'member:delete'" type="danger" link size="small" @click="handleDelete(scope.row as MemberRecord)">删除</el-button>
+                <el-button type="primary" link size="small" @click.stop>
+                  更多<el-icon class="row-more__icon"><ArrowDown /></el-icon>
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item v-if="hasPerm(['member:reveal'])" command="reveal">明文</el-dropdown-item>
+                    <el-dropdown-item
+                      v-if="hasPerm(['member:update']) && scope.row.status === MemberStatus.ENABLED"
+                      command="disable"
+                    >
+                      禁用
+                    </el-dropdown-item>
+                    <el-dropdown-item
+                      v-if="hasPerm(['member:update']) && scope.row.status !== MemberStatus.ENABLED"
+                      command="enable"
+                    >
+                      启用
+                    </el-dropdown-item>
+                    <el-dropdown-item v-if="hasPerm(['member:delete'])" command="delete" divided>
+                      删除
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
             </template>
           </el-table-column>
         </AppTable>
@@ -139,9 +142,10 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from "vue";
-import { Plus } from "@element-plus/icons-vue";
+import { Plus, ArrowDown } from "@element-plus/icons-vue";
 import type { FormInstance, FormRules } from "element-plus";
 import MemberAPI, { MemberStatus, IdCardVerifyStatus, type MemberRecord, type MemberPageQuery } from "@/api/member";
+import { hasPerm } from "@/utils/auth";
 
 /** 实名认证状态文案（后端 idCardVerify：0未验证 1通过 2未通过） */
 function verifyText(status?: number): string {
@@ -243,6 +247,31 @@ function openCreate() {
   editingId.value = undefined;
   Object.assign(form, createDefaultForm());
   formVisible.value = true;
+}
+
+/**
+ * 行内「更多」下拉的命令分发
+ *
+ * @param command 命令名
+ * @param row 当前会员行
+ */
+function onRowCommand(command: string, row: MemberRecord): void {
+  switch (command) {
+    case "reveal":
+      void handleRevealIdCard(row);
+      break;
+    case "disable":
+      void handleDisable(row);
+      break;
+    case "enable":
+      void handleEnable(row);
+      break;
+    case "delete":
+      void handleDelete(row);
+      break;
+    default:
+      break;
+  }
 }
 
 /** 查看身份证明文（敏感操作，后端独立权限+审计） */
@@ -379,6 +408,12 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
+/* 「更多」下拉的箭头，与文字留一点呼吸 */
+.row-more__icon {
+  margin-left: var(--space-1);
+  font-size: var(--font-tip);
+}
+
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
 
 .member-form__hint {

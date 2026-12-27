@@ -107,56 +107,41 @@
           <el-table-column prop="invoiceTime" label="开具时间" width="148" align="center">
             <template #default="scope">{{ (scope.row as InvoiceRecord).invoiceTime ?? "-" }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="216" align="center">
+          <el-table-column label="操作" width="150" align="center">
             <template #default="scope">
+              <!-- 行内收敛为「1 主操作 + 更多」：开具是财务主流程动作，其余收进下拉不丢能力 -->
               <el-button
-                v-if="scope.row.status === InvoiceStatus.APPLIED"
-                v-hasPerm="'finance:invoice:submit'"
-                link
-                type="warning"
-                @click="handleSubmit(scope.row as InvoiceRecord)"
-              >
-                提交申请
-              </el-button>
-              <el-button
-                v-if="scope.row.status === InvoiceStatus.APPLIED || scope.row.status === InvoiceStatus.REQUESTED"
-                v-hasPerm="'finance:invoice:issue'"
+                v-if="canIssue(scope.row as InvoiceRecord)"
                 link
                 type="success"
                 @click="handleIssue(scope.row as InvoiceRecord)"
               >
                 开具
               </el-button>
-              <el-button
-                v-if="scope.row.status === InvoiceStatus.ISSUED"
-                v-hasPerm="'finance:invoice:mail'"
-                link
-                type="primary"
-                @click="handleMail(scope.row as InvoiceRecord)"
+              <el-dropdown
+                trigger="click"
+                @command="(command: string) => onRowCommand(command, scope.row as InvoiceRecord)"
               >
-                邮寄
-              </el-button>
-              <el-button
-                v-if="
-                  scope.row.invoiceKind !== InvoiceKind.RED &&
-                  (scope.row.status === InvoiceStatus.ISSUED || scope.row.status === InvoiceStatus.MAILED)
-                "
-                v-hasPerm="'finance:invoice:red'"
-                link
-                type="danger"
-                @click="handleRed(scope.row as InvoiceRecord)"
-              >
-                红冲
-              </el-button>
-              <el-button
-                v-if="scope.row.status !== InvoiceStatus.VOIDED && scope.row.status !== InvoiceStatus.RED"
-                v-hasPerm="'finance:invoice:void'"
-                link
-                type="danger"
-                @click="handleVoid(scope.row as InvoiceRecord)"
-              >
-                作废
-              </el-button>
+                <el-button link type="primary" @click.stop>
+                  更多<el-icon class="row-more__icon"><ArrowDown /></el-icon>
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item v-if="canSubmit(scope.row as InvoiceRecord)" command="submit">
+                      提交申请
+                    </el-dropdown-item>
+                    <el-dropdown-item v-if="canMail(scope.row as InvoiceRecord)" command="mail">
+                      邮寄
+                    </el-dropdown-item>
+                    <el-dropdown-item v-if="canRed(scope.row as InvoiceRecord)" command="red">
+                      红冲
+                    </el-dropdown-item>
+                    <el-dropdown-item v-if="canVoid(scope.row as InvoiceRecord)" command="void" divided>
+                      作废
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
             </template>
           </el-table-column>
         </AppTable>
@@ -249,7 +234,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
-import { Plus } from "@element-plus/icons-vue";
+import { Plus, ArrowDown } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import InvoiceAPI, {
   INVOICE_STATUS_LABELS,
@@ -260,6 +245,7 @@ import InvoiceAPI, {
   type InvoiceRecord,
 } from "@/api/invoice";
 import FreightBillAPI, { FreightBillStatus, type FreightBillRecord } from "@/api/freight-bill";
+import { hasPerm } from "@/utils/auth";
 
 defineOptions({ name: "Invoice" });
 
@@ -505,9 +491,51 @@ async function handleApply() {
   }
 }
 
+/* ---------- 行内动作显隐（前端仅控 UI，后端 @SaCheckPermission 兜底） ---------- */
+
+const canSubmit = (row: InvoiceRecord): boolean =>
+  row.status === InvoiceStatus.APPLIED && hasPerm("finance:invoice:submit");
+const canIssue = (row: InvoiceRecord): boolean =>
+  (row.status === InvoiceStatus.APPLIED || row.status === InvoiceStatus.REQUESTED) &&
+  hasPerm("finance:invoice:issue");
+const canMail = (row: InvoiceRecord): boolean =>
+  row.status === InvoiceStatus.ISSUED && hasPerm("finance:invoice:mail");
+const canRed = (row: InvoiceRecord): boolean =>
+  row.invoiceKind !== InvoiceKind.RED &&
+  (row.status === InvoiceStatus.ISSUED || row.status === InvoiceStatus.MAILED) &&
+  hasPerm("finance:invoice:red");
+const canVoid = (row: InvoiceRecord): boolean =>
+  row.status !== InvoiceStatus.VOIDED &&
+  row.status !== InvoiceStatus.RED &&
+  hasPerm("finance:invoice:void");
+
+/**
+ * 行内「更多」下拉的命令分发
+ *
+ * @param command 命令名
+ * @param row 当前发票行
+ */
+function onRowCommand(command: string, row: InvoiceRecord): void {
+  switch (command) {
+    case "submit":
+      void handleSubmit(row);
+      break;
+    case "mail":
+      void handleMail(row);
+      break;
+    case "red":
+      void handleRed(row);
+      break;
+    case "void":
+      void handleVoid(row);
+      break;
+    default:
+      break;
+  }
+}
+
 /** 提交申请（1待申请 → 2已申请） */
-async function handleSubmit(row: InvoiceRecord) {
-  try {
+async function handleSubmit(row: InvoiceRecord) {  try {
     await ElMessageBox.confirm("确认提交该开票申请？提交后状态变为「已申请」，可继续开具。", "提交申请", {
       type: "info",
       confirmButtonText: "确认提交",
@@ -632,6 +660,12 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
+/* 「更多」下拉的箭头，与文字留一点呼吸 */
+.row-more__icon {
+  margin-left: var(--space-1);
+  font-size: var(--font-tip);
+}
+
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
 
 /* ---------- 统计卡（参照 transport-board stage-card 范式） ---------- */

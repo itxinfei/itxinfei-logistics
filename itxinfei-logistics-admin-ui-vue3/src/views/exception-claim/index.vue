@@ -32,7 +32,7 @@
                 class="field-w140"
               >
                 <el-option
-                  v-for="item in RESPONSIBLE_PARTY_OPTIONS"
+                  v-for="item in partyOptions"
                   :key="item.value"
                   :value="item.value"
                   :label="item.label"
@@ -116,42 +116,34 @@
           <el-table-column label="赔付方式" width="96" align="center">
             <template #default="scope">{{ scope.row.compensateTypeName ?? "-" }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="190" align="center">
+          <el-table-column label="操作" width="150" align="center">
             <template #default="scope">
+              <!-- 行内收敛为「1 主操作 + 更多」：详情最常用，其余动作收进下拉不丢能力 -->
               <div class="table-actions">
                 <el-button type="primary" link size="small" @click="openDetail(scope.row)">
                   详情
                 </el-button>
-                <el-button
-                  v-if="canConfirm(scope.row)"
-                  v-hasPerm="'exc:claim:responsibility'"
-                  type="primary"
-                  link
-                  size="small"
-                  @click="openConfirm(scope.row)"
+                <el-dropdown
+                  trigger="click"
+                  @command="(command: string) => onRowCommand(command, scope.row as ExceptionClaimRecord)"
                 >
-                  定责
-                </el-button>
-                <el-button
-                  v-if="canCompensate(scope.row)"
-                  v-hasPerm="'exc:claim:compensate'"
-                  type="primary"
-                  link
-                  size="small"
-                  @click="openCompensate(scope.row)"
-                >
-                  赔付
-                </el-button>
-                <el-button
-                  v-if="canCancel(scope.row)"
-                  v-hasPerm="'exc:claim:cancel'"
-                  type="danger"
-                  link
-                  size="small"
-                  @click="onCancel(scope.row)"
-                >
-                  取消
-                </el-button>
+                  <el-button type="primary" link size="small" @click.stop>
+                    更多<el-icon class="row-more__icon"><ArrowDown /></el-icon>
+                  </el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item v-if="canConfirm(scope.row)" command="confirm">
+                        定责
+                      </el-dropdown-item>
+                      <el-dropdown-item v-if="canCompensate(scope.row)" command="compensate">
+                        赔付
+                      </el-dropdown-item>
+                      <el-dropdown-item v-if="canCancel(scope.row)" command="cancel" divided>
+                        取消
+                      </el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
               </div>
             </template>
           </el-table-column>
@@ -401,7 +393,7 @@
         <el-form-item label="责任方" prop="responsibleParty">
           <el-select v-model="confirmForm.responsibleParty" class="w-full">
             <el-option
-              v-for="item in RESPONSIBLE_PARTY_OPTIONS"
+              v-for="item in partyOptions"
               :key="item.value"
               :value="item.value"
               :label="item.label"
@@ -489,6 +481,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
+import { ArrowDown } from "@element-plus/icons-vue";
 import CommonSimpleAPI from "@/api/common-simple";
 import ExceptionClaimAPI, {
   COMPENSATE_TYPE_OPTIONS,
@@ -496,7 +489,6 @@ import ExceptionClaimAPI, {
   ExceptionClaimStatus,
   EXCEPTION_TYPE_OPTIONS,
   RESPONSIBILITY_REASON_OPTIONS,
-  RESPONSIBLE_PARTY_OPTIONS,
   type ExceptionClaimExportRow,
   type ExceptionClaimRecord,
   type ExceptionClaimType,
@@ -504,6 +496,10 @@ import ExceptionClaimAPI, {
   type ResponsibilityReason,
 } from "@/api/exception-claim";
 import { hasPerm } from "@/utils/auth";
+import { useFaultDirectionDict } from "@/utils/business-dicts";
+
+// Q-X56：责任方下拉与文案走 fault_direction 字典（与客服工单同一份，禁两套硬编码）
+const { partyOptions, partyLabel: responsiblePartyLabel } = useFaultDirectionDict();
 
 defineOptions({ name: "ExceptionClaim" });
 
@@ -708,6 +704,28 @@ async function loadList(): Promise<void> {
 const detailVisible = ref(false);
 const detailLoading = ref(false);
 const current = ref<ExceptionClaimRecord>();
+
+/**
+ * 行内「更多」下拉的命令分发
+ *
+ * @param command 命令名
+ * @param row 当前理赔单行
+ */
+function onRowCommand(command: string, row: ExceptionClaimRecord): void {
+  switch (command) {
+    case "confirm":
+      openConfirm(row);
+      break;
+    case "compensate":
+      openCompensate(row);
+      break;
+    case "cancel":
+      void onCancel(row);
+      break;
+    default:
+      break;
+  }
+}
 
 function openDetail(row: ExceptionClaimRecord): void {
   current.value = row;
@@ -943,6 +961,12 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
+/* 「更多」下拉的箭头，与文字留一点呼吸 */
+.row-more__icon {
+  margin-left: var(--space-1);
+  font-size: var(--font-tip);
+}
+
 /* 表单控件固定宽度（收口为类，避免模板内联样式） */
 
 /* 状态单元格：状态标签与超期标记并排，超期单一眼可辨 */
