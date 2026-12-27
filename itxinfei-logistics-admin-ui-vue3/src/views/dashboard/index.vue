@@ -495,7 +495,12 @@ function renderTrend(points: OrderTrendPoint[]) {
         name: "签收量",
         type: "line",
         smooth: true,
-        data: points.map((p) => Number(p.completedCount) || 0),
+        // 首点紧贴 Y 轴：其 bottom 数值标签会压到轴刻度「10」（与下单量首点右置同理），
+        // 给首点标签加水平偏移离开轴标签区，其余点保持居中底部；其余样式从系列 label 合并
+        data: points.map((p, i) => {
+          const value = Number(p.completedCount) || 0;
+          return i === 0 ? { value, label: { offset: [18, 0] } } : value;
+        }),
         symbol: "circle",
         symbolSize: 6,
         showSymbol: true,

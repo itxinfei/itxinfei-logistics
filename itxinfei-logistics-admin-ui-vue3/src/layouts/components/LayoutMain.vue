@@ -14,7 +14,7 @@
       </template>
     </router-view>
 
-    <el-backtop target=".layout-content" :bottom="backtopBottom">
+    <el-backtop v-if="showBacktop" target=".layout-content" :bottom="backtopBottom">
       <div class="i-svg:backtop w-6 h-6" />
     </el-backtop>
   </section>
@@ -30,8 +30,22 @@ import LayoutMobileTip from "./LayoutMobileTip.vue";
 const { cachedViews } = toRefs(useTagsViewStore());
 
 const route = useRoute();
+// 窄屏（≤640）仪表盘：演示重置胶囊已由 demo 脚本隐藏，回到顶部钮悬浮会压住 Top5 条形数值，
+// 首页卡片流回顶需求弱，直接隐藏；其余页面及桌面/平板保留
+const isNarrow = ref(false);
+let narrowMq: MediaQueryList | null = null;
+const onNarrowChange = (event: MediaQueryListEvent) => {
+  isNarrow.value = event.matches;
+};
+onMounted(() => {
+  narrowMq = window.matchMedia("(max-width: 640px)");
+  isNarrow.value = narrowMq.matches;
+  narrowMq.addEventListener("change", onNarrowChange);
+});
+onBeforeUnmount(() => narrowMq?.removeEventListener("change", onNarrowChange));
 // 仪表盘首页右下角有 demo「重置演示数据」胶囊，回到顶部钮上移到其上方避免两钮重叠；其余页用 EP 默认 40
 const backtopBottom = computed(() => (route.path.startsWith("/dashboard") ? 64 : 40));
+const showBacktop = computed(() => !(isNarrow.value && route.path.startsWith("/dashboard")));
 
 const settingsStore = useSettingsStore();
 

@@ -310,7 +310,8 @@
    仅 demo 首页，bottom:16、高约 40）与回到顶部钮（仪表盘页由 LayoutMain 抬到 bottom:64 避让）。
    桌面 >1200 锁一屏不滚动、回到顶部不出现，留 56 仅避让重置胶囊；
    ≤1200 改整页自然流可滚动，留白加大到 112，保证滚到底时最后一张卡末行不被两个悬浮钮压住。
-   ≤640 重置钮自身隐藏，但回到顶部仍在，故留白不归零。生产构建无重置钮，留白同样服务回到顶部。 */
+   ≤640 重置胶囊由 demo 脚本隐藏、仪表盘回到顶部钮也在 LayoutMain 隐藏（避免压住 Top5 数值），
+   两钮均不在，留白收紧到 24；生产构建无重置钮，其余宽度留白同样服务回到顶部。 */
 .layout-content:has(.dash) {
   padding-bottom: calc(var(--space-8) + var(--space-4) + var(--space-2));
 }
@@ -318,6 +319,12 @@
 @media (max-width: 1200px) {
   .layout-content:has(.dash) {
     padding-bottom: calc(var(--space-10) * 2 + var(--space-4));
+  }
+}
+
+@media (max-width: 640px) {
+  .layout-content:has(.dash) {
+    padding-bottom: var(--space-6);
   }
 }
 
