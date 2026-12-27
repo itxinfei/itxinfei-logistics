@@ -140,6 +140,8 @@
         <u-button v-if="canPay" type="primary" shape="circle" text="去支付" class="action-btn" @click="handlePay" />
         <u-button v-if="canCancel" type="error" shape="circle" plain text="取消订单" class="action-btn" @click="handleCancel" />
         <u-button type="primary" shape="circle" plain text="查看实时轨迹" class="action-btn" @click="goTrack" />
+        <!-- 电子面单（A-5 WD-04）：签收后由系统生成；未生成时页面自带空态与重试，不在这里隐藏入口 -->
+        <u-button type="primary" shape="circle" plain text="电子面单" class="action-btn" @click="goWaybill" />
         <u-button type="primary" shape="circle" plain text="再来一单" class="action-btn" @click="goAgain" />
         <!-- 货损/丢失常在签收后才被发现，所以不按状态收口，任何状态都可发起，由客服核实定责 -->
         <u-button v-if="detail.id" type="warning" shape="circle" plain text="申请理赔" class="action-btn" @click="goClaim" />
@@ -417,6 +419,10 @@ const handlePickup = () => {
 };
 
 const goTrack = () => uni.navigateTo({ url: `/pages/customer/mailing/track?id=${id.value}` });
+
+// 电子面单：orderId 是后端 OrderAccess 归属校验的唯一依据（与理赔入口同口径）
+const goWaybill = () =>
+  uni.navigateTo({ url: `/pages/customer/waybill/detail?orderId=${id.value}` });
 
 // 申请理赔：带运单号过去便于核对；orderId 是 BFF 归属校验的唯一依据
 const goClaim = () =>

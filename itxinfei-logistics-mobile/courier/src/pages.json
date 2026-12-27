@@ -54,6 +54,12 @@
 			}
 		},
 		{
+			"path": "pages/courier/pod/waybill",
+			"style": {
+				"navigationBarTitleText": "电子面单"
+			}
+		},
+		{
 			"path": "pages/courier/task/warehousing",
 			"style": {
 				"navigationBarTitleText": "入库"

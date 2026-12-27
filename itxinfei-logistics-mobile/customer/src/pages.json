@@ -66,6 +66,13 @@
 			}
 		},
 		{
+			"path": "pages/customer/waybill/detail",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "电子面单"
+			}
+		},
+		{
 			"path": "pages/customer/address/list",
 			"style": {
 				"navigationStyle": "custom",

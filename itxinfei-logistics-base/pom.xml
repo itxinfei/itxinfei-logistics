@@ -115,6 +115,55 @@
 			<artifactId>xxl-job-core</artifactId>
 			<version>3.5.0</version>
 		</dependency>
+
+		<!-- ============ 电子面单（A-5 /《104-电子面单MVP规格》） ============ -->
+		<!-- RabbitMQ：签收事件消费（ORDER_DELIVERED）。amqp starter 虽已随 common 传递，
+		     但本模块新增 @RabbitListener 直接依赖，显式声明避免"隐式传递依赖"被后人裁掉后编译失败 -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-amqp</artifactId>
+		</dependency>
+		<!-- HTML 模板渲染（waybill_template.html_content） -->
+		<dependency>
+			<groupId>org.freemarker</groupId>
+			<artifactId>freemarker</artifactId>
+		</dependency>
+		<!-- HTML → PDF（openhtmltopdf 内部走 PDFBox，中文字体经 xinfei.waybill.font-path 注入） -->
+		<dependency>
+			<groupId>com.openhtmltopdf</groupId>
+			<artifactId>openhtmltopdf-pdfbox</artifactId>
+		</dependency>
+		<!-- JDK 11+ 移除了 JAXB，PDFBox 出 PDF 时仍要 javax.xml.bind.DatatypeConverter。
+		     注意用 javax 坐标（javax.xml.bind:jaxb-api:2.3.x）：项目里已有 jakarta.xml.bind-api 4.0.5
+		     （jakarta 包名，无 javax 类），两者包名不同可共存，混版本会触发 enforcer 收敛失败。
+		     缺它会在打印时报 NoClassDefFoundError: javax/xml/bind/DatatypeConverter -->
+		<dependency>
+			<groupId>javax.xml.bind</groupId>
+			<artifactId>jaxb-api</artifactId>
+			<version>2.3.1</version>
+		</dependency>
+		<!-- 面单模板是租户可改的 HTML 片段（无 html/head/body、img 未自闭合），
+		     openhtmltopdf 默认按 XHTML 解析会直接报错；先用 jsoup 规范成 well-formed 再渲染 -->
+		<dependency>
+			<groupId>org.jsoup</groupId>
+			<artifactId>jsoup</artifactId>
+			<version>1.15.3</version>
+		</dependency>
+		<!-- 二维码（只编码 orderNo） -->
+		<dependency>
+			<groupId>com.google.zxing</groupId>
+			<artifactId>core</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.google.zxing</groupId>
+			<artifactId>javase</artifactId>
+		</dependency>
+		<!-- 面单 PDF 落对象存储。口径与 itxinfei-logistics-file-server 同源（endpoint/bucket 同一套），
+		     参数走 xinfei.waybill.minio.*，默认值与其 MinioConfig 对齐 -->
+		<dependency>
+			<groupId>io.minio</groupId>
+			<artifactId>minio</artifactId>
+		</dependency>
 	</dependencies>
 
 	<build>

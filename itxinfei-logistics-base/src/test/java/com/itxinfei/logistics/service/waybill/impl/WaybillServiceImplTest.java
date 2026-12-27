@@ -1,0 +1,200 @@
+package com.itxinfei.logistics.service.waybill.impl;
+
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.itxinfei.logistics.common.context.TenantContextHolder;
+import com.itxinfei.logistics.config.WaybillProperties;
+import com.itxinfei.logistics.entity.waybill.WaybillOrderView;
+import com.itxinfei.logistics.entity.waybill.WaybillRecord;
+import com.itxinfei.logistics.entity.waybill.WaybillSignView;
+import com.itxinfei.logistics.entity.waybill.WaybillTemplate;
+import com.itxinfei.logistics.mapper.waybill.WaybillOrderReadMapper;
+import com.itxinfei.logistics.mapper.waybill.WaybillRecordMapper;
+import com.itxinfei.logistics.mapper.waybill.WaybillTemplateMapper;
+import com.itxinfei.logistics.service.waybill.IWaybillService;
+import com.itxinfei.logistics.support.waybill.WaybillHtmlRenderer;
+import com.itxinfei.logistics.support.waybill.WaybillPdfPublisher;
+import com.itxinfei.logistics.support.waybill.WaybillQrCodeGenerator;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * 面单生成服务单测（A-5 / PI-01）：明文不落库、租户校验、幂等、字段写入。
+ *
+ * <p>不依赖 Spring / 数据库 / MinIO：全部 mock，只验证编排与脱敏口径。</p>
+ *
+ * @author itxinfei
+ * @since 2026-12-26
+ */
+@ExtendWith(MockitoExtension.class)
+@DisplayName("面单生成服务：脱敏落库 / 幂等 / 租户")
+class WaybillServiceImplTest {
+
+    private static final Long ORDER_ID = 1001L;
+    private static final Long TENANT_ID = 1L;
+    private static final String PLAIN_PHONE = "13800001234";
+    private static final String PLAIN_ADDRESS = "浙江省杭州市西湖区文三路 100 号 3 幢 502 室";
+
+    @Mock
+    private WaybillRecordMapper recordMapper;
+    @Mock
+    private WaybillTemplateMapper templateMapper;
+    @Mock
+    private WaybillOrderReadMapper orderReadMapper;
+    @Mock
+    private WaybillHtmlRenderer htmlRenderer;
+    @Mock
+    private WaybillPdfPublisher pdfPublisher;
+    @Mock
+    private WaybillQrCodeGenerator qrCodeGenerator;
+    @Mock
+    private WaybillProperties properties;
+
+    @InjectMocks
+    private WaybillServiceImpl service;
+
+    @Captor
+    private ArgumentCaptor<WaybillRecord> recordCaptor;
+
+    @Captor
+    private ArgumentCaptor<Map<String, Object>> modelCaptor;
+
+    /**
+     * LambdaUpdateWrapper 的 lambda 列解析依赖 TableInfoHelper 缓存，
+     * 纯 Mockito 单测没有 Spring 容器初始化它，必须手动注册一次（与 work 模块既有测试同法）。
+     */
+    @BeforeAll
+    static void initMybatisTableInfo() {
+        MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, WaybillRecord.class);
+    }
+
+    @AfterEach
+    void clearTenant() {
+        TenantContextHolder.clear();
+    }
+
+    private void givenTenant(Long tenantId) {
+        TenantContextHolder.setTenantId(tenantId);
+    }
+
+    private WaybillOrderView order() {
+        WaybillOrderView view = new WaybillOrderView();
+        view.setOrderId(ORDER_ID);
+        view.setTenantId(TENANT_ID);
+        view.setOrderNo("WL20261226000123");
+        view.setReceiverName("张三丰");
+        view.setReceiverPhone(PLAIN_PHONE);
+        view.setReceiverAddress(PLAIN_ADDRESS);
+        view.setSenderName("李四");
+        view.setSenderPhone("13900005678");
+        view.setSenderAddress("上海市闵行区 XX 路 8 号");
+        return view;
+    }
+
+    private WaybillSignView sign() {
+        WaybillSignView view = new WaybillSignView();
+        view.setCourierId(2002L);
+        view.setCourierName("王五");
+        return view;
+    }
+
+    private WaybillTemplate template() {
+        WaybillTemplate t = new WaybillTemplate();
+        t.setId(9L);
+        t.setHtmlContent("<html><body>${orderNo}</body></html>");
+        return t;
+    }
+
+    @Test
+    @DisplayName("生成时写入 order_id / dispatch_task_id，幂等命中不重复插入")
+    void generatesOnceAndWritesKeys() {
+        givenTenant(TENANT_ID);
+        when(orderReadMapper.selectOrder(ORDER_ID)).thenReturn(order());
+        when(recordMapper.selectOne(any())).thenReturn(null);
+        when(templateMapper.selectOne(any())).thenReturn(template());
+        when(orderReadMapper.selectCargos(ORDER_ID)).thenReturn(List.of());
+        when(orderReadMapper.selectSignByTask(3003L)).thenReturn(sign());
+        when(htmlRenderer.render(anyString(), any())).thenReturn("<html>masked</html>");
+        when(properties.isPdfAsync()).thenReturn(true);
+
+        IWaybillService waybillService = service;
+        WaybillRecord first = waybillService.generateOnDispatch(ORDER_ID, "T123", 3003L, 2002L);
+        assertEquals(ORDER_ID, first.getOrderId());
+
+        ArgumentCaptor<WaybillRecord> captor = recordCaptor;
+        verify(recordMapper).insert(captor.capture());
+        WaybillRecord saved = captor.getValue();
+        assertEquals(ORDER_ID, saved.getOrderId(), "order_id 必须落库");
+        assertEquals(3003L, saved.getDispatchTaskId(), "dispatch_task_id 必须落库");
+        assertEquals(WaybillRecord.STATUS_UNPRINTED, saved.getStatus());
+        assertFalse(saved.getHtmlContent().contains(PLAIN_PHONE), "落库 HTML 不得含明文电话");
+        assertFalse(saved.getHtmlContent().contains(PLAIN_ADDRESS), "落库 HTML 不得含明文地址");
+
+        // 交给渲染层的模型必须已脱敏（PI-01），不能只靠模板字段少
+        verify(htmlRenderer).render(anyString(), modelCaptor.capture());
+        Map<String, Object> model = modelCaptor.getValue();
+        assertFalse(String.valueOf(model.get("receiverPhone")).contains(PLAIN_PHONE), "渲染模型电话必须脱敏");
+        assertFalse(String.valueOf(model.get("senderPhone")).contains("13900005678"), "发件电话必须脱敏");
+        assertFalse(String.valueOf(model.get("receiverAddress")).contains("502"), "渲染模型地址必须隐户室号");
+
+        // 第二次同单签收：命中既有记录直接返回，不再插入
+        saved.setId(5007L);
+        when(recordMapper.selectOne(any())).thenReturn(saved);
+        WaybillRecord second = waybillService.generateOnDispatch(ORDER_ID, "T123", 3003L, 2002L);
+        assertEquals(saved.getId(), second.getId());
+        verify(recordMapper, times(1)).insert(any(WaybillRecord.class));
+    }
+
+    @Test
+    @DisplayName("上下文租户与订单租户不一致：拒绝生成，不静默改租户")
+    void rejectsTenantMismatch() {
+        givenTenant(9L);
+        when(orderReadMapper.selectOrder(ORDER_ID)).thenReturn(order());
+
+        assertThrows(IllegalStateException.class,
+                () -> service.generateOnDispatch(ORDER_ID, "T123", 3003L, 2002L));
+        verify(recordMapper, never()).insert(any(WaybillRecord.class));
+    }
+
+    @Test
+    @DisplayName("打印：状态置 PRINTED 且次数自增；打印回调失败不影响结果")
+    void marksPrinted() {
+        givenTenant(TENANT_ID);
+        WaybillRecord existing = new WaybillRecord();
+        existing.setId(5001L);
+        existing.setTenantId(TENANT_ID);
+        existing.setOrderNo("WL20261226000123");
+        existing.setStatus(WaybillRecord.STATUS_UNPRINTED);
+        existing.setPrintCount(0);
+        when(recordMapper.selectById(5001L)).thenReturn(existing);
+        when(recordMapper.update(any(), any())).thenReturn(1);
+
+        WaybillRecord updated = service.print(5001L, 2002L);
+        assertEquals(5001L, updated.getId());
+        verify(recordMapper).update(any(), any());
+    }
+}

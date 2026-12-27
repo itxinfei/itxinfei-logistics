@@ -166,6 +166,15 @@ export function delivered(tranOrderId: string, status: string, data?: DeliveredB
     data,
   })
 }
+// ============ 电子面单（A-5 /《104》）============
+// orderId = oms_order.id（任务详情里的 orderNumber 字段即此值，命名沿历史口径）
+// 面单由签收成功事件自动生成；此处只做「查看/打印」，生成失败不影响签收
+export function waybillDetail(orderId: string) {
+  return get(BASE_URL + '/waybill/' + orderId)
+}
+export function waybillPrint(orderId: string) {
+  return post(BASE_URL + '/waybill/' + orderId + '/print', {})
+}
 // 入库
 export function warehousing(tranOrderId: string) {
   const url = BASE_URL + '/courier/warehousing/' + tranOrderId

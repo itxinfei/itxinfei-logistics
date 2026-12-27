@@ -145,6 +145,23 @@ itxinfei-logistics:
     retention-days: ${OPERATION_LOG_RETENTION_DAYS:180}
     archive-batch-size: ${OPERATION_LOG_ARCHIVE_BATCH:5000}
 
+# 电子面单（A-5 /《104》）。MinIO 与 itxinfei-logistics-file-server 同一套对象存储，仅前缀独立
+xinfei:
+  waybill:
+    # PDF 中文字体：留空自动探测（Windows 字体目录 / Linux Noto CJK 常见路径）；
+    # 容器部署请显式挂载后配置，找不到字体会直接报错而不会出"方块面单"
+    font-path: ${WAYBILL_FONT_PATH:}
+    pdf-async: ${WAYBILL_PDF_ASYNC:true}
+    render-retry: ${WAYBILL_RENDER_RETRY:3}
+    compensate-interval-ms: ${WAYBILL_COMPENSATE_INTERVAL_MS:300000}
+    minio:
+      endpoint: ${MINIO_ENDPOINT:http://192.168.20.88:9000}
+      access-key: ${MINIO_ACCESS_KEY:minioadmin}
+      secret-key: ${MINIO_SECRET_KEY:minioadmin}
+      bucket: ${MINIO_BUCKET:xinfei-attachments}
+      public-base-url: ${MINIO_PUBLIC_BASE_URL:http://192.168.20.88:9000/xinfei-attachments}
+
+
 
 # 日志文件留存（网络安全法第二十一条：不少于 6 个月）；容器内需把 LOG_PATH 挂载到宿主机，否则重启即失
 logging:

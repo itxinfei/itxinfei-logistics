@@ -523,7 +523,18 @@ async function onDeliver(status: string) {
     uni.showToast({ title: status === DELIVERED_SIGN ? '签收成功' : '已拒收', icon: 'success' })
     // 成功后保持按钮禁用（不复位 submitting），防返回延迟窗口内重复妥投/重复发 MQ
     errorMsg.value = ''
-    setTimeout(goBackAfterDeliver, 600)
+    // A-5 电子面单：签收成功且能拿到订单ID时，进入面单页查看/打印（redirectTo 关闭签收页，
+    // 避免返回到已提交的表单）；缺订单ID或拒收时维持原返回逻辑
+    const waybillUrl = status === DELIVERED_SIGN && orderNumber.value
+      ? '/pages/courier/pod/waybill?orderId=' + encodeURIComponent(orderNumber.value)
+      : ''
+    setTimeout(() => {
+      if (waybillUrl) {
+        uni.redirectTo({ url: waybillUrl })
+      } else {
+        goBackAfterDeliver()
+      }
+    }, 600)
   } catch (e) {
     errorMsg.value = '签收操作失败，请重试'
     // request 封装已统一提示；仅失败时放行重试

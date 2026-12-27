@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.common.utils;
 
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -36,6 +37,12 @@ public final class SensitiveMasker {
 
     /** 证件号脱敏圆点占位符（与 ConfigCrypto.mask 同形，避免同类信息出现两种视觉口径） */
     private static final String DOT = "•";
+
+    /** 地址户室号段：末尾的「数字 + 室/房/户」，如 XX路1号3单元502室 → 命中 502室；容忍「502 室」这类空格写法 */
+    private static final Pattern ADDRESS_ROOM = Pattern.compile("(\\d+)\\s*(?:室|房|户)$");
+
+    /** 单元后的户室号（无室/房/户字尾），如 XX路1号3单元502 → 命中 502 */
+    private static final Pattern ADDRESS_UNIT_ROOM = Pattern.compile("(?<=单元)(\\d+)\\s*$");
 
     private SensitiveMasker() {
     }
@@ -144,5 +151,40 @@ public final class SensitiveMasker {
      */
     public static boolean isMasked(String value) {
         return value != null && value.contains(DOT);
+    }
+
+    /**
+     * 地址展示脱敏（PI-01 / 《104》§3.2）：隐藏到「单元户室号」，如
+     * {@code XX路1号3单元502室} → {@code XX路1号3单元***}。
+     *
+     * <p>只处理末尾户室段：{@code 数字+室/房/户}，或「单元」后的纯数字。没有户室标识的地址
+     * （如仅到 {@code XX路1号}）原样返回——宁可漏脱敏也不误伤门牌号本身之外的信息；
+     * 库内始终存明文，本方法只在渲染层使用（面单 HTML/PDF），禁止把结果写回地址字段。</p>
+     *
+     * @param value 原值；null / 空串原样返回
+     * @return 脱敏后的地址
+     */
+    public static String maskAddress(String value) {
+        if (value == null || value.isEmpty()) {
+            return value;
+        }
+        Matcher m = ADDRESS_ROOM.matcher(value);
+        if (m.find()) {
+            return trimTrailingBlank(value.substring(0, m.start())) + "***";
+        }
+        Matcher unit = ADDRESS_UNIT_ROOM.matcher(value);
+        if (unit.find()) {
+            return trimTrailingBlank(value.substring(0, unit.start())) + "***";
+        }
+        return value;
+    }
+
+    /** 去掉尾部空白（户室号前常有空格，如「3 幢 502 室」，避免脱敏后留一个悬空空格） */
+    private static String trimTrailingBlank(String value) {
+        int end = value.length();
+        while (end > 0 && Character.isWhitespace(value.charAt(end - 1))) {
+            end--;
+        }
+        return value.substring(0, end);
     }
 }

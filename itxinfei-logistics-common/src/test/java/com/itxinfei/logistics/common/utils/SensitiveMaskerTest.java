@@ -130,4 +130,25 @@ class SensitiveMaskerTest {
         assertFalse(SensitiveMasker.isMasked("110101199003071234"));
         assertFalse(SensitiveMasker.isMasked(null));
     }
+
+    @Test
+    @DisplayName("maskAddress：隐藏到单元户室号（PI-01 面单渲染脱敏）")
+    void testMaskAddress() {
+        // 规格示例：XX路1号3单元502室 → XX路1号3单元***
+        assertEquals("XX路1号3单元***", SensitiveMasker.maskAddress("XX路1号3单元502室"));
+        assertEquals("XX路1号3单元***", SensitiveMasker.maskAddress("XX路1号3单元502"));
+        assertEquals("XX大道88号5楼***", SensitiveMasker.maskAddress("XX大道88号5楼502室"));
+        assertEquals("XX路1号***", SensitiveMasker.maskAddress("XX路1号302室"));
+        // 「502 室」这类数字与室之间有空格的真实写法（面单地址常见）
+        assertEquals("XX大道88号5楼***", SensitiveMasker.maskAddress("XX大道88号5楼 502 室"));
+        // 真实写法：数字与「室」之间有空格、门牌各段之间也有空格
+        String spaced = SensitiveMasker.maskAddress("浙江省杭州市西湖区文三路 100 号 3 幢 502 室");
+        assertFalse(spaced.contains("502"), "空格写法的户室号同样要隐掉");
+        // 无户室标识的地址不误伤门牌号
+        assertEquals("XX路1号", SensitiveMasker.maskAddress("XX路1号"));
+        assertNull(SensitiveMasker.maskAddress(null));
+        assertEquals("", SensitiveMasker.maskAddress(""));
+        // 不含明文户室号：结果里搜不到 502
+        assertFalse(SensitiveMasker.maskAddress("XX路1号3单元502室").contains("502"));
+    }
 }
