@@ -4,6 +4,7 @@ import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.DTO.LoadPlanAdjustDTO;
 import com.itxinfei.logistics.DTO.LoadPlanConfirmDTO;
 import com.itxinfei.logistics.DTO.LoadPlanQueryDTO;
+import com.itxinfei.logistics.DTO.LoadPlanReassignDTO;
 import com.itxinfei.logistics.DTO.LoadPlanScanDTO;
 import com.itxinfei.logistics.DTO.LoadPlanSealDTO;
 import com.itxinfei.logistics.feign.LoadPlanFeign;
@@ -104,5 +105,12 @@ public class LoadPlanFeignFallback implements LoadPlanFeign {
     public Result arrival(Long id) {
         log.warn("远程调用 itxinfei-logistics-work 失败: arrival(id={})", id);
         return Result.error("服务降级，到车核验失败");
+    }
+
+    @Override
+    public Result reassign(Long id, LoadPlanReassignDTO dto) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: reassign(id={},truckId={})",
+                id, dto == null ? null : dto.getTruckId());
+        return Result.error("服务降级，配载改派失败，请转人工处理");
     }
 }

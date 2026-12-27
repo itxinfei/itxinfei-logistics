@@ -4,6 +4,7 @@ import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.DTO.LoadPlanAdjustDTO;
 import com.itxinfei.logistics.DTO.LoadPlanConfirmDTO;
 import com.itxinfei.logistics.DTO.LoadPlanQueryDTO;
+import com.itxinfei.logistics.DTO.LoadPlanReassignDTO;
 import com.itxinfei.logistics.DTO.LoadPlanScanDTO;
 import com.itxinfei.logistics.DTO.LoadPlanSealDTO;
 import com.itxinfei.logistics.feign.fallback.LoadPlanFeignFallback;
@@ -82,4 +83,13 @@ public interface LoadPlanFeign {
 
     @PostMapping("/{id}/arrival")
     Result arrival(@PathVariable("id") Long id);
+
+    /**
+     * 改派（换车/换人，在途转人工）。
+     *
+     * <p>语义由 work 侧单事务完成：状态门禁 → 改任务车 + 方案车/司机 → 旧作业单置「改派」→ 建新作业单。
+     * 返回体 outcome 为 NEED_MANUAL / SKIPPED_* 时不是失败，调用方据此转人工或跳过。</p>
+     */
+    @PostMapping("/{id}/reassign")
+    Result reassign(@PathVariable("id") Long id, @RequestBody LoadPlanReassignDTO dto);
 }
