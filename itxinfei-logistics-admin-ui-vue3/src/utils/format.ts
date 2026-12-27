@@ -38,3 +38,19 @@ export function formatNumber(value: number | string | null | undefined, fraction
 export function formatAmount(value: number | string | null | undefined): string {
   return formatNumber(value, 2);
 }
+
+/**
+ * 手机端紧凑时间："2026-12-27 09:49:37" -> "12-27 09:49"（去年份与秒，省横向宽度）
+ * 空值返回 "-"；非标准格式退化为去掉年份后的前 11 个字符
+ */
+export function formatShortTime(value: string | null | undefined): string {
+  if (isEmptyValue(value)) {
+    return "-";
+  }
+  const s = String(value).replace("T", " ");
+  const m = s.match(/^\d{4}-(\d{2}-\d{2})[ ](\d{2}:\d{2})/);
+  if (m) {
+    return `${m[1]} ${m[2]}`;
+  }
+  return s.slice(5, 16);
+}

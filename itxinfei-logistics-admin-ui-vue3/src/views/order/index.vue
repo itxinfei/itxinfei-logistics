@@ -77,16 +77,23 @@
       <div class="page-table-wrapper">
         <AppTable v-loading="loading" :data="list" class="page-table" border>
           <!-- 订单号+类型、收件信息（人+电话+地址）、金额+付款方式各并一列，1280 下不再横向滚动 -->
-          <el-table-column label="订单号" min-width="165" show-overflow-tooltip align="center">
+          <el-table-column label="订单号" :min-width="isMobile ? 132 : 165" show-overflow-tooltip align="center">
             <template #default="scope">
-              <div>{{ scope.row.id }}</div>
+              <div class="page-cell-nowrap">{{ scope.row.id }}</div>
               <div class="page-text-sub" :class="{ 'is-incity': scope.row.orderType === OrderType.INCITY }">
                 {{ orderTypeLabel(scope.row.orderType) }}
                 <span v-if="isDemoOrder(scope.row)" class="order-demo-tag">演示</span>
               </div>
+              <!-- 手机端精简列：收件人/金额/时间并入主列副标题，避免宽表横滑；桌面端不渲染 -->
+              <div v-if="isMobile" class="page-text-sub">
+                {{ scope.row.receiverName || "-" }}<template v-if="scope.row.receiverPhone"> · {{ scope.row.receiverPhone }}</template>
+              </div>
+              <div v-if="isMobile" class="page-text-sub">
+                {{ formatAmount(scope.row.amount) }} 元 · {{ formatShortTime(scope.row.createTime) }}
+              </div>
             </template>
           </el-table-column>
-          <el-table-column label="收件信息" min-width="190" align="center">
+          <el-table-column v-if="!isMobile" label="收件信息" min-width="190" align="center">
             <template #default="scope">
               <div>
                 {{ scope.row.receiverName || "-" }}
@@ -95,41 +102,42 @@
               <div class="page-text-sub order-address">{{ receiverFullAddress(scope.row) }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="发件人" min-width="110" align="center">
+          <el-table-column v-if="!isMobile" label="发件人" min-width="110" align="center">
             <template #default="scope">
               <div class="order-sender" :title="scope.row.senderName">{{ scope.row.senderName || "-" }}</div>
               <div v-if="scope.row.senderPhone" class="page-text-sub">{{ scope.row.senderPhone }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="金额(元)" width="105" align="center">
+          <el-table-column v-if="!isMobile" label="金额(元)" width="105" align="center">
             <template #default="scope">
               <div>{{ formatAmount(scope.row.amount) }}</div>
               <div class="page-text-sub">{{ paymentMethodLabel(scope.row.paymentMethod) }}</div>
             </template>
           </el-table-column>
-          <el-table-column prop="status" label="订单状态" width="95" align="center">
+          <el-table-column prop="status" :label="isMobile ? '状态' : '订单状态'" :width="isMobile ? 70 : 95" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)">{{ statusLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="下单时间" width="175" align="center">
+          <el-table-column v-if="!isMobile" label="下单时间" width="175" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ scope.row.createTime || "-" }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="150" align="center">
+          <el-table-column label="操作" :width="isMobile ? 92 : 150" align="center">
             <template #default="scope">
               <div class="table-actions">
                 <el-button type="primary" link size="small" @click="openDetail(scope.row as OrderRecord)">详情</el-button>
-                <el-button type="info" link size="small" @click="goCargo(scope.row as OrderRecord)">货物</el-button>
+                <el-button v-if="!isMobile" type="info" link size="small" @click="goCargo(scope.row as OrderRecord)">货物</el-button>
                 <el-dropdown
-                  v-if="hasRowMoreActions(scope.row as OrderRecord)"
+                  v-if="hasRowMoreActions(scope.row as OrderRecord) || isMobile"
                   trigger="click"
                   @command="(cmd: string) => handleRowCommand(cmd, scope.row as OrderRecord)"
                 >
                   <el-button type="info" link size="small">更多</el-button>
                   <template #dropdown>
                     <el-dropdown-menu>
+                      <el-dropdown-item v-if="isMobile" command="cargo">货物</el-dropdown-item>
                       <el-dropdown-item
                         v-if="canShare(scope.row as OrderRecord)"
                         command="share"
@@ -692,6 +700,7 @@ import CargoPanel from "./components/CargoPanel.vue";
 import OrderFeePanel from "./components/OrderFeePanel.vue";
 import ShareLinkDialog from "./components/ShareLinkDialog.vue";
 import OrderImportDialog from "./components/OrderImportDialog.vue";
+import { useIsMobile } from "@/layouts/composables/useLayoutDevice";
 import { TransportOrderStatus, SchedulingStatus } from "@/api/transport-order";
 import {
   OrderType,
@@ -705,7 +714,7 @@ import {
   OrderDeliveryMode,
   ORDER_DELIVERY_MODE_LABELS,
 } from "@/enums";
-import { formatNumber, formatAmount } from "@/utils/format";
+import { formatNumber, formatAmount, formatShortTime } from "@/utils/format";
 import { overlayDict } from "@/utils/dict-overlay";
 import { ScanGunMonitor, normalizeScanCode } from "@/utils/scan-gun";
 import { registerScanHandler } from "@/utils/scan-bus";
@@ -816,6 +825,7 @@ const receiverQueryAreaPath = ref<number[]>([]);
 
 /** 仪表盘日期下钻：/order?date=2026-10-12，自动转为当天 00:00:00 ~ 23:59:59 时间范围 */
 const route = useRoute();
+const isMobile = useIsMobile();
 const drillDate = ref<string>("");
 if (typeof route.query.date === "string" && route.query.date) {
   const day = route.query.date.trim();
@@ -970,7 +980,8 @@ const hasRowMoreActions = (row: OrderRecord) =>
 
 /** 「更多」下拉分发：保持与原来按钮一致的调用路径 */
 async function handleRowCommand(command: string, row: OrderRecord) {
-  if (command === "share") openShare(row);
+  if (command === "cargo") goCargo(row);
+  else if (command === "share") openShare(row);
   else if (command === "pay") await handlePay(row);
   else if (command === "reprice") openReprice(row);
   else if (command === "cancel") await handleCancel(row);
