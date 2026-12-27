@@ -493,9 +493,31 @@ function handlePublishSuccess(): void {
 }
 
 /**
+ * 表单设计器路由名：sys_menu 契约里没有设计器这一页，由前端按需注册
+ */
+const FORM_DESIGNER_ROUTE = "FormDesigner";
+
+/**
+ * 按需注册表单设计器路由
+ *
+ * 设计器是独立整页（自带返回按钮），挂到 Layout 根路由下才有侧边栏与标签栏；
+ * 动态菜单里不存在这条记录，不注册则「设计」按钮无处可跳。
+ */
+async function ensureDesignerRoute(): Promise<void> {
+  if (router.hasRoute(FORM_DESIGNER_ROUTE)) return;
+  const { default: FormDesignerPage } = await import("@/views/dynamic-form/designer.vue");
+  router.addRoute("/", {
+    path: "/form-designer",
+    name: FORM_DESIGNER_ROUTE,
+    component: FormDesignerPage,
+    meta: { title: "表单设计", hidden: true },
+  });
+}
+
+/**
  * 跳转到指定表单页面并检查路由是否已注册
  *
- * @param name 路由名称（FormDesigner/FormData）
+ * @param name 路由名称：取后端菜单下发值（FormDataList）或前端合成值（FormDesigner）
  * @param query 路由参数
  */
 function openFormPage(name: string, query: Record<string, string>): void {
@@ -518,7 +540,9 @@ function openFormPage(name: string, query: Record<string, string>): void {
  * @param row 当前表单行
  */
 function openDataPage(row: FormDefinitionItem): void {
-  openFormPage("FormData", { formKey: row.formKey, title: `【${row.formName}】数据` });
+  // name 必须与 sys_menu 下发的一致（FormDefinition 同级的那条页面菜单），
+  // 早前写成 "FormData" 与菜单不匹配，动态路由下必然跳转失败
+  openFormPage("FormDataList", { formKey: row.formKey, title: `【${row.formName}】数据` });
 }
 
 /**
@@ -586,8 +610,15 @@ async function handleDelete(id?: string): Promise<void> {
  *
  * @param row 当前表单行
  */
-function openDesigner(row: FormDefinitionItem): void {
-  openFormPage("FormDesigner", { id: row.id, title: `【${row.formName}】表单设计` });
+async function openDesigner(row: FormDefinitionItem): Promise<void> {
+  try {
+    await ensureDesignerRoute();
+  } catch (error) {
+    console.error("表单设计器加载失败:", error);
+    ElMessage.error("表单设计器加载失败，请刷新页面后重试");
+    return;
+  }
+  openFormPage(FORM_DESIGNER_ROUTE, { id: row.id, title: `【${row.formName}】表单设计` });
 }
 
 onMounted(() => {

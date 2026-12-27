@@ -242,8 +242,12 @@ async function loadForm(key: string): Promise<void> {
 
 /** 工具栏下拉切换表单 */
 function handleSwitchForm(value: string): void {
+  appliedRouteKey.value = value;
   void loadForm(value);
 }
+
+// 已经按哪个 formKey 加载过（keepAlive 复用时用来识别"又点了一次别的表单的数据"）
+const appliedRouteKey = ref("");
 
 onMounted(async () => {
   try {
@@ -258,10 +262,21 @@ onMounted(async () => {
     const wanted = routeFormKey.value;
     const hit = formOptions.value.some((option) => option.value === wanted);
     activeFormKey.value = hit ? wanted : formOptions.value[0].value;
+    appliedRouteKey.value = activeFormKey.value;
     await loadForm(activeFormKey.value);
   } catch {
     // 失败已由请求拦截器统一提示，保留空表供刷新重试
   }
+});
+
+// keepAlive 页面复用：从「表单定义」再点别的表单的「数据」，onMounted 不会重跑，这里补上
+onActivated(() => {
+  const wanted = routeFormKey.value;
+  if (!wanted || wanted === appliedRouteKey.value) return;
+  if (!formOptions.value.some((option) => option.value === wanted)) return;
+  appliedRouteKey.value = wanted;
+  activeFormKey.value = wanted;
+  void loadForm(wanted);
 });
 
 // 行数据解析缓存（行 ID -> 字段值映射，避免模板重复解析 dataJson）
