@@ -81,21 +81,29 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column prop="billNo" label="账单号" min-width="125" show-overflow-tooltip align="center"/>
+          <el-table-column prop="billNo" label="账单号" :min-width="isMobile ? 110 : 125" show-overflow-tooltip align="center">
+            <template #default="scope">
+              <div class="page-cell-nowrap">{{ scope.row.billNo }}</div>
+              <!-- 手机端精简列：客户、账期、应收并入主列副标题；桌面端不渲染 -->
+              <div v-if="isMobile" class="page-text-sub">{{ (scope.row as FreightBillRecord).counterparty || (scope.row as FreightBillRecord).customerId || "-" }}</div>
+              <div v-if="isMobile" class="page-text-sub">{{ periodRange(scope.row as FreightBillRecord) }} · 到期 {{ (scope.row as FreightBillRecord).dueDate ?? "-" }}</div>
+              <div v-if="isMobile" class="page-text-sub">{{ money(scope.row.totalAmount) }} 元 · {{ (scope.row as FreightBillRecord).orderCount ?? 0 }} 单</div>
+            </template>
+          </el-table-column>
           <!-- 客户与对手方在列表里是同一实体（对手方为空时回落客户ID），拆两列纯占宽度，
                合并成「主名 + 副ID」两行后，费用分项、账期才不被迫压缩换行 -->
-          <el-table-column label="客户 / 对手方" min-width="110" show-overflow-tooltip align="center">
+          <el-table-column v-if="!isMobile" label="客户 / 对手方" min-width="110" show-overflow-tooltip align="center">
             <template #default="scope">{{ (scope.row as FreightBillRecord).counterparty || (scope.row as FreightBillRecord).customerId || "-" }}</template>
           </el-table-column>
           <!-- 账期与到期日合并：两者同属一条账期信息，分两列时各自都窄，日期必折行 -->
-          <el-table-column label="账期 / 到期" min-width="155" align="center">
+          <el-table-column v-if="!isMobile" label="账期 / 到期" min-width="155" align="center">
             <template #default="scope">
               <div>{{ periodRange(scope.row as FreightBillRecord) }}</div>
               <div class="page-text-sub">{{ periodYear(scope.row as FreightBillRecord) }} 到期 {{ (scope.row as FreightBillRecord).dueDate ?? "-" }}</div>
             </template>
           </el-table-column>
           <!-- 结算单数并进应收总额的副行：它是金额的口径说明，单独一列只占宽度 -->
-          <el-table-column label="应收总额(元)" min-width="110" align="center">
+          <el-table-column v-if="!isMobile" label="应收总额(元)" min-width="110" align="center">
             <template #default="scope">
               <div class="amount-strong">{{ money(scope.row.totalAmount) }}</div>
               <div class="page-text-sub">{{ (scope.row as FreightBillRecord).orderCount ?? 0 }} 单</div>
@@ -103,19 +111,19 @@
           </el-table-column>
           <!-- FEAT-014：总额口径 = 基础运费 + 取件 + 派送 + 增值/其他，列里直接摊开，避免只看到总数。
                不挂 show-overflow-tooltip：分项本来就要看全，截成省略号等于把信息藏了 -->
-          <el-table-column label="费用分项(元)" min-width="145" align="center">
+          <el-table-column v-if="!isMobile" label="费用分项(元)" min-width="145" align="center">
             <template #default="scope">
               <div class="fee-breakdown">{{ itemBreakdown(scope.row as FreightBillRecord) }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="88" align="center">
+          <el-table-column label="状态" :width="isMobile ? 76 : 88" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)" effect="plain">
                 {{ FREIGHT_BILL_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="205" align="center">
+          <el-table-column label="操作" :width="isMobile ? 92 : 205" align="center">
             <template #default="scope">
               <el-button
                 v-hasPerm="'finance:freight-bill:detail'"
@@ -664,6 +672,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
+import { useIsMobile } from "@/layouts/composables/useLayoutDevice";
 import { useRouter } from "vue-router";
 import { Plus } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
@@ -700,6 +709,7 @@ const query = ref<{ page: number; pageSize: number; billNo?: string; customerId?
   pageSize: 10,
 });
 
+const isMobile = useIsMobile();
 const loading = ref(false);
 const loadError = ref(false);
 const list = ref<FreightBillRecord[]>([]);

@@ -67,26 +67,34 @@
 
       <div class="page-table-wrapper">
         <AppTable v-loading="loading" :data="list" class="page-table" border>
-          <el-table-column prop="orderNo" label="工单号 / 发起时间" min-width="150" show-overflow-tooltip align="center">
+          <el-table-column prop="orderNo" :label="isMobile ? '工单' : '工单号 / 发起时间'" :min-width="isMobile ? 132 : 150" show-overflow-tooltip align="center">
             <template #default="scope">
               <div>{{ scope.row.orderNo }}</div>
-              <div class="page-text-sub">{{ scope.row.createTime || "—" }}</div>
+              <div class="page-text-sub">
+                <span v-if="isMobile">{{ formatShortTime(scope.row.createTime) }}</span>
+                <span v-else>{{ scope.row.createTime || "—" }}</span>
+              </div>
+              <!-- 手机端精简列：标题、订单、类型来源优先级并入主列副标题；桌面端不渲染 -->
+              <div v-if="isMobile" class="page-text-sub">{{ scope.row.title }}</div>
+              <div v-if="isMobile" class="page-text-sub">
+                {{ scope.row.orderId || "—" }} · {{ typeLabel(scope.row.type) }} · {{ COMPLAINT_SOURCE_LABELS[scope.row.source] ?? "—" }} · {{ COMPLAINT_PRIORITY_LABELS[scope.row.priority] ?? "—" }}
+              </div>
             </template>
           </el-table-column>
-          <el-table-column prop="orderId" label="订单ID" min-width="100" show-overflow-tooltip align="center">
+          <el-table-column v-if="!isMobile" prop="orderId" label="订单ID" min-width="100" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.orderId || "—" }}</template>
           </el-table-column>
-          <el-table-column prop="title" label="标题" min-width="150" show-overflow-tooltip align="left">
+          <el-table-column v-if="!isMobile" prop="title" label="标题" min-width="150" show-overflow-tooltip align="left">
             <template #default="scope">{{ scope.row.title }}</template>
           </el-table-column>
-          <el-table-column label="类型" width="96" align="center">
+          <el-table-column v-if="!isMobile" label="类型" width="96" align="center">
             <template #default="scope">
               <el-tag :type="typeTagType(scope.row.type)" effect="plain">
                 {{ typeLabel(scope.row.type) }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="120" align="center">
+          <el-table-column label="状态" :width="isMobile ? 84 : 120" align="center">
             <template #default="scope">
               <div class="status-cell gap-1">
                 <el-tag :type="statusTagType(scope.row.status)" effect="light">
@@ -96,17 +104,17 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="来源" width="96" align="center">
+          <el-table-column v-if="!isMobile" label="来源" width="96" align="center">
             <template #default="scope">{{ COMPLAINT_SOURCE_LABELS[scope.row.source] ?? "—" }}</template>
           </el-table-column>
-          <el-table-column label="优先级" width="80" align="center">
+          <el-table-column v-if="!isMobile" label="优先级" width="80" align="center">
             <template #default="scope">
               <el-tag :type="priorityTagType(scope.row.priority)" effect="plain" size="small">
                 {{ COMPLAINT_PRIORITY_LABELS[scope.row.priority] ?? "—" }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="150" align="center">
+          <el-table-column label="操作" :width="isMobile ? 92 : 150" align="center">
             <template #default="scope">
               <!-- 行内收敛为「1 主操作 + 更多」：详情最常用，其余动作收进下拉不丢能力 -->
               <div class="table-actions">
@@ -503,6 +511,8 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
+import { useIsMobile } from "@/layouts/composables/useLayoutDevice";
+import { formatShortTime } from "@/utils/format";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import { ArrowDown } from "@element-plus/icons-vue";
 import CommonSimpleAPI from "@/api/common-simple";
@@ -688,6 +698,7 @@ const query = ref<{
   escalationLevel?: number;
 }>({ page: 1, pageSize: 10 });
 
+const isMobile = useIsMobile();
 const loading = ref(false);
 const loadError = ref(false);
 const list = ref<ComplaintRecord[]>([]);

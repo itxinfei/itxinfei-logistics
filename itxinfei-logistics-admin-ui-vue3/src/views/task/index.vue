@@ -33,34 +33,43 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column prop="id" label="任务号" min-width="150" show-overflow-tooltip align="center"/>
-          <el-table-column label="司机" min-width="110" show-overflow-tooltip align="center">
+          <el-table-column prop="id" label="任务号" :min-width="isMobile ? 132 : 150" show-overflow-tooltip align="center">
+            <template #default="scope">
+              <div class="page-cell-nowrap">{{ scope.row.id }}</div>
+              <!-- 手机端精简列：司机、车次车牌、线路并入主列副标题；桌面端不渲染 -->
+              <div v-if="isMobile" class="page-text-sub">{{ driverNames(scope.row as TaskTransportRecord) }}</div>
+              <div v-if="isMobile" class="page-text-sub">{{ scope.row.transportTrips?.name || "-" }} · {{ scope.row.truck?.licensePlate || "-" }}</div>
+              <div v-if="isMobile" class="page-text-sub">{{ routeText(scope.row as TaskTransportRecord) }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="!isMobile" label="司机" min-width="110" show-overflow-tooltip align="center">
             <template #default="scope">{{ driverNames(scope.row as TaskTransportRecord) }}</template>
           </el-table-column>
           <!-- 车次与车牌合并双行，1280 下不再横向滚动 -->
-          <el-table-column label="车次 / 车牌" min-width="140" show-overflow-tooltip align="center">
+          <el-table-column v-if="!isMobile" label="车次 / 车牌" min-width="140" show-overflow-tooltip align="center">
             <template #default="scope">
               <div>{{ scope.row.transportTrips?.name || "-" }}</div>
               <div class="page-text-sub">{{ scope.row.truck?.licensePlate || "-" }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="运输线路" min-width="180" show-overflow-tooltip align="center">
+          <el-table-column v-if="!isMobile" label="运输线路" min-width="180" show-overflow-tooltip align="center">
             <template #default="scope">{{ routeText(scope.row as TaskTransportRecord) }}</template>
           </el-table-column>
-          <el-table-column prop="status" label="任务状态" width="90" align="center">
+          <el-table-column prop="status" label="任务状态" :width="isMobile ? 88 : 90" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)">{{ statusLabel(scope.row.status) }}</el-tag>
+              <div v-if="isMobile" class="page-text-sub">{{ formatShortTime(scope.row.planDepartureTime) }}</div>
             </template>
           </el-table-column>
-          <el-table-column prop="assignedStatus" label="分配状态" width="85" align="center">
+          <el-table-column v-if="!isMobile" prop="assignedStatus" label="分配状态" width="85" align="center">
             <template #default="scope">{{ assignedStatusLabel(scope.row.assignedStatus) }}</template>
           </el-table-column>
-          <el-table-column prop="planDepartureTime" label="计划发车" width="165" align="center">
+          <el-table-column v-if="!isMobile" prop="planDepartureTime" label="计划发车" width="165" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ scope.row.planDepartureTime || "-" }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="80" align="center">
+          <el-table-column label="操作" :width="isMobile ? 64 : 80" align="center">
             <template #default="scope">
               <div class="table-actions">
                 <el-button type="primary" link size="small" @click="openDetail(scope.row as TaskTransportRecord)">详情</el-button>
@@ -260,6 +269,8 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
+import { useIsMobile } from "@/layouts/composables/useLayoutDevice";
+import { formatShortTime } from "@/utils/format";
 import { overlayDict } from "@/utils/dict-overlay";
 import * as echarts from "echarts/core";
 import { ScatterChart } from "echarts/charts";
@@ -377,6 +388,7 @@ function getCssVar(name: string, fallback: string) {
 }
 
 /** 查询与列表状态 */
+const isMobile = useIsMobile();
 const loading = ref(false);
 const loadError = ref(false);
 const list = ref<TaskTransportRecord[]>([]);

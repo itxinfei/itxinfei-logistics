@@ -47,29 +47,49 @@
             <el-empty v-else description="暂无告警记录" :image-size="56" />
           </template>
           <!-- 车辆与上报人合并双行、去掉序号列，1280 下不再横向滚动 -->
-          <el-table-column label="告警类型" width="109" align="center">
+          <el-table-column label="告警类型" :width="isMobile ? 108 : 109" align="center">
             <template #default="scope">
               <el-tag :type="alarmTagType(scope.row.alarmType)" size="small">
                 {{ alarmTypeText(scope.row.alarmType) }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="transportTaskId" label="运输任务" width="142" show-overflow-tooltip align="center">
+          <el-table-column v-if="!isMobile" prop="transportTaskId" label="运输任务" width="142" show-overflow-tooltip align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ scope.row.transportTaskId || "-" }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="车辆 / 上报人" min-width="114" show-overflow-tooltip align="center">
+          <el-table-column v-if="!isMobile" label="车辆 / 上报人" min-width="114" show-overflow-tooltip align="center">
             <template #default="scope">
               <!-- 车辆优先显示车牌（查询时富化），查不到回落 ID；上报人优先显示姓名，回落 ID -->
               <div class="page-cell-nowrap">{{ scope.row.truckPlate || scope.row.truckId || "-" }}</div>
               <div class="page-text-sub page-cell-nowrap">{{ scope.row.reporterName || scope.row.driverId || "-" }}</div>
             </template>
           </el-table-column>
-          <el-table-column prop="alarmContent" label="告警内容" min-width="146" show-overflow-tooltip align="center">
-            <template #default="scope">{{ scope.row.alarmContent || "-" }}</template>
+          <el-table-column prop="alarmContent" label="告警内容" :min-width="isMobile ? 116 : 146" show-overflow-tooltip align="center">
+            <template #default="scope">
+              <div>{{ scope.row.alarmContent || "-" }}</div>
+              <!-- 手机端精简列：车辆上报人、位置、任务时间、处理状态并入主列副标题；桌面端不渲染 -->
+              <div v-if="isMobile" class="page-text-sub">{{ scope.row.truckPlate || scope.row.truckId || "-" }} · {{ scope.row.reporterName || scope.row.driverId || "-" }}</div>
+              <div v-if="isMobile" class="page-text-sub">
+                <span
+                  v-if="hasLocation(scope.row as AlarmRecord)"
+                  class="alarm-page__loc"
+                  :title="locationText(scope.row as AlarmRecord)"
+                  @click="openLocation(scope.row as AlarmRecord)"
+                  >{{ locationText(scope.row as AlarmRecord) }}</span
+                >
+                <span v-else>-</span>
+              </div>
+              <div v-if="isMobile" class="page-text-sub">{{ scope.row.transportTaskId || "-" }} · {{ formatShortTime(scope.row.alarmTime) }}</div>
+              <div v-if="isMobile" class="page-text-sub">
+                <el-tag :type="scope.row.status === AlarmHandleStatus.HANDLED ? 'success' : 'danger'" size="small">
+                  {{ scope.row.status === AlarmHandleStatus.HANDLED ? "已处理" : "未处理" }}
+                </el-tag>
+              </div>
+            </template>
           </el-table-column>
-          <el-table-column label="告警位置" min-width="146" show-overflow-tooltip align="center">
+          <el-table-column v-if="!isMobile" label="告警位置" min-width="146" show-overflow-tooltip align="center">
             <template #default="scope">
               <span
                 v-if="hasLocation(scope.row as AlarmRecord)"
@@ -81,19 +101,19 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="告警时间" width="163" align="center">
+          <el-table-column v-if="!isMobile" label="告警时间" width="163" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ formatTime(scope.row.alarmTime) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="处理状态" width="85" align="center">
+          <el-table-column v-if="!isMobile" label="处理状态" width="85" align="center">
             <template #default="scope">
               <el-tag :type="scope.row.status === AlarmHandleStatus.HANDLED ? 'success' : 'danger'" size="small">
                 {{ scope.row.status === AlarmHandleStatus.HANDLED ? "已处理" : "未处理" }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="95" align="center">
+          <el-table-column label="操作" :width="isMobile ? 92 : 95" align="center">
             <template #default="scope">
               <el-button
                 v-if="scope.row.status === AlarmHandleStatus.PENDING"
@@ -141,6 +161,8 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from "vue";
+import { useIsMobile } from "@/layouts/composables/useLayoutDevice";
+import { formatShortTime } from "@/utils/format";
 import AlarmAPI from "@/api/alarm";
 import TruckAPI from "@/api/truck";
 import MapContainer from "@/components/MapContainer/index.vue";
@@ -316,6 +338,7 @@ function formatTime(value?: string | number[] | null): string {
 }
 
 /** 查询与列表状态 */
+const isMobile = useIsMobile();
 const loading = ref(false);
 const loadError = ref(false);
 const list = ref<AlarmRecord[]>([]);

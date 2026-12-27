@@ -49,45 +49,56 @@
           border
           @selection-change="handleSelectionChange"
         >
-          <el-table-column type="selection" width="42" :selectable="rowSelectable" />
-          <el-table-column prop="id" label="运单号" min-width="155" show-overflow-tooltip align="center"/>
-          <el-table-column label="寄件人" min-width="130" align="center">
+          <el-table-column v-if="!isMobile" type="selection" width="42" :selectable="rowSelectable" />
+          <el-table-column prop="id" label="运单号" :min-width="isMobile ? 132 : 155" show-overflow-tooltip align="center">
+            <template #default="scope">
+              <div class="page-cell-nowrap">{{ scope.row.id }}</div>
+              <!-- 手机端精简列：收件人、调度状态、时间并入主列副标题；桌面端不渲染 -->
+              <div v-if="isMobile" class="page-text-sub">
+                {{ scope.row.order?.receiverName || "-" }}<template v-if="scope.row.order?.receiverPhone"> · {{ scope.row.order.receiverPhone }}</template>
+              </div>
+              <div v-if="isMobile" class="page-text-sub">
+                {{ schedulingStatusLabel(scope.row.schedulingStatus) }} · {{ formatShortTime(scope.row.createTime) }}
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="!isMobile" label="寄件人" min-width="130" align="center">
             <template #default="scope">
               <div>{{ scope.row.order?.senderName || "-" }}</div>
               <div class="page-text-sub">{{ scope.row.order?.senderPhone }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="收件人" min-width="130" align="center">
+          <el-table-column v-if="!isMobile" label="收件人" min-width="130" align="center">
             <template #default="scope">
               <div>{{ scope.row.order?.receiverName || "-" }}</div>
               <div class="page-text-sub">{{ scope.row.order?.receiverPhone }}</div>
             </template>
           </el-table-column>
-          <el-table-column prop="status" label="运单状态" width="100" align="center">
+          <el-table-column prop="status" label="运单状态" :width="isMobile ? 84 : 100" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)">{{ statusLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="schedulingStatus" label="调度状态" width="116" align="center">
+          <el-table-column v-if="!isMobile" prop="schedulingStatus" label="调度状态" width="116" align="center">
             <template #default="scope">
               <el-tag :type="schedulingTagType(scope.row.schedulingStatus)" effect="plain">
                 {{ schedulingStatusLabel(scope.row.schedulingStatus) }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="合并状态" width="85" align="center">
+          <el-table-column v-if="!isMobile" label="合并状态" width="85" align="center">
             <template #default="scope">
               <el-tag v-if="scope.row.mergeStatus === 'merged'" type="success" effect="plain">主单</el-tag>
               <el-tag v-else-if="scope.row.mergeStatus === 'split_child'" type="warning" effect="plain">子单</el-tag>
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column prop="createTime" label="创建时间" width="165" align="center">
+          <el-table-column v-if="!isMobile" prop="createTime" label="创建时间" width="165" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ scope.row.createTime || "-" }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="105" align="center">
+          <el-table-column label="操作" :width="isMobile ? 96 : 105" align="center">
             <template #default="scope">
               <div class="table-actions">
                 <el-button type="primary" link size="small" @click="openDetail(scope.row as TransportOrderRecord)">详情</el-button>
@@ -231,6 +242,8 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
+import { useIsMobile } from "@/layouts/composables/useLayoutDevice";
+import { formatShortTime } from "@/utils/format";
 import { overlayDict } from "@/utils/dict-overlay";
 import { ElMessage, ElMessageBox } from "element-plus";
 import TransportOrderAPI from "@/api/transport-order";
@@ -326,6 +339,7 @@ function buildPayload(): TransportOrderPageQuery {
 }
 
 /** 查询与列表状态 */
+const isMobile = useIsMobile();
 const loading = ref(false);
 const loadError = ref(false);
 const list = ref<TransportOrderRecord[]>([]);

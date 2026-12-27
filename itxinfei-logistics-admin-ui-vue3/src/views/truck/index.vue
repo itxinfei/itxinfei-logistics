@@ -47,37 +47,45 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column prop="licensePlate" label="车牌" min-width="120" show-overflow-tooltip align="center"/>
+          <el-table-column prop="licensePlate" label="车牌" min-width="120" show-overflow-tooltip align="center">
+            <template #default="scope">
+              <div class="page-cell-nowrap">{{ scope.row.licensePlate }}</div>
+              <!-- 手机端精简列：品牌类型、车队、载重体积、GPS 并入主列副标题；桌面端不渲染 -->
+              <div v-if="isMobile" class="page-text-sub">{{ scope.row.brand || "-" }} · {{ scope.row.truckType?.name || "-" }}</div>
+              <div v-if="isMobile" class="page-text-sub">{{ scope.row.fleet?.name || "-" }} · 载重{{ formatLoadT(scope.row.allowableLoad) }}t / {{ scope.row.allowableVolume ?? "-" }}m³</div>
+              <div v-if="isMobile && scope.row.deviceGpsId" class="page-text-sub">GPS {{ scope.row.deviceGpsId }}</div>
+            </template>
+          </el-table-column>
           <!-- 品牌与车辆类型合并双行，1280 下不再横向滚动 -->
-          <el-table-column label="品牌 / 类型" min-width="120" show-overflow-tooltip align="center">
+          <el-table-column v-if="!isMobile" label="品牌 / 类型" min-width="120" show-overflow-tooltip align="center">
             <template #default="scope">
               <div>{{ scope.row.brand || "-" }}</div>
               <div class="page-text-sub">{{ scope.row.truckType?.name || "-" }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="车队" min-width="120" show-overflow-tooltip align="center">
+          <el-table-column v-if="!isMobile" label="车队" min-width="120" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.fleet?.name || "-" }}</template>
           </el-table-column>
-          <el-table-column label="准载重(t)" width="100" align="center">
+          <el-table-column v-if="!isMobile" label="准载重(t)" width="100" align="center">
             <template #default="scope">{{ formatLoadT(scope.row.allowableLoad) }}</template>
           </el-table-column>
-          <el-table-column prop="allowableVolume" label="准体积(m³)" width="110" align="center">
+          <el-table-column v-if="!isMobile" prop="allowableVolume" label="准体积(m³)" width="110" align="center">
             <template #default="scope">{{ scope.row.allowableVolume ?? "-" }}</template>
           </el-table-column>
-          <el-table-column prop="deviceGpsId" label="GPS 设备" min-width="120" show-overflow-tooltip align="center">
+          <el-table-column v-if="!isMobile" prop="deviceGpsId" label="GPS 设备" min-width="120" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.deviceGpsId || "-" }}</template>
           </el-table-column>
-          <el-table-column label="在线状态" width="145" align="center">
+          <el-table-column :label="isMobile ? '状态' : '在线状态'" :width="isMobile ? 72 : 145" align="center">
             <template #default="scope">
               <el-tag :type="truckOnlineTagType(scope.row.onlineStatus)" size="small">
                 {{ truckOnlineLabel(scope.row.onlineStatus) }}
               </el-tag>
-              <div v-if="scope.row.lastHeartbeatTime" class="online-cell__time">
+              <div v-if="scope.row.lastHeartbeatTime && !isMobile" class="online-cell__time">
                 心跳 {{ formatHeartbeat(scope.row.lastHeartbeatTime) }}
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="145" align="center">
+          <el-table-column label="操作" :width="isMobile ? 104 : 145" align="center">
             <template #default="scope">
               <div class="table-actions">
                 <el-button type="primary" link size="small" @click="openDetail(scope.row as TruckRecord)">详情</el-button>
@@ -313,6 +321,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from "vue";
+import { useIsMobile } from "@/layouts/composables/useLayoutDevice";
 import { Plus } from "@element-plus/icons-vue";
 import type { FormInstance, FormRules } from "element-plus";
 import TruckAPI, { truckOnlineLabel, truckOnlineTagType } from "@/api/truck";
@@ -325,6 +334,7 @@ const fleetOptions = ref<FleetSimple[]>([]);
 const truckTypeOptions = ref<TruckTypeSimple[]>([]);
 
 /** 查询与列表状态 */
+const isMobile = useIsMobile();
 const loading = ref(false);
 const loadError = ref(false);
 const list = ref<TruckRecord[]>([]);

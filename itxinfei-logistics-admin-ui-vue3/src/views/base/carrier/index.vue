@@ -34,18 +34,21 @@
             <template #default="scope">
               <div>{{ scope.row.name }}</div>
               <div class="page-text-sub">{{ scope.row.code }}</div>
+              <!-- 手机端精简列：联系人、结算方式、创建时间并入主列副标题；桌面端不渲染 -->
+              <div v-if="isMobile" class="page-text-sub">{{ scope.row.contactName || "-" }}<template v-if="scope.row.contactPhone"> · {{ scope.row.contactPhone }}</template></div>
+              <div v-if="isMobile" class="page-text-sub">{{ SETTLE_TYPE_LABELS[scope.row.settleType] ?? scope.row.settleType }} · {{ formatShortTime(scope.row.createTime) }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="联系人" min-width="110" align="center">
+          <el-table-column v-if="!isMobile" label="联系人" min-width="110" align="center">
             <template #default="scope">
               <div>{{ scope.row.contactName || "-" }}</div>
               <div v-if="scope.row.contactPhone" class="page-text-sub">{{ scope.row.contactPhone }}</div>
             </template>
           </el-table-column>
-          <el-table-column prop="licenseNo" label="许可证号" min-width="108" show-overflow-tooltip align="center">
+          <el-table-column v-if="!isMobile" prop="licenseNo" label="许可证号" min-width="108" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.licenseNo || "-" }}</template>
           </el-table-column>
-          <el-table-column label="有效期至" width="104" align="center">
+          <el-table-column v-if="!isMobile" label="有效期至" width="104" align="center">
             <template #default="scope">
               <span
                 class="page-cell-nowrap"
@@ -55,7 +58,7 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="合同到期日" width="100" align="center">
+          <el-table-column v-if="!isMobile" label="合同到期日" width="100" align="center">
             <template #default="scope">
               <span
                 class="page-cell-nowrap"
@@ -65,22 +68,22 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="结算方式" width="84" align="center">
+          <el-table-column v-if="!isMobile" label="结算方式" width="84" align="center">
             <template #default="scope">{{ SETTLE_TYPE_LABELS[scope.row.settleType] ?? scope.row.settleType }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="80" align="center">
+          <el-table-column label="状态" :width="isMobile ? 72 : 80" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)" effect="plain">
                 {{ CARRIER_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="createTime" label="创建时间" width="152" align="center">
+          <el-table-column v-if="!isMobile" prop="createTime" label="创建时间" width="152" align="center">
             <template #default="scope">
               <span class="page-cell-nowrap">{{ formatMinute(scope.row.createTime) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="120" align="center">
+          <el-table-column label="操作" :width="isMobile ? 92 : 120" align="center">
             <template #default="scope">
               <div class="table-actions">
                 <el-button
@@ -403,6 +406,8 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
+import { useIsMobile } from "@/layouts/composables/useLayoutDevice";
+import { formatShortTime } from "@/utils/format";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import CarrierAPI, {
   CARRIER_MEMBER_STATUS_LABELS,
@@ -420,6 +425,7 @@ import TruckTypeAPI, { type TruckTypeRecord } from "@/api/truck-type";
 /** 许可证到期预警天数（默认 30 天，仅前端提示，不阻断） */
 const LICENSE_EXPIRY_WARN_DAYS = 30;
 
+const isMobile = useIsMobile();
 const loading = ref(false);
 const loadError = ref(false);
 const saving = ref(false);

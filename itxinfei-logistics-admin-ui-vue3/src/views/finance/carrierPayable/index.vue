@@ -67,35 +67,43 @@
             </el-empty>
             <el-empty v-else description="暂无承运商应付（外协任务交付后自动生成）" />
           </template>
-          <el-table-column prop="payableNo" label="应付单号" min-width="147" show-overflow-tooltip align="center"/>
-          <el-table-column prop="tranOrderId" label="运输任务" min-width="147" show-overflow-tooltip align="center"/>
-          <el-table-column prop="carrierId" label="承运商ID" min-width="131" show-overflow-tooltip align="center"/>
-          <el-table-column label="金额(元)" width="109" align="center">
+          <el-table-column prop="payableNo" label="应付单号" :min-width="isMobile ? 132 : 147" show-overflow-tooltip align="center">
+            <template #default="scope">
+              <div class="page-cell-nowrap">{{ scope.row.payableNo }}</div>
+              <!-- 手机端精简列：任务、承运商、金额口径、确认时间并入主列副标题；桌面端不渲染 -->
+              <div v-if="isMobile" class="page-text-sub">任务 {{ scope.row.tranOrderId || "-" }}</div>
+              <div v-if="isMobile" class="page-text-sub">{{ scope.row.carrierId || "-" }} · {{ scope.row.priceSource === "RATE_CARD" ? "费率卡" : "固定价" }}</div>
+              <div v-if="isMobile" class="page-text-sub">{{ money(scope.row.amount) }} 元<template v-if="scope.row.confirmTime"> · 确认 {{ formatShortTime(scope.row.confirmTime) }}</template></div>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="!isMobile" prop="tranOrderId" label="运输任务" min-width="147" show-overflow-tooltip align="center"/>
+          <el-table-column v-if="!isMobile" prop="carrierId" label="承运商ID" min-width="131" show-overflow-tooltip align="center"/>
+          <el-table-column v-if="!isMobile" label="金额(元)" width="109" align="center">
             <template #default="scope">
               <span class="amount-strong">{{ money(scope.row.amount) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="口径" width="101" align="center">
+          <el-table-column v-if="!isMobile" label="口径" width="101" align="center">
             <template #default="scope">
               <el-tag size="small" effect="plain" :type="scope.row.priceSource === 'RATE_CARD' ? 'success' : 'info'">
                 {{ scope.row.priceSource === "RATE_CARD" ? "费率卡" : "固定价" }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="93" align="center">
+          <el-table-column label="状态" :width="isMobile ? 76 : 93" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)" effect="plain">
                 {{ PAYABLE_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="确认" min-width="132" show-overflow-tooltip align="center">
+          <el-table-column v-if="!isMobile" label="确认" min-width="132" show-overflow-tooltip align="center">
             <template #default="scope">
               <span v-if="scope.row.confirmTime">{{ scope.row.confirmTime }}</span>
               <span v-else class="page-text-sub">-</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="140" align="center">
+          <el-table-column label="操作" :width="isMobile ? 84 : 140" align="center">
             <template #default="scope">
               <el-button
                 v-if="scope.row.status === PayableStatus.PENDING"
@@ -260,6 +268,8 @@
 
 <script setup lang="ts">
 import { reactive, ref } from "vue";
+import { useIsMobile } from "@/layouts/composables/useLayoutDevice";
+import { formatShortTime } from "@/utils/format";
 import { useRouter } from "vue-router";
 import { Calendar } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -271,6 +281,7 @@ import PayableAPI, {
   type PayablePageQuery,
 } from "@/api/payable";
 
+const isMobile = useIsMobile();
 const loading = ref(false);
 const router = useRouter();
 

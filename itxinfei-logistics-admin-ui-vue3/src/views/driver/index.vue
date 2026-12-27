@@ -38,15 +38,36 @@
             </el-empty>
             <el-empty v-else description="暂无数据" />
           </template>
-          <el-table-column prop="name" label="姓名" min-width="96" show-overflow-tooltip align="center"/>
-          <el-table-column prop="workNumber" label="工号" min-width="104" show-overflow-tooltip align="center"/>
-          <el-table-column label="手机号" min-width="124" show-overflow-tooltip align="center">
+          <el-table-column prop="name" label="姓名" min-width="96" show-overflow-tooltip align="center">
+            <template #default="scope">
+              <div class="page-cell-nowrap">{{ scope.row.name }}</div>
+              <!-- 手机端精简列：工号手机、车队年龄、车辆在线、线路并入主列副标题；桌面端不渲染 -->
+              <div v-if="isMobile" class="page-text-sub">{{ scope.row.workNumber || "-" }} · {{ scope.row.mobile || "-" }}</div>
+              <div v-if="isMobile" class="page-text-sub">{{ scope.row.fleet?.name || "-" }}<template v-if="scope.row.age"> · {{ scope.row.age }}岁</template></div>
+              <div v-if="isMobile" class="page-text-sub">
+                <template v-if="scope.row.truck?.licensePlate">
+                  {{ scope.row.truck.licensePlate }}
+                  <el-tag
+                    :type="truckOnlineTagType(scope.row.truck?.onlineStatus)"
+                    size="small"
+                    class="truck-online-tag"
+                  >
+                    {{ truckOnlineLabel(scope.row.truck?.onlineStatus) }}
+                  </el-tag>
+                </template>
+                <template v-else>未派车</template>
+              </div>
+              <div v-if="isMobile" class="page-text-sub">{{ scope.row.transportLine?.name || scope.row.truckTransportLine?.name || "-" }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="!isMobile" prop="workNumber" label="工号" min-width="104" show-overflow-tooltip align="center"/>
+          <el-table-column v-if="!isMobile" label="手机号" min-width="124" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.mobile }}</template>
           </el-table-column>
-          <el-table-column label="车队" min-width="110" show-overflow-tooltip align="center">
+          <el-table-column v-if="!isMobile" label="车队" min-width="110" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.fleet?.name || "-" }}</template>
           </el-table-column>
-          <el-table-column label="使用车辆" min-width="132" align="center">
+          <el-table-column v-if="!isMobile" label="使用车辆" min-width="132" align="center">
             <template #default="scope">
               <template v-if="scope.row.truck?.licensePlate">
                 <span>{{ scope.row.truck.licensePlate }}</span>
@@ -61,11 +82,11 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="线路" min-width="152" show-overflow-tooltip align="center">
+          <el-table-column v-if="!isMobile" label="线路" min-width="152" show-overflow-tooltip align="center">
             <template #default="scope">{{ scope.row.transportLine?.name || scope.row.truckTransportLine?.name || "-" }}</template>
           </el-table-column>
-          <el-table-column prop="age" label="年龄" min-width="76" align="center" />
-          <el-table-column label="操作" width="196" align="center">
+          <el-table-column v-if="!isMobile" prop="age" label="年龄" min-width="76" align="center" />
+          <el-table-column label="操作" :width="isMobile ? 108 : 196" align="center">
             <template #default="scope">
               <div class="table-actions">
                 <el-button type="primary" link size="small" @click="openDetail(scope.row as DriverRecord)">详情</el-button>
@@ -267,6 +288,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
+import { useIsMobile } from "@/layouts/composables/useLayoutDevice";
 import { FormInstance, ElMessage, ElMessageBox } from "element-plus";
 import DriverAPI from "@/api/driver";
 import CommonSimpleAPI from "@/api/common-simple";
@@ -278,6 +300,7 @@ import { truckOnlineLabel, truckOnlineTagType } from "@/api/truck";
 const fleetOptions = ref<FleetSimple[]>([]);
 
 /** 查询与列表状态 */
+const isMobile = useIsMobile();
 const loading = ref(false);
 const loadError = ref(false);
 const list = ref<DriverRecord[]>([]);
