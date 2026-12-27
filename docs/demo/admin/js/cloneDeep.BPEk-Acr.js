@@ -1,1 +1,0 @@
-import{t}from"./_baseClone.Bp07ETpB.js";function e(e){return t(e,5)}export{e as t};
