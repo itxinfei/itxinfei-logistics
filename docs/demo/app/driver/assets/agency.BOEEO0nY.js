@@ -1,0 +1,1 @@
+function n(n,r="—"){return n&&(n.name||n.transport)||r}function r(n,r="待生成"){return n&&Number(n)>0?String(n):r}export{r as n,n as t};

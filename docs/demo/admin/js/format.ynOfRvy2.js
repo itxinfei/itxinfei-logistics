@@ -1,0 +1,1 @@
+function e(e,t){if(e==null||e===``)return`-`;let n=typeof e==`number`?e:Number(e);return Number.isFinite(n)?t===void 0?n.toLocaleString(`zh-CN`):n.toLocaleString(`zh-CN`,{minimumFractionDigits:t,maximumFractionDigits:t}):`-`}function t(t){return e(t,2)}export{e as n,t};
