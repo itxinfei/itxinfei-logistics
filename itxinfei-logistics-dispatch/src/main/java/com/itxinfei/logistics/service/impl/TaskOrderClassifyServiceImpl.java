@@ -11,15 +11,15 @@ import com.itxinfei.logistics.common.utils.EntCoordSyncJob;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.DTO.OrderCargoDto;
 import com.itxinfei.logistics.DTO.OrderDTO;
-import com.itxinfei.logistics.DTO.AuditLogDTO;
 import com.itxinfei.logistics.common.loadplan.model.LoadCargoItem;
 import com.itxinfei.logistics.entity.OrderClassifyEntity;
 import com.itxinfei.logistics.entity.OrderClassifyOrderEntity;
 import com.itxinfei.logistics.common.pay.PayGate;
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.feign.CargoFeign;
+import com.itxinfei.logistics.common.operationlog.OperLogRecorder;
+import com.itxinfei.logistics.common.operationlog.SysOperationLog;
 import com.itxinfei.logistics.feign.CustomerCreditLimitFeign;
-import com.itxinfei.logistics.feign.LogFeign;
 import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.AreaFeign;
 import com.itxinfei.logistics.feign.agency.AgencyScopeFeign;
@@ -98,11 +98,11 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
     private CustomerCreditLimitFeign customerCreditLimitFeign;
 
     /**
-     * 审计上报（SYS-06，复用 auth /internal/log 通道）：支付闸门拦截与放行留痕。
-     * 允许缺省——无数据源场景/单测不阻断调度主流程。
+     * 操作日志统一写入组件（2026-12-26 并轨 SYS-06）：支付闸门拦截与放行留痕由本组件直接落
+     * sys_operation_log，不再经 Feign → auth /internal/log 通道。允许缺省——无数据源场景/单测不阻断调度主流程。
      */
     @Autowired(required = false)
-    private LogFeign logFeign;
+    private OperLogRecorder operLogRecorder;
 
     /**
      * 区划批量查询的兜底超时（秒，R-dispatch-0012）：仅用于防止 base 不可用时无限期挂住调度线程。
@@ -387,7 +387,7 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
     }
 
     /**
-     * 闸门审计留痕（SYS-06，复用 LogFeign → auth /internal/log → sys_operation_log）：
+     * 闸门审计留痕（SYS-06，经公共组件 {@link OperLogRecorder} 直落 sys_operation_log）：
      * 拦截逐单一条（可凭订单号还原判定依据），放行当批每条通道一条汇总（避免逐单刷库）。
      */
     private void auditGate(CreditFilterResult newOrders, CreditFilterResult transferOrders) {
@@ -407,23 +407,21 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
         }
     }
 
-    private void audit(String actionType, String title, String errorMsg) {
-        if (logFeign == null) {
+    private void audit(String actionType, String title, String detail) {
+        if (operLogRecorder == null) {
             return;
         }
         try {
-            AuditLogDTO dto = new AuditLogDTO();
-            dto.setLogType("OPER");
-            dto.setModule("dispatch");
-            dto.setActionType(actionType);
-            dto.setTitle(title);
-            dto.setRequestUri("/dispatch/task-order-classify");
-            dto.setRequestMethod("SCHEDULE");
-            dto.setStatus(1);
-            dto.setErrorMsg(errorMsg);
-            logFeign.record(dto);
+            // 并轨公共组件：与 Web 拦截器同一套 newRow/save（脱敏 + 静默），仅写入通道不再经 Feign→auth
+            SysOperationLog row = operLogRecorder.newRow("dispatch", actionType);
+            row.setTitle(title);
+            row.setRequestUri("/dispatch/task-order-classify");
+            row.setRequestMethod("SCHEDULE");
+            row.setStatus(1);
+            row.setErrorMsg(detail);
+            operLogRecorder.save(row);
         } catch (Exception e) {
-            log.warn("[支付闸门] 审计上报失败（不影响业务）: {}", e.getMessage());
+            log.warn("[支付闸门] 审计落库失败（不影响业务）: {}", e.getMessage());
         }
     }
 

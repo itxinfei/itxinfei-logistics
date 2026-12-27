@@ -8,11 +8,12 @@ import com.itxinfei.logistics.DTO.angency.AgencyScopeDto;
 import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import com.itxinfei.logistics.common.geo.GeoClient;
 import com.itxinfei.logistics.common.utils.Result;
-import com.itxinfei.logistics.DTO.AuditLogDTO;
 import com.itxinfei.logistics.feign.AreaFeign;
 import com.itxinfei.logistics.feign.CargoFeign;
+import com.itxinfei.logistics.common.operationlog.OperLogRecorder;
+import com.itxinfei.logistics.common.operationlog.SysOperationLog;
+import com.itxinfei.logistics.common.operationlog.SysOperationLogMapper;
 import com.itxinfei.logistics.feign.CustomerCreditLimitFeign;
-import com.itxinfei.logistics.feign.LogFeign;
 import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.agency.AgencyScopeFeign;
 import com.itxinfei.logistics.service.IOrderClassifyOrderService;
@@ -71,7 +72,8 @@ public class TaskOrderClassifyPayGateTest {
     private TaskOrderClassifyRecordService taskOrderClassifyRecordService;
     private DynamicConfigService dynamicConfigService;
     private CustomerCreditLimitFeign customerCreditLimitFeign;
-    private LogFeign logFeign;
+    private OperLogRecorder operLogRecorder;
+    private SysOperationLogMapper logMapper;
 
     @BeforeEach
     public void setUp() throws Exception {
@@ -86,7 +88,8 @@ public class TaskOrderClassifyPayGateTest {
         taskOrderClassifyRecordService = mock(TaskOrderClassifyRecordService.class);
         dynamicConfigService = mock(DynamicConfigService.class);
         customerCreditLimitFeign = mock(CustomerCreditLimitFeign.class);
-        logFeign = mock(LogFeign.class);
+        logMapper = mock(SysOperationLogMapper.class);
+        operLogRecorder = new OperLogRecorder(logMapper);
         inject("orderFeign", orderFeign);
         inject("geoClient", geoClient);
         inject("agencyScopeFeign", agencyScopeFeign);
@@ -97,7 +100,7 @@ public class TaskOrderClassifyPayGateTest {
         inject("taskOrderClassifyRecordService", taskOrderClassifyRecordService);
         inject("dynamicConfigService", dynamicConfigService);
         inject("customerCreditLimitFeign", customerCreditLimitFeign);
-        inject("logFeign", logFeign);
+        inject("operLogRecorder", operLogRecorder);
 
         when(areaFeign.findAll(isNull(), any())).thenReturn(List.of(
                 area(420000L, "湖北省"), area(420100L, "武汉市"), area(420102L, "江岸区")));
@@ -270,9 +273,9 @@ public class TaskOrderClassifyPayGateTest {
         when(customerCreditLimitFeign.summarize(anyString())).thenReturn(Result.ok().put("data", data));
     }
 
-    private List<AuditLogDTO> auditRecords() {
-        ArgumentCaptor<AuditLogDTO> captor = ArgumentCaptor.forClass(AuditLogDTO.class);
-        verify(logFeign, atLeastOnce()).record(captor.capture());
+    private List<SysOperationLog> auditRecords() {
+        ArgumentCaptor<SysOperationLog> captor = ArgumentCaptor.forClass(SysOperationLog.class);
+        verify(logMapper, atLeastOnce()).insert(captor.capture());
         return captor.getAllValues();
     }
 
@@ -326,7 +329,7 @@ public class TaskOrderClassifyPayGateTest {
         assertFalse(ids.contains("OVER"), "超授信订单不应进入调度候选: " + ids);
         assertTrue(ids.contains("WITHIN"), "额度内订单应进入调度候选: " + ids);
 
-        List<AuditLogDTO> audits = auditRecords();
+        List<SysOperationLog> audits = auditRecords();
         assertTrue(audits.stream().anyMatch(a -> "支付闸门拦截".equals(a.getActionType())
                         && a.getErrorMsg().contains("OVER")),
                 "应有 OVER 的拦截留痕: " + audits);
