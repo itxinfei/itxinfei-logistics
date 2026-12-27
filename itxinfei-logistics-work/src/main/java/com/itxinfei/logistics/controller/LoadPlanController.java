@@ -5,12 +5,15 @@ import com.itxinfei.logistics.DTO.LoadPlanAdjustDTO;
 import com.itxinfei.logistics.DTO.LoadPlanConfirmDTO;
 import com.itxinfei.logistics.DTO.LoadPlanDTO;
 import com.itxinfei.logistics.DTO.LoadPlanQueryDTO;
+import com.itxinfei.logistics.DTO.LoadPlanReassignDTO;
+import com.itxinfei.logistics.DTO.ReassignResultDTO;
 import com.itxinfei.logistics.DTO.LoadPlanScanDTO;
 import com.itxinfei.logistics.DTO.LoadPlanSealDTO;
 import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.entity.loadplan.WorkLoadPlan;
+import com.itxinfei.logistics.service.loadplan.ILoadPlanReassignService;
 import com.itxinfei.logistics.service.loadplan.ILoadPlanService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -42,6 +45,7 @@ import java.util.Map;
 public class LoadPlanController {
 
     private final ILoadPlanService loadPlanService;
+    private final ILoadPlanReassignService loadPlanReassignService;
 
     private Result denyIfNoIdentity() {
         if (StringUtils.isBlank(RequestContext.getUserId())) {
@@ -206,5 +210,22 @@ public class LoadPlanController {
         }
         boolean ok = loadPlanService.arrival(id);
         return ok ? Result.ok() : Result.error(400, "到车核验失败");
+    }
+
+    @Operation(summary = "改派（换车/换人，在途转人工）")
+    @PostMapping("/{id}/reassign")
+    public Result reassign(@PathVariable("id") Long id, @RequestBody LoadPlanReassignDTO dto) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        try {
+            ReassignResultDTO result = loadPlanReassignService.reassign(id, dto);
+            return Result.ok().put("data", result);
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        }
     }
 }

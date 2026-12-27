@@ -201,6 +201,24 @@ public class TaskTransport implements Serializable {
      */
     private BigDecimal actualMileage;
 
+    /**
+     * 改派待处理：1=在途故障/停驶已挂人工改派，等待调度处理（0=正常）
+     *
+     * <p>对应《85》批 16 · CAP-02 车辆司机状态联动：货物一旦上车系统不做无声换车，
+     * 在途改派只置本标志 + {@link #pauseReason}，由调度异常单人工接管。</p>
+     */
+    private Integer reassignPending;
+
+    /**
+     * 在途换人宽限截止时间（now+30min），到期未返岗转人工
+     */
+    private LocalDateTime graceUntil;
+
+    /**
+     * 暂停/改派原因码或简述，便于调度查看
+     */
+    private String pauseReason;
+
     private Long createBy;
     private LocalDateTime createTime;
     private Long updateBy;
