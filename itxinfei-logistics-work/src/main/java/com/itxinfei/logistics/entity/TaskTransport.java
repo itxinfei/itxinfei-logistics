@@ -196,6 +196,11 @@ public class TaskTransport implements Serializable {
      */
     private LocalDateTime actualDeliveryTime;
 
+    /**
+     * 实际里程(km，C26 里程分摊权重；暂手工/后续采集，为空时里程策略自动降级均摊)
+     */
+    private BigDecimal actualMileage;
+
     private Long createBy;
     private LocalDateTime createTime;
     private Long updateBy;

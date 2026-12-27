@@ -6,11 +6,13 @@ import com.itxinfei.logistics.entity.TaskCost;
 import com.itxinfei.logistics.entity.TaskTransport;
 import com.itxinfei.logistics.entity.TransportOrder;
 import com.itxinfei.logistics.entity.TransportOrderTask;
+import com.itxinfei.logistics.entity.WorkCostAllocation;
 import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.mapper.TaskCostMapper;
 import com.itxinfei.logistics.mapper.TaskTransportMapper;
 import com.itxinfei.logistics.mapper.TransportOrderMapper;
 import com.itxinfei.logistics.mapper.TransportOrderTaskMapper;
+import com.itxinfei.logistics.mapper.WorkCostAllocationMapper;
 import com.itxinfei.logistics.service.IProfitService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +36,9 @@ import java.util.stream.Collectors;
  * <p>数据链（《21》§FIN-4）：work_task_cost(task_transport_id) + TransportOrderTask →
  * TransportOrder.orderId → OrderFeign.findByIds → Order.amount。
  * 一次 feign 批量聚合，避免逐趟 N+1。</p>
+ *
+ * <p>C26（《96》§SPEC-4）：订单成本分摊优先读 {@code work_cost_allocation} 持久化批次；
+ * 无批次时用 {@link CostAllocationCalculator} 实时 EQUAL 计算（GET 不写库），替换原内联 divide。</p>
  */
 @Slf4j
 @Service
@@ -50,6 +55,8 @@ public class ProfitServiceImpl implements IProfitService {
     private TransportOrderMapper transportOrderMapper;
     @Autowired
     private TransportOrderTaskMapper transportOrderTaskMapper;
+    @Autowired
+    private WorkCostAllocationMapper workCostAllocationMapper;
     @Autowired
     private OrderFeign orderFeign;
 
@@ -80,11 +87,14 @@ public class ProfitServiceImpl implements IProfitService {
         BigDecimal income = BigDecimal.ZERO;
         BigDecimal costShare = BigDecimal.ZERO;
         Long taskId = null;
+        String allocStrategy = WorkCostAllocation.STRATEGY_EQUAL;
+        Integer allocDegraded = 0;
+        String allocReason = null;
+        String allocBatch = null;
+        boolean allocPersisted = false;
         if (!tos.isEmpty()) {
             TransportOrder to = tos.get(0);
-            // taskId 语义＝趟次 work_task_transport.id，须由运单反查关联表取得。
-            // 原实现直接拿运单 id 顶替：work_task_cost / work_transport_order_task 两处查询恒空，
-            // 成本分摊恒为 0、返回给前端的 taskTransportId 也是错的（R-work-002）。
+            // taskId 语义＝趟次 work_task_transport.id，须由运单反查关联表取得（R-work-002）。
             TransportOrderTask link = transportOrderTaskMapper.selectOne(new LambdaQueryWrapper<TransportOrderTask>()
                     .eq(TransportOrderTask::getTransportOrderId, to.getId())
                     .orderByDesc(TransportOrderTask::getId)
@@ -92,16 +102,42 @@ public class ProfitServiceImpl implements IProfitService {
             if (link != null) {
                 taskId = link.getTaskId();
             }
-            // 趟成本与趟内订单数（V1 equal 均摊）；查不到趟次关联时保持 0 分摊，不虚构数据
+            // 趟成本（与 C26 分摊引擎同口径）；查不到趟次关联时保持 0 分摊，不虚构数据
             List<TaskCost> costItems = taskId == null ? List.of()
                     : taskCostMapper.selectList(new LambdaQueryWrapper<TaskCost>()
                             .eq(TaskCost::getTaskTransportId, taskId));
             BigDecimal tripCost = sumCost(costItems);
-            long orderCountInTrip = transportOrderTaskMapper.selectCount(
-                    new LambdaQueryWrapper<TransportOrderTask>().eq(TransportOrderTask::getTaskId, taskId));
-            costShare = orderCountInTrip > 0
-                    ? tripCost.divide(BigDecimal.valueOf(orderCountInTrip), 2, RoundingMode.HALF_UP)
-                    : BigDecimal.ZERO;
+
+            // C26：优先读该订单在该趟的持久化分摊结果；无批次时用统一计算器实时 EQUAL（GET 不写库）
+            if (taskId != null) {
+                WorkCostAllocation saved = workCostAllocationMapper.selectOne(
+                        new LambdaQueryWrapper<WorkCostAllocation>()
+                                .eq(WorkCostAllocation::getTaskTransportId, taskId)
+                                .eq(WorkCostAllocation::getOrderId, orderId)
+                                .orderByDesc(WorkCostAllocation::getId)
+                                .last("limit 1"));
+                if (saved != null && saved.getShareAmount() != null) {
+                    costShare = saved.getShareAmount();
+                    allocStrategy = saved.getStrategy();
+                    allocDegraded = saved.getDegraded() == null ? 0 : saved.getDegraded();
+                    allocReason = saved.getDegradeReason();
+                    allocBatch = saved.getBatchNo();
+                    allocPersisted = true;
+                } else {
+                    List<Long> tripOrderIds = tripOrderIds(taskId);
+                    int idx = tripOrderIds.indexOf(orderId);
+                    if (!tripOrderIds.isEmpty() && idx >= 0) {
+                        List<CostAllocationCalculator.Target> targets = tripOrderIds.stream()
+                                .map(oid -> new CostAllocationCalculator.Target(oid, null, null))
+                                .collect(Collectors.toList());
+                        CostAllocationCalculator.WeightResult wr = CostAllocationCalculator.resolveWeights(
+                                WorkCostAllocation.STRATEGY_EQUAL, targets, null);
+                        CostAllocationCalculator.AmountResult ar =
+                                CostAllocationCalculator.allocateAmount(tripCost, wr.ratios());
+                        costShare = ar.amounts()[idx];
+                    }
+                }
+            }
             List<OrderDTO> orders = orderFeign.findByIds(List.of(String.valueOf(orderId)));
             income = sumAmount(orders);
         }
@@ -109,7 +145,12 @@ public class ProfitServiceImpl implements IProfitService {
         Map<String, Object> vo = baseVo(income, costShare, profit);
         vo.put("orderId", orderId);
         vo.put("taskTransportId", taskId);
-        vo.put("allocation", "equal(V1 均摊，§6.4a 精细分摊 P1)");
+        vo.put("allocationStrategy", allocStrategy);
+        vo.put("allocationDegraded", allocDegraded);
+        vo.put("allocationDegradeReason", allocReason);
+        vo.put("allocationBatchNo", allocBatch);
+        vo.put("allocationPersisted", allocPersisted);
+        vo.put("allocation", buildAllocationText(allocStrategy, allocDegraded, allocReason, allocPersisted));
         return vo;
     }
 
@@ -218,6 +259,49 @@ public class ProfitServiceImpl implements IProfitService {
         List<OrderDTO> orders = orderFeign.findByIds(
                 orderIds.stream().map(String::valueOf).collect(Collectors.toList()));
         return orders == null ? new ArrayList<>() : orders;
+    }
+
+    /** 趟内去重订单ID（仅本地 mapper，不触发 Feign），顺序与关联记录一致。 */
+    private List<Long> tripOrderIds(Long taskTransportId) {
+        List<TransportOrderTask> links = transportOrderTaskMapper.selectList(
+                new LambdaQueryWrapper<TransportOrderTask>().eq(TransportOrderTask::getTaskId, taskTransportId));
+        if (links.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<Long> toIds = links.stream().map(TransportOrderTask::getTransportOrderId)
+                .filter(java.util.Objects::nonNull).distinct().collect(Collectors.toList());
+        if (toIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return transportOrderMapper.selectList(new LambdaQueryWrapper<TransportOrder>()
+                        .in(TransportOrder::getId, toIds))
+                .stream().map(TransportOrder::getOrderId)
+                .filter(java.util.Objects::nonNull).distinct().collect(Collectors.toList());
+    }
+
+    private String buildAllocationText(String strategy, Integer degraded, String reason, boolean persisted) {
+        String s = strategy == null ? WorkCostAllocation.STRATEGY_EQUAL : strategy;
+        String label;
+        if (WorkCostAllocation.STRATEGY_RATIO.equals(s)) {
+            label = "人工比例分摊";
+        } else if (WorkCostAllocation.STRATEGY_MILEAGE.equals(s)) {
+            label = "里程分摊";
+        } else if (WorkCostAllocation.STRATEGY_DURATION.equals(s)) {
+            label = "时长分摊";
+        } else if (WorkCostAllocation.STRATEGY_WEIGHT.equals(s)) {
+            label = "重量分摊";
+        } else if (WorkCostAllocation.STRATEGY_VOLUME.equals(s)) {
+            label = "体积分摊";
+        } else {
+            label = "均摊";
+        }
+        String text = (persisted ? "" : "实时") + label;
+        if (degraded != null && degraded == 1) {
+            text += "（已降级均摊" + (reason == null || reason.isBlank() ? "" : "：" + reason) + "）";
+        } else if (!persisted) {
+            text += "（未生成持久化批次，可调用重算接口落库）";
+        }
+        return text;
     }
 
     private BigDecimal sumCost(List<TaskCost> items) {
