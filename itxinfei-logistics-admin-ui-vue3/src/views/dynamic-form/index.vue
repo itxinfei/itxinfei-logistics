@@ -109,8 +109,9 @@
           </el-table-column>
           <el-table-column label="版本" prop="version" width="70" align="center" />
           <el-table-column label="创建时间" prop="createTime" width="170" align="center" />
-          <el-table-column label="操作" align="center" width="330">
+          <el-table-column label="操作" align="center" width="150">
             <template #default="scope">
+              <!-- 行内收敛为「1 主操作 + 更多」：设计是本页主任务，其余收进下拉不丢能力 -->
               <el-button
                 v-hasPerm="['form:definition:update']"
                 type="primary"
@@ -120,53 +121,43 @@
               >
                 设计
               </el-button>
-              <el-button
-                v-if="scope.row.status === FormStatus.PUBLISHED"
-                v-hasPerm="['form:data:list']"
-                type="primary"
-                link
-                size="small"
-                @click.stop="openDataPage(scope.row as FormDefinitionItem)"
+              <el-dropdown
+                trigger="click"
+                @command="(command: string) => handleRowCommand(command, scope.row as FormDefinitionItem)"
               >
-                数据
-              </el-button>
-              <el-button
-                v-hasPerm="['form:definition:update']"
-                type="success"
-                link
-                size="small"
-                @click.stop="openPublishDialog(scope.row as FormDefinitionItem)"
-              >
-                {{ scope.row.status === FormStatus.PUBLISHED ? "入口管理" : "发布" }}
-              </el-button>
-              <el-button
-                v-if="scope.row.status === FormStatus.PUBLISHED"
-                v-hasPerm="['form:definition:update']"
-                type="warning"
-                link
-                size="small"
-                @click.stop="handleDisable(scope.row.id)"
-              >
-                停用
-              </el-button>
-              <el-button
-                v-hasPerm="['form:definition:update']"
-                type="primary"
-                link
-                size="small"
-                @click.stop="handleEditClick(scope.row as FormDefinitionItem)"
-              >
-                编辑
-              </el-button>
-              <el-button
-                v-hasPerm="['form:definition:delete']"
-                type="danger"
-                link
-                size="small"
-                @click.stop="handleDelete(scope.row.id)"
-              >
-                删除
-              </el-button>
+                <el-button type="primary" link size="small" @click.stop>
+                  更多<el-icon class="row-more__icon"><ArrowDown /></el-icon>
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item
+                      v-if="hasPerm(['form:data:list']) && scope.row.status === FormStatus.PUBLISHED"
+                      command="data"
+                    >
+                      数据
+                    </el-dropdown-item>
+                    <el-dropdown-item v-if="hasPerm(['form:definition:update'])" command="publish">
+                      {{ scope.row.status === FormStatus.PUBLISHED ? "入口管理" : "发布" }}
+                    </el-dropdown-item>
+                    <el-dropdown-item
+                      v-if="hasPerm(['form:definition:update']) && scope.row.status === FormStatus.PUBLISHED"
+                      command="disable"
+                    >
+                      停用
+                    </el-dropdown-item>
+                    <el-dropdown-item v-if="hasPerm(['form:definition:update'])" command="edit">
+                      编辑
+                    </el-dropdown-item>
+                    <el-dropdown-item
+                      v-if="hasPerm(['form:definition:delete'])"
+                      command="delete"
+                      divided
+                    >
+                      删除
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
             </template>
           </el-table-column>
         </AppTable>
@@ -272,13 +263,14 @@
 <script setup lang="ts">
 import { useFullscreen } from "@vueuse/core";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
-import { QuestionFilled, Refresh } from "@element-plus/icons-vue";
+import { QuestionFilled, Refresh, ArrowDown } from "@element-plus/icons-vue";
 
 import FormAPI from "@/api/form";
 import type { FormDefinitionData, FormDefinitionItem, FormDefinitionQueryParams } from "@/api/form";
 import router from "@/router";
 import { usePageTable, useTableSelection } from "@/composables";
 import { FormStatus } from "@/enums";
+import { hasPerm } from "@/utils/auth";
 import FormPublishDialog from "./components/PublishDialog.vue";
 
 defineOptions({
@@ -621,12 +613,45 @@ async function openDesigner(row: FormDefinitionItem): Promise<void> {
   openFormPage(FORM_DESIGNER_ROUTE, { id: row.id, title: `【${row.formName}】表单设计` });
 }
 
+/**
+ * 行内「更多」下拉的命令分发
+ *
+ * @param command 命令名
+ * @param row 当前表单行
+ */
+function handleRowCommand(command: string, row: FormDefinitionItem): void {
+  switch (command) {
+    case "data":
+      openDataPage(row);
+      break;
+    case "publish":
+      openPublishDialog(row);
+      break;
+    case "disable":
+      void handleDisable(row.id);
+      break;
+    case "edit":
+      handleEditClick(row);
+      break;
+    case "delete":
+      void handleDelete(row.id);
+      break;
+    default:
+      break;
+  }
+}
+
 onMounted(() => {
   handleQuery();
-});
-</script>
+});</script>
 
 <style scoped>
+/* 「更多」下拉的箭头，与文字留一点呼吸 */
+.row-more__icon {
+  margin-left: var(--space-1);
+  font-size: var(--font-tip);
+}
+
 /* 表单名称 + 公开标签同行展示，避免长名称触发折行 */
 .form-name {
   display: inline-flex;
