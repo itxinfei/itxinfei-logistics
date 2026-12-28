@@ -98,7 +98,10 @@ public class ReassignServiceImpl implements IReassignService {
 
     private void handleTruckView(ReassignTaskView view, String reason) {
         String text = StringUtils.left(StringUtils.trimToEmpty(reason), REASON_MAX);
-        if (!autoRebindAllowed(view)) {
+        boolean autoAllowed = autoRebindAllowed(view);
+        log.info("[自动改派] 车辆[{}]任务[{}]：方案状态={}，任务状态={}，是否自动改绑={}",
+                view.getTruckId(), view.getTaskId(), view.getPlanStatus(), view.getTaskStatus(), autoAllowed);
+        if (!autoAllowed) {
             // 在途 / 已装车：货在旧车上，不自动换车；work 已挂起，这里补异常单让调度看见
             registerExceptions(view, "车辆故障/停用，任务在途或已装车，需人工改派"
                     + (text.isEmpty() ? "" : "（" + text + "）"));
@@ -130,6 +133,13 @@ public class ReassignServiceImpl implements IReassignService {
         List<LoadVehicleCandidate> candidates = loadCandidateAssembler
                 .assembleBatch(List.of(lineId), now, config)
                 .getOrDefault(lineId, Collections.emptyList());
+        for (LoadVehicleCandidate c : candidates) {
+            Optional<LoadPlanIssueType> issue =
+                    LoadCapacityCalculator.checkVehicleEligibility(c, now, config);
+            log.info("[自动改派] 线路[{}]候选：车={}，司机={}，车型={}，占用={}，门禁={}",
+                    lineId, c.getTruckId(), c.getDriverId(), c.getTruckTypeId(),
+                    Boolean.TRUE.equals(c.getOccupied()), issue.map(Enum::name).orElse("合格"));
+        }
         return candidates.stream()
                 .filter(c -> c.getTruckId() != null && !c.getTruckId().equals(view.getTruckId()))
                 .filter(c -> c.getDriverId() != null)
