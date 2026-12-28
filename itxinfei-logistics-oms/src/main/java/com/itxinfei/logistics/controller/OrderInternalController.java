@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
@@ -73,6 +74,25 @@ public class OrderInternalController {
     }
 
     /**
+     * 到件提醒扫描（A-6 /《108》§3.1，dispatch OutletReminderJob 专用）。
+     *
+     * <p>按滞留天数原子推进 {@code pickup_notice_status} 并返回跃迁成功的订单（含通知字段）；
+     * 调用方只负责发短信，本轮无待处理则返回空列表。</p>
+     *
+     * @param overdueDays 已滞留天数阈值（7 / 14 / 大于 14）
+     * @param limit       单轮上限（服务端钳制 1~500，默认 200）
+     * @return 本轮成功跃迁的订单
+     */
+    @Operation(summary = "到件提醒扫描（A-6）")
+    @GetMapping("/pickup/remind-scan")
+    public java.util.List<com.itxinfei.logistics.DTO.PickupReminderDTO> remindScan(
+            @RequestParam("overdueDays") Integer overdueDays,
+            @RequestParam(value = "limit", defaultValue = "200") Integer limit) {
+        int days = overdueDays == null ? 7 : overdueDays;
+        return orderService.scanAndMarkPickupOverdue(days, limit);
+    }
+
+    /**
      * 妥投状态写入（C2 / SIG-006）：订单推进到 已签收(10)/拒收(11)。
      *
      * <p>供 itxinfei-logistics-work 的签收编排调用（写编排下沉 work，详见
@@ -109,8 +129,18 @@ public class OrderInternalController {
             return Result.error(400, "核销人ID不能为空");
         }
         String pickupCode = body == null ? null : body.get("pickupCode");
+        // A-6 /《108》§3.2.1：双因子与代取留痕字段，缺失即回落存量「仅取件码」模式
+        com.itxinfei.logistics.service.dto.PickupVerifyCmd cmd =
+                new com.itxinfei.logistics.service.dto.PickupVerifyCmd();
+        cmd.setOrderId(id);
+        cmd.setVerifierId(verifierId.trim());
+        cmd.setPickupCode(pickupCode == null || pickupCode.isBlank() ? null : pickupCode.trim());
+        cmd.setPhoneSuffix(norm(body == null ? null : body.get("phoneSuffix")));
+        cmd.setConfirmerName(norm(body == null ? null : body.get("confirmerName")));
+        cmd.setConfirmerPhone(norm(body == null ? null : body.get("confirmerPhone")));
+        cmd.setConfirmPhoto(norm(body == null ? null : body.get("confirmPhoto")));
         try {
-            orderService.verifyPickupArrive(id, verifierId.trim(), pickupCode == null ? null : pickupCode.trim());
+            orderService.verifyPickupArrive(cmd);
             return Result.ok();
         } catch (XfException e) {
             log.warn("自取核销被拒 orderId={}, msg={}", id, e.getMessage());
@@ -177,5 +207,18 @@ public class OrderInternalController {
             log.error("取货物总件数失败 orderId={}", id, e);
             return Result.error(500, "取货物总件数失败");
         }
+    }
+
+    /**
+     * 去空白：null / 空串统一返回 null，避免空串进入核销方式判定（A-6）。
+     *
+     * @param value 原始值
+     * @return 去除首尾空白后的值；空则 null
+     */
+    private String norm(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 }

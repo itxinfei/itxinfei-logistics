@@ -7,6 +7,7 @@ import com.itxinfei.logistics.enums.transportorder.TransportOrderStatus;
 import com.itxinfei.logistics.event.DomainEvent;
 import com.itxinfei.logistics.event.OrderConfirmedEvent;
 import com.itxinfei.logistics.event.OrderDeliveredEvent;
+import com.itxinfei.logistics.event.OrderPickupArrivedEvent;
 import com.itxinfei.logistics.event.PickupCompletedEvent;
 import com.itxinfei.logistics.feign.NotifyFeign;
 import com.itxinfei.logistics.feign.OrderFeign;
@@ -33,6 +34,7 @@ import java.time.Duration;
  * 1. QUEUE_ORDER_CONFIRMED - 订单确认事件
  * 2. QUEUE_PICKUP_COMPLETED - 揽收完成事件
  * 3. QUEUE_ORDER_DELIVERED - 订单交付事件
+ * 4. QUEUE_ORDER_PICKUP_ARRIVED - 到自提点事件（A-6 /《108》§3.1）
  *
  * <p><b>多租户</b>：MQ 消费线程没有请求头，事件体 tenantId 由发布端自动补齐；
  * 监听器入口建立 {@link TenantContextHolder} 系统态上下文，线程内 Feign 调用
@@ -66,6 +68,10 @@ public class OrderEventMQListener {
     /** 站内信投递（《79》卡 C / MSG-02）：失败只降级告警，不阻断事件处理 */
     @Autowired
     private NotifyFeign notifyFeign;
+
+    /** 组织反查（A-6 /《108》§3.1：到件通知需带自提点名） */
+    @Autowired
+    private com.itxinfei.logistics.feign.OrgFeign orgFeign;
 
     /** 短信去重（B-2）：MQ at-least-once，崩溃重投会重复发短信；按订单+模板去重 */
     @Autowired
@@ -228,6 +234,73 @@ public class OrderEventMQListener {
             log.error("[MQ监听] 订单交付事件处理失败: message={}", message, e);
             throw new RuntimeException(e); // 抛出异常，消息进入死信队列，避免数据丢失
         }
+    }
+
+    /**
+     * 监听到自提点事件（A-6 /《108》§3.1 到件通知）。
+     *
+     * <p>处理逻辑：① 反查订单取订单号/取件码；② 反查自提点组织名（失败回落「自提点」）；
+     * ③ 发客户短信（模板 {@code order.pickup.arrived}，未配置用内置文案）；④ 投客户站内信。</p>
+     *
+     * <p>触发源：oms {@code markPickupArrive} 事务提交后发 {@code ORDER_PICKUP_ARRIVED}。
+     * 与既有三条监听一致：整体异常抛出让消息进死信，通知内部失败由 sendOrderSms /
+     * pushCustomerNotify 各自降级，不拖累业务重试。</p>
+     *
+     * @param message 消息内容
+     */
+    @RabbitListener(queues = RabbitMQConfig.QUEUE_ORDER_PICKUP_ARRIVED)
+    public void handleOrderPickupArrived(String message) {
+        log.info("[MQ监听] 收到到自提点事件: {}", message);
+        try {
+            OrderPickupArrivedEvent event = objectMapper.readValue(message, OrderPickupArrivedEvent.class);
+            runWithTenant(event, () -> {
+                String orderId = event.getOrderId();
+                log.info("[事件处理] 订单[{}]已入自提点: pickupOrgId={}, arriveTime={}",
+                        orderId, event.getPickupOrgId(), event.getArriveTime());
+
+                com.itxinfei.logistics.DTO.OrderDTO orderDTO =
+                        org.apache.commons.lang3.StringUtils.isBlank(orderId) ? null : orderFeign.findById(orderId);
+                if (orderDTO == null) {
+                    log.warn("[到件通知] 订单[{}]不存在，跳过通知", orderId);
+                    return;
+                }
+                String orgName = resolvePickupOrgName(event.getPickupOrgId());
+                String orderNo = org.apache.commons.lang3.StringUtils.isNotBlank(orderDTO.getOrderNo())
+                        ? orderDTO.getOrderNo() : orderId;
+                String pickupCode = org.apache.commons.lang3.StringUtils.defaultIfBlank(
+                        orderDTO.getPickupCode(), "无");
+                String sms = "您的订单" + orderNo + "已到[" + orgName + "]，取件码 "
+                        + pickupCode + "，请 7 天内取走。";
+                sendOrderSms(orderId, "order.pickup.arrived", sms);
+                pushCustomerNotify(orderId, "PICKUP_ARRIVED", "快件已到自提点",
+                        "您的快件已到" + orgName + "，取件码 " + pickupCode + "，请 7 天内取走。");
+                log.info("[事件处理] 到自提点事件处理完成: orderId={}, orgName={}", orderId, orgName);
+            });
+        } catch (Exception e) {
+            log.error("[MQ监听] 到自提点事件处理失败: message={}", message, e);
+            throw new RuntimeException(e); // 抛出异常，消息进入死信队列，避免数据丢失
+        }
+    }
+
+    /**
+     * 反查自提点组织名（A-6 /《108》§3.1）：查询失败不阻塞通知，回落「自提点」。
+     *
+     * @param pickupOrgId 自提点组织ID（sys_org.id）
+     * @return 组织名；为空或查询异常时返回「自提点」
+     */
+    private String resolvePickupOrgName(Long pickupOrgId) {
+        if (pickupOrgId == null) {
+            return "自提点";
+        }
+        try {
+            com.itxinfei.logistics.DTO.OrgDTO orgDto = orgFeign.get(pickupOrgId);
+            if (orgDto != null && org.apache.commons.lang3.StringUtils.isNotBlank(orgDto.getName())) {
+                return orgDto.getName().trim();
+            }
+        } catch (Exception e) {
+            log.warn("[到件通知] 反查自提点名称失败，回落通用措辞: pickupOrgId={}", pickupOrgId, e);
+        }
+        return "自提点";
     }
 
     /**

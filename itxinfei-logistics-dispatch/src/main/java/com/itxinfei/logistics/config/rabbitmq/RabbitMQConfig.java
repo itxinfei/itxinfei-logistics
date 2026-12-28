@@ -50,6 +50,11 @@ public class RabbitMQConfig {
     public static final String QUEUE_ORDER_DELIVERED = "xinfei.domain.event.queue.order.delivered";
 
     /**
+     * 到自提点队列（A-6 /《108》§3.1：到件通知触发源 ORDER_PICKUP_ARRIVED）
+     */
+    public static final String QUEUE_ORDER_PICKUP_ARRIVED = "xinfei.domain.event.queue.order.pickup.arrived";
+
+    /**
      * 死信队列
      */
     public static final String QUEUE_DEAD_LETTER = "xinfei.domain.event.queue.dead.letter";
@@ -100,6 +105,17 @@ public class RabbitMQConfig {
     @Bean
     public Queue orderDeliveredQueue() {
         return QueueBuilder.durable(QUEUE_ORDER_DELIVERED)
+            .withArgument("x-dead-letter-exchange", "")
+            .withArgument("x-dead-letter-routing-key", QUEUE_DEAD_LETTER)
+            .build();
+    }
+
+    /**
+     * 到自提点队列（A-6 /《108》§3.1）
+     */
+    @Bean
+    public Queue orderPickupArrivedQueue() {
+        return QueueBuilder.durable(QUEUE_ORDER_PICKUP_ARRIVED)
             .withArgument("x-dead-letter-exchange", "")
             .withArgument("x-dead-letter-routing-key", QUEUE_DEAD_LETTER)
             .build();
@@ -163,6 +179,16 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(orderDeliveredQueue())
             .to(domainEventExchange())
             .with("ORDER_DELIVERED");
+    }
+
+    /**
+     * 绑定：到自提点队列 -> 交换机（A-6 /《108》§3.1）
+     */
+    @Bean
+    public Binding orderPickupArrivedBinding() {
+        return BindingBuilder.bind(orderPickupArrivedQueue())
+            .to(domainEventExchange())
+            .with("ORDER_PICKUP_ARRIVED");
     }
 
     /**

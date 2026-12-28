@@ -90,14 +90,31 @@ public interface IOrderService extends IService<Order> {
     void markPickupArrive(String orderId, String operatorId);
 
     /**
-     * 自取核销（VLG-03 批3）：已入库的自提件由客户确认取件，订单 9→10，写 pickup_verify_time / pickup_verifier_id。
-     * 复用状态机校验与签收后结算；已签收则幂等返回。详见 OrderServiceImpl#verifyPickupArrive。
+     * 自取核销（VLG-03 批3；A-6 /《108》§3.2 扩三种模式）：已入库的自提件由客户或网点人员确认取件，
+     * 订单 9→10，写 pickup_verify_time / pickup_verifier_id / pickup_verify_method，并把
+     * pickup_notice_status 置 PICKED(4)。复用状态机校验与签收后结算；已签收则幂等返回。
+     * 详见 OrderServiceImpl#verifyPickupArrive。
      *
-     * @param orderId    订单id（String 遗留口径）
-     * @param verifierId 核销人ID（sys_user.id）
-     * @param pickupCode 取件码（入库时生成，须一致；VLG-03 补强）
+     * <p>核销方式：confirmerName/confirmerPhone 任一非空走 PROXY（姓名+手机号+现场照片必填）；
+     * 否则一律走 PICKUP_CODE_PHONE，phoneSuffix 必填且须与收件人手机号后 4 位一致
+     * （2026-12-28 拍板强制双因子）。</p>
+     *
+     * @param cmd 核销入参（orderId/verifierId/pickupCode 必填；客户自取另需 phoneSuffix，网点代取需代取三字段）
      */
-    void verifyPickupArrive(String orderId, String verifierId, String pickupCode);
+    void verifyPickupArrive(com.itxinfei.logistics.service.dto.PickupVerifyCmd cmd);
+
+    /**
+     * 扫描并置位超期未取的自提件（A-6 /《108》§3.1，供 dispatch OutletReminderJob 调用）。
+     *
+     * <p>按「已滞留天数」推进通知状态：满 7 天 0→1（一催）；满 14 天 1→2（二催）；
+     * 超过 14 天 2→3 且置 {@code outlet_exception=2}（退回标记，按 2026-12-28 拍板不动订单状态）。
+     * 逐条 CAS 更新（条件带旧状态），只返回本轮真正抢到状态跃迁的订单，供调用方发短信。</p>
+     *
+     * @param overdueDays 已滞留天数阈值（7 / 14 / 大于 14）
+     * @param limit       单轮最大处理条数（服务端钳制 1~500）
+     * @return 本轮成功跃迁的订单（含通知所需字段）；无则空列表
+     */
+    java.util.List<com.itxinfei.logistics.DTO.PickupReminderDTO> scanAndMarkPickupOverdue(int overdueDays, int limit);
 
     /**
      * 妥投状态写入（C2 / SIG-006 内部端点）：把订单推进到 已签收(10)/拒收(11)。

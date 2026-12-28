@@ -163,4 +163,13 @@ public class EventPublisher {
     public void publishOrderDelivered(com.itxinfei.logistics.event.OrderDeliveredEvent event) {
         publish((DomainEvent) event);
     }
+
+    /**
+     * 发布到自提点事件（A-6 /《108》到件通知触发源）
+     *
+     * @param event 到自提点事件
+     */
+    public void publishOrderPickupArrived(com.itxinfei.logistics.event.OrderPickupArrivedEvent event) {
+        publish((DomainEvent) event);
+    }
 }

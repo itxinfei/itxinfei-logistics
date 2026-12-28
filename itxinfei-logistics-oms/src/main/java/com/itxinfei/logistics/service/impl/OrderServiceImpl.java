@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.DTO.OrderCargoDto;
 import com.itxinfei.logistics.DTO.OrderDTO;
 import com.itxinfei.logistics.DTO.OrderSearchDTO;
+import com.itxinfei.logistics.DTO.PickupReminderDTO;
 import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.geo.GeoClient;
@@ -22,12 +23,18 @@ import com.itxinfei.logistics.enums.OrderPaymentStatus;
 import com.itxinfei.logistics.enums.OrderPickupType;
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.enums.OrderStatusTransitions;
+import com.itxinfei.logistics.enums.OutletExceptionType;
+import com.itxinfei.logistics.enums.PickupNoticeStatus;
+import com.itxinfei.logistics.enums.PickupVerifyMethod;
+import com.itxinfei.logistics.event.OrderPickupArrivedEvent;
 import com.itxinfei.logistics.mapper.OrderMapper;
+import com.itxinfei.logistics.mq.EventPublisher;
 import com.itxinfei.logistics.service.IRateCardService;
 import com.itxinfei.logistics.service.IOrderFeeService;
 import com.itxinfei.logistics.service.IOrderService;
 import com.itxinfei.logistics.service.ISettlementOutboxService;
 import com.itxinfei.logistics.service.SettlementService;
+import com.itxinfei.logistics.service.dto.PickupVerifyCmd;
 import com.itxinfei.logistics.service.dto.RateCardPriceResult;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import org.kie.api.runtime.KieContainer;
@@ -37,6 +44,8 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +54,7 @@ import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,6 +82,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     // 只让落库段开短事务，避免外部慢调用长时间占用数据库连接（P1-#5）。
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    // A-6 /《108》：到件通知事件发布器（markPickupArrive 事务提交后发送，失败只告警不阻塞入库）
+    @Autowired
+    private EventPublisher eventPublisher;
 
     private TransactionTemplate txTemplate() {
         return new TransactionTemplate(transactionManager);
@@ -411,26 +425,106 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             pickupCode = String.valueOf(100000 + new java.security.SecureRandom().nextInt(900000));
         }
         // 直接按列更新：不走 updateById，避免把「状态未变」的普通字段更新误交状态机校验
+        LocalDateTime arriveTime = LocalDateTime.now();
         lambdaUpdate()
-                .set(Order::getPickupArriveTime, LocalDateTime.now())
+                .set(Order::getPickupArriveTime, arriveTime)
                 .set(Order::getPickupOperatorId, operatorId)
                 .set(Order::getPickupCode, pickupCode)
+                // A-6 /《108》§3.1：入库即置「已通知」，实际推送由下方事务提交后的事件驱动
+                .set(Order::getPickupNoticeStatus, PickupNoticeStatus.NOTIFIED.getCode())
                 .eq(Order::getId, order.getId())
                 .update();
         // K1：包裹入自提点 → 网点库存 +1（与本方法同事务；幂等分支已提前 return，不会重复登记）
         outletStockOutboxService.publish(order.getPickupOrgId(), 1);
         orderMetrics.recordPickupArrive();
+        // A-6 /《108》§3.1：事务提交后发到件事件（消费端推站内信/短信）；
+        // 发送失败只记日志——通知属旁挂动作，不得回滚入库主流程
+        publishPickupArrivedAfterCommit(orderId, order.getPickupOrgId(), arriveTime);
     }
 
     /**
-     * 自取核销（VLG-03 批3）：已入库的自提件由客户确认取件。
+     * 事务提交后发布到自提点事件（A-6 /《108》§3.1）：无事务上下文时立即发送。
+     *
+     * @param orderId     订单id（String 遗留口径）
+     * @param pickupOrgId 自提点组织ID
+     * @param arriveTime  入自提点时间
+     */
+    private void publishPickupArrivedAfterCommit(String orderId, Long pickupOrgId, LocalDateTime arriveTime) {
+        Runnable publish = () -> {
+            try {
+                eventPublisher.publishOrderPickupArrived(
+                        new OrderPickupArrivedEvent(orderId, pickupOrgId, arriveTime));
+            } catch (Exception e) {
+                log.error("[到件通知] 事件发布失败（不阻塞入库）: orderId={}", orderId, e);
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    publish.run();
+                }
+            });
+        } else {
+            publish.run();
+        }
+    }
+
+    /**
+     * 去空白：null / 空串统一返回 null（A-6 核销入参归一）。
+     *
+     * @param value 原始值
+     * @return 去除首尾空白后的值；空则 null
+     */
+    private static String trimToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    /**
+     * 手机号后 4 位比对（A-6 /《108》§3.2.1 客户自取双因子）：忽略号码中的非数字字符。
+     *
+     * @param phone   库内明文手机号（oms 侧）
+     * @param suffix  用户输入的后 4 位
+     * @return 是否匹配
+     */
+    private static boolean phoneSuffixMatches(String phone, String suffix) {
+        if (phone == null || suffix == null || suffix.length() != 4) {
+            return false;
+        }
+        String digits = phone.replaceAll("[^0-9]", "");
+        return digits.length() >= 4 && digits.endsWith(suffix);
+    }
+
+    /**
+     * 自取核销（VLG-03 批3，A-6 /《108》§3.2 扩展）：已入库的自提件由客户或网点人员确认取件。
      *
      * <p>订单 9→10：走 {@link #updateById(Order)}，复用状态机矩阵校验并触发签收后结算；
-     * 随后写 pickup_verify_time / pickup_verifier_id 留痕。已签收幂等返回。</p>
+     * 随后写 pickup_verify_time / pickup_verifier_id 留痕，并按调用方式补核销方式与通知状态。</p>
+     *
+     * <h3>核销方式判定（A-6 新增）</h3>
+     * <ul>
+     *   <li>PROXY（网点代取）：请求带 confirmerName/confirmerPhone 任一即进入本档，姓名 + 手机号 + 现场照片三者必填；</li>
+     *   <li>PICKUP_CODE_PHONE（取件码 + 手机尾号）：客户自取档，phoneSuffix 必填（恰好 4 位）且须与收件人手机号后 4 位一致——2026-12-28 拍板强制双因子；</li>
+     *   <li>PICKUP_CODE（仅取件码）：枚举保留兼容历史数据，新请求不再命中该档。</li>
+     * </ul>
+     * <p>已签收幂等返回；失败抛 {@link XfException}。</p>
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void verifyPickupArrive(String orderId, String verifierId, String pickupCode) {
+    public void verifyPickupArrive(PickupVerifyCmd cmd) {
+        if (cmd == null) {
+            throw new XfException("核销参数不能为空");
+        }
+        String orderId = trimToNull(cmd.getOrderId());
+        String verifierId = trimToNull(cmd.getVerifierId());
+        String pickupCode = trimToNull(cmd.getPickupCode());
+        String phoneSuffix = trimToNull(cmd.getPhoneSuffix());
+        String confirmerName = trimToNull(cmd.getConfirmerName());
+        String confirmerPhone = trimToNull(cmd.getConfirmerPhone());
+        String confirmPhoto = trimToNull(cmd.getConfirmPhoto());
         Long oid = IdUtils.parseOrNull(orderId);
         if (oid == null) {
             throw new XfException("订单ID格式错误");
@@ -453,27 +547,131 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         if (!OrderStatus.DISPATCHING.getCode().equals(status)) {
             throw new XfException("当前订单状态不可核销");
         }
-        // 取件码校验：必填且须与入库时生成的码一致（VLG-03 补强）
+        // 取件码校验：必填且须与入库时生成的码一致（VLG-03 补强；三种核销方式均要求）
         if (order.getPickupCode() == null || order.getPickupCode().trim().isEmpty()) {
             throw new XfException("该订单缺少取件码，请联系自提点");
         }
-        if (pickupCode == null || !order.getPickupCode().equals(pickupCode.trim())) {
+        if (pickupCode == null || !order.getPickupCode().equals(pickupCode)) {
             throw new XfException("取件码不正确");
         }
+
+        // A-6 /《108》§3.2.1：按携带字段判定核销方式，并补齐该方式的必要证据
+        String verifyMethod;
+        if (confirmerName != null || confirmerPhone != null) {
+            // 网点代取：姓名 + 手机号 + 现场照片缺一不可，防止冒领后无从追溯
+            if (confirmerName == null || confirmerPhone == null || confirmPhoto == null) {
+                throw new XfException("网点代取须填写代取人姓名、手机号并上传现场照片");
+            }
+            verifyMethod = PickupVerifyMethod.PROXY.getValue();
+        } else {
+            // 客户自取：取件码 + 手机尾号为双因子，缺一不可（2026-12-28 用户拍板「强制」）。
+            // PICKUP_CODE 单因子档仅保留给历史数据兼容，不再由新请求命中。
+            if (phoneSuffix == null) {
+                throw new XfException("请填写收件人手机号后 4 位");
+            }
+            if (!phoneSuffixMatches(order.getReceiverPhone(), phoneSuffix)) {
+                throw new XfException("手机尾号与收件人不符");
+            }
+            verifyMethod = PickupVerifyMethod.PICKUP_CODE_PHONE.getValue();
+        }
+
         // 状态推进 9→10（状态机校验 + 签收后结算在 updateById 内完成）
         Order statusUpdate = new Order();
         statusUpdate.setId(order.getId());
         statusUpdate.setStatus(OrderStatus.RECEIVED.getCode());
         updateById(statusUpdate);
-        // 核销留痕
-        lambdaUpdate()
-                .set(Order::getPickupVerifyTime, LocalDateTime.now())
+
+        // 核销留痕（A-6）：时间/操作人/核销方式，并把到件通知置为「已取走」，7/14 天提醒任务据此跳过
+        LambdaUpdateWrapper<Order> verifyUpdate = new LambdaUpdateWrapper<>();
+        verifyUpdate.set(Order::getPickupVerifyTime, LocalDateTime.now())
                 .set(Order::getPickupVerifierId, verifierId)
-                .eq(Order::getId, order.getId())
-                .update();
+                .set(Order::getPickupVerifyMethod, verifyMethod)
+                .set(Order::getPickupNoticeStatus, PickupNoticeStatus.PICKED.getCode());
+        if (PickupVerifyMethod.PROXY.getValue().equals(verifyMethod)) {
+            verifyUpdate.set(Order::getConfirmPhoto, confirmPhoto)
+                    .set(Order::getConfirmerStaffId, verifierId)
+                    .set(Order::getPickupConfirmerName, confirmerName)
+                    .set(Order::getPickupConfirmerPhone, confirmerPhone);
+        }
+        baseMapper.update(null, verifyUpdate.eq(Order::getId, order.getId()));
+
         // K1：取件核销 → 网点库存 -1（已签收的幂等分支在上面 return，不会重复登记）
         outletStockOutboxService.publish(order.getPickupOrgId(), -1);
         orderMetrics.recordPickupVerify();
+    }
+
+    /**
+     * 扫描并置位超期未取的自提件（A-6 /《108》§3.1）。
+     *
+     * <p>阈值分档：满 7 天 0→1；满 14 天 1→2；超过 14 天 2→3 并置 {@code outlet_exception=2}。
+     * 只捞「自提点自取 + 已入库 + 状态仍为待派送/派送中」的单，逐条 CAS（条件带旧状态）保证
+     * 多实例并发下不重复催；返回真正跃迁的订单供调用方发短信。</p>
+     *
+     * <p>刻意不加 {@code @Transactional}：逐条独立提交，避免一条异常让整轮回滚、下轮重复扫同一批。</p>
+     *
+     * @param overdueDays 已滞留天数阈值（7 / 14 / 大于 14）
+     * @param limit       单轮最大处理条数（钳制 1~500）
+     * @return 本轮成功跃迁的订单；无则空列表
+     */
+    @Override
+    public List<PickupReminderDTO> scanAndMarkPickupOverdue(int overdueDays, int limit) {
+        int size = limit <= 0 ? 200 : Math.min(limit, 500);
+
+        int fromStatus;
+        int toStatus;
+        boolean markReturn;
+        if (overdueDays < 14) {
+            fromStatus = PickupNoticeStatus.NOTIFIED.getCode();
+            toStatus = PickupNoticeStatus.REMIND_7D.getCode();
+            markReturn = false;
+        } else if (overdueDays == 14) {
+            fromStatus = PickupNoticeStatus.REMIND_7D.getCode();
+            toStatus = PickupNoticeStatus.REMIND_14D.getCode();
+            markReturn = false;
+        } else {
+            fromStatus = PickupNoticeStatus.REMIND_14D.getCode();
+            toStatus = PickupNoticeStatus.RETURN_TRIGGERED.getCode();
+            markReturn = true;
+        }
+
+        LocalDateTime threshold = LocalDateTime.now().minusDays(overdueDays);
+        List<Order> orders = lambdaQuery()
+                .eq(Order::getDeliveryMode, OrderDeliveryMode.PICKUP_POINT_SELF_PICK.getCode())
+                .eq(Order::getPickupNoticeStatus, fromStatus)
+                .isNotNull(Order::getPickupArriveTime)
+                .le(Order::getPickupArriveTime, threshold)
+                .in(Order::getStatus, OrderStatus.TO_BE_DISPATCHED.getCode(),
+                        OrderStatus.DISPATCHING.getCode())
+                .last("limit " + size)
+                .list();
+
+        List<PickupReminderDTO> reminded = new ArrayList<>(orders.size());
+        for (Order order : orders) {
+            LambdaUpdateWrapper<Order> update = new LambdaUpdateWrapper<>();
+            update.set(Order::getPickupNoticeStatus, toStatus);
+            if (markReturn) {
+                // 退回标记：按 2026-12-28 拍板只置字段，不回写订单状态（状态机无 9→8 边）
+                update.set(Order::getOutletException, OutletExceptionType.RETURN.getCode());
+            }
+            update.eq(Order::getId, order.getId())
+                    .eq(Order::getPickupNoticeStatus, fromStatus);
+            if (baseMapper.update(null, update) <= 0) {
+                continue; // 被其它实例抢到，跳过
+            }
+            PickupReminderDTO dto = new PickupReminderDTO();
+            dto.setOrderId(String.valueOf(order.getId()));
+            dto.setOrderNo(order.getOrderNo());
+            dto.setReceiverName(order.getReceiverName());
+            dto.setReceiverPhone(order.getReceiverPhone());
+            dto.setMemberId(order.getMemberId() == null ? null : String.valueOf(order.getMemberId()));
+            dto.setPickupCode(order.getPickupCode());
+            dto.setPickupOrgId(order.getPickupOrgId() == null ? null
+                    : String.valueOf(order.getPickupOrgId()));
+            dto.setPickupArriveTime(order.getPickupArriveTime());
+            dto.setPickupNoticeStatus(toStatus);
+            reminded.add(dto);
+        }
+        return reminded;
     }
 
     /**

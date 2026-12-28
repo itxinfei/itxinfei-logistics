@@ -214,6 +214,41 @@ public class Order implements Serializable {
     private String pickupCode;
 
     /**
+     * 核销照片 URL（MinIO，A-6 /《108》§4.3）；网点代取必传
+     */
+    private String confirmPhoto;
+
+    /**
+     * 代取核销的网点员工 id（sys_user.id，A-6 /《108》§4.3）
+     */
+    private Long confirmerStaffId;
+
+    /**
+     * 到件通知状态（A-6 /《108》§3.1）：0=已通知 1=7天提醒 2=14天提醒 3=退回触发 4=已核销
+     */
+    private Integer pickupNoticeStatus;
+
+    /**
+     * 网点异常（A-6 /《108》§3.3）：0=无 1=拒收 2=退回 3=改址 4=破损
+     */
+    private Integer outletException;
+
+    /**
+     * 代取人姓名（网点代取时，A-6 /《108》§3.2.1）
+     */
+    private String pickupConfirmerName;
+
+    /**
+     * 代取人手机号（网点代取时，A-6 /《108》§3.2.1）
+     */
+    private String pickupConfirmerPhone;
+
+    /**
+     * 核销方式（A-6 /《108》§3.2.1）：PICKUP_CODE / PICKUP_CODE_PHONE / PROXY
+     */
+    private String pickupVerifyMethod;
+
+    /**
      * 付款状态，1未付 2已付
      */
     private Integer paymentStatus;

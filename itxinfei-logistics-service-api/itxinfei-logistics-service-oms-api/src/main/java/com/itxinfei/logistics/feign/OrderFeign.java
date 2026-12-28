@@ -7,6 +7,7 @@ import com.itxinfei.logistics.DTO.OrderImportResultDTO;
 import com.itxinfei.logistics.DTO.OrderImportSubmitResultDTO;
 import com.itxinfei.logistics.DTO.OrderLocationDto;
 import com.itxinfei.logistics.DTO.OrderSearchDTO;
+import com.itxinfei.logistics.DTO.PickupReminderDTO;
 import com.itxinfei.logistics.DTO.dashboard.OrderOverviewDTO;
 import com.itxinfei.logistics.DTO.dashboard.OrderTrendDTO;
 import com.itxinfei.logistics.DTO.dashboard.PendingOrderDTO;
@@ -117,6 +118,19 @@ public interface OrderFeign {
      */
     @GetMapping("/internal/{id}/cargo-quantity")
     Result getCargoQuantity(@PathVariable(name = "id") String id);
+
+    /**
+     * 到件提醒扫描（内部端点，dispatch OutletReminderJob 专用；A-6 /《108》§3.1）。
+     *
+     * <p>oms 侧完成「扫描 + 原子置状态」，返回本轮真正跃迁的订单；调用方只发短信。</p>
+     *
+     * @param overdueDays 已滞留天数阈值（7 / 14 / 大于 14）
+     * @param limit       单轮上限（默认 200）
+     * @return 本轮成功跃迁的订单（含通知字段）；无则空列表
+     */
+    @GetMapping("/internal/pickup/remind-scan")
+    List<PickupReminderDTO> remindScan(@RequestParam("overdueDays") Integer overdueDays,
+                                        @RequestParam(value = "limit", defaultValue = "200") Integer limit);
 
     /**
      * 订单取消（专用端点，原因必填，状态矩阵由 itxinfei-logistics-oms 校验）
