@@ -34,6 +34,10 @@ export const BUSINESS_DICTS = [
   "pickup_dispatch_status",
   "notice_level",
   "notice_type",
+  // Q-X56：客服工单三组字典（label 由字典驱动，码值仍以 Java/TS 枚举为准）
+  "complaint_status",
+  "complaint_reason_type",
+  "fault_direction",
 ] as const;
 
 export const useDictStore = defineStore("dict", () => {

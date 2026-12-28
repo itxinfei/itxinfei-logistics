@@ -235,4 +235,15 @@ public class ComplaintController {
             return Result.error(400, e.getMessage());
         }
     }
+
+    @Operation(summary = "统计报表（闭环率/处理时长P50·P95/责任方分布/月度趋势/超期未处理；《86》§SPEC-5.1，Q-X64）")
+    @GetMapping("/stats")
+    public Result stats(@RequestParam(value = "fromMonth", required = false) String fromMonth,
+                        @RequestParam(value = "toMonth", required = false) String toMonth) {
+        try {
+            return Result.ok().put("data", complaintService.stats(fromMonth, toMonth));
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        }
+    }
 }

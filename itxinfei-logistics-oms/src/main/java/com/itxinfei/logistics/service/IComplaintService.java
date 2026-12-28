@@ -7,6 +7,7 @@ import com.itxinfei.logistics.DTO.ComplaintCreateDTO;
 import com.itxinfei.logistics.DTO.ComplaintProcessDTO;
 import com.itxinfei.logistics.DTO.ComplaintQueryDTO;
 import com.itxinfei.logistics.DTO.ComplaintRejectDTO;
+import com.itxinfei.logistics.DTO.ComplaintStatsDTO;
 import com.itxinfei.logistics.entity.OmsComplaintOrder;
 
 import java.util.List;
@@ -69,4 +70,12 @@ public interface IComplaintService extends IService<OmsComplaintOrder> {
      * @return 每行 {driverId, cnt}
      */
     List<Map<String, Object>> countClosedByDriverInMonth(String month);
+
+    /**
+     * 统计报表（《86》§SPEC-5.1，Q-X64）：闭环率 / 处理时长 P50·P95 / 责任方分布 / 月度趋势 / 超期未处理。
+     *
+     * @param fromMonth 起始月 yyyy-MM（含），空=近 6 个月
+     * @param toMonth   结束月 yyyy-MM（含），空=当月
+     */
+    ComplaintStatsDTO stats(String fromMonth, String toMonth);
 }

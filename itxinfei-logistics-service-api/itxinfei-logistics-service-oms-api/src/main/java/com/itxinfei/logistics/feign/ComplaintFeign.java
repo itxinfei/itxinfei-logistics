@@ -68,4 +68,14 @@ public interface ComplaintFeign {
     /** 按关闭时间归月，取司机投诉数（work KPI complaintCount 回写用）。 */
     @GetMapping("/count-by-driver")
     Result countByDriver(@RequestParam("month") String month);
+
+    /**
+     * 统计报表（《86》§SPEC-5.1，Q-X64）：闭环率 / 处理时长 P50·P95 / 责任方分布 / 月度趋势 / 超期未处理。
+     *
+     * @param fromMonth 起始月 yyyy-MM（含），可空=近 6 个月
+     * @param toMonth   结束月 yyyy-MM（含），可空=当月
+     */
+    @GetMapping("/stats")
+    Result stats(@RequestParam(value = "fromMonth", required = false) String fromMonth,
+                 @RequestParam(value = "toMonth", required = false) String toMonth);
 }

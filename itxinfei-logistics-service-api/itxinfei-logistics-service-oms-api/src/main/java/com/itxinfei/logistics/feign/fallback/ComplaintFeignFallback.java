@@ -90,4 +90,10 @@ public class ComplaintFeignFallback implements ComplaintFeign {
         log.warn("远程调用 itxinfei-logistics-oms 失败: complaint.countByDriver(month={})", month);
         return Result.error("服务降级，工单投诉数获取失败");
     }
+
+    @Override
+    public Result stats(String fromMonth, String toMonth) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: complaint.stats(from={}, to={})", fromMonth, toMonth);
+        return Result.error("服务降级，工单统计报表获取失败");
+    }
 }

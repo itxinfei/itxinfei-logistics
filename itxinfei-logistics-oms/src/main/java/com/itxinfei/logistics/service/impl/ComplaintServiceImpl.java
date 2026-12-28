@@ -9,6 +9,7 @@ import com.itxinfei.logistics.DTO.ComplaintCreateDTO;
 import com.itxinfei.logistics.DTO.ComplaintProcessDTO;
 import com.itxinfei.logistics.DTO.ComplaintQueryDTO;
 import com.itxinfei.logistics.DTO.ComplaintRejectDTO;
+import com.itxinfei.logistics.DTO.ComplaintStatsDTO;
 import com.itxinfei.logistics.DTO.ExceptionClaimRegisterDTO;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.utils.PageQuery;
@@ -35,6 +36,8 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -532,6 +535,109 @@ public class ComplaintServiceImpl extends ServiceImpl<OmsComplaintOrderMapper, O
         LocalDateTime from = ym.atDay(1).atStartOfDay();
         LocalDateTime to = ym.atEndOfMonth().atTime(23, 59, 59);
         return baseMapper.countClosedByDriverInMonth(from, to);
+    }
+
+    /**
+     * 统计报表（《86》§SPEC-5.1，Q-X64）。取数全部下沉到 Mapper 的聚合 SQL，本方法只做组装与除零保护。
+     * 口径细节见 {@link ComplaintStatsDTO} 类注释；超期未处理按状态 1~4（2026-12-26 拍板）。
+     */
+    @Override
+    public ComplaintStatsDTO stats(String fromMonth, String toMonth) {
+        YearMonth now = YearMonth.now();
+        YearMonth from = parseMonth(fromMonth, now.minusMonths(5));
+        YearMonth to = parseMonth(toMonth, now);
+        if (from.isAfter(to)) {
+            throw new IllegalArgumentException("起始月不能晚于结束月");
+        }
+        // 左闭右开：to 的下个月月初
+        LocalDateTime start = from.atDay(1).atStartOfDay();
+        LocalDateTime end = to.plusMonths(1).atDay(1).atStartOfDay();
+
+        ComplaintStatsDTO dto = new ComplaintStatsDTO();
+        dto.setFromMonth(from.toString());
+        dto.setToMonth(to.toString());
+
+        // 月度趋势：新建按 create_time、关闭按 resolve_time，两侧归月后合并
+        Map<String, Long> createdByMonth = toCountMap(baseMapper.countCreatedByMonth(start, end));
+        Map<String, Long> closedByMonth = toCountMap(baseMapper.countClosedByMonth(start, end));
+        List<ComplaintStatsDTO.MonthTrend> trend = new ArrayList<>();
+        for (YearMonth m = from; !m.isAfter(to); m = m.plusMonths(1)) {
+            ComplaintStatsDTO.MonthTrend row = new ComplaintStatsDTO.MonthTrend();
+            row.setMonth(m.toString());
+            row.setCreated(createdByMonth.getOrDefault(m.toString(), 0L));
+            row.setClosed(closedByMonth.getOrDefault(m.toString(), 0L));
+            trend.add(row);
+        }
+        dto.setMonthlyTrend(trend);
+        long totalCreated = trend.stream().mapToLong(ComplaintStatsDTO.MonthTrend::getCreated).sum();
+        long closedCount = trend.stream().mapToLong(ComplaintStatsDTO.MonthTrend::getClosed).sum();
+        dto.setTotalCreated(totalCreated);
+        dto.setClosedCount(closedCount);
+        dto.setClosedRate(totalCreated == 0 ? java.math.BigDecimal.ZERO
+                : java.math.BigDecimal.valueOf(closedCount * 100.0 / totalCreated)
+                        .setScale(1, java.math.RoundingMode.HALF_UP));
+
+        // 处理时长 P50/P95（分钟）
+        dto.setHandleMinutesP50(percentileMinutes(start, end, 0.5));
+        dto.setHandleMinutesP95(percentileMinutes(start, end, 0.95));
+
+        // 责任方分布（占比分母为区间内新建量）
+        List<Map<String, Object>> partyRows = baseMapper.countByResponsibleParty(start, end);
+        List<ComplaintStatsDTO.PartyRatio> dist = new ArrayList<>();
+        for (Map<String, Object> row : partyRows) {
+            ComplaintStatsDTO.PartyRatio item = new ComplaintStatsDTO.PartyRatio();
+            item.setParty(row.get("party") == null ? null : String.valueOf(row.get("party")));
+            long cnt = toLong(row.get("cnt"));
+            item.setCount(cnt);
+            item.setRatio(totalCreated == 0 ? java.math.BigDecimal.ZERO
+                    : java.math.BigDecimal.valueOf(cnt * 100.0 / totalCreated)
+                            .setScale(1, java.math.RoundingMode.HALF_UP));
+            dist.add(item);
+        }
+        dist.sort((a, b) -> Long.compare(b.getCount(), a.getCount()));
+        dto.setResponsiblePartyDist(dist);
+
+        // 超期未处理（deadline 已过且未结，状态 1~4）
+        List<Map<String, Object>> overdue = baseMapper.countOverdueUnprocessed();
+        dto.setOverdueUnprocessed(overdue.isEmpty() ? 0L : toLong(overdue.get(0).get("cnt")));
+        return dto;
+    }
+
+    private static YearMonth parseMonth(String text, YearMonth fallback) {
+        if (!StringUtils.hasText(text)) {
+            return fallback;
+        }
+        try {
+            return YearMonth.parse(text.trim());
+        } catch (Exception e) {
+            throw new IllegalArgumentException("月份格式应为 yyyy-MM");
+        }
+    }
+
+    private static Map<String, Long> toCountMap(List<Map<String, Object>> rows) {
+        Map<String, Long> map = new LinkedHashMap<>();
+        for (Map<String, Object> row : rows) {
+            Object month = row.get("month");
+            if (month != null) {
+                map.put(String.valueOf(month), toLong(row.get("cnt")));
+            }
+        }
+        return map;
+    }
+
+    private Long percentileMinutes(LocalDateTime from, LocalDateTime to, double percentile) {
+        List<Map<String, Object>> rows = baseMapper.selectHandleMinutesPercentile(from, to, percentile);
+        if (rows.isEmpty() || rows.get(0).get("value") == null) {
+            return null;
+        }
+        return toLong(rows.get(0).get("value"));
+    }
+
+    private static long toLong(Object value) {
+        if (value instanceof Number n) {
+            return n.longValue();
+        }
+        return value == null ? 0L : Long.parseLong(String.valueOf(value));
     }
 
     private static void requireId(Long id) {

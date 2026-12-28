@@ -6,6 +6,7 @@ import com.itxinfei.logistics.DTO.ComplaintCompensateDTO;
 import com.itxinfei.logistics.DTO.ComplaintCreateDTO;
 import com.itxinfei.logistics.DTO.ComplaintProcessDTO;
 import com.itxinfei.logistics.DTO.ComplaintRejectDTO;
+import com.itxinfei.logistics.DTO.ComplaintStatsDTO;
 import com.itxinfei.logistics.entity.OmsComplaintOrder;
 import com.itxinfei.logistics.enums.exception.ComplaintSlaPolicy;
 import com.itxinfei.logistics.enums.exception.ComplaintStatus;
@@ -22,12 +23,17 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -297,6 +303,78 @@ public class ComplaintServiceImplTest {
         when(mapper.selectSlaOpenAllTenants()).thenReturn(java.util.List.of(o));
         assertEquals(0, service.runSlaMonitor().get("escalated"));
         verify(mapper, never()).updateById(any(OmsComplaintOrder.class));
+    }
+
+    @Test
+    @DisplayName("stats：五指标组装与口径对账（闭环率/百分位/责任方占比/超期）")
+    void testStatsAssemble() {
+        when(mapper.countCreatedByMonth(any(), any())).thenReturn(List.of(
+                Map.of("month", "2026-10", "cnt", 10L),
+                Map.of("month", "2026-11", "cnt", 30L)));
+        when(mapper.countClosedByMonth(any(), any())).thenReturn(List.of(
+                Map.of("month", "2026-10", "cnt", 4L),
+                Map.of("month", "2026-11", "cnt", 21L)));
+        when(mapper.selectHandleMinutesPercentile(any(), any(), eq(0.5)))
+                .thenReturn(List.of(Map.of("value", 90L)));
+        when(mapper.selectHandleMinutesPercentile(any(), any(), eq(0.95)))
+                .thenReturn(List.of(Map.of("value", 240L)));
+        when(mapper.countByResponsibleParty(any(), any())).thenReturn(List.of(
+                Map.of("party", "DRIVER", "cnt", 24L),
+                Map.of("party", "COURIER", "cnt", 16L)));
+        when(mapper.countOverdueUnprocessed()).thenReturn(List.of(Map.of("cnt", 7L)));
+
+        ComplaintStatsDTO dto = service.stats("2026-10", "2026-11");
+
+        assertEquals("2026-10", dto.getFromMonth());
+        assertEquals("2026-11", dto.getToMonth());
+        assertEquals(40L, dto.getTotalCreated());
+        assertEquals(25L, dto.getClosedCount());
+        assertEquals(0, new java.math.BigDecimal("62.5").compareTo(dto.getClosedRate()));
+        assertEquals(90L, dto.getHandleMinutesP50());
+        assertEquals(240L, dto.getHandleMinutesP95());
+        // 责任方占比分母 = 区间内新建量（40），不是分组行合计
+        assertEquals(2, dto.getResponsiblePartyDist().size());
+        assertEquals(0, new java.math.BigDecimal("60.0").compareTo(
+                dto.getResponsiblePartyDist().get(0).getRatio()));
+        assertEquals(7L, dto.getOverdueUnprocessed());
+        // 月度趋势覆盖区间内每个月，缺月补 0
+        assertEquals(2, dto.getMonthlyTrend().size());
+        assertEquals(10L, dto.getMonthlyTrend().get(0).getCreated());
+        assertEquals(30L, dto.getMonthlyTrend().get(1).getCreated());
+        // 百分位两次调用分别传 P50 / P95
+        verify(mapper).selectHandleMinutesPercentile(any(), any(), eq(0.5));
+        verify(mapper).selectHandleMinutesPercentile(any(), any(), eq(0.95));
+    }
+
+    @Test
+    @DisplayName("stats：起始月晚于结束月抛 IllegalArgumentException")
+    void testStatsRejectReversedRange() {
+        assertThrows(IllegalArgumentException.class, () -> service.stats("2026-12", "2026-10"));
+    }
+
+    @Test
+    @DisplayName("stats：区间无数据时闭环率/占比为 0，百分位为 null，不除零不抛异常")
+    void testStatsEmptyScopeNoDivideByZero() {
+        when(mapper.countCreatedByMonth(any(), any())).thenReturn(List.of());
+        when(mapper.countClosedByMonth(any(), any())).thenReturn(List.of());
+        when(mapper.selectHandleMinutesPercentile(any(), any(), anyDouble())).thenReturn(List.of());
+        when(mapper.countByResponsibleParty(any(), any())).thenReturn(List.of());
+        when(mapper.countOverdueUnprocessed()).thenReturn(List.of());
+
+        ComplaintStatsDTO dto = service.stats("2026-02", "2026-02");
+
+        assertEquals(0L, dto.getTotalCreated());
+        assertEquals(0, java.math.BigDecimal.ZERO.compareTo(dto.getClosedRate()));
+        assertNull(dto.getHandleMinutesP50());
+        assertNull(dto.getHandleMinutesP95());
+        assertTrue(dto.getResponsiblePartyDist().isEmpty());
+        assertEquals(0L, dto.getOverdueUnprocessed());
+    }
+
+    @Test
+    @DisplayName("stats：月份格式非法抛 IllegalArgumentException")
+    void testStatsBadMonthFormat() {
+        assertThrows(IllegalArgumentException.class, () -> service.stats("2026/10", null));
     }
 
     @Test
