@@ -29,7 +29,10 @@ public class DriverJobServiceImpl extends
     @Override
     public DriverJob saveDriverJob(DriverJob driverJob) {
         // Long 雪花主键由 @TableId(ASSIGN_ID) 自动生成，无需手工 setId
-        driverJob.setCreateTime(LocalDateTime.now());
+        // work 未配 MetaObjectHandler（仅 auth 有），建单入口一律自带时间，避免落库 NULL
+        LocalDateTime now = LocalDateTime.now();
+        driverJob.setCreateTime(now);
+        driverJob.setUpdateTime(now);
         driverJob.setStatus(DriverJobStatus.PENDING.getCode());
         save(driverJob);
         pushDispatchNotify(driverJob);

@@ -401,6 +401,10 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
             job.setEndOrgId(dto.getEndOrgId());
             job.setPlanDepartureTime(dto.getPlanDepartureTime());
             job.setStatus(DriverJobStatus.PENDING.getCode());
+            // 本表无自动填充（未配 MetaObjectHandler），内部建单入口须自带时间，否则落库为 NULL
+            LocalDateTime jobNow = LocalDateTime.now();
+            job.setCreateTime(jobNow);
+            job.setUpdateTime(jobNow);
             driverJobMapper.insert(job);
         }
 
