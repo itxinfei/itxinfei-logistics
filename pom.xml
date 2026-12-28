@@ -99,6 +99,10 @@
             <commons-compress.version>1.28.0</commons-compress.version>
             <poi.version>6.0.0</poi.version>
             <minio.version>8.6.0</minio.version>
+            <!-- 电子面单（A-5 /《104》）：Freemarker 渲染模板 + openhtmltopdf(PDFBox) 出 PDF + zxing 二维码 -->
+            <freemarker.version>2.3.34</freemarker.version>
+            <openhtmltopdf.version>0.0.1-RC9</openhtmltopdf.version>
+            <zxing.version>3.5.4</zxing.version>
             <commons-beanutils.version>1.11.0</commons-beanutils.version>
             <commons-collections.version>3.2.2</commons-collections.version>
     </properties>
@@ -330,6 +334,30 @@
                 <groupId>org.apache.httpcomponents</groupId>
                 <artifactId>httpclient</artifactId>
                 <version>${httpclient.version}</version>
+            </dependency>
+            <!-- 电子面单（A-5 /《104》）：HTML 模板渲染。选 2.3.34（本地仓库离线可用最高版） -->
+            <dependency>
+                <groupId>org.freemarker</groupId>
+                <artifactId>freemarker</artifactId>
+                <version>${freemarker.version}</version>
+            </dependency>
+            <!-- 电子面单：HTML → PDF。openhtmltopdf-pdfbox 传递 pdfbox 2.0.4（本地已有），
+                 不要用 3.x 的 pdfbox 版本覆盖，否则与 RC9 二进制不兼容 -->
+            <dependency>
+                <groupId>com.openhtmltopdf</groupId>
+                <artifactId>openhtmltopdf-pdfbox</artifactId>
+                <version>${openhtmltopdf.version}</version>
+            </dependency>
+            <!-- 电子面单：二维码（只编码 orderNo，禁止手机号） -->
+            <dependency>
+                <groupId>com.google.zxing</groupId>
+                <artifactId>core</artifactId>
+                <version>${zxing.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.zxing</groupId>
+                <artifactId>javase</artifactId>
+                <version>${zxing.version}</version>
             </dependency>
 </dependencies>
     </dependencyManagement>

@@ -60,6 +60,29 @@ public class WaybillHtmlRenderer {
     }
 
     /**
+     * 仅编译不渲染：保存模板前的语法门禁（WD-05）。
+     *
+     * <p>能拦住 {@code <#if>} 未闭合、{@code <#list>} 缺 {@code as} 这类结构性语法错——这类错要到真正出 PDF 时才炸，
+     * 且报错点在 PDF 链路末尾，定位成本高。变量缺失/拼错拦不住（Freemarker 对未定义变量默认容忍），
+     * 所以预览仍必不可少。</p>
+     *
+     * @param templateHtml 待校验的模板原文
+     * @throws IllegalArgumentException 模板为空或语法错误（消息含 Freemarker 位置信息）
+     */
+    public void validate(String templateHtml) {
+        if (templateHtml == null || templateHtml.isEmpty()) {
+            throw new IllegalArgumentException("面单模板内容不能为空");
+        }
+        try {
+            // 只为触发编译期解析；不 process（没有模型，process 会因缺变量报无关的错）
+            new Template("waybill-validate", new StringReader(templateHtml), configuration);
+        } catch (Exception e) {
+            log.warn("[面单] 模板语法校验未通过: {}", e.getMessage());
+            throw new IllegalArgumentException("面单模板语法错误: " + e.getMessage(), e);
+        }
+    }
+
+    /**
      * 模型值 HTML 转义（白名单键除外）。数字/布尔等非字符串原样保留。
      */
     private Map<String, Object> escapeModel(Map<String, Object> model) {
