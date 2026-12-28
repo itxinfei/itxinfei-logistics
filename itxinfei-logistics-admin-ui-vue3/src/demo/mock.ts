@@ -2022,9 +2022,67 @@ function demoWaybillHtml(row: any): string {
 </div>`;
 }
 
+/** 面单模板演示样例（waybill/template，raw 分页；纸张目前只有热敏 100×150） */
+const demoWaybillTemplateRows: Record<string, unknown>[] = [
+  { id: "WTPL001", name: "标准热敏面单", paperType: 1, isDefault: 1, htmlContent: "", createdAt: "2026-11-18 09:20:00", updatedAt: "2026-12-20 14:05:12" },
+  { id: "WTPL002", name: "大客户专用面单", paperType: 1, isDefault: 0, htmlContent: "", createdAt: "2026-11-26 10:35:00", updatedAt: "2026-12-12 16:48:30" },
+];
+
+/** 凭证缩略图占位（演示环境不落真实图片，用灰底 SVG 示意） */
+const DEMO_RECEIPT_THUMB =
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='40'><rect width='64' height='40' fill='%23e5e7eb'/><text x='32' y='25' font-size='10' text-anchor='middle' fill='%2394a3b8'>凭证</text></svg>";
+
+/** 线下收款核对演示样例（cashReceipt，状态 0待核对 1已确认 2有争议） */
+const demoCashReceiptRows: Record<string, unknown>[] = [
+  { id: "CR20261227001", orderId: "100238", driverId: "D1007", amount: 268.5, photoUrl: DEMO_RECEIPT_THUMB, status: 0, remark: "", createTime: "2026-12-27 08:12:00" },
+  { id: "CR20261227002", orderId: "100241", driverId: "D1003", amount: 415, photoUrl: DEMO_RECEIPT_THUMB, status: 0, remark: "", createTime: "2026-12-27 09:26:00" },
+  { id: "CR20261227003", orderId: "100244", driverId: "D1011", amount: 132.8, photoUrl: DEMO_RECEIPT_THUMB, status: 1, remark: "金额与系统一致，已确认", confirmTime: "2026-12-27 10:02:00", createTime: "2026-12-27 09:31:00" },
+  { id: "CR20261226004", orderId: "100212", driverId: "D1005", amount: 96, photoUrl: DEMO_RECEIPT_THUMB, status: 1, remark: "现金当面点清", confirmTime: "2026-12-26 17:40:00", createTime: "2026-12-26 16:15:00" },
+  { id: "CR20261226005", orderId: "100215", driverId: "D1009", amount: 210, photoUrl: DEMO_RECEIPT_THUMB, status: 2, remark: "司机上报 210 元，客户称已转账 180 元，待复核", confirmTime: "2026-12-26 19:05:00", createTime: "2026-12-26 18:03:00" },
+  { id: "CR20261225006", orderId: "100198", driverId: "D1002", amount: 378.6, photoUrl: DEMO_RECEIPT_THUMB, status: 1, remark: "", confirmTime: "2026-12-25 15:12:00", createTime: "2026-12-25 14:20:00" },
+];
+
+/** 对公到账核销演示样例（offlinePayment，状态 0待核销 1已核销 2有争议） */
+const demoOfflinePaymentRows: Record<string, unknown>[] = [
+  { id: "OP20261227001", receiptNo: "BOB20261227001", payerName: "心飞供应链有限公司", amount: 56000, settlementOrderId: "ST20261201008", status: 0, remark: "", createTime: "2026-12-27 09:10:00" },
+  { id: "OP20261227002", receiptNo: "BOB20261227002", payerName: "江城物流有限公司", amount: 12800.5, settlementOrderId: "", status: 0, remark: "客户未标注结算单号", createTime: "2026-12-27 10:22:00" },
+  { id: "OP20261226003", receiptNo: "BOB20261226003", payerName: "中科精密制造", amount: 32600, settlementOrderId: "ST20261201003", status: 1, remark: "已核销至 12 月账单", confirmTime: "2026-12-26 15:30:00", createTime: "2026-12-26 14:05:00" },
+  { id: "OP20261226004", receiptNo: "BOB20261226004", payerName: "云途电商仓", amount: 8800, settlementOrderId: "ST20261201011", status: 1, remark: "", confirmTime: "2026-12-26 11:18:00", createTime: "2026-12-26 10:40:00" },
+  { id: "OP20261225005", receiptNo: "BOB20261225005", payerName: "吉泰机电", amount: 4520, settlementOrderId: "ST20261201002", status: 2, remark: "到账金额与账单差 520 元，待与客户对账", confirmTime: "2026-12-25 16:20:00", createTime: "2026-12-25 15:55:00" },
+  { id: "OP20261225006", receiptNo: "BOB20261225006", payerName: "恒信工贸", amount: 19800, settlementOrderId: "ST20261201005", status: 1, remark: "", confirmTime: "2026-12-25 09:30:00", createTime: "2026-12-25 09:02:00" },
+];
+
+/** 未结算应收结算单下拉样例（对公核销表单用） */
+const demoSettlementOptions: Record<string, unknown>[] = [
+  { id: "ST20261201008", orderNo: "ST20261201008", receivableAmount: 56000, settledAmount: 0, status: 0 },
+  { id: "ST20261201002", orderNo: "ST20261201002", receivableAmount: 5040, settledAmount: 0, status: 0 },
+  { id: "ST20261201005", orderNo: "ST20261201005", receivableAmount: 19800, settledAmount: 0, status: 0 },
+  { id: "ST20261201011", orderNo: "ST20261201011", receivableAmount: 8800, settledAmount: 0, status: 0 },
+];
+
+/** 成本票据演示样例（costExpense，审核状态 PENDING/APPROVED/REJECTED，归集 PENDING/COLLECTED/SKIPPED） */
+const demoCostExpenseRows: Record<string, unknown>[] = [
+  { id: "CE20261227001", billNo: "CE20261227001", plateNo: "鄂A·8F732", driverName: "李伟", costType: "GAS", amount: 860, taskTransportId: "TT20261227003", status: "PENDING", collectStatus: "PENDING", approveRemark: "", remark: "武汉—黄冈 加油小票", createTime: "2026-12-27 09:40:00" },
+  { id: "CE20261227002", billNo: "CE20261227002", plateNo: "鄂A·6K219", driverName: "周敏", costType: "ETC", amount: 175.4, taskTransportId: "TT20261227004", status: "PENDING", collectStatus: "PENDING", approveRemark: "", remark: "武黄高速通行费", createTime: "2026-12-27 10:15:00" },
+  { id: "CE20261226003", billNo: "CE20261226003", plateNo: "鄂B·3T805", driverName: "陈立", costType: "GAS", amount: 720, taskTransportId: "TT20261226008", status: "APPROVED", collectStatus: "COLLECTED", approveRemark: "票据齐全", approveTime: "2026-12-26 15:22:00", createTime: "2026-12-26 14:10:00" },
+  { id: "CE20261226004", billNo: "CE20261226004", plateNo: "鄂A·8F732", driverName: "李伟", costType: "PICKUP", amount: 240, taskTransportId: "TT20261226009", status: "APPROVED", collectStatus: "COLLECTED", approveRemark: "", approveTime: "2026-12-26 16:05:00", createTime: "2026-12-26 15:30:00" },
+  { id: "CE20261225005", billNo: "CE20261225005", plateNo: "鄂C·1P467", driverName: "赵强", costType: "ETC", amount: 96.8, taskTransportId: "", status: "REJECTED", collectStatus: "SKIPPED", approveRemark: "票面模糊不可辨认，请重拍", approveTime: "2026-12-25 11:48:00", createTime: "2026-12-25 10:20:00" },
+  { id: "CE20261225006", billNo: "CE20261225006", plateNo: "鄂B·3T805", driverName: "陈立", costType: "TIME_SLOT", amount: 300, taskTransportId: "TT20261225012", status: "APPROVED", collectStatus: "PENDING", approveRemark: "", approveTime: "2026-12-25 14:30:00", createTime: "2026-12-25 13:15:00" },
+  { id: "CE20261224007", billNo: "CE20261224007", plateNo: "鄂A·6K219", driverName: "周敏", costType: "OTHER", amount: 55, taskTransportId: "", status: "APPROVED", collectStatus: "SKIPPED", approveRemark: "停车费，无需归集", approveTime: "2026-12-24 17:02:00", createTime: "2026-12-24 16:20:00" },
+];
+
+/** 异常理赔演示样例（exceptionClaim，状态 1登记 2已定责 3已赔付 4已取消） */
+const demoExceptionClaimRows: Record<string, unknown>[] = [
+  { id: "EC20261227001", orderId: "100238", tranOrderId: "YF20261226003", exceptionType: "GOODS_DAMAGED", status: 1, overdue: true, deadline: "2026-12-26 18:00:00", remark: "外箱破损，内件挤压变形", registerBy: "李建国", registerTime: "2026-12-24 10:20:00", createTime: "2026-12-24 10:20:00" },
+  { id: "EC20261227002", orderId: "100241", tranOrderId: "YF20261226007", exceptionType: "DELAY", status: 1, overdue: false, deadline: "2026-12-30 18:00:00", remark: "中转滞留两天未更新轨迹", registerBy: "周敏", registerTime: "2026-12-26 09:15:00", createTime: "2026-12-26 09:15:00" },
+  { id: "EC20261226003", orderId: "100212", tranOrderId: "YF20261225018", exceptionType: "REJECTED", status: 2, overdue: false, deadline: "2026-12-29 18:00:00", remark: "客户验货后拒收，货物已退回网点", responsibleParty: "CUSTOMER", responsibilityReason: "REJECTED", confirmBy: "周敏", confirmTime: "2026-12-26 14:30:00", registerBy: "陈立", registerTime: "2026-12-25 11:05:00", createTime: "2026-12-25 11:05:00" },
+  { id: "EC20261226004", orderId: "100215", tranOrderId: "YF20261225019", exceptionType: "GOODS_DAMAGED", status: 3, overdue: false, remark: "纸箱受潮，内件部分损坏", responsibleParty: "STATION", responsibilityReason: "GOODS_DAMAGED", compensateAmount: 320, compensateType: "OFFLINE_TRANSFER", confirmBy: "周敏", confirmTime: "2026-12-26 15:10:00", compensateBy: "赵强", compensateTime: "2026-12-27 09:20:00", registerBy: "李建国", registerTime: "2026-12-25 16:40:00", createTime: "2026-12-25 16:40:00" },
+  { id: "EC20261225005", orderId: "100198", tranOrderId: "", exceptionType: "ADDRESS_ERROR", status: 4, overdue: false, remark: "收件地址缺门牌号，联系客户后确认已自行提货，无需理赔", cancelBy: "周敏", cancelTime: "2026-12-25 18:05:00", registerBy: "孙鹏", registerTime: "2026-12-25 15:20:00", createTime: "2026-12-25 15:20:00" },
+  { id: "EC20261224006", orderId: "100187", tranOrderId: "YF20261224006", exceptionType: "CARGO_LOSS", status: 3, overdue: false, remark: "少一件货，已按保价赔付", responsibleParty: "CARRIER", responsibilityReason: "CARGO_LOSS", compensateAmount: 680, compensateType: "FREIGHT_DEDUCTION", confirmBy: "周敏", confirmTime: "2026-12-24 10:15:00", compensateBy: "赵强", compensateTime: "2026-12-24 16:30:00", registerBy: "李建国", registerTime: "2026-12-23 09:50:00", createTime: "2026-12-23 09:50:00" },
+];
+
 /** 把逐页假数据包成各页面能读懂的分页壳（items/records/list + counts/total 全给） */
-function pageShell(rows: Record<string, unknown>[], config: any) {
-  const params = config?.data ?? config?.params ?? {};
+function pageShell(rows: Record<string, unknown>[], config: any) {  const params = config?.data ?? config?.params ?? {};
   const page = Number(params.page ?? params.pageNo ?? 1) || 1;
   const size = Number(params.pageSize ?? params.size ?? 10) || 10;
   return {
@@ -2670,6 +2728,48 @@ export function resolveDemo(config: any): DemoHit {
   if (waybillDetailMatch && method === "get") {
     const row = demoWaybillRows.find((r) => String(r.id) === waybillDetailMatch[1]) ?? demoWaybillRows[0];
     return { data: { ...row, htmlContent: demoWaybillHtml(row) } };
+  }
+
+  // 面单模板：raw 分页 + 详情（含模板源码）+ 预览（用面单样例渲染）
+  if (url.endsWith("/api/manager/waybill/template/page")) {
+    const params = config?.params ?? {};
+    const page = Number(params.page ?? 1) || 1;
+    const size = Number(params.pageSize ?? 10) || 10;
+    const rows = demoWaybillTemplateRows;
+    return { raw: { data: rows, total: rows.length, pages: 1, current: page, size } };
+  }
+  if (url.endsWith("/api/manager/waybill/template/preview") && method === "post") {
+    return { data: { html: demoWaybillHtml({ orderNo: "YD20261227001", transportOrderNo: "YF20261226003" }), sample: true } };
+  }
+  const waybillTemplateMatch = url.match(/\/api\/manager\/waybill\/template\/([^/]+)$/);
+  if (waybillTemplateMatch && method === "get") {
+    const row =
+      demoWaybillTemplateRows.find((r) => String(r.id) === waybillTemplateMatch[1]) ?? demoWaybillTemplateRows[0];
+    return { data: { ...row, htmlContent: row.htmlContent || demoWaybillHtml({}) } };
+  }
+
+  // 线下收款核对（状态 0/1/2，页面按 status === 0 才给确认/争议动作）
+  if (url.endsWith("/api/manager/finance/cash-receipt/page")) {
+    return { data: pageShell(demoCashReceiptRows, config) };
+  }
+  // 对公到账核销 + 未结算应收单下拉
+  if (url.endsWith("/api/manager/finance/offline-payment/page")) {
+    return { data: pageShell(demoOfflinePaymentRows, config) };
+  }
+  if (url.endsWith("/api/manager/finance/offline-payment/settlement-options")) {
+    return { data: demoSettlementOptions };
+  }
+  // 成本票据（审核 PENDING/APPROVED/REJECTED、归集 PENDING/COLLECTED/SKIPPED）
+  if (url.endsWith("/api/manager/finance/cost-expense/page")) {
+    return { data: pageShell(demoCostExpenseRows, config) };
+  }
+
+  // 异常理赔：分页；导出接口页面会直接遍历行数组组 CSV，必须回真数组
+  if (url.endsWith("/api/manager/exception-claim/page")) {
+    return { data: pageShell(demoExceptionClaimRows, config) };
+  }
+  if (url.endsWith("/api/manager/exception-claim/export")) {
+    return { data: [] };
   }
 
   // 客服工单：强状态机 + 枚举字段，走专用样例与内存筛选（见 complaintRows）

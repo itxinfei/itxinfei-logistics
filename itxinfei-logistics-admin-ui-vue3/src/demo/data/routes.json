@@ -263,6 +263,18 @@
           "keepAlive": true
         },
         "children": []
+      },
+      {
+        "path": "/waybill/template",
+        "name": "WaybillTemplate",
+        "component": "waybill/template/index",
+        "meta": {
+          "title": "面单模板",
+          "icon": "el-icon-Document",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
       }
     ]
   },
@@ -447,20 +459,81 @@
           "keepAlive": true
         },
         "children": []
+      },
+      {
+        "path": "/finance-cash-receipt",
+        "name": "FinanceCashReceipt",
+        "component": "finance/cashReceipt/index",
+        "meta": {
+          "title": "线下收款核对",
+          "icon": "el-icon-Money",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/finance-offline-payment",
+        "name": "FinanceOfflinePayment",
+        "component": "finance/offlinePayment/index",
+        "meta": {
+          "title": "对公到账核销",
+          "icon": "el-icon-Money",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      },
+      {
+        "path": "/finance-cost-expense",
+        "name": "FinanceCostExpense",
+        "component": "finance/costExpense/index",
+        "meta": {
+          "title": "成本票据",
+          "icon": "el-icon-Money",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
       }
     ]
   },
   {
-    "path": "/complaint",
-    "name": "Complaint",
-    "component": "complaint/index",
+    "path": "complaint",
+    "name": "ComplaintDir",
+    "component": "Layout",
     "meta": {
       "title": "客服工单",
       "icon": "el-icon-Service",
       "hidden": false,
       "keepAlive": false
     },
-    "children": []
+    "children": [
+      {
+        "path": "/complaint",
+        "name": "Complaint",
+        "component": "complaint/index",
+        "meta": {
+          "title": "工单列表",
+          "icon": "el-icon-Service",
+          "hidden": false,
+          "keepAlive": false
+        },
+        "children": []
+      },
+      {
+        "path": "/complaint/claim",
+        "name": "ExceptionClaim",
+        "component": "exception-claim/index",
+        "meta": {
+          "title": "异常理赔",
+          "icon": "el-icon-Warning",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
+      }
+    ]
   },
   {
     "path": "archive",
