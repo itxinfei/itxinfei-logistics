@@ -562,7 +562,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             if (confirmerName == null || confirmerPhone == null || confirmPhoto == null) {
                 throw new XfException("网点代取须填写代取人姓名、手机号并上传现场照片");
             }
-            verifyMethod = PickupVerifyMethod.PROXY.getValue();
+            verifyMethod = PickupVerifyMethod.PROXY.getCode();
         } else {
             // 客户自取：取件码 + 手机尾号为双因子，缺一不可（2026-12-28 用户拍板「强制」）。
             // PICKUP_CODE 单因子档仅保留给历史数据兼容，不再由新请求命中。
@@ -572,7 +572,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             if (!phoneSuffixMatches(order.getReceiverPhone(), phoneSuffix)) {
                 throw new XfException("手机尾号与收件人不符");
             }
-            verifyMethod = PickupVerifyMethod.PICKUP_CODE_PHONE.getValue();
+            verifyMethod = PickupVerifyMethod.PICKUP_CODE_PHONE.getCode();
         }
 
         // 状态推进 9→10（状态机校验 + 签收后结算在 updateById 内完成）
@@ -587,7 +587,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 .set(Order::getPickupVerifierId, verifierId)
                 .set(Order::getPickupVerifyMethod, verifyMethod)
                 .set(Order::getPickupNoticeStatus, PickupNoticeStatus.PICKED.getCode());
-        if (PickupVerifyMethod.PROXY.getValue().equals(verifyMethod)) {
+        if (PickupVerifyMethod.PROXY.getCode().equals(verifyMethod)) {
             verifyUpdate.set(Order::getConfirmPhoto, confirmPhoto)
                     .set(Order::getConfirmerStaffId, verifierId)
                     .set(Order::getPickupConfirmerName, confirmerName)
