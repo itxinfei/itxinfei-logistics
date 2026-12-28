@@ -1988,6 +1988,40 @@ const routePlanOrderMap: Record<string, Record<string, unknown>[]> = {
 
 type DemoPageEntry = { rows: Record<string, unknown>[]; total: number; method: string; kind: string };
 
+/**
+ * 电子面单演示样例（waybill/index.vue）。
+ * 后端 /api/manager/waybill/list 返回的是 raw 分页：data 是数组、total/pages/current/size 与它平级，
+ * 套 pageShell 会被页面当成空列表，因此单独给一份并按 raw 结构返回。
+ */
+const demoWaybillRows: Record<string, unknown>[] = [
+  { id: "WB20261227001", orderId: 100238, orderNo: "YD20261227001", transportOrderNo: "YF20261226003", status: 1, printCount: 2, lastPrintAt: "2026-12-27 08:12:35", createdAt: "2026-12-27 07:40:10" },
+  { id: "WB20261227002", orderId: 100239, orderNo: "YD20261227002", transportOrderNo: "YF20261226004", status: 0, printCount: 0, lastPrintAt: "", createdAt: "2026-12-27 08:05:42" },
+  { id: "WB20261227003", orderId: 100241, orderNo: "YD20261227003", transportOrderNo: "YF20261226007", status: 1, printCount: 1, lastPrintAt: "2026-12-27 09:26:08", createdAt: "2026-12-27 08:58:20" },
+  { id: "WB20261227004", orderId: 100244, orderNo: "YD20261227004", transportOrderNo: "", status: 0, printCount: 0, lastPrintAt: "", createdAt: "2026-12-27 09:31:55" },
+  { id: "WB20261227005", orderId: 100247, orderNo: "YD20261227005", transportOrderNo: "YF20261226011", status: 1, printCount: 3, lastPrintAt: "2026-12-27 10:04:17", createdAt: "2026-12-27 09:52:03" },
+  { id: "WB20261227006", orderId: 100250, orderNo: "YD20261227006", transportOrderNo: "YF20261226012", status: 0, printCount: 0, lastPrintAt: "", createdAt: "2026-12-27 10:18:44" },
+  { id: "WB20261226007", orderId: 100212, orderNo: "YD20261226021", transportOrderNo: "YF20261225018", status: 1, printCount: 1, lastPrintAt: "2026-12-26 16:22:09", createdAt: "2026-12-26 15:48:31" },
+  { id: "WB20261226008", orderId: 100215, orderNo: "YD20261226022", transportOrderNo: "YF20261225019", status: 1, printCount: 2, lastPrintAt: "2026-12-26 18:03:56", createdAt: "2026-12-26 17:20:12" },
+];
+
+/** 面单详情用的脱敏 HTML 样例（与真实链路一致：列表不回传，详情才给） */
+function demoWaybillHtml(row: any): string {
+  const orderNo = row?.orderNo ?? "YD20261227001";
+  const transport = row?.transportOrderNo || "—";
+  return `<div style="font-family:sans-serif;padding:16px;border:1px solid #ddd;max-width:360px">
+<div style="font-size:18px;font-weight:700;margin-bottom:8px">心飞物流 电子面单</div>
+<div style="font-size:13px;line-height:1.9">
+<div>订单号：${orderNo}</div>
+<div>运输单号：${transport}</div>
+<div>收件人：陈**</div>
+<div>联系电话：138****6621</div>
+<div>收件地址：武汉市洪山区珞喻路 ***</div>
+<div>货物：普通货物 2 件 / 18.5kg</div>
+<div style="margin-top:8px;color:#888">面单内容已按 PI-01 脱敏，明文不出库</div>
+</div>
+</div>`;
+}
+
 /** 把逐页假数据包成各页面能读懂的分页壳（items/records/list + counts/total 全给） */
 function pageShell(rows: Record<string, unknown>[], config: any) {
   const params = config?.data ?? config?.params ?? {};
@@ -2606,6 +2640,31 @@ export function resolveDemo(config: any): DemoHit {
   const formDataMatch = url.match(/\/api\/v1\/forms\/([^/]+)\/data$/);
   if (formDataMatch && method === "get") {
     return { data: pageShell(demoFormRows(decodeURIComponent(formDataMatch[1])), config) };
+  }
+
+  // 电子面单：后端 raw 分页（data 数组与 total 平级）+ 详情 / 打印 / 补生成
+  if (url.endsWith("/api/manager/waybill/list")) {
+    const params = config?.params ?? {};
+    const page = Number(params.page ?? 1) || 1;
+    const size = Number(params.pageSize ?? 10) || 10;
+    const rows = demoWaybillRows;
+    return { data: { data: rows, total: rows.length, pages: 1, current: page, size } };
+  }
+  const waybillPrintMatch = url.match(/\/api\/manager\/waybill\/([^/]+)\/print$/);
+  if (waybillPrintMatch && method === "post") {
+    const row = demoWaybillRows.find((r) => String(r.id) === waybillPrintMatch[1]) ?? demoWaybillRows[0];
+    return {
+      data: { ...row, status: 1, printCount: Number(row.printCount ?? 0) + 1, lastPrintAt: fmt(new Date()) },
+    };
+  }
+  const waybillRegenMatch = url.match(/\/api\/manager\/waybill\/([^/]+)\/regenerate$/);
+  if (waybillRegenMatch && method === "post") {
+    return { data: { ...demoWaybillRows[0], id: `WB${waybillRegenMatch[1]}`, orderId: Number(waybillRegenMatch[1]) } };
+  }
+  const waybillDetailMatch = url.match(/\/api\/manager\/waybill\/([^/]+)$/);
+  if (waybillDetailMatch && method === "get") {
+    const row = demoWaybillRows.find((r) => String(r.id) === waybillDetailMatch[1]) ?? demoWaybillRows[0];
+    return { data: { ...row, htmlContent: demoWaybillHtml(row) } };
   }
 
   // 客服工单：强状态机 + 枚举字段，走专用样例与内存筛选（见 complaintRows）
