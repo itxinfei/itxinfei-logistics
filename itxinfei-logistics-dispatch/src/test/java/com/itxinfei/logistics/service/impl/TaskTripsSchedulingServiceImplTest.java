@@ -20,7 +20,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -79,6 +81,9 @@ class TaskTripsSchedulingServiceImplTest {
         ReflectionTestUtils.setField(service, "loadCandidateAssembler", loadCandidateAssembler);
         ReflectionTestUtils.setField(service, "scheduleExceptionOrderService", scheduleExceptionOrderService);
         ReflectionTestUtils.setField(service, "dynamicConfigService", dynamicConfigService);
+        // Q-X39：编排器用可注入业务时钟取 now，单测须显式给 Asia/Shanghai
+        ReflectionTestUtils.setField(service, "bizClock",
+                Clock.system(ZoneId.of("Asia/Shanghai")));
         // 动态配置五个键每次 execute 都会读；用 lenient 避免空入参用例报未使用桩
         lenient().when(dynamicConfigService.get(eq("dispatch.load.weight-safety-factor"), anyString()))
                 .thenReturn("0.98");

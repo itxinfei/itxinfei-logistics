@@ -58,4 +58,23 @@ public interface IPdLicenseReminderService extends IService<XfLicenseReminder> {
      * @param thresholds 预警档位阈值（如 {@code [7,15,30]}）
      */
     void scanAndRemind(List<Integer> thresholds);
+
+    /**
+     * 提交换证申请：提醒进入「换证在途」临时态（2026-12-26 拍板 Q-X40）。
+     *
+     * <p>在途期间派车侧对该证照放行（仅保留临期/超期提醒）；超过原到期日仍未补录新证则由
+     * 派车侧回退按过期禁派。已处理（{@link com.itxinfei.logistics.common.enums.LicenseReminderStatus#HANDLED}）
+     * 的记录不允许再申请。</p>
+     *
+     * @param id           提醒 id
+     * @param operatorId   申请人/操作人，可空（系统）
+     * @param voucher      受理凭证 / 审批单号，可空（写入处理备注留痕）
+     * @param ownerIdCheck 非空时校验提醒归属人为本入参（司机端越权防护；管理端传 null）
+     */
+    void applyRenewal(Long id, Long operatorId, String voucher, Long ownerIdCheck);
+
+    /**
+     * 查询全部「换证在途」记录（派车装配侧批量取数用；租户隔离由多租户插件注入）。
+     */
+    List<XfLicenseReminder> listRenewing();
 }

@@ -13,8 +13,8 @@ import org.springframework.web.bind.annotation.RequestParam;
  * netty 负责"按告警域口径落库与去重"，各自只写自己的表，避免两个服务对同一张表
  * 各写一套去重逻辑，久了必然出现互相打脸的重复告警。</p>
  *
- * <p>netty 没有 service-api 模块，因此按本仓既有做法（见 {@link NettyTraceFeign}）
- * 在 dispatch 内本地声明 Feign。</p>
+ * <p>netty 没有 service-api 模块，因此沿用本仓既有做法在 dispatch 内本地声明 Feign
+ * （同域的 {@code NettyTraceFeign} 已于 2026-12-26 上移 common，供 work 侧复用）。</p>
  */
 @FeignClient(name = "itxinfei-logistics-netty", path = "/alarm")
 public interface NettyAlarmFeign {

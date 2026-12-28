@@ -99,6 +99,15 @@ public class LoadVehicleCandidate {
     private Integer truckStatus;
 
     /**
+     * 故障态（CAP-02 / C14b：0 无故障 1 故障中）。
+     *
+     * <p>与 {@link #truckStatus} 分开：status 是档案启用/禁用（删车走这个），
+     * fault 是「车暂时坏了修不了」的运行维度，修好置 0 即可恢复可派。
+     * null 视为未登记（不拦截），兼容存量数据与外协车。</p>
+     */
+    private Integer fault;
+
+    /**
      * GPS 在线状态（沿用调度既有离线禁排班口径，1 视为在线）
      */
     private Integer onlineStatus;
@@ -107,6 +116,15 @@ public class LoadVehicleCandidate {
      * 司机状态（1 正常）
      */
     private Integer driverStatus;
+
+    /**
+     * 司机在岗状态（CAP-02 / C14b：1 在岗 0 离岗）。
+     *
+     * <p>与 {@link #driverStatus}（账号可用状态）是两个维度：
+     * 账号可用但人今天不当班（dutyStatus=0）同样不能派。
+     * null 视为未登记（不拦截），兼容存量数据与外协司机。</p>
+     */
+    private Integer dutyStatus;
 
     // ---- FEAT-007 外协运力标识（carrierId 为空即自有车队，与历史候选完全兼容） ----
 
@@ -150,6 +168,18 @@ public class LoadVehicleCandidate {
 
     /** 从业资格证有效期至 */
     private LocalDate qualificationValidUntil;
+
+    /**
+     * 「换证在途」的证照类型集合（2026-12-26 拍板 Q-X40）。
+     *
+     * <p>由装配侧从 {@code base_license_reminder}（status=换证在途）批量填充，元素取
+     * {@link com.itxinfei.logistics.common.enums.LicenseTypes} 常量；空/null 视为无在途。</p>
+     *
+     * <p>引擎只对「该证照自身原到期日尚未过去」的在途项豁免过期判定；
+     * 一旦超过原到期日仍未补录新证，回退按过期禁派（见
+     * {@code LoadCapacityCalculator#isAnyLicenseExpired}）。</p>
+     */
+    private Set<String> renewingLicenseTypes;
 
     // ---- P2-⑤ 货物混装约束 ----
 

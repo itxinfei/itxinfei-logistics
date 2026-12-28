@@ -11,10 +11,10 @@ import java.util.List;
 /**
  * 证照剩余天数与预警档位计算（纯函数，无副作用）。
  *
- * <p>口径（《79》卡 A /《07》§11.9）：
+ * <p>口径（《79》卡 A /《07》§11.9；2026-12-26 拍板 Q-X37：到期当日即过期）：
  * <ul>
- *   <li>剩余天数 {@code d < 0} → {@link LicenseReminderLevel#EXPIRED}；</li>
- *   <li>{@code 0 ≤ d ≤ t} → 命中阈值 t（升序阈值序列中满足条件的最小值）；</li>
+ *   <li>剩余天数 {@code d ≤ 0}（含到期当日）→ {@link LicenseReminderLevel#EXPIRED}；</li>
+ *   <li>{@code 0 < d ≤ t} → 命中阈值 t（升序阈值序列中满足条件的最小值）；</li>
  *   <li>{@code d} 大于所有阈值 → 返回 {@code -1}（本轮不提醒）。</li>
  * </ul>
  * 装配侧（T2 禁派）与扫描 Job（T1）共用本类，避免两处口径漂移。</p>
@@ -46,10 +46,10 @@ public final class LicenseDueCalculator {
      *
      * @param remainingDays 剩余天数
      * @param thresholds    阈值集合（如 {@code [7,15,30]}）；内部复制并升序排序，传入顺序不敏感
-     * @return 命中档位；{@code d<0} 返回 {@link LicenseReminderLevel#EXPIRED}；不提醒返回 {@link #NO_REMINDER}
+     * @return 命中档位；{@code d≤0}（含到期当日，Q-X37）返回 {@link LicenseReminderLevel#EXPIRED}；不提醒返回 {@link #NO_REMINDER}
      */
     public static int levelOf(long remainingDays, List<Integer> thresholds) {
-        if (remainingDays < 0) {
+        if (remainingDays <= 0) {
             return LicenseReminderLevel.EXPIRED;
         }
         if (thresholds == null || thresholds.isEmpty()) {

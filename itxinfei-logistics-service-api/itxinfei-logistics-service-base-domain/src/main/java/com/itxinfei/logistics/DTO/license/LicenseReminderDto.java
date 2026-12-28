@@ -46,7 +46,7 @@ public class LicenseReminderDto implements Serializable {
     /** 预警档位：30 / 15 / 7 / 0=已过期 */
     private Integer level;
 
-    /** 状态：0 待处理 / 1 已提醒 / 2 已处理 */
+    /** 状态：0 待处理 / 1 已提醒 / 2 已处理 / 3 换证在途（临时态，Q-X40） */
     private Integer status;
 
     /** 剩余天数（负数=已过期），服务端实时计算 */

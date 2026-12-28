@@ -31,6 +31,14 @@ public class XfTruckDriver {
     /** 驾龄 */
     private Integer drivingAge;
 
+    /**
+     * 在岗状态（CAP-02 / C14b）：1 在岗 0 离岗，默认 1。
+     *
+     * <p>与 sys_user.status（账号可用）是两个维度：账号正常但人今天不当班时置 0，
+     * 调度配载读到 duty_status=0 剔除该司机名下车辆（原因码 DRIVER_OFF_DUTY）。</p>
+     */
+    private Integer dutyStatus;
+
     /** 照片 */
     private String picture;
 

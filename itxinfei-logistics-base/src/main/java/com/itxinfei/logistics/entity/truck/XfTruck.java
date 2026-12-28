@@ -58,6 +58,14 @@ public class XfTruck {
     /** 1正常 0禁用 */
     private Integer status;
 
+    /**
+     * 故障态（CAP-02 / C14b）：0 无故障 1 故障中。
+     *
+     * <p>与 {@link #status} 分开：status 是档案启停（删车置 0），fault 是运行维度「车坏了修不了」，
+     * 由车队在管理端维护；调度配载读到 fault=1 直接剔除候选（原因码 TRUCK_FAULT）。</p>
+     */
+    private Integer fault;
+
     /** 在线状态 1在线 0离线（itxinfei-logistics-netty 心跳维护，VEHICLE_OFFLINE 告警依赖） */
     private Integer onlineStatus;
 

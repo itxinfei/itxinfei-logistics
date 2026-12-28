@@ -4,8 +4,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.itxinfei.logistics.common.config.BusinessClockAutoConfiguration;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.enums.LicenseReminderStatus;
+import com.itxinfei.logistics.common.enums.LicenseTypes;
 import com.itxinfei.logistics.common.license.LicenseDueCalculator;
 import com.itxinfei.logistics.entity.support.XfLicenseReminder;
 import com.itxinfei.logistics.entity.truck.XfTruck;
@@ -21,9 +23,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -43,11 +47,6 @@ import java.util.Map;
 public class XfLicenseReminderServiceImpl extends ServiceImpl<XfLicenseReminderMapper, XfLicenseReminder>
         implements IPdLicenseReminderService {
 
-    /** 来源：车辆 */
-    private static final int SOURCE_VEHICLE = 1;
-    /** 来源：司机 */
-    private static final int SOURCE_DRIVER = 2;
-
     @Autowired
     private XfTruckLicenseMapper truckLicenseMapper;
 
@@ -56,6 +55,13 @@ public class XfLicenseReminderServiceImpl extends ServiceImpl<XfLicenseReminderM
 
     @Autowired
     private XfTruckMapper truckMapper;
+
+    /**
+     * 业务统一时钟（2026-12-26 拍板 Q-X39）：扫描基准日按东八区取，禁跟随宿主机时区。
+     */
+    @Autowired
+    @Qualifier(BusinessClockAutoConfiguration.BEAN_NAME)
+    private Clock bizClock;
 
     @Override
     public IPage<XfLicenseReminder> pageByCond(Integer page, Integer pageSize, Integer sourceType,
@@ -92,43 +98,78 @@ public class XfLicenseReminderServiceImpl extends ServiceImpl<XfLicenseReminderM
             if (newDueDate != null) {
                 applyNewDueDate(reminder, newDueDate);
             }
+            boolean wasRenewing = reminder.getStatus() != null
+                    && reminder.getStatus() == LicenseReminderStatus.RENEWING;
             reminder.setStatus(LicenseReminderStatus.HANDLED);
             reminder.setHandleBy(operatorId);
             reminder.setHandleTime(LocalDateTime.now());
             reminder.setHandleRemark(StringUtils.isNotBlank(remark)
-                    ? remark : (newDueDate != null ? "已登记新到期日 " + newDueDate : null));
+                    ? remark
+                    : (newDueDate != null ? "已登记新到期日 " + newDueDate
+                    : (wasRenewing ? "换证申请关闭，未登记新到期日（回退按过期处理）" : null)));
             updateById(reminder);
         });
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void applyRenewal(Long id, Long operatorId, String voucher, Long ownerIdCheck) {
+        XfLicenseReminder reminder = getById(id);
+        if (reminder == null) {
+            throw new IllegalArgumentException("提醒记录不存在: " + id);
+        }
+        if (ownerIdCheck != null && !ownerIdCheck.equals(reminder.getOwnerId())) {
+            throw new IllegalArgumentException("无权操作他人的证照提醒");
+        }
+        runInTenant(reminder.getTenantId(), () -> {
+            Integer status = reminder.getStatus();
+            if (status != null && status == LicenseReminderStatus.HANDLED) {
+                throw new IllegalArgumentException("该提醒已处理，不能重复提交换证申请");
+            }
+            reminder.setStatus(LicenseReminderStatus.RENEWING);
+            reminder.setHandleBy(operatorId);
+            reminder.setHandleTime(LocalDateTime.now());
+            reminder.setHandleRemark(StringUtils.isNotBlank(voucher)
+                    ? "已提交换证申请，受理凭证/审批单号：" + voucher.trim()
+                    : "已提交换证申请");
+            updateById(reminder);
+        });
+    }
+
+    @Override
+    public List<XfLicenseReminder> listRenewing() {
+        return list(new LambdaQueryWrapper<XfLicenseReminder>()
+                .eq(XfLicenseReminder::getStatus, LicenseReminderStatus.RENEWING));
     }
 
     /**
      * 换证：把新到期日回写到对应证照表的权威字段（旧提醒行不修改，留痕）。
      */
     private void applyNewDueDate(XfLicenseReminder reminder, LocalDate newDueDate) {
-        if (SOURCE_VEHICLE == reminder.getSourceType()) {
+        if (LicenseTypes.SOURCE_VEHICLE == reminder.getSourceType()) {
             XfTruckLicense license = truckLicenseMapper.selectById(reminder.getLicenseId());
             if (license == null) {
                 throw new IllegalArgumentException("行驶证记录不存在: " + reminder.getLicenseId());
             }
             switch (StringUtils.defaultString(reminder.getLicenseType())) {
-                case "行驶证" -> license.setValidityPeriod(newDueDate);
-                case "检验有效期" -> license.setExpirationDate(newDueDate);
-                case "强制报废" -> license.setMandatoryScrap(newDueDate);
-                case "道路运输证" -> license.setTransportCertificateValidUntil(newDueDate);
+                case LicenseTypes.VEHICLE_LICENSE -> license.setValidityPeriod(newDueDate);
+                case LicenseTypes.INSPECTION_VALIDITY -> license.setExpirationDate(newDueDate);
+                case LicenseTypes.MANDATORY_SCRAP -> license.setMandatoryScrap(newDueDate);
+                case LicenseTypes.TRANSPORT_CERTIFICATE -> license.setTransportCertificateValidUntil(newDueDate);
                 default -> throw new IllegalArgumentException(
                         "不支持登记新到期日的车辆证照类型: " + reminder.getLicenseType());
             }
             truckLicenseMapper.updateById(license);
             return;
         }
-        if (SOURCE_DRIVER == reminder.getSourceType()) {
+        if (LicenseTypes.SOURCE_DRIVER == reminder.getSourceType()) {
             XfTruckDriverLicense license = driverLicenseMapper.selectById(reminder.getLicenseId());
             if (license == null) {
                 throw new IllegalArgumentException("驾驶证记录不存在: " + reminder.getLicenseId());
             }
             switch (StringUtils.defaultString(reminder.getLicenseType())) {
-                case "驾驶证" -> license.setLicenseValidUntil(newDueDate);
-                case "从业资格证" -> license.setQualificationValidUntil(newDueDate);
+                case LicenseTypes.DRIVER_LICENSE -> license.setLicenseValidUntil(newDueDate);
+                case LicenseTypes.QUALIFICATION_CERTIFICATE -> license.setQualificationValidUntil(newDueDate);
                 default -> throw new IllegalArgumentException(
                         "不支持登记新到期日的司机证照类型: " + reminder.getLicenseType());
             }
@@ -140,7 +181,7 @@ public class XfLicenseReminderServiceImpl extends ServiceImpl<XfLicenseReminderM
 
     @Override
     public void scanAndRemind(List<Integer> thresholds) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(bizClock);
 
         List<XfTruckLicense> trucks = truckLicenseMapper.selectAllForScan();
         // 车牌冗余展示：一次跨租户取回，避免逐条查询（id 全局唯一，直接扁平映射）
@@ -163,21 +204,21 @@ public class XfLicenseReminderServiceImpl extends ServiceImpl<XfLicenseReminderM
     private void checkVehicle(LocalDate today, List<Integer> thresholds, XfTruckLicense license,
                               Map<Long, String> truckPlateMap) {
         String plate = truckPlateMap.get(license.getTruckId());
-        check(today, thresholds, SOURCE_VEHICLE, "行驶证", license.getId(), license.getTruckId(),
+        check(today, thresholds, LicenseTypes.SOURCE_VEHICLE, LicenseTypes.VEHICLE_LICENSE, license.getId(), license.getTruckId(),
                 license.getValidityPeriod(), plate);
-        check(today, thresholds, SOURCE_VEHICLE, "检验有效期", license.getId(), license.getTruckId(),
+        check(today, thresholds, LicenseTypes.SOURCE_VEHICLE, LicenseTypes.INSPECTION_VALIDITY, license.getId(), license.getTruckId(),
                 license.getExpirationDate(), plate);
-        check(today, thresholds, SOURCE_VEHICLE, "强制报废", license.getId(), license.getTruckId(),
+        check(today, thresholds, LicenseTypes.SOURCE_VEHICLE, LicenseTypes.MANDATORY_SCRAP, license.getId(), license.getTruckId(),
                 license.getMandatoryScrap(), plate);
-        check(today, thresholds, SOURCE_VEHICLE, "道路运输证", license.getId(), license.getTruckId(),
+        check(today, thresholds, LicenseTypes.SOURCE_VEHICLE, LicenseTypes.TRANSPORT_CERTIFICATE, license.getId(), license.getTruckId(),
                 license.getTransportCertificateValidUntil(), plate);
     }
 
     private void checkDriver(LocalDate today, List<Integer> thresholds, XfTruckDriverLicense license) {
         // 司机姓名存于 auth 域 sys_user，base 域不跨库取；ownerName 留空，列表回退展示 ownerId
-        check(today, thresholds, SOURCE_DRIVER, "驾驶证", license.getId(), license.getDriverId(),
+        check(today, thresholds, LicenseTypes.SOURCE_DRIVER, LicenseTypes.DRIVER_LICENSE, license.getId(), license.getDriverId(),
                 license.getLicenseValidUntil(), null);
-        check(today, thresholds, SOURCE_DRIVER, "从业资格证", license.getId(), license.getDriverId(),
+        check(today, thresholds, LicenseTypes.SOURCE_DRIVER, LicenseTypes.QUALIFICATION_CERTIFICATE, license.getId(), license.getDriverId(),
                 license.getQualificationValidUntil(), null);
     }
 
@@ -201,12 +242,12 @@ public class XfLicenseReminderServiceImpl extends ServiceImpl<XfLicenseReminderM
      * <ul>
      *   <li>有记录且到期日已变（换证）→ 旧记录置已处理留痕；新值超阈值则不再新建；</li>
      *   <li>无记录且命中档位 → 新建（已提醒）；</li>
-     *   <li>有记录且同到期日、未处理 → 刷新提醒时间；</li>
+     *   <li>有记录且同到期日、未处理 → 刷新提醒时间，并按需原地升级档位（Q-X38）；</li>
      *   <li>其余 → 跳过（避免重复打扰）。</li>
      * </ul>
      */
-    private void upsert(int sourceType, String licenseType, Long licenseId, Long ownerId,
-                        LocalDate dueDate, int level, String ownerName) {
+    void upsert(int sourceType, String licenseType, Long licenseId, Long ownerId,
+                LocalDate dueDate, int level, String ownerName) {
         LambdaQueryWrapper<XfLicenseReminder> wrapper = new LambdaQueryWrapper<>();
         // 必须带 license_type：同一证照记录下 行驶证/检验有效期 等同档位类型是不同提醒，
         // 漏掉会被误判为同一条（2026-12-09 E2E 实测丢失，唯一键已同步补 type）
@@ -237,10 +278,50 @@ public class XfLicenseReminderServiceImpl extends ServiceImpl<XfLicenseReminderM
         }
         if (existing.getStatus() != null
                 && existing.getStatus() != LicenseReminderStatus.HANDLED) {
-            existing.setStatus(LicenseReminderStatus.REMINDED);
+            // 同到期日、未处理：档位随剩余天数升档原地升级（Q-X38）。
+            // 原实现只刷提醒时间/状态，level 永不升级，30→15→7 分档形同失效。
+            boolean escalate = existing.getLevel() == null || existing.getLevel() != level;
+            if (escalate && existsOtherRowWithLevel(existing, level)) {
+                // uk_tenant_source_type_level 含 level：同证照同档位已有历史行
+                // （如上次换证周期留下的已处理行）时不上调，避免撞唯一键；仅刷新提醒时间
+                log.warn("[证照提醒] 档位升级跳过（同档位历史行已存在）: licenseId={} targetLevel={}",
+                        licenseId, level);
+                escalate = false;
+            }
+            if (escalate) {
+                existing.setLevel(level);
+            }
+            // 「换证在途」为临时态，扫描不得覆盖（Q-X40）：仅 PENDING 提升为已提醒；
+            // 在途保留原状态，只刷新提醒时间与档位
+            if (existing.getStatus() != null
+                    && existing.getStatus() == LicenseReminderStatus.RENEWING) {
+                existing.setStatus(LicenseReminderStatus.RENEWING);
+            } else {
+                existing.setStatus(LicenseReminderStatus.REMINDED);
+            }
             existing.setRemindTime(now);
             updateById(existing);
         }
+    }
+
+    /**
+     * 同键（租户 / 来源 / 证照类型 / 证照）下是否已存在其它记录占用目标档位。
+     *
+     * <p>用于档位升级绕开 {@code uk_tenant_source_type_level} 冲突；租户为空的历史行按 IS NULL 匹配。</p>
+     */
+    private boolean existsOtherRowWithLevel(XfLicenseReminder current, int level) {
+        LambdaQueryWrapper<XfLicenseReminder> wrapper = new LambdaQueryWrapper<XfLicenseReminder>()
+                .eq(XfLicenseReminder::getSourceType, current.getSourceType())
+                .eq(XfLicenseReminder::getLicenseType, current.getLicenseType())
+                .eq(XfLicenseReminder::getLicenseId, current.getLicenseId())
+                .eq(XfLicenseReminder::getLevel, level)
+                .ne(XfLicenseReminder::getId, current.getId());
+        if (current.getTenantId() == null) {
+            wrapper.isNull(XfLicenseReminder::getTenantId);
+        } else {
+            wrapper.eq(XfLicenseReminder::getTenantId, current.getTenantId());
+        }
+        return count(wrapper) > 0;
     }
 
     private void saveReminder(int sourceType, String licenseType, Long licenseId, Long ownerId,

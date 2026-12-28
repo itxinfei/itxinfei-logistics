@@ -27,17 +27,19 @@ class LicenseDueCalculatorTest {
     }
 
     @Test
-    @DisplayName("d<0 → EXPIRED(0)")
+    @DisplayName("d≤0（含到期当日，Q-X37）→ EXPIRED(0)")
     void testExpired() {
         assertEquals(LicenseReminderLevel.EXPIRED,
                 LicenseDueCalculator.levelOf(-5, List.of(7, 15, 30)));
+        assertEquals(LicenseReminderLevel.EXPIRED,
+                LicenseDueCalculator.levelOf(0, List.of(7, 15, 30)));
     }
 
     @Test
     @DisplayName("阈值乱序传入不影响命中；d 取满足条件的最小阈值")
     void testThresholdHitIgnoresOrder() {
         List<Integer> shuffled = List.of(30, 7, 15);
-        assertEquals(7, LicenseDueCalculator.levelOf(0, shuffled));
+        assertEquals(7, LicenseDueCalculator.levelOf(1, shuffled));
         assertEquals(7, LicenseDueCalculator.levelOf(7, shuffled));
         assertEquals(15, LicenseDueCalculator.levelOf(8, shuffled));
         assertEquals(15, LicenseDueCalculator.levelOf(15, shuffled));

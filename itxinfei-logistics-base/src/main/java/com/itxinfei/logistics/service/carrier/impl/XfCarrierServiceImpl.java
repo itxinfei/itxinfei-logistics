@@ -181,14 +181,18 @@ public class XfCarrierServiceImpl extends ServiceImpl<XfCarrierMapper, XfCarrier
      * 承运商准入判定（FEAT-007，调度池唯一口径）。
      *
      * <p>许可证到期日为空 = 未登记，不拦截（与 {@code LoadCapacityCalculator} 一致）；
-     * 非空且早于今日 = 已过期，禁止进入运力池。合同到期日不参与本判定。</p>
+     * 非空且<strong>不晚于今日</strong> = 已过期（含到期当日），禁止进入运力池。合同到期日不参与本判定。</p>
+     *
+     * <p>2026-12-26 拍板 Q-X87：口径由「早于今日才禁」收紧为「当日即禁」，与派车侧
+     * {@code LoadCapacityCalculator#isAnyLicenseExpired}（Q-X37）及扫描侧 {@code d≤0→EXPIRED} 对齐，
+     * 消除「提醒侧判过期、外协池仍放进」的两套口径。</p>
      *
      * @param licenseExpiry 道路运输许可证到期日，可为 null
      * @param today         基准日期（由调用方传入，便于测试）
      * @return true=允许进池
      */
     static boolean admissionAllowed(LocalDate licenseExpiry, LocalDate today) {
-        return licenseExpiry == null || today == null || !licenseExpiry.isBefore(today);
+        return licenseExpiry == null || today == null || licenseExpiry.isAfter(today);
     }
 
     /**

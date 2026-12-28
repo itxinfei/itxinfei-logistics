@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.common.loadplan.engine;
 
+import com.itxinfei.logistics.common.enums.LicenseTypes;
 import com.itxinfei.logistics.common.loadplan.constant.GoodsCategoryCode;
 import com.itxinfei.logistics.common.loadplan.model.LoadCargoItem;
 import com.itxinfei.logistics.common.loadplan.model.LoadPlanIssueType;
@@ -177,11 +178,13 @@ class LoadCapacityCalculatorTest {
         assertEquals(Optional.of(LoadPlanIssueType.LICENSE_EXPIRED),
                 LoadCapacityCalculator.checkVehicleEligibility(v, NOW, LoadPlanRuleConfig.defaults()));
 
-        // 到期日当天仍可用（口径同 base 侧 admissionAllowed：!isBefore(today)）
+        // 到期日当天即过期（Q-X37 拍板「当日即禁派」，与扫描侧 d≤0→EXPIRED 对齐）
+        // 2026-12-26 拍板 Q-X87：base 侧 XfCarrierServiceImpl#admissionAllowed 已同步收紧为
+        // 「不晚于今日才放」，运力池准入与派车侧口径一致，无两套标准。
         LoadVehicleCandidate today = modifiedVehicle(
                 v2 -> v2.setCarrierLicenseExpiry(NOW.toLocalDate()));
-        assertFalse(LoadCapacityCalculator.checkVehicleEligibility(today, NOW, LoadPlanRuleConfig.defaults())
-                .isPresent());
+        assertEquals(Optional.of(LoadPlanIssueType.LICENSE_EXPIRED),
+                LoadCapacityCalculator.checkVehicleEligibility(today, NOW, LoadPlanRuleConfig.defaults()));
     }
 
     @Test
@@ -213,15 +216,65 @@ class LoadCapacityCalculatorTest {
                 .mandatoryScrap(LocalDate.of(2026, 12, 1))
                 .build();
         assertTrue(LoadCapacityCalculator.isAnyLicenseExpired(v, today));
-        // 今天到期不算过期
+        // 今天到期即过期（Q-X37：当日口径收紧）
         LoadVehicleCandidate dueToday = LoadVehicleCandidate.builder()
                 .licenseValidUntil(today).build();
-        assertFalse(LoadCapacityCalculator.isAnyLicenseExpired(dueToday, today));
+        assertTrue(LoadCapacityCalculator.isAnyLicenseExpired(dueToday, today));
         // today=null → false
         assertFalse(LoadCapacityCalculator.isAnyLicenseExpired(v, null));
         // 未登记任何证照 → false
         assertFalse(LoadCapacityCalculator.isAnyLicenseExpired(
                 LoadVehicleCandidate.builder().build(), today));
+    }
+
+    // ==================== Q-X40 换证在途豁免（2026-12-26 拍板） ====================
+
+    @Test
+    @DisplayName("isAnyLicenseExpired：命中换证在途且原到期日未到 → 豁免该项，其它证照不受影响")
+    void testRenewingExemption() {
+        LocalDate today = LocalDate.of(2026, 12, 13);
+        // 行驶证「到期当日」在途 → 豁免放行（Q-X40 场景：到期当天正在换证，不一刀切停派）
+        LoadVehicleCandidate v = LoadVehicleCandidate.builder()
+                .validityPeriod(today)
+                .renewingLicenseTypes(Set.of(LicenseTypes.VEHICLE_LICENSE))
+                .build();
+        assertFalse(LoadCapacityCalculator.isAnyLicenseExpired(v, today));
+        // 只豁免行驶证：另一已过期的驾驶证仍要禁派
+        LoadVehicleCandidate driverExpired = LoadVehicleCandidate.builder()
+                .validityPeriod(today)
+                .licenseValidUntil(LocalDate.of(2026, 12, 1))
+                .renewingLicenseTypes(Set.of(LicenseTypes.VEHICLE_LICENSE))
+                .build();
+        assertTrue(LoadCapacityCalculator.isAnyLicenseExpired(driverExpired, today));
+    }
+
+    @Test
+    @DisplayName("isAnyLicenseExpired：在途但已超过原到期日未补录 → 回退 EXPIRED（含当日仍在窗口内）")
+    void testRenewingExpiredRollback() {
+        LocalDate today = LocalDate.of(2026, 12, 13);
+        LoadVehicleCandidate expired = LoadVehicleCandidate.builder()
+                .expirationDate(LocalDate.of(2026, 12, 12))
+                .renewingLicenseTypes(Set.of(LicenseTypes.INSPECTION_VALIDITY))
+                .build();
+        assertTrue(LoadCapacityCalculator.isAnyLicenseExpired(expired, today));
+        // 边界：today == 原到期日，仍在豁免窗口内
+        LoadVehicleCandidate dueToday = LoadVehicleCandidate.builder()
+                .expirationDate(today)
+                .renewingLicenseTypes(Set.of(LicenseTypes.INSPECTION_VALIDITY))
+                .build();
+        assertFalse(LoadCapacityCalculator.isAnyLicenseExpired(dueToday, today));
+    }
+
+    @Test
+    @DisplayName("在途车辆自动装配与人工确认两条链路口径一致：均不禁派")
+    void testRenewingVehiclePassBothGates() {
+        LoadVehicleCandidate renewing = modifiedVehicle(v -> {
+            v.setValidityPeriod(NOW.toLocalDate()); // 到期当日 + 在途 → 两闸口均放行
+            v.setRenewingLicenseTypes(Set.of(LicenseTypes.VEHICLE_LICENSE));
+        });
+        assertEquals(Optional.empty(),
+                LoadCapacityCalculator.checkVehicleEligibility(renewing, NOW, LoadPlanRuleConfig.defaults()));
+        assertEquals(Optional.empty(), LoadCapacityCalculator.checkManualConfirmBan(renewing, NOW));
     }
 
     @Test
@@ -252,5 +305,112 @@ class LoadCapacityCalculatorTest {
         // 阈值 null → 默认 90
         assertEquals(2, LoadCapacityCalculator.resolveLoadingStatus(new BigDecimal("89.99"), null));
         assertEquals(3, LoadCapacityCalculator.resolveLoadingStatus(new BigDecimal("90"), null));
+    }
+
+    // ==================== 人工确认禁派闸口（Q-X43） ====================
+
+    @Test
+    @DisplayName("checkManualConfirmBan：合格车辆放行；五项禁派项逐一命中")
+    void testManualConfirmBan() {
+        assertTrue(LoadCapacityCalculator.checkManualConfirmBan(eligibleVehicle(), NOW).isEmpty());
+
+        assertEquals(Optional.of(LoadPlanIssueType.TRUCK_DISABLED),
+                LoadCapacityCalculator.checkManualConfirmBan(
+                        modifiedVehicle(v -> v.setTruckStatus(0)), NOW));
+        assertEquals(Optional.of(LoadPlanIssueType.OFFLINE_TRUCK),
+                LoadCapacityCalculator.checkManualConfirmBan(
+                        modifiedVehicle(v -> v.setOnlineStatus(0)), NOW));
+        assertEquals(Optional.of(LoadPlanIssueType.DRIVER_UNAVAILABLE),
+                LoadCapacityCalculator.checkManualConfirmBan(
+                        modifiedVehicle(v -> v.setDriverId(null)), NOW));
+        assertEquals(Optional.of(LoadPlanIssueType.DRIVER_UNAVAILABLE),
+                LoadCapacityCalculator.checkManualConfirmBan(
+                        modifiedVehicle(v -> v.setDriverStatus(null)), NOW));
+        assertEquals(Optional.of(LoadPlanIssueType.TRUCK_OCCUPIED),
+                LoadCapacityCalculator.checkManualConfirmBan(
+                        modifiedVehicle(v -> v.setOccupied(true)), NOW));
+        // 证件到期当日即过期（Q-X37 口径）
+        assertEquals(Optional.of(LoadPlanIssueType.LICENSE_EXPIRED),
+                LoadCapacityCalculator.checkManualConfirmBan(
+                        modifiedVehicle(v -> v.setExpirationDate(NOW.toLocalDate())), NOW));
+    }
+
+    @Test
+    @DisplayName("checkManualConfirmBan：不拦配载优化项（无发车时间/临近发车），与自动装配形成差异")
+    void testManualConfirmBanSkipsOptimizationItems() {
+        // 无发车时间：自动装配会判 NO_TRIP_BINDING，人工确认不拦
+        assertTrue(LoadCapacityCalculator.checkManualConfirmBan(
+                modifiedVehicle(v -> v.setDepartureTime(null)), NOW).isEmpty());
+        // 发车时间已过去（lead<0）：自动装配会判 DEPARTURE_TOO_SOON，人工确认不拦
+        assertTrue(LoadCapacityCalculator.checkManualConfirmBan(
+                modifiedVehicle(v -> v.setDepartureTime(NOW.minusHours(1))), NOW).isEmpty());
+    }
+
+    @Test
+    @DisplayName("checkManualConfirmBan：now 为空时证照项不参与判定")
+    void testManualConfirmBanNullNow() {
+        assertTrue(LoadCapacityCalculator.checkManualConfirmBan(
+                modifiedVehicle(v -> v.setExpirationDate(LocalDate.of(2020, 1, 1))), null).isEmpty());
+    }
+
+    // ==================== CAP-02 / C14b 车辆故障 + 司机离岗禁派（115 卡 2） ====================
+
+    @Test
+    @DisplayName("checkVehicleEligibility：故障车 → TRUCK_FAULT，排在停用之后、离线之前")
+    void testEligibilityTruckFault() {
+        assertEquals(Optional.of(LoadPlanIssueType.TRUCK_FAULT),
+                LoadCapacityCalculator.checkVehicleEligibility(
+                        modifiedVehicle(v -> v.setFault(1)), NOW, LoadPlanRuleConfig.defaults()));
+        // 优先级：既停用又故障 → 先报停用（档案问题优先于运行维度）
+        assertEquals(Optional.of(LoadPlanIssueType.TRUCK_DISABLED),
+                LoadCapacityCalculator.checkVehicleEligibility(
+                        modifiedVehicle(v -> {
+                            v.setTruckStatus(0);
+                            v.setFault(1);
+                        }), NOW, LoadPlanRuleConfig.defaults()));
+    }
+
+    @Test
+    @DisplayName("checkVehicleEligibility：司机离岗 → DRIVER_OFF_DUTY；账号不可用优先报 DRIVER_UNAVAILABLE")
+    void testEligibilityDriverOffDuty() {
+        assertEquals(Optional.of(LoadPlanIssueType.DRIVER_OFF_DUTY),
+                LoadCapacityCalculator.checkVehicleEligibility(
+                        modifiedVehicle(v -> v.setDutyStatus(0)), NOW, LoadPlanRuleConfig.defaults()));
+        assertEquals(Optional.of(LoadPlanIssueType.DRIVER_UNAVAILABLE),
+                LoadCapacityCalculator.checkVehicleEligibility(
+                        modifiedVehicle(v -> {
+                            v.setDriverStatus(0);
+                            v.setDutyStatus(0);
+                        }), NOW, LoadPlanRuleConfig.defaults()));
+    }
+
+    @Test
+    @DisplayName("未登记（null）的 fault / duty_status 不拦截：存量数据与外协车默认可派")
+    void testC14bNullNotBlocking() {
+        assertTrue(LoadCapacityCalculator.checkVehicleEligibility(
+                eligibleVehicle(), NOW, LoadPlanRuleConfig.defaults()).isEmpty());
+        // fault=0 / dutyStatus=1 显式正常值同样放行
+        assertTrue(LoadCapacityCalculator.checkVehicleEligibility(
+                modifiedVehicle(v -> {
+                    v.setFault(0);
+                    v.setDutyStatus(1);
+                }), NOW, LoadPlanRuleConfig.defaults()).isEmpty());
+    }
+
+    @Test
+    @DisplayName("自动装配与人工确认两条链路的故障/离岗口径一致（同口径，勿只改一处）")
+    void testC14bBothGatesAligned() {
+        LoadVehicleCandidate fault = modifiedVehicle(v -> v.setFault(1));
+        LoadVehicleCandidate offDuty = modifiedVehicle(v -> v.setDutyStatus(0));
+        assertEquals(Optional.of(LoadPlanIssueType.TRUCK_FAULT),
+                LoadCapacityCalculator.checkManualConfirmBan(fault, NOW));
+        assertEquals(Optional.of(LoadPlanIssueType.DRIVER_OFF_DUTY),
+                LoadCapacityCalculator.checkManualConfirmBan(offDuty, NOW));
+        // 恢复后立刻可派（验收：恢复立即可派）
+        assertFalse(LoadCapacityCalculator.checkManualConfirmBan(
+                modifiedVehicle(v -> {
+                    v.setFault(0);
+                    v.setDutyStatus(1);
+                }), NOW).isPresent());
     }
 }

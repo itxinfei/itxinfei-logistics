@@ -1,16 +1,22 @@
 package com.itxinfei.logistics.service;
 
 import com.itxinfei.logistics.DTO.base.GoodsTypeDto;
+import com.itxinfei.logistics.common.config.BusinessClockAutoConfiguration;
+import com.itxinfei.logistics.common.gps.GpsOnlineFilter;
 import com.itxinfei.logistics.common.loadplan.constant.GoodsCategoryCode;
 import com.itxinfei.logistics.common.loadplan.engine.LoadCapacityCalculator;
 import com.itxinfei.logistics.common.loadplan.model.LoadPlanRuleConfig;
+import com.itxinfei.logistics.common.enums.LicenseTypes;
 import com.itxinfei.logistics.common.loadplan.model.LoadVehicleCandidate;
 import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.DTO.license.LicenseReminderDto;
+import com.itxinfei.logistics.feign.license.LicenseReminderFeign;
 import com.itxinfei.logistics.feign.carrier.CarrierFeign;
 import com.itxinfei.logistics.DTO.UserDTO;
 import com.itxinfei.logistics.DTO.truck.TruckDto;
 import com.itxinfei.logistics.DTO.truck.TruckLicenseDto;
 import com.itxinfei.logistics.DTO.truck.TruckTypeDto;
+import com.itxinfei.logistics.DTO.user.TruckDriverDto;
 import com.itxinfei.logistics.DTO.user.TruckDriverLicenseDto;
 import com.itxinfei.logistics.DTO.transportline.TransportTripsDto;
 import com.itxinfei.logistics.DTO.transportline.TransportTripsTruckDriverDto;
@@ -30,6 +36,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -37,7 +44,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.ZoneId;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -62,6 +69,15 @@ import java.util.stream.Collectors;
 @Slf4j
 @Component
 public class LoadCandidateAssembler {
+
+    /** Q-X40：可参与「换证在途」豁免的证照类型（与 base_license_reminder.license_type 同一真源） */
+    private static final Set<String> KNOWN_LICENSE_TYPES = Set.of(
+            LicenseTypes.VEHICLE_LICENSE,
+            LicenseTypes.INSPECTION_VALIDITY,
+            LicenseTypes.MANDATORY_SCRAP,
+            LicenseTypes.TRANSPORT_CERTIFICATE,
+            LicenseTypes.DRIVER_LICENSE,
+            LicenseTypes.QUALIFICATION_CERTIFICATE);
 
     @Autowired
     private TransportTripsFeign transportTripsFeign;
@@ -90,12 +106,23 @@ public class LoadCandidateAssembler {
     @Autowired
     private GoodsTypeFeign goodsTypeFeign;
 
+    /** Q-X40：证照「换证在途」批量取数，供引擎按证照类型豁免过期禁派 */
+    @Autowired
+    private LicenseReminderFeign licenseReminderFeign;
+
     @Autowired
     private TransportLineFeign transportLineFeign;
 
     /** FEAT-007：外协运力池（base:carrier:capacity，已按「合作中+许可证未过期」过滤） */
     @Autowired
     private CarrierFeign carrierFeign;
+
+    /**
+     * 业务统一时钟（Q-X39）：发车日基准与证件扫描同一口径，原写死 Asia/Shanghai 改为可注入。
+     */
+    @Autowired
+    @Qualifier(BusinessClockAutoConfiguration.BEAN_NAME)
+    private Clock bizClock;
 
     /**
      * P2-⑤ GoodsTypeFeign 降级熔断计数：车型→类别资格反查失败时 +1。
@@ -316,10 +343,17 @@ public class LoadCandidateAssembler {
                 .filter(u -> u != null && u.getId() != null)
                 .collect(Collectors.toMap(UserDTO::getId, u -> Boolean.TRUE.equals(u.getStatus()), (a, b) -> a));
 
+        // CAP-02 / C14b：司机「在岗状态」走 base_truck_driver.duty_status（档案维度），
+        // 不再拿 sys_user.status 冒充——那是「账号能不能登录」，人不当班时账号照样正常。
+        // 查询失败按「未登记」降级（null 不拦截），与证照缺失同一口径；故障车门禁不受影响。
+        Map<Long, Integer> driverDutyMap = queryDriverDutyStatus(driverIdSet);
+
         Set<Long> occupiedTruckIds = queryOccupiedTruckIds(new ArrayList<>(truckIdSet));
         Set<String> onlineTruckIds = gpsOnlineFilter.onlineTruckIds(truckIdSet);
         Map<String, TruckLicenseDto> truckLicenseMap = queryTruckLicenses(truckIdSet);
         Map<String, TruckDriverLicenseDto> driverLicenseMap = queryDriverLicenses(driverIdSet);
+        // Q-X40：换证在途的证照类型（按车主/司机归属分组）。查询失败按「无在途」降级，维持禁派口径
+        Map<Long, Set<String>> renewingTypesByOwner = loadRenewingLicenseTypes();
 
         // 7) 组装候选：按线路分组回填
         for (Map.Entry<Long, List<String>> lineEntry : tripsByLineId.entrySet()) {
@@ -356,8 +390,12 @@ public class LoadCandidateAssembler {
                             .measureWidth(type == null ? null : type.getMeasureWidth())
                             .measureHigh(type == null ? null : type.getMeasureHigh())
                             .truckStatus(truck.getStatus())
+                            // CAP-02 / C14b：故障态透传（null=未登记，引擎不拦截）
+                            .fault(truck.getFault())
                             .onlineStatus(onlineTruckIds.contains(binding.getTruckId().trim()) ? 1 : 0)
                             .driverStatus(Boolean.TRUE.equals(driverStatusMap.get(driverId)) ? 1 : 0)
+                            // CAP-02 / C14b：在岗状态透传（duty_status=0 → 引擎剔除该司机名下车辆）
+                            .dutyStatus(driverDutyMap.get(driverId))
                             .occupied(occupiedTruckIds.contains(truckId))
                             .validityPeriod(vehicleLicense == null ? null : vehicleLicense.getValidityPeriod())
                             .expirationDate(vehicleLicense == null ? null : vehicleLicense.getExpirationDate())
@@ -367,6 +405,8 @@ public class LoadCandidateAssembler {
                             .licenseValidUntil(driverLicense == null ? null : driverLicense.getLicenseValidUntil())
                             .qualificationValidUntil(driverLicense == null
                                     ? null : driverLicense.getQualificationValidUntil())
+                            // Q-X40：该车的车辆证照 + 该司机的驾驶证照，命中在途的类型合并透传
+                            .renewingLicenseTypes(mergeRenewingTypes(renewingTypesByOwner, truckId, driverId))
                             // P2-⑤ 货物混装约束透传
                             .allowedGoodsTypeIds(typeGoodsTypeIds.get(truck.getTruckTypeId()))
                             .allowedCategories(typeAllowedCategories.get(truck.getTruckTypeId()))
@@ -377,7 +417,8 @@ public class LoadCandidateAssembler {
             log.info("[C8-batch] 线路[{}]候选车辆装配完成：{} 台", lineId, lineCandidates.size());
         }
         // FEAT-007：没有任何合格自有候选的线路才补外协运力池（「自有车优先、不够时外协补」）
-        appendCarrierFallback(result, lineIds, typeMap, typeGoodsTypeIds, typeAllowedCategories, now, config);
+        appendCarrierFallback(result, lineIds, typeMap, typeGoodsTypeIds, typeAllowedCategories,
+                renewingTypesByOwner, now, config);
         return result;
     }
 
@@ -395,6 +436,7 @@ public class LoadCandidateAssembler {
                                        Map<String, TruckTypeDto> typeMap,
                                        Map<String, List<String>> typeGoodsTypeIds,
                                        Map<String, Set<String>> typeAllowedCategories,
+                                       Map<Long, Set<String>> renewingTypesByOwner,
                                        LocalDateTime now,
                                        LoadPlanRuleConfig config) {
         // 无车次但自有候选为空的线路同样需要外协兜底（外协不依赖班次）
@@ -452,12 +494,17 @@ public class LoadCandidateAssembler {
                         .measureHigh(type == null ? null : type.getMeasureHigh())
                         // 外协车无 GPS 终端，不存在离线概念，视为在线
                         .truckStatus(1)
+                        // CAP-02 / C14b：外协车无故障档案、司机由承运商派，默认「无故障 + 在岗」
+                        .fault(0)
                         .onlineStatus(1)
                         .driverStatus(1)
+                        .dutyStatus(1)
                         .occupied(false)
                         .carrierId(carrierId)
                         .carrierName(row.get("carrierName") == null ? null : String.valueOf(row.get("carrierName")))
                         .carrierLicenseExpiry(licenseExpiry)
+                        // Q-X40：外协车同样按「换证在途」豁免（外协许可证无提醒来源，不参与）
+                        .renewingLicenseTypes(mergeRenewingTypes(renewingTypesByOwner, truckId, driverId))
                         .allowedGoodsTypeIds(typeGoodsTypeIds.get(truckTypeIdStr))
                         .allowedCategories(typeAllowedCategories.get(truckTypeIdStr))
                         .build());
@@ -565,6 +612,36 @@ public class LoadCandidateAssembler {
     }
 
     /**
+     * 批量查司机<b>在岗状态</b>（CAP-02 / C14b，base_truck_driver.duty_status）。
+     *
+     * <p>返回 key = 司机档案主键 id（与绑定表 user_id 同口径）→ duty_status；
+     * 未登记或查询失败的条目不进 Map，引擎按「未登记不拦截」处理。</p>
+     */
+    private Map<Long, Integer> queryDriverDutyStatus(Set<Long> driverIdSet) {
+        try {
+            List<String> ids = driverIdSet.stream().map(IdConvert::toStr).collect(Collectors.toList());
+            List<TruckDriverDto> list = driverFeign.findAll(ids);
+            if (CollectionUtils.isEmpty(list)) {
+                return Collections.emptyMap();
+            }
+            Map<Long, Integer> result = new HashMap<>();
+            for (TruckDriverDto d : list) {
+                if (d == null || StringUtils.isBlank(d.getId()) || d.getDutyStatus() == null) {
+                    continue;
+                }
+                Long driverId = IdConvert.toLong(d.getId());
+                if (driverId != null) {
+                    result.put(driverId, d.getDutyStatus());
+                }
+            }
+            return result;
+        } catch (Exception e) {
+            log.warn("[C8] 司机在岗状态查询失败，本次不按离岗禁派: {}", e.getMessage());
+            return Collections.emptyMap();
+        }
+    }
+
+    /**
      * 批量查司机驾驶证权威到期日（CMP-02）；异常/空结果降级为空 Map，本轮不做过期禁派。
      */
     private Map<String, TruckDriverLicenseDto> queryDriverLicenses(Set<Long> driverIdSet) {
@@ -581,6 +658,53 @@ public class LoadCandidateAssembler {
             log.warn("[C8] 驾驶证查询失败，本次不做过期禁派: {}", e.getMessage());
             return Collections.emptyMap();
         }
+    }
+
+    /**
+     * Q-X40：批量拉取「换证在途」记录，按归属人（车辆 id / 司机 id）分组证照类型。
+     *
+     * <p>口径：只认 {@link LicenseTypes} 已登记类型；原到期日边界由引擎判定
+     * （超过原到期日未补录 → 回退 EXPIRED）。查询失败降级为空 Map，即维持禁派，不影响装配主流程。</p>
+     */
+    private Map<Long, Set<String>> loadRenewingLicenseTypes() {
+        try {
+            List<LicenseReminderDto> renewing = licenseReminderFeign.renewing();
+            if (CollectionUtils.isEmpty(renewing)) {
+                return Collections.emptyMap();
+            }
+            Map<Long, Set<String>> result = new HashMap<>();
+            for (LicenseReminderDto dto : renewing) {
+                if (dto == null || StringUtils.isBlank(dto.getOwnerId())
+                        || StringUtils.isBlank(dto.getLicenseType())) {
+                    continue;
+                }
+                String type = dto.getLicenseType().trim();
+                if (!KNOWN_LICENSE_TYPES.contains(type)) {
+                    continue;
+                }
+                Long ownerId = IdConvert.toLong(dto.getOwnerId());
+                if (ownerId == null) {
+                    continue;
+                }
+                result.computeIfAbsent(ownerId, k -> new HashSet<>()).add(type);
+            }
+            return result;
+        } catch (Exception e) {
+            log.warn("[Q-X40] 换证在途查询失败，本次装配按无在途处理（维持禁派）: {}", e.getMessage());
+            return Collections.emptyMap();
+        }
+    }
+
+    /** 合并车辆与司机两个归属人的在途证照类型（任一命中即豁免对应证照）；无则返回 null */
+    private Set<String> mergeRenewingTypes(Map<Long, Set<String>> byOwner, Long truckId, Long driverId) {
+        Set<String> merged = new HashSet<>();
+        if (truckId != null && byOwner.get(truckId) != null) {
+            merged.addAll(byOwner.get(truckId));
+        }
+        if (driverId != null && byOwner.get(driverId) != null) {
+            merged.addAll(byOwner.get(driverId));
+        }
+        return merged.isEmpty() ? null : merged;
     }
 
     /**
@@ -633,8 +757,9 @@ public class LoadCandidateAssembler {
     /**
      * 解析车次发车时间 "HH:mm" → 当日绝对时间；非法返回 null。
      *
-     * <p>显式固定 Asia/Shanghai（R-dispatch-0018）：容器/机器时区不一定是东八区，
-     * 用 {@code LocalDate.now()} 会跟着宿主机走，跨零点或时区不一致时发车日会算错。</p>
+     * <p>基准日取注入的业务时钟（默认 Asia/Shanghai，Q-X39；沿革 R-dispatch-0018）：
+     * 容器/机器时区不一定是东八区，裸用 {@code LocalDate.now()} 会跟着宿主机走，
+     * 跨零点或时区不一致时发车日会算错。</p>
      */
     private LocalDateTime parseDepartureTime(String departureTime) {
         if (StringUtils.isBlank(departureTime)) {
@@ -643,7 +768,7 @@ public class LoadCandidateAssembler {
         try {
             String[] parts = departureTime.trim().split(":");
             LocalTime time = LocalTime.of(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
-            return LocalDateTime.of(LocalDate.now(ZoneId.of("Asia/Shanghai")), time);
+            return LocalDateTime.of(LocalDate.now(bizClock), time);
         } catch (Exception e) {
             return null;
         }

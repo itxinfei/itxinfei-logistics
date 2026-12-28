@@ -2,6 +2,7 @@ package com.itxinfei.logistics.controller.support;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.itxinfei.logistics.DTO.license.LicenseReminderDto;
+import com.itxinfei.logistics.common.enums.LicenseTypes;
 import com.itxinfei.logistics.common.license.LicenseDueCalculator;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
@@ -92,7 +93,41 @@ public class LicenseReminderController {
      */
     @GetMapping("/driver")
     public List<LicenseReminderDto> listByDriver(@RequestParam(name = "ownerId") Long driverId) {
-        return licenseReminderService.listActiveByOwner(2, driverId).stream().map(this::toDto).toList();
+        return licenseReminderService.listActiveByOwner(LicenseTypes.SOURCE_DRIVER, driverId)
+                .stream().map(this::toDto).toList();
+    }
+
+    /**
+     * 提交换证申请：提醒进入「换证在途」临时态（Q-X40，2026-12-26 拍板）。
+     *
+     * <p>司机端调用须传 {@code ownerIdCheck=当前登录人}（服务端强校验归属，防越权）；
+     * 管理端审核复用「处理提醒」动作，本接口只在需要挂起禁派时使用。</p>
+     *
+     * @param id          提醒 id
+     * @param operatorId  操作人，可空
+     * @param ownerIdCheck 归属人校验值，可空（为空则不校验，仅限受信内部/管理端调用）
+     * @param body        {@code {"voucher": "受理凭证/审批单号"}}
+     */
+    @PutMapping("/{id}/renew-apply")
+    public Result renewApply(@PathVariable(name = "id") Long id,
+                             @RequestParam(name = "operatorId", required = false) Long operatorId,
+                             @RequestParam(name = "ownerIdCheck", required = false) Long ownerIdCheck,
+                             @RequestBody(required = false) Map<String, String> body) {
+        String voucher = body == null ? null : body.get("voucher");
+        try {
+            licenseReminderService.applyRenewal(id, operatorId, voucher, ownerIdCheck);
+            return Result.ok();
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        }
+    }
+
+    /**
+     * 全部「换证在途」记录（派车装配侧批量取数；租户隔离由插件注入）。
+     */
+    @GetMapping("/renewing")
+    public List<LicenseReminderDto> renewing() {
+        return licenseReminderService.listRenewing().stream().map(this::toDto).toList();
     }
 
     /**

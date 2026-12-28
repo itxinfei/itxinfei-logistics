@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * CMP-02 过期禁派守卫单测：证照到期日早于今日即拒绝派车（《77》§5.4 LICENSE_EXPIRED）。
+ * CMP-02 过期禁派守卫单测：证照到期日不晚于今日（含当日，Q-X37）即拒绝派车（《77》§5.4 LICENSE_EXPIRED）。
  *
  * <p>纯 POJO，不依赖 Spring / 数据库。</p>
  *
@@ -54,6 +54,19 @@ class LicenseExpiredGuardTest {
                 LoadCapacityCalculator.checkVehicleEligibility(vehicle, NOW, CONFIG);
 
         assertEquals(Optional.of(LoadPlanIssueType.LICENSE_EXPIRED), issue);
+    }
+
+    /** 到期日当天即拒绝（Q-X37：口径由「早于今日」收紧为「不晚于今日」） */
+    @Test
+    void dueTodayRejected() {
+        LoadVehicleCandidate vehicle = base();
+        vehicle.setValidityPeriod(TODAY);
+
+        Optional<LoadPlanIssueType> issue =
+                LoadCapacityCalculator.checkVehicleEligibility(vehicle, NOW, CONFIG);
+
+        assertEquals(Optional.of(LoadPlanIssueType.LICENSE_EXPIRED), issue);
+        assertTrue(LoadCapacityCalculator.isAnyLicenseExpired(vehicle, TODAY));
     }
 
     /** 其余证照字段任一过期同样命中 */

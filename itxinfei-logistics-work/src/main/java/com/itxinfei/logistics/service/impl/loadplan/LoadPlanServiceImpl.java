@@ -120,6 +120,11 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
     private IStationOpsService stationOpsService;
     @Autowired
     private DataSource dataSource;
+    /**
+     * 人工确认禁派闸口（Q-X43）：与自动调度同一套禁派口径，防止人工确认绕过车检。
+     */
+    @Autowired
+    private com.itxinfei.logistics.service.loadplan.LoadAdmissionGate loadAdmissionGate;
 
     private JdbcTemplate jdbc() {
         return new JdbcTemplate(dataSource);
@@ -147,6 +152,12 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
         if (dto.getStartOrgId() == null || dto.getEndOrgId() == null) {
             throw new XfException("起始机构与目的机构不能为空", 400);
         }
+
+        // 0) 禁派闸口（Q-X43）：人工确认也须复跑车辆/司机/证照检查，命中禁派项直接拒绝，
+        //    不再产出配载方案。占用状态取「该车辆当前已被有效方案占用」（CONFIRMED/LOADING/SEALED/DEPARTED）。
+        boolean occupied = dto.getTruckId() != null
+                && listOccupiedTruckIds(java.util.List.of(dto.getTruckId())).contains(dto.getTruckId());
+        loadAdmissionGate.checkOrThrow(dto.getTruckId(), dto.getDriverId(), dto.getCarrierId(), occupied);
 
         // 1) 复用已有运输任务（自动调度首跑已建），否则新建
         TaskTransport task = null;

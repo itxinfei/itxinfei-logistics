@@ -6,7 +6,9 @@ import com.itxinfei.logistics.DTO.truck.TruckLicenseDto;
 import com.itxinfei.logistics.DTO.truck.TruckTypeDto;
 import com.itxinfei.logistics.DTO.transportline.TransportTripsDto;
 import com.itxinfei.logistics.DTO.transportline.TransportTripsTruckDriverDto;
+import com.itxinfei.logistics.DTO.user.TruckDriverDto;
 import com.itxinfei.logistics.DTO.user.TruckDriverLicenseDto;
+import com.itxinfei.logistics.common.gps.GpsOnlineFilter;
 import com.itxinfei.logistics.common.loadplan.model.LoadVehicleCandidate;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.LoadPlanFeign;
@@ -26,8 +28,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -89,6 +93,9 @@ class LoadCandidateAssemblerTest {
         ReflectionTestUtils.setField(assembler, "truckLicenseFeign", truckLicenseFeign);
         ReflectionTestUtils.setField(assembler, "loadPlanFeign", loadPlanFeign);
         ReflectionTestUtils.setField(assembler, "gpsOnlineFilter", gpsOnlineFilter);
+        // Q-X39：装配器用可注入业务时钟算发车日，单测须显式给 Asia/Shanghai
+        ReflectionTestUtils.setField(assembler, "bizClock",
+                Clock.system(ZoneId.of("Asia/Shanghai")));
     }
 
     // ==================== 前置短路 ====================
@@ -308,6 +315,47 @@ class LoadCandidateAssemblerTest {
                 assembler.assemble(TRANSPORT_LINE_ID, LocalDateTime.now());
 
         assertEquals(0, candidates.get(0).getDriverStatus().intValue());
+    }
+
+    // ==================== CAP-02 / C14b 故障态 + 在岗状态透传（115 卡 2） ====================
+
+    @Test
+    @DisplayName("装配透传 fault/duty_status：来自车辆档案与司机档案，缺查时留空不拦截")
+    void testC14bDutyAndFaultMapping() {
+        stubSingleTruckLine();
+        TruckDto faultTruck = truck("1001", "1000");
+        faultTruck.setFault(1);
+        when(truckFeign.findAll(anyList(), any())).thenReturn(List.of(faultTruck));
+        when(loadPlanFeign.occupiedTrucks(anyList())).thenReturn(okData(Collections.emptyList()));
+        when(userFeign.list(anyList(), any(), any(), any())).thenReturn(List.of(user(200L, true)));
+        TruckDriverDto driver = new TruckDriverDto();
+        driver.setId("200");
+        driver.setUserId("888");
+        driver.setDutyStatus(0);
+        when(driverFeign.findAll(anyList())).thenReturn(List.of(driver));
+
+        List<LoadVehicleCandidate> candidates =
+                assembler.assemble(TRANSPORT_LINE_ID, LocalDateTime.now());
+
+        assertEquals(1, candidates.size());
+        assertEquals(1, candidates.get(0).getFault().intValue(), "故障态应从车辆档案透传");
+        assertEquals(0, candidates.get(0).getDutyStatus().intValue(), "离岗状态应从司机档案透传（不是 sys_user.status）");
+    }
+
+    @Test
+    @DisplayName("司机档案查询失败：dutyStatus 留空（未登记不拦截），不影响其它字段")
+    void testC14bDutyQueryFailureLeavesNull() {
+        stubSingleTruckLine();
+        when(truckFeign.findAll(anyList(), any())).thenReturn(List.of(truck("1001", "1000")));
+        when(loadPlanFeign.occupiedTrucks(anyList())).thenReturn(okData(Collections.emptyList()));
+        when(driverFeign.findAll(anyList())).thenThrow(new RuntimeException("driver down"));
+
+        List<LoadVehicleCandidate> candidates =
+                assembler.assemble(TRANSPORT_LINE_ID, LocalDateTime.now());
+
+        assertEquals(1, candidates.size());
+        assertNull(candidates.get(0).getDutyStatus());
+        assertNull(candidates.get(0).getFault());
     }
 
     // ==================== 辅助 ====================

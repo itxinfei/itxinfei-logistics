@@ -23,6 +23,7 @@ import com.itxinfei.logistics.DTO.truck.TruckTypeDto;
 import com.itxinfei.logistics.DTO.transportline.TransportLineDto;
 import com.itxinfei.logistics.DTO.transportline.TransportTripsDto;
 import com.itxinfei.logistics.DTO.transportline.TransportTripsTruckDriverDto;
+import com.itxinfei.logistics.DTO.user.TruckDriverDto;
 import com.itxinfei.logistics.DTO.user.TruckDriverLicenseDto;
 import com.itxinfei.logistics.feign.LoadPlanFeign;
 import com.itxinfei.logistics.feign.ManagerNettyTraceFeign;
@@ -587,6 +588,10 @@ public class LoadPlanPreviewService {
         Set<Long> occupiedTruckIds = queryOccupiedTruckIds(new ArrayList<>(truckIdSet));
         Set<String> onlineTruckIds = onlineTruckIds(truckIdSet);
 
+        // CAP-02 / C14b：司机「在岗状态」走 base_truck_driver.duty_status（档案维度），
+        // 预览与正式配载必须同一口径，否则会出现「预览能派、实际被剔除」的两套标准。
+        Map<Long, Integer> driverDutyMap = queryDriverDutyStatus(driverIdSet);
+
         // CMP-02 过期禁派：批量取车辆/司机证照权威到期日（读失败降级为空，不拦截本轮预览）
         Map<String, TruckLicenseDto> truckLicenseMap = queryTruckLicenses(truckIdSet);
         Map<String, TruckDriverLicenseDto> driverLicenseMap = queryDriverLicenses(driverIdSet);
@@ -623,8 +628,12 @@ public class LoadPlanPreviewService {
                         .measureWidth(type == null ? null : type.getMeasureWidth())
                         .measureHigh(type == null ? null : type.getMeasureHigh())
                         .truckStatus(truck.getStatus())
+                        // CAP-02 / C14b：故障态透传（null=未登记，引擎不拦截）
+                        .fault(truck.getFault())
                         .onlineStatus(onlineTruckIds.contains(binding.getTruckId().trim()) ? 1 : 0)
                         .driverStatus(Boolean.TRUE.equals(driverStatusMap.get(driverId)) ? 1 : 0)
+                        // CAP-02 / C14b：在岗状态透传（duty_status=0 → 预览同样判禁派）
+                        .dutyStatus(driverDutyMap.get(driverId))
                         .occupied(occupiedTruckIds.contains(truckId))
                         .validityPeriod(vehicleLicense == null ? null : vehicleLicense.getValidityPeriod())
                         .expirationDate(vehicleLicense == null ? null : vehicleLicense.getExpirationDate())
@@ -675,6 +684,36 @@ public class LoadPlanPreviewService {
                     .collect(Collectors.toMap(TruckDriverLicenseDto::getUserId, d -> d, (a, b) -> a));
         } catch (Exception e) {
             log.warn("[C8] 驾驶证查询失败，本次不做过期禁派: {}", e.getMessage());
+            return Collections.emptyMap();
+        }
+    }
+
+    /**
+     * 批量查司机<b>在岗状态</b>（CAP-02 / C14b，base_truck_driver.duty_status）。
+     *
+     * <p>返回 key = 司机档案主键 id（与绑定表 user_id 同口径）→ duty_status；
+     * 未登记或查询失败的条目不进 Map，引擎按「未登记不拦截」处理。</p>
+     */
+    private Map<Long, Integer> queryDriverDutyStatus(Set<Long> driverIdSet) {
+        try {
+            List<String> ids = driverIdSet.stream().map(String::valueOf).collect(Collectors.toList());
+            List<TruckDriverDto> list = driverFeign.findAll(ids);
+            if (CollectionUtils.isEmpty(list)) {
+                return Collections.emptyMap();
+            }
+            Map<Long, Integer> result = new HashMap<>();
+            for (TruckDriverDto d : list) {
+                if (d == null || StringUtils.isBlank(d.getId()) || d.getDutyStatus() == null) {
+                    continue;
+                }
+                Long driverId = toLong(d.getId());
+                if (driverId != null) {
+                    result.put(driverId, d.getDutyStatus());
+                }
+            }
+            return result;
+        } catch (Exception e) {
+            log.warn("[C8] 司机在岗状态查询失败，本次不按离岗禁派: {}", e.getMessage());
             return Collections.emptyMap();
         }
     }

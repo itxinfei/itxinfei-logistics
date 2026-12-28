@@ -21,10 +21,24 @@ class LicenseReminderConstantsTest {
     }
 
     @Test
-    @DisplayName("提醒处理状态：待处理/已提醒/已处理 = 0/1/2")
+    @DisplayName("提醒处理状态：待处理/已提醒/已处理/换证在途 = 0/1/2/3（Q-X40）")
     void testReminderStatuses() {
         assertEquals(0, LicenseReminderStatus.PENDING);
         assertEquals(1, LicenseReminderStatus.REMINDED);
         assertEquals(2, LicenseReminderStatus.HANDLED);
+        assertEquals(3, LicenseReminderStatus.RENEWING);
+    }
+
+    @Test
+    @DisplayName("证照类型常量与 base_license_reminder.license_type 六种取值一致（Q-X40 豁免键）")
+    void testLicenseTypes() {
+        assertEquals("行驶证", LicenseTypes.VEHICLE_LICENSE);
+        assertEquals("检验有效期", LicenseTypes.INSPECTION_VALIDITY);
+        assertEquals("强制报废", LicenseTypes.MANDATORY_SCRAP);
+        assertEquals("道路运输证", LicenseTypes.TRANSPORT_CERTIFICATE);
+        assertEquals("驾驶证", LicenseTypes.DRIVER_LICENSE);
+        assertEquals("从业资格证", LicenseTypes.QUALIFICATION_CERTIFICATE);
+        assertEquals(1, LicenseTypes.SOURCE_VEHICLE);
+        assertEquals(2, LicenseTypes.SOURCE_DRIVER);
     }
 }

@@ -28,20 +28,22 @@ class LicenseDueCalculatorTest {
         assertEquals(-1L, LicenseDueCalculator.remainingDays(LocalDate.of(2026, 12, 8), today));
     }
 
-    /** 已过期 → EXPIRED(0) */
+    /** 已过期（含到期当日 d=0，Q-X37）→ EXPIRED(0) */
     @Test
     void expired() {
         assertEquals(LicenseReminderLevel.EXPIRED,
                 LicenseDueCalculator.levelOf(-1, Arrays.asList(7, 15, 30)));
         assertEquals(LicenseReminderLevel.EXPIRED,
+                LicenseDueCalculator.levelOf(0, Arrays.asList(7, 15, 30)));
+        assertEquals(LicenseReminderLevel.EXPIRED,
                 LicenseDueCalculator.levelOf(-365, Collections.emptyList()));
     }
 
-    /** 命中升序阈值中最小的满足档位：7/8/15/16/30 分别落 7/15/15/30/30 */
+    /** 命中升序阈值中最小的满足档位：1/7/8/15/16/30 分别落 7/7/15/15/30/30 */
     @Test
     void hitThresholds() {
         List<Integer> thresholds = Arrays.asList(7, 15, 30);
-        assertEquals(7, LicenseDueCalculator.levelOf(0, thresholds));
+        assertEquals(7, LicenseDueCalculator.levelOf(1, thresholds));
         assertEquals(7, LicenseDueCalculator.levelOf(7, thresholds));
         assertEquals(15, LicenseDueCalculator.levelOf(8, thresholds));
         assertEquals(15, LicenseDueCalculator.levelOf(15, thresholds));

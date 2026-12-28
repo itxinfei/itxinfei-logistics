@@ -92,4 +92,13 @@ public class XfTruckDriverServiceImpl extends ServiceImpl<XfTruckDriverMapper, X
         wrapper.orderBy(true, false, XfTruckDriver::getId);
         return baseMapper.selectPage(iPage, wrapper);
     }
+
+    @Override
+    public boolean updateDutyStatus(Long driverId, Integer dutyStatus) {
+        // 只接受 0/1：在岗状态是配载门禁输入，脏值（2、null）会让调度端无法判定「这人能不能派」
+        if (driverId == null || dutyStatus == null || (dutyStatus != 0 && dutyStatus != 1)) {
+            return false;
+        }
+        return baseMapper.updateDutyStatus(driverId, dutyStatus) > 0;
+    }
 }

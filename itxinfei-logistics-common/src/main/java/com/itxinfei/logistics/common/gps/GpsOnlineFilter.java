@@ -1,4 +1,4 @@
-package com.itxinfei.logistics.service;
+package com.itxinfei.logistics.common.gps;
 
 import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import com.itxinfei.logistics.common.utils.Result;
@@ -18,7 +18,10 @@ import java.util.Set;
  * 车辆 GPS 在线过滤器（FR-36 / C8《77》§5.2 硬约束 4）
  *
  * <p>车辆最近 GPS 心跳距现在 ≤ gps.offline.timeout.minutes 视为在线；查询异常时降级为全放行，
- * 不阻断调度主流程。从 {@code TaskTripsSchedulingServiceImpl} 抽出，供候选装配与旧链路复用。</p>
+ * 不阻断调度主流程。从 {@code TaskTripsSchedulingServiceImpl} 抽出，供候选装配、旧链路、
+ * work 侧人工确认闸口（Q-X43）共用。</p>
+ *
+ * <p>2026-12-26（Q-X43）：由 dispatch 上移至 common，避免同一「GPS 在线」口径在两个模块各写一份。</p>
  *
  * @author itxinfei
  */

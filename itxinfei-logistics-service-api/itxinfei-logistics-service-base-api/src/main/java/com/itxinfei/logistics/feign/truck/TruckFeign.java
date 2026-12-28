@@ -121,4 +121,14 @@ public interface TruckFeign {
      */
     @PutMapping("/{id}/task-status")
     Result updateTaskStatus(@PathVariable(name = "id") Long id, @RequestParam(name = "value") Integer value);
+
+    /**
+     * 更新车辆故障态（CAP-02 / C14b：管理端「故障维护」→ base）
+     *
+     * @param id    车辆主键 id
+     * @param value 故障态：0 无故障 / 1 故障中
+     * @return 更新结果
+     */
+    @PutMapping("/{id}/fault")
+    Result updateFault(@PathVariable(name = "id") Long id, @RequestParam(name = "value") Integer value);
 }

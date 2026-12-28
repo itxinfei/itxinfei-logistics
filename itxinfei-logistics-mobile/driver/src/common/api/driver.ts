@@ -155,6 +155,11 @@ export function licenseReminderMy(): Promise<LicenseReminderItem[]> {
   // ownerId 由后端从登录态取，前端不传；返回 data 为数组（空数组也算正常）
   return get(BASE_URL + '/license-reminder/my')
 }
+// 换证申请（Q-X40）：提交受理凭证/审批单号 → 该提醒进入「换证在途」临时态
+// 只能操作本人名下提醒：ownerIdCheck 由 BFF 取登录态，前端不传
+export function licenseRenewApply(id: string, voucher: string) {
+  return put(BASE_URL + `/license-reminder/my/${id}/renew-apply`, { voucher })
+}
 
 // ============ 异常上报（三要素：exceptionType + attachmentIds(>=1) + remark）============
 // reporterId 由 token 取，前端不传；transportTaskId 可选

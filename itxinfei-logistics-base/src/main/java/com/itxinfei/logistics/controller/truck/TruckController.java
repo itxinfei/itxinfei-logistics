@@ -232,6 +232,24 @@ public class TruckController {
     }
 
     /**
+     * 更新车辆故障态（CAP-02 / C14b：故障车禁派门禁的输入端）
+     *
+     * <p>车队在管理端「故障维护」里把车置为故障中（1）或修好恢复（0）；
+     * 调度侧配载读到 fault=1 直接把该车从候选剔除（原因 TRUCK_FAULT），
+     * 与「删除车辆」（status=0）是两回事，修好不用重建档案。</p>
+     *
+     * @param id    车辆主键 id
+     * @param value 故障态：0 无故障 / 1 故障中
+     * @return 更新结果
+     */
+    @PutMapping("/{id}/fault")
+    public Result updateFault(@PathVariable(name = "id") Long id,
+                              @RequestParam(name = "value") Integer value) {
+        boolean ok = truckService.updateFault(id, value);
+        return ok ? Result.ok() : Result.error(400, "车辆不存在、已删除或故障态取值非法（仅 0/1）");
+    }
+
+    /**
      * DTO 差异字段填充：车辆类型/车队/行驶证 id（String→Long）
      */
     private void fillEntity(TruckDto dto, XfTruck entity) {

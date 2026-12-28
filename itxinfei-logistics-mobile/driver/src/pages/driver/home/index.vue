@@ -57,7 +57,23 @@
       <text class="warn-title t-body">证照到期提醒</text>
       <view v-for="item in licenseList" :key="item.id" class="warn-row">
         <text class="warn-name t-body">{{ item.licenseType }}</text>
-        <text class="warn-due" :class="dueClass(item)">{{ dueText(item) }}</text>
+        <view class="warn-side">
+          <text class="warn-due" :class="dueClass(item)">{{ dueText(item) }}</text>
+          <!-- Q-X40：换证在途只展示状态；其余未处理项可提交换证申请（受理凭证可空） -->
+          <view v-if="item.status === LICENSE_STATUS.RENEWING" class="warn-cta">
+            <u-button size="mini" :plain="true" text="换证在途" disabled />
+          </view>
+          <view v-else-if="item.status !== LICENSE_STATUS.HANDLED" class="warn-cta">
+            <u-button
+              size="mini"
+              type="warning"
+              text="我要换证"
+              :loading="renewingId === item.id"
+              :disabled="renewingId === item.id"
+              @click="applyRenew(item)"
+            />
+          </view>
+        </view>
       </view>
     </view>
     <view v-else-if="licenseState === 'fail'" class="fail-line">
@@ -140,6 +156,7 @@ import {
   locationPush,
   userProfile,
   licenseReminderMy,
+  licenseRenewApply,
   type LicenseReminderItem,
 } from '@/common/api/driver'
 import { getOfflineQueue } from '@/common/utils/offline'
@@ -176,6 +193,10 @@ const licenseState = ref<'loading' | 'ok' | 'fail'>('loading')
 const licenseList = ref<LicenseReminderItem[]>([])
 const licenseError = ref('证照提醒暂不可用')
 
+// 证照提醒状态：与后端 LicenseReminderStatus 枚举一一对应（0待处理/1已提醒/2已处理/3换证在途）
+const LICENSE_STATUS = { PENDING: 0, REMINDED: 1, HANDLED: 2, RENEWING: 3 } as const
+const renewingId = ref('')
+
 function dueText(item: LicenseReminderItem): string {
   const days = Number(item.remainingDays)
   if (!Number.isFinite(days)) return item.dueDate || '到期日未知'
@@ -203,6 +224,39 @@ async function loadLicense() {
     licenseError.value = e?.message ? `证照提醒加载失败：${e.message}` : '证照提醒暂不可用'
     licenseState.value = 'fail'
     errorMsg.value = licenseError.value
+  }
+}
+
+/**
+ * 提交换证申请（Q-X40）：该提醒进入「换证在途」临时态。
+ * 失败提示由请求封装统一弹出，这里不再重复 toast；成功后重拉列表反映最新状态。
+ */
+async function applyRenew(item: LicenseReminderItem) {
+  if (renewingId.value) return
+  const res: any = await new Promise((resolve) => {
+    uni.showModal({
+      title: '我要换证',
+      content: `为「${item.licenseType}」提交换证申请？`,
+      placeholderText: '受理凭证/审批单号（可空）',
+      editable: true,
+      confirmText: '提交',
+      cancelText: '取消',
+      success: (r) => resolve(r),
+      fail: () => resolve({ confirm: false }),
+    })
+  })
+  if (!res.confirm) return
+  const voucher = String(res.content ?? '').trim()
+  renewingId.value = item.id
+  try {
+    await licenseRenewApply(item.id, voucher)
+    uni.showToast({ title: '已提交换证申请', icon: 'success' })
+    await loadLicense()
+  } catch (e: any) {
+    // 请求封装已弹出失败 toast；此处同步挂到页面错误条，保证留痕且不静默（UI 守卫 R1）
+    errorMsg.value = e?.message ? `换证申请未提交：${e.message}` : '换证申请未提交，请稍后重试'
+  } finally {
+    renewingId.value = ''
   }
 }
 
@@ -602,6 +656,24 @@ onUnmounted(() => {
   margin-top: var(--s-3);
 }
 .warn-name { color: var(--c-text-2); }
+.warn-side {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-shrink: 0;
+}
+/* mini 按钮视觉不变，点击热区四周各扩 --s-1（约 4px），户外单手误触更少 */
+.warn-cta {
+  position: relative;
+}
+.warn-cta::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--s-1) * -1);
+  right: calc(var(--s-1) * -1);
+  bottom: calc(var(--s-1) * -1);
+  left: calc(var(--s-1) * -1);
+}
 .warn-due { color: var(--c-text-3); font-size: var(--f-aux); flex-shrink: 0; }
 .warn-due.is-soon { color: var(--c-warning); }
 .warn-due.is-expired { color: var(--c-error); }

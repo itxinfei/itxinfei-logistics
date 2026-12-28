@@ -68,4 +68,13 @@ public interface IPdTruckService extends IService<XfTruck> {
      * @return 是否更新成功（车辆不存在/已删除返回 false，属正常跳过）
      */
     boolean updateTaskStatus(Long truckId, Integer taskStatus);
+
+    /**
+     * 更新车辆故障态（CAP-02 / C14b，由管理端「故障维护」调用）
+     *
+     * @param truckId 车辆主键 id
+     * @param fault   故障态：0 无故障 / 1 故障中
+     * @return 是否更新成功（车辆不存在/已删除或取值非法返回 false）
+     */
+    boolean updateFault(Long truckId, Integer fault);
 }

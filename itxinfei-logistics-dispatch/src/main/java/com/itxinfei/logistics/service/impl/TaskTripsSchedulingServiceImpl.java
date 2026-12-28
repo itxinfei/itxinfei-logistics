@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.service.impl;
 
+import com.itxinfei.logistics.common.config.BusinessClockAutoConfiguration;
 import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import com.itxinfei.logistics.common.loadplan.constant.GoodsCategoryCode;
 import com.itxinfei.logistics.common.loadplan.engine.LoadPlanEngine;
@@ -25,10 +26,12 @@ import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -69,6 +72,13 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
     @Autowired
     private GoodsTypeFeign goodsTypeFeign;
 
+    /**
+     * 业务统一时钟（Q-X39）：配载资格校验的基准时刻按东八区取，与证件扫描同一口径。
+     */
+    @Autowired
+    @Qualifier(BusinessClockAutoConfiguration.BEAN_NAME)
+    private Clock bizClock;
+
     @Autowired(required = false)
     private MeterRegistry meterRegistry;
 
@@ -81,7 +91,7 @@ public class TaskTripsSchedulingServiceImpl implements ITaskTripsSchedulingServi
             return assignments;
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(bizClock);
         LoadPlanRuleConfig ruleConfig = resolveRuleConfig();
 
         // ========== 阶段 1：批量装配候选 + 收集货量 ==========

@@ -85,4 +85,11 @@ public class TruckFeignFallback implements TruckFeign {
         log.warn("远程调用 itxinfei-logistics-base 失败: updateTaskStatus(id={}, value={}), 返回失败结果", id, value);
         return Result.error("服务降级，updateTaskStatus执行失败");
     }
+
+    @Override
+    public Result updateFault(Long id, Integer value) {
+        // 故障态直接决定派车门禁，宁可让调用方明确失败并提示重试，也不能返回成功
+        log.warn("远程调用 itxinfei-logistics-base 失败: updateFault(id={}, value={}), 返回失败结果", id, value);
+        return Result.error("服务降级，故障态更新失败，请重试");
+    }
 }

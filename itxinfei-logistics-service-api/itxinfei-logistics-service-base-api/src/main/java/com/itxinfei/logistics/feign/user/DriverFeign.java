@@ -108,4 +108,16 @@ public interface DriverFeign {
      */
     @DeleteMapping("sys/driver/{id}")
     Result removeDriver(@PathVariable(name = "id") String id);
+
+    /**
+     * 更新司机在岗状态（CAP-02 / C14b：管理端「在岗维护」→ base）
+     *
+     * <p>id 为司机档案主键（base_truck_driver.id），不是 sys_user.id。</p>
+     *
+     * @param id    司机档案主键 id
+     * @param value 在岗状态：1 在岗 / 0 离岗
+     * @return 更新结果
+     */
+    @PutMapping("sys/driver/{id}/duty-status")
+    Result updateDutyStatus(@PathVariable(name = "id") String id, @RequestParam(name = "value") Integer value);
 }

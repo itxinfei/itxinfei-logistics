@@ -78,4 +78,17 @@ public interface XfTruckMapper extends BaseMapper<XfTruck> {
     @Update("UPDATE base_truck SET task_status = #{taskStatus} WHERE id = #{truckId} AND deleted = 0")
     int updateTaskStatus(@Param("truckId") Long truckId,
                          @Param("taskStatus") Integer taskStatus);
+
+    /**
+     * 更新车辆<b>故障态</b>（CAP-02 / C14b）。
+     *
+     * <p>只改 fault 一列，避免实体上带 FieldStrategy.ALWAYS 的选填字段被顺带置 null；
+     * 与 status（档案启停）互不干扰。走当前租户隔离，只改未删除车辆。</p>
+     *
+     * @param truckId 车辆主键 id
+     * @param fault   故障态：0 无故障 / 1 故障中
+     * @return 受影响行数（0 表示车辆不存在或已删除，属正常跳过）
+     */
+    @Update("UPDATE base_truck SET fault = #{fault} WHERE id = #{truckId} AND deleted = 0")
+    int updateFault(@Param("truckId") Long truckId, @Param("fault") Integer fault);
 }

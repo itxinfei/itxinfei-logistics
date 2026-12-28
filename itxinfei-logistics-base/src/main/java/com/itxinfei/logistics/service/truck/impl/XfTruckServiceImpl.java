@@ -140,4 +140,13 @@ public class XfTruckServiceImpl extends ServiceImpl<XfTruckMapper, XfTruck> impl
         }
         return baseMapper.updateTaskStatus(truckId, taskStatus) > 0;
     }
+
+    @Override
+    public boolean updateFault(Long truckId, Integer fault) {
+        // 只接受 0/1：故障态是门禁输入，脏值（2、null）会让调度端无法判定「这车到底能不能派」
+        if (truckId == null || fault == null || (fault != 0 && fault != 1)) {
+            return false;
+        }
+        return baseMapper.updateFault(truckId, fault) > 0;
+    }
 }

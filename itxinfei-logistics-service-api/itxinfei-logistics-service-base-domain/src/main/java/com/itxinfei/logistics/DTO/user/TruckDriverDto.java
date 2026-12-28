@@ -34,4 +34,9 @@ public class TruckDriverDto implements Serializable {
      * 驾龄
      */
     private Integer drivingAge;
+
+    /**
+     * 在岗状态（CAP-02 / C14b）：1 在岗 0 离岗；null 表示未登记（不拦截）
+     */
+    private Integer dutyStatus;
 }

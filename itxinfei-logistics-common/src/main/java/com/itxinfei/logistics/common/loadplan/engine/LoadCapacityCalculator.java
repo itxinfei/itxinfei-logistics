@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.common.loadplan.engine;
 
+import com.itxinfei.logistics.common.enums.LicenseTypes;
 import com.itxinfei.logistics.common.loadplan.constant.GoodsCategoryCode;
 import com.itxinfei.logistics.common.loadplan.model.LoadCargoItem;
 import com.itxinfei.logistics.common.loadplan.model.LoadPlanIssueType;
@@ -10,9 +11,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Objects;
+import java.util.List;
 import java.util.Optional;
-import java.util.stream.Stream;
+import java.util.Set;
 
 /**
  * 容量与装载率计算（《77》§5.2 / §5.5）
@@ -88,11 +89,19 @@ public final class LoadCapacityCalculator {
         if (vehicle.getTruckStatus() == null || vehicle.getTruckStatus() != 1) {
             return Optional.of(LoadPlanIssueType.TRUCK_DISABLED);
         }
+        // CAP-02 / C14b：故障车禁派（fault=1）；null=未登记不拦截，与证照缺失同一口径
+        if (vehicle.getFault() != null && vehicle.getFault() == 1) {
+            return Optional.of(LoadPlanIssueType.TRUCK_FAULT);
+        }
         if (vehicle.getOnlineStatus() == null || vehicle.getOnlineStatus() != 1) {
             return Optional.of(LoadPlanIssueType.OFFLINE_TRUCK);
         }
         if (vehicle.getDriverId() == null || vehicle.getDriverStatus() == null || vehicle.getDriverStatus() != 1) {
             return Optional.of(LoadPlanIssueType.DRIVER_UNAVAILABLE);
+        }
+        // CAP-02 / C14b：司机离岗禁派（duty_status=0）；与「账号不可用」是两个维度
+        if (vehicle.getDutyStatus() != null && vehicle.getDutyStatus() == 0) {
+            return Optional.of(LoadPlanIssueType.DRIVER_OFF_DUTY);
         }
         if (Boolean.TRUE.equals(vehicle.getOccupied())) {
             return Optional.of(LoadPlanIssueType.TRUCK_OCCUPIED);
@@ -111,9 +120,18 @@ public final class LoadCapacityCalculator {
     }
 
     /**
-     * 证照是否已过期：任一权威到期日早于今日即为过期（CMP-02 禁派口径）。
+     * 证照是否已过期：任一权威到期日<strong>不晚于今日</strong>即为过期（CMP-02 禁派口径）。
+     *
+     * <p>2026-12-26 拍板 Q-X37：口径由「早于今日」收紧为「当日即过期」，与扫描侧
+     * {@link com.itxinfei.logistics.common.license.LicenseDueCalculator#levelOf} 的 {@code d≤0 → EXPIRED} 对齐，
+     * 避免「提醒侧判过期、派车侧仍放行」的两套口径。</p>
      *
      * <p>未登记（null）的证照不参与判定，避免历史数据缺失把全部车辆误判为禁派。</p>
+     *
+     * <p>📌 2026-12-26 拍板 Q-X40（换证在途）：证照类型命中
+     * {@link LoadVehicleCandidate#getRenewingLicenseTypes()} 且<strong>原到期日尚未过去</strong>时豁免该项，
+     * 只保留临期/超期提醒、不禁派；一旦超过原到期日仍未补录新证，该项回退按过期处理、恢复禁派。
+     * 豁免只作用于车辆/司机证照，外协承运商许可证（carrierLicenseExpiry）不参与。</p>
      *
      * @param vehicle 候选车辆
      * @param today   基准日期（由调用方传入）
@@ -123,26 +141,87 @@ public final class LoadCapacityCalculator {
         if (today == null) {
             return false;
         }
-        return earliestLicenseDue(vehicle)
-                .filter(due -> due.isBefore(today))
-                .isPresent();
+        Set<String> renewing = vehicle.getRenewingLicenseTypes() == null
+                ? Set.of() : vehicle.getRenewingLicenseTypes();
+        for (LicenseDue due : licenseDues(vehicle)) {
+            if (due.date() == null) {
+                continue;
+            }
+            // 在途豁免只在「原到期日尚未过去」时生效（含到期当日）；
+            // 一旦 today 超过原到期日仍未补录新证 → 不豁免，按过期禁派（Q-X40）
+            if (due.type() != null && renewing.contains(due.type()) && !due.date().isBefore(today)) {
+                continue;
+            }
+            if (!due.date().isAfter(today)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
-     * 取所有已登记证照中最早的到期日。
+     * 人工确认（confirm）禁派闸口：<strong>只判「禁派/不可用」类硬项</strong>（Q-X43 拍板，2026-12-26）。
+     *
+     * <p>与 {@link #checkVehicleEligibility} 的差异：本方法服务于人工调度确认场景，
+     * <b>不校验</b>「无车次绑定 / 无发车时间 / 距发车不足最短提前量」——后两项属自动装配的配载优化规则，
+     * 而人工确认恰恰常用于临近发车的临场决策，照搬会把正常业务拦死（用户拍板选①：拦五项、不拦配载优化项）。</p>
+     *
+     * <p>判定顺序与自动装配保持一致：车辆停用 → 车辆故障 → 车辆离线 → 司机不可用 → 司机离岗 → 车辆被占用 → 证件过期。
+     * 证件过期复用 {@link #isAnyLicenseExpired}（Q-X37「当日即过期」），保证全站同一口径。</p>
+     *
+     * @param vehicle 候选车辆（由调用方反查车/司机/证照后组装）
+     * @param now     当前时间（决定证件基准日）
+     * @return 首个禁派原因；无则 empty
      */
-    private static Optional<LocalDate> earliestLicenseDue(LoadVehicleCandidate vehicle) {
-        return Stream.of(
-                        vehicle.getValidityPeriod(),
-                        vehicle.getExpirationDate(),
-                        vehicle.getMandatoryScrap(),
-                        vehicle.getTransportCertificateValidUntil(),
-                        vehicle.getLicenseValidUntil(),
-                        vehicle.getQualificationValidUntil(),
-                        // FEAT-007：外协承运商的道路运输许可证同样参与过期禁派（CMP-02）
-                        vehicle.getCarrierLicenseExpiry())
-                .filter(Objects::nonNull)
-                .min(LocalDate::compareTo);
+    public static Optional<LoadPlanIssueType> checkManualConfirmBan(LoadVehicleCandidate vehicle,
+                                                                    LocalDateTime now) {
+        if (vehicle.getTruckStatus() == null || vehicle.getTruckStatus() != 1) {
+            return Optional.of(LoadPlanIssueType.TRUCK_DISABLED);
+        }
+        // CAP-02 / C14b：故障车禁派口径与自动装配完全一致（两处同口径，勿只改一处）
+        if (vehicle.getFault() != null && vehicle.getFault() == 1) {
+            return Optional.of(LoadPlanIssueType.TRUCK_FAULT);
+        }
+        if (vehicle.getOnlineStatus() == null || vehicle.getOnlineStatus() != 1) {
+            return Optional.of(LoadPlanIssueType.OFFLINE_TRUCK);
+        }
+        if (vehicle.getDriverId() == null || vehicle.getDriverStatus() == null
+                || vehicle.getDriverStatus() != 1) {
+            return Optional.of(LoadPlanIssueType.DRIVER_UNAVAILABLE);
+        }
+        // CAP-02 / C14b：司机离岗禁派（duty_status=0），与自动装配同口径
+        if (vehicle.getDutyStatus() != null && vehicle.getDutyStatus() == 0) {
+            return Optional.of(LoadPlanIssueType.DRIVER_OFF_DUTY);
+        }
+        if (Boolean.TRUE.equals(vehicle.getOccupied())) {
+            return Optional.of(LoadPlanIssueType.TRUCK_OCCUPIED);
+        }
+        if (now != null && isAnyLicenseExpired(vehicle, now.toLocalDate())) {
+            return Optional.of(LoadPlanIssueType.LICENSE_EXPIRED);
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * 已登记证照的（类型, 到期日）清单；未登记（null）的条目由调用方跳过。
+     *
+     * <p>类型取 {@link LicenseTypes} 常量，供 Q-X40「换证在途」按类型豁免匹配；
+     * 外协承运商许可证无提醒来源（{@code base_license_reminder} 只覆盖车辆/司机证照），
+     * 类型记为 {@code null}、不参与在途豁免，但仍计入过期禁派（FEAT-007 / CMP-02）。</p>
+     */
+    private static List<LicenseDue> licenseDues(LoadVehicleCandidate vehicle) {
+        return List.of(
+                new LicenseDue(LicenseTypes.VEHICLE_LICENSE, vehicle.getValidityPeriod()),
+                new LicenseDue(LicenseTypes.INSPECTION_VALIDITY, vehicle.getExpirationDate()),
+                new LicenseDue(LicenseTypes.MANDATORY_SCRAP, vehicle.getMandatoryScrap()),
+                new LicenseDue(LicenseTypes.TRANSPORT_CERTIFICATE, vehicle.getTransportCertificateValidUntil()),
+                new LicenseDue(LicenseTypes.DRIVER_LICENSE, vehicle.getLicenseValidUntil()),
+                new LicenseDue(LicenseTypes.QUALIFICATION_CERTIFICATE, vehicle.getQualificationValidUntil()),
+                new LicenseDue(null, vehicle.getCarrierLicenseExpiry()));
+    }
+
+    /** 证照到期日条目：类型（null＝无提醒来源，不参与在途豁免）+ 到期日 */
+    private record LicenseDue(String type, LocalDate date) {
     }
 
     /**

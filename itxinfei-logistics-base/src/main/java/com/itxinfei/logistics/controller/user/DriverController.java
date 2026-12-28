@@ -195,6 +195,24 @@ public class DriverController {
     }
 
     /**
+     * 更新司机在岗状态（CAP-02 / C14b：离岗司机禁派门禁的输入端）
+     *
+     * <p>车队在管理端「在岗维护」里把司机置为离岗（0）或恢复在岗（1）；
+     * 调度侧配载读到 duty_status=0 就剔除该司机名下的车辆（原因 DRIVER_OFF_DUTY）。
+     * 与账号封禁（sys_user.status）是两回事：账号能登录但人今天不当班，走这个字段。</p>
+     *
+     * @param id    司机档案主键 id（base_truck_driver.id，<b>不是</b> sys_user.id）
+     * @param value 在岗状态：1 在岗 / 0 离岗
+     * @return 统一结果（code=0 成功）
+     */
+    @PutMapping("/{id}/duty-status")
+    public Result updateDutyStatus(@PathVariable(name = "id") String id,
+                                   @RequestParam(name = "value") Integer value) {
+        boolean ok = truckDriverService.updateDutyStatus(IdConverter.toLong(id), value);
+        return ok ? Result.ok() : Result.error(400, "司机档案不存在、已删除或在岗状态取值非法（仅 0/1）");
+    }
+
+    /**
      * 司机实体 → DTO：id/userId/fleetId 转回 String
      */
     private TruckDriverDto toDriverDto(XfTruckDriver entity) {

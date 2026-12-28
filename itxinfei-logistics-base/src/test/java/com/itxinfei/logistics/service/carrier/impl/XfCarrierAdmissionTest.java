@@ -25,10 +25,10 @@ class XfCarrierAdmissionTest {
         assertTrue(XfCarrierServiceImpl.admissionAllowed(null, today));
     }
 
-    /** 今日到期 → 仍算有效（早于今日才禁） */
+    /** 今日到期 → 禁入（Q-X87：当日即过期，与派车侧 Q-X37 口径一致） */
     @Test
-    void expireTodayAllowed() {
-        assertTrue(XfCarrierServiceImpl.admissionAllowed(today, today));
+    void expireTodayDenied() {
+        assertFalse(XfCarrierServiceImpl.admissionAllowed(today, today));
     }
 
     /** 未来到期 → 放行 */

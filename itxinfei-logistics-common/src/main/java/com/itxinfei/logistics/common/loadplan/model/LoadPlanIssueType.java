@@ -1,9 +1,9 @@
 package com.itxinfei.logistics.common.loadplan.model;
 
 /**
- * 配载异常原因码（《77》§5.4）
+ * 配载异常原因码（《07-数据字典与枚举口径》§15.6）
  *
- * <p>与调度侧人工提示一一对应；新增原因码须同步《77》§5.4 表格，禁止前端自造。</p>
+ * <p>与调度侧人工提示一一对应；新增原因码须同步《07-数据字典与枚举口径》§15.6 表格，禁止前端自造。</p>
  *
  * @author itxinfei
  * @since 2026-11-26
@@ -31,9 +31,14 @@ public enum LoadPlanIssueType {
     OVERSIZE_SINGLE_ORDER("人工安排整车/异形车"),
 
     /**
-     * 车辆停用
+     * 车辆停用（档案禁用）
      */
     TRUCK_DISABLED("更换车辆"),
+
+    /**
+     * 车辆故障中（CAP-02 / C14b：base_truck.fault=1）
+     */
+    TRUCK_FAULT("维修完成后恢复或更换车辆"),
 
     /**
      * GPS 离线
@@ -41,9 +46,14 @@ public enum LoadPlanIssueType {
     OFFLINE_TRUCK("检查设备或更换车辆"),
 
     /**
-     * 无可用司机
+     * 无可用司机（账号不可用）
      */
     DRIVER_UNAVAILABLE("调整司机排班"),
+
+    /**
+     * 司机离岗（CAP-02 / C14b：base_truck_driver.duty_status=0，人今天不当班）
+     */
+    DRIVER_OFF_DUTY("司机离岗中，调整排班或改派"),
 
     /**
      * 车辆已有未完成任务/本批次预留

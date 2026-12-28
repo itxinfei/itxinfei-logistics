@@ -51,4 +51,21 @@ public interface LicenseReminderFeign {
      */
     @GetMapping("base/license-reminder/driver")
     List<LicenseReminderDto> myReminders(@RequestParam(name = "ownerId") String ownerId);
+
+    /**
+     * 提交换证申请，提醒进入「换证在途」临时态（Q-X40，2026-12-26 拍板）。
+     *
+     * <p>{@code ownerIdCheck} 非空时 base 侧强校验提醒归属人，司机端必传当前登录人 id。</p>
+     */
+    @PutMapping("base/license-reminder/{id}/renew-apply")
+    Result renewApply(@PathVariable(name = "id") String id,
+                      @RequestParam(name = "operatorId", required = false) String operatorId,
+                      @RequestParam(name = "ownerIdCheck", required = false) String ownerIdCheck,
+                      @RequestBody(required = false) Map<String, String> body);
+
+    /**
+     * 全部「换证在途」记录（派车装配侧批量取数；租户隔离由 base 侧插件注入）。
+     */
+    @GetMapping("base/license-reminder/renewing")
+    List<LicenseReminderDto> renewing();
 }

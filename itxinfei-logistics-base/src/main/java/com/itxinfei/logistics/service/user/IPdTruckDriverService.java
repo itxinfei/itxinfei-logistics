@@ -37,4 +37,13 @@ public interface IPdTruckDriverService extends IService<XfTruckDriver> {
      * 获取司机分页数据
      */
     IPage<XfTruckDriver> findByPage(Integer page, Integer pageSize, Long fleetId);
+
+    /**
+     * 更新司机在岗状态（CAP-02 / C14b，由管理端「在岗维护」调用）
+     *
+     * @param driverId   司机档案主键 id（base_truck_driver.id）
+     * @param dutyStatus 在岗状态：1 在岗 / 0 离岗
+     * @return 是否更新成功（档案不存在/已删除或取值非法返回 false）
+     */
+    boolean updateDutyStatus(Long driverId, Integer dutyStatus);
 }

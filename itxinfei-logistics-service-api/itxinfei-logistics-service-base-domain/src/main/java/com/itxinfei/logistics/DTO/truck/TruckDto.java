@@ -54,6 +54,11 @@ public class TruckDto implements Serializable {
     private Integer status;
 
     /**
+     * 故障态（CAP-02 / C14b）：0 无故障 1 故障中；null 表示未登记（不拦截）
+     */
+    private Integer fault;
+
+    /**
      * 在线状态（P0-4 北斗字段最小改造 · D-13）：0-离线 1-在线
      */
     private Integer onlineStatus;
