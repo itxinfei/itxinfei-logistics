@@ -10,6 +10,8 @@ import com.itxinfei.logistics.controller.support.IdConverter;
 import com.itxinfei.logistics.entity.transportline.XfTransportTripsTruckDriver;
 import com.itxinfei.logistics.entity.user.XfTruckDriver;
 import com.itxinfei.logistics.entity.user.XfTruckDriverLicense;
+import com.itxinfei.logistics.event.DriverStatusChangedEvent;
+import com.itxinfei.logistics.mq.EventPublisher;
 import com.itxinfei.logistics.service.transportline.IPdTransportTripsTruckDriverService;
 import com.itxinfei.logistics.service.user.IPdTruckDriverLicenseService;
 import com.itxinfei.logistics.service.user.IPdTruckDriverService;
@@ -17,6 +19,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +27,7 @@ import java.util.List;
 /**
  * 司机相关
  */
+@Slf4j
 @RestController
 @RequestMapping("sys/driver")
 public class DriverController {
@@ -33,6 +37,13 @@ public class DriverController {
     private IPdTruckDriverLicenseService truckDriverLicenseService;
     @Autowired
     private IPdTransportTripsTruckDriverService tripsTruckDriverService;
+
+    /**
+     * 领域事件发布器（CAP-02 /《85》批 16：司机离岗/上岗状态变更事件，
+     * 由 work 挂起任务、dispatch 编排自动改派）。发送失败只告警，不影响在岗状态本身。
+     */
+    @Autowired
+    private EventPublisher eventPublisher;
 
     /**
      * 保存司机基本信息
@@ -208,8 +219,28 @@ public class DriverController {
     @PutMapping("/{id}/duty-status")
     public Result updateDutyStatus(@PathVariable(name = "id") String id,
                                    @RequestParam(name = "value") Integer value) {
-        boolean ok = truckDriverService.updateDutyStatus(IdConverter.toLong(id), value);
+        Long driverId = IdConverter.toLong(id);
+        boolean ok = truckDriverService.updateDutyStatus(driverId, value);
+        if (ok) {
+            // CAP-02 /《85》批 16：离岗/上岗广播（work 挂起+宽限、dispatch 换人改派）。
+            // 司机档案无「当前车辆」字段，truckId 留空，由 work 按作业单反查在途任务。
+            boolean offDuty = Integer.valueOf(0).equals(value);
+            publishDriverEvent(driverId, offDuty ? DriverStatusChangedEvent.OFF_DUTY
+                            : DriverStatusChangedEvent.ON_DUTY,
+                    offDuty ? "司机离岗" : "司机上岗");
+        }
         return ok ? Result.ok() : Result.error(400, "司机档案不存在、已删除或在岗状态取值非法（仅 0/1）");
+    }
+
+    /**
+     * 发布司机状态变更事件：发送异常只记日志，绝不因通知失败回滚在岗状态操作。
+     */
+    private void publishDriverEvent(Long driverId, String changeType, String reason) {
+        try {
+            eventPublisher.publish(new DriverStatusChangedEvent(driverId, null, changeType, reason, null));
+        } catch (Exception e) {
+            log.error("[司机事件] 发布失败: driverId={}, changeType={}", driverId, changeType, e);
+        }
     }
 
     /**

@@ -9,8 +9,11 @@ import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.controller.support.IdConverter;
 import com.itxinfei.logistics.entity.agency.XfFleet;
 import com.itxinfei.logistics.entity.truck.XfTruck;
+import com.itxinfei.logistics.event.VehicleStatusChangedEvent;
+import com.itxinfei.logistics.mq.EventPublisher;
 import com.itxinfei.logistics.service.agency.IPdFleetService;
 import com.itxinfei.logistics.service.truck.IPdTruckService;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +27,7 @@ import java.util.List;
 /**
  * TruckController
  */
+@Slf4j
 @RestController
 @RequestMapping("base/truck")
 public class TruckController {
@@ -32,6 +36,13 @@ public class TruckController {
 
     @Autowired
     private IPdFleetService fleetService;
+
+    /**
+     * 领域事件发布器（CAP-02 /《85》批 16：车辆故障/停用/启用的状态变更事件，
+     * 由 work 挂起任务、dispatch 编排自动改派）。事件发送失败只告警，不影响档案操作本身。
+     */
+    @Autowired
+    private EventPublisher eventPublisher;
 
     /**
      * 添加车辆
@@ -141,13 +152,54 @@ public class TruckController {
      */
     @PutMapping("/{id}")
     public TruckDto update(@PathVariable(name = "id") String id, @RequestBody TruckDto dto) {
+        Long truckId = IdConverter.toLong(id);
         XfTruck xfTruck = new XfTruck();
         BeanUtils.copyProperties(dto, xfTruck);
         fillEntity(dto, xfTruck);
-        xfTruck.setId(IdConverter.toLong(id));
+        xfTruck.setId(truckId);
+        // 变更前快照：仅用于判断 status/fault 是否真的变了，避免每次资料编辑都发事件
+        XfTruck before = truckService.getById(truckId);
         truckService.updateById(xfTruck);
+        publishStatusChangeIfNeeded(truckId, before, xfTruck);
         dto.setId(id);
         return dto;
+    }
+
+    /**
+     * 通用编辑里的状态/故障变更事件发布（CAP-02）。
+     *
+     * <p>专用端点（{@code /disable}、{@code /fault}）已各自发布，这里只兜住「走通用编辑改这两列」的路径；
+     * 入参未携带该列（null）不算变更，不发布。</p>
+     */
+    private void publishStatusChangeIfNeeded(Long truckId, XfTruck before, XfTruck after) {
+        if (truckId == null || after == null) {
+            return;
+        }
+        Integer oldStatus = before == null ? null : before.getStatus();
+        if (after.getStatus() != null && !after.getStatus().equals(oldStatus)) {
+            boolean disabled = Constant.DATA_DISABLE_STATUS.equals(after.getStatus());
+            publishEvent(truckId, disabled ? VehicleStatusChangedEvent.DISABLED
+                            : VehicleStatusChangedEvent.ENABLED,
+                    disabled ? "车辆禁用（资料编辑）" : "车辆启用（资料编辑）");
+        }
+        Integer oldFault = before == null ? null : before.getFault();
+        if (after.getFault() != null && !after.getFault().equals(oldFault)) {
+            boolean fault = Integer.valueOf(1).equals(after.getFault());
+            publishEvent(truckId, fault ? VehicleStatusChangedEvent.FAULT_MARK
+                            : VehicleStatusChangedEvent.FAULT_CLEAR,
+                    fault ? "车辆标记故障（资料编辑）" : "车辆故障修复（资料编辑）");
+        }
+    }
+
+    /**
+     * 发布车辆状态变更事件：发送异常只记日志，绝不因通知失败回滚车管操作。
+     */
+    private void publishEvent(Long truckId, String changeType, String reason) {
+        try {
+            eventPublisher.publish(new VehicleStatusChangedEvent(truckId, changeType, reason, null));
+        } catch (Exception e) {
+            log.error("[车辆事件] 发布失败: truckId={}, changeType={}", truckId, changeType, e);
+        }
     }
 
     /**
@@ -170,6 +222,8 @@ public class TruckController {
         // 非空闲状态校验：在途运输任务校验已由管理端(web-manager deleteTruck)在删除前拦截，
         // 此处完成基础状态(存在性/重复禁用)校验
         truckService.disableById(truckId);
+        // CAP-02 /《85》批 16：删车即停用，广播状态事件（work 挂起在途任务、dispatch 编排改派）
+        publishEvent(truckId, VehicleStatusChangedEvent.DISABLED, "车辆禁用（删除车辆）");
         return Result.ok();
     }
 
@@ -246,6 +300,12 @@ public class TruckController {
     public Result updateFault(@PathVariable(name = "id") Long id,
                               @RequestParam(name = "value") Integer value) {
         boolean ok = truckService.updateFault(id, value);
+        if (ok) {
+            // CAP-02 /《85》批 16：故障标记/修复都要广播（work 挂起/解除、dispatch 改派/恢复）
+            boolean fault = Integer.valueOf(1).equals(value);
+            publishEvent(id, fault ? VehicleStatusChangedEvent.FAULT_MARK : VehicleStatusChangedEvent.FAULT_CLEAR,
+                    fault ? "车辆标记故障" : "车辆故障修复");
+        }
         return ok ? Result.ok() : Result.error(400, "车辆不存在、已删除或故障态取值非法（仅 0/1）");
     }
 
