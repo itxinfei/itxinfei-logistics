@@ -29,7 +29,12 @@ import java.util.Set;
 @Component
 public class GpsOnlineFilter {
 
-    @Autowired
+    /**
+     * 可选注入：本组件位于 common，凡依赖 common 的服务都会被组件扫描到；
+     * 未启用 Feign 扫描的服务（如 base / user / netty）没有 NettyTraceFeign bean，
+     * 强制注入会让这些服务启动即失败。缺失时按「查询失败」降级放行，口径与下方 catch 一致。
+     */
+    @Autowired(required = false)
     private NettyTraceFeign nettyTraceFeign;
 
     @Autowired
@@ -53,6 +58,10 @@ public class GpsOnlineFilter {
     public Set<String> onlineTruckIds(Set<String> truckIds) {
         if (truckIds == null || truckIds.isEmpty()) {
             return Collections.emptySet();
+        }
+        if (nettyTraceFeign == null) {
+            log.warn("[FR-36] NettyTraceFeign 未装配（本服务无 Feign 扫描），降级为不过滤");
+            return truckIds;
         }
         try {
             Result r = nettyTraceFeign.latestAll("1");
