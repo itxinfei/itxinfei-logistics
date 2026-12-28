@@ -2147,7 +2147,12 @@ function isWrite(method: string, url: string): boolean {
   return true;
 }
 
-export type DemoHit = { data: unknown; persisted?: boolean } | { binary: true } | null;
+export type DemoHit =
+  | { data: unknown; persisted?: boolean }
+  /** raw：接口本身不带 {code,data,msg} 壳（如面单分页 data 数组与 total 平级），原样返回 */
+  | { raw: unknown }
+  | { binary: true }
+  | null;
 
 /**
  * 演示接口路由表：命中返回假数据，未命中由调用方走通用兜底
@@ -2642,13 +2647,13 @@ export function resolveDemo(config: any): DemoHit {
     return { data: pageShell(demoFormRows(decodeURIComponent(formDataMatch[1])), config) };
   }
 
-  // 电子面单：后端 raw 分页（data 数组与 total 平级）+ 详情 / 打印 / 补生成
+  // 电子面单：后端 raw 分页（data 数组与 total 平级、无 code 壳）+ 详情 / 打印 / 补生成
   if (url.endsWith("/api/manager/waybill/list")) {
     const params = config?.params ?? {};
     const page = Number(params.page ?? 1) || 1;
     const size = Number(params.pageSize ?? 10) || 10;
     const rows = demoWaybillRows;
-    return { data: { data: rows, total: rows.length, pages: 1, current: page, size } };
+    return { raw: { data: rows, total: rows.length, pages: 1, current: page, size } };
   }
   const waybillPrintMatch = url.match(/\/api\/manager\/waybill\/([^/]+)\/print$/);
   if (waybillPrintMatch && method === "post") {

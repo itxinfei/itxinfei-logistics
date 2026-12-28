@@ -159,7 +159,8 @@ const demoAdapter: AxiosAdapter = async (config) => {
       const persisted = hit && "persisted" in hit ? hit.persisted : undefined;
       if (persisted !== true) notifyNotPersisted();
     }
-    payload = { code: 0, data: body, msg: "ok" };
+    // raw 命中（响应体本身不带 code/data/msg 壳，如面单分页）直接原样返回，否则按标准壳包一层
+    payload = hit && "raw" in hit ? hit.raw : { code: 0, data: body, msg: "ok" };
   }
 
   return buildResponse(config, payload);
