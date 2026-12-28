@@ -188,6 +188,10 @@ xinfei:
       # 生产上线经 Nacos 收紧为 login 5 / captcha 10 / user 300 / ip 2000
       login-per-minute: 30     # /api/auth/anno/login（防撞库）
       captcha-per-minute: 30   # /api/auth/anno/captcha（防轰炸）
+      # Q-X62 匿名表单公开提交（POST /api/auth/forms/public/** 与 /api/v1/forms/public/**）：
+      # 与 auth 侧 sys_config form.publicSubmit.rateLimitPerMinute 同口径（默认 10），两层不叠加放大；
+      # 网关关闭限流（dev/test）时由 auth 的 Redis 计数兜底，多实例共享同一份计数。
+      form-public-per-minute: 10
       user-per-minute: 1000
       ip-per-minute: 5000      # 兜底（A1）
     # IP 黑名单（P1-#12 残留收口）：名单存 Redis SET，支持 IPv4 精确地址与 CIDR 网段。

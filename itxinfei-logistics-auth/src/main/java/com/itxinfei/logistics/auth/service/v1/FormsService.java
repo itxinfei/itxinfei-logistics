@@ -20,6 +20,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,7 +30,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 动态表单服务（《113》）：定义 CRUD/发布、渲染（登录 + 匿名公开）、提交数据（版本快照）、
@@ -55,9 +57,22 @@ public class FormsService {
     private final RoleMenuMapper roleMenuMapper;
     private final DynamicConfigService dynamicConfig;
 
-    /** 匿名提交 IP 限流：滑动窗口计数（key=ip:分钟桶，简单计数足够防刷） */
-    private final Map<String, Long> publicSubmitCounter = new ConcurrentHashMap<>();
-    private volatile long counterWindowStart = System.currentTimeMillis();
+    // ==================== 匿名提交限流（Q-X62：进程内计数改 Redis 共享计数） ====================
+
+    /** 计数 key 前缀（与网关 xinfei:rl:* 分开命名空间，互不干扰） */
+    private static final String PUBLIC_SUBMIT_KEY_PREFIX = "xinfei:forms:public-submit:";
+    /** 计数窗口 TTL：60s 窗口 + 10s 冗余，避免计数 key 无 TTL 把某 IP 永久锁死 */
+    private static final long PUBLIC_SUBMIT_TTL_SECONDS = 70L;
+    /**
+     * 原子自增并保证计数 key 必有 TTL（INCR 后 TTL&lt;0 则补设过期）：与网关
+     * {@code RateLimitFilter#INCR_ENSURE_TTL} 同语义，杜绝计数只增不减导致永久 429。
+     */
+    private static final RedisScript<Long> INCR_ENSURE_TTL = new DefaultRedisScript<>(
+            "local c = redis.call('INCR', KEYS[1]); "
+          + "if redis.call('TTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end; "
+          + "return c;", Long.class);
+
+    private final StringRedisTemplate redisTemplate;
 
     // ==================== 定义 ====================
 
@@ -275,14 +290,7 @@ public class FormsService {
             throw new BizException(404, "表单不存在或未开放公开提交");
         }
         int limit = dynamicConfig.getInt("form.publicSubmit.rateLimitPerMinute", 10);
-        long now = System.currentTimeMillis();
-        if (now - counterWindowStart > 60_000L) {
-            counterWindowStart = now;
-            publicSubmitCounter.clear();
-        }
-        String bucket = (clientIp == null ? "unknown" : clientIp) + ":" + counterWindowStart;
-        long hits = publicSubmitCounter.merge(bucket, 1L, Long::sum);
-        if (hits > limit) {
+        if (hitPublicSubmitLimit(clientIp, limit)) {
             throw new BizException(429, "提交过于频繁，请稍后再试");
         }
         int maxBytes = dynamicConfig.getInt("form.data.maxPayloadBytes", 65_536);
@@ -290,6 +298,32 @@ public class FormsService {
             throw new BizException("表单数据超过大小限制");
         }
         insertData(d, data, null);
+    }
+
+    /**
+     * 匿名提交限流判定：Redis 固定分钟桶 INCR，key={xinfei:forms:public-submit:}{ip}:{epochMinute}。
+     *
+     * <p>Q-X62：原实现为进程内 {@code ConcurrentHashMap} 计数，多实例各算各的（集群下实际阈值 = limit×实例数），
+     * 且随窗口清空抖动；改 Redis 后全实例共享同一份计数。TTL 由 Lua 保证，杜绝计数 key 永不过期把 IP 锁死。</p>
+     *
+     * <p>Redis 异常时 **fail-closed**：拒绝本次匿名提交并告警（与《116》§5 Q-X62 注「防刷优先、不放行」口径一致）。
+     * 与网关 {@code RateLimitFilter} 的 fail-open 不冲突：网关 fail-open 保的是整站可用性（Redis 抖动不拖垮其它接口），
+     * 而匿名表单是唯一允许未登录写入的入口，源头从严，宁可 Redis 抖动时短暂拒提交，也不给灌库留窗口。</p>
+     */
+    private boolean hitPublicSubmitLimit(String clientIp, int limit) {
+        String ip = (clientIp == null || clientIp.isBlank()) ? "unknown" : clientIp.trim();
+        String bucket = PUBLIC_SUBMIT_KEY_PREFIX + ip + ":" + (System.currentTimeMillis() / 60000L);
+        long hits;
+        try {
+            Long v = redisTemplate.execute(INCR_ENSURE_TTL, List.of(bucket),
+                    String.valueOf(PUBLIC_SUBMIT_TTL_SECONDS));
+            hits = v == null ? 1L : v;
+        } catch (Exception e) {
+            // fail-closed：计数不可信时按「可能超限」处理，拒绝本次提交
+            log.error("[匿名表单] 限流计数异常，拒绝本次提交（fail-closed）: key={}, reason={}", bucket, e.getMessage());
+            throw new BizException(503, "系统繁忙，请稍后再试");
+        }
+        return hits > limit;
     }
 
     /** 数据分页（不含快照大字段；formKey 可空=全量分页，《08》§二·A-2 /data/page 契约） */

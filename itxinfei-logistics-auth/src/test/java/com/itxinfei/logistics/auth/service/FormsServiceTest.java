@@ -21,10 +21,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.invocation.InvocationOnMock;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -51,6 +55,9 @@ class FormsServiceTest {
     private SysMenuMapper menuMapper;
     private RoleMenuMapper roleMenuMapper;
     private DynamicConfigService dynamicConfig;
+    private StringRedisTemplate redisTemplate;
+    /** 按 Redis key 模拟 INCR 计数（每用例 setUp 清空，保证用例隔离） */
+    private final Map<String, AtomicLong> rateLimitCounters = new ConcurrentHashMap<>();
     private FormsService service;
     private MockedStatic<StpUtil> stp;
 
@@ -69,8 +76,19 @@ class FormsServiceTest {
         lenient().when(dynamicConfig.getInt(any(), org.mockito.ArgumentMatchers.anyInt()))
                 .thenAnswer((InvocationOnMock inv) -> inv.getArgument(1));
         lenient().when(dynamicConfig.get(any(), any())).thenAnswer((InvocationOnMock inv) -> inv.getArgument(1));
+        // Q-X62：限流计数改由 Redis 承担，测试用按 key 自增的 Answer 模拟 INCR_ENSURE_TTL 语义
+        redisTemplate = mock(StringRedisTemplate.class);
+        lenient().doAnswer(inv -> {
+            List<?> keys = (List<?>) inv.getArgument(1);
+            return rateLimitCounters.computeIfAbsent(String.valueOf(keys.get(0)), k -> new AtomicLong())
+                    .incrementAndGet();
+        }).when(redisTemplate).execute(
+                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                org.mockito.ArgumentMatchers.<List<String>>any(),
+                org.mockito.ArgumentMatchers.<Object>any());
+        rateLimitCounters.clear();
         service = new FormsService(definitionMapper, dataMapper, wfDefinitionMapper,
-                menuMapper, roleMenuMapper, dynamicConfig);
+                menuMapper, roleMenuMapper, dynamicConfig, redisTemplate);
         stp = mockStatic(StpUtil.class);
         stp.when(StpUtil::getLoginIdAsLong).thenReturn(1L);
     }
@@ -189,7 +207,7 @@ class FormsServiceTest {
     }
 
     @Test
-    @DisplayName("submitPublic：超过限流阈值（默认 10 次/分）抛 429")
+    @DisplayName("submitPublic：同一 IP 超过限流阈值（默认 10 次/分）抛 429")
     void testPublicRateLimit() {
         when(definitionMapper.selectOne(any())).thenReturn(def(8L, "pub_f3", 1, 1));
         for (int i = 0; i < 10; i++) {
@@ -198,6 +216,27 @@ class FormsServiceTest {
         BizException ex = assertThrows(BizException.class,
                 () -> service.submitPublic("pub_f3", "5.6.7.8", Map.of("f1", "over")));
         assertEquals(429, ex.getCode());
+        // 不同 IP 各自计数，互不牵连
+        service.submitPublic("pub_f3", "5.6.7.9", Map.of("f1", "other-ip"));
+    }
+
+    @Test
+    @DisplayName("submitPublic：限流计数 Redis 异常时 fail-closed 拒绝（防刷优先，不放行）")
+    void testPublicRateLimitFailClosedOnRedisError() {
+        when(definitionMapper.selectOne(any())).thenReturn(def(12L, "pub_f4", 1, 1));
+        // 单独造一个「必炸」的 Redis mock 重建服务，避免同一方法上多重 stub 互相覆盖的歧义
+        redisTemplate = mock(StringRedisTemplate.class);
+        org.mockito.Mockito.when(redisTemplate.execute(
+                        org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                        org.mockito.ArgumentMatchers.<List<String>>any(),
+                        org.mockito.ArgumentMatchers.<Object>any()))
+                .thenThrow(new IllegalStateException("redis down"));
+        service = new FormsService(definitionMapper, dataMapper, wfDefinitionMapper,
+                menuMapper, roleMenuMapper, dynamicConfig, redisTemplate);
+        BizException ex = assertThrows(BizException.class,
+                () -> service.submitPublic("pub_f4", "5.6.7.8", Map.of("f1", "v")));
+        assertEquals(503, ex.getCode());
+        org.mockito.Mockito.verify(dataMapper, org.mockito.Mockito.never()).insert(any(WfFormData.class));
     }
 
     @Test

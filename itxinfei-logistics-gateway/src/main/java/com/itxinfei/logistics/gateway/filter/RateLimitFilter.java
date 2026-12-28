@@ -22,6 +22,7 @@ import java.util.List;
  * <ul>
  *   <li>登录接口 /api/auth/anno/login：{login-per-minute:30} 次/分/IP（防暴力破解/撞库）；</li>
  *   <li>验证码接口 /api/auth/anno/captcha：{captcha-per-minute:30} 次/分/IP（防短信/图形轰炸）；</li>
+ *   <li>匿名表单公开提交 POST /api/auth|v1/forms/public/**：{form-public-per-minute:10} 次/分/IP（防刷单灌库，Q-X62）；</li>
  *   <li>登录用户：{user-per-minute:1000} 次/分/user（token 转出 userId）；</li>
  *   <li>IP 兜底：{ip-per-minute:5000} 次/分/IP（真实 IP 来自 RequestSanitizeFilter，防伪造 XFF）。</li>
  * </ul>
@@ -81,6 +82,14 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
     @Value("${xinfei.security.rate-limit.ip-per-minute:5000}")
     private long ipPerMinute;
 
+    /**
+     * 匿名表单公开提交（POST /api/auth|v1/forms/public/{formKey}/data）按 IP 严限。
+     * 阈值与 auth 侧 sys_config {@code form.publicSubmit.rateLimitPerMinute} 对齐（默认 10/分）：
+     * 网关是主卡点（多实例共享 Redis），auth 侧同名计数作为网关限流关闭时（dev/test）的兜底，两层同阈不叠加放大。
+     */
+    @Value("${xinfei.security.rate-limit.form-public-per-minute:10}")
+    private long formPublicPerMinute;
+
     public RateLimitFilter(ReactiveStringRedisTemplate redis) {
         this.redis = redis;
     }
@@ -109,6 +118,11 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
         }
         if (path.startsWith("/api/auth/anno/captcha")) {
             return check(exchange, chain, new Counter("captcha", ip, captchaPerMinute));
+        }
+        // 匿名表单公开提交：仅拦 POST 提交端点（GET render 属正常填表访问，过严会误伤）
+        if (HttpMethod.POST.equals(exchange.getRequest().getMethod())
+                && (path.startsWith("/api/auth/forms/public/") || path.startsWith("/api/v1/forms/public/"))) {
+            return check(exchange, chain, new Counter("form-public", ip, formPublicPerMinute));
         }
 
         // 通用：IP 兜底 + 登录用户双计数
