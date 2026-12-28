@@ -55,6 +55,16 @@ public class RabbitMQConfig {
     public static final String QUEUE_DEAD_LETTER = "xinfei.domain.event.queue.dead.letter";
 
     /**
+     * 车辆状态变更队列（《85》批 16 · CAP-02：dispatch 自动改派编排）
+     */
+    public static final String QUEUE_DISPATCH_VEHICLE_STATUS = "xinfei.domain.event.queue.dispatch.vehicle.status";
+
+    /**
+     * 司机状态变更队列（《85》批 16 · CAP-02：dispatch 自动改派编排）
+     */
+    public static final String QUEUE_DISPATCH_DRIVER_STATUS = "xinfei.domain.event.queue.dispatch.driver.status";
+
+    /**
      * 交换机
      */
     @Bean
@@ -104,6 +114,28 @@ public class RabbitMQConfig {
     }
 
     /**
+     * 车辆状态变更队列（dispatch 自动改派）
+     */
+    @Bean
+    public Queue dispatchVehicleStatusQueue() {
+        return QueueBuilder.durable(QUEUE_DISPATCH_VEHICLE_STATUS)
+            .withArgument("x-dead-letter-exchange", "")
+            .withArgument("x-dead-letter-routing-key", QUEUE_DEAD_LETTER)
+            .build();
+    }
+
+    /**
+     * 司机状态变更队列（dispatch 自动改派）
+     */
+    @Bean
+    public Queue dispatchDriverStatusQueue() {
+        return QueueBuilder.durable(QUEUE_DISPATCH_DRIVER_STATUS)
+            .withArgument("x-dead-letter-exchange", "")
+            .withArgument("x-dead-letter-routing-key", QUEUE_DEAD_LETTER)
+            .build();
+    }
+
+    /**
      * 绑定：订单确认队列 -> 交换机
      */
     @Bean
@@ -131,6 +163,26 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(orderDeliveredQueue())
             .to(domainEventExchange())
             .with("ORDER_DELIVERED");
+    }
+
+    /**
+     * 绑定：车辆状态变更队列 -> 交换机（CAP-02 /《85》批 16）
+     */
+    @Bean
+    public Binding dispatchVehicleStatusBinding() {
+        return BindingBuilder.bind(dispatchVehicleStatusQueue())
+            .to(domainEventExchange())
+            .with("VEHICLE_STATUS_CHANGED");
+    }
+
+    /**
+     * 绑定：司机状态变更队列 -> 交换机（CAP-02 /《85》批 16）
+     */
+    @Bean
+    public Binding dispatchDriverStatusBinding() {
+        return BindingBuilder.bind(dispatchDriverStatusQueue())
+            .to(domainEventExchange())
+            .with("DRIVER_STATUS_CHANGED");
     }
 
     /**

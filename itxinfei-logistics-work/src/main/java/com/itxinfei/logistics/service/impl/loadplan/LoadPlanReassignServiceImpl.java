@@ -1,18 +1,23 @@
 package com.itxinfei.logistics.service.impl.loadplan;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.itxinfei.logistics.DTO.LoadPlanReassignDTO;
 import com.itxinfei.logistics.DTO.ReassignResultDTO;
+import com.itxinfei.logistics.DTO.ReassignTaskView;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.entity.DriverJob;
 import com.itxinfei.logistics.entity.TaskTransport;
 import com.itxinfei.logistics.entity.loadplan.WorkLoadPlan;
+import com.itxinfei.logistics.entity.loadplan.WorkLoadPlanOrder;
 import com.itxinfei.logistics.enums.driverjob.DriverJobStatus;
 import com.itxinfei.logistics.enums.loadplan.LoadPlanStatus;
+import com.itxinfei.logistics.enums.transporttask.TransportTaskStatus;
 import com.itxinfei.logistics.feign.DecisionLogFeign;
 import com.itxinfei.logistics.mapper.DriverJobMapper;
 import com.itxinfei.logistics.mapper.TaskTransportMapper;
 import com.itxinfei.logistics.mapper.loadplan.WorkLoadPlanMapper;
+import com.itxinfei.logistics.mapper.loadplan.WorkLoadPlanOrderMapper;
 import com.itxinfei.logistics.service.loadplan.ILoadPlanReassignService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,7 +25,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 配载改派服务实现（《85》批 16 · CAP-02 车辆司机状态联动）
@@ -59,6 +68,7 @@ public class LoadPlanReassignServiceImpl implements ILoadPlanReassignService {
     private final TaskTransportMapper taskTransportMapper;
     private final DriverJobMapper driverJobMapper;
     private final DecisionLogFeign decisionLogFeign;
+    private final WorkLoadPlanOrderMapper workLoadPlanOrderMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -179,6 +189,83 @@ public class LoadPlanReassignServiceImpl implements ILoadPlanReassignService {
                 plan.getPlanNo(), taskId, oldTruckId, newTruckId, oldDriverId, newDriverId, closed, newJobId);
         recordDecisionLog(taskId, dto, oldTruckId, newTruckId, oldDriverId, newDriverId);
         return r;
+    }
+
+    /**
+     * 查受影响任务视图：方案状态 DRAFT/CONFIRMED/LOADING，且运输任务仍处 PENDING/PROCESSING/CONFIRM。
+     */
+    @Override
+    public List<ReassignTaskView> listActiveReassignTasks(Long truckId, Long driverId) {
+        if (truckId == null && driverId == null) {
+            return Collections.emptyList();
+        }
+        LambdaQueryWrapper<WorkLoadPlan> query = new LambdaQueryWrapper<>();
+        query.in(WorkLoadPlan::getStatus,
+                        LoadPlanStatus.DRAFT.getCode(),
+                        LoadPlanStatus.CONFIRMED.getCode(),
+                        LoadPlanStatus.LOADING.getCode())
+                .isNotNull(WorkLoadPlan::getTaskId)
+                .orderByDesc(WorkLoadPlan::getId);
+        if (truckId != null) {
+            query.eq(WorkLoadPlan::getTruckId, truckId);
+        }
+        if (driverId != null) {
+            // 车辆维度调用时（truckId 非空）不再按司机收窄：同一车上的其他司机不影响判定；
+            // 只有纯司机维度查询才加司机条件。
+            if (truckId == null) {
+                query.eq(WorkLoadPlan::getDriverId, driverId);
+            }
+        }
+        List<WorkLoadPlan> plans = workLoadPlanMapper.selectList(query);
+        if (plans.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<Integer> activeTaskStatuses = List.of(
+                TransportTaskStatus.PENDING.getCode(),
+                TransportTaskStatus.PROCESSING.getCode(),
+                TransportTaskStatus.CONFIRM.getCode());
+
+        List<ReassignTaskView> views = new ArrayList<>();
+        for (WorkLoadPlan plan : plans) {
+            TaskTransport task = plan.getTaskId() == null
+                    ? null : taskTransportMapper.selectById(plan.getTaskId());
+            if (task == null || !activeTaskStatuses.contains(task.getStatus())) {
+                // 货已送达/已取消，或任务尚未建：自动链路不该再碰
+                continue;
+            }
+            ReassignTaskView view = new ReassignTaskView();
+            view.setPlanId(plan.getId());
+            view.setTaskId(task.getId());
+            view.setTransportLineId(plan.getTransportLineId());
+            view.setTripsId(plan.getTripsId());
+            view.setTruckTypeId(plan.getTruckTypeId());
+            view.setTruckId(task.getTruckId() != null ? task.getTruckId() : plan.getTruckId());
+            view.setDriverId(plan.getDriverId());
+            view.setStartOrgId(task.getStartOrgId() != null ? task.getStartOrgId() : plan.getStartOrgId());
+            view.setEndOrgId(task.getEndOrgId() != null ? task.getEndOrgId() : plan.getEndOrgId());
+            view.setPlanStatus(plan.getStatus());
+            view.setTaskStatus(task.getStatus());
+            view.setTaskReassignPending(task.getReassignPending());
+            view.setOrderIds(listOrderIds(plan.getId()));
+            views.add(view);
+        }
+        log.info("[改派候选查询] 车={}, 司机={} → 命中可改派任务 {} 个", truckId, driverId, views.size());
+        return views;
+    }
+
+    /**
+     * 取方案名下货单ID（oms 订单ID），按清单行主键升序保证稳定。
+     */
+    private List<Long> listOrderIds(Long planId) {
+        LambdaQueryWrapper<WorkLoadPlanOrder> query = new LambdaQueryWrapper<>();
+        query.eq(WorkLoadPlanOrder::getPlanId, planId)
+                .isNotNull(WorkLoadPlanOrder::getOrderId)
+                .orderByAsc(WorkLoadPlanOrder::getId);
+        return workLoadPlanOrderMapper.selectList(query).stream()
+                .map(WorkLoadPlanOrder::getOrderId)
+                .distinct()
+                .collect(Collectors.toList());
     }
 
     /**

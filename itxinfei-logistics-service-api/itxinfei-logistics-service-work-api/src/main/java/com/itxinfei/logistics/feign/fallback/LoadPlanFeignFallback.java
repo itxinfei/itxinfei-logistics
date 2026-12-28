@@ -113,4 +113,18 @@ public class LoadPlanFeignFallback implements LoadPlanFeign {
                 id, dto == null ? null : dto.getTruckId());
         return Result.error("服务降级，配载改派失败，请转人工处理");
     }
+
+    @Override
+    public Result reassignTasks(Long truckId, Long driverId) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: reassignTasks(truckId={},driverId={})", truckId, driverId);
+        // 返回空列表＝查不到受影响任务：编排层本轮不推进，靠下轮事件/重试补偿，不允许静默成功
+        return Result.ok().put("data", java.util.Collections.emptyList());
+    }
+
+    @Override
+    public Result internalReassign(Long id, LoadPlanReassignDTO dto) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: internalReassign(id={},truckId={})",
+                id, dto == null ? null : dto.getTruckId());
+        return Result.error("服务降级，自动改派失败，转人工处理");
+    }
 }

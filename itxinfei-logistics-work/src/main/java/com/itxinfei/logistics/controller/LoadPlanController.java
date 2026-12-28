@@ -7,6 +7,7 @@ import com.itxinfei.logistics.DTO.LoadPlanDTO;
 import com.itxinfei.logistics.DTO.LoadPlanQueryDTO;
 import com.itxinfei.logistics.DTO.LoadPlanReassignDTO;
 import com.itxinfei.logistics.DTO.ReassignResultDTO;
+import com.itxinfei.logistics.DTO.ReassignTaskView;
 import com.itxinfei.logistics.DTO.LoadPlanScanDTO;
 import com.itxinfei.logistics.DTO.LoadPlanSealDTO;
 import com.itxinfei.logistics.common.context.RequestContext;
@@ -210,6 +211,39 @@ public class LoadPlanController {
         }
         boolean ok = loadPlanService.arrival(id);
         return ok ? Result.ok() : Result.error(400, "到车核验失败");
+    }
+
+    /**
+     * 受影响可改派任务（内部端点，供 dispatch 自动改派编排查询）。
+     *
+     * <p>不做身份校验：MQ/定时任务线程没有 userid 头，与 {@code /transport-task/internal/**} 同一惯例。
+     * 只读，返回方案状态 DRAFT/CONFIRMED/LOADING 且任务未完结的记录。</p>
+     */
+    @Operation(summary = "受影响可改派任务（内部·自动改派编排用）")
+    @GetMapping("/internal/reassign-tasks")
+    public Result reassignTasks(@RequestParam(value = "truckId", required = false) Long truckId,
+                                @RequestParam(value = "driverId", required = false) Long driverId) {
+        List<ReassignTaskView> views = loadPlanReassignService.listActiveReassignTasks(truckId, driverId);
+        return Result.ok().put("data", views);
+    }
+
+    /**
+     * 改派（内部端点，供 dispatch 自动链路调用）。
+     *
+     * <p>与 {@link #reassign} 同语义，但<b>不校验用户身份</b>——自动链路没有登录态，
+     * 可靠性由「事件幂等 + 原因码白名单 + work 侧留痕」承担。</p>
+     */
+    @Operation(summary = "内部改派（自动链路调用）")
+    @PostMapping("/internal/reassign/{id}")
+    public Result internalReassign(@PathVariable("id") Long id, @RequestBody LoadPlanReassignDTO dto) {
+        try {
+            ReassignResultDTO result = loadPlanReassignService.reassign(id, dto);
+            return Result.ok().put("data", result);
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        }
     }
 
     @Operation(summary = "改派（换车/换人，在途转人工）")

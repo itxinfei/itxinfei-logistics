@@ -9,11 +9,13 @@ import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.entity.DriverJob;
 import com.itxinfei.logistics.entity.TaskTransport;
 import com.itxinfei.logistics.entity.loadplan.WorkLoadPlan;
+import com.itxinfei.logistics.entity.loadplan.WorkLoadPlanOrder;
 import com.itxinfei.logistics.enums.transporttask.TransportTaskStatus;
 import com.itxinfei.logistics.feign.DecisionLogFeign;
 import com.itxinfei.logistics.mapper.DriverJobMapper;
 import com.itxinfei.logistics.mapper.TaskTransportMapper;
 import com.itxinfei.logistics.mapper.loadplan.WorkLoadPlanMapper;
+import com.itxinfei.logistics.mapper.loadplan.WorkLoadPlanOrderMapper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,6 +59,7 @@ class LoadPlanReassignServiceImplTest {
     private TaskTransportMapper taskMapper;
     private DriverJobMapper jobMapper;
     private DecisionLogFeign decisionLogFeign;
+    private WorkLoadPlanOrderMapper orderMapper;
     private LoadPlanReassignServiceImpl service;
 
     @BeforeAll
@@ -65,6 +68,7 @@ class LoadPlanReassignServiceImplTest {
         TableInfoHelper.initTableInfo(assistant, WorkLoadPlan.class);
         TableInfoHelper.initTableInfo(assistant, TaskTransport.class);
         TableInfoHelper.initTableInfo(assistant, DriverJob.class);
+        TableInfoHelper.initTableInfo(assistant, WorkLoadPlanOrder.class);
     }
 
     @BeforeEach
@@ -73,7 +77,9 @@ class LoadPlanReassignServiceImplTest {
         taskMapper = mock(TaskTransportMapper.class);
         jobMapper = mock(DriverJobMapper.class);
         decisionLogFeign = mock(DecisionLogFeign.class);
-        service = new LoadPlanReassignServiceImpl(planMapper, taskMapper, jobMapper, decisionLogFeign);
+        orderMapper = mock(WorkLoadPlanOrderMapper.class);
+        service = new LoadPlanReassignServiceImpl(
+                planMapper, taskMapper, jobMapper, decisionLogFeign, orderMapper);
 
         WorkLoadPlan plan = new WorkLoadPlan();
         plan.setId(PLAN_ID);
@@ -264,5 +270,59 @@ class LoadPlanReassignServiceImplTest {
         assertThrows(XfException.class, () -> service.reassign(PLAN_ID, null));
         when(planMapper.selectById(PLAN_ID)).thenReturn(null);
         assertThrows(XfException.class, () -> service.reassign(PLAN_ID, dto(NEW_TRUCK, NEW_DRIVER, null)));
+    }
+
+    // ==================== listActiveReassignTasks（第 8 步编排数据源） ====================
+
+    @Test
+    @DisplayName("受影响任务查询：按车命中，带出任务状态与货单ID")
+    void shouldListActiveTasksByTruck() {
+        WorkLoadPlan plan = planMapper.selectById(PLAN_ID);
+        plan.setStatus(2); // CONFIRMED
+        plan.setTransportLineId(55L);
+        plan.setTripsId(66L);
+        plan.setTruckTypeId(77L);
+        plan.setStartOrgId(11L);
+        plan.setEndOrgId(22L);
+        when(planMapper.selectList(any())).thenReturn(java.util.List.of(plan));
+
+        WorkLoadPlanOrder o1 = new WorkLoadPlanOrder();
+        o1.setPlanId(PLAN_ID);
+        o1.setOrderId(8001L);
+        WorkLoadPlanOrder o2 = new WorkLoadPlanOrder();
+        o2.setPlanId(PLAN_ID);
+        o2.setOrderId(8002L);
+        when(orderMapper.selectList(any())).thenReturn(java.util.List.of(o1, o2));
+
+        var views = service.listActiveReassignTasks(OLD_TRUCK, null);
+
+        assertEquals(1, views.size());
+        var view = views.get(0);
+        assertEquals(PLAN_ID, view.getPlanId());
+        assertEquals(TASK_ID, view.getTaskId());
+        assertEquals(55L, view.getTransportLineId());
+        assertEquals(OLD_TRUCK, view.getTruckId());
+        assertEquals(2, view.getOrderIds().size());
+    }
+
+    @Test
+    @DisplayName("受影响任务查询：任务已完成/已取消不进列表（货已离手）")
+    void shouldExcludeFinishedTask() {
+        WorkLoadPlan plan = planMapper.selectById(PLAN_ID);
+        plan.setStatus(2);
+        when(planMapper.selectList(any())).thenReturn(java.util.List.of(plan));
+
+        TaskTransport task = taskMapper.selectById(TASK_ID);
+        task.setStatus(TransportTaskStatus.COMPLETED.getCode());
+
+        assertTrue(service.listActiveReassignTasks(OLD_TRUCK, null).isEmpty());
+        verify(orderMapper, never()).selectList(any());
+    }
+
+    @Test
+    @DisplayName("受影响任务查询：两个ID都空返回空列表，不查库")
+    void shouldReturnEmptyWhenNoIdGiven() {
+        assertTrue(service.listActiveReassignTasks(null, null).isEmpty());
+        verify(planMapper, never()).selectList(any());
     }
 }

@@ -2,6 +2,9 @@ package com.itxinfei.logistics.service.loadplan;
 
 import com.itxinfei.logistics.DTO.LoadPlanReassignDTO;
 import com.itxinfei.logistics.DTO.ReassignResultDTO;
+import com.itxinfei.logistics.DTO.ReassignTaskView;
+
+import java.util.List;
 
 /**
  * 配载改派服务（《85》批 16 · CAP-02 车辆司机状态联动）
@@ -26,4 +29,16 @@ public interface ILoadPlanReassignService {
      * @throws com.itxinfei.logistics.common.exception.XfException 参数非法（方案不存在、目标车为空等）
      */
     ReassignResultDTO reassign(Long planId, LoadPlanReassignDTO dto);
+
+    /**
+     * 查某车辆/司机名下「仍可改派」的任务视图（供 dispatch 自动改派编排使用）。
+     *
+     * <p>只返回方案状态 DRAFT/CONFIRMED/LOADING、且运输任务 PENDING/PROCESSING/CONFIRM 的记录；
+     * SEALED 起不进列表。truckId 与 driverId 至少传一个，两者都传时取并集（车辆维度为主）。</p>
+     *
+     * @param truckId  车辆ID（可空）
+     * @param driverId 司机ID（可空）
+     * @return 受影响任务视图，无则空列表
+     */
+    List<ReassignTaskView> listActiveReassignTasks(Long truckId, Long driverId);
 }

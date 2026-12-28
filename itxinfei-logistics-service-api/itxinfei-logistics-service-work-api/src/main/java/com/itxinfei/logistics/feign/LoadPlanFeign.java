@@ -92,4 +92,20 @@ public interface LoadPlanFeign {
      */
     @PostMapping("/{id}/reassign")
     Result reassign(@PathVariable("id") Long id, @RequestBody LoadPlanReassignDTO dto);
+
+    /**
+     * 受影响可改派任务查询（《85》批 16 自动改派编排用，内部端点无身份校验）。
+     *
+     * <p>MQ 消费线程没有 userid 头，走不了 {@code denyIfNoIdentity}，故与
+     * {@code /transport-task/internal/**} 同惯例提供 internal 版本。</p>
+     */
+    @GetMapping("/internal/reassign-tasks")
+    Result reassignTasks(@RequestParam(value = "truckId", required = false) Long truckId,
+                         @RequestParam(value = "driverId", required = false) Long driverId);
+
+    /**
+     * 内部改派：与 {@link #reassign} 同语义，但不校验用户身份（自动链路无登录态）。
+     */
+    @PostMapping("/internal/reassign/{id}")
+    Result internalReassign(@PathVariable("id") Long id, @RequestBody LoadPlanReassignDTO dto);
 }
