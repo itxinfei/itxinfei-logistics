@@ -1,1 +1,0 @@
-import{Lo as e,js as t}from"./index.5P7ixCk5.js";function n(){let n=t([]);return{selectedIds:n,selectedCount:e(()=>n.value.length),hasSelection:e(()=>n.value.length>0),handleSelectionChange:function(e){n.value=e.flatMap(e=>e.id===void 0||e.id===null?[]:[e.id])},clearSelection:function(){n.value=[]},isSelected:function(e){return n.value.includes(e)}}}export{n as t};
