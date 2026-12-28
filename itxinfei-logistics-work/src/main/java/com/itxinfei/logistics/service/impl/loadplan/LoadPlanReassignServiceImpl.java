@@ -140,6 +140,8 @@ public class LoadPlanReassignServiceImpl implements ILoadPlanReassignService {
         taskUpdate.eq(TaskTransport::getId, taskId)
                 .set(TaskTransport::getTruckId, newTruckId)
                 .set(TaskTransport::getReassignPending, 0)
+                // 挂起三件套一并清零：自动改派已完成，pause_reason 留着会让调度误以为还有待处理挂起
+                .set(TaskTransport::getPauseReason, null)
                 .set(TaskTransport::getGraceUntil, null)
                 .set(TaskTransport::getUpdateTime, now);
         taskTransportMapper.update(null, taskUpdate);
@@ -173,6 +175,9 @@ public class LoadPlanReassignServiceImpl implements ILoadPlanReassignService {
             job.setEndOrgId(task.getEndOrgId());
             job.setPlanDepartureTime(task.getPlanDepartureTime());
             job.setStatus(DriverJobStatus.PENDING.getCode());
+            // 本表无自动填充（未配 MetaObjectHandler），内部建单入口须自带时间，否则落库为 NULL
+            job.setCreateTime(now);
+            job.setUpdateTime(now);
             driverJobMapper.insert(job);
             newJobId = job.getId();
         }
