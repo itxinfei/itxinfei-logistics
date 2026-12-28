@@ -8,6 +8,7 @@ import com.itxinfei.logistics.DTO.LoadPlanAdjustDTO;
 import com.itxinfei.logistics.DTO.LoadPlanConfirmDTO;
 import com.itxinfei.logistics.DTO.LoadPlanDTO;
 import com.itxinfei.logistics.DTO.LoadPlanQueryDTO;
+import com.itxinfei.logistics.DTO.LoadPlanReassignDTO;
 import com.itxinfei.logistics.DTO.LoadPlanScanDTO;
 import com.itxinfei.logistics.DTO.LoadPlanSealDTO;
 import com.itxinfei.logistics.DTO.OrgDTO;
@@ -166,6 +167,18 @@ public class ManagerLoadPlanController {
     @SaCheckPermission("loadplan:operate")
     public Result adjust(@PathVariable("id") Long id, @RequestBody LoadPlanAdjustDTO dto) {
         return loadPlanFeign.adjust(id, dto);
+    }
+
+    /**
+     * 人工改派（换车／换人）。与 {@link #adjust} 的分工：adjust 只用于未配载完成前的常规调整，
+     * 本接口面向「车/人异常」场景——含已装车与在途任务，由调度填明原因码后强制改绑，
+     * WORK 侧落库并写合规留痕（TYPE_REASSIGN）。
+     */
+    @Operation(summary = "人工改派（换车/换人；在途需填原因码并留痕）")
+    @PostMapping("/{id}/reassign")
+    @SaCheckPermission("loadplan:operate")
+    public Result reassign(@PathVariable("id") Long id, @RequestBody LoadPlanReassignDTO dto) {
+        return loadPlanFeign.reassign(id, dto);
     }
 
     @Operation(summary = "异常件人工豁免")

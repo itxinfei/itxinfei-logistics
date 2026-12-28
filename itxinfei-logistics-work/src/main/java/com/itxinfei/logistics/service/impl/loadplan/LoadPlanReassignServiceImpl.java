@@ -9,28 +9,30 @@ import com.itxinfei.logistics.entity.TaskTransport;
 import com.itxinfei.logistics.entity.loadplan.WorkLoadPlan;
 import com.itxinfei.logistics.enums.driverjob.DriverJobStatus;
 import com.itxinfei.logistics.enums.loadplan.LoadPlanStatus;
-import com.itxinfei.logistics.enums.transporttask.TransportTaskStatus;
+import com.itxinfei.logistics.feign.DecisionLogFeign;
 import com.itxinfei.logistics.mapper.DriverJobMapper;
 import com.itxinfei.logistics.mapper.TaskTransportMapper;
 import com.itxinfei.logistics.mapper.loadplan.WorkLoadPlanMapper;
 import com.itxinfei.logistics.service.loadplan.ILoadPlanReassignService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Set;
 
 /**
  * 配载改派服务实现（《85》批 16 · CAP-02 车辆司机状态联动）
  *
- * <p>判定原则：<b>货物一旦上车，系统不做无声换车</b>。</p>
+ * <p>判定原则：<b>人工改派是带原因的显式动作</b>——自动链路对在途保守挂起，
+ * 本入口允许调度填明原因码后强制改绑（含已装车／在途），责任由合规留痕承担。</p>
  * <ul>
- *   <li>DRAFT / CONFIRMED 且任务未发车 → 直接改绑（任务车 + 方案车/司机 + 作业单三处同事务）</li>
- *   <li>LOADING 已扫码装车、或任务在途（PROCESSING）→ 只置 {@code reassign_pending} +
- *       {@code pause_reason} 返回 {@code NEED_MANUAL}，由调度异常单人工接管</li>
+ *   <li>DRAFT / CONFIRMED / LOADING（已装车）/ 任务 PROCESSING（在途）→ 执行改绑
+ *       （任务车 + 方案车/司机 + 作业单三处同事务），必须携带白名单原因码</li>
  *   <li>SEALED / UNLOADED / DEPARTED / CANCELLED → 跳过（货已离手，历史态）</li>
+ *   <li>成功后经 {@link DecisionLogFeign} 写合规留痕（{@code TYPE_REASSIGN}，bizId＝任务id）；
+ *       留痕失败只告警，不回滚改派</li>
  * </ul>
  *
  * <p>幂等：目标车辆与当前一致且未指定新司机时返回 {@code SKIPPED_NO_CHANGE}，不重复建作业单。
@@ -43,12 +45,20 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class LoadPlanReassignServiceImpl implements ILoadPlanReassignService {
 
-    /** pause_reason 列宽 varchar(64)，超长截断而不是报错 */
-    private static final int PAUSE_REASON_MAX = 64;
+    /** 决策留痕业务类型，须与 oms 的 {@code DecisionLog.TYPE_REASSIGN} 一致 */
+    private static final String TYPE_REASSIGN = "REASSIGN";
+
+    /**
+     * 改派原因码白名单，须与 oms {@code DecisionLogServiceImpl#REASON_ENUMS[TYPE_REASSIGN]} 一致；
+     * 任一侧改动都要同步，否则留痕侧会以「枚举理由非法」拒收。
+     */
+    private static final Set<String> REASON_ENUMS = Set.of(
+            "VEHICLE_FAULT", "DRIVER_OFFLINE", "CUSTOMER_REQUEST", "SCHEDULE_CONFLICT");
 
     private final WorkLoadPlanMapper workLoadPlanMapper;
     private final TaskTransportMapper taskTransportMapper;
     private final DriverJobMapper driverJobMapper;
+    private final DecisionLogFeign decisionLogFeign;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -86,24 +96,18 @@ public class LoadPlanReassignServiceImpl implements ILoadPlanReassignService {
                     "方案尚未绑定运输任务，无需改派");
         }
 
-        // 状态门禁 ③：已扫码装车 / 任务在途 —— 不静默换车，挂起转人工
-        boolean onTheWay = LoadPlanStatus.LOADING.getCode().equals(status)
-                || TransportTaskStatus.PROCESSING.getCode().equals(task.getStatus());
-        if (onTheWay) {
-            markPendingManual(task, dto.getReason());
-            String code = LoadPlanStatus.LOADING.getCode().equals(status)
-                    ? "PLAN_LOADING" : "TASK_PROCESSING";
-            log.warn("[配载改派] 方案[{}]任务[{}]已在途/已装车，转人工处理", plan.getPlanNo(), taskId);
-            return ReassignResultDTO.of(ReassignResultDTO.NEED_MANUAL, code, planId,
-                    "货物已上车，需人工改派");
-        }
-
-        // 幂等：目标车辆与原车相同且未换人
+        // 幂等：目标车辆与原车相同且未换人（先判，避免重复请求也要求填原因码）
         boolean sameTruck = dto.getTruckId().equals(task.getTruckId());
         boolean sameDriver = dto.getDriverId() == null || dto.getDriverId().equals(plan.getDriverId());
         if (sameTruck && sameDriver) {
             return ReassignResultDTO.of(ReassignResultDTO.SKIPPED_NO_CHANGE, "SAME_TRUCK_AND_DRIVER", planId,
                     "目标车辆/司机与当前一致，视为重复请求");
+        }
+
+        // 原因码必填且须在白名单内（仅在状态可改时才要求，SKIPPED_* 不受影响）
+        String reasonEnum = dto.getReasonEnum() == null ? "" : dto.getReasonEnum().trim();
+        if (!REASON_ENUMS.contains(reasonEnum)) {
+            throw new XfException("改派原因码非法，须为：" + REASON_ENUMS, 400);
         }
 
         return doRebind(plan, task, dto);
@@ -173,19 +177,26 @@ public class LoadPlanReassignServiceImpl implements ILoadPlanReassignService {
         r.setNewJobId(newJobId);
         log.warn("[配载改派] 方案[{}]任务[{}]已改绑：车 {}→{}，司机 {}→{}，作废作业单 {} 条，新作业单 {}",
                 plan.getPlanNo(), taskId, oldTruckId, newTruckId, oldDriverId, newDriverId, closed, newJobId);
+        recordDecisionLog(taskId, dto, oldTruckId, newTruckId, oldDriverId, newDriverId);
         return r;
     }
 
     /**
-     * 在途/已装车：置挂起标志，供调度异常单与页面查看；不碰车与人。
+     * 写合规留痕（{@code TYPE_REASSIGN}，bizId＝运输任务id）。
+     *
+     * <p>留痕是旁路：oms 抖动或校验不过时只告警，不回滚改派结果——改派已在途/已装车场景下
+     * 往往比留痕更紧要，但留痕失败会被 oms 侧日志与本条 warn 双重暴露。</p>
      */
-    private void markPendingManual(TaskTransport task, String reason) {
-        LocalDateTime now = LocalDateTime.now();
-        LambdaUpdateWrapper<TaskTransport> update = new LambdaUpdateWrapper<>();
-        update.eq(TaskTransport::getId, task.getId())
-                .set(TaskTransport::getReassignPending, 1)
-                .set(TaskTransport::getPauseReason, StringUtils.left(StringUtils.trimToEmpty(reason), PAUSE_REASON_MAX))
-                .set(TaskTransport::getUpdateTime, now);
-        taskTransportMapper.update(null, update);
+    private void recordDecisionLog(Long taskId, LoadPlanReassignDTO dto,
+                                    Long oldTruckId, Long newTruckId, Long oldDriverId, Long newDriverId) {
+        try {
+            String detail = String.format("任务%d改派：车 %s→%s，司机 %s→%s；原因码 %s，补充：%s",
+                    taskId, oldTruckId, newTruckId, oldDriverId, newDriverId,
+                    dto.getReasonEnum(), dto.getReason() == null ? "-" : dto.getReason());
+            decisionLogFeign.apply(TYPE_REASSIGN, taskId, dto.getReasonEnum().trim(), detail);
+        } catch (Exception e) {
+            log.warn("[配载改派] 合规留痕失败（不影响改派结果）: taskId={}, err={}", taskId, e.getMessage());
+        }
     }
+
 }

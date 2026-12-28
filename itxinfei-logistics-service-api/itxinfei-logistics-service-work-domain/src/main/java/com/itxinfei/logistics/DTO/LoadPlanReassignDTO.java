@@ -25,6 +25,11 @@ public class LoadPlanReassignDTO implements Serializable {
     @Schema(description = "目标司机ID（选填；为空表示只换车、沿用方案现司机）")
     private Long driverId;
 
-    @Schema(description = "改派原因（自由文本，落 pause_reason，最长 64 字符）")
+    @Schema(description = "改派原因码（必填，白名单：VEHICLE_FAULT 车辆故障 / DRIVER_OFFLINE 司机离线 / "
+            + "CUSTOMER_REQUEST 客户诉求 / SCHEDULE_CONFLICT 计划冲突；与 oms 留痕枚举一致）",
+            requiredMode = Schema.RequiredMode.REQUIRED)
+    private String reasonEnum;
+
+    @Schema(description = "改派原因补充说明（选填，自由文本，随留痕 detail 入库）")
     private String reason;
 }
