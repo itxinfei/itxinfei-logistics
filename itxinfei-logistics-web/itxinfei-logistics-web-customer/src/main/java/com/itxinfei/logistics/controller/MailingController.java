@@ -433,13 +433,18 @@ public class MailingController {
         log.info("自取核销 id:{}", id);
         // 归属校验唯一入口：非本人订单直接拒绝（订单不存在 400 / 越权 403）
         orderAccess.requireOwned(id);
-        // 取件码：入库时生成，须与订单一致（VLG-03 补强）；后端返回的 400 消息透传给客户端提示
+        // 取件码 + 手机尾号：客户自取为双因子，缺一不可（A-6 /《108》§3.2.1，2026-12-28 拍板强制）
         String pickupCode = body == null ? null : body.get("pickupCode");
+        String phoneSuffix = body == null ? null : body.get("phoneSuffix");
+        if (phoneSuffix == null || phoneSuffix.trim().isEmpty()) {
+            return Result.error(400, "请填写收件人手机号后 4 位");
+        }
         Map<String, String> verifyBody = new java.util.HashMap<>();
         verifyBody.put("verifierId", RequestContext.getUserId());
         if (pickupCode != null) {
             verifyBody.put("pickupCode", pickupCode.trim());
         }
+        verifyBody.put("phoneSuffix", phoneSuffix.trim());
         Result verifyResult = orderFeign.verifyPickupArrive(id, verifyBody);
         if (verifyResult == null || !"0".equals(String.valueOf(verifyResult.get("code")))) {
             log.error("自取核销失败: id={}, result={}", id, verifyResult);

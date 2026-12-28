@@ -1,0 +1,84 @@
+package com.itxinfei.logistics.feign;
+
+import com.itxinfei.logistics.DTO.OutletArrivalDTO;
+import com.itxinfei.logistics.DTO.OutletExceptionCmd;
+import com.itxinfei.logistics.DTO.OutletStatsDTO;
+import com.itxinfei.logistics.common.utils.PageResponse;
+import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.feign.fallback.OutletOmsFeignFallback;
+import io.swagger.v3.oas.annotations.Hidden;
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.List;
+
+/**
+ * 自提点 Feign 契约（A-6 /《108》§4.2）——目标 oms。
+ *
+ * <p>命名刻意带 {@code Oms} 后缀：auth-api 已有同名 {@code OutletFeign}
+ * （指向 auth 的库存端点 {@code /internal/outlet}），同包同名会冲突，故本契约独立命名。</p>
+ *
+ * <p>调用 oms 内部端点 {@code /outlet/internal/**}（不经网关）。日期参数统一用
+ * ISO 字符串 {@code yyyy-MM-dd}，服务端按 {@code LocalDate} 绑定。</p>
+ *
+ * @author itxinfei
+ * @since 2026-12-28
+ */
+@FeignClient(value = "itxinfei-logistics-oms", fallback = OutletOmsFeignFallback.class, path = "/outlet")
+@Hidden
+public interface OutletOmsFeign {
+
+    /**
+     * 客户端「我的到件」：服务端按会员反查网点。
+     */
+    @GetMapping("/internal/customer/{memberId}/arrivals")
+    PageResponse<OutletArrivalDTO> customerArrivals(@PathVariable("memberId") String memberId,
+                                                     @RequestParam(value = "statusList", required = false) List<Integer> statusList,
+                                                     @RequestParam(value = "page", defaultValue = "1") Integer page,
+                                                     @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize);
+
+    /**
+     * 本网点到货分页。
+     */
+    @GetMapping("/internal/{orgId}/arrivals")
+    PageResponse<OutletArrivalDTO> arrivals(@PathVariable("orgId") Long orgId,
+                                             @RequestParam(value = "statusList", required = false) List<Integer> statusList,
+                                             @RequestParam(value = "page", defaultValue = "1") Integer page,
+                                             @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize);
+
+    /**
+     * 核销统计（start/end 可空=当天）。
+     */
+    @GetMapping("/internal/{orgId}/stats")
+    OutletStatsDTO stats(@PathVariable("orgId") Long orgId,
+                         @RequestParam(value = "start", required = false) String start,
+                         @RequestParam(value = "end", required = false) String end);
+
+    /**
+     * 拒收登记。
+     */
+    @PostMapping("/internal/{orderId}/reject")
+    Result reject(@PathVariable("orderId") String orderId, @RequestBody(required = false) OutletExceptionCmd cmd);
+
+    /**
+     * 退回触发。
+     */
+    @PostMapping("/internal/{orderId}/return-trigger")
+    Result returnTrigger(@PathVariable("orderId") String orderId, @RequestBody(required = false) OutletExceptionCmd cmd);
+
+    /**
+     * 改址请求。
+     */
+    @PostMapping("/internal/{orderId}/redirect")
+    Result redirect(@PathVariable("orderId") String orderId, @RequestBody(required = false) OutletExceptionCmd cmd);
+
+    /**
+     * 破损登记，返回工单号。
+     */
+    @PostMapping("/internal/{orderId}/damage")
+    Result damage(@PathVariable("orderId") String orderId, @RequestBody(required = false) OutletExceptionCmd cmd);
+}

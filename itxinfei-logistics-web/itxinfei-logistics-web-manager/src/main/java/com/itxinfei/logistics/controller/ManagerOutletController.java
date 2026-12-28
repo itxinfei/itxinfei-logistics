@@ -2,13 +2,16 @@ package com.itxinfei.logistics.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.feign.OutletOmsFeign;
 import com.itxinfei.logistics.feign.outlet.OutletAggregatorFeign;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -28,10 +31,25 @@ public class ManagerOutletController {
     @Autowired
     private OutletAggregatorFeign outletAggregatorFeign;
 
+    @Autowired
+    private OutletOmsFeign outletFeign;
+
     @Operation(summary = "三级网点库存汇总树")
     @GetMapping("/summary")
     @SaCheckPermission("sys:outlet:list")
     public Result summary() {
         return Result.ok().put("data", outletAggregatorFeign.summary());
+    }
+
+    /**
+     * 自提核销统计（A-6 /《108》§3.4）：start/end 为 ISO 日期，缺省按当天。
+     */
+    @Operation(summary = "自提核销统计（A-6）")
+    @GetMapping("/{orgId}/stats")
+    @SaCheckPermission("sys:outlet:list")
+    public Result stats(@PathVariable("orgId") Long orgId,
+                        @RequestParam(value = "start", required = false) String start,
+                        @RequestParam(value = "end", required = false) String end) {
+        return Result.ok().put("data", outletFeign.stats(orgId, start, end));
     }
 }
