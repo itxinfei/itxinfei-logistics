@@ -110,4 +110,18 @@ public class TransportTaskFeignFallback implements TransportTaskFeign {
                 thresholdMinutes, limit);
         return Collections.emptyList();
     }
+
+    @Override
+    public List<Map<String, Object>> reassignOverdue(Integer limit) {
+        // 降级为空列表：本轮不转人工，下轮 cron 重试；本地无从得知哪些任务宽限期到期
+        log.warn("远程调用 itxinfei-logistics-work 失败: reassignOverdue(limit={}), 返回空列表", limit);
+        return Collections.emptyList();
+    }
+
+    @Override
+    public Result reassignHandover(Long id) {
+        // 必须显式失败：调用方据此判断"本单是否已转人工"，误判成功会让该单再无人跟进
+        log.warn("远程调用 itxinfei-logistics-work 失败: reassignHandover({}), 未标记转人工", id);
+        return Result.error(503, "itxinfei-logistics-work 不可用，转人工标记失败");
+    }
 }

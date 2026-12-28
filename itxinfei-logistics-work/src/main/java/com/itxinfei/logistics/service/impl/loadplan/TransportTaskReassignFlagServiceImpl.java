@@ -39,6 +39,13 @@ public class TransportTaskReassignFlagServiceImpl implements ITransportTaskReass
     /** pause_reason 列宽 varchar(64) */
     private static final int PAUSE_REASON_MAX = 64;
 
+    /**
+     * 在途换人宽限时长（分钟）。仅用于「司机离岗」：给司机留返岗缓冲，
+     * 到期仍未恢复由 dispatch 定时任务转人工（登记调度异常单）。
+     * 车辆故障/停用不走宽限——车不会自己恢复，直接等人工。
+     */
+    private static final long REASSIGN_GRACE_MINUTES = 30L;
+
     private final TaskTransportMapper taskTransportMapper;
     private final DriverJobMapper driverJobMapper;
 
@@ -91,8 +98,9 @@ public class TransportTaskReassignFlagServiceImpl implements ITransportTaskReass
             return 0;
         }
         // truckIdHint 只作收窄条件：作业单上没有车辆字段，无法据此精确定位，
-        // 故以「司机的在途任务」为准， hint 用于排除同司机在其他车上的并行任务
-        int rows = pauseByTaskIds(taskIds, truckIdHint, reason);
+        // 故以「司机的在途任务」为准，hint 用于排除同司机在其他车上的并行任务。
+        // 司机离岗给 30 分钟宽限（withGrace=true），到期未返岗转人工。
+        int rows = pauseByTaskIds(taskIds, truckIdHint, reason, true);
         log.warn("[改派挂起] 司机[{}]下班/停用，在途任务 {} 个，挂起 {} 个（hint 车={}）",
                 driverId, taskIds.size(), rows, truckIdHint);
         return rows;
@@ -152,15 +160,22 @@ public class TransportTaskReassignFlagServiceImpl implements ITransportTaskReass
 
     /**
      * 按任务ID批量挂起（司机维度）；truckIdHint 非空时只处理挂在该车上的任务。
+     *
+     * @param withGrace true＝写 grace_until=now+30min（司机离岗宽限，到期未返岗转人工）
      */
-    private int pauseByTaskIds(List<Long> taskIds, Long truckIdHint, String reason) {
+    private int pauseByTaskIds(List<Long> taskIds, Long truckIdHint, String reason, boolean withGrace) {
+        LocalDateTime now = LocalDateTime.now();
         LambdaUpdateWrapper<TaskTransport> update = new LambdaUpdateWrapper<>();
         update.in(TaskTransport::getId, taskIds)
                 .in(TaskTransport::getStatus, activeTaskStatuses())
                 .eq(TaskTransport::getReassignPending, 0)
                 .set(TaskTransport::getReassignPending, 1)
                 .set(TaskTransport::getPauseReason, StringUtils.left(StringUtils.trimToEmpty(reason), PAUSE_REASON_MAX))
-                .set(TaskTransport::getUpdateTime, LocalDateTime.now());
+                .set(TaskTransport::getUpdateTime, now);
+        // 只在需要时写宽限：重复挂起已被 reassign_pending=0 条件挡住，这里 set null 也不会误清
+        if (withGrace) {
+            update.set(TaskTransport::getGraceUntil, now.plusMinutes(REASSIGN_GRACE_MINUTES));
+        }
         if (truckIdHint != null) {
             update.eq(TaskTransport::getTruckId, truckIdHint);
         }

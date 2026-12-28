@@ -124,4 +124,25 @@ public interface TransportTaskFeign {
     @GetMapping("/transport-task/internal/eta-overdue")
     List<Map<String, Object>> etaOverdue(@RequestParam(name = "thresholdMinutes", required = false) Long thresholdMinutes,
                                          @RequestParam(name = "limit", required = false) Integer limit);
+
+    /**
+     * 改派宽限到期扫描（《85》批 16 第 9 步，dispatch 定时任务专用）。
+     *
+     * <p>只回登记异常单所需的最小字段集：taskId / truckId / startOrgId / endOrgId /
+     * pauseReason / graceUntil / orderIds。</p>
+     *
+     * @param limit 单次上限，空则按 500 兜底
+     * @return 到期未返岗的挂起任务
+     */
+    @GetMapping("/transport-task/internal/reassign-overdue")
+    List<Map<String, Object>> reassignOverdue(@RequestParam(name = "limit", required = false) Integer limit);
+
+    /**
+     * 标记某任务的宽限期已处理（清空 grace_until），避免下轮重复扫描/重复登记。
+     *
+     * @param id 运输任务id
+     * @return data=true 表示确有更新；幂等，重复调用为 false
+     */
+    @PostMapping("/transport-task/internal/reassign-handover/{id}")
+    Result reassignHandover(@PathVariable(name = "id") Long id);
 }

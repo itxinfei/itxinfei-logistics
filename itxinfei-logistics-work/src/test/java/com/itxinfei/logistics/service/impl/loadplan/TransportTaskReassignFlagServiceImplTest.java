@@ -17,6 +17,7 @@ import org.mockito.ArgumentCaptor;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -95,10 +96,22 @@ class TransportTaskReassignFlagServiceImplTest {
         verify(taskMapper).update(any(), captor.capture());
         String sqlSet = captor.getValue().getSqlSet();
         assertTrue(sqlSet.contains("reassign_pending"), sqlSet);
+        // 只有司机离岗走宽限：到期未返岗由 dispatch 扫描转人工
+        assertTrue(sqlSet.contains("grace_until"), sqlSet);
         // truck_id 是 where 条件（hint 收窄），不在 set 片段里
         String where = ((com.baomidou.mybatisplus.core.conditions.AbstractWrapper<?, ?, ?>) captor.getValue())
                 .getSqlSegment();
         assertTrue(where.contains("truck_id"), where);
+    }
+
+    @Test
+    @DisplayName("按车挂起：不写宽限——车辆故障没有「返岗」语义，直接等人工")
+    void shouldNotWriteGraceForTruck() {
+        service.pauseByTruck(100L, "车辆故障");
+
+        ArgumentCaptor<Wrapper<TaskTransport>> captor = ArgumentCaptor.forClass(Wrapper.class);
+        verify(taskMapper).update(any(), captor.capture());
+        assertFalse(captor.getValue().getSqlSet().contains("grace_until"), captor.getValue().getSqlSet());
     }
 
     @Test

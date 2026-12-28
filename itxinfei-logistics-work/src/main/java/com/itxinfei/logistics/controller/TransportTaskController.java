@@ -9,6 +9,7 @@ import com.itxinfei.logistics.entity.TransportOrderTask;
 import com.itxinfei.logistics.enums.transporttask.TransportTaskStatus;
 import com.itxinfei.logistics.service.ITaskTransportService;
 import com.itxinfei.logistics.service.ITransportOrderTaskService;
+import com.itxinfei.logistics.service.loadplan.ITransportTaskReassignGraceService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +37,8 @@ public class TransportTaskController {
     private ITaskTransportService taskTransportService;
     @Autowired
     private ITransportOrderTaskService transportOrderTaskService;
+    @Autowired
+    private ITransportTaskReassignGraceService transportTaskReassignGraceService;
 
     /**
      * 新增运输任务
@@ -295,5 +298,33 @@ public class TransportTaskController {
             data.add(row);
         }
         return data;
+    }
+
+    /**
+     * 改派宽限到期扫描（《85》批 16 第 9 步，itxinfei-logistics-dispatch 定时任务专用）。
+     *
+     * <p>捞「司机离岗已挂起、且 grace_until 已到期」的任务，供 dispatch 逐单登记调度异常单
+     * 转人工。返回字段含登记所需的机构与货单：taskId / truckId / startOrgId / endOrgId /
+     * pauseReason / graceUntil / orderIds。</p>
+     *
+     * @param limit 单次上限，空则按 500 兜底
+     * @return 到期未返岗的挂起任务
+     */
+    @GetMapping("/internal/reassign-overdue")
+    public List<Map<String, Object>> reassignOverdue(@RequestParam(name = "limit", required = false) Integer limit) {
+        return transportTaskReassignGraceService.listOverdue(LocalDateTime.now(), limit);
+    }
+
+    /**
+     * 标记某任务宽限期已处理（清 grace_until），避免下一轮重复扫描与重复登记。
+     *
+     * <p>幂等：只影响 grace_until 非空的挂起行；已处理过或已被人工改派清掉的返回 data=false。</p>
+     *
+     * @param id 运输任务id
+     * @return data=true 表示确有更新
+     */
+    @PostMapping("/internal/reassign-handover/{id}")
+    public Result reassignHandover(@PathVariable("id") Long id) {
+        return Result.ok().put("data", transportTaskReassignGraceService.markHandoverDone(id));
     }
 }
