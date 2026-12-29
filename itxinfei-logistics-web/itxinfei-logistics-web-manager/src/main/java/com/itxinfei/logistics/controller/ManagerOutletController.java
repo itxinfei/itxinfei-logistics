@@ -52,4 +52,21 @@ public class ManagerOutletController {
                         @RequestParam(value = "end", required = false) String end) {
         return Result.ok().put("data", outletFeign.stats(orgId, start, end));
     }
+
+    /**
+     * 自提到货明细（A-6 /《108》§3.4，**只读**）：管理端网点作业页。
+     *
+     * <p>异常登记（拒收/退回/改址/破损）不在管理端开放——那四类要求登录用户绑定本网点
+     * （oms 侧强制校验 operatorOrgId == pickup_org_id），故写端点只挂在 web-courier。
+     * 本端点仅按 orgId 查询，供镇/县看到货与核销进度。</p>
+     */
+    @Operation(summary = "自提到货明细分页（A-6，只读）")
+    @GetMapping("/{orgId}/arrivals")
+    @SaCheckPermission("sys:outlet:list")
+    public Result arrivals(@PathVariable("orgId") Long orgId,
+                          @RequestParam(value = "statusList", required = false) List<Integer> statusList,
+                          @RequestParam(value = "page", defaultValue = "1") Integer page,
+                          @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize) {
+        return Result.ok().put("data", outletFeign.arrivals(orgId, statusList, page, pageSize));
+    }
 }
