@@ -316,6 +316,21 @@ public class TransportTaskController {
     }
 
     /**
+     * 改派挂起中任务列表（《85》批 22 · 管理端「改派联动」面板专用）。
+     *
+     * <p>与 {@link #reassignOverdue} 同源，但<b>不限宽限是否到期</b>：未到期宽限、无宽限的
+     * 故障类挂起、以及已转人工待处理的都在内，供运营看全貌。{@code graceUntil} 为空即
+     * 「无宽限」或「已转人工」。</p>
+     *
+     * @param limit 单次上限，空则按 500 兜底
+     * @return 挂起中任务（taskId/truckId/起止机构/任务状态/原因/宽限时间/货单）
+     */
+    @GetMapping("/internal/reassign-pending")
+    public List<Map<String, Object>> reassignPending(@RequestParam(name = "limit", required = false) Integer limit) {
+        return transportTaskReassignGraceService.listPendingManual(limit);
+    }
+
+    /**
      * 标记某任务宽限期已处理（清 grace_until），避免下一轮重复扫描与重复登记。
      *
      * <p>幂等：只影响 grace_until 非空的挂起行；已处理过或已被人工改派清掉的返回 data=false。</p>

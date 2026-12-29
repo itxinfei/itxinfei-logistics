@@ -124,4 +124,11 @@ public class TransportTaskFeignFallback implements TransportTaskFeign {
         log.warn("远程调用 itxinfei-logistics-work 失败: reassignHandover({}), 未标记转人工", id);
         return Result.error(503, "itxinfei-logistics-work 不可用，转人工标记失败");
     }
+
+    @Override
+    public List<Map<String, Object>> reassignPending(Integer limit) {
+        // 展示型查询：降级为空列表，前端呈现空态并提示重试，不编造挂起数据
+        log.warn("远程调用 itxinfei-logistics-work 失败: reassignPending(limit={}), 返回空列表", limit);
+        return Collections.emptyList();
+    }
 }

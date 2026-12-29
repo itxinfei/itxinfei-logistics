@@ -41,4 +41,17 @@ public interface ITransportTaskReassignGraceService {
      * @return 是否确有行被更新（含幂等：重复调用返回 false）
      */
     boolean markHandoverDone(Long taskId);
+
+    /**
+     * 列出所有「改派挂起中」的任务（供管理端改派联动面板展示）。
+     *
+     * <p>与 {@link #listOverdue} 同源同字段，差别只在筛选：本方法<b>不限宽限是否到期</b>
+     * （含未到期宽限与无宽限的故障类挂起），好让运营看到全貌；{@code graceUntil} 为空即
+     * 「无宽限」或「宽限已转人工」，配合 {@code reassignPending} 一同判断。</p>
+     *
+     * @param limit 单次上限，空/非正数按 {@link #DEFAULT_LIMIT} 兜底且不超过它
+     * @return 字段集：taskId / truckId / startOrgId / endOrgId / taskStatus / pauseReason /
+     *         graceUntil / orderIds
+     */
+    List<Map<String, Object>> listPendingManual(Integer limit);
 }

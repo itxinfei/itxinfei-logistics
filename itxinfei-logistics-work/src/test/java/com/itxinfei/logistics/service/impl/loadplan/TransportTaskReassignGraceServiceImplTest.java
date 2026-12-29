@@ -155,6 +155,62 @@ class TransportTaskReassignGraceServiceImplTest {
         verify(taskMapper, never()).update(any(), any());
     }
 
+    @Test
+    @DisplayName("挂起清单：不限宽限（无宽限/未到期都在内），按 grace_until 升序并带任务状态")
+    void shouldListAllPendingRegardlessOfGrace() {
+        TaskTransport noGrace = new TaskTransport();
+        noGrace.setId(9003L);
+        noGrace.setTruckId(101L);
+        noGrace.setStatus(2);
+        noGrace.setPauseReason("车辆故障");
+        noGrace.setGraceUntil(null);
+
+        TaskTransport notDue = new TaskTransport();
+        notDue.setId(9004L);
+        notDue.setTruckId(102L);
+        notDue.setStatus(1);
+        notDue.setPauseReason("司机离岗");
+        notDue.setGraceUntil(NOW.plusMinutes(10));
+
+        when(taskMapper.selectList(any())).thenReturn(List.of(noGrace, notDue));
+        WorkLoadPlanOrder order = new WorkLoadPlanOrder();
+        order.setTaskId(9003L);
+        order.setOrderId(666L);
+        when(orderMapper.selectList(any())).thenReturn(List.of(order));
+
+        List<Map<String, Object>> rows = service.listPendingManual(10);
+
+        assertEquals(2, rows.size());
+        assertEquals(9003L, rows.get(0).get("taskId"));
+        assertEquals(2, rows.get(0).get("taskStatus"));
+        assertEquals("车辆故障", rows.get(0).get("pauseReason"));
+        assertEquals(List.of(666L), rows.get(0).get("orderIds"));
+
+        ArgumentCaptor<Wrapper<TaskTransport>> captor = ArgumentCaptor.forClass(Wrapper.class);
+        verify(taskMapper).selectList(captor.capture());
+        String where = ((com.baomidou.mybatisplus.core.conditions.AbstractWrapper<?, ?, ?>) captor.getValue())
+                .getSqlSegment();
+        assertTrue(where.contains("reassign_pending"), where);
+        // 与 listOverdue 的差别只在筛选：这里不判到期，只按 grace_until 升序排
+        assertFalse(where.contains("grace_until <="), where);
+        assertTrue(where.contains("ORDER BY"), where);
+    }
+
+    @Test
+    @DisplayName("挂起清单：limit 空/超大一律夹到 500，合法值透传")
+    void shouldClampLimitForPendingManual() {
+        when(taskMapper.selectList(any())).thenReturn(List.of());
+
+        service.listPendingManual(null);
+        assertEquals("limit 500", lastLimit());
+
+        service.listPendingManual(9999);
+        assertEquals("limit 500", lastLimit());
+
+        service.listPendingManual(3);
+        assertEquals("limit 3", lastLimit());
+    }
+
     /** 取上一次 selectList wrapper 的 last(limit N) 片段。 */
     private String lastLimit() {
         ArgumentCaptor<Wrapper<TaskTransport>> captor = ArgumentCaptor.forClass(Wrapper.class);

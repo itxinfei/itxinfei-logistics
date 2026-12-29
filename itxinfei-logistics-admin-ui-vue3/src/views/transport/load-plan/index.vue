@@ -110,7 +110,8 @@
                     <el-dropdown-item v-if="row.status === LoadPlanStatus.SEALED" command="unseal">解封</el-dropdown-item>
                     <el-dropdown-item v-if="row.status === LoadPlanStatus.SEALED" command="departure">发车</el-dropdown-item>
                     <el-dropdown-item v-if="row.status === LoadPlanStatus.DEPARTED" command="arrival">到车</el-dropdown-item>
-                    <el-dropdown-item v-if="canCancel(row as LoadPlan)" command="cancel" divided>取消方案</el-dropdown-item>
+                    <el-dropdown-item v-if="canReassign(row as LoadPlan)" command="reassign" divided>人工改派</el-dropdown-item>
+                    <el-dropdown-item v-if="canCancel(row as LoadPlan)" command="cancel">取消方案</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
@@ -244,6 +245,98 @@
         </template>
       </div>
     </el-drawer>
+
+    <!-- 人工改派（《85》批 22）：换车/换人，原因码必填；WORK 侧强制改绑并写合规留痕 -->
+    <el-dialog
+      v-model="reassignVisible"
+      title="人工改派"
+      width="560px"
+      append-to-body
+      @closed="resetReassignForm"
+    >
+      <el-alert
+        type="warning"
+        :closable="false"
+        show-icon
+        title="改派将改写车辆/司机绑定并生成新作业单；装车中方案会强制改绑并记录合规留痕，请确认原因属实。"
+        class="lp-reassign__alert"
+      />
+      <div class="lp-reassign__current">
+        当前绑定：{{ reassignCurrent }}
+      </div>
+      <el-form :model="reassignForm" label-width="96px" class="lp-reassign__form">
+        <el-form-item label="目标车辆" required>
+          <el-select
+            v-model="reassignForm.truckId"
+            filterable
+            remote
+            clearable
+            reserve-keyword
+            placeholder="输入车牌搜索并选择"
+            :remote-method="searchReassignTrucks"
+            :loading="reassignTruckLoading"
+            class="lp-reassign__select"
+          >
+            <el-option
+              v-for="truck in reassignTruckOptions"
+              :key="truck.id"
+              :label="truck.licensePlate || truck.id"
+              :value="String(truck.id)"
+            >
+              <span>{{ truck.licensePlate || truck.id }}</span>
+              <span class="lp-reassign__option-meta">{{ truck.fleet?.name || truck.truckType?.name || "" }}</span>
+            </el-option>
+          </el-select>
+        </el-form-item>
+        <el-form-item label="目标司机">
+          <el-select
+            v-model="reassignForm.driverId"
+            filterable
+            remote
+            clearable
+            reserve-keyword
+            placeholder="输入姓名搜索；留空＝保留原司机"
+            :remote-method="searchReassignDrivers"
+            :loading="reassignDriverLoading"
+            class="lp-reassign__select"
+          >
+            <el-option
+              v-for="driver in reassignDriverOptions"
+              :key="driver.userId"
+              :label="driver.name || driver.userId"
+              :value="String(driver.userId)"
+            >
+              <span>{{ driver.name || driver.userId }}</span>
+              <span class="lp-reassign__option-meta">{{ driver.fleet?.name || "" }}</span>
+            </el-option>
+          </el-select>
+        </el-form-item>
+        <el-form-item label="改派原因" required>
+          <el-select v-model="reassignForm.reasonEnum" placeholder="请选择原因码" class="lp-reassign__select">
+            <el-option
+              v-for="item in REASSIGN_REASON_OPTIONS"
+              :key="item.value"
+              :value="item.value"
+              :label="item.label"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="补充说明">
+          <el-input
+            v-model="reassignForm.reason"
+            type="textarea"
+            :rows="3"
+            maxlength="200"
+            show-word-limit
+            placeholder="补充说明（选填，随留痕记录）"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="reassignVisible = false">取消</el-button>
+        <el-button type="primary" :loading="reassignSubmitting" @click="submitReassign">确认改派</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -260,6 +353,8 @@ import LoadPlanAPI, {
   type LoadPlan,
   type LoadPlanQuery,
 } from "@/api/load-plan";
+import TruckAPI, { type TruckRecord } from "@/api/truck";
+import DriverAPI, { type DriverRecord } from "@/api/driver";
 
 type TagType = "primary" | "success" | "info" | "warning" | "danger";
 
@@ -312,10 +407,23 @@ const canCancel = (row: LoadPlan) =>
 const canSeal = (row: LoadPlan) =>
   [LoadPlanStatus.CONFIRMED, LoadPlanStatus.LOADING].includes(row.status as LoadPlanStatus);
 
+/**
+ * 人工改派开放范围：待人工/已确认/装车中（与 WORK 侧门禁一致，已封签及之后不允许改）。
+ * 区别于自动链路——人工入口显式担责，靠原因码＋合规留痕约束。
+ */
+const canReassign = (row: LoadPlan) =>
+  [LoadPlanStatus.PENDING_MANUAL, LoadPlanStatus.CONFIRMED, LoadPlanStatus.LOADING].includes(
+    row.status as LoadPlanStatus
+  );
+
 /** 行内「更多」是否有可用动作（无权限时整列不渲染下拉，避免空按钮） */
 const hasRowActions = (row: LoadPlan) =>
   hasPerm("loadplan:operate") &&
-  (canSeal(row) || row.status === LoadPlanStatus.SEALED || row.status === LoadPlanStatus.DEPARTED || canCancel(row));
+  (canSeal(row) ||
+    canReassign(row) ||
+    row.status === LoadPlanStatus.SEALED ||
+    row.status === LoadPlanStatus.DEPARTED ||
+    canCancel(row));
 
 /** 操作列下拉统一分发；每个动作都复校验权限，等价于原按钮上的 v-hasPerm */
 const handleRowCommand = (command: string, row: LoadPlan) => {
@@ -332,6 +440,9 @@ const handleRowCommand = (command: string, row: LoadPlan) => {
       break;
     case "arrival":
       handleArrival(row);
+      break;
+    case "reassign":
+      openReassign(row);
       break;
     case "cancel":
       handleCancel(row);
@@ -549,6 +660,136 @@ async function handleCancel(row: LoadPlan) {
   await loadList();
 }
 
+// ===== 人工改派（《85》批 22）=====
+/** 原因码白名单与 WORK 侧 LoadPlanReassignDTO.REASON_ENUMS 对齐 */
+const REASSIGN_REASON_OPTIONS = [
+  { value: "VEHICLE_FAULT", label: "车辆故障" },
+  { value: "DRIVER_OFFLINE", label: "司机离岗" },
+  { value: "CUSTOMER_REQUEST", label: "客户要求" },
+  { value: "SCHEDULE_CONFLICT", label: "班次冲突" },
+];
+
+const reassignVisible = ref(false);
+const reassignSubmitting = ref(false);
+const reassignRow = ref<LoadPlan | null>(null);
+const reassignForm = ref<{
+  truckId: string;
+  driverId: string;
+  reasonEnum: string;
+  reason: string;
+}>({ truckId: "", driverId: "", reasonEnum: "", reason: "" });
+const reassignTruckOptions = ref<TruckRecord[]>([]);
+const reassignTruckLoading = ref(false);
+const reassignDriverOptions = ref<DriverRecord[]>([]);
+const reassignDriverLoading = ref(false);
+
+const reassignCurrent = computed(() => {
+  const row = reassignRow.value;
+  if (!row) return "-";
+  return `${row.licensePlate || row.truckId || "-"} / ${row.driverName || row.driverId || "-"}`;
+});
+
+function resetReassignForm() {
+  reassignForm.value = { truckId: "", driverId: "", reasonEnum: "", reason: "" };
+  reassignTruckOptions.value = [];
+  reassignDriverOptions.value = [];
+  reassignRow.value = null;
+}
+
+function openReassign(row: LoadPlan) {
+  reassignRow.value = row;
+  reassignForm.value = {
+    truckId: row.truckId ? String(row.truckId) : "",
+    driverId: row.driverId ? String(row.driverId) : "",
+    reasonEnum: "",
+    reason: "",
+  };
+  // 预置当前车/人为选项：远程搜索未触发时下拉不空白，且便于「只换司机」场景
+  reassignTruckOptions.value = row.truckId
+    ? [{ id: String(row.truckId), licensePlate: row.licensePlate } as unknown as TruckRecord]
+    : [];
+  reassignDriverOptions.value = row.driverId
+    ? [{ userId: String(row.driverId), name: row.driverName } as unknown as DriverRecord]
+    : [];
+  reassignVisible.value = true;
+}
+
+async function searchReassignTrucks(keyword: string) {
+  reassignTruckLoading.value = true;
+  try {
+    const res = await TruckAPI.page({
+      page: 1,
+      pageSize: 50,
+      licensePlate: keyword?.trim() || undefined,
+    });
+    reassignTruckOptions.value = res?.items ?? [];
+  } catch {
+    // 失败由拦截器统一提示，清空避免残留上次结果
+    reassignTruckOptions.value = [];
+  } finally {
+    reassignTruckLoading.value = false;
+  }
+}
+
+async function searchReassignDrivers(keyword: string) {
+  reassignDriverLoading.value = true;
+  try {
+    const res = await DriverAPI.page({
+      page: 1,
+      pageSize: 50,
+      name: keyword?.trim() || undefined,
+    });
+    reassignDriverOptions.value = res?.items ?? [];
+  } catch {
+    reassignDriverOptions.value = [];
+  } finally {
+    reassignDriverLoading.value = false;
+  }
+}
+
+/**
+ * 提交人工改派。WORK 侧 success 只代表调用成功，outcome 可能为 SKIPPED_*（状态不可改/
+ * 无任务/目标与原车相同），此时如实提示，不当成改派成功。
+ */
+async function submitReassign() {
+  const row = reassignRow.value;
+  if (!row) {
+    return;
+  }
+  if (!reassignForm.value.truckId) {
+    ElMessage.warning("请选择目标车辆");
+    return;
+  }
+  if (!reassignForm.value.reasonEnum) {
+    ElMessage.warning("请选择改派原因");
+    return;
+  }
+  reassignSubmitting.value = true;
+  let result: { outcome?: string; msg?: string } | undefined;
+  try {
+    result = (await LoadPlanAPI.reassign(row.id, {
+      truckId: reassignForm.value.truckId,
+      driverId: reassignForm.value.driverId || undefined,
+      reasonEnum: reassignForm.value.reasonEnum,
+      reason: reassignForm.value.reason || undefined,
+    })) as { outcome?: string; msg?: string } | undefined;
+  } catch {
+    return; // 失败由拦截器统一提示，保留弹窗供改参重试
+  } finally {
+    reassignSubmitting.value = false;
+  }
+  if (result?.outcome && result.outcome !== "REASSIGNED") {
+    ElMessage.warning(`未改绑：${result.msg || result.outcome}（可刷新后重试或改用其他目标车辆）`);
+    return;
+  }
+  ElMessage.success("改派成功");
+  reassignVisible.value = false;
+  await loadList();
+  if (detail.value?.id === row.id) {
+    await openDetail(row);
+  }
+}
+
 /** 异常件人工豁免：WORK 仅允许已确认/装车中方案，入参为运单ID（清单行 transportOrderId） */
 async function handleExempt(order: { transportOrderId?: string; loadStatus?: number }) {
   if (!detail.value) {
@@ -642,5 +883,31 @@ onMounted(loadList);
   margin-top: var(--space-2);
   font-size: var(--font-aux);
   color: var(--el-color-danger);
+}
+
+/* 人工改派弹窗（《85》批 22）：只用 DESIGN.md token */
+.lp-reassign__alert {
+  margin-bottom: var(--space-3);
+}
+
+.lp-reassign__current {
+  margin-bottom: var(--space-2);
+  font-size: var(--font-aux);
+  color: var(--el-text-color-secondary);
+}
+
+.lp-reassign__form {
+  margin-top: var(--space-2);
+}
+
+.lp-reassign__select {
+  width: 100%;
+}
+
+.lp-reassign__option-meta {
+  float: right;
+  margin-left: var(--space-3);
+  font-size: var(--font-tip);
+  color: var(--el-text-color-secondary);
 }
 </style>

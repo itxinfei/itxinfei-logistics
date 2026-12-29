@@ -230,6 +230,33 @@ export interface LoadPlanConfirmParams {
   orders: ConfirmOrderItem[];
 }
 
+/** 人工改派入参（换车／换人；原因码白名单见后端 LoadPlanReassignDTO） */
+export interface LoadPlanReassignParams {
+  /** 目标车辆 id，必填 */
+  truckId: string;
+  /** 目标司机 id，只换车不换人时可空 */
+  driverId?: string;
+  /** 原因码：VEHICLE_FAULT / DRIVER_OFFLINE / CUSTOMER_REQUEST / SCHEDULE_CONFLICT */
+  reasonEnum: string;
+  /** 补充说明，自由文本 */
+  reason?: string;
+}
+
+/**
+ * 改派挂起中任务（《85》批 22 · 调度页「改派联动」面板）。
+ * graceUntil 为空＝无宽限（车辆故障类）或已转人工；orderIds 为名下货单 id 列表。
+ */
+export interface ReassignPendingTask {
+  taskId: string;
+  truckId?: string;
+  startOrgId?: string;
+  endOrgId?: string;
+  taskStatus?: number;
+  pauseReason?: string;
+  graceUntil?: string;
+  orderIds?: string[];
+}
+
 /** 方案分页查询条件 */
 export interface LoadPlanQuery {
   page?: number;
@@ -366,6 +393,30 @@ const LoadPlanAPI = {
       url: `${LOAD_PLAN_BASE_URL}/${id}/cancel`,
       method: "post",
       params: { reason },
+    });
+  },
+
+  /**
+   * 改派挂起中任务列表（不限宽限是否到期）。
+   * 后端裸数组返回，拦截器原样透传；work 不可用时降级为空列表。
+   */
+  reassignPending(limit?: number) {
+    return request<unknown, ReassignPendingTask[]>({
+      url: `${LOAD_PLAN_BASE_URL}/reassign-pending`,
+      method: "get",
+      params: limit ? { limit } : undefined,
+    });
+  },
+
+  /**
+   * 人工改派（换车／换人）。与 adjust 的分工：adjust 只用于未配载完成前的常规调整，
+   * 本接口面向「车/人异常」场景——含已装车与在途任务，由调度填明原因码后强制改绑。
+   */
+  reassign(id: string, data: LoadPlanReassignParams) {
+    return request<unknown, LoadPlanResult>({
+      url: `${LOAD_PLAN_BASE_URL}/${id}/reassign`,
+      method: "post",
+      data,
     });
   },
 };

@@ -16,6 +16,7 @@ import com.itxinfei.logistics.DTO.transportline.TransportLineDto;
 import com.itxinfei.logistics.enums.loadplan.LoadPlanSource;
 import com.itxinfei.logistics.feign.LoadPlanFeign;
 import com.itxinfei.logistics.feign.OrgFeign;
+import com.itxinfei.logistics.feign.TransportTaskFeign;
 import com.itxinfei.logistics.feign.transportline.TransportLineFeign;
 import com.itxinfei.logistics.service.LoadPlanPreviewService;
 import com.itxinfei.logistics.vo.dispatch.LoadPlanConfirmForm;
@@ -37,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 配载方案管理端 API（C8《77》§8.9 / §9.1）
@@ -57,15 +59,18 @@ public class ManagerLoadPlanController {
     private final LoadPlanFeign loadPlanFeign;
     private final TransportLineFeign transportLineFeign;
     private final OrgFeign orgFeign;
+    private final TransportTaskFeign transportTaskFeign;
 
     public ManagerLoadPlanController(LoadPlanPreviewService loadPlanPreviewService,
                               LoadPlanFeign loadPlanFeign,
                               TransportLineFeign transportLineFeign,
-                              OrgFeign orgFeign) {
+                              OrgFeign orgFeign,
+                              TransportTaskFeign transportTaskFeign) {
         this.loadPlanPreviewService = loadPlanPreviewService;
         this.loadPlanFeign = loadPlanFeign;
         this.transportLineFeign = transportLineFeign;
         this.orgFeign = orgFeign;
+        this.transportTaskFeign = transportTaskFeign;
     }
 
     @Operation(summary = "配载预览：聚合订单货量 + 车辆资源，调规则引擎试算（不落库）")
@@ -160,6 +165,15 @@ public class ManagerLoadPlanController {
         LoadPlanDTO plan = loadPlanPreviewService.getByTask(taskId);
         // 任务尚未配载时 data 为 null，前端按"暂无方案"处理，不算错误
         return Result.ok().put("data", plan);
+    }
+
+    @Operation(summary = "改派挂起中任务列表（《85》批 22 · 调度页「改派联动」面板）")
+    @GetMapping("/reassign-pending")
+    @SaCheckPermission("loadplan:list")
+    public List<Map<String, Object>> reassignPending(
+            @RequestParam(value = "limit", required = false) Integer limit) {
+        // 展示型查询：work Fallback 已降级为空列表，前端据此呈现空态而非报错
+        return transportTaskFeign.reassignPending(limit);
     }
 
     @Operation(summary = "发车前调整清单/车辆/车次")

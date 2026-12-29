@@ -145,4 +145,19 @@ public interface TransportTaskFeign {
      */
     @PostMapping("/transport-task/internal/reassign-handover/{id}")
     Result reassignHandover(@PathVariable(name = "id") Long id);
+
+    /**
+     * 改派挂起中任务列表（《85》批 22 · 管理端「改派联动」面板）。
+     *
+     * <p>与 {@link #reassignOverdue(Integer)} 同源同字段，差别只在筛选：不限宽限是否到期
+     * （未到期宽限、无宽限的故障类、已转人工待跟进的都在内），按 grace_until 升序。</p>
+     *
+     * <p>graceUntil 为空＝无宽限（车辆故障类）或已转人工。</p>
+     *
+     * @param limit 单次上限，空则按 500 兜底
+     * @return 挂起任务字段集：taskId / truckId / startOrgId / endOrgId / taskStatus /
+     *         pauseReason / graceUntil / orderIds
+     */
+    @GetMapping("/transport-task/internal/reassign-pending")
+    List<Map<String, Object>> reassignPending(@RequestParam(name = "limit", required = false) Integer limit);
 }

@@ -8,7 +8,97 @@
         <el-tag type="success" size="small" effect="plain">网点 {{ summary.orgCount }}</el-tag>
       </div>
 
-      <div class="dispatch-board__main">
+            <!-- 改派联动（《85》批 22）：车/人异常导致的挂起任务清单，默认折叠，展开才拉数 -->
+      <section class="dispatch-board__reassign" aria-label="改派联动">
+        <div
+          class="dispatch-board__reassign-bar"
+          role="button"
+          tabindex="0"
+          :aria-expanded="showReassign"
+          @click="toggleReassignPanel"
+          @keydown.enter.prevent="toggleReassignPanel"
+          @keydown.space.prevent="toggleReassignPanel"
+        >
+          <span class="dispatch-board__reassign-title">改派联动</span>
+          <el-tag :type="reassignTagType" size="small" effect="plain">{{ reassignTagText }}</el-tag>
+          <span class="dispatch-board__reassign-hint">{{ showReassign ? "收起" : "展开" }}</span>
+          <el-button
+            size="small"
+            :icon="Refresh"
+            :loading="reassignLoading"
+            @click.stop="loadReassignPending"
+          >
+            刷新
+          </el-button>
+        </div>
+
+        <div
+          v-show="showReassign"
+          v-loading="reassignLoading"
+          class="dispatch-board__reassign-body"
+        >
+          <el-alert
+            v-if="reassignError"
+            type="warning"
+            :closable="false"
+            show-icon
+            :title="reassignError"
+            class="dispatch-board__alert"
+          />
+          <AppTable :data="reassignPendingList" border size="small" class="dispatch-board__reassign-table">
+            <el-table-column label="任务ID" width="110" align="center">
+              <template #default="{ row }">
+                <el-tooltip :content="row.taskId" placement="top">
+                  <span class="dispatch-board__reassign-mono">{{ row.taskId }}</span>
+                </el-tooltip>
+              </template>
+            </el-table-column>
+            <el-table-column label="车辆" width="110" align="center">
+              <template #default="{ row }">
+                <el-tooltip :content="String(row.truckId ?? '-')" placement="top">
+                  <span>{{ truckPlateOf(row.truckId) }}</span>
+                </el-tooltip>
+              </template>
+            </el-table-column>
+            <el-table-column label="起点 → 终点" min-width="150" align="center" show-overflow-tooltip>
+              <template #default="{ row }">{{ orgShort(row.startOrgId) }} → {{ orgShort(row.endOrgId) }}</template>
+            </el-table-column>
+            <el-table-column label="任务状态" width="90" align="center">
+              <template #default="{ row }">
+                <el-tag :type="taskStatusTag(row.taskStatus)" size="small" effect="plain">
+                  {{ taskStatusText(row.taskStatus) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="挂起原因" min-width="180" align="center" show-overflow-tooltip>
+              <template #default="{ row }">{{ row.pauseReason || "—" }}</template>
+            </el-table-column>
+            <el-table-column label="宽限" min-width="140" align="center">
+              <template #default="{ row }">
+                <el-tag v-if="!row.graceUntil" type="danger" size="small" effect="plain">已转人工</el-tag>
+                <span
+                  v-else
+                  class="dispatch-board__reassign-grace"
+                  :class="{ 'is-due': isGraceDue(row) }"
+                >
+                  {{ graceCountdown(row) }}
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column label="货单数" width="80" align="center">
+              <template #default="{ row }">{{ row.orderIds?.length ?? 0 }}</template>
+            </el-table-column>
+            <template #empty>
+              <el-empty description="当前无改派挂起任务" :image-size="40" />
+            </template>
+          </AppTable>
+          <div class="dispatch-board__reassign-tip">
+            挂起任务请到「配载方案」页对对应方案执行人工改派；司机离岗宽限到期未处理将由定时任务登记异常单并转人工。
+          </div>
+        </div>
+      </section>
+
+<div class="dispatch-board__main">
       <!-- 左：待调度订单 -->
       <el-card class="dispatch-board__side" shadow="never">
         <template #header>
@@ -313,7 +403,7 @@ import DispatchAPI, {
   type DispatchLine,
   type DispatchOrderPoint,
 } from "@/api/dispatch";
-import LoadPlanAPI, { type LoadPlanPreview } from "@/api/load-plan";
+import LoadPlanAPI, { type LoadPlanPreview, type ReassignPendingTask } from "@/api/load-plan";
 import TraceAPI, { type LocationRecordItem } from "@/api/trace";
 import TruckAPI, { type TruckRecord } from "@/api/truck";
 import MapConfigAPI from "@/api/map-config";
@@ -740,6 +830,127 @@ async function loadAll() {
   } finally {
     loading.value = false;
   }
+}
+
+// ===== 改派联动（《85》批 22）=====
+/** 面板默认折叠：不进页面不拉数，展开才请求，收起即停倒计时时钟 */
+const showReassign = ref(false);
+const reassignLoading = ref(false);
+const reassignError = ref("");
+const reassignLoaded = ref(false);
+const reassignPendingList = ref<ReassignPendingTask[]>([]);
+const reassignNow = ref(Date.now());
+let reassignClock: number | null = null;
+
+const reassignTagType = computed<"danger" | "info">(() =>
+  reassignPendingList.value.length ? "danger" : "info"
+);
+const reassignTagText = computed(() => {
+  if (reassignPendingList.value.length) return `${reassignPendingList.value.length} 个任务待处理`;
+  return reassignLoaded.value ? "无挂起" : "未加载";
+});
+
+function startReassignClock() {
+  stopReassignClock();
+  reassignNow.value = Date.now();
+  reassignClock = window.setInterval(() => {
+    reassignNow.value = Date.now();
+  }, 1000);
+}
+
+function stopReassignClock() {
+  if (reassignClock != null) {
+    window.clearInterval(reassignClock);
+    reassignClock = null;
+  }
+}
+
+function toggleReassignPanel() {
+  showReassign.value = !showReassign.value;
+  if (showReassign.value) {
+    startReassignClock();
+    // 首次展开或上次失败才重新拉；重复展开保留已加载结果，由「刷新」手动更新
+    if (!reassignLoaded.value || reassignError.value) {
+      void loadReassignPending();
+     }
+-  }, POLL_INTERVAL_MS);
+  } else {
+    stopReassignClock();
+  }
+ }
+ 
+-function stopPolling() {
+-  if (pollTimer) {
+-    clearInterval(pollTimer);
+-    pollTimer = null;
+async function loadReassignPending() {
+  reassignLoading.value = true;
+  reassignError.value = "";
+  try {
+    // 上限 200：面板只作「发现入口」，全量由配载方案页/后台处理
+    reassignPendingList.value = (await LoadPlanAPI.reassignPending(200)) ?? [];
+    reassignLoaded.value = true;
+  } catch {
+    // 失败由拦截器统一提示，这里补错误态供面板内重试
+    reassignError.value = "改派挂起数据加载失败，请重试";
+    reassignPendingList.value = [];
+  } finally {
+    reassignLoading.value = false;
+   }
+ }
+ 
+/** 车辆展示：优先档案车牌，档案缺失回退车辆 id（不编造名称） */
+function truckPlateOf(truckId?: string): string {
+  if (!truckId) return "-";
+  return truckArchives.value.get(String(truckId))?.licensePlate || String(truckId);
+}
+
+/** 机构 id 原样展示（后端未提供名称字段），超长由列省略号 + tooltip 兜住 */
+function orgShort(orgId?: string): string {
+  return orgId ? String(orgId) : "-";
+}
+
+/** 运输任务状态文案（TransportTaskStatus：1待执行 2进行中 3待确认 4已完成 5已取消） */
+const TASK_STATUS_TEXT: Record<number, string> = {
+  1: "待执行",
+  2: "进行中",
+  3: "待确认",
+  4: "已完成",
+  5: "已取消",
+};
+
+function taskStatusText(status?: number): string {
+  if (status == null) return "-";
+  return TASK_STATUS_TEXT[status] || String(status);
+}
+
+function taskStatusTag(status?: number): "warning" | "primary" | "success" | "info" {
+  if (status === 1) return "warning";
+  if (status === 2) return "primary";
+  if (status === 4) return "success";
+  return "info";
+}
+
+function graceMs(item: ReassignPendingTask): number | null {
+  return item.graceUntil ? parseBackendTime(item.graceUntil) : null;
+}
+
+/** 宽限是否已到期（到期仍留在列表＝等待定时任务转人工） */
+function isGraceDue(item: ReassignPendingTask): boolean {
+  const ms = graceMs(item);
+  return ms != null && ms - reassignNow.value <= 0;
+}
+
+/** 宽限倒计时：秒级精度足够（定时任务 cron 分钟级），并标注具体到期时间 */
+function graceCountdown(item: ReassignPendingTask): string {
+  const ms = graceMs(item);
+  if (ms == null) return String(item.graceUntil);
+  const diff = ms - reassignNow.value;
+  const totalSec = Math.floor(Math.abs(diff) / 1000);
+  const mm = Math.floor(totalSec / 60);
+  const ss = totalSec % 60;
+  const span = mm > 0 ? `${mm} 分 ${ss} 秒` : `${ss} 秒`;
+  return diff <= 0 ? `已到期 ${span}（${formatReportTime(item.graceUntil)}）` : `${span}后到期（${formatReportTime(item.graceUntil)}）`;
 }
 
 function startPolling() {
@@ -1262,6 +1473,7 @@ const unregisterDispatchScan = registerScanHandler((code) => {
 onBeforeUnmount(() => {
   unregisterDispatchScan();
   stopPolling();
+  stopReassignClock();
   window.removeEventListener("resize", handleDispatchResize);
   map.value = null;
 });
@@ -1695,6 +1907,70 @@ onBeforeUnmount(() => {
 
   &__truck-hint {
     margin-top: var(--space-1);
+    font-size: var(--font-tip);
+    color: var(--el-text-color-secondary);
+  }
+
+  // 改派联动面板（《85》批 22）：折叠条 + 展开表格，配色只用 token
+  &__reassign {
+    flex-shrink: 0;
+  }
+
+  &__reassign-bar {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    padding: var(--space-2) var(--space-3);
+    cursor: pointer;
+    background: var(--el-bg-color-overlay);
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: var(--radius-sm);
+
+    &:focus-visible {
+      outline: 2px solid var(--el-color-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  &__reassign-title {
+    font-size: var(--font-body);
+    font-weight: var(--font-weight-semibold);
+    color: var(--text-title);
+  }
+
+  &__reassign-hint {
+    margin-left: auto;
+    font-size: var(--font-tip);
+    color: var(--el-text-color-secondary);
+  }
+
+  &__reassign-body {
+    padding-top: var(--space-2);
+  }
+
+  &__reassign-table {
+    width: 100%;
+  }
+
+  &__reassign-mono {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  &__reassign-grace {
+    font-variant-numeric: tabular-nums;
+    color: var(--el-color-warning);
+
+    &.is-due {
+      font-weight: var(--font-weight-semibold);
+      color: var(--el-color-danger);
+    }
+  }
+
+  &__reassign-tip {
+    margin-top: var(--space-2);
     font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
   }

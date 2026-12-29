@@ -49,17 +49,31 @@ public class TransportTaskReassignGraceServiceImpl implements ITransportTaskReas
 
         List<Map<String, Object>> data = new ArrayList<>(tasks.size());
         for (TaskTransport task : tasks) {
-            Map<String, Object> row = new HashMap<>(8);
-            row.put("taskId", task.getId());
-            row.put("truckId", task.getTruckId());
-            row.put("startOrgId", task.getStartOrgId());
-            row.put("endOrgId", task.getEndOrgId());
-            row.put("pauseReason", task.getPauseReason());
-            row.put("graceUntil", task.getGraceUntil());
-            row.put("orderIds", listOrderIds(task.getId()));
-            data.add(row);
+            data.add(toRow(task));
         }
         log.warn("[改派宽限] 到期未返岗任务 {} 个（截至 {}）", data.size(), at);
+        return data;
+    }
+
+    @Override
+    public List<Map<String, Object>> listPendingManual(Integer limit) {
+        int size = (limit == null || limit <= 0) ? DEFAULT_LIMIT : Math.min(limit, DEFAULT_LIMIT);
+
+        LambdaQueryWrapper<TaskTransport> query = new LambdaQueryWrapper<>();
+        // 全量挂起（不限宽限）：未到期宽限、无宽限的故障类、以及已转人工但待人工改派的都在内
+        query.eq(TaskTransport::getReassignPending, 1)
+                .orderByAsc(TaskTransport::getGraceUntil)
+                .last("limit " + size);
+        List<TaskTransport> tasks = taskTransportMapper.selectList(query);
+        if (tasks.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        List<Map<String, Object>> data = new ArrayList<>(tasks.size());
+        for (TaskTransport task : tasks) {
+            data.add(toRow(task));
+        }
+        log.info("[改派挂起] 挂起中任务 {} 个（供管理端展示）", data.size());
         return data;
     }
 
@@ -90,5 +104,22 @@ public class TransportTaskReassignGraceServiceImpl implements ITransportTaskReas
                 .filter(java.util.Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * 行组装：扫描与展示共用同一字段集，避免两处拼装漂移。
+     * {@code graceUntil} 为空＝无宽限（故障类）或已转人工，由调用方按场景解读。
+     */
+    private Map<String, Object> toRow(TaskTransport task) {
+        Map<String, Object> row = new HashMap<>(8);
+        row.put("taskId", task.getId());
+        row.put("truckId", task.getTruckId());
+        row.put("startOrgId", task.getStartOrgId());
+        row.put("endOrgId", task.getEndOrgId());
+        row.put("taskStatus", task.getStatus());
+        row.put("pauseReason", task.getPauseReason());
+        row.put("graceUntil", task.getGraceUntil());
+        row.put("orderIds", listOrderIds(task.getId()));
+        return row;
     }
 }
