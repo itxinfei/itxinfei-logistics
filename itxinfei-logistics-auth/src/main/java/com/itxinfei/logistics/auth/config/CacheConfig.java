@@ -5,6 +5,7 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 
 /**
  * Spring Cache 配置。
@@ -43,7 +44,12 @@ public class CacheConfig {
     /** 用户可见机构范围缓存（数据权限，按 userId） */
     public static final String CACHE_ORG_SCOPE = "orgScope";
 
+    /**
+     * 单体版存在第二个 CacheManager（web-manager 的路线 Caffeine 缓存），@Primary 让未指定
+     * cacheManager 的 @Cacheable（auth 的区划/机构缓存等）继续落到本管理器，避免启动多实例歧义。
+     */
     @Bean
+    @Primary
     public CacheManager cacheManager() {
         // 无参构造：动态按需创建缓存（避免漏注册导致静默不命中）；
         // 默认按引用存储（store-by-value=false），缓存的只读 DTO 无后续可变写，无需序列化。
