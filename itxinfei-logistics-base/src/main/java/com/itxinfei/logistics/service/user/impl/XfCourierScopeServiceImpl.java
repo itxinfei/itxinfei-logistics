@@ -2,6 +2,7 @@ package com.itxinfei.logistics.service.user.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.itxinfei.logistics.common.utils.PolygonFence;
 import com.itxinfei.logistics.entity.user.XfCourierScope;
 import com.itxinfei.logistics.mapper.user.XfCourierScopeMapper;
 import com.itxinfei.logistics.service.user.IPdCourierScopeService;
@@ -91,5 +92,17 @@ public class XfCourierScopeServiceImpl extends ServiceImpl<XfCourierScopeMapper,
             wrapper.eq(XfCourierScope::getCourierId, courierId);
         }
         return baseMapper.selectList(wrapper);
+    }
+
+    /** bbox 内存过滤，口径同机构范围（见 {@link PolygonFence#bboxIntersects}） */
+    @Override
+    public List<XfCourierScope> findInBounds(Double minLng, Double minLat, Double maxLng, Double maxLat) {
+        List<XfCourierScope> all = baseMapper.selectList(new LambdaQueryWrapper<>());
+        if (minLng == null && minLat == null && maxLng == null && maxLat == null) {
+            return all;
+        }
+        return all.stream()
+                .filter(s -> PolygonFence.bboxIntersects(s.getPolygonPoints(), minLng, minLat, maxLng, maxLat))
+                .toList();
     }
 }

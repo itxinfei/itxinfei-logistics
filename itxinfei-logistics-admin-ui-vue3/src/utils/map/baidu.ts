@@ -5,6 +5,7 @@
  * 复用 ../baidu-map 既有工具（加载器/标注/视野/高亮/位移），页面不直接引用。
  */
 import {
+  bd09ToWgs84,
   createLabeledMarker,
   fitViewport,
   highlightMarker,
@@ -18,6 +19,7 @@ import type {
   LabeledMarkerOptions,
   LngLat,
   MapProvider,
+  PolygonStyle,
   PolylineStyle,
 } from "./index";
 
@@ -43,6 +45,10 @@ export class BaiduMapProvider implements MapProvider {
 
   toVendorCoord(lng: number, lat: number): LngLat {
     return wgs84ToBd09(lng, lat);
+  }
+
+  fromVendorCoord(lng: number, lat: number): LngLat {
+    return bd09ToWgs84(lng, lat);
   }
 
   point(lngLat: LngLat): any {
@@ -78,11 +84,11 @@ export class BaiduMapProvider implements MapProvider {
     moveMarker(marker, this.point(lngLat));
   }
 
-  onMapEvent(map: any, name: string, handler: () => void): void {
+  onMapEvent(map: any, name: string, handler: (event: any) => void): void {
     map.addEventListener(name, handler);
   }
 
-  offMapEvent(map: any, name: string, handler: () => void): void {
+  offMapEvent(map: any, name: string, handler: (event: any) => void): void {
     map.removeEventListener(name, handler);
   }
 
@@ -134,6 +140,31 @@ export class BaiduMapProvider implements MapProvider {
   }
 
   setPolylinePath(overlay: any, points: LngLat[]): void {
+    if (overlay && typeof overlay.setPath === "function") {
+      overlay.setPath(points.map((p) => this.point(p)));
+    }
+  }
+
+  drawPolygon(map: any, points: LngLat[], style?: PolygonStyle): any {
+    if (!points || points.length < 3) {
+      return null;
+    }
+    const polygon = new this.ns.Polygon(
+      points.map((p) => this.point(p)),
+      {
+        strokeColor: "#CC0029",
+        fillColor: "#CC0029",
+        strokeWeight: 2,
+        strokeOpacity: 0.8,
+        fillOpacity: 0.15,
+        ...style,
+      }
+    );
+    map.addOverlay(polygon);
+    return polygon;
+  }
+
+  setPolygonPath(overlay: any, points: LngLat[]): void {
     if (overlay && typeof overlay.setPath === "function") {
       overlay.setPath(points.map((p) => this.point(p)));
     }

@@ -39,4 +39,13 @@ public interface CourierScopeFeign {
      */
     @GetMapping("scope/courier")
     List<CourierScopeDto> findAllCourierScope(@RequestParam(name = "areaId", required = false) String areaId, @RequestParam(name = "userId", required = false) String userId);
+
+    /**
+     * 视野内快递员围栏（bbox 粗筛；四参数全空＝全部）
+     */
+    @GetMapping("scope/courier/bounds")
+    List<CourierScopeDto> findCourierScopeInBounds(@RequestParam(name = "minLng", required = false) Double minLng,
+                                                  @RequestParam(name = "minLat", required = false) Double minLat,
+                                                  @RequestParam(name = "maxLng", required = false) Double maxLng,
+                                                  @RequestParam(name = "maxLat", required = false) Double maxLat);
 }

@@ -40,11 +40,14 @@ const props = withDefaults(
     zoom?: number;
     /** 是否开启滚轮缩放（缺省 true） */
     scrollWheelZoom?: boolean;
+    /** 是否允许点击地图（绘制/选点场景置 true；缺省 false，避免误触平移） */
+    enableMapClick?: boolean;
   }>(),
   {
     center: () => ({ lng: 104.19, lat: 35.86 }),
     zoom: 5,
     scrollWheelZoom: true,
+    enableMapClick: false,
   }
 );
 
@@ -97,6 +100,7 @@ async function init() {
       center: props.center,
       zoom: props.zoom,
       scrollWheelZoom: props.scrollWheelZoom,
+      enableMapClick: props.enableMapClick,
     });
     error.value = "";
     emit("ready", { provider, map });

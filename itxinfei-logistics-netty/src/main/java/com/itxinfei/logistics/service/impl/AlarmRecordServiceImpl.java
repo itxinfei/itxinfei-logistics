@@ -33,10 +33,13 @@ public class AlarmRecordServiceImpl extends ServiceImpl<AlarmRecordMapper, Alarm
     private GpsAlertSettings gpsAlertSettings;
 
     /**
-     * 幂等写入告警记录（2026-10-10 P0-5 扩展去重维度）
+     * 幂等写入告警记录（2026-10-10 P0-5 扩展去重维度；2026-12-29 增加围栏维度）
      *
-     * <p>去重优先级：transport_task_id → truck_id → driver_id → 无主体时间窗兜底，
-     * 均限定"同告警类型 + 未处理"。</p>
+     * <p>去重优先级：fence_id（仅围栏进出）→ transport_task_id → truck_id → driver_id
+     * → 无主体时间窗兜底，均限定"同告警类型 + 未处理"。</p>
+     *
+     * <p>围栏维度必须放在最前：同一辆车 10 分钟内「进同一围栏」两次时，若按车辆维度去重，
+     * 第二次进场会被当成重复吞掉。</p>
      *
      * @param alarmRecord 告警记录
      * @return true-本次新插入 false-命中未处理记录被跳过
@@ -46,7 +49,9 @@ public class AlarmRecordServiceImpl extends ServiceImpl<AlarmRecordMapper, Alarm
         LambdaQueryWrapper<AlarmRecord> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(AlarmRecord::getAlarmType, alarmRecord.getAlarmType());
         wrapper.eq(AlarmRecord::getStatus, STATUS_UNHANDLED);
-        if (alarmRecord.getTransportTaskId() != null) {
+        if (alarmRecord.getFenceId() != null) {
+            wrapper.eq(AlarmRecord::getFenceId, alarmRecord.getFenceId());
+        } else if (alarmRecord.getTransportTaskId() != null) {
             wrapper.eq(AlarmRecord::getTransportTaskId, alarmRecord.getTransportTaskId());
         } else if (alarmRecord.getTruckId() != null) {
             wrapper.eq(AlarmRecord::getTruckId, alarmRecord.getTruckId());

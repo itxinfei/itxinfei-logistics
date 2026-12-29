@@ -2,6 +2,7 @@ package com.itxinfei.logistics.service.agency.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.itxinfei.logistics.common.utils.PolygonFence;
 import com.itxinfei.logistics.entity.agency.XfAgencyScope;
 import com.itxinfei.logistics.mapper.agency.XfAgencyScopeMapper;
 import com.itxinfei.logistics.service.agency.IPdAgencyScopeService;
@@ -97,5 +98,31 @@ public class XfAgencyScopeServiceImpl extends ServiceImpl<XfAgencyScopeMapper, X
             wrapper.in(XfAgencyScope::getAreaId, areaIds);
         }
         return baseMapper.selectList(wrapper);
+    }
+
+    /**
+     * bbox 内存过滤实现。
+     *
+     * <p>polygon_points 是 JSON 文本列（顶点环数组），SQL 层做不了空间运算，只能全表取出后
+     * 逐条解析、用多边形外接矩形与查询框做矩形相交判定。围栏量级小（dev 实测机构 21 / 快递员 8），
+     * 内存过滤成本可忽略；若后续量级上千，应加冗余 min/max 经纬度列或空间索引。</p>
+     */
+    @Override
+    public List<XfAgencyScope> findInBounds(Double minLng, Double minLat, Double maxLng, Double maxLat) {
+        List<XfAgencyScope> all = baseMapper.selectList(new LambdaQueryWrapper<>());
+        // 四个边界全空＝不过滤（前端只画当前机构时也会这么调）
+        if (minLng == null && minLat == null && maxLng == null && maxLat == null) {
+            return all;
+        }
+        return all.stream()
+                .filter(s -> bboxIntersects(s.getPolygonPoints(), minLng, minLat, maxLng, maxLat))
+                .toList();
+    }
+
+    /**
+     * 多边形外接矩形与查询框是否相交，实现见 {@link PolygonFence#bboxIntersects}。
+     */
+    static boolean bboxIntersects(String polygonPoints, Double minLng, Double minLat, Double maxLng, Double maxLat) {
+        return PolygonFence.bboxIntersects(polygonPoints, minLng, minLat, maxLng, maxLat);
     }
 }

@@ -45,6 +45,14 @@ export interface PolylineStyle {
   strokeOpacity?: number;
 }
 
+export interface PolygonStyle {
+  strokeColor?: string;
+  fillColor?: string;
+  strokeWeight?: number;
+  strokeOpacity?: number;
+  fillOpacity?: number;
+}
+
 export interface LabelStyle {
   padding?: string;
   fontSize?: string;
@@ -67,6 +75,8 @@ export interface MapProvider {
   load(ak: string): Promise<void>;
   /** WGS84 → 厂商底图坐标（档案/机构坐标渲染前调用） */
   toVendorCoord(lng: number, lat: number): LngLat;
+  /** 厂商底图坐标 → WGS84（地图点击/覆盖物回调取点后回传业务层） */
+  fromVendorCoord(lng: number, lat: number): LngLat;
 
   /** 创建地图实例并完成初始中心/级别/滚轮配置 */
   createMap(el: HTMLElement, opts?: CreateMapOptions): any;
@@ -74,9 +84,9 @@ export interface MapProvider {
   point(lngLat: LngLat): any;
 
   /** 订阅地图事件（handler 引用须由调用方自持，供 offMapEvent 解绑） */
-  onMapEvent(map: any, name: MapEventName, handler: () => void): void;
+  onMapEvent(map: any, name: MapEventName, handler: (event: any) => void): void;
   /** 解绑地图事件 */
-  offMapEvent(map: any, name: MapEventName, handler: () => void): void;
+  offMapEvent(map: any, name: MapEventName, handler: (event: any) => void): void;
   /** 当前缩放级别 */
   getZoom(map: any): number;
   /** 设置缩放级别 */
@@ -111,6 +121,10 @@ export interface MapProvider {
   drawPolyline(map: any, points: LngLat[], style?: PolylineStyle): any;
   /** 更新已画折线的路径（回放分段刷新用，避免每帧重建覆盖物） */
   setPolylinePath(overlay: any, points: LngLat[]): void;
+  /** 画面（电子围栏）并加入地图，返回覆盖物句柄；点数不足 3 时由实现自行降级为空覆盖物 */
+  drawPolygon(map: any, points: LngLat[], style?: PolygonStyle): any;
+  /** 更新面覆盖物的顶点（围栏绘制/微调实时同步） */
+  setPolygonPath(overlay: any, points: LngLat[]): void;
   /** 创建普通标注并加入地图 */
   createMarker(map: any, lngLat: LngLat): any;
   /** 创建文字标签并加入地图 */

@@ -61,14 +61,25 @@ public class AlarmRecord implements Serializable {
     private String truckPlate;
 
     /**
-     * 告警点经度（BD09）
+     * 告警点经度（WGS84）
+     *
+     * <p>2026-12-29 订正注释：原写 BD09 与实况不符——{@code RabbitGpsTraceConsumer} 统一把上报坐标
+     * 反解成 WGS84 落库（与轨迹表、网点档案同口径）。展示层用百度地图标点时再转 BD09。</p>
      */
     private BigDecimal longitude;
 
     /**
-     * 告警点纬度（BD09）
+     * 告警点纬度（WGS84，口径同 {@link #longitude}）
      */
     private BigDecimal latitude;
+
+    /**
+     * 电子围栏id（base_org_scope.id / base_courier_scope.id，仅 ENTER_FENCE/EXIT_FENCE 有值）
+     *
+     * <p>去重维度之一：同一辆车对同一围栏的「进入」在未处理期间只记一条；不区分围栏会导致
+     * 一次进场后 10 分钟内第二次进场被幂等吞掉。</p>
+     */
+    private Long fenceId;
 
     /**
      * 告警内容

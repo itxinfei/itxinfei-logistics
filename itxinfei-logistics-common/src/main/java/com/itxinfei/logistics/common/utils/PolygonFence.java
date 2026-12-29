@@ -1,5 +1,7 @@
 package com.itxinfei.logistics.common.utils;
 
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.TypeReference;
 import lombok.extern.slf4j.Slf4j;
 
 import java.awt.geom.Path2D;
@@ -99,6 +101,87 @@ public final class PolygonFence {
     public double getMaxLng() { return maxLng; }
     public double getMinLat() { return minLat; }
     public double getMaxLat() { return maxLat; }
+
+    // ===== 静态工具：JSON 文本围栏的 bbox（供 SQL 无法空间运算时做内存粗筛） =====
+
+    /**
+     * 解析 {@code polygon_points} JSON（顶点环数组）并返回外接矩形。
+     *
+     * @param polygonPointsJson 形如 {@code [[{"lng":116.3,"lat":39.9}, ...]]}
+     * @return {@code [minLng, minLat, maxLng, maxLat]}；空串、畸形 JSON 或无有效顶点返回 null
+     */
+    public static double[] bboxOf(String polygonPointsJson) {
+        if (polygonPointsJson == null || polygonPointsJson.isBlank()) {
+            return null;
+        }
+        try {
+            List<List<Map<String, Object>>> rings = JSON.parseObject(
+                    polygonPointsJson, new TypeReference<List<List<Map<String, Object>>>>() {
+                    });
+            double mnLng = Double.POSITIVE_INFINITY;
+            double mnLat = Double.POSITIVE_INFINITY;
+            double mxLng = Double.NEGATIVE_INFINITY;
+            double mxLat = Double.NEGATIVE_INFINITY;
+            boolean any = false;
+            for (List<Map<String, Object>> ring : rings) {
+                if (ring == null) {
+                    continue;
+                }
+                for (Map<String, Object> point : ring) {
+                    Double lng = toDouble(point.get("lng"));
+                    Double lat = toDouble(point.get("lat"));
+                    if (lng == null || lat == null) {
+                        continue;
+                    }
+                    any = true;
+                    mnLng = Math.min(mnLng, lng);
+                    mnLat = Math.min(mnLat, lat);
+                    mxLng = Math.max(mxLng, lng);
+                    mxLat = Math.max(mxLat, lat);
+                }
+            }
+            return any ? new double[]{mnLng, mnLat, mxLng, mxLat} : null;
+        } catch (Exception e) {
+            log.warn("[围栏] 多边形坐标 JSON 解析失败，按无外接矩形处理", e);
+            return null;
+        }
+    }
+
+    /**
+     * 围栏外接矩形与查询框（bbox）是否相交，用于「当前视野内有哪些围栏」的内存粗筛。
+     *
+     * <p>任一边界为 null 视为该方向无界；围栏无有效外接矩形时保守返回 true（不因脏数据让整屏无围栏）。</p>
+     *
+     * @return true-相交或无法判定；false-确定不相交
+     */
+    public static boolean bboxIntersects(String polygonPointsJson,
+                                         Double minLng, Double minLat, Double maxLng, Double maxLat) {
+        double[] bbox = bboxOf(polygonPointsJson);
+        if (bbox == null) {
+            return true;
+        }
+        if (minLng != null && bbox[2] < minLng) {
+            return false;
+        }
+        if (maxLng != null && bbox[0] > maxLng) {
+            return false;
+        }
+        if (minLat != null && bbox[3] < minLat) {
+            return false;
+        }
+        return maxLat == null || bbox[1] <= maxLat;
+    }
+
+    private static Double toDouble(Object value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Double.parseDouble(value.toString());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
 
     private static double parseCoord(Map point, String key) {
         Object v = point.getOrDefault(key, "");

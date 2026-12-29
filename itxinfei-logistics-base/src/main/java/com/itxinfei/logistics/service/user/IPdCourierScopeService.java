@@ -24,4 +24,9 @@ public interface IPdCourierScopeService extends IService<XfCourierScope> {
     void delete(Integer areaId, Long courierId);
 
     List<XfCourierScope> findAll(Integer areaId, Long courierId);
+
+    /**
+     * 按视野范围（bbox）查询快递员作业范围（口径同机构范围 {@code findInBounds}）。
+     */
+    List<XfCourierScope> findInBounds(Double minLng, Double minLat, Double maxLng, Double maxLat);
 }

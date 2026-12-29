@@ -84,17 +84,37 @@ public class ScopeController {
                                                    @RequestParam(name = "agencyIds", required = false) List<String> agencyIds,
                                                    @RequestParam(name = "areaIds", required = false) List<String> areaIds) {
         return agencyScopService.findAll(IdConverter.toInteger(areaId), IdConverter.toLong(agencyId),
-                IdConverter.toLongList(agencyIds), IdConverter.toIntegerList(areaIds)).stream().map(scope -> {
-            AgencyScopeDto dto = new AgencyScopeDto();
-            BeanUtils.copyProperties(scope, dto);
-            dto.setId(IdConverter.toStr(scope.getId()));
-            dto.setAgencyId(IdConverter.toStr(scope.getOrgId()));
-            dto.setAreaId(scope.getAreaId() == null ? null : scope.getAreaId().toString());
-            if (StringUtils.isNotBlank(scope.getPolygonPoints())) {
-                dto.setMutiPoints(parsePolygon(scope.getPolygonPoints()));
-            }
-            return dto;
-        }).toList();
+                IdConverter.toLongList(agencyIds), IdConverter.toIntegerList(areaIds)).stream()
+                .map(this::toAgencyScopeDto).toList();
+    }
+
+    /**
+     * 视野内机构围栏（bbox 粗筛，电子围栏可视化用）。
+     *
+     * <p>四个边界全空＝返回全部；任一非空即按多边形外接矩形与查询框相交过滤。
+     * 坐标入参为 WGS84（与库内一致），前端渲染前自行转 BD09。</p>
+     */
+    @GetMapping("/agency/bounds")
+    public List<AgencyScopeDto> findAgencyScopeInBounds(
+            @RequestParam(name = "minLng", required = false) Double minLng,
+            @RequestParam(name = "minLat", required = false) Double minLat,
+            @RequestParam(name = "maxLng", required = false) Double maxLng,
+            @RequestParam(name = "maxLat", required = false) Double maxLat) {
+        return agencyScopService.findInBounds(minLng, minLat, maxLng, maxLat).stream()
+                .map(this::toAgencyScopeDto).toList();
+    }
+
+    /** 实体 → DTO（两个查询端点共用，避免字段映射漂移） */
+    private AgencyScopeDto toAgencyScopeDto(XfAgencyScope scope) {
+        AgencyScopeDto dto = new AgencyScopeDto();
+        BeanUtils.copyProperties(scope, dto);
+        dto.setId(IdConverter.toStr(scope.getId()));
+        dto.setAgencyId(IdConverter.toStr(scope.getOrgId()));
+        dto.setAreaId(scope.getAreaId() == null ? null : scope.getAreaId().toString());
+        if (StringUtils.isNotBlank(scope.getPolygonPoints())) {
+            dto.setMutiPoints(parsePolygon(scope.getPolygonPoints()));
+        }
+        return dto;
     }
 
     /**
@@ -153,16 +173,29 @@ public class ScopeController {
     public List<CourierScopeDto> findAllCourierScope(@RequestParam(name = "areaId", required = false) String areaId,
                                                      @RequestParam(name = "userId", required = false) String userId) {
         return courierScopeService.findAll(IdConverter.toInteger(areaId), IdConverter.toLong(userId)).stream()
-                .map(scope -> {
-            CourierScopeDto dto = new CourierScopeDto();
-            BeanUtils.copyProperties(scope, dto);
-            dto.setId(IdConverter.toStr(scope.getId()));
-            dto.setUserId(IdConverter.toStr(scope.getCourierId()));
-            dto.setAreaId(scope.getAreaId() == null ? null : scope.getAreaId().toString());
-            if (StringUtils.isNotBlank(scope.getPolygonPoints())) {
-                dto.setMutiPoints(parsePolygon(scope.getPolygonPoints()));
-            }
-            return dto;
-        }).toList();
+                .map(this::toCourierScopeDto).toList();
+    }
+
+    /** 视野内快递员围栏（口径同机构围栏 bounds） */
+    @GetMapping("/courier/bounds")
+    public List<CourierScopeDto> findCourierScopeInBounds(
+            @RequestParam(name = "minLng", required = false) Double minLng,
+            @RequestParam(name = "minLat", required = false) Double minLat,
+            @RequestParam(name = "maxLng", required = false) Double maxLng,
+            @RequestParam(name = "maxLat", required = false) Double maxLat) {
+        return courierScopeService.findInBounds(minLng, minLat, maxLng, maxLat).stream()
+                .map(this::toCourierScopeDto).toList();
+    }
+
+    private CourierScopeDto toCourierScopeDto(XfCourierScope scope) {
+        CourierScopeDto dto = new CourierScopeDto();
+        BeanUtils.copyProperties(scope, dto);
+        dto.setId(IdConverter.toStr(scope.getId()));
+        dto.setUserId(IdConverter.toStr(scope.getCourierId()));
+        dto.setAreaId(scope.getAreaId() == null ? null : scope.getAreaId().toString());
+        if (StringUtils.isNotBlank(scope.getPolygonPoints())) {
+            dto.setMutiPoints(parsePolygon(scope.getPolygonPoints()));
+        }
+        return dto;
     }
 }

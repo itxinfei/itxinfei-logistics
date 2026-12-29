@@ -54,14 +54,12 @@
           />
           <div v-else class="form-tip">编辑围栏仅调整顶点；如需更换区域，请先移除再重新新增。</div>
         </el-form-item>
-        <el-form-item label="围栏顶点" prop="pointsText">
-          <el-input
-            v-model="form.pointsText"
-            type="textarea"
-            :rows="3"
-            placeholder="格式：经度,纬度;经度,纬度;…（至少 3 个点，顺序连接成多边形）"
-          />
-          <div class="form-tip">暂以文本录入围栏顶点；正式版接地图选点后此处改为可视化绘制。</div>
+        <el-form-item label="围栏顶点" prop="points">
+          <div class="fence-field">
+            <span class="fence-field__summary">{{ pointsSummary }}</span>
+            <el-button type="primary" plain size="small" @click="drawVisible = true">地图绘制</el-button>
+          </div>
+          <div class="form-tip">在地图上点击绘出区域边界，可拖动顶点微调；至少 3 个点，顺序连接成多边形。</div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -71,6 +69,8 @@
         </div>
       </template>
     </el-dialog>
+
+    <FenceDrawDialog v-model="drawVisible" :points="form.points" @confirm="onPointsConfirm" />
   </div>
 </template>
 
@@ -82,6 +82,8 @@ import ScopeAPI from "@/api/scope";
 import type { ScopeArea } from "@/api/scope";
 import AreaAPI from "@/api/area";
 import type { Area } from "@/api/area";
+import FenceDrawDialog from "./fence-draw-dialog.vue";
+import type { LngLat } from "@/utils/map";
 
 const props = defineProps<{
   /** agency=机构范围；courier=快递员范围 */
@@ -136,30 +138,33 @@ watch(
 /* ---------------- 新增/编辑围栏 ---------------- */
 
 const formVisible = ref(false);
+const drawVisible = ref(false);
 const editingArea = ref<ScopeArea | null>(null);
 const formRef = ref<FormInstance>();
 
 interface ScopeAreaForm {
   areaPath: string[];
-  pointsText: string;
+  points: LngLat[];
 }
 
-const form = reactive<ScopeAreaForm>({ areaPath: [], pointsText: "" });
+const form = reactive<ScopeAreaForm>({ areaPath: [], points: [] });
+
+const pointsSummary = computed(() =>
+  form.points.length ? `已录 ${form.points.length} 个顶点` : "尚未绘制（至少 3 个顶点）",
+);
 
 const rules: FormRules<ScopeAreaForm> = {
   areaPath: [{ required: true, message: "请选择行政区域", trigger: "change" }],
-  pointsText: [
-    { required: true, whitespace: true, message: "请输入围栏顶点", trigger: "blur" },
+  points: [
     {
-      validator: (_rule, value: string, callback) => {
-        const pts = parsePoints(value);
-        if (!pts || pts.length < 3) {
-          callback(new Error("至少需要 3 个顶点，格式：经度,纬度;经度,纬度"));
+      validator: (_rule, value: LngLat[], callback) => {
+        if (!value || value.length < 3) {
+          callback(new Error("请先在地图上绘出围栏，至少 3 个顶点"));
           return;
         }
         callback();
       },
-      trigger: "blur",
+      trigger: "change",
     },
   ],
 };
@@ -178,36 +183,30 @@ const areaProps = {
   },
 };
 
-/** 解析 "lng,lat;lng,lat" → 单环点数组 [{lng,lat}] */
-function parsePoints(text: string): Array<{ lng: number; lat: number }> | null {
-  const parts = text
-    .split(";")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const pts: Array<{ lng: number; lat: number }> = [];
-  for (const part of parts) {
-    const [lng, lat] = part.split(",").map((s) => Number(s.trim()));
-    if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
-    pts.push({ lng, lat });
-  }
-  return pts.length >= 3 ? pts : null;
-}
-
 function openCreate() {
   editingArea.value = null;
-  Object.assign(form, { areaPath: [], pointsText: "" });
+  Object.assign(form, { areaPath: [], points: [] });
   formVisible.value = true;
 }
 
 function openEdit(row: ScopeArea) {
   editingArea.value = row;
   const ring = row.mutiPoints?.[0] ?? [];
-  const text = ring
-    .map((p) => `${String((p as Record<string, unknown>).lng)},${String((p as Record<string, unknown>).lat)}`)
-    .join(";");
   // 编辑态不改行政区域：级联无法由单点反推全省路径，区域变更走「移除 + 新增」
-  Object.assign(form, { areaPath: [], pointsText: text });
+  Object.assign(form, {
+    areaPath: [],
+    points: ring.map((p) => ({
+      lng: Number((p as Record<string, unknown>).lng),
+      lat: Number((p as Record<string, unknown>).lat),
+    })),
+  });
   formVisible.value = true;
+}
+
+/** 地图绘制确认：顶点为 WGS84，直接作为 mutiPoints 单环存储 */
+function onPointsConfirm(points: LngLat[]) {
+  form.points = points.map((p) => ({ ...p }));
+  formRef.value?.validateField("points").catch(() => undefined);
 }
 
 async function handleSubmitRow() {
@@ -215,8 +214,7 @@ async function handleSubmitRow() {
   if (!valid) return;
   savingRow.value = true;
   try {
-    const pts = parsePoints(form.pointsText);
-    if (!pts) return;
+    const pts = form.points;
     const editing = editingArea.value;
     if (editing) {
       const idx = areas.value.findIndex((a) => a.id === editing.id);
@@ -287,5 +285,16 @@ function handleSave() {
   font-size: var(--el-font-size-extra-small);
   line-height: 1.4;
   color: var(--el-text-color-placeholder);
+}
+.fence-field {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.fence-field__summary {
+  font-size: var(--font-aux);
+  color: var(--text-caption);
 }
 </style>

@@ -39,4 +39,13 @@ public interface AgencyScopeFeign {
      */
     @GetMapping("/agency")
     List<AgencyScopeDto> findAllAgencyScope(@RequestParam(name = "areaId", required = false) String areaId, @RequestParam(name = "agencyId", required = false) String agencyId, @RequestParam(name = "agencyIds", required = false) List<String> agencyIds, @RequestParam(name = "areaIds", required = false) List<String> areaIds);
+
+    /**
+     * 视野内机构围栏（bbox 粗筛；四参数全空＝全部）
+     */
+    @GetMapping("/agency/bounds")
+    List<AgencyScopeDto> findAgencyScopeInBounds(@RequestParam(name = "minLng", required = false) Double minLng,
+                                                 @RequestParam(name = "minLat", required = false) Double minLat,
+                                                 @RequestParam(name = "maxLng", required = false) Double maxLng,
+                                                 @RequestParam(name = "maxLat", required = false) Double maxLat);
 }

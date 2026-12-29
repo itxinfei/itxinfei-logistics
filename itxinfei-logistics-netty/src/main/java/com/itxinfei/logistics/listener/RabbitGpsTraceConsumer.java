@@ -1,9 +1,13 @@
 package com.itxinfei.logistics.listener;
 
 import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
+import com.itxinfei.logistics.client.ScopeBaseClient;
 import com.itxinfei.logistics.client.TruckBaseClient;
 import com.itxinfei.logistics.client.WorkTaskTransportClient;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
+import com.itxinfei.logistics.common.utils.PolygonFence;
 import com.itxinfei.logistics.config.GpsAlertSettings;
 import com.itxinfei.logistics.event.GpsLocationUpdatedEvent;
 import com.itxinfei.logistics.controller.support.IdConverter;
@@ -33,7 +37,9 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -77,6 +83,12 @@ public class RabbitGpsTraceConsumer {
     private TruckBaseClient truckBaseClient;
 
     /**
+     * base 电子围栏客户端（M5：进出围栏判定的数据源，带 60s 本地缓存）
+     */
+    @Autowired
+    private ScopeBaseClient scopeBaseClient;
+
+    /**
      * work 运输任务客户端（《79》卡 H-3：终点半径判定 + 到场自动打卡）
      */
     @Autowired
@@ -99,6 +111,14 @@ public class RabbitGpsTraceConsumer {
      */
     private static final String REDIS_KEY_FENCE_COUNTER = "xf:logistics:gps:fence:cnt:";
     private static final String REDIS_KEY_ARRIVAL_STAMPED = "xf:logistics:gps:arrival:stamped:";
+
+    /**
+     * 电子围栏进出状态键（M5）：值为 1=在栏内 / 0=在栏外。
+     *
+     * <p>与 {@link #REDIS_KEY_FENCE_COUNTER} 是两回事，勿复用：后者数的是「连续超终点半径次数」，
+     * 服务于偏航告警与到场打卡；本键记的是多边形围栏的内外状态翻转。</p>
+     */
+    private static final String REDIS_KEY_FENCE_STATE = "xf:logistics:gps:fence:state:";
 
     /**
      * 心跳离线扫描的分布式租约键（A-1）。
@@ -126,6 +146,16 @@ public class RabbitGpsTraceConsumer {
 
     /** Redis 不可用时的本地降级「已打卡」标记 */
     private final Map<Long, Long> localArrivalStamped = new ConcurrentHashMap<>();
+
+    /** Redis 不可用时的本地降级围栏内外状态（key=source:id，value=true 在栏内） */
+    private final Map<String, Boolean> localFenceState = new ConcurrentHashMap<>();
+
+    /**
+     * 围栏解析缓存：key=source:id → 该围栏各环的 PolygonFence。
+     * 仅在 ScopeBaseClient 快照引用变化时重建，避免逐轨迹点重复解析 JSON。
+     */
+    private volatile List<ScopeBaseClient.FenceView> fenceSnapshot = List.of();
+    private volatile Map<String, List<PolygonFence>> fencePolygons = Map.of();
 
     /** 告警阈值运行期读取（sys_config 热生效，见 GpsAlertSettings） */
     @Autowired
@@ -278,6 +308,8 @@ public class RabbitGpsTraceConsumer {
         long fenceStateThreshold = System.currentTimeMillis() - FENCE_STATE_TTL_MS;
         localFenceCounter.clear();
         localArrivalStamped.entrySet().removeIf(entry -> entry.getValue() < fenceStateThreshold);
+        // 围栏内外状态是「相对状态」，离场/长期不再上报后留着只会误导：清空由下次观测重建
+        localFenceState.clear();
 
         int retention = gpsAlertSettings.traceRetentionDays();
         if (retention > 0) {
@@ -370,6 +402,40 @@ public class RabbitGpsTraceConsumer {
         } catch (Exception e) {
             log.warn("[GPS到场] Redis 写入失败，降级本地内存: taskId={}", taskId, e);
             localArrivalStamped.put(taskId, now);
+        }
+    }
+
+    // ===== M5 电子围栏进出状态（Redis + 本地降级） =====
+
+    /** 该围栏当前是否记为「在栏内」；无记录（首次观测）按栏外处理 */
+    private boolean fenceStateIsInside(String fenceKey) {
+        if (redisTemplate == null) {
+            return Boolean.TRUE.equals(localFenceState.get(fenceKey));
+        }
+        try {
+            return Boolean.TRUE.equals(redisTemplate.hasKey(REDIS_KEY_FENCE_STATE + fenceKey));
+        } catch (Exception e) {
+            log.warn("[围栏进出] Redis 查询失败，降级本地内存: fence={}", fenceKey, e);
+            return Boolean.TRUE.equals(localFenceState.get(fenceKey));
+        }
+    }
+
+    /** 写入围栏内外状态并刷新 TTL（键不存在＝栏外，存在＝栏内） */
+    private void fenceStatePut(String fenceKey, boolean inside) {
+        if (redisTemplate == null) {
+            localFenceState.put(fenceKey, inside);
+            return;
+        }
+        try {
+            String key = REDIS_KEY_FENCE_STATE + fenceKey;
+            if (inside) {
+                redisTemplate.opsForValue().set(key, "1", java.time.Duration.ofMillis(FENCE_STATE_TTL_MS));
+            } else {
+                redisTemplate.delete(key);
+            }
+        } catch (Exception e) {
+            log.warn("[围栏进出] Redis 写入失败，降级本地内存: fence={}, inside={}", fenceKey, inside, e);
+            localFenceState.put(fenceKey, inside);
         }
     }
 
@@ -701,6 +767,9 @@ public class RabbitGpsTraceConsumer {
         TenantContextHolder.setTenantId(defaultTenantId);
         try {
             checkAnomalies(location, cacheKey, tracePoints);
+            // 进出围栏判定放在 checkAnomalies 之外：单轨迹点（缓存不足 2 点）也应当能判进/出，
+            // 否则车辆第一次上报若正好跨越围栏，事件会被漏掉。
+            checkFenceEntryExit(location);
         } catch (Exception e) {
             // 检测是增强项，异常只记录：此时轨迹已落库（或即将落库），不能反过来打断主流程
             log.warn("[GPS异常检测] 检测失败（已降级）: businessId={}", location.getBusinessId(), e);
@@ -787,6 +856,111 @@ public class RabbitGpsTraceConsumer {
         } catch (Exception e) {
             // 判定链路任何异常都不允许打断轨迹落库
             log.warn("[GPS到场] 围栏/到场判定异常（已降级）: taskId={}", taskId, e);
+        }
+    }
+
+    /**
+     * 电子围栏进出判定（M5 / 《91》§SPEC-3.3）。
+     *
+     * <p>口径：对每一条围栏算「本点是否在栏内」，与上一次记录的状态比对；仅<b>状态翻转</b>时告警
+     * （外→内 = {@code ENTER_FENCE(6)}，内→外 = {@code EXIT_FENCE(7)}）。首次观测默认按栏外，
+     * 因此车辆带着在栏状态首次上报时会补一条进入告警——宁多一条，不漏报。
+     *
+     * <p>性能：围栏走 {@link ScopeBaseClient} 的 60s 全量缓存；JSON → {@link PolygonFence}
+     * 的解析结果按快照引用缓存，只有缓存刷新才重建。判定本身 O(围栏数 × 环数)，dev 实测 29 条。
+     *
+     * <p>降级：base 不可用时缓存为空即直接返回；单点坐标缺失/非法跳过；任何异常只 log，
+     * 绝不允许打断轨迹落库。
+     */
+    private void checkFenceEntryExit(LocationEntity location) {
+        double lng = parseDouble(location.getLng());
+        double lat = parseDouble(location.getLat());
+        if (Double.isNaN(lng) || Double.isNaN(lat)) {
+            return;
+        }
+        List<ScopeBaseClient.FenceView> fences = scopeBaseClient.getFences();
+        if (fences.isEmpty()) {
+            return;
+        }
+        Map<String, List<PolygonFence>> polygons = fencePolygons;
+        if (fences != fenceSnapshot) {
+            polygons = rebuildFencePolygons(fences);
+            fenceSnapshot = fences;
+            fencePolygons = polygons;
+        }
+        for (Map.Entry<String, List<PolygonFence>> entry : polygons.entrySet()) {
+            boolean inside = false;
+            for (PolygonFence fence : entry.getValue()) {
+                if (fence.contains(lng, lat)) {
+                    inside = true;
+                    break;
+                }
+            }
+            boolean wasInside = fenceStateIsInside(entry.getKey());
+            if (inside == wasInside) {
+                continue;
+            }
+            fenceStatePut(entry.getKey(), inside);
+            Long fenceId = fenceIdOf(entry.getKey());
+            String plate = location.getLicensePlate() == null ? location.getBusinessId() : location.getLicensePlate();
+            String message = String.format("%s提醒: 车辆/快递员=%s, 围栏=%s, 位置=(%s, %s)",
+                    inside ? "进入围栏" : "离开围栏", plate, entry.getKey(), location.getLng(), location.getLat());
+            gpsAlertService.alert(inside ? "ENTER_FENCE" : "EXIT_FENCE", location, fenceId, message);
+        }
+    }
+
+    /** 快照变化时重建解析缓存：逐围栏逐环构造 PolygonFence，坏环跳过（不因单条脏数据整体失效） */
+    private Map<String, List<PolygonFence>> rebuildFencePolygons(List<ScopeBaseClient.FenceView> fences) {
+        Map<String, List<PolygonFence>> parsed = new HashMap<>();
+        for (ScopeBaseClient.FenceView fence : fences) {
+            if (!fence.hasPoints()) {
+                continue;
+            }
+            List<PolygonFence> rings = new ArrayList<>();
+            for (int ringIndex = 0; ringIndex < fence.mutiPoints().size(); ringIndex++) {
+                JSONArray ring = fence.mutiPoints().getJSONArray(ringIndex);
+                if (ring == null || ring.size() < 3) {
+                    continue;
+                }
+                try {
+                    rings.add(new PolygonFence(toRingMaps(ring)));
+                } catch (Exception e) {
+                    log.warn("[围栏进出] 围栏 {} 第 {} 环坐标非法，已跳过: {}", fence.key(), ringIndex, e.getMessage());
+                }
+            }
+            if (!rings.isEmpty()) {
+                parsed.put(fence.key(), rings);
+            }
+        }
+        return parsed;
+    }
+
+    /** JSONArray 环 → PolygonFence 需要的 List<Map>（键固定 lng/lat） */
+    private static List<Map> toRingMaps(JSONArray ring) {
+        List<Map> points = new ArrayList<>(ring.size());
+        for (int i = 0; i < ring.size(); i++) {
+            JSONObject point = ring.getJSONObject(i);
+            if (point == null) {
+                continue;
+            }
+            Map<String, Object> map = new HashMap<>(2);
+            map.put("lng", point.get("lng"));
+            map.put("lat", point.get("lat"));
+            points.add(map);
+        }
+        return points;
+    }
+
+    /** 从状态键 "source:id" 取回原始围栏id（落库用）；解析失败返回 null */
+    private static Long fenceIdOf(String fenceKey) {
+        int idx = fenceKey.indexOf(':');
+        if (idx < 0) {
+            return null;
+        }
+        try {
+            return Long.parseLong(fenceKey.substring(idx + 1));
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 

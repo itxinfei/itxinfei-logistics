@@ -322,6 +322,21 @@ public class BusinessHallController {
         return lng+","+lat;
     }
 
+    /**
+     * 视野内快递员围栏（电子围栏可视化，口径同机构围栏 bounds）。
+     * 权限沿用既有「快递员范围保存」按钮码 courier:update（与菜单 25602 同码）。
+     */
+    @Operation(summary = "查询视野内快递员围栏")
+    @GetMapping("/courier/scope/bounds")
+    @SaCheckPermission("courier:update")
+    public List<CourierScopeDto> findCourierScopeInBounds(
+            @RequestParam(name = "minLng", required = false) Double minLng,
+            @RequestParam(name = "minLat", required = false) Double minLat,
+            @RequestParam(name = "maxLng", required = false) Double maxLng,
+            @RequestParam(name = "maxLat", required = false) Double maxLat) {
+        return ManagerRx.list(courierScopeFeign.findCourierScopeInBounds(minLng, minLat, maxLng, maxLat));
+    }
+
     @Operation(summary = "获取快递员业务范围")
     @GetMapping("/courier/scope/{id}")
     @SaCheckPermission("courier:detail")

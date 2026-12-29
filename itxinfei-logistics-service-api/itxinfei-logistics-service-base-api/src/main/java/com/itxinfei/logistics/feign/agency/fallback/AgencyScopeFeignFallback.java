@@ -33,4 +33,10 @@ public class AgencyScopeFeignFallback implements AgencyScopeFeign {
         log.warn("远程调用 itxinfei-logistics-base 失败: findAllAgencyScope(areaId={}, agencyId={}, agencyIds={}, areaIds={}), 返回空列表", areaId, agencyId, agencyIds, areaIds);
         return Collections.emptyList();
     }
+
+    @Override
+    public List<AgencyScopeDto> findAgencyScopeInBounds(Double minLng, Double minLat, Double maxLng, Double maxLat) {
+        log.warn("远程调用 itxinfei-logistics-base 失败: findAgencyScopeInBounds(minLng={}, minLat={}, maxLng={}, maxLat={}), 返回空列表", minLng, minLat, maxLng, maxLat);
+        return Collections.emptyList();
+    }
 }

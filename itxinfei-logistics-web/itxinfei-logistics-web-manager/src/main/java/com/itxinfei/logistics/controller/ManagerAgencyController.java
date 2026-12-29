@@ -126,6 +126,24 @@ public class ManagerAgencyController {
         return PageResponse.<SysUserVo>builder().items(new ArrayList<>()).page(page).pagesize(pageSize).counts(0L).pages(0L).build();
     }
 
+    /**
+     * 视野内机构围栏（电子围栏可视化，bbox 粗筛；四参数全空＝全部）。
+     *
+     * <p>权限沿用既有「机构范围保存」按钮码 sys:org:update（与菜单 25601 同码），
+     * 不新增 scope:* 独立权限码——现状 ScopeController 本就登录态放行，收敛在 BFF 侧。</p>
+     */
+    @Operation(summary = "查询视野内机构围栏")
+    @GetMapping("/scope/bounds")
+    @SaCheckPermission("sys:org:update")
+    public List<AgencyScopeDto> findAgencyScopeInBounds(
+            @RequestParam(name = "minLng", required = false) Double minLng,
+            @RequestParam(name = "minLat", required = false) Double minLat,
+            @RequestParam(name = "maxLng", required = false) Double maxLng,
+            @RequestParam(name = "maxLat", required = false) Double maxLat) {
+        // 远程调用可能返回 null，统一走 ManagerRx 安全取值
+        return ManagerRx.list(agencyScopeFeign.findAgencyScopeInBounds(minLng, minLat, maxLng, maxLat));
+    }
+
     @Operation(summary = "保存机构业务范围")
     @PostMapping("/scope")
     @SaCheckPermission("sys:org:update")

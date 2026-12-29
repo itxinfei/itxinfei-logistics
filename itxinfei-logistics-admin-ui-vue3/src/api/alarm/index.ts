@@ -30,6 +30,12 @@ export enum AlarmTypeKey {
   DEVIATE_ROUTE = "DEVIATE_ROUTE",
   /** GPS：车辆离线 */
   VEHICLE_OFFLINE = "VEHICLE_OFFLINE",
+  /** GPS：预计时效偏离 */
+  ETA_DEVIATION = "ETA_DEVIATION",
+  /** GPS：进入电子围栏 */
+  ENTER_FENCE = "ENTER_FENCE",
+  /** GPS：离开电子围栏 */
+  EXIT_FENCE = "EXIT_FENCE",
   /** 人工：货物破损 */
   GOODS_DAMAGED = "GOODS_DAMAGED",
   /** 人工：客户拒收 */
@@ -56,12 +62,15 @@ export interface AlarmTypeMeta {
   label: string;
 }
 
-/** GPS 自动检测告警（1-4） */
+/** GPS 自动检测告警（1-7） */
 export const GPS_ALARM_TYPES: AlarmTypeMeta[] = [
   { code: 1, key: AlarmTypeKey.SPEED_OVER, label: "超速" },
   { code: 2, key: AlarmTypeKey.STAY_TOO_LONG, label: "长时间停留" },
   { code: 3, key: AlarmTypeKey.DEVIATE_ROUTE, label: "偏离路线" },
   { code: 4, key: AlarmTypeKey.VEHICLE_OFFLINE, label: "车辆离线" },
+  { code: 5, key: AlarmTypeKey.ETA_DEVIATION, label: "预计时效偏离" },
+  { code: 6, key: AlarmTypeKey.ENTER_FENCE, label: "进入围栏" },
+  { code: 7, key: AlarmTypeKey.EXIT_FENCE, label: "离开围栏" },
 ];
 
 /** 一线人员人工上报告警（10-16） */
@@ -117,7 +126,7 @@ export function isGpsAlarm(code?: number): boolean {
 export interface AlarmRecord {
   /** 雪花 ID（项目统一按字符串消费） */
   id: string;
-  /** 告警类型数字码（1-4 GPS / 10-16 人工） */
+  /** 告警类型数字码（1-7 GPS / 10-16 人工） */
   alarmType: number;
   /** 运输任务 ID */
   transportTaskId?: string;
@@ -125,6 +134,8 @@ export interface AlarmRecord {
   truckId?: string;
   /** 司机/快递员 ID（人工上报时为上报人 ID） */
   driverId?: string;
+  /** 电子围栏 ID（仅进入/离开围栏告警有值，base_org_scope.id 或 base_courier_scope.id） */
+  fenceId?: string;
   /** 上报人名称（人工上报时取自登录态，历史行回填；无值时前端回落显示 ID） */
   reporterName?: string;
   /** 车牌号（display-only：查询时按 truckId 富化，itxinfei-logistics-base 不可用时为空） */
