@@ -47,7 +47,8 @@ public class MybatisPlusConfig {
 
         /**
          * 允许注入租户条件的表（口径＝本模块 mapper SQL 实际读过的表，均含 tenant_id 列）：
-         * work 作业链四表 + oms_order + sys_user。
+         * work 作业链四表 + oms_order + sys_user + 热力图底座四表（iot 定位/告警 + sys_org +
+         * 寄件地址簿；见 DensityMapper.xml）。
          */
         private static final Set<String> TENANT_TABLES = Set.of(
                 "work_transport_order",
@@ -55,7 +56,11 @@ public class MybatisPlusConfig {
                 "work_driver_job",
                 "work_pickup_dispatch_task",
                 "oms_order",
-                "sys_user");
+                "sys_user",
+                "iot_truck_location",
+                "iot_alarm_record",
+                "sys_org",
+                "member_address_book");
 
         @Override
         public Expression getTenantId() {

@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.itxinfei.logistics.mapper.DensityMapper">
+
+    <!-- bbox 过滤片段：列别名由各 select 注入（${col}），空分量表示不限 -->
+    <sql id="bboxWhere">
+        <if test="params.swLng != null">
+            AND ${col}.longitude &gt;= #{params.swLng}
+        </if>
+        <if test="params.neLng != null">
+            AND ${col}.longitude &lt;= #{params.neLng}
+        </if>
+        <if test="params.swLat != null">
+            AND ${col}.latitude &gt;= #{params.swLat}
+        </if>
+        <if test="params.neLat != null">
+            AND ${col}.latitude &lt;= #{params.neLat}
+        </if>
+    </sql>
+
+    <!-- TRUCK：每辆车只取最新一条定位，避免历史轨迹重复计数 -->
+    <select id="heatmapTruck" resultType="com.itxinfei.logistics.DTO.HeatPointDTO">
+        SELECT
+            ROUND(l.longitude / #{params.gridSize}, 0) * #{params.gridSize} + #{params.gridSize} / 2 AS lng,
+            ROUND(l.latitude / #{params.gridSize}, 0) * #{params.gridSize} + #{params.gridSize} / 2 AS lat,
+            COUNT(*) AS count
+        FROM iot_truck_location l
+        INNER JOIN (
+            SELECT business_id, MAX(id) AS max_id
+            FROM iot_truck_location
+            GROUP BY business_id
+        ) latest ON l.id = latest.max_id
+        WHERE l.longitude IS NOT NULL
+          AND l.latitude IS NOT NULL
+        <include refid="bboxWhere">
+            <property name="col" value="l"/>
+        </include>
+        GROUP BY lng, lat
+        ORDER BY count DESC
+    </select>
+
+    <!-- ORDER：oms_order 无经纬度列，坐标取寄件地址簿（sender_address_id） -->
+    <select id="heatmapOrder" resultType="com.itxinfei.logistics.DTO.HeatPointDTO">
+        SELECT
+            ROUND(a.longitude / #{params.gridSize}, 0) * #{params.gridSize} + #{params.gridSize} / 2 AS lng,
+            ROUND(a.latitude / #{params.gridSize}, 0) * #{params.gridSize} + #{params.gridSize} / 2 AS lat,
+            COUNT(*) AS count
+        FROM oms_order o
+        INNER JOIN member_address_book a ON a.id = o.sender_address_id
+        WHERE o.deleted = 0
+          AND a.longitude IS NOT NULL
+          AND a.latitude IS NOT NULL
+        <if test="params.startTime != null and params.startTime != ''">
+            AND o.create_time &gt;= #{params.startTime}
+        </if>
+        <if test="params.endTime != null and params.endTime != ''">
+            AND o.create_time &lt;= #{params.endTime}
+        </if>
+        <include refid="bboxWhere">
+            <property name="col" value="a"/>
+        </include>
+        GROUP BY lng, lat
+        ORDER BY count DESC
+    </select>
+
+    <select id="heatmapAlarm" resultType="com.itxinfei.logistics.DTO.HeatPointDTO">
+        SELECT
+            ROUND(al.longitude / #{params.gridSize}, 0) * #{params.gridSize} + #{params.gridSize} / 2 AS lng,
+            ROUND(al.latitude / #{params.gridSize}, 0) * #{params.gridSize} + #{params.gridSize} / 2 AS lat,
+            COUNT(*) AS count
+        FROM iot_alarm_record al
+        WHERE al.longitude IS NOT NULL
+          AND al.latitude IS NOT NULL
+        <if test="params.startTime != null and params.startTime != ''">
+            AND al.alarm_time &gt;= #{params.startTime}
+        </if>
+        <if test="params.endTime != null and params.endTime != ''">
+            AND al.alarm_time &lt;= #{params.endTime}
+        </if>
+        <include refid="bboxWhere">
+            <property name="col" value="al"/>
+        </include>
+        GROUP BY lng, lat
+        ORDER BY count DESC
+    </select>
+
+    <!-- TERMINAL：村级末端自提点（sys_org org_type=5 level=3），网点坐标直接打点不聚合网格 -->
+    <select id="heatmapTerminal" resultType="com.itxinfei.logistics.DTO.HeatPointDTO">
+        SELECT
+            s.longitude AS lng,
+            s.latitude AS lat,
+            COUNT(o.id) AS totalPieces,
+            <!-- LEFT JOIN 无订单时会补出一行全 NULL，必须用 o.id 判空，否则待取数虚加 1 -->
+            SUM(CASE WHEN o.id IS NOT NULL AND o.pickup_verify_time IS NULL THEN 1 ELSE 0 END) AS pendingCount,
+            SUM(CASE WHEN o.pickup_verify_time IS NOT NULL THEN 1 ELSE 0 END) AS pickedCount,
+            s.name AS name,
+            s.capacity AS capacity,
+            CASE
+                WHEN s.capacity IS NULL OR s.capacity = 0 THEN NULL
+                ELSE ROUND(SUM(CASE WHEN o.id IS NOT NULL AND o.pickup_verify_time IS NULL THEN 1 ELSE 0 END) / s.capacity * 100, 1)
+            END AS overflowPct
+        FROM sys_org s
+        LEFT JOIN oms_order o ON o.pickup_org_id = s.id AND o.deleted = 0
+        <if test="params.startTime != null and params.startTime != ''">
+            AND o.create_time &gt;= #{params.startTime}
+        </if>
+        <if test="params.endTime != null and params.endTime != ''">
+            AND o.create_time &lt;= #{params.endTime}
+        </if>
+        WHERE s.org_type = 5
+          AND s.level = 3
+          AND s.deleted = 0
+          AND s.longitude IS NOT NULL
+          AND s.latitude IS NOT NULL
+        <include refid="bboxWhere">
+            <property name="col" value="s"/>
+        </include>
+        GROUP BY s.id, s.name, s.capacity, s.longitude, s.latitude
+        ORDER BY overflowPct DESC
+    </select>
+
+    <select id="drilldownTruck" resultType="com.itxinfei.logistics.DTO.DensityDrilldownDTO">
+        SELECT
+            l.id AS id,
+            'TRUCK' AS type,
+            l.license_plate AS name,
+            l.name AS subName,
+            l.longitude AS lng,
+            l.latitude AS lat,
+            DATE_FORMAT(l.report_time, '%Y-%m-%d %H:%i:%s') AS time
+        FROM iot_truck_location l
+        INNER JOIN (
+            SELECT business_id, MAX(id) AS max_id
+            FROM iot_truck_location
+            GROUP BY business_id
+        ) latest ON l.id = latest.max_id
+        WHERE l.longitude IS NOT NULL
+          AND l.latitude IS NOT NULL
+        <if test="params.swLng != null">AND l.longitude &gt;= #{params.swLng}</if>
+        <if test="params.neLng != null">AND l.longitude &lt;= #{params.neLng}</if>
+        <if test="params.swLat != null">AND l.latitude &gt;= #{params.swLat}</if>
+        <if test="params.neLat != null">AND l.latitude &lt;= #{params.neLat}</if>
+        ORDER BY l.report_time DESC
+        LIMIT #{params.limit}
+    </select>
+
+    <select id="drilldownOrder" resultType="com.itxinfei.logistics.DTO.DensityDrilldownDTO">
+        SELECT
+            o.id AS id,
+            'ORDER' AS type,
+            o.order_no AS name,
+            o.sender_name AS subName,
+            a.longitude AS lng,
+            a.latitude AS lat,
+            DATE_FORMAT(o.create_time, '%Y-%m-%d %H:%i:%s') AS time,
+            o.status AS status,
+            o.sender_address AS content
+        FROM oms_order o
+        INNER JOIN member_address_book a ON a.id = o.sender_address_id
+        WHERE o.deleted = 0
+          AND a.longitude IS NOT NULL
+          AND a.latitude IS NOT NULL
+        <if test="params.startTime != null and params.startTime != ''">
+            AND o.create_time &gt;= #{params.startTime}
+        </if>
+        <if test="params.endTime != null and params.endTime != ''">
+            AND o.create_time &lt;= #{params.endTime}
+        </if>
+        <if test="params.swLng != null">AND a.longitude &gt;= #{params.swLng}</if>
+        <if test="params.neLng != null">AND a.longitude &lt;= #{params.neLng}</if>
+        <if test="params.swLat != null">AND a.latitude &gt;= #{params.swLat}</if>
+        <if test="params.neLat != null">AND a.latitude &lt;= #{params.neLat}</if>
+        ORDER BY o.create_time DESC
+        LIMIT #{params.limit}
+    </select>
+
+    <select id="drilldownAlarm" resultType="com.itxinfei.logistics.DTO.DensityDrilldownDTO">
+        SELECT
+            al.id AS id,
+            'ALARM' AS type,
+            al.alarm_content AS name,
+            al.reporter_name AS subName,
+            al.longitude AS lng,
+            al.latitude AS lat,
+            DATE_FORMAT(al.alarm_time, '%Y-%m-%d %H:%i:%s') AS time,
+            al.status AS status
+        FROM iot_alarm_record al
+        WHERE al.longitude IS NOT NULL
+          AND al.latitude IS NOT NULL
+        <if test="params.startTime != null and params.startTime != ''">
+            AND al.alarm_time &gt;= #{params.startTime}
+        </if>
+        <if test="params.endTime != null and params.endTime != ''">
+            AND al.alarm_time &lt;= #{params.endTime}
+        </if>
+        <if test="params.swLng != null">AND al.longitude &gt;= #{params.swLng}</if>
+        <if test="params.neLng != null">AND al.longitude &lt;= #{params.neLng}</if>
+        <if test="params.swLat != null">AND al.latitude &gt;= #{params.swLat}</if>
+        <if test="params.neLat != null">AND al.latitude &lt;= #{params.neLat}</if>
+        ORDER BY al.alarm_time DESC
+        LIMIT #{params.limit}
+    </select>
+
+    <select id="drilldownTerminal" resultType="com.itxinfei.logistics.DTO.DensityDrilldownDTO">
+        SELECT
+            s.id AS id,
+            'TERMINAL' AS type,
+            s.name AS name,
+            s.contact_name AS subName,
+            s.longitude AS lng,
+            s.latitude AS lat,
+            COUNT(o.id) AS totalPieces,
+            <!-- 同 heatmapTerminal：LEFT JOIN 空行必须排除 -->
+            SUM(CASE WHEN o.id IS NOT NULL AND o.pickup_verify_time IS NULL THEN 1 ELSE 0 END) AS pendingCount,
+            CASE
+                WHEN s.capacity IS NULL OR s.capacity = 0 THEN NULL
+                ELSE ROUND(SUM(CASE WHEN o.id IS NOT NULL AND o.pickup_verify_time IS NULL THEN 1 ELSE 0 END) / s.capacity * 100, 1)
+            END AS overflowPct
+        FROM sys_org s
+        LEFT JOIN oms_order o ON o.pickup_org_id = s.id AND o.deleted = 0
+        <if test="params.startTime != null and params.startTime != ''">
+            AND o.create_time &gt;= #{params.startTime}
+        </if>
+        <if test="params.endTime != null and params.endTime != ''">
+            AND o.create_time &lt;= #{params.endTime}
+        </if>
+        WHERE s.org_type = 5
+          AND s.level = 3
+          AND s.deleted = 0
+          AND s.longitude IS NOT NULL
+          AND s.latitude IS NOT NULL
+        <if test="params.swLng != null">AND s.longitude &gt;= #{params.swLng}</if>
+        <if test="params.neLng != null">AND s.longitude &lt;= #{params.neLng}</if>
+        <if test="params.swLat != null">AND s.latitude &gt;= #{params.swLat}</if>
+        <if test="params.neLat != null">AND s.latitude &lt;= #{params.neLat}</if>
+        GROUP BY s.id, s.name, s.contact_name, s.capacity, s.longitude, s.latitude
+        ORDER BY overflowPct DESC
+        LIMIT #{params.limit}
+    </select>
+</mapper>
