@@ -18,10 +18,11 @@
 import * as echarts from "echarts/core";
 import { HeatmapChart, ScatterChart } from "echarts/charts";
 import chinaGeoJSON from "../assets/chinaGeoJSON.json";
-import { computed } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import type { EChartsOption } from "echarts";
 import ECharts from "@/components/ECharts/index.vue";
 import type { LocationRecordItem } from "@/api/trace";
+import DensityAPI from "@/api/density";
 
 echarts.registerMap("china", chinaGeoJSON as never);
 // 热力图（在途车辆密度）+ 网点散点需按需注册，复用 echarts/core 单例
@@ -75,18 +76,45 @@ const vehiclePoints = computed<VehiclePoint[]>(() => {
   return result;
 });
 
-// 在途车辆密度热力：按 1° 网格分桶计数，形成真实热区（而非孤立点）
-const heatPoints = computed<[number, number, number][]>(() => {
-  const buckets = new Map<string, { lng: number; lat: number; count: number }>();
-  for (const p of vehiclePoints.value) {
-    const lng = Math.round(p.value[0]);
-    const lat = Math.round(p.value[1]);
-    const key = `${lng},${lat}`;
-    const bucket = buckets.get(key) ?? { lng, lat, count: 0 };
-    bucket.count += 1;
-    buckets.set(key, bucket);
+/**
+ * 在途车辆密度热力：调后端聚合（卡 A-4 /《92》§SPEC-4.1），不再前端分桶。
+ *
+ * TRUCK 维度取「每辆车最新一条定位」按网格计数，gridSize=1.0° 与改造前的
+ * 前端分桶视觉口径一致；全国视角不传 bbox。服务端缓存 TTL 60s，
+ * 这里按大屏刷新节奏轮询，失败静默保留上一次结果（无人值守）。
+ */
+const HEAT_TYPE = "TRUCK" as const;
+const HEAT_GRID_SIZE = 1.0;
+const HEAT_REFRESH_MS = Number(import.meta.env.VITE_BIGSCREEN_REFRESH_INTERVAL_MS || 30_000);
+
+const heatPoints = ref<[number, number, number][]>([]);
+const heatLoading = ref(false);
+
+const loadHeat = async () => {
+  // 上一轮还没回来就跳过，避免轮询堆积
+  if (heatLoading.value) return;
+  heatLoading.value = true;
+  try {
+    const rows = await DensityAPI.heatmap({ type: HEAT_TYPE, gridSize: HEAT_GRID_SIZE });
+    heatPoints.value = (rows ?? [])
+      .map((p) => [Number(p.lng), Number(p.lat), Number(p.count ?? 0)] as [number, number, number])
+      .filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+  } catch {
+    // 大屏无人值守：保持上一次成功的热力
+  } finally {
+    heatLoading.value = false;
   }
-  return [...buckets.values()].map((b) => [b.lng, b.lat, b.count]);
+};
+
+let heatTimer: ReturnType<typeof setInterval> | null = null;
+
+onMounted(() => {
+  loadHeat();
+  heatTimer = setInterval(loadHeat, HEAT_REFRESH_MS);
+});
+
+onBeforeUnmount(() => {
+  if (heatTimer) clearInterval(heatTimer);
 });
 
 const heatMax = computed(() => Math.max(1, ...heatPoints.value.map((p) => p[2])));
