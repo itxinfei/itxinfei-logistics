@@ -2099,6 +2099,138 @@ function pageShell(rows: Record<string, unknown>[], config: any) {  const params
   };
 }
 
+/**
+ * 计费规则（Drools 后台可管）：列表只给脚本摘要与长度，详情才有全文。
+ * 规则文案按真实计价口径写：起步价 + 重量区间，别写成看不懂的伪代码。
+ */
+const chargeRuleRows: Array<Record<string, unknown>> = [
+  {
+    id: "CR202612001",
+    ruleKey: "default-freight",
+    version: "v3",
+    status: 1,
+    contentPreview: "rule \"标准运费\" when $o: Order(weight > 0) then 起步价 20 元 + 续重 1.2 元/公斤 end",
+    contentLength: 842,
+    updateTime: "2026-12-20 10:12:00",
+  },
+  {
+    id: "CR202612002",
+    ruleKey: "remote-area-surcharge",
+    version: "v2",
+    status: 1,
+    contentPreview: "rule \"偏远地区附加\" when $o: Order(receiverCounty in 偏远县清单) then 运费 × 1.15 end",
+    contentLength: 615,
+    updateTime: "2026-12-18 16:40:00",
+  },
+  {
+    id: "CR202612003",
+    ruleKey: "weight-break",
+    version: "v4",
+    status: 1,
+    contentPreview: "rule \"大票货阶梯\" when $o: Order(weight >= 300) then 单价按 0.68 元/公斤计 end",
+    contentLength: 1024,
+    updateTime: "2026-12-15 09:05:00",
+  },
+  {
+    id: "CR202612004",
+    ruleKey: "peak-season",
+    version: "v1",
+    status: 0,
+    contentPreview: "rule \"旺季上浮\" when $o: Order(createTime 落在 12-20 至 01-10) then 运费 + 8% end",
+    contentLength: 508,
+    updateTime: "2026-12-10 14:22:00",
+  },
+  {
+    id: "CR202612005",
+    ruleKey: "dangerous-goods",
+    version: "v2",
+    status: 1,
+    contentPreview: "rule \"危险品加收\" when $o: Order(cargoType == DANGEROUS) then 加收 120 元/票 end",
+    contentLength: 470,
+    updateTime: "2026-12-06 11:31:00",
+  },
+];
+
+/** 计费规则脚本全文：详情弹窗要能编辑，给可读的 DRL 片段 */
+function chargeRuleContent(ruleKey: string): string {
+  const map: Record<string, string> = {
+    "default-freight": `package freight.default\n\nrule "标准运费"\nwhen\n  $o : Order( weight > 0, freightAmount == null )\nthen\n  double base = 20.0;\n  double extra = Math.max(0, $o.getWeight() - 1) * 1.2;\n  $o.setFreightAmount(base + extra);\nend`,
+    "remote-area-surcharge": `package freight.remote\n\nrule "偏远地区附加"\nwhen\n  $o : Order( remoteCounty == true )\nthen\n  $o.setFreightAmount( $o.getFreightAmount() * 1.15 );\nend`,
+    "weight-break": `package freight.weight\n\nrule "大票货阶梯"\nwhen\n  $o : Order( weight >= 300 )\nthen\n  $o.setFreightAmount( $o.getWeight() * 0.68 );\nend`,
+    "peak-season": `package freight.peak\n\nrule "旺季上浮"\nwhen\n  $o : Order( peakSeason == true )\nthen\n  $o.setFreightAmount( $o.getFreightAmount() * 1.08 );\nend`,
+    "dangerous-goods": `package freight.danger\n\nrule "危险品加收"\nwhen\n  $o : Order( cargoType == "DANGEROUS" )\nthen\n  $o.setFreightAmount( $o.getFreightAmount() + 120 );\nend`,
+  };
+  return map[ruleKey] ?? `package freight.default\n\nrule "未命名规则"\nwhen\n  $o : Order()\nthen\n  // 演示规则，未做实际计算\nend`;
+}
+
+/**
+ * 费率卡：平台级标准费率，优先级低于客户协议价。
+ * 目的区域用真实行政区划名，状态按草稿/已发布/已停用三态分布。
+ */
+const rateCardRows: Array<Record<string, unknown>> = [
+  { id: "RC202612001", cardNo: "RC-2026-1201", cardName: "武汉 → 长沙 标准费率卡", receiverCityId: "430100", effectiveFrom: "2026-12-01", effectiveTo: "2027-11-30", status: 2, remark: "零担普货，含 3 次免费改址", createTime: "2026-11-28 09:12:00", updateTime: "2026-12-01 08:00:00" },
+  { id: "RC202612002", cardNo: "RC-2026-1202", cardName: "武汉 → 郑州 大票货费率卡", receiverCityId: "410100", effectiveFrom: "2026-12-05", effectiveTo: "2027-06-30", status: 2, remark: "300 公斤以上按吨计价", createTime: "2026-11-30 15:20:00", updateTime: "2026-12-05 10:05:00" },
+  { id: "RC202612003", cardNo: "RC-2026-1203", cardName: "武汉 → 贵阳 冷链费率卡", receiverCityId: "520100", effectiveFrom: "2026-12-10", effectiveTo: "2027-12-09", status: 2, remark: "全程 2-8 度温控，含温控附加费", createTime: "2026-12-03 11:40:00", updateTime: "2026-12-10 09:30:00" },
+  { id: "RC202612004", cardNo: "RC-2026-1204", cardName: "武汉 → 南京 电商件费率卡", receiverCityId: "320100", effectiveFrom: "2027-01-01", effectiveTo: "2027-12-31", status: 1, remark: "草稿：待与客户确认首重价格", createTime: "2026-12-22 16:10:00", updateTime: "2026-12-26 14:02:00" },
+  { id: "RC202612005", cardNo: "RC-2026-1205", cardName: "武汉 → 合肥 零担费率卡", receiverCityId: "340100", effectiveFrom: "2026-09-01", effectiveTo: "2026-12-31", status: 3, remark: "已停用：合同到期，改走协议价", createTime: "2026-08-20 10:00:00", updateTime: "2026-12-15 17:45:00" },
+];
+
+/** 费率卡明细：基础运费按重量段，附加费按固定金额或比例 */
+const rateCardItems: Record<string, Array<Record<string, unknown>>> = {
+  RC202612001: [
+    { id: "RCI-1201-1", cardId: "RC202612001", itemType: 1, seq: 1, weightMin: 0, weightMax: 100, priceType: 1, price: 68, remark: "0-100 公斤按票" },
+    { id: "RCI-1201-2", cardId: "RC202612001", itemType: 1, seq: 2, weightMin: 100, weightMax: 500, priceType: 2, price: 520, remark: "100-500 公斤按吨" },
+    { id: "RCI-1201-3", cardId: "RC202612001", itemType: 2, seq: 3, feeCode: "PICKUP", calcType: 1, fixedAmount: 30, remark: "上门提货" },
+  ],
+  RC202612002: [
+    { id: "RCI-1202-1", cardId: "RC202612002", itemType: 1, seq: 1, weightMin: 300, weightMax: 1000, priceType: 2, price: 460, remark: "按吨计价" },
+    { id: "RCI-1202-2", cardId: "RC202612002", itemType: 2, seq: 2, feeCode: "OVERWEIGHT", calcType: 2, ratio: 0.05, remark: "超重按运费 5%" },
+  ],
+  RC202612003: [
+    { id: "RCI-1203-1", cardId: "RC202612003", itemType: 1, seq: 1, weightMin: 0, weightMax: 200, priceType: 1, price: 158, remark: "冷链起步价" },
+    { id: "RCI-1203-2", cardId: "RC202612003", itemType: 2, seq: 2, feeCode: "COLD_CHAIN", calcType: 1, fixedAmount: 60, remark: "温控附加费" },
+  ],
+  RC202612004: [
+    { id: "RCI-1204-1", cardId: "RC202612004", itemType: 1, seq: 1, weightMin: 0, weightMax: 30, priceType: 1, price: 12, remark: "电商小件，待确认" },
+  ],
+  RC202612005: [
+    { id: "RCI-1205-1", cardId: "RC202612005", itemType: 1, seq: 1, weightMin: 0, weightMax: 100, priceType: 1, price: 72, remark: "历史费率" },
+  ],
+};
+
+/**
+ * 证照到期提醒：来源车辆/司机，预警档位 0 已过期、7/15/30 天内。
+ * remainingDays 服务端实时算，这里给与 dueDate 对得上的数。
+ */
+const licenseReminderRows: Array<Record<string, unknown>> = [
+  { id: "LR20261220001", sourceType: 1, licenseType: "行驶证", licenseId: "LIC-1007", ownerId: "T1007", ownerName: "鄂A·8F732", dueDate: "2026-12-31", level: 7, status: 1, remainingDays: 3, remindTime: "2026-12-28 08:00:00", handleBy: null, handleTime: null, handleRemark: null },
+  { id: "LR20261220002", sourceType: 1, licenseType: "道路运输证", licenseId: "LIC-1008", ownerId: "T1008", ownerName: "鄂A·6K219", dueDate: "2027-01-08", level: 15, status: 1, remainingDays: 11, remindTime: "2026-12-28 08:00:00", handleBy: null, handleTime: null, handleRemark: null },
+  { id: "LR20261220003", sourceType: 2, licenseType: "驾驶证", licenseId: "LIC-2003", ownerId: "D1003", ownerName: "李伟", dueDate: "2026-12-20", level: 0, status: 1, remainingDays: -8, remindTime: "2026-12-27 09:10:00", handleBy: null, handleTime: null, handleRemark: null },
+  { id: "LR20261220004", sourceType: 2, licenseType: "从业资格证", licenseId: "LIC-2007", ownerId: "D1007", ownerName: "王俊杰", dueDate: "2027-01-20", level: 30, status: 1, remainingDays: 23, remindTime: "2026-12-28 08:00:00", handleBy: null, handleTime: null, handleRemark: null },
+  { id: "LR20261220005", sourceType: 1, licenseType: "检验有效期", licenseId: "LIC-1011", ownerId: "T1011", ownerName: "鄂A·DE459", dueDate: "2026-12-15", level: 0, status: 2, remainingDays: -13, remindTime: "2026-12-20 08:00:00", handleBy: "赵强", handleTime: "2026-12-22 10:35:00", handleRemark: "已上线年检，新证照 2027-12 到期" },
+  { id: "LR20261220006", sourceType: 1, licenseType: "强制报废", licenseId: "LIC-1020", ownerId: "T1020", ownerName: "鄂A·DD347", dueDate: "2027-02-28", level: 30, status: 0, remainingDays: 62, remindTime: null, handleBy: null, handleTime: null, handleRemark: null },
+];
+
+/** 车辆维保/保险/违章登记：type 1 维保、2 保险、3 违章 */
+const truckMaintenanceRows: Array<Record<string, unknown>> = [
+  { id: "TM20261220001", truckId: "T1007", truckPlate: "鄂A·8F732", type: 1, item: "二级保养：更换机油、机滤、空滤", recordDate: "2026-12-18", nextDate: "2027-03-18", amount: 1280, remark: "里程 128400 公里" },
+  { id: "TM20261220002", truckId: "T1007", truckPlate: "鄂A·8F732", type: 2, item: "交强险 + 商业险续保", recordDate: "2026-12-01", nextDate: "2027-12-01", amount: 6800, remark: "平安财险，含不计免赔" },
+  { id: "TM20261220003", truckId: "T1008", truckPlate: "鄂A·6K219", type: 3, item: "超速 10% 未达 20%，记 3 分", recordDate: "2026-12-11", nextDate: null, amount: 200, remark: "已缴罚款，司机参加安全学习" },
+  { id: "TM20261220004", truckId: "T1008", truckPlate: "鄂A·6K219", type: 1, item: "更换前轮刹车片", recordDate: "2026-11-26", nextDate: "2027-02-26", amount: 960, remark: "附带轮胎换位" },
+  { id: "TM20261220005", truckId: "T1011", truckPlate: "鄂A·DE459", type: 1, item: "冷机检修与制冷剂补充", recordDate: "2026-11-20", nextDate: "2027-05-20", amount: 2450, remark: "冷链车专用，检修记录归档" },
+  { id: "TM20261220006", truckId: "T1011", truckPlate: "鄂A·DE459", type: 2, item: "货物运输险续保", recordDate: "2026-10-15", nextDate: "2027-10-15", amount: 3200, remark: "保额 200 万" },
+];
+
+/** 消息模板：短信/站内通知/面单三类，正文用 ${变量} 占位 */
+const messageTemplateRows: Array<Record<string, unknown>> = [
+  { id: "MT202612001", tplCode: "SMS_PICKUP_NOTICE", tplName: "派件通知", tplScene: "sms", title: "您的快件已到达", preview: "尊敬的${customerName}，您的快件${orderNo}已到达${stationName}，请凭取件码${pickupCode}领取。", contentLength: 132, variables: "customerName,orderNo,stationName,pickupCode", status: 1, remark: "签收前 30 分钟发送", updateTime: "2026-12-18 10:20:00" },
+  { id: "MT202612002", tplCode: "SMS_DELAY_APOLOGY", tplName: "延误致歉", tplScene: "sms", title: "运输延误说明", preview: "您的快件${orderNo}因${reason}预计延误${delayHours}小时，我们已安排加急处理。", contentLength: 118, variables: "orderNo,reason,delayHours", status: 1, remark: "承诺时效超时自动触发", updateTime: "2026-12-16 15:02:00" },
+  { id: "MT202612003", tplCode: "NOTICE_ARRIVE", tplName: "到货站内通知", tplScene: "notice", title: "到货提醒", preview: "单号${orderNo}已到达${stationName}，共${pieceCount}件，请及时分拣。", contentLength: 96, variables: "orderNo,stationName,pieceCount", status: 1, remark: "到港扫描后推送网点", updateTime: "2026-12-12 09:45:00" },
+  { id: "MT202612004", tplCode: "NOTICE_SIGN", tplName: "签收通知", tplScene: "notice", title: "签收完成", preview: "单号${orderNo}已于${signTime}由${signer}签收。", contentLength: 78, variables: "orderNo,signTime,signer", status: 1, remark: "签收后同步客户与网点", updateTime: "2026-12-10 14:30:00" },
+  { id: "MT202612005", tplCode: "PRINT_WAYBILL", tplName: "标准热敏面单", tplScene: "print", title: "电子面单打印模板", preview: "${senderName} | ${receiverName} | ${orderNo} | 件数 ${pieceCount}", contentLength: 1580, variables: "senderName,receiverName,orderNo,pieceCount", status: 1, remark: "100×150 热敏纸", updateTime: "2026-12-20 14:05:00" },
+  { id: "MT202612006", tplCode: "SMS_CLAIM_RESULT", tplName: "理赔结果通知", tplScene: "sms", title: "理赔处理结果", preview: "您反馈的单号${orderNo}理赔已${result}，赔付金额${amount}元，${days}个工作日内到账。", contentLength: 126, variables: "orderNo,result,amount,days", status: 0, remark: "已停用，改用公众号推送", updateTime: "2026-11-28 11:15:00" },
+];
+
 /** 未知写操作统一返回成功空值 */
 const WRITE_OK = null;
 
@@ -2290,6 +2422,61 @@ export function resolveDemo(config: any): DemoHit {
   // 组织架构 / 岗位：岗位的 orgId 必须能对上组织树的节点 id，否则"所属组织"列只显示编码
   if (url.endsWith("/api/auth/org/tree")) return { data: buildOrgTree() };
   if (url.endsWith("/api/auth/station/page")) return { data: pageShell(STATIONS, config) };
+
+  // 计费规则：列表只给摘要，详情按 ruleKey 回脚本全文；保存/删除/重载回成功态
+  if (url.endsWith("/api/manager/charge-rule/page")) return { data: pageShell(chargeRuleRows, config) };
+  if (url.endsWith("/api/manager/charge-rule/reload")) return { data: { reloaded: true } };
+  if (/\/api\/manager\/charge-rule\/[^/]+\/delete$/.test(url)) return { data: null };
+  const chargeRuleId = url.match(/\/api\/manager\/charge-rule\/([^/]+)$/);
+  if (chargeRuleId && method === "get") {
+    const row = chargeRuleRows.find((item) => item.id === chargeRuleId[1]) ?? chargeRuleRows[0];
+    return {
+      data: {
+        id: row.id,
+        ruleKey: row.ruleKey,
+        version: row.version,
+        status: row.status,
+        content: chargeRuleContent(String(row.ruleKey)),
+      },
+    };
+  }
+  if (url.endsWith("/api/manager/charge-rule") && method === "post") {
+    return { data: { id: "CR202612099", saved: true, reloaded: true, message: "演示环境：规则已保存并重载（未落库）" } };
+  }
+
+  // 费率卡：列表回卡头，详情回卡头+明细，发布/停用/启用回成功态
+  if (url.endsWith("/api/manager/rate-card/page")) return { data: pageShell(rateCardRows, config) };
+  if (/\/api\/manager\/rate-card\/[^/]+\/(publish|disable|enable)$/.test(url)) return { data: null };
+  if (url.endsWith("/api/manager/rate-card") && method === "post") return { data: null };
+  const rateCardId = url.match(/\/api\/manager\/rate-card\/([^/]+)$/);
+  if (rateCardId && method === "get") {
+    const card = rateCardRows.find((item) => item.id === rateCardId[1]) ?? rateCardRows[0];
+    return { data: { card, items: rateCardItems[String(card.id)] ?? [] } };
+  }
+
+  // 证照到期提醒 / 车辆维保登记：页面认 items+counts，pageShell 已同时给 items 与 records
+  if (url.endsWith("/api/manager/license-reminder/page")) return { data: pageShell(licenseReminderRows, config) };
+  if (/\/api\/manager\/license-reminder\/[^/]+\/deal$/.test(url)) return { data: null };
+  if (url.endsWith("/api/manager/truck-maintenance/page")) return { data: pageShell(truckMaintenanceRows, config) };
+  if (url.endsWith("/api/manager/truck-maintenance") || /\/api\/manager\/truck-maintenance\/[^/]+$/.test(url)) {
+    return { data: null };
+  }
+
+  // 消息模板：列表只给正文预览，详情给全文，预览接口回渲染后的样例短信
+  if (url.endsWith("/api/manager/message-template/page")) return { data: pageShell(messageTemplateRows, config) };
+  if (url.endsWith("/api/manager/message-template/preview")) {
+    return {
+      data: "演示预览：尊敬的张三，您的快件 XF20261229001 已到达江岸一元路网点，请凭取件码 6688 领取。",
+    };
+  }
+  if (/\/api\/manager\/message-template\/[^/]+\/delete$/.test(url)) return { data: null };
+  if (url.endsWith("/api/manager/message-template") && method === "post") return { data: null };
+  const tplId = url.match(/\/api\/manager\/message-template\/([^/]+)$/);
+  if (tplId && method === "get") {
+    const row = messageTemplateRows.find((item) => item.id === tplId[1]) ?? messageTemplateRows[0];
+    return { data: { ...row, content: String(row.preview) } };
+  }
+
 
   // 网点库存看板：页面要三级树数组（KPI 由节点自身 capacity/currentStock 扁平化统计），回分页壳会崩
   if (url.endsWith("/api/manager/outlet/summary")) {
