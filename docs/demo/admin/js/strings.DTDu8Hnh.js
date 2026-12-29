@@ -1,1 +1,0 @@
-import{Hs as e}from"./index.CUl0Odn8.js";var t=(e=``)=>e.replace(/[|\\{}()[\]^$+*?.]/g,`\\$&`).replace(/-/g,`\\x2d`),n=t=>e(t);export{t as n,n as t};

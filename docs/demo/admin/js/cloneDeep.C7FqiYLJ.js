@@ -1,0 +1,1 @@
+import{t}from"./_baseClone.BwtStQNN.js";function e(e){return t(e,5)}export{e as t};
