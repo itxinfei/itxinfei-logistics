@@ -19,9 +19,11 @@ import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.feign.CargoFeign;
 import com.itxinfei.logistics.common.operationlog.OperLogRecorder;
 import com.itxinfei.logistics.common.operationlog.SysOperationLog;
+import com.itxinfei.logistics.DTO.TransportOrderDTO;
 import com.itxinfei.logistics.feign.CustomerCreditLimitFeign;
 import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.AreaFeign;
+import com.itxinfei.logistics.feign.TransportOrderFeign;
 import com.itxinfei.logistics.feign.agency.AgencyScopeFeign;
 import com.itxinfei.logistics.future.XfCompletableFuture;
 import com.itxinfei.logistics.service.IOrderClassifyOrderService;
@@ -68,6 +70,15 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
     /** 付款方式：1=预结（预付），镜像 PayGate 口径（common 的常量私有） */
     private static final int PAYMENT_METHOD_PREPAID = 1;
 
+    /**
+     * ORD-05 合单任务模式配置键（《82》§PRD-7 决策 2）：
+     * single=合并组只建 1 个任务（默认，本组件实现）；perWaybill=一单一任务（改造前行为）。
+     */
+    private static final String CONFIG_WAYBILL_MERGE_TASK_MODE = "waybill.merge.task.mode";
+
+    /** single 模式取值 */
+    private static final String MERGE_TASK_MODE_SINGLE = "single";
+
     @Autowired
     private OrderFeign orderFeign;
     @Autowired
@@ -96,6 +107,13 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
      */
     @Autowired(required = false)
     private CustomerCreditLimitFeign customerCreditLimitFeign;
+
+    /**
+     * 运单服务（ORD-05）：只用于读合单组的 {@code parent_id}/{@code merge_status}，
+     * 把子单所在分组并入主单分组。允许缺省——work 未装配时按 fail-open 处理，保持原分组行为。
+     */
+    @Autowired(required = false)
+    private TransportOrderFeign transportOrderFeign;
 
     /**
      * 操作日志统一写入组件（2026-12-26 并轨 SYS-06）：支付闸门拦截与放行留痕由本组件直接落
@@ -186,6 +204,9 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
 
         // 进行订单分类
         Map<String, List<OrderClassifyDTO>> orderClassifyDTOGroup = orderClassifyDTOS.stream().collect(Collectors.groupingBy(OrderClassifyDTO::groupBy));
+        // ORD-05（《82》§PRD-3.1「合单对调度生效」）：把子单分组并入主单分组，让合并组只产出 1 个运输任务。
+        // 开关 waybill.merge.task.mode（默认 single）；work 不可用时 fail-open 退回原分组。
+        orderClassifyDTOGroup = convergeMergeGroups(orderClassifyDTOGroup);
 
         // 进行对象转换，将当前Map对象转为 List<OrderClassifyGroupDTO>类型
         List<OrderClassifyGroupDTO> orderClassifyGroupDTOS = new ArrayList<>();
@@ -456,6 +477,91 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
         // itxinfei-logistics-oms 边界：currentAgencyId 为 String
         orderSearchDTO.setCurrentAgencyId(IdConvert.toStr(orgId));
         return orderSearchDTO;
+    }
+
+    /**
+     * ORD-05 合单组收敛（《82》§PRD-3.1、§PRD-7 决策 2 选 A）：
+     * 把子单（{@code merge_status=split_child}）所在分组并入主单（{@code merged}）所在分组，
+     * 使同一合并组只产出 <b>1 个运输任务</b>，而不是主/子单各建一个。
+     *
+     * <p>为什么是「并桶」而不是「丢掉子单」：子单货量必须随车走，直接过滤会让配载重量/体积凭空少一块；
+     * 并桶后子单仍在候选里，与主单同组同车，满足 §PRD-3.1「任务挂全部子单」。</p>
+     *
+     * <p>只在 {@code waybill.merge.task.mode=single}（默认）时生效；取 perWaybill 即退回改造前
+     * 「一单一任务」行为。读运单信息只发一次批量 {@code findByOrderIds}，不逐单调。</p>
+     *
+     * <p>fail-open：work 未装配 / 远程不可用（fallback 返回空）/ 读取异常时原样返回分组——
+     * 合单只是「少建一个任务」的优化，不允许让整轮调度失败。</p>
+     */
+    private Map<String, List<OrderClassifyDTO>> convergeMergeGroups(Map<String, List<OrderClassifyDTO>> grouped) {
+        if (!isMergeSingleTaskMode() || grouped == null || grouped.size() < 2) {
+            return grouped;
+        }
+        Set<Long> orderIds = new LinkedHashSet<>();
+        for (List<OrderClassifyDTO> group : grouped.values()) {
+            for (OrderClassifyDTO dto : group) {
+                Long orderId = parseOrderId(dto);
+                if (orderId != null) {
+                    orderIds.add(orderId);
+                }
+            }
+        }
+        if (orderIds.isEmpty()) {
+            return grouped;
+        }
+        List<TransportOrderDTO> transportOrders = safeFindTransportOrders(new ArrayList<>(orderIds));
+        if (CollectionUtils.isEmpty(transportOrders)) {
+            log.info("[ORD-05] 本批 {} 个订单无运单数据（work 不可用或尚未建单），跳过分组合并", orderIds.size());
+            return grouped;
+        }
+        MergeGroupConverger.Outcome outcome = MergeGroupConverger.converge(grouped, transportOrders);
+        if (outcome.mergedCount() > 0) {
+            log.info("[ORD-05] 合单组收敛完成：{} 个分组并入主单分组，本轮分组数 {} -> {}",
+                    outcome.mergedCount(), grouped.size(), outcome.groups().size());
+            if (log.isDebugEnabled()) {
+                log.debug("[ORD-05] 收敛后分组 key={}", outcome.groups().keySet());
+            }
+        }
+        return outcome.groups();
+    }
+
+    /** 合单任务模式是否为 single（默认）。服务缺失/读异常一律按 single，即维持 PRD 默认口径 */
+    private boolean isMergeSingleTaskMode() {
+        if (dynamicConfigService == null) {
+            return true;
+        }
+        try {
+            String mode = dynamicConfigService.get(CONFIG_WAYBILL_MERGE_TASK_MODE, MERGE_TASK_MODE_SINGLE);
+            return MERGE_TASK_MODE_SINGLE.equalsIgnoreCase(StringUtils.trimToEmpty(mode));
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    /** 批量查运单（ORD-05 专用）。任何异常都按空处理并告警，绝不阻断调度 */
+    private List<TransportOrderDTO> safeFindTransportOrders(List<Long> orderIds) {
+        if (transportOrderFeign == null || CollectionUtils.isEmpty(orderIds)) {
+            return Collections.emptyList();
+        }
+        try {
+            List<TransportOrderDTO> list = transportOrderFeign.findByOrderIds(orderIds);
+            return list == null ? Collections.emptyList() : list;
+        } catch (Exception e) {
+            log.warn("[ORD-05] 批量查询运单失败，本批按原分组调度（fail-open）: {}", e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    /** 订单ID（oms String 边界）转 Long；非法返回 null（该单不参与合单收敛） */
+    private Long parseOrderId(OrderClassifyDTO dto) {
+        if (dto == null || dto.getOrder() == null || StringUtils.isBlank(dto.getOrder().getId())) {
+            return null;
+        }
+        try {
+            return Long.valueOf(dto.getOrder().getId().trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     /**
