@@ -599,8 +599,8 @@ onMounted(loadTree);
   color: var(--text-placeholder);
 }
 .org-cell-stock {
-  color: var(--text-body);
   font-variant-numeric: tabular-nums;
+  color: var(--text-body);
 }
 .org-form-tip {
   margin-left: var(--space-2);

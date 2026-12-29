@@ -367,9 +367,9 @@ onBeforeUnmount(() => {
   z-index: 2;
   display: none;
   padding: var(--bs-s3) var(--bs-s4);
-  color: var(--bs-text-warn);
   font-size: var(--bs-fs-12);
   line-height: 1.5;
+  color: var(--bs-text-warn);
   text-align: center;
   background: var(--bs-panel-bg);
   border: 1px solid var(--bs-yellow);

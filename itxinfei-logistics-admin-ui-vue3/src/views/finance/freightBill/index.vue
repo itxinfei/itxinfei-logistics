@@ -1655,7 +1655,7 @@ onMounted(() => {
 .fee-breakdown {
   font-size: var(--font-aux);
   line-height: 1.45;
-  white-space: pre-line;
   word-break: break-word;
+  white-space: pre-line;
 }
 </style>

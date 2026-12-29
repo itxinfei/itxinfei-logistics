@@ -74,8 +74,8 @@ onMounted(() => {
   }
 
   &__actions {
-    flex-shrink: 0;
     display: flex;
+    flex-shrink: 0;
     gap: var(--space-2);
     align-items: center;
     height: 100%;

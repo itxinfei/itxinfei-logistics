@@ -203,8 +203,8 @@
   .el-form--inline {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
     row-gap: 12px;
+    align-items: flex-end;
   }
 
   // :has() 只命中"里面真的有按钮"的那一项，避免把最后一个普通字段推右
@@ -323,8 +323,8 @@
 /* 与上方表格拉开与 .page-search 同口径的间距；卡片撑满时把分页推到卡片底部，版面收口 */
 .page-pagination {
   flex-shrink: 0;
-  margin-top: auto;
   padding-top: var(--page-gap);
+  margin-top: auto;
 }
 
 /* 表格单元格内的次要信息（如姓名下方的电话），缩小字号并弱化颜色，形成主次层级 */
@@ -340,9 +340,9 @@
    这里统一放开换行，长描述折行显示完整信息，定长内容（时间、单号）靠列宽保证单行。 */
 .layout-root .el-table .cell,
 .layout-root .el-table .cell.el-tooltip {
-  white-space: normal;
-  overflow-wrap: anywhere;
   line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 /* 时间、单号这类不该折行的单元格 */
@@ -553,8 +553,8 @@
   .layout-root .stat-row .stat-card {
     display: flex;
     flex-direction: column;
-    align-items: stretch;
     gap: 0;
+    align-items: stretch;
     min-height: 0;
     cursor: default;
 
@@ -564,8 +564,8 @@
       width: 100%;
       min-width: 0;
       text-align: left;
-      white-space: normal;
       overflow-wrap: anywhere;
+      white-space: normal;
     }
   }
 }
@@ -691,7 +691,7 @@
   }
 
   .layout-root .stat-row .el-col {
-    max-width: 50%;
     flex: 0 0 50%;
+    max-width: 50%;
   }
 }

@@ -751,8 +751,8 @@ onBeforeUnmount(() => {
 
 .intake-scan-bar {
   display: flex;
-  align-items: center;
   gap: var(--space-3);
+  align-items: center;
   margin-top: var(--space-3);
 }
 .intake-scan-tip {

@@ -530,8 +530,8 @@ onMounted(() => {
 
 .pane-title {
   display: flex;
-  align-items: center;
   gap: var(--space-2);
+  align-items: center;
   margin-bottom: var(--space-2);
   font-size: var(--font-aux);
   font-weight: var(--font-weight-semibold);
@@ -542,8 +542,8 @@ onMounted(() => {
 .var-bar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-2);
+  align-items: center;
   margin-bottom: var(--space-2);
 }
 
@@ -559,18 +559,18 @@ onMounted(() => {
   font-family: var(--font-num);
   font-size: var(--font-tip);
   color: var(--text-body);
+  cursor: pointer;
   background: var(--surface-page);
   border: var(--el-border-width) var(--el-border-style) var(--line);
   border-radius: var(--radius-xs);
-  cursor: pointer;
 
   &::before {
-    content: "";
     position: absolute;
     top: -7px;
     right: 0;
     bottom: -7px;
     left: 0;
+    content: "";
   }
 
   &:hover {

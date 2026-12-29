@@ -54,8 +54,8 @@ defineOptions({ name: "DemoMapCanvas" });
 }
 
 .demo-map-canvas__route circle {
-  fill: var(--brand);
   opacity: 0.5;
+  fill: var(--brand);
 }
 
 .demo-map-canvas__text {
@@ -88,8 +88,8 @@ defineOptions({ name: "DemoMapCanvas" });
   }
 
   .demo-map-canvas__desc {
-    font-size: var(--font-tip);
     max-width: 210px;
+    font-size: var(--font-tip);
   }
 }
 </style>

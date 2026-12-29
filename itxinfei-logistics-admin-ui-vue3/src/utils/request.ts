@@ -7,6 +7,7 @@ import { usePermissionStoreHook } from "@/stores/permission";
 import { AuthStorage } from "@/utils/auth";
 import type { ApiResult } from "@/api/common";
 import { installTokenRefresh } from "@/utils/token-refresh";
+import { bigIntSafeTransformResponse } from "@/utils/json-safe";
 
 // 403 提示的翻译函数由入口（main.ts）在 i18n 初始化后注入：本模块若静态依赖
 // @/lang 会形成 request → lang → stores → request 循环依赖，rolldown 打包后
@@ -25,6 +26,9 @@ const http = axios.create({
   // 数组参数序列化为 ids=1&ids=2，而非 ids[]=1&ids=2
   paramsSerializer: (params) => qs.stringify(params, { arrayFormat: "repeat" }),
 });
+
+// 大数安全解析：Long 主键超过 2^53 时不丢精度（详见 utils/json-safe.ts 背景说明）
+http.defaults.transformResponse = [bigIntSafeTransformResponse];
 
 // 注入访问令牌
 http.interceptors.request.use(

@@ -303,7 +303,7 @@ loadList();
 .thumb {
   width: 44px;
   height: 44px;
-  border-radius: var(--radius-sm, 4px);
   cursor: pointer;
+  border-radius: var(--radius-sm, 4px);
 }
 </style>

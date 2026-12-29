@@ -1792,8 +1792,8 @@ onBeforeUnmount(() => {
 
 /* 演示数据标记：XXL-Job 造数订单与真实订单在列表里可区分 */
 .order-demo-tag {
-  margin-left: var(--space-1);
   padding: 0 var(--space-1);
+  margin-left: var(--space-1);
   font-size: var(--el-font-size-extra-small);
   color: var(--el-color-warning);
   border: 1px solid var(--el-color-warning-light-5);
@@ -1900,8 +1900,8 @@ onBeforeUnmount(() => {
 /* 新建订单：扫码枪带出区与常用地址下拉 */
 .order-create__scan {
   display: flex;
-  align-items: center;
   gap: var(--space-2);
+  align-items: center;
   margin-bottom: var(--space-3);
 }
 
@@ -1919,8 +1919,8 @@ onBeforeUnmount(() => {
 
 .order-create__scan-candidates {
   display: flex;
-  align-items: center;
   gap: var(--space-2);
+  align-items: center;
   margin-bottom: var(--space-3);
 }
 
@@ -1937,9 +1937,9 @@ onBeforeUnmount(() => {
 
 .order-create__section-title {
   display: flex;
+  gap: var(--space-3);
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
 }
 
 .order-create__address-select {
