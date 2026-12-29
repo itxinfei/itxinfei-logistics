@@ -1,4 +1,5 @@
 import request from "@/utils/request";
+import type { PageResponse } from "@/api/common";
 
 const OUTLET_BASE_URL = "/api/auth/outlet";
 // summary 经聚合层收口在 web-manager（网关 /api/manager 前缀 → 薄转发 aggregation OutletAggregator），
@@ -48,6 +49,45 @@ export interface OutletRelocateForm {
   parentId?: number | null;
 }
 
+/** 自提核销统计（A-6 /《108》§3.4，GET /api/manager/outlet/{orgId}/stats） */
+export interface OutletStats {
+  orgId?: string;
+  startTime?: string;
+  endTime?: string;
+  /** 到件数 */
+  arrivedCount?: number;
+  /** 已核销数 */
+  verifiedCount?: number;
+  /** 核销率（0~1，分母为 0 时为 0） */
+  verifyRate?: number;
+  /** 网点代取核销数（pickup_verify_method='PROXY'） */
+  proxyVerifiedCount?: number;
+  /** 代取占比（0~1） */
+  proxyRatio?: number;
+  /** 平均取件时长（分钟，到件→核销） */
+  avgPickupMinutes?: number;
+  /** 超 7 天未取件数 */
+  overdue7dCount?: number;
+  /** 超期占比（0~1） */
+  overdue7dRatio?: number;
+}
+
+/** 自提到货明细行（A-6 /《108》§3.4，oms 内部端点透出） */
+export interface OutletArrivalRow {
+  orderId: string;
+  orderNo?: string;
+  status?: number;
+  receiverName?: string;
+  receiverPhone?: string;
+  pickupCode?: string;
+  pickupOrgId?: string;
+  pickupArriveTime?: string;
+  pickupNoticeStatus?: number;
+  outletException?: number;
+  pickupVerifyTime?: string;
+  pickupVerifyMethod?: string;
+}
+
 const OutletAPI = {
   /** 三级网点库存汇总树（大屏/看板用，权限 sys:outlet:list；节点取该机构自身登记容量/库存，父不累加子孙） */
   summary() {
@@ -76,6 +116,22 @@ const OutletAPI = {
   /** 调整上级组织（搬家，《107》§SPEC-4.2，需 sys:outlet:relocate 权限） */
   relocate(id: number, data: OutletRelocateForm) {
     return request<unknown, void>({ url: `${OUTLET_BASE_URL}/${id}/relocate`, method: "post", data });
+  },
+  /** 自提核销统计（A-6 /《108》§3.4；start/end 为 yyyy-MM-dd，缺省按当天） */
+  stats(orgId: number | string, params?: { start?: string; end?: string }) {
+    return request<unknown, OutletStats>({
+      url: `${MANAGER_OUTLET_BASE_URL}/${orgId}/stats`,
+      method: "get",
+      params,
+    });
+  },
+  /** 自提到货明细分页（A-6 /《108》§3.4，只读；statusList 不传=全部状态） */
+  arrivals(orgId: number | string, params?: { statusList?: number[]; page?: number; pageSize?: number }) {
+    return request<unknown, PageResponse<OutletArrivalRow>>({
+      url: `${MANAGER_OUTLET_BASE_URL}/${orgId}/arrivals`,
+      method: "get",
+      params,
+    });
   },
 };
 

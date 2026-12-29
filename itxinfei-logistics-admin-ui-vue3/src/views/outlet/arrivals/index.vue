@@ -1,0 +1,290 @@
+<template>
+  <div class="page-container">
+    <el-card class="page-content" shadow="never">
+      <div class="page-toolbar outlet-arrivals__toolbar">
+        <div class="page-toolbar__left">
+          <el-form :model="query" inline @submit.prevent="handleSearch">
+            <el-form-item label="自提点" prop="orgId">
+              <OutletOrgSelect v-model="query.orgId" />
+            </el-form-item>
+            <el-form-item label="订单状态" prop="statusList">
+              <el-select
+                v-model="query.statusList"
+                multiple
+                collapse-tags
+                collapse-tags-tooltip
+                placeholder="全部状态"
+                clearable
+                class="field-w200"
+              >
+                <el-option
+                  v-for="item in statusOptions"
+                  :key="item.value"
+                  :value="item.value"
+                  :label="item.label"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" :loading="loading" @click="handleSearch">查询</el-button>
+              <el-button @click="handleReset">重置</el-button>
+            </el-form-item>
+          </el-form>
+        </div>
+        <div class="page-toolbar__right">
+          <el-tooltip content="刷新" placement="top">
+            <el-button class="page-icon-btn" @click="loadList">
+              <el-icon><Refresh /></el-icon>
+            </el-button>
+          </el-tooltip>
+        </div>
+      </div>
+
+      <div class="page-table-wrapper">
+        <AppTable v-loading="loading && list.length === 0" :data="list" class="page-table" border>
+          <el-table-column prop="orderNo" label="订单号" min-width="180" align="center">
+            <template #default="scope">{{ scope.row.orderNo || "-" }}</template>
+          </el-table-column>
+          <el-table-column prop="receiverName" label="收件人" width="110" align="center">
+            <template #default="scope">{{ scope.row.receiverName || "-" }}</template>
+          </el-table-column>
+          <el-table-column prop="receiverPhone" label="手机号" width="140" align="center">
+            <template #default="scope">{{ scope.row.receiverPhone || "-" }}</template>
+          </el-table-column>
+          <el-table-column prop="pickupCode" label="取件码" width="110" align="center">
+            <template #default="scope">{{ scope.row.pickupCode || "-" }}</template>
+          </el-table-column>
+          <el-table-column label="订单状态" width="110" align="center">
+            <template #default="scope">
+              <el-tag :type="statusTagType(scope.row.status)" effect="plain">
+                {{ statusLabel(scope.row.status) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="到件时间" width="170" align="center">
+            <template #default="scope">{{ formatDateTime(scope.row.pickupArriveTime) }}</template>
+          </el-table-column>
+          <el-table-column label="通知状态" width="110" align="center">
+            <template #default="scope">
+              <el-tag :type="noticeTagType(scope.row.pickupNoticeStatus)" effect="plain">
+                {{ noticeLabel(scope.row.pickupNoticeStatus) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="网点异常" width="100" align="center">
+            <template #default="scope">
+              <el-tag :type="exceptionTagType(scope.row.outletException)" effect="plain">
+                {{ exceptionLabel(scope.row.outletException) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="核销时间" width="170" align="center">
+            <template #default="scope">{{ formatDateTime(scope.row.pickupVerifyTime) }}</template>
+          </el-table-column>
+          <el-table-column label="核销方式" width="150" align="center">
+            <template #default="scope">{{ verifyMethodLabel(scope.row.pickupVerifyMethod) }}</template>
+          </el-table-column>
+          <template #empty>
+            <el-empty v-if="loadError" description="加载失败">
+              <el-button type="primary" @click="loadList">重试</el-button>
+            </el-empty>
+            <el-empty v-else-if="!query.orgId" description="请先选择自提点" />
+            <el-empty v-else description="暂无到件记录" />
+          </template>
+        </AppTable>
+      </div>
+
+      <div class="page-pagination">
+        <el-pagination
+          v-model:current-page="query.page"
+          v-model:page-size="query.pageSize"
+          :page-sizes="[10, 20, 50, 100]"
+          :total="total"
+          background
+          layout="total, sizes, prev, pager, next, jumper"
+          @size-change="handleSizeChange"
+          @current-change="loadList"
+        />
+      </div>
+    </el-card>
+  </div>
+</template>
+
+<script setup lang="ts">
+/**
+ * 自提到货明细（A-6 /《108》§3.4，管理端只读）。
+ *
+ * 数据经 web-manager `GET /api/manager/outlet/{orgId}/arrivals` 转 oms 内部端点，
+ * 归属字段 oms_order.pickup_org_id（sys_org.id，org_type=5），与员工端/客户端同源。
+ *
+ * 只读：四类异常登记（拒收/退回/改址/破损）要求登录用户绑定本网点
+ * （oms 侧强制校验 operatorOrgId == pickup_org_id），写端点只挂 web-courier。
+ */
+import { computed, onMounted, reactive, ref } from "vue";
+import { Refresh } from "@element-plus/icons-vue";
+import AppTable from "@/components/AppTable/index.vue";
+import OutletAPI, { type OutletArrivalRow } from "@/api/outlet";
+import { OrderStatus } from "@/api/order";
+import { overlayDict } from "@/utils/dict-overlay";
+import OutletOrgSelect from "@/views/outlet/components/OutletOrgSelect.vue";
+
+defineOptions({ name: "OutletArrivals" });
+
+type TagType = "primary" | "success" | "info" | "warning" | "danger";
+
+/** 订单状态选项（搜索下拉 + 标签）；中文名可被后台字典 order_status 覆盖 */
+const STATUS_OPTIONS_BASE: { value: OrderStatus; label: string; type: TagType }[] = [
+  { value: OrderStatus.PENDING_PICKUP, label: "待取件", type: "warning" },
+  { value: OrderStatus.PICKED_UP, label: "已取件", type: "primary" },
+  { value: OrderStatus.SELF_SHIPPED, label: "网点自寄", type: "primary" },
+  { value: OrderStatus.INBOUND, label: "网点入库", type: "primary" },
+  { value: OrderStatus.PENDING_LOADING, label: "待装车", type: "warning" },
+  { value: OrderStatus.TRANSPORTING, label: "运输中", type: "primary" },
+  { value: OrderStatus.OUTBOUND, label: "网点出库", type: "primary" },
+  { value: OrderStatus.PENDING_DELIVERY, label: "待派送", type: "warning" },
+  { value: OrderStatus.DELIVERING, label: "派送中", type: "primary" },
+  { value: OrderStatus.SIGNED, label: "已签收", type: "success" },
+  { value: OrderStatus.REJECTED, label: "拒收", type: "danger" },
+  { value: OrderStatus.CANCELLED, label: "已取消", type: "info" },
+];
+
+const statusOptions = computed(() => overlayDict("order_status", STATUS_OPTIONS_BASE));
+
+const statusLabel = (status?: number): string =>
+  statusOptions.value.find((item) => item.value === status)?.label ?? "未知";
+
+const statusTagType = (status?: number): TagType =>
+  statusOptions.value.find((item) => item.value === status)?.type ?? "info";
+
+/** 到件通知状态（PickupNoticeStatus 0..4，口径见枚举） */
+const NOTICE_LABELS: Record<number, string> = {
+  0: "已通知",
+  1: "7天提醒",
+  2: "14天提醒",
+  3: "退回触发",
+  4: "已核销",
+};
+
+const NOTICE_TAG_TYPES: Record<number, TagType> = {
+  0: "info",
+  1: "warning",
+  2: "warning",
+  3: "danger",
+  4: "success",
+};
+
+/** 网点异常（OutletExceptionType 0..4；不新增订单状态，只在该字段表达） */
+const EXCEPTION_LABELS: Record<number, string> = {
+  0: "无",
+  1: "拒收",
+  2: "退回",
+  3: "改址",
+  4: "破损",
+};
+
+const EXCEPTION_TAG_TYPES: Record<number, TagType> = {
+  0: "info",
+  1: "danger",
+  2: "warning",
+  3: "primary",
+  4: "danger",
+};
+
+/** 核销方式（PickupVerifyMethod code） */
+const VERIFY_METHOD_LABELS: Record<string, string> = {
+  PICKUP_CODE: "仅取件码",
+  PICKUP_CODE_PHONE: "取件码+手机尾号",
+  PROXY: "网点代取",
+};
+
+function noticeLabel(status?: number): string {
+  return status == null ? "-" : (NOTICE_LABELS[status] ?? String(status));
+}
+
+function noticeTagType(status?: number): TagType {
+  return (status != null && NOTICE_TAG_TYPES[status]) || "info";
+}
+
+function exceptionLabel(type?: number): string {
+  return type == null ? "-" : (EXCEPTION_LABELS[type] ?? String(type));
+}
+
+function exceptionTagType(type?: number): TagType {
+  return (type != null && EXCEPTION_TAG_TYPES[type]) || "info";
+}
+
+function verifyMethodLabel(method?: string): string {
+  return method ? (VERIFY_METHOD_LABELS[method] ?? method) : "-";
+}
+
+/** 后端 LocalDateTime 两种序列化形态统一成 `yyyy-MM-dd HH:mm` */
+function formatDateTime(value?: string): string {
+  if (!value) return "-";
+  const text = String(value);
+  const matched = text.match(/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/);
+  return matched ? matched[0].replace("T", " ") : text;
+}
+
+const query = reactive<{ orgId?: string | number; statusList: number[]; page: number; pageSize: number }>({
+  orgId: undefined,
+  statusList: [],
+  page: 1,
+  pageSize: 20,
+});
+
+const list = ref<OutletArrivalRow[]>([]);
+const total = ref(0);
+const loading = ref(false);
+const loadError = ref(false);
+
+function handleSizeChange(): void {
+  query.page = 1;
+  loadList();
+}
+
+async function loadList(): Promise<void> {
+  if (query.orgId == null || query.orgId === "") {
+    list.value = [];
+    total.value = 0;
+    return;
+  }
+  loading.value = true;
+  loadError.value = false;
+  try {
+    const res = await OutletAPI.arrivals(query.orgId, {
+      statusList: query.statusList.length ? query.statusList : undefined,
+      page: query.page,
+      pageSize: query.pageSize,
+    });
+    list.value = res?.items ?? [];
+    total.value = res?.counts ?? 0;
+  } catch {
+    // 失败由请求拦截器统一提示；清空旧数据并置错误态
+    loadError.value = true;
+    list.value = [];
+    total.value = 0;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function handleSearch(): void {
+  query.page = 1;
+  loadList();
+}
+
+function handleReset(): void {
+  query.statusList = [];
+  query.page = 1;
+  loadList();
+}
+
+onMounted(loadList);
+</script>
+
+<style scoped lang="scss">
+.outlet-arrivals__toolbar {
+  flex-wrap: wrap;
+  row-gap: var(--space-3);
+}
+</style>
