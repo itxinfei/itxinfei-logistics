@@ -388,3 +388,6 @@ deploy/xinfei_tms_full_dump_*.sql
 # ---------- 本地 Agent 运行产物（数据库备份/日志）与过程截图，不入库 ----------
 .agent-runs/
 .screenshots/
+
+# 本地深度调研产物（HTML 报告）只留本地，不入库
+TMS深度调研_*/
