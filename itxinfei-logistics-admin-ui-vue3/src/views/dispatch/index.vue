@@ -8,7 +8,7 @@
         <el-tag type="success" size="small" effect="plain">网点 {{ summary.orgCount }}</el-tag>
       </div>
 
-            <!-- 改派联动（《85》批 22）：车/人异常导致的挂起任务清单，默认折叠，展开才拉数 -->
+      <!-- 改派联动（《85》批 22）：车/人异常导致的挂起任务清单，默认折叠，展开才拉数 -->
       <section class="dispatch-board__reassign" aria-label="改派联动">
         <div
           class="dispatch-board__reassign-bar"
@@ -98,7 +98,7 @@
         </div>
       </section>
 
-<div class="dispatch-board__main">
+      <div class="dispatch-board__main">
       <!-- 左：待调度订单 -->
       <el-card class="dispatch-board__side" shadow="never">
         <template #header>
@@ -220,6 +220,37 @@
         />
         <div v-else class="dispatch-board__map-wrap">
           <div ref="mapRef" v-loading="loading" class="dispatch-board__map"></div>
+          <!-- Shift + 拖拽框选矩形（《90》§SPEC-3.5） -->
+          <div v-show="boxSelect.active" ref="boxRectRef" class="dispatch-board__box-select" />
+          <!-- 框选批量操作栏 -->
+          <div v-if="boxSelectedOrders.length" class="dispatch-board__batch-bar">
+            <span>已框选 {{ boxSelectedOrders.length }} 单</span>
+            <el-select
+              v-model="boxAssignTruckId"
+              filterable
+              clearable
+              size="small"
+              placeholder="选择承运车辆"
+              class="dispatch-board__batch-truck"
+            >
+              <el-option
+                v-for="card in visibleTruckCards.filter((c) => c.selectable)"
+                :key="card.key"
+                :label="card.label"
+                :value="String(card.key).split('#')[0]"
+              />
+            </el-select>
+            <el-button size="small" @click="clearBoxSelection">取消</el-button>
+            <el-button
+              type="primary"
+              size="small"
+              :disabled="!boxAssignTruckId"
+              :loading="boxAssigning"
+              @click="doBoxAssign"
+            >
+              一键批量派单
+            </el-button>
+          </div>
           <!-- 演示模式无 AK：用示意底图替代真实地图，订单/车辆/线路仍按样例数据在侧栏展示 -->
           <DemoMapCanvas v-if="isDemoMode" />
           <!-- 加载失败：明确区分于真空态，提供重试入口 -->
@@ -388,6 +419,73 @@
         <el-button type="primary" :loading="assigning" @click="doAssign">确认派单</el-button>
       </template>
     </el-dialog>
+
+    <!-- 右侧 360px 详情抽屉（《90》§SPEC-3.1，替代订单 InfoWindow，不遮挡地图操作） -->
+    <el-drawer
+      v-model="detailDrawerVisible"
+      :title="detailDrawerTitle"
+      size="360px"
+      append-to-body
+      class="dispatch-board__detail-drawer"
+    >
+      <template v-if="detailDrawer.type === 'order' && detailDrawer.order">
+        <el-descriptions :column="1" border size="small">
+          <el-descriptions-item label="订单号">{{ detailDrawer.order.orderNo || detailDrawer.order.id }}</el-descriptions-item>
+          <el-descriptions-item label="发件人">{{ detailDrawer.order.senderName || "-" }}</el-descriptions-item>
+          <el-descriptions-item label="收件人">{{ detailDrawer.order.receiverName || "-" }}</el-descriptions-item>
+          <el-descriptions-item label="当前网点">
+            {{ detailDrawer.order.currentOrgName || detailDrawer.order.currentOrgId || "-" }}
+          </el-descriptions-item>
+          <el-descriptions-item label="货物">{{ cargoSummary(detailDrawer.order) }}</el-descriptions-item>
+          <el-descriptions-item label="下单时间">{{ formatReportTime(detailDrawer.order.createTime) }}</el-descriptions-item>
+        </el-descriptions>
+        <div class="dispatch-board__detail-section">
+          <div class="dispatch-board__detail-title">快速派单</div>
+          <el-select
+            v-model="detailAssignTruckId"
+            filterable
+            clearable
+            size="small"
+            placeholder="选择承运车辆"
+            class="dispatch-board__detail-truck"
+          >
+            <el-option
+              v-for="card in visibleTruckCards.filter((c) => c.selectable)"
+              :key="card.key"
+              :label="card.label"
+              :value="String(card.key).split('#')[0]"
+            />
+          </el-select>
+          <el-button
+            type="primary"
+            size="small"
+            class="dispatch-board__detail-assign"
+            :disabled="!detailAssignTruckId"
+            :loading="detailAssigning"
+            @click="doDetailAssign"
+          >
+            派给所选车辆
+          </el-button>
+        </div>
+      </template>
+      <template v-else-if="detailDrawer.type === 'truck' && detailDrawer.truck">
+        <el-descriptions :column="1" border size="small">
+          <el-descriptions-item label="车牌">{{ truckLabel(detailDrawer.truck) }}</el-descriptions-item>
+          <el-descriptions-item label="状态">{{ TRUCK_STATE_LABEL[truckState(detailDrawer.truck)] }}</el-descriptions-item>
+          <el-descriptions-item label="司机">{{ detailDrawer.truck.name || "-" }}</el-descriptions-item>
+          <el-descriptions-item label="联系电话">{{ detailDrawer.truck.phone || "-" }}</el-descriptions-item>
+          <el-descriptions-item label="所属车队">{{ detailDrawer.truck.team || "-" }}</el-descriptions-item>
+          <el-descriptions-item label="上报时间">{{ formatReportTime(detailDrawer.truck.reportTime) }}</el-descriptions-item>
+          <el-descriptions-item label="定位来源">{{ detailDrawer.truck.source || "-" }}</el-descriptions-item>
+          <el-descriptions-item label="在途任务">{{ detailDrawer.truck.transportTaskId || "-" }}</el-descriptions-item>
+          <el-descriptions-item label="准载/准容">
+            {{ formatNum(truckArchives.get(String(detailDrawer.truck.businessId))?.allowableLoad, "未知") }} kg /
+            {{ formatNum(truckArchives.get(String(detailDrawer.truck.businessId))?.allowableVolume, "未知") }} m³
+          </el-descriptions-item>
+        </el-descriptions>
+      </template>
+      <el-empty v-else description="点击地图上的订单或车辆查看详情" :image-size="60" />
+    </el-drawer>
   </div>
 </template>
 
@@ -398,6 +496,7 @@ import { Position, Refresh, Search } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { registerScanHandler } from "@/utils/scan-bus";
 import DispatchAPI, {
+  type DispatchAssignParams,
   type DispatchAssignResult,
   type DispatchBoard,
   type DispatchLine,
@@ -407,21 +506,26 @@ import LoadPlanAPI, { type LoadPlanPreview, type ReassignPendingTask } from "@/a
 import TraceAPI, { type LocationRecordItem } from "@/api/trace";
 import TruckAPI, { type TruckRecord } from "@/api/truck";
 import MapConfigAPI from "@/api/map-config";
+import GeoAPI from "@/api/geo";
+import { useVehicleLocationStore } from "@/stores/vehicleLocation";
 import { isDemo } from "@/demo";
 import DemoMapCanvas from "@/demo/DemoMapCanvas.vue";
 import {
+  bd09ToWgs84,
   createLabeledMarker,
   fitViewport,
   highlightMarker,
   loadBaiduMap,
+  loadMarkerClusterer,
   moveMarker,
   wgs84ToBd09,
 } from "@/utils/baidu-map";
 import { parseBackendTime } from "@/utils/datetime";
 import { formatDistanceKm, haversineKm } from "@/utils/geo";
 
-/** 车辆轮询间隔外部化（红线：轮询间隔禁硬编码），与在途监控共用同一 env，缺省兜底仅防 env 漏配 */
+/** SSE 不可用时降级轮询间隔外部化（红线：轮询间隔禁硬编码），与在途监控共用同一 env */
 const POLL_INTERVAL_MS = Number(import.meta.env.VITE_MAP_POLL_INTERVAL_MS || 10000);
+const vehicleLocation = useVehicleLocationStore();
 
 /** GPS 在线判定阈值（分钟）外部化，与后端 gps.offline.timeout.minutes 同源口径；缺省兜底仅防 env 漏配 */
 const GPS_OFFLINE_TIMEOUT_MS = Number(import.meta.env.VITE_GPS_OFFLINE_TIMEOUT_MINUTES || 30) * 60_000;
@@ -474,7 +578,6 @@ const assignableOnly = ref(true);
 /** 车辆档案（TruckAPI 分页全量，补 latestAll 缺失的载重/容积/车队），key=truckId */
 const truckArchives = ref<Map<string, TruckRecord>>(new Map());
 
-let pollTimer: ReturnType<typeof setInterval> | null = null;
 const orderMarkers = new Map<string, any>();
 const truckMarkers = new Map<string, any>();
 /**
@@ -639,6 +742,348 @@ const TRUCK_STATE_LABEL: Record<TruckState, string> = {
   onDuty: "在途",
   offline: "离线",
 };
+
+// ===== 调度一张图增强（《90》§SPEC-3.4~3.6 / 《134》AC-3） =====
+/** 拖拽 hitTest 命中半径（像素，《90》§SPEC-3.3 默认 50） */
+const HIT_TEST_RADIUS_PX = 50;
+/** 拖拽中候选路径重算本地限流：10 次/秒（与 M1 服务端 5 QPS 配额限流分开） */
+const DRAG_RECALC_MIN_MS = 100;
+/** 框选订单上限（《90》§SPEC-3.5） */
+const BOX_SELECT_LIMIT = 50;
+/** 批量路径最大条数（《88》§SPEC-4.2 上限 10） */
+const BATCH_ROUTE_LIMIT = 10;
+
+/** 右侧详情抽屉 */
+const detailDrawerVisible = ref(false);
+const detailDrawer = ref<{
+  type: "order" | "truck" | "none";
+  order?: DispatchOrderPoint;
+  truck?: LocationRecordItem;
+}>({ type: "none" });
+const detailAssignTruckId = ref("");
+const detailAssigning = ref(false);
+const detailDrawerTitle = computed(() => {
+  if (detailDrawer.value.type === "order") {
+    return `订单详情 · ${detailDrawer.value.order?.orderNo || detailDrawer.value.order?.id || ""}`;
+  }
+  if (detailDrawer.value.type === "truck") {
+    return `车辆详情 · ${detailDrawer.value.truck ? truckLabel(detailDrawer.value.truck) : ""}`;
+  }
+  return "详情";
+});
+
+/** Shift + 拖拽框选 */
+const boxSelect = ref({ active: false, shift: false, x1: 0, y1: 0, x2: 0, y2: 0 });
+const boxSelectedOrders = ref<string[]>([]);
+const boxAssignTruckId = ref("");
+const boxAssigning = ref(false);
+const boxRectRef = ref<HTMLElement>();
+
+/** 框选矩形几何由脚本直接写 DOM（模板禁内联 style，守卫门禁只降不升） */
+function syncBoxRect() {
+  const el = boxRectRef.value;
+  if (!el) return;
+  const { x1, y1, x2, y2 } = boxSelect.value;
+  el.style.left = `${Math.min(x1, x2)}px`;
+  el.style.top = `${Math.min(y1, y2)}px`;
+  el.style.width = `${Math.abs(x2 - x1)}px`;
+  el.style.height = `${Math.abs(y2 - y1)}px`;
+}
+
+let dragRecalcLastAt = 0;
+let dragHighlightOrderId: string | null = null;
+let dragPreviewLine: any = null;
+let clusterOverlay: any = null;
+let boxSelectCleanup: (() => void) | null = null;
+
+/** 订单详情抽屉（替代原 InfoWindow） */
+function openOrderDetail(item: DispatchOrderPoint, point?: any) {
+  detailDrawer.value = { type: "order", order: item };
+  detailAssignTruckId.value = "";
+  detailDrawerVisible.value = true;
+  if (point && map.value) {
+    map.value.panTo?.(point);
+  }
+}
+
+/** 车辆详情抽屉（档案载重/容积增强） */
+function openTruckDetail(item: LocationRecordItem) {
+  detailDrawer.value = { type: "truck", truck: item };
+  detailDrawerVisible.value = true;
+}
+
+/** 抽屉内快速派单 */
+async function doDetailAssign() {
+  const order = detailDrawer.value.order;
+  if (!order || !detailAssignTruckId.value) return;
+  detailAssigning.value = true;
+  try {
+    await DispatchAPI.assign({ orderIds: [order.id], truckId: detailAssignTruckId.value });
+    ElMessage.success(`订单 ${order.orderNo || order.id} 派单成功`);
+    detailDrawerVisible.value = false;
+    await loadAll();
+  } catch {
+    // 错误由请求拦截器统一提示，保留抽屉供换车重试
+  } finally {
+    detailAssigning.value = false;
+  }
+}
+
+/** 拖拽松手时的 hitTest：按屏幕像素距离取最近订单 marker */
+function hitTestOrderAt(point: any): DispatchOrderPoint | null {
+  const instance = map.value;
+  if (!instance?.pointToPixel) return null;
+  const cursor = instance.pointToPixel(point);
+  let best: DispatchOrderPoint | null = null;
+  let bestDist = HIT_TEST_RADIUS_PX;
+  for (const item of orders.value) {
+    const marker = orderMarkers.get(item.id);
+    if (!marker?.getPosition) continue;
+    const pos = instance.pointToPixel(marker.getPosition());
+    const dist = Math.hypot(pos.x - cursor.x, pos.y - cursor.y);
+    if (dist <= bestDist) {
+      bestDist = dist;
+      best = item;
+    }
+  }
+  return best;
+}
+
+/** 拖派冲突预校验（在途/离线/载重不足/订单已被派走） */
+function checkDragConflict(truck: LocationRecordItem, order: DispatchOrderPoint): string | null {
+  const state = truckState(truck);
+  if (state === "onDuty") return "此车在途，换一辆";
+  if (state === "offline") return "车辆离线，无法派单";
+  const archive = truckArchives.value.get(String(truck.businessId));
+  const capacity = archive?.allowableLoad;
+  const weight = Number(order.totalWeight);
+  if (capacity != null && Number.isFinite(weight) && weight > Number(capacity)) {
+    return `载重不足：准载 ${formatNum(capacity)} kg，订单需 ${formatNum(weight)} kg`;
+  }
+  if (!orders.value.some((o) => o.id === order.id)) {
+    return "订单已被派走";
+  }
+  return null;
+}
+
+/** 拖拽中限流重算命中订单的候选路径（10 QPS） */
+async function onTruckDragMove(point: any) {
+  const now = Date.now();
+  if (now - dragRecalcLastAt < DRAG_RECALC_MIN_MS) return;
+  dragRecalcLastAt = now;
+  const instance = map.value;
+  if (!instance || !BMap) return;
+  const hit = hitTestOrderAt(point);
+  if (hit?.id === dragHighlightOrderId) return;
+  dragHighlightOrderId = hit?.id ?? null;
+  if (dragPreviewLine) {
+    instance.removeOverlay(dragPreviewLine);
+    dragPreviewLine = null;
+  }
+  if (!hit || !hasCoord(hit)) return;
+  const orderBd = wgs84ToBd09(Number(hit.longitude), Number(hit.latitude));
+  const o = bd09ToWgs84(point.lng, point.lat);
+  const d = bd09ToWgs84(orderBd.lng, orderBd.lat);
+  try {
+    const route = await GeoAPI.drivingRoute({
+      origin: `${o.lng},${o.lat}`,
+      destination: `${d.lng},${d.lat}`,
+    });
+    if (!map.value || dragHighlightOrderId !== hit.id) return;
+    const points = route?.polylinePoints?.filter((p) => Array.isArray(p) && p.length >= 2);
+    if (points && points.length > 1) {
+      dragPreviewLine = new BMap.Polyline(
+        points.map(([lng, lat]) => new BMap.Point(lng, lat)),
+        { strokeColor: cssVar("--el-color-danger", "#CC0029"), strokeWeight: 4, strokeOpacity: 0.8 }
+      );
+      map.value.addOverlay(dragPreviewLine);
+    }
+  } catch {
+    // 拖拽预览失败不阻断拖派
+  }
+}
+
+/** 拖拽松手：命中订单 → 冲突校验 → 调既有派单端点 */
+async function onTruckDragEnd(truck: LocationRecordItem, marker: any) {
+  if (dragPreviewLine && map.value) {
+    map.value.removeOverlay(dragPreviewLine);
+    dragPreviewLine = null;
+  }
+  dragHighlightOrderId = null;
+  if (truckState(truck) !== "available") {
+    renderTrucks();
+    return;
+  }
+  const point = marker.getPosition?.();
+  if (!point) return;
+  const order = hitTestOrderAt(point);
+  if (!order) return;
+  const conflict = checkDragConflict(truck, order);
+  if (conflict) {
+    ElMessage.warning(conflict);
+    renderTrucks();
+    return;
+  }
+  try {
+    await DispatchAPI.assign({ orderIds: [order.id], truckId: String(truck.businessId) });
+    ElMessage.success(`订单 ${order.orderNo || order.id} 派单成功`);
+    await loadAll();
+  } catch {
+    // 后端错误双重校验，由拦截器提示；复位 marker 到原位置
+    renderTrucks();
+  }
+}
+
+/** 候选线批量沿道路规划（主选线 + 最多 9 候选线，一次 batch ≤10 对） */
+async function renderCandidatePaths(entries: Array<{ polyline: any; lineId: string; start: any; end: any }>) {
+  if (!entries.length || !BMap) return;
+  const pairs = entries.slice(0, BATCH_ROUTE_LIMIT).map((entry) => {
+    const o = bd09ToWgs84(entry.start.lng, entry.start.lat);
+    const d = bd09ToWgs84(entry.end.lng, entry.end.lat);
+    return { origin: `${o.lng},${o.lat}`, destination: `${d.lng},${d.lat}` };
+  });
+  try {
+    const items = await GeoAPI.drivingRouteBatch(pairs);
+    items.forEach((item, index) => {
+      const entry = entries[index];
+      if (!item?.route || lineOverlays.get(entry.lineId) !== entry.polyline) return;
+      const points = item.route.polylinePoints?.filter((p) => Array.isArray(p) && p.length >= 2);
+      if (points && points.length > 1) {
+        entry.polyline.setPath(points.map(([lng, lat]) => new BMap.Point(lng, lat)));
+      }
+      if (item.fallback || item.route.isFallback) {
+        entry.polyline.setStrokeStyle({ color: cssVar("--el-color-danger", "#CC0029"), width: 2, opacity: 0.5 });
+        entry.polyline.setTitle("路径规划降级：直线近似");
+      }
+    });
+  } catch {
+    // 批量失败保留直线，不打断线路渲染
+  }
+}
+
+/** 框选：按屏幕像素矩形收集落入选框的订单 marker */
+function applyBoxSelect() {
+  const instance = map.value;
+  if (!instance?.pointToPixel) return;
+  const left = Math.min(boxSelect.value.x1, boxSelect.value.x2);
+  const right = Math.max(boxSelect.value.x1, boxSelect.value.x2);
+  const top = Math.min(boxSelect.value.y1, boxSelect.value.y2);
+  const bottom = Math.max(boxSelect.value.y2, boxSelect.value.y1);
+  if (right - left < 8 || bottom - top < 8) return;
+  const picked: string[] = [];
+  for (const item of orders.value) {
+    const marker = orderMarkers.get(item.id);
+    if (!marker?.getPosition) continue;
+    const p = instance.pointToPixel(marker.getPosition());
+    if (p.x >= left && p.x <= right && p.y >= top && p.y <= bottom) picked.push(item.id);
+  }
+  if (picked.length > BOX_SELECT_LIMIT) {
+    ElMessage.warning(`请缩小范围，最多批量 ${BOX_SELECT_LIMIT} 单`);
+    return;
+  }
+  boxSelectedOrders.value = picked;
+}
+
+function clearBoxSelection() {
+  boxSelectedOrders.value = [];
+  boxAssignTruckId.value = "";
+}
+
+/** 框选一键批量派单：逐单构造派单表单，后端逐条返回不整批回滚 */
+async function doBoxAssign() {
+  if (!boxSelectedOrders.value.length || !boxAssignTruckId.value) return;
+  boxAssigning.value = true;
+  try {
+    const forms: DispatchAssignParams[] = boxSelectedOrders.value.map((orderId) => ({
+      orderIds: [orderId],
+      truckId: boxAssignTruckId.value,
+    }));
+    const res = await DispatchAPI.assignBatch(forms);
+    if (res.failCount > 0) {
+      const failed = (res.items ?? []).filter((i) => !i.success).map((i) => i.error || "未知原因");
+      ElMessage.warning(`成功 ${res.successCount} 单，失败 ${res.failCount} 单：${failed.slice(0, 3).join("；")}`);
+    } else {
+      ElMessage.success(`批量派单成功 ${res.successCount} 单`);
+    }
+    clearBoxSelection();
+    await loadAll();
+  } catch {
+    // 错误由请求拦截器提示
+  } finally {
+    boxAssigning.value = false;
+  }
+}
+
+/** Shift + 拖拽框选地图事件绑定（容器级 DOM 事件，不影响地图自身拖拽缩放） */
+function bindBoxSelectEvents() {
+  const mapEl = mapRef.value;
+  // 绑到地图外层容器：框选矩形与容器同坐标系，且不被地图内部事件拦截
+  const container = mapEl?.parentElement ?? mapEl;
+  if (!container || boxSelectCleanup) return;
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Shift") boxSelect.value.shift = true;
+  };
+  const onKeyUp = (e: KeyboardEvent) => {
+    if (e.key === "Shift") boxSelect.value.shift = false;
+  };
+  const onMouseDown = (e: MouseEvent) => {
+    if (!boxSelect.value.shift || e.button !== 0) return;
+    const rect = container.getBoundingClientRect();
+    boxSelect.value.active = true;
+    boxSelect.value.x1 = boxSelect.value.x2 = e.clientX - rect.left;
+    boxSelect.value.y1 = boxSelect.value.y2 = e.clientY - rect.top;
+    // 框选期间禁掉地图拖拽，避免选框与地图平移抢手势
+    map.value?.disableDragging?.();
+    syncBoxRect();
+    e.preventDefault();
+  };
+  const onMouseMove = (e: MouseEvent) => {
+    if (!boxSelect.value.active) return;
+    const rect = container.getBoundingClientRect();
+    boxSelect.value.x2 = e.clientX - rect.left;
+    boxSelect.value.y2 = e.clientY - rect.top;
+    syncBoxRect();
+  };
+  const onMouseUp = () => {
+    if (!boxSelect.value.active) return;
+    boxSelect.value.active = false;
+    map.value?.enableDragging?.();
+    applyBoxSelect();
+  };
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  container.addEventListener("mousedown", onMouseDown);
+  window.addEventListener("mousemove", onMouseMove);
+  window.addEventListener("mouseup", onMouseUp);
+  boxSelectCleanup = () => {
+    window.removeEventListener("keydown", onKeyDown);
+    window.removeEventListener("keyup", onKeyUp);
+    container.removeEventListener("mousedown", onMouseDown);
+    window.removeEventListener("mousemove", onMouseMove);
+    window.removeEventListener("mouseup", onMouseUp);
+  };
+}
+
+/** 百度 MarkerClusterer 聚类（库不可用或 GL 不兼容时降级普通 marker） */
+async function applyCluster() {
+  const instance = map.value;
+  if (!instance || !BMap) return;
+  if (clusterOverlay) {
+    clusterOverlay.clearMarkers?.();
+    clusterOverlay = null;
+  }
+  const Clusterer = await loadMarkerClusterer();
+  if (!Clusterer || !map.value) return;
+  try {
+    clusterOverlay = new Clusterer(instance, {
+      markers: [...orderMarkers.values(), ...truckMarkers.values()],
+      gridSize: 60,
+      maxZoom: 14,
+    });
+  } catch {
+    clusterOverlay = null;
+  }
+}
 
 /**
  * 车辆三态图标：百度默认 Marker 是红色水滴，与订单红水滴撞色导致车货不分。
@@ -872,17 +1317,12 @@ function toggleReassignPanel() {
     // 首次展开或上次失败才重新拉；重复展开保留已加载结果，由「刷新」手动更新
     if (!reassignLoaded.value || reassignError.value) {
       void loadReassignPending();
-     }
--  }, POLL_INTERVAL_MS);
+    }
   } else {
     stopReassignClock();
   }
- }
- 
--function stopPolling() {
--  if (pollTimer) {
--    clearInterval(pollTimer);
--    pollTimer = null;
+}
+
 async function loadReassignPending() {
   reassignLoading.value = true;
   reassignError.value = "";
@@ -896,9 +1336,9 @@ async function loadReassignPending() {
     reassignPendingList.value = [];
   } finally {
     reassignLoading.value = false;
-   }
- }
- 
+  }
+}
+
 /** 车辆展示：优先档案车牌，档案缺失回退车辆 id（不编造名称） */
 function truckPlateOf(truckId?: string): string {
   if (!truckId) return "-";
@@ -953,24 +1393,41 @@ function graceCountdown(item: ReassignPendingTask): string {
   return diff <= 0 ? `已到期 ${span}（${formatReportTime(item.graceUntil)}）` : `${span}后到期（${formatReportTime(item.graceUntil)}）`;
 }
 
+/**
+ * 实时位置订阅：首载由 loadTrucks 拉全量（含车牌/在线状态档案），
+ * 之后由单例 SSE store 推送 500ms 聚合业务帧驱动 marker 平滑移动；
+ * SSE 不可用时 store 自动切 10s 轮询 /api/gps/latest-batch 兜底。
+ */
 function startPolling() {
-  stopPolling();
-  pollTimer = setInterval(async () => {
-    try {
-      await loadTrucks();
-      renderTrucks();
-    } catch {
-      // 拦截器统一提示，保留旧数据
-    }
-  }, POLL_INTERVAL_MS);
+  vehicleLocation.start([], POLL_INTERVAL_MS);
 }
 
 function stopPolling() {
-  if (pollTimer) {
-    clearInterval(pollTimer);
-    pollTimer = null;
-  }
+  vehicleLocation.stop();
 }
+
+// SSE 帧到达时把 BD09 坐标合并进 trucks 行并重绘车辆 marker（不重建覆盖物，平滑过渡）
+watch(
+  () => vehicleLocation.locations,
+  (map) => {
+    if (!Object.keys(map).length) return;
+    let changed = false;
+    trucks.value = trucks.value.map((item) => {
+      const live = map[String(item.businessId)];
+      if (!live || live.bd09Lng === undefined || live.bd09Lat === undefined) return item;
+      if (item.bd09Lng === live.bd09Lng && item.bd09Lat === live.bd09Lat) return item;
+      changed = true;
+      return {
+        ...item,
+        bd09Lng: String(live.bd09Lng),
+        bd09Lat: String(live.bd09Lat),
+        reportTime: live.locateTime ? String(live.locateTime) : item.reportTime,
+      };
+    });
+    if (changed) renderTrucks();
+  },
+  { deep: false }
+);
 
 // ===== 地图信息窗（旧 baidu-map 封装无 InfoWindow 能力，本页直连 BMapGL，勿随封装搬迁） =====
 /** InfoWindow 直接吃 innerHTML，后端字段先转义防注入/破版 */
@@ -1016,29 +1473,14 @@ function openInfoWindow(point: any, title: string, rows: Array<[string, unknown]
   instance.openInfoWindow(new BMap.InfoWindow(html, { width: 280 }), point);
 }
 
-/** 车辆信息窗：车牌为标题，状态/司机/电话/车队/上报时间/来源/在途任务 */
+/** 车辆详情：右侧 360px 抽屉（含档案载重/容积增强，不遮挡地图操作） */
 function openTruckInfo(item: LocationRecordItem): void {
-  const point = new BMap.Point(Number(item.bd09Lng), Number(item.bd09Lat));
-  openInfoWindow(point, truckLabel(item), [
-    ["状态", TRUCK_STATE_LABEL[truckState(item)]],
-    ["司机", item.name],
-    ["联系电话", item.phone],
-    ["所属车队", item.team],
-    ["上报时间", formatReportTime(item.reportTime)],
-    ["定位来源", item.source],
-    ["在途任务", item.transportTaskId],
-  ]);
+  openTruckDetail(item);
 }
 
-/** 订单信息窗：订单号为标题，收发件人/当前网点/货量/下单时间 */
+/** 订单详情：右侧 360px 抽屉（《90》§SPEC-3.1，替代原 InfoWindow） */
 function openOrderInfo(item: DispatchOrderPoint, point: any): void {
-  openInfoWindow(point, item.orderNo || item.id, [
-    ["发件人", item.senderName],
-    ["收件人", item.receiverName],
-    ["当前网点", item.currentOrgName || item.currentOrgId],
-    ["货物", cargoSummary(item)],
-    ["下单时间", formatReportTime(item.createTime)],
-  ]);
+  openOrderDetail(item, point);
 }
 
 /** 线路信息窗（estimatedTime 线路档案未给单位，不臆造，原值展示） */
@@ -1068,6 +1510,7 @@ async function initMap() {
   instance.centerAndZoom(new BMap.Point(104.19, 35.86), 5);
   instance.enableScrollWheelZoom(true);
   map.value = instance;
+  bindBoxSelectEvents();
 }
 
 function renderAll() {
@@ -1075,12 +1518,15 @@ function renderAll() {
   renderTrucks();
   renderLines();
   fitView();
+  void applyCluster();
 }
 
 function renderOrders() {
   const instance = map.value;
   if (!instance) return;
-  // 清掉旧点，避免筛选后残留
+  // 清掉旧点，避免筛选后残留；先清聚类器持有的旧 marker 引用
+  clusterOverlay?.clearMarkers?.();
+  clusterOverlay = null;
   orderMarkers.forEach((marker) => instance.removeOverlay(marker));
   orderMarkers.clear();
 
@@ -1121,11 +1567,13 @@ function renderTrucks() {
       exist.__label?.setPosition?.(point);
       exist.__truck = item;
       exist.__label?.setStyle?.({ background: TRUCK_STATE_COLOR[state] });
-      // 在线状态变化时换圆点图标（离线灰 → 在线绿）
+      // 在线状态变化时换圆点图标（离线灰 → 在线绿）+ 同步拖拽权限
       if (exist.__state !== state) {
         const icon = truckIcon(state);
         if (icon) exist.setIcon(icon);
         exist.__state = state;
+        if (state === "available") exist.enableDragging?.();
+        else exist.disableDragging?.();
       }
       return;
     }
@@ -1133,7 +1581,7 @@ function renderTrucks() {
       // 三态着色：绿=在线空闲 / 橙=在途 / 灰=离线（圆点图标 + 车牌标签同色）
       background: TRUCK_STATE_COLOR[state],
       onClick: () => {
-        // 轮询会替换数据行，点击时取回挂的最新行，避免信息窗展示过期快照
+        // 实时坐标会替换数据行，点击时取回挂的最新行，避免抽屉展示过期快照
         const latest = (marker as any).__truck ?? item;
         selectTruck(latest);
         openTruckInfo(latest);
@@ -1144,6 +1592,16 @@ function renderTrucks() {
     if (icon) marker.setIcon(icon);
     (marker as any).__truck = item;
     (marker as any).__state = state;
+    // 拖拽派单（《90》§SPEC-3.4）：监听统一挂一次，在途/离线车禁拖并提示冲突；
+    // 车辆后续由离线变在线时只需 enableDragging，不会缺少监听
+    marker.addEventListener?.("dragging", (e: any) => void onTruckDragMove(e?.point ?? marker.getPosition?.()));
+    marker.addEventListener?.("dragend", () => void onTruckDragEnd((marker as any).__truck ?? item, marker));
+    if (state === "available") {
+      marker.enableDragging?.();
+    } else {
+      marker.disableDragging?.();
+      marker.setTitle?.(state === "onDuty" ? "车辆在途，不可拖派" : "车辆离线，无法派单");
+    }
     truckMarkers.set(key, marker);
   });
   syncTruckHighlight();
@@ -1208,6 +1666,7 @@ function renderLines() {
   lineOverlays.clear();
   const orgId = startOrgId.value;
   if (!orgId) return;
+  const pathEntries: Array<{ polyline: any; lineId: string; start: any; end: any }> = [];
   lines.value.forEach((line) => {
     if (line.startOrgId !== orgId) return;
     const start = lineOrgCoord(line.startOrgId, line.startOrgLng, line.startOrgLat);
@@ -1227,54 +1686,12 @@ function renderLines() {
     });
     instance.addOverlay(polyline);
     lineOverlays.set(String(line.id), polyline);
-    // 仅主选线（派单实际要走的线）贴合真实道路；候选浅灰线不发驾车请求，省配额、防卡顿
-    if (isTarget) planDrivingPath(polyline, start, end, String(line.id));
+    // 主选线优先放批量队列首位；候选线（最多 9 条）同批走后端 RouteAPI，全部沿道路渲染
+    pathEntries.push({ polyline, lineId: String(line.id), start, end });
   });
-}
-
-/**
- * 用百度驾车规划把直线替换为真实道路路径。
- *
- * GL 库未提供 DrivingRoute、AK 未开通 Direction、检索失败或 3 秒不回调时，
- * 一律静默保留两点直线——直线本就是可用兜底，绝不能因路径规划失败而不画线。
- * 仅对主选一条线发请求；重新勾选导致覆盖物被重建时，迟到的旧回调通过 Map 比对丢弃。
- */
-function planDrivingPath(polyline: any, start: any, end: any, lineId: string) {
-  const DrivingRoute = BMap?.DrivingRoute;
-  if (typeof DrivingRoute !== "function" || !map.value) return;
-  let finished = false;
-  let router: any;
-  const finish = () => {
-    finished = true;
-    try {
-      router?.clearResults?.();
-    } catch {
-      /* 忽略清理异常 */
-    }
-  };
-  try {
-    router = new DrivingRoute(map.value, {
-      onSearchComplete: (results: any) => {
-        if (finished) return;
-        // 覆盖物已被重建/移除：迟到回调不得操作旧折线
-        if (lineOverlays.get(lineId) !== polyline) return finish();
-        try {
-          const path = results?.getPlan?.(0)?.getRoute?.(0)?.getPath?.();
-          if (Array.isArray(path) && path.length > 1) polyline.setPath(path);
-        } catch {
-          /* 取路径异常：保留直线 */
-        }
-        finish();
-      },
-      onSearchFail: finish,
-    });
-    router.search(start, end);
-    // 驾车服务不回调（配额/未开通）时 3 秒后放弃，直线继续展示
-    setTimeout(() => {
-      if (!finished) finish();
-    }, 3000);
-  } catch {
-    /* 构造或检索异常：保留直线，不打断线路渲染 */
+  if (pathEntries.length) {
+    pathEntries.sort((a, b) => (a.lineId === targetLine.value?.id ? -1 : b.lineId === targetLine.value?.id ? 1 : 0));
+    void renderCandidatePaths(pathEntries);
   }
 }
 
@@ -1406,7 +1823,10 @@ async function doAssign() {
     selected.value = [];
     await loadBoard();
     renderOrders();
+    renderTrucks();
+    renderLines();
     fitView();
+    void applyCluster();
   } catch {
     // 失败（如订单状态已变化/车辆不可用）由拦截器统一提示；保留弹窗与勾选态供用户重试
   } finally {
@@ -1475,6 +1895,15 @@ onBeforeUnmount(() => {
   stopPolling();
   stopReassignClock();
   window.removeEventListener("resize", handleDispatchResize);
+  boxSelectCleanup?.();
+  boxSelectCleanup = null;
+  if (dragPreviewLine && map.value) {
+    map.value.removeOverlay(dragPreviewLine);
+  }
+  dragPreviewLine = null;
+  clusterOverlay?.clearMarkers?.();
+  clusterOverlay = null;
+  detailDrawerVisible.value = false;
   map.value = null;
 });
 </script>
@@ -1791,10 +2220,10 @@ onBeforeUnmount(() => {
     display: flex;
     /* 图例单独占一行：卡片头窄时不让它把标题和按钮挤成三行 */
     flex: 1 1 100%;
-    order: 3;
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-3);
     align-items: center;
+    order: 3;
     min-width: 0;
     font-size: var(--font-tip);
     color: var(--el-text-color-secondary);
@@ -1805,8 +2234,8 @@ onBeforeUnmount(() => {
     flex-shrink: 0;
     gap: var(--space-2);
     align-items: center;
-    margin-left: auto;
     order: 2;
+    margin-left: auto;
   }
 
   &__map-wrap {
@@ -1820,6 +2249,58 @@ onBeforeUnmount(() => {
     height: 100%;
     min-height: 480px;
     border-radius: var(--radius-xs);
+  }
+
+  // Shift + 拖拽框选矩形：叠在地图上，不接管鼠标事件
+  &__box-select {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+    background: var(--el-color-primary-light-8);
+    border: 1px dashed var(--el-color-primary);
+    border-radius: var(--radius-xs);
+  }
+
+  // 框选批量操作栏：浮在地图左上，不遮挡底图拖拽
+  &__batch-bar {
+    position: absolute;
+    top: var(--space-3);
+    left: var(--space-3);
+    z-index: 4;
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--font-tip);
+    color: var(--text-title);
+    background: var(--el-bg-color-overlay);
+    border: 1px solid var(--el-border-color-light);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--el-box-shadow-light);
+  }
+
+  &__batch-truck {
+    width: 140px;
+  }
+
+  // 详情抽屉内快速派单区
+  &__detail-section {
+    margin-top: var(--space-4);
+  }
+
+  &__detail-title {
+    margin-bottom: var(--space-2);
+    font-size: var(--font-body);
+    font-weight: var(--font-weight-semibold);
+    color: var(--text-title);
+  }
+
+  &__detail-truck {
+    width: 100%;
+  }
+
+  &__detail-assign {
+    margin-top: var(--space-2);
   }
 
   // 无数据引导浮层：盖在地图上但不挡死（留出地图背景感知）

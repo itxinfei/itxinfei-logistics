@@ -80,6 +80,8 @@ public class DispatchBoardController {
 
     /** 线路一次性拉取上限：TransportLineFeign 无起止机构过滤参数，内存过滤前先限流防超大结果集 */
     private static final int LINE_QUERY_LIMIT = 2000;
+    /** 批量派单上限（《90》§SPEC-3.5：框选订单上限 50，拖拽离线队列同步共用） */
+    public static final int BATCH_ASSIGN_LIMIT = 50;
 
     @Operation(summary = "调度一张图聚合数据（待调度订单 + 可用线路）")
     @PostMapping("/board/page")
@@ -245,6 +247,64 @@ public class DispatchBoardController {
         data.put("orderCount", items.size());
         data.put("startOrgId", startOrgId);
         data.put("endOrgId", matched.getEndOrgId());
+        return data;
+    }
+
+    /**
+     * 批量派单（《90》§SPEC-3.5 / 《134》AC-3）：供框选批量与拖拽离线队列同步共用。
+     *
+     * <p>逐条调 {@link #assign} 并单独捕获失败，成功项不因其他项失败回滚；
+     * 返回逐条结果清单供前端汇总提示（载重不足 / 车辆冲突 / 超时）。
+     * 权限码沿用 {@code dispatch:board:assign}，不自行发明。</p>
+     */
+    @Operation(summary = "批量派单（上限 50 项，逐条返回成功/失败，不整批回滚）")
+    @PostMapping("/assign-batch")
+    @SaCheckPermission("dispatch:board:assign")
+    public Object assignBatch(@RequestBody List<DispatchAssignForm> forms) {
+        if (forms == null || forms.isEmpty()) {
+            return Result.error(400, "派单列表不能为空");
+        }
+        if (forms.size() > BATCH_ASSIGN_LIMIT) {
+            return Result.error(400, "单次最多批量派单 " + BATCH_ASSIGN_LIMIT + " 项");
+        }
+        List<Map<String, Object>> items = new ArrayList<>(forms.size());
+        int success = 0;
+        int fail = 0;
+        for (int i = 0; i < forms.size(); i++) {
+            DispatchAssignForm form = forms.get(i);
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("index", i);
+            item.put("orderIds", form == null ? null : form.getOrderIds());
+            item.put("truckId", form == null ? null : form.getTruckId());
+            try {
+                Object result = assign(form);
+                // assign 成功返回不含 code 的裸 Map（由 GlobalResponseAdvice 包壳）；失败返回 Result（含 code != 0）
+                if (result instanceof Map<?, ?> resultMap && resultMap.containsKey("code")
+                        && !Integer.valueOf(0).equals(resultMap.get("code"))) {
+                    item.put("success", false);
+                    item.put("error", String.valueOf(resultMap.get("msg")));
+                    fail++;
+                } else {
+                    item.put("success", true);
+                    if (result instanceof Map<?, ?> resultMap) {
+                        item.put("planId", resultMap.get("planId"));
+                        item.put("taskId", resultMap.get("taskId"));
+                    }
+                    success++;
+                }
+            } catch (Exception e) {
+                log.warn("[DSP] 批量派单第 {} 项异常: {}", i, e.getMessage());
+                item.put("success", false);
+                item.put("error", e.getMessage());
+                fail++;
+            }
+            items.add(item);
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("total", forms.size());
+        data.put("successCount", success);
+        data.put("failCount", fail);
+        data.put("items", items);
         return data;
     }
 

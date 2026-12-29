@@ -27,7 +27,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,6 +37,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -388,5 +391,62 @@ public class DispatchBoardControllerTest {
         ArgumentCaptor<LoadPlanConfirmDTO> captor = ArgumentCaptor.forClass(LoadPlanConfirmDTO.class);
         verify(loadPlanFeign).confirm(captor.capture());
         assertEquals(407L, captor.getValue().getTripsId());
+    }
+
+    @Test
+    @DisplayName("批量派单：逐条返回成功/失败、单项失败不回滚成功项；空列表与超上限拦截")
+    @SuppressWarnings("unchecked")
+    public void testAssignBatchPartialFailure() {
+        mockLinesAndOrgs();
+        when(truckFeign.fineById("501")).thenReturn(truck("501", "60", "鄂A10001"));
+        TruckTypeDto type = new TruckTypeDto();
+        type.setId("60");
+        type.setMeasureLong(new BigDecimal("620"));
+        type.setMeasureWidth(new BigDecimal("240"));
+        type.setMeasureHigh(new BigDecimal("240"));
+        when(truckTypeFeign.fineById("60")).thenReturn(type);
+        when(loadPlanFeign.confirm(any(LoadPlanConfirmDTO.class))).thenReturn(confirmOk(12345L, 8888L));
+        when(orderFeign.updateById(any(), any())).thenAnswer(inv -> order(inv.getArgument(0), "1001"));
+        // 第 2 单缺货量：assign 在 confirm 前拦截，验证失败项不拖垮第 1 单
+        when(orderFeign.findByIds(anyList())).thenAnswer(inv -> {
+            Collection<String> ids = inv.getArgument(0);
+            if (ids.contains("9002")) {
+                OrderDTO missing = new OrderDTO();
+                missing.setId("9002");
+                missing.setCurrentAgencyId("1001");
+                return List.of(missing);
+            }
+            return List.of(order("9001", "1001"));
+        });
+
+        DispatchAssignForm ok = new DispatchAssignForm();
+        ok.setOrderIds(List.of("9001"));
+        ok.setTruckId("501");
+        DispatchAssignForm bad = new DispatchAssignForm();
+        bad.setOrderIds(List.of("9002"));
+        bad.setTruckId("501");
+
+        Map<String, Object> result = (Map<String, Object>) controller.assignBatch(List.of(ok, bad));
+
+        assertEquals(2, result.get("total"));
+        assertEquals(1, result.get("successCount"));
+        assertEquals(1, result.get("failCount"));
+        List<Map<String, Object>> items = (List<Map<String, Object>>) result.get("items");
+        assertEquals(2, items.size());
+        assertEquals(Boolean.TRUE, items.get(0).get("success"));
+        assertEquals(12345L, items.get(0).get("planId"));
+        assertEquals(Boolean.FALSE, items.get(1).get("success"));
+        assertNotNull(items.get(1).get("error"));
+        // 只有成功项走到配载确认，失败项不得建单
+        verify(loadPlanFeign, times(1)).confirm(any(LoadPlanConfirmDTO.class));
+
+        // 空列表栏截
+        assertEquals(400, ((Map<?, ?>) controller.assignBatch(Collections.emptyList())).get("code"));
+        // 超上限栏截（上限 +1）
+        List<DispatchAssignForm> tooMany = new ArrayList<>();
+        for (int i = 0; i < DispatchBoardController.BATCH_ASSIGN_LIMIT + 1; i++) {
+            tooMany.add(ok);
+        }
+        assertEquals(400, ((Map<?, ?>) controller.assignBatch(tooMany)).get("code"));
     }
 }

@@ -65,6 +65,40 @@ export function wgs84ToBd09(lng: number, lat: number): { lng: number; lat: numbe
   return gcj02ToBd09(gcj.lng, gcj.lat);
 }
 
+/** GCJ02 → WGS84（火星坐标逆转换） */
+function gcj02ToWgs84(lng: number, lat: number): { lng: number; lat: number } {
+  if (outOfChina(lng, lat)) {
+    return { lng, lat };
+  }
+  let dLat = transformLat(lng - 105.0, lat - 35.0);
+  let dLng = transformLng(lng - 105.0, lat - 35.0);
+  const radLat = (lat / 180.0) * PI;
+  let magic = Math.sin(radLat);
+  magic = 1 - WGS_EE * magic * magic;
+  const sqrtMagic = Math.sqrt(magic);
+  dLat = (dLat * 180.0) / (((WGS_A * (1 - WGS_EE)) / (magic * sqrtMagic)) * PI);
+  dLng = (dLng * 180.0) / ((WGS_A / sqrtMagic) * Math.cos(radLat) * PI);
+  return { lng: lng - dLng, lat: lat - dLat };
+}
+
+/** BD09LL → GCJ02 */
+function bd09ToGcj02(lng: number, lat: number): { lng: number; lat: number } {
+  const x = lng - 0.0065;
+  const y = lat - 0.006;
+  const z = Math.sqrt(x * x + y * y) - 0.00002 * Math.sin(y * X_PI);
+  const theta = Math.atan2(y, x) - 0.000003 * Math.cos(x * X_PI);
+  return { lng: z * Math.cos(theta), lat: z * Math.sin(theta) };
+}
+
+/**
+ * BD09LL → WGS84（百度地图 Point → 后端 GeoClient 入参契约的转换点）。
+ * 后端路线接口入参一律 WGS84，出参 polyline 为 BD09 可直接画在 BMapGL 上。
+ */
+export function bd09ToWgs84(lng: number, lat: number): { lng: number; lat: number } {
+  const gcj = bd09ToGcj02(lng, lat);
+  return gcj02ToWgs84(gcj.lng, gcj.lat);
+}
+
 /**
  * 加载百度地图 JS API GL
  *
@@ -98,6 +132,32 @@ export function loadBaiduMap(ak: string): Promise<any> {
     document.head.appendChild(script);
   });
   return loadPromise;
+}
+
+let clusterLoadPromise: Promise<any> | null = null;
+
+/**
+ * 按需加载百度 MarkerClusterer 聚类库（《90》§SPEC-3.1）。
+ * 库版本与 GL 地图不兼容或网络不可达时返回 null，调用方降级为普通 marker，绝不阻断地图。
+ */
+export function loadMarkerClusterer(): Promise<any> {
+  const w = window as unknown as { BMapLib?: any };
+  if (w.BMapLib?.MarkerClusterer) {
+    return Promise.resolve(w.BMapLib.MarkerClusterer);
+  }
+  if (clusterLoadPromise) return clusterLoadPromise;
+  clusterLoadPromise = new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = "https://api.map.baidu.com/library/MarkerClusterer/1.2/src/MarkerClusterer_min.js";
+    script.async = true;
+    script.onload = () => resolve(w.BMapLib?.MarkerClusterer ?? null);
+    script.onerror = () => {
+      clusterLoadPromise = null;
+      resolve(null);
+    };
+    document.head.appendChild(script);
+  });
+  return clusterLoadPromise;
 }
 
 /**

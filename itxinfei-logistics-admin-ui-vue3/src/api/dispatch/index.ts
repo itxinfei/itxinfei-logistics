@@ -129,6 +129,33 @@ const DispatchAPI = {
       data,
     });
   },
+
+  /** 批量派单（上限 50 项，逐条返回结果，不整批回滚） */
+  assignBatch(forms: DispatchAssignParams[]) {
+    return request<unknown, DispatchAssignBatchResult>({
+      url: `${DISPATCH_BASE_URL}/assign-batch`,
+      method: "post",
+      data: forms,
+    });
+  },
 };
+
+/** 批量派单逐条结果 */
+export interface DispatchAssignBatchItem {
+  index: number;
+  orderIds?: string[];
+  truckId?: string;
+  success: boolean;
+  planId?: number | string;
+  taskId?: number | string;
+  error?: string;
+}
+
+export interface DispatchAssignBatchResult {
+  total: number;
+  successCount: number;
+  failCount: number;
+  items: DispatchAssignBatchItem[];
+}
 
 export default DispatchAPI;

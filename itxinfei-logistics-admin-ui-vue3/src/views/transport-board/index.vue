@@ -5,6 +5,9 @@
       <div class="page-toolbar__left">
         <span class="board-title">运输看板</span>
         <span class="board-subtitle">调度 → 分配 → 发车 → 在途 → 到达 → 交付 全链路实时视图</span>
+        <el-tag size="small" effect="plain">
+          实时车辆 {{ liveTruckCount }} · {{ vehicleLocation.fallbackMode ? "轮询兜底" : "实时推送" }}
+        </el-tag>
       </div>
       <div class="page-toolbar__right">
         <el-button type="primary" :loading="loading" @click="loadBoard">刷新</el-button>
@@ -207,7 +210,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { useVehicleLocationStore } from "@/stores/vehicleLocation";
 import { useWindowSize } from "@vueuse/core";
 import type { EChartsCoreOption } from "echarts/core";
 import ECharts from "@/components/ECharts/index.vue";
@@ -444,7 +448,14 @@ async function retryLoadDetail(): Promise<void> {
   }
 }
 
-onMounted(loadBoard);
+const vehicleLocation = useVehicleLocationStore();
+const liveTruckCount = computed(() => Object.keys(vehicleLocation.locations).length);
+
+onMounted(() => {
+  void loadBoard();
+  vehicleLocation.start();
+});
+onBeforeUnmount(() => vehicleLocation.stop());
 </script>
 
 <style lang="scss" scoped>
