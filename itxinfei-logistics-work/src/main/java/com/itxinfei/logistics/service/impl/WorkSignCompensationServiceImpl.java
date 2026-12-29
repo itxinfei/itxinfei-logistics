@@ -144,24 +144,19 @@ public class WorkSignCompensationServiceImpl implements IWorkSignCompensationSer
     @Override
     public int retryPending() {
         LocalDateTime now = LocalDateTime.now();
-        List<WorkSignCompensation> pending = signCompensationMapper.selectList(
-                new LambdaQueryWrapper<WorkSignCompensation>()
-                        .eq(WorkSignCompensation::getStatus, WorkSignCompensation.STATUS_PENDING)
-                        .and(wrapper -> wrapper.isNull(WorkSignCompensation::getNextRetryTime)
-                                .or().le(WorkSignCompensation::getNextRetryTime, now))
-                        .orderByAsc(WorkSignCompensation::getId)
-                        .last("limit " + SCAN_LIMIT));
+        // 系统级扫描：必须跨租户查待补偿行，否则 tenant_id != 0 的行被多租户插件过滤掉
+        List<WorkSignCompensation> pending = signCompensationMapper.selectPendingAcrossTenants(now, SCAN_LIMIT);
         if (pending.isEmpty()) {
             return 0;
         }
         int ok = 0;
         for (WorkSignCompensation row : pending) {
-            if (!claim(row)) {
-                continue;
-            }
-            // 补偿线程没有请求头：显式绑定行租户，本地写与对 oms 的 Feign 调用都按该租户走
+            // 补偿线程没有请求头：先绑定行租户，使 claim 的租约更新与后续读写都落在本租户
             TenantContextHolder.setTenantId(row.getTenantId());
             try {
+                if (!claim(row)) {
+                    continue;
+                }
                 runSteps(row);
                 ok++;
             } catch (SignStepException e) {

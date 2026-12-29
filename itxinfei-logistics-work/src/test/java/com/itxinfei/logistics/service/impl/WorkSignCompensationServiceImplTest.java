@@ -2,6 +2,7 @@ package com.itxinfei.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.itxinfei.logistics.DTO.SignApplyDTO;
+import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.context.TenantResolver;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.Result;
@@ -27,6 +28,7 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -251,14 +253,29 @@ class WorkSignCompensationServiceImplTest {
 
     @Test
     void retryPending_无待处理_直接返回0() {
-        when(mapper.selectList(any())).thenReturn(Collections.emptyList());
+        when(mapper.selectPendingAcrossTenants(any(), anyInt())).thenReturn(Collections.emptyList());
         assertEquals(0, service.retryPending());
         verify(mapper, never()).update(isNull(), any());
     }
 
     @Test
+    void retryPending_跨租户扫描_先绑定行租户再领租约() {
+        WorkSignCompensation row = pendingRow();
+        row.setTenantId(999L);
+        when(mapper.selectPendingAcrossTenants(any(), anyInt())).thenReturn(Collections.singletonList(row));
+        when(mapper.update(isNull(), any())).thenAnswer(inv -> {
+            // claim（租户隔离更新）执行前必须已绑定补偿行所属租户，否则更新 0 行
+            assertEquals(999L, TenantContextHolder.getTenantId());
+            return 0;
+        });
+
+        assertEquals(0, service.retryPending());
+        assertNull(TenantContextHolder.getTenantId());
+    }
+
+    @Test
     void retryPending_抢不到租约_跳过不执行() {
-        when(mapper.selectList(any())).thenReturn(Collections.singletonList(pendingRow()));
+        when(mapper.selectPendingAcrossTenants(any(), anyInt())).thenReturn(Collections.singletonList(pendingRow()));
         when(mapper.update(isNull(), any())).thenReturn(0); // 别的实例已抢
 
         assertEquals(0, service.retryPending());
@@ -270,7 +287,7 @@ class WorkSignCompensationServiceImplTest {
         WorkSignCompensation row = pendingRow();
         row.setStep(WorkSignCompensation.STEP_TRANSPORT_ORDER); // 运单已完成
         row.setRetryCount(1);
-        when(mapper.selectList(any())).thenReturn(Collections.singletonList(row));
+        when(mapper.selectPendingAcrossTenants(any(), anyInt())).thenReturn(Collections.singletonList(row));
         when(mapper.update(isNull(), any())).thenReturn(1); // claim 成功
         when(orderFeign.signForDelivery(eq(ORDER_ID), any())).thenReturn(Result.ok());
         when(taskPickupDispatchService.getById(TASK_ID)).thenReturn(task(PickupDispatchTaskStatus.PROCESSING.getCode()));
@@ -287,7 +304,7 @@ class WorkSignCompensationServiceImplTest {
     void retryPending_重试超限_转FAILED待人工() {
         WorkSignCompensation row = pendingRow();
         row.setRetryCount(4); // 本次将第 5 次
-        when(mapper.selectList(any())).thenReturn(Collections.singletonList(row));
+        when(mapper.selectPendingAcrossTenants(any(), anyInt())).thenReturn(Collections.singletonList(row));
         when(mapper.update(isNull(), any())).thenReturn(1);
         when(transportOrderService.getById(TRANSPORT_ORDER_ID)).thenReturn(transportOrder(TransportOrderStatus.ARRIVED_END.getCode()));
         when(transportOrderService.updateById(any())).thenReturn(false); // 一直失败
@@ -302,7 +319,7 @@ class WorkSignCompensationServiceImplTest {
     void retryPending_未超限失败_退避时间递增() {
         WorkSignCompensation row = pendingRow();
         row.setRetryCount(0);
-        when(mapper.selectList(any())).thenReturn(Collections.singletonList(row));
+        when(mapper.selectPendingAcrossTenants(any(), anyInt())).thenReturn(Collections.singletonList(row));
         when(mapper.update(isNull(), any())).thenReturn(1);
         when(transportOrderService.getById(TRANSPORT_ORDER_ID)).thenReturn(transportOrder(TransportOrderStatus.ARRIVED_END.getCode()));
         when(transportOrderService.updateById(any())).thenReturn(false);
