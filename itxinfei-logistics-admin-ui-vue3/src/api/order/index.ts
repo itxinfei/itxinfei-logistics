@@ -334,6 +334,16 @@ const OrderAPI = {
     });
   },
   /**
+   * 退款（PAY-03）：经 BFF 转发 oms，按原支付渠道退回；
+   * 仅「已支付」单可退，并发抢占 / 失败回滚由后端保证，前端不做金额与次数限制。
+   */
+  refund(id: string) {
+    return request<unknown, void>({
+      url: `/api/manager/pay-manager/refund/${id}`,
+      method: "post",
+    });
+  },
+  /**
    * 改价（服务端按订单地址+货物 Drools 重算运费，FR-75 决策留痕）
    * @param reasonEnum 枚举白名单：COST_CORRECTION/QUOTATION_ERROR/CUSTOMER_DISCOUNT
    */

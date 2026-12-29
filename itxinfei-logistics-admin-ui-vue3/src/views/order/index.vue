@@ -152,6 +152,14 @@
                       >
                         支付
                       </el-dropdown-item>
+                      <el-dropdown-item
+                        v-if="canRefund(scope.row as OrderRecord)"
+                        command="refund"
+                        v-hasPerm="'order:refund'"
+                        :disabled="refundingId === scope.row.id"
+                      >
+                        退款
+                      </el-dropdown-item>
                       <el-dropdown-item v-if="canReprice(scope.row.status)" command="reprice">改价</el-dropdown-item>
                       <el-dropdown-item
                         v-if="canCancel(scope.row.status)"
@@ -368,6 +376,15 @@
             @click="handlePay(detail)"
           >
             支付确认
+          </el-button>
+          <el-button
+            v-if="detail && canRefund(detail)"
+            v-hasPerm="'order:refund'"
+            type="danger"
+            :loading="refundingId === detail.id"
+            @click="handleRefund(detail)"
+          >
+            退款
           </el-button>
           <el-button
             v-if="detail && canReprice(detail.status)"
@@ -966,9 +983,11 @@ async function handleCancel(row: OrderRecord) {
 /** 取消中订单 id：列表行与抽屉底部按钮共用防重 */
 const cancellingId = ref<string>();
 
-// ===== 支付确认 / 改价 =====
+// ===== 支付确认 / 退款 / 改价 =====
 /** 未付（paymentStatus=1）且非终态（1~9）可发起支付确认 */
 const canPay = (row: OrderRecord) => row.paymentStatus === 1 && canCancel(row.status);
+/** 已付（paymentStatus=2）且未取消（12）可退款；能否退成功由后端按支付单状态判定 */
+const canRefund = (row: OrderRecord) => row.paymentStatus === 2 && row.status !== 12;
 /** 非终态订单（1~9）可改价 */
 const canReprice = (status?: number) => canCancel(status);
 /** 除已取消（12）外都可生成只读分享链接：已签收的运单客户也要能给收货人看时效 */
@@ -976,13 +995,14 @@ const canShare = (status?: number) => status !== 12;
 
 /** 列表行是否还有收进「更多」的操作：都没有时不渲染下拉，免得出现空菜单 */
 const hasRowMoreActions = (row: OrderRecord) =>
-  canShare(row.status) || canPay(row) || canReprice(row.status) || canCancel(row.status);
+  canShare(row.status) || canPay(row) || canRefund(row) || canReprice(row.status) || canCancel(row.status);
 
 /** 「更多」下拉分发：保持与原来按钮一致的调用路径 */
 async function handleRowCommand(command: string, row: OrderRecord) {
   if (command === "cargo") goCargo(row);
   else if (command === "share") openShare(row);
   else if (command === "pay") await handlePay(row);
+  else if (command === "refund") await handleRefund(row);
   else if (command === "reprice") openReprice(row);
   else if (command === "cancel") await handleCancel(row);
 }
@@ -1021,6 +1041,37 @@ async function handlePay(row: OrderRecord) {
     // 失败已由拦截器统一提示
   } finally {
     payingId.value = undefined;
+  }
+}
+
+const refundingId = ref<string>();
+
+/**
+ * 退款（PAY-03）：按原支付渠道原路退回。
+ * 只对已付且未取消的单显示；退款成功后支付状态变「已退款」，由 loadList/openDetail 回读真实值。
+ */
+async function handleRefund(row: OrderRecord) {
+  try {
+    await ElMessageBox.confirm(
+      `确认对订单 ${row.id} 发起退款 ¥${row.amount ?? "-"}？款项将按原支付渠道退回，退款后不可撤销。`,
+      "退款",
+      { confirmButtonText: "确认退款", cancelButtonText: "取消", type: "warning" }
+    );
+  } catch {
+    return;
+  }
+  refundingId.value = row.id;
+  try {
+    await OrderAPI.refund(row.id);
+    ElMessage.success("退款成功");
+    loadList();
+    if (detailVisible.value && detail.value?.id === row.id) {
+      openDetail(row);
+    }
+  } catch {
+    // 失败已由拦截器统一提示（含「支付单未支付或已处理」等后端拒绝原因）
+  } finally {
+    refundingId.value = undefined;
   }
 }
 

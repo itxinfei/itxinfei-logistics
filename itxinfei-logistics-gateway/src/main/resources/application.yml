@@ -144,6 +144,15 @@ spring:
                 - Path=/api/share/**
               filters:
                 - StripPrefix=2
+            # 支付渠道服务器回调（PAY-03）：/api/oms/pay/callback/** -> itxinfei-logistics-oms，去掉 /api/oms 两段前缀
+            # （/api/oms/pay/callback/wechat -> /pay/callback/wechat）。SaTokenConfigure 已对该路径免登录放行，
+            # 安全由渠道验签兜底。只开回调这一段，不暴露 oms 内部全域（对账/付款等仍只能经 BFF）。
+            - id: itxinfei-logistics-oms-pay-callback
+              uri: lb://itxinfei-logistics-oms
+              predicates:
+                - Path=/api/oms/pay/callback/**
+              filters:
+                - StripPrefix=2
             # 网点离线同步（《110》§2.5）：/api/staff/** -> itxinfei-logistics-auth，StripPrefix=1
             # （/api/staff/outlet/offline-sync -> /outlet/offline-sync，下游 StaffOfflineController）。
             # 规格定名 staff 域（网点操作员），与 auth 既有 /api/auth/** 的 StripPrefix=2 不同段。
