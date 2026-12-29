@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.controller;
 
 import cn.dev33.satoken.stp.StpUtil;
+import com.itxinfei.logistics.service.GpsSseBroadcaster;
 import com.itxinfei.logistics.service.SseTokenService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -16,6 +17,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 
 /**
  * 实时推送流入口（《100-百度API与SSE安全规格》§SPEC-4.2，M2《89》前置依赖）。
@@ -44,6 +49,7 @@ public class StreamController {
     private static final String RATE_LIMITER_NAME = "sseGps";
 
     private final SseTokenService sseTokenService;
+    private final GpsSseBroadcaster gpsSseBroadcaster;
 
     /**
      * 出参 VO（POJO 而非 Map：{@link GlobalResponseAdvice} 包装壳时 Jackson 对 Map 的 Integer 强转有 500 前科）。
@@ -69,6 +75,7 @@ public class StreamController {
     @GetMapping(value = "/gps", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @RateLimiter(name = RATE_LIMITER_NAME, fallbackMethod = "streamRateLimitFallback")
     public SseEmitter stream(@RequestParam(value = "token", required = false) String token,
+                             @RequestParam(value = "truckIds", required = false) String truckIds,
                              HttpServletResponse response) {
         Long userId = sseTokenService.validate(token);
         if (userId == null) {
@@ -80,21 +87,46 @@ public class StreamController {
         }
 
         SseEmitter emitter = new SseEmitter(EMITTER_TIMEOUT_MS);
-        emitter.onCompletion(() -> sseTokenService.releaseConnection(userId, connectionId));
-        emitter.onTimeout(() -> {
-            emitter.complete();
+        emitter.onCompletion(() -> {
+            gpsSseBroadcaster.unregister(connectionId);
             sseTokenService.releaseConnection(userId, connectionId);
         });
-        emitter.onError(e -> sseTokenService.releaseConnection(userId, connectionId));
+        emitter.onTimeout(() -> {
+            emitter.complete();
+            gpsSseBroadcaster.unregister(connectionId);
+            sseTokenService.releaseConnection(userId, connectionId);
+        });
+        emitter.onError(e -> {
+            gpsSseBroadcaster.unregister(connectionId);
+            sseTokenService.releaseConnection(userId, connectionId);
+        });
         try {
-            // 首帧仅用于确认链路可用；业务轨迹帧由 M2《89》接入，本控制器不承载业务数据
+            // 首帧确认链路可用；业务轨迹帧由 GpsSseBroadcaster 以 event: gps 推送
             emitter.send(SseEmitter.event().name("connected").id(connectionId).data("ok"));
+            gpsSseBroadcaster.register(userId, connectionId, emitter, parseTruckIds(truckIds));
         } catch (Exception e) {
             log.warn("[SSE] 首帧发送失败，关闭连接 userId={}: {}", userId, e.getMessage());
             emitter.complete();
+            gpsSseBroadcaster.unregister(connectionId);
             sseTokenService.releaseConnection(userId, connectionId);
         }
         return emitter;
+    }
+
+    /** "1,2,3" → truckIds 集合；空白返回空集合（订阅全部车辆） */
+    private static Collection<Long> parseTruckIds(String truckIds) {
+        List<Long> ids = new ArrayList<>();
+        if (truckIds == null || truckIds.isBlank()) {
+            return ids;
+        }
+        for (String part : truckIds.split(",")) {
+            try {
+                ids.add(Long.parseLong(part.trim()));
+            } catch (NumberFormatException ignore) {
+                // 非法片段跳过
+            }
+        }
+        return ids;
     }
 
     /**
@@ -103,7 +135,7 @@ public class StreamController {
      * <p>方法签名必须与 {@link #stream} 一一对应并追加 {@code Throwable}，
      * 否则 Spring Cloud CircuitBreaker 找不到 fallback 会把 RateLimitExceededException 直接抛给客户端。</p>
      */
-    public SseEmitter streamRateLimitFallback(String token, HttpServletResponse response, Throwable ex) {
+    public SseEmitter streamRateLimitFallback(String token, String truckIds, HttpServletResponse response, Throwable ex) {
         log.warn("[SSE] 触发限流（5 QPS 打满），拒绝建流: {}", ex.getMessage());
         return reject(response, HttpStatus.TOO_MANY_REQUESTS, "too many requests");
     }

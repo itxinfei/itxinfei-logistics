@@ -241,8 +241,9 @@ public class BaiduGeoClient implements GeoClient {
      * <p>坐标链与 {@link #drivingDistance} 一致：WGS84 入参 → {@link #toBd09} → BD09 →
      * {@link #toBaiduOrder} 交换为 URL 序 lat,lng。</p>
      *
-     * <p><b>不缓存</b>：路线含实时路况，30 分钟本地缓存会把拥堵/封路变化固化成旧路线；
-     * 调用频次由前端地图页天然控制（打开画线才调），与距离接口的缓存策略有意区分。</p>
+     * <p><b>本层不缓存</b>：路线含实时路况，30 分钟本地缓存会把拥堵/封路变化固化成旧路线；
+     * 《88》§3.3.1 的分层缓存（L1 Caffeine 1min + L2 Redis 24h）建在上层
+     * {@code RouteService}/{@code RouteClient}，本客户端只做百度外呼与解析，职责不重叠。</p>
      */
     @Override
     public DrivingRoute drivingRoute(String origin, String destination, String waypoints) {
@@ -311,8 +312,48 @@ public class BaiduGeoClient implements GeoClient {
         result.setDistance(toDouble(route.get("distance")));
         result.setDuration(toInteger(route.get("duration")));
         Object polyline = route.get("polyline");
-        result.setPolyline(polyline == null ? "" : polyline.toString());
+        String line = polyline == null ? "" : polyline.toString().trim();
+        // 百度 directionlite v1 驾车响应实际把折线放在 steps[].path（逐段 "lng,lat;lng,lat"），
+        // 顶层 route.polyline 常缺失/为空；缺失时按段拼接，去相邻重复点（2026-12-28 单体联调实测）
+        if (line.isEmpty()) {
+            line = joinStepsPath(route.get("steps"));
+        }
+        result.setPolyline(line);
+        result.syncPolylinePoints();
         return result;
+    }
+
+    /** 拼接 steps[].path 为完整折线；相邻段端点重复只保留一个，异常结构安全跳过 */
+    private static String joinStepsPath(Object stepsObj) {
+        if (!(stepsObj instanceof List<?> steps) || steps.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        String lastPoint = null;
+        for (Object stepObj : steps) {
+            if (!(stepObj instanceof Map<?, ?> step)) {
+                continue;
+            }
+            Object pathObj = step.get("path");
+            if (pathObj == null || pathObj.toString().trim().isEmpty()) {
+                pathObj = step.get("polyline");
+            }
+            if (pathObj == null) {
+                continue;
+            }
+            for (String segment : pathObj.toString().split(";")) {
+                String point = segment.trim();
+                if (point.isEmpty() || point.equals(lastPoint)) {
+                    continue;
+                }
+                if (sb.length() > 0) {
+                    sb.append(';');
+                }
+                sb.append(point);
+                lastPoint = point;
+            }
+        }
+        return sb.toString();
     }
 
     private static Double toDouble(Object value) {
@@ -342,8 +383,8 @@ public class BaiduGeoClient implements GeoClient {
         return parts[1] + "," + parts[0];
     }
 
-    /** 契约序 "lng,lat"（WGS84）→ BD09 序 "lng,lat"（喂百度 directionlite 前转换） */
-    private static String toBd09(String lngLat) {
+    /** 契约序 "lng,lat"（WGS84）→ BD09 序 "lng,lat"（喂百度 directionlite 前转换；包级供降级直线出参对齐地图坐标系） */
+    static String toBd09(String lngLat) {
         String[] parts = lngLat.split(",");
         if (parts.length < 2) {
             throw new IllegalArgumentException("坐标格式必须为 'lng,lat': " + lngLat);

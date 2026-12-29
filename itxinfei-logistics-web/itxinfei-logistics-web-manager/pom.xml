@@ -93,6 +93,16 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-circuitbreaker-resilience4j</artifactId>
         </dependency>
+        <!-- L1 本地缓存（《88》§3.3.1 驾车路线分层缓存，版本由 Spring Boot BOM 托管） -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+        <!-- 实时 GPS 业务帧跨进程订阅（《89》§4.2；单体与 netty 同进程，开关关闭消费者） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
         <!-- Sa-Token：BFF 经 Feign 调 itxinfei-logistics-auth /internal/** 时，InternalAuthRequestInterceptor
              需从同一 Redis 读取网关签发的 Same-Token；版本根 pom 统管，redis-jackson 传递 data-redis -->
         <dependency>

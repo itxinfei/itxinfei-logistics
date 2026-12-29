@@ -8,6 +8,7 @@ import java.lang.reflect.Method;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -81,6 +82,27 @@ class BaiduGeoClientTest {
         assertEquals(12345d, parsed.getDistance(), 1e-9);
         assertEquals(3600, parsed.getDuration());
         assertEquals("116.4,39.9;116.5,39.95", parsed.getPolyline());
+    }
+
+    @Test
+    @DisplayName("parseDrivingRoute：顶层无 polyline 时拼接 steps[].path，相邻重复端点去重")
+    public void parseDrivingRouteJoinsStepsPath() {
+        java.util.Map<String, Object> step1 = new java.util.HashMap<>();
+        step1.put("path", "116.40,39.90;116.45,39.92");
+        java.util.Map<String, Object> step2 = new java.util.HashMap<>();
+        step2.put("path", "116.45,39.92;116.50,39.95");
+        java.util.Map<String, Object> route = new java.util.HashMap<>();
+        route.put("distance", 15253.0);
+        route.put("duration", 1825);
+        route.put("steps", java.util.List.of(step1, step2));
+        java.util.Map<String, Object> response = java.util.Map.of(
+                "result", java.util.Map.of("routes", java.util.List.of(route)));
+
+        DrivingRoute parsed = BaiduGeoClient.parseDrivingRoute(response);
+
+        assertNotNull(parsed);
+        assertEquals("116.40,39.90;116.45,39.92;116.50,39.95", parsed.getPolyline());
+        assertEquals(3, parsed.getPolylinePoints().size());
     }
 
     @Test

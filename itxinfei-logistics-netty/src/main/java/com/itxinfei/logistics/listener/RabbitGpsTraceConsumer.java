@@ -5,6 +5,7 @@ import com.itxinfei.logistics.client.TruckBaseClient;
 import com.itxinfei.logistics.client.WorkTaskTransportClient;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.config.GpsAlertSettings;
+import com.itxinfei.logistics.event.GpsLocationUpdatedEvent;
 import com.itxinfei.logistics.controller.support.IdConverter;
 import com.itxinfei.logistics.entity.LocationEntity;
 import com.itxinfei.logistics.entity.LocationRecord;
@@ -21,6 +22,7 @@ import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.amqp.core.Message;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -63,6 +65,10 @@ public class RabbitGpsTraceConsumer {
 
     @Autowired
     private ILocationRecordService locationRecordService;
+
+    /** 实时位置事件发布器（《89》§4.2；单体进程内直达 SSE，微服务额外经 RabbitMQ 转发） */
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     @Autowired
     private GpsAlertService gpsAlertService;
@@ -450,6 +456,24 @@ public class RabbitGpsTraceConsumer {
             LocationRecord locationRecord = buildLocationRecord(location);
             if (locationRecord != null) {
                 locationRecordService.save(locationRecord);
+                // 落库成功后发布实时业务帧（《89》§4.2）：单体直达 SSE，微服务由 GpsRealtimePublisher 转发 RabbitMQ
+                try {
+                    eventPublisher.publishEvent(new GpsLocationUpdatedEvent(
+                            String.valueOf(defaultTenantId),
+                            locationRecord.getBusinessId(),
+                            locationRecord.getBusinessType(),
+                            locationRecord.getLongitude(),
+                            locationRecord.getLatitude(),
+                            null,
+                            null,
+                            locationRecord.getReportTime(),
+                            locationRecord.getId(),
+                            locationRecord.getLicensePlate()
+                    ));
+                } catch (Exception e) {
+                    // 实时广播非关键路径，不得影响轨迹落库与 ack
+                    log.warn("[GPS实时] 位置事件发布失败: businessId={}", locationRecord.getBusinessId(), e);
+                }
             }
         } finally {
             // 线程会被容器复用，必须清理避免串租户

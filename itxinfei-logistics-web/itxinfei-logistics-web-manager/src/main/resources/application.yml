@@ -61,6 +61,13 @@ spring:
         enable-semaphore-default-bulkhead: true
   # Redis：BFF 需与网关/itxinfei-logistics-auth/itxinfei-logistics-netty 接同一个 db0，InternalAuthRequestInterceptor 才能
   # 读到网关签发的 Same-Token（容器内 REDIS_* 由 compose 注入，本地走默认值）
+  # RabbitMQ：《89》§4.2 微服务版实时 GPS 业务帧转发（netty → xinfei.gps.realtime.exchange → 本 BFF）
+  rabbitmq:
+    host: ${RABBITMQ_HOST:192.168.20.88}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:xf}
+    password: ${RABBITMQ_PASSWORD:123456}
+    virtual-host: ${RABBITMQ_VHOST:/}
   data:
     redis:
       host: ${REDIS_HOST:192.168.20.88}
@@ -99,6 +106,20 @@ resilience4j:
         limit-for-period: 5
         limit-refresh-period: 1s
         timeout-duration: 0s
+      # 百度 Web 服务配额保护（《88》§3.3.1）：5 次/秒，超限立即走直线降级（不排队）
+      baiduApi:
+        limit-for-period: 5
+        limit-refresh-period: 1s
+        timeout-duration: 0s
+  circuitbreaker:
+    instances:
+      # 百度 Web 服务熔断（《88》§3.3.1）：失败 5 次 / 50% 熔断 30s，期间全部走直线降级
+      baiduApi:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 2
 
 # springdoc 接口文档（T-SEC-02/A6 端点收敛）：默认关闭，仅开发联调时经 SWAGGER_ENABLED=true 开启
 springdoc:
@@ -140,3 +161,8 @@ xinfei:
   auth:
     end-kind: manager
     required-roles: ADMIN
+  # 《89》§4.2 / 《134》拍板 4：微服务版 netty 与 BFF 分进程，走 RabbitMQ；单体版同进程走 ApplicationEvent
+  gps:
+    realtime:
+      rabbit:
+        enabled: ${GPS_REALTIME_RABBIT_ENABLED:true}
