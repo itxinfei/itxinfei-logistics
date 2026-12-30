@@ -1,0 +1,99 @@
+package com.itxinfei.logistics.service.kpi;
+
+/**
+ * 运营度量指标编码与口径常量（批 0 · 0.1 埋点）。
+ *
+ * <p>口径真源《55-功能需求详细规格》附录 B.1 / B.1.1（D-71）；本常量只做编码与展示元数据，
+ * 不复制口径文字之外的规则。新增指标必须先入《55》附录 B.1.1 才能进看板（D-71 硬约束）。</p>
+ *
+ * <p>命名口径订正（Q-Y26/Q-Y27）：「结算差异率」即<b>结算准确率</b>（对账差异笔数占比）；
+ * 「调度时长」即<b>调度响应时长</b>。</p>
+ *
+ * @author itxinfei
+ * @since 2026-12-30
+ */
+public final class OpsKpiMetrics {
+
+    private OpsKpiMetrics() {
+    }
+
+    // ------------------------------------------------------------------
+    // 已注册指标（第一批：oms 域可直接取数）
+    // ------------------------------------------------------------------
+
+    /** 下单量：当日成功入库订单数（oms_order.create_time 落库计数） */
+    public static final String ORDER_CREATED_COUNT = "order_created_count";
+    /** 异常单数：当日登记的订单异常条数（oms_order_exception 按创建日） */
+    public static final String EXCEPTION_ORDER_COUNT = "exception_order_count";
+    /** 异常平均处理时长（分钟）：当日处理完成的异常单 create_time→handle_time 均值 */
+    public static final String EXCEPTION_HANDLE_AVG_MIN = "exception_handle_avg_min";
+
+    // ------------------------------------------------------------------
+    // 待接入指标（后续批次补数据源后启用；启用前页面显示「未采集」）
+    // ------------------------------------------------------------------
+
+    /** 空驶趟次率（%）：loading_status=1 趟次 ÷ 在途总趟次（work_task_transport，RPT-06 同口径） */
+    public static final String EMPTY_TRIP_RATE = "empty_trip_rate";
+    /** 装载率（%）：planned/loaded weight/volume 口径（work_task_transport + base_truck 核载） */
+    public static final String LOADING_RATE = "loading_rate";
+    /** 运输任务准时率（%）：准时到达趟次 ÷ 应付趟次（work_task_transport） */
+    public static final String ONTIME_RATE = "ontime_rate";
+    /** 调度响应时长（分钟）：订单创建 → 运输任务生成（需 assign_time 或指派事件） */
+    public static final String DISPATCH_RESPONSE_MIN = "dispatch_response_min";
+    /** 查单成功率（%）：客户轨迹查询成功 ÷ 查询总数（需查询事件埋点） */
+    public static final String TRACE_QUERY_SUCCESS_RATE = "trace_query_success_rate";
+    /** 结算准确率（%）：对账无差异账单笔数 ÷ 对账总笔数（需差异结果落库） */
+    public static final String SETTLEMENT_ACCURACY_RATE = "settlement_accuracy_rate";
+
+    /** 指标中文名（月报/看板展示用） */
+    public static String nameOf(String code) {
+        if (code == null) {
+            return "";
+        }
+        switch (code) {
+            case ORDER_CREATED_COUNT:
+                return "下单量";
+            case EXCEPTION_ORDER_COUNT:
+                return "异常单数";
+            case EXCEPTION_HANDLE_AVG_MIN:
+                return "异常平均处理时长";
+            case EMPTY_TRIP_RATE:
+                return "空驶趟次率";
+            case LOADING_RATE:
+                return "装载率";
+            case ONTIME_RATE:
+                return "运输任务准时率";
+            case DISPATCH_RESPONSE_MIN:
+                return "调度响应时长";
+            case TRACE_QUERY_SUCCESS_RATE:
+                return "查单成功率";
+            case SETTLEMENT_ACCURACY_RATE:
+                return "结算准确率";
+            default:
+                return code;
+        }
+    }
+
+    /** 指标单位（null 表示比率/无量纲，展示层自行补 %） */
+    public static String unitOf(String code) {
+        if (code == null) {
+            return null;
+        }
+        switch (code) {
+            case ORDER_CREATED_COUNT:
+            case EXCEPTION_ORDER_COUNT:
+                return "笔";
+            case EXCEPTION_HANDLE_AVG_MIN:
+            case DISPATCH_RESPONSE_MIN:
+                return "分钟";
+            case EMPTY_TRIP_RATE:
+            case LOADING_RATE:
+            case ONTIME_RATE:
+            case TRACE_QUERY_SUCCESS_RATE:
+            case SETTLEMENT_ACCURACY_RATE:
+                return "%";
+            default:
+                return null;
+        }
+    }
+}

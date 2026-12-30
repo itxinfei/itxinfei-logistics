@@ -1,0 +1,238 @@
+package com.itxinfei.logistics.service.kpi;
+
+import com.itxinfei.logistics.common.utils.IdWorker;
+import com.itxinfei.logistics.entity.kpi.OpsKpiDay;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.Date;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 运营度量日快照服务实现（批 0 · 0.1 埋点）。
+ *
+ * <p><b>为什么走 JdbcTemplate 而不是 MyBatis-Plus</b>：base 装配了
+ * {@code TenantLineInnerInterceptor}（不排除任何表）与机构域拦截器，跨域聚合 SQL
+ * 会被强行追加业务租户条件（如给没有 tenant_id 的 {@code oms_order_exception} 也加一列），
+ * 轻则结果恒空、重则 SQL 报错。度量读模型不受业务写路径管辖，故整条链走原生 SQL。</p>
+ *
+ * <p><b>覆盖式语义</b>：每次聚合先删该 (stat_date, metric_code) 的旧行再插本轮结果。
+ * 因此「本日无数据」表现为<b>无行</b>，读取端据此显示「未采集」，绝不落 0。</p>
+ *
+ * @author itxinfei
+ * @since 2026-12-30
+ */
+@Slf4j
+@Service
+public class OpsKpiDayServiceImpl implements IOpsKpiDayService {
+
+    /** 统一行映射：所有聚合 SQL 的列别名固定为 tenant_id / metric_value / sample_count / scope_note */
+    private static final RowMapper<MetricRow> METRIC_ROW = (rs, rowNum) -> {
+        MetricRow r = new MetricRow();
+        r.tenantId = rs.getLong("tenant_id");
+        r.value = rs.getBigDecimal("metric_value");
+        Integer sample = rs.getObject("sample_count", Integer.class);
+        r.sampleCount = sample == null ? 0 : sample;
+        r.note = rs.getString("scope_note");
+        return r;
+    };
+
+    private static final String INSERT_SQL = "INSERT INTO base_ops_kpi_day "
+            + "(id, tenant_id, stat_date, metric_code, metric_value, sample_count, unit, scope_note, compute_time, create_time, update_time) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())";
+
+    private final NamedParameterJdbcTemplate jdbc;
+    private final IdWorker idWorker;
+
+    public OpsKpiDayServiceImpl(NamedParameterJdbcTemplate jdbc, IdWorker idWorker) {
+        this.jdbc = jdbc;
+        this.idWorker = idWorker;
+    }
+
+    @Override
+    public int aggregate(String statDate) {
+        LocalDate date = LocalDate.parse(statDate);
+        LocalDateTime start = date.atStartOfDay();
+        LocalDateTime end = date.plusDays(1).atStartOfDay();
+
+        int rows = 0;
+        rows += saveMetric(OpsKpiMetrics.ORDER_CREATED_COUNT, date,
+                jdbc.query("SELECT tenant_id, COUNT(*) AS metric_value, COUNT(*) AS sample_count, "
+                                + "NULL AS scope_note FROM oms_order "
+                                + "WHERE create_time >= :start AND create_time < :end GROUP BY tenant_id",
+                        params(start, end), METRIC_ROW));
+        rows += saveMetric(OpsKpiMetrics.EXCEPTION_ORDER_COUNT, date,
+                jdbc.query("SELECT o.tenant_id AS tenant_id, COUNT(*) AS metric_value, "
+                                + "COUNT(*) AS sample_count, NULL AS scope_note "
+                                + "FROM oms_order_exception e JOIN oms_order o ON o.id = e.order_id "
+                                + "WHERE e.deleted = 0 AND e.create_time >= :start AND e.create_time < :end "
+                                + "GROUP BY o.tenant_id",
+                        params(start, end), METRIC_ROW));
+        rows += saveMetric(OpsKpiMetrics.EXCEPTION_HANDLE_AVG_MIN, date,
+                jdbc.query("SELECT o.tenant_id AS tenant_id, "
+                                + "AVG(TIMESTAMPDIFF(SECOND, e.create_time, e.handle_time)) / 60 AS metric_value, "
+                                + "COUNT(*) AS sample_count, '按处理完成日统计；仅含已处理单' AS scope_note "
+                                + "FROM oms_order_exception e JOIN oms_order o ON o.id = e.order_id "
+                                + "WHERE e.deleted = 0 AND e.handle_status = 2 "
+                                + "AND e.handle_time >= :start AND e.handle_time < :end "
+                                + "GROUP BY o.tenant_id",
+                        params(start, end), METRIC_ROW));
+
+        log.info("[运营度量] {} 聚合完成，写入 {} 行", statDate, rows);
+        return rows;
+    }
+
+    @Override
+    public List<OpsKpiDay> list(Long tenantId, String startDate, String endDate, String metricCode) {
+        StringBuilder sql = new StringBuilder(
+                "SELECT id, tenant_id, stat_date, metric_code, metric_value, sample_count, "
+                        + "unit, scope_note, compute_time, create_time, update_time "
+                        + "FROM base_ops_kpi_day WHERE stat_date >= :start AND stat_date <= :end");
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("start", Date.valueOf(LocalDate.parse(startDate)));
+        p.put("end", Date.valueOf(LocalDate.parse(endDate)));
+        if (tenantId != null) {
+            sql.append(" AND tenant_id = :tenantId");
+            p.put("tenantId", tenantId);
+        }
+        if (metricCode != null && !metricCode.trim().isEmpty()) {
+            sql.append(" AND metric_code = :metricCode");
+            p.put("metricCode", metricCode);
+        }
+        sql.append(" ORDER BY stat_date, metric_code");
+        return jdbc.query(sql.toString(), p, (rs, i) -> {
+            OpsKpiDay d = new OpsKpiDay();
+            d.setId(rs.getLong("id"));
+            d.setTenantId(rs.getLong("tenant_id"));
+            d.setStatDate(rs.getObject("stat_date", LocalDate.class));
+            d.setMetricCode(rs.getString("metric_code"));
+            d.setMetricValue(rs.getBigDecimal("metric_value"));
+            d.setSampleCount(rs.getObject("sample_count", Integer.class));
+            d.setUnit(rs.getString("unit"));
+            d.setScopeNote(rs.getString("scope_note"));
+            d.setComputeTime(rs.getObject("compute_time", LocalDateTime.class));
+            d.setCreateTime(rs.getObject("create_time", LocalDateTime.class));
+            d.setUpdateTime(rs.getObject("update_time", LocalDateTime.class));
+            return d;
+        });
+    }
+
+    @Override
+    public Map<String, Object> monthlyReport(Long tenantId, String month) {
+        LocalDate from = LocalDate.parse(month + "-01");
+        LocalDate to = from.plusMonths(1).minusDays(1);
+        List<OpsKpiDay> days = list(tenantId, from.toString(), to.toString(), null);
+
+        Map<String, List<OpsKpiDay>> byMetric = new LinkedHashMap<>();
+        for (OpsKpiDay d : days) {
+            byMetric.computeIfAbsent(d.getMetricCode(), k -> new ArrayList<>()).add(d);
+        }
+
+        List<Map<String, Object>> metrics = new ArrayList<>();
+        for (Map.Entry<String, List<OpsKpiDay>> e : byMetric.entrySet()) {
+            String code = e.getKey();
+            List<OpsKpiDay> rows = e.getValue();
+
+            BigDecimal valueSum = BigDecimal.ZERO;
+            long sampleSum = 0;
+            BigDecimal weighted = BigDecimal.ZERO;
+            String note = null;
+            for (OpsKpiDay r : rows) {
+                note = r.getScopeNote() != null ? r.getScopeNote() : note;
+                if (r.getMetricValue() == null) {
+                    continue;
+                }
+                int sample = r.getSampleCount() == null ? 0 : r.getSampleCount();
+                valueSum = valueSum.add(r.getMetricValue());
+                sampleSum += sample;
+                weighted = weighted.add(r.getMetricValue().multiply(BigDecimal.valueOf(sample)));
+            }
+
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("metricCode", code);
+            item.put("name", OpsKpiMetrics.nameOf(code));
+            item.put("unit", OpsKpiMetrics.unitOf(code));
+            item.put("daysCovered", rows.size());
+            item.put("sampleCount", sampleSum);
+            item.put("scopeNote", note);
+            if (isSumType(code)) {
+                item.put("totalValue", scale(valueSum));
+                item.put("avgValue", null);
+            } else {
+                // 比率/时长类：按样本数加权平均，避免「先算率再平均」的口径失真
+                item.put("totalValue", null);
+                item.put("avgValue", sampleSum == 0 ? null : scale(weighted.divide(BigDecimal.valueOf(sampleSum), 6, RoundingMode.HALF_UP)));
+            }
+            metrics.add(item);
+        }
+
+        Map<String, Object> report = new LinkedHashMap<>();
+        report.put("tenantId", tenantId);
+        report.put("month", month);
+        report.put("metricCount", metrics.size());
+        report.put("metrics", metrics);
+        return report;
+    }
+
+    /** 计数类指标按月求和；比率/时长类按月加权平均 */
+    private boolean isSumType(String code) {
+        return OpsKpiMetrics.ORDER_CREATED_COUNT.equals(code)
+                || OpsKpiMetrics.EXCEPTION_ORDER_COUNT.equals(code);
+    }
+
+    private static BigDecimal scale(BigDecimal v) {
+        return v.setScale(4, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * 覆盖式保存单个指标：先删旧行，再批量插入。
+     *
+     * @return 实际插入行数（无数据返回 0，且不残留旧值）
+     */
+    private int saveMetric(String code, LocalDate statDate, List<MetricRow> rows) {
+        jdbc.getJdbcTemplate().update(
+                "DELETE FROM base_ops_kpi_day WHERE stat_date = ? AND metric_code = ?",
+                Date.valueOf(statDate), code);
+        if (rows == null || rows.isEmpty()) {
+            return 0;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        String unit = OpsKpiMetrics.unitOf(code);
+        jdbc.getJdbcTemplate().batchUpdate(INSERT_SQL, rows, rows.size(), (ps, r) -> {
+            ps.setLong(1, idWorker.nextId());
+            ps.setLong(2, r.tenantId);
+            ps.setDate(3, Date.valueOf(statDate));
+            ps.setString(4, code);
+            ps.setBigDecimal(5, r.value);
+            ps.setInt(6, r.sampleCount);
+            ps.setString(7, unit);
+            ps.setString(8, r.note);
+            ps.setObject(9, now);
+        });
+        return rows.size();
+    }
+
+    private static Map<String, Object> params(LocalDateTime start, LocalDateTime end) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("start", start);
+        p.put("end", end);
+        return p;
+    }
+
+    /** 聚合查询结果行（内部载体，不落库） */
+    private static final class MetricRow {
+        private long tenantId;
+        private BigDecimal value;
+        private int sampleCount;
+        private String note;
+    }
+}
