@@ -106,3 +106,5 @@ DROP INDEX idx_recalc_pending ON disp_route_plan;
 - **SSE 不做断连补发**：管理端断线期间发生的生效不会补推 `route_updated`；调度打开「排线详情」时经 `versions` 接口拉全量变更历史兜底。后续如需实时补发再加 Redis 待推箱。
 - 生效留痕（版本历史、事件发布）失败只告警不阻断——线路已经切成功，不能因留痕失败让调度看到「生效失败」。
 - SQL 文件按仓库约定（`.gitignore` 的 `*.sql`）不入库，仅随工作区交付；如需入库需显式 `-f` 或改忽略规则。
+- **SSE 会话是单实例内存态**：`GpsSseBroadcaster` 的连接表在 JVM 内存（ConcurrentHashMap），`RouteRecalcRabbitListener` 声明的是 `autoDelete` 队列。多实例部署下 `ROUTE_RECALCULATED` 只会被其中一台实例消费，其他实例上的管理端连接收不到 `route_updated` 帧。当前用 `GET /api/manager/dispatch-ops/routePlan/{id}/versions` 兜底（刷新排线列表或打开详情抽屉即可看到新线路）；如需跨实例推送，得把队列改为非 autoDelete 的共享队列或改用 fanout，属独立改造项。
+- 司机端路线变更推送（规格 §3.2.1 的 `ROUTE_UPDATED` + App Dialog + Redis 断连补发）本期未做，管理端 SSE 只是调度侧提示，不等于司机能收到改道通知。
