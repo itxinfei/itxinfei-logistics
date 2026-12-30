@@ -52,4 +52,16 @@ public class CarrierPayableBillFeignFallback implements CarrierPayableBillFeign 
         log.warn("[对账单降级] oms 不可用，removeDiff(diffId={})", diffId);
         return Result.error("服务降级，差异行删除失败");
     }
+
+    @Override
+    public Result lock(Long id) {
+        log.warn("[对账单降级] oms 不可用，lock(id={})", id);
+        return Result.error("服务降级，对账单锁定失败");
+    }
+
+    @Override
+    public Result unlock(Long id, String reason) {
+        log.warn("[对账单降级] oms 不可用，unlock(id={}, reason={})", id, reason);
+        return Result.error("服务降级，对账单反锁失败（锁定状态未变更，请稍后重试）");
+    }
 }

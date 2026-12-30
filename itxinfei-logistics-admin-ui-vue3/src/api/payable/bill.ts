@@ -7,6 +7,11 @@ import type { CarrierPayableRecord } from "@/api/payable";
  * 一张 = 一个承运商一个自然月的应付归集，是付款的凭据：
  * 生成时把「已确认且未归集」的应付行锁定进本单（bill_id 回写），总额只在差异增删时重算。
  * 状态 0待确认 → 1已确认 → 2已付款。后端 /api/manager/payable-bill/**。
+ *
+ * 月结锁定与反锁（《139》D-71② A 钱路闭环）：
+ * - POST /payable-bill/{id}/lock   锁定（仅已确认，独立标志位，可反复锁/解）
+ * - POST /payable-bill/{id}/unlock 反锁（原因必填，留痕操作人/时间）
+ * 权限码：finance:payable-bill:lock；锁定后差异增删与付款申请后端一律拒绝。
  */
 const BILL_BASE_URL = "/api/manager/payable-bill";
 
@@ -21,6 +26,19 @@ export const PAYABLE_BILL_STATUS_LABELS: Record<number, string> = {
   0: "待确认",
   1: "已确认",
   2: "已付款",
+};
+
+/** 月结锁定状态（后端 CarrierPayableBill.LOCK_STATUS_* 口径） */
+export enum PayableBillLockStatus {
+  /** 未锁定 */
+  UNLOCKED = 0,
+  /** 已锁定（已关账） */
+  LOCKED = 1,
+}
+
+export const PAYABLE_BILL_LOCK_LABELS: Record<number, string> = {
+  [PayableBillLockStatus.UNLOCKED]: "未锁",
+  [PayableBillLockStatus.LOCKED]: "已锁",
 };
 
 /** 差异原因（与后端 CarrierPayableBillDiff.REASON_* 一致） */
@@ -49,6 +67,18 @@ export interface CarrierPayableBillRecord {
   status: number;
   confirmBy?: string;
   confirmTime?: string;
+  /**
+   * 月结锁定标志（《139》D-71② A 钱路闭环，m1=独立标志位）：与 status 正交，可反复锁/解。
+   * 锁定后差异增删与付款申请一律拒绝（后端 400「对账单已锁定，请先反锁」）。
+   */
+  lockStatus?: number;
+  /** 锁操作人id / 时间 */
+  lockBy?: string;
+  lockTime?: string;
+  /** 反锁操作人id / 时间 / 原因（反锁必填原因） */
+  unlockBy?: string;
+  unlockTime?: string;
+  unlockReason?: string;
   remark?: string;
   createTime?: string;
 }
@@ -132,6 +162,23 @@ const PayableBillAPI = {
   /** 删除差异行并重算总额（仅待确认态） */
   removeDiff(diffId: string) {
     return request({ url: `${BILL_BASE_URL}/diff/remove`, method: "post", params: { diffId } });
+  },
+
+  /**
+   * 月结锁定（仅已确认对账单可锁；CAS 防并发，重复锁返回 409「对账单状态已变更，请刷新重试」）。
+   * 锁定后差异增删与付款申请一律拒绝；锁定不产生任何资金动作。
+   */
+  lock(id: string) {
+    return request({ url: `${BILL_BASE_URL}/${id}/lock`, method: "post" });
+  },
+
+  /** 反锁（必填原因，后端留痕操作人/时间；未锁定时返回 400「对账单未锁定，无需反锁」） */
+  unlock(id: string, reason: string) {
+    return request({
+      url: `${BILL_BASE_URL}/${id}/unlock`,
+      method: "post",
+      params: { reason },
+    });
   },
 };
 

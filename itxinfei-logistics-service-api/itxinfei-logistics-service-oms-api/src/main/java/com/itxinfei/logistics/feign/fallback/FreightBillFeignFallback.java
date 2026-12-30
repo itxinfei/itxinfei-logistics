@@ -85,4 +85,16 @@ public class FreightBillFeignFallback implements FreightBillFeign {
         log.warn("远程调用 itxinfei-logistics-oms 失败: badDebt(endDate={})", endDate);
         return Result.error("服务降级，坏账账龄报表获取失败");
     }
+
+    @Override
+    public Result lock(Long id) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: lock(id={})", id);
+        return Result.error("服务降级，账单锁定失败");
+    }
+
+    @Override
+    public Result unlock(Long id, String reason) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: unlock(id={}, reason={})", id, reason);
+        return Result.error("服务降级，账单反锁失败（锁定状态未变更，请稍后重试）");
+    }
 }

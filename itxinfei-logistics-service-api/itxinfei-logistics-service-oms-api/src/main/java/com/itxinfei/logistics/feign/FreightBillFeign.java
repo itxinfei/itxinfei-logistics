@@ -81,4 +81,16 @@ public interface FreightBillFeign {
      */
     @GetMapping("/bad-debt")
     Result badDebt(@RequestParam(value = "endDate", required = false) String endDate);
+
+    /**
+     * 月结锁定（《139》D-71② A 钱路闭环）：已确认账单置为「已关账」，写动作全冻。
+     * reason 参数不存在；与 BFF 权限码 finance:freight-bill:lock 对应。
+     */
+    @PostMapping("/{id}/lock")
+    Result lock(@PathVariable("id") Long id);
+
+    /** 反锁（解除月结锁定，原因必填，落操作人/时间留痕） */
+    @PostMapping("/{id}/unlock")
+    Result unlock(@PathVariable("id") Long id,
+                  @RequestParam(value = "reason", required = false) String reason);
 }

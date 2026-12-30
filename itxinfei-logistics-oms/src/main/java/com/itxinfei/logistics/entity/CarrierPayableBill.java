@@ -57,6 +57,31 @@ public class CarrierPayableBill implements Serializable {
     private Long confirmBy;
     private LocalDateTime confirmTime;
 
+    // ===== 月结锁定与反锁留痕（《139》D-71② A 钱路闭环，m1=独立标志位）=====
+
+    /** 锁定状态：未锁定 */
+    public static final int LOCK_STATUS_UNLOCKED = 0;
+    /** 锁定状态：已锁定（该账期视为已关账，差异行增删与付款申请一律拒绝，须反锁后再改） */
+    public static final int LOCK_STATUS_LOCKED = 1;
+
+    /** 锁定状态：0未锁 1已锁；历史行默认 0，不追溯改写 */
+    private Integer lockStatus;
+
+    /** 锁定操作人id */
+    private Long lockBy;
+
+    /** 锁定时间 */
+    private LocalDateTime lockTime;
+
+    /** 最近一次反锁操作人id */
+    private Long unlockBy;
+
+    /** 最近一次反锁时间 */
+    private LocalDateTime unlockTime;
+
+    /** 最近一次反锁原因（必填，最多 200 字，留痕） */
+    private String unlockReason;
+
     private String remark;
 
     private Long createBy;

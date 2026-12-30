@@ -104,6 +104,30 @@ public interface IFreightBillService extends IService<FreightBill> {
     boolean resolveDispute(Long billId, Long operatorId);
 
     /**
+     * 月结锁定（《139》D-71② A 钱路闭环）：把已确认账单置为「已关账」。
+     *
+     * <p>仅 {@code status=1已确认} 且 {@code lock_status=0} 可锁；CAS 条件更新
+     * （id + lock_status=0），并发下影响 0 行即抛 {@code XfException(409,"账单状态已变更，请刷新重试")}。
+     * 锁定<b>不产生任何资金动作</b>、不改历史金额，只是内部关账闸口：锁定后核销/作废/争议/
+     * 解除争议/差异标记一律拒绝。</p>
+     *
+     * @param billId     账单id
+     * @param operatorId 操作人id
+     * @throws com.itxinfei.logistics.common.exception.XfException 不存在(404) / 未确认(400) / 并发冲突(409)
+     */
+    void lock(Long billId, Long operatorId);
+
+    /**
+     * 反锁（解除月结锁定）：{@code lock_status=1} → 0，并落最近一次反锁人/时间/原因。
+     *
+     * @param billId     账单id
+     * @param reason     反锁原因（必填，最多 200 字）
+     * @param operatorId 操作人id
+     * @throws com.itxinfei.logistics.common.exception.XfException 原因空(400) / 未锁定(400) / 不存在(404) / 并发冲突(409)
+     */
+    void unlock(Long billId, String reason, Long operatorId);
+
+    /**
      * 账期毛利口径对账（《79》卡 D ②，2026-12-15 用户拍板走"应收−应付−赔付"）。
      *
      * <p><b>口径与边界（务必照此理解，否则数字会被误读）</b>：

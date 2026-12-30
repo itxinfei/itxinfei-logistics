@@ -88,6 +88,9 @@
               <div v-if="isMobile" class="page-text-sub">{{ (scope.row as FreightBillRecord).counterparty || (scope.row as FreightBillRecord).customerId || "-" }}</div>
               <div v-if="isMobile" class="page-text-sub">{{ periodRange(scope.row as FreightBillRecord) }} · 到期 {{ (scope.row as FreightBillRecord).dueDate ?? "-" }}</div>
               <div v-if="isMobile" class="page-text-sub">{{ money(scope.row.totalAmount) }} 元 · {{ (scope.row as FreightBillRecord).orderCount ?? 0 }} 单</div>
+              <div v-if="isMobile && isLocked(scope.row as FreightBillRecord)" class="page-text-sub">
+                已锁定 · {{ (scope.row as FreightBillRecord).lockTime ?? "-" }}
+              </div>
             </template>
           </el-table-column>
           <!-- 客户与对手方在列表里是同一实体（对手方为空时回落客户ID），拆两列纯占宽度，
@@ -123,7 +126,20 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" :width="isMobile ? 92 : 205" align="center">
+          <!-- 月结锁定标志（《139》D-71② A）：与 status 正交，手机端并进主列副标题，不占窄屏宽度 -->
+          <el-table-column v-if="!isMobile" label="锁状态" width="92" align="center">
+            <template #default="scope">
+              <el-tooltip
+                v-if="isLocked(scope.row as FreightBillRecord)"
+                :content="lockHint(scope.row as FreightBillRecord)"
+                placement="top"
+              >
+                <el-tag type="danger" effect="plain">已锁</el-tag>
+              </el-tooltip>
+              <span v-else class="page-text-sub">未锁</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" :width="isMobile ? 92 : 341" align="center">
             <template #default="scope">
               <el-button
                 v-hasPerm="'finance:freight-bill:detail'"
@@ -155,9 +171,34 @@
                 v-hasPerm="'finance:freight-bill:write-off'"
                 link
                 type="danger"
+                :disabled="isLocked(scope.row as FreightBillRecord)"
                 @click="handleWriteOff(scope.row as FreightBillRecord)"
               >
                 核销
+              </el-button>
+              <!-- 月结锁定 / 反锁（《139》）：仅已确认可锁；反锁必填原因并留痕 -->
+              <el-button
+                v-if="
+                  scope.row.status === FreightBillStatus.CONFIRMED &&
+                  !isLocked(scope.row as FreightBillRecord)
+                "
+                v-hasPerm="'finance:freight-bill:lock'"
+                link
+                type="warning"
+                :loading="lockingId === scope.row.id"
+                @click="handleLock(scope.row as FreightBillRecord)"
+              >
+                锁定
+              </el-button>
+              <el-button
+                v-if="isLocked(scope.row as FreightBillRecord)"
+                v-hasPerm="'finance:freight-bill:lock'"
+                link
+                type="primary"
+                :loading="unlockingId === scope.row.id"
+                @click="handleUnlock(scope.row as FreightBillRecord)"
+              >
+                反锁
               </el-button>
               <!-- 低频操作收进「更多」，避免操作列撑破列宽预算（作废/争议/解除争议） -->
               <el-dropdown
@@ -173,6 +214,7 @@
                       v-if="isVoidable(scope.row as FreightBillRecord)"
                       v-hasPerm="'finance:freight-bill:void'"
                       command="void"
+                      :disabled="isLocked(scope.row as FreightBillRecord)"
                     >
                       作废账单
                     </el-dropdown-item>
@@ -180,6 +222,7 @@
                       v-if="isDisputable(scope.row as FreightBillRecord)"
                       v-hasPerm="'finance:freight-bill:dispute'"
                       command="dispute"
+                      :disabled="isLocked(scope.row as FreightBillRecord)"
                     >
                       标记争议
                     </el-dropdown-item>
@@ -187,6 +230,7 @@
                       v-if="scope.row.status === FreightBillStatus.DISPUTED"
                       v-hasPerm="'finance:freight-bill:dispute'"
                       command="resolve-dispute"
+                      :disabled="isLocked(scope.row as FreightBillRecord)"
                     >
                       解除争议
                     </el-dropdown-item>
@@ -324,6 +368,15 @@
             </span>
           </div>
           <el-alert
+            v-if="isLocked(view.bill)"
+            type="warning"
+            :closable="false"
+            show-icon
+            class="mb-3"
+            title="账单已锁定（已关账）"
+            :description="lockDesc(view.bill)"
+          />
+          <el-alert
             v-if="view.diff === 0"
             type="success"
             :closable="false"
@@ -350,6 +403,13 @@
               <el-tag :type="statusTagType(view.bill.status)" effect="plain">
                 {{ FREIGHT_BILL_STATUS_LABELS[view.bill.status] ?? view.bill.status }}
               </el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="锁状态">
+              <el-tag v-if="isLocked(view.bill)" type="danger" effect="plain">已锁</el-tag>
+              <span v-else class="text-muted">未锁</span>
+              <template v-if="view.bill.unlockReason">
+                · 上次反锁：{{ view.bill.unlockReason }}
+              </template>
             </el-descriptions-item>
             <el-descriptions-item label="账单总额(元)">{{ money(view.bill.totalAmount) }}</el-descriptions-item>
             <el-descriptions-item label="应收合计(元)">{{ money(view.sumReceivable) }}</el-descriptions-item>
@@ -499,7 +559,7 @@
                 <el-button
                   type="primary"
                   :loading="diffReasonSaving"
-                  :disabled="!diffReasonForm.reason"
+                  :disabled="!diffReasonForm.reason || isLocked(view.bill)"
                   @click="handleSaveDiffReason"
                 >
                   保存
@@ -683,6 +743,7 @@ import FreightBillAPI, {
   PRICE_BASIS_LABELS,
   SETTLEMENT_STATUS_LABELS,
   STATEMENT_EXPORT_COLUMNS,
+  FreightBillLockStatus,
   FreightBillStatus,
   type FreightBillDiffView,
   type FreightBillRecord,
@@ -802,6 +863,88 @@ function statusTagType(status: number): "warning" | "success" | "info" | "danger
   if (status === FreightBillStatus.CONFIRMED) return "success";
   if (status === FreightBillStatus.DISPUTED) return "danger";
   return "info";
+}
+
+/** ---------- 月结锁定 / 反锁（《139》D-71② A 钱路闭环，m1=独立标志位）---------- */
+const lockingId = ref("");
+const unlockingId = ref("");
+
+function isLocked(row?: FreightBillRecord | null): boolean {
+  return !!row && row.lockStatus === FreightBillLockStatus.LOCKED;
+}
+
+/** 「已锁」标签的悬浮说明：锁定人 + 锁定时间 */
+function lockHint(row: FreightBillRecord): string {
+  return `锁定人 ${row.lockBy ?? "-"} · ${row.lockTime ?? "-"}`;
+}
+
+/** 详情抽屉的锁定提示：含最近一次反锁留痕（原因/操作人/时间） */
+function lockDesc(bill: FreightBillRecord): string {
+  const base = `锁定人 ${bill.lockBy ?? "-"} · ${bill.lockTime ?? "-"}`;
+  const history = bill.unlockReason
+    ? `；上次反锁：${bill.unlockReason}${bill.unlockBy ? `（${bill.unlockBy} ${bill.unlockTime ?? ""}）` : ""}`
+    : "";
+  return `${base}${history}。锁定期间核销、作废、争议与差异标记一律拒绝，如需调整请先反锁并填写原因。`;
+}
+
+async function handleLock(row: FreightBillRecord) {
+  try {
+    await ElMessageBox.confirm(
+      `锁定后本单全冻：核销、作废、争议与差异标记一律拒绝（对账与导出不受影响）。确认锁定账单 ${row.billNo}？`,
+      "月结锁定",
+      { type: "warning", confirmButtonText: "锁定", cancelButtonText: "取消" }
+    );
+  } catch {
+    return;
+  }
+  lockingId.value = row.id;
+  try {
+    await FreightBillAPI.lock(row.id);
+    ElMessage.success("账单已锁定");
+    if (reconcileVisible.value && view.value?.bill.id === row.id) {
+      await openReconcile(view.value.bill);
+    }
+    loadList();
+    loadStats();
+  } catch {
+    // 失败提示由请求拦截器统一弹出（状态变更等场景后端已给明确文案）
+  } finally {
+    lockingId.value = "";
+  }
+}
+
+async function handleUnlock(row: FreightBillRecord) {
+  let reason = "";
+  try {
+    const res = await ElMessageBox.prompt(
+      "反锁后恢复核销/作废/争议与差异标记，请填写反锁原因（必填，留痕操作人与时间）",
+      "反锁账单",
+      {
+        inputPlaceholder: "如：客户对超重费口径有异议，需重核后再关账",
+        inputValidator: (value: string) => !!value.trim() || "反锁原因必填",
+        confirmButtonText: "反锁",
+        cancelButtonText: "取消",
+        type: "warning",
+      }
+    );
+    reason = res.value.trim();
+  } catch {
+    return;
+  }
+  unlockingId.value = row.id;
+  try {
+    await FreightBillAPI.unlock(row.id, reason);
+    ElMessage.success("账单已反锁");
+    if (reconcileVisible.value && view.value?.bill.id === row.id) {
+      await openReconcile(view.value.bill);
+    }
+    loadList();
+    loadStats();
+  } catch {
+    // 同上
+  } finally {
+    unlockingId.value = "";
+  }
 }
 
 /** ---------- 顶部统计卡 ---------- */

@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.controller;
 
 import com.itxinfei.logistics.common.context.RequestContext;
+import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.IdConverter;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.entity.FreightBill;
@@ -67,6 +68,8 @@ public class FreightBillController {
             return Result.ok().put("data", bill);
         } catch (IllegalArgumentException e) {
             return Result.error(400, e.getMessage());
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
         }
     }
 
@@ -108,8 +111,12 @@ public class FreightBillController {
         if (deny != null) {
             return deny;
         }
-        boolean ok = freightBillService.confirm(id, currentOperator());
-        return ok ? Result.ok() : Result.error(400, "确认失败：账单不存在或状态非待确认");
+        try {
+            boolean ok = freightBillService.confirm(id, currentOperator());
+            return ok ? Result.ok() : Result.error(400, "确认失败：账单不存在或状态非待确认");
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        }
     }
 
     @Operation(summary = "核销账单（1→2，结算单联动 1→2）")
@@ -119,8 +126,12 @@ public class FreightBillController {
         if (deny != null) {
             return deny;
         }
-        boolean ok = freightBillService.writeOff(id, currentOperator());
-        return ok ? Result.ok() : Result.error(400, "核销失败：账单不存在或状态非已确认");
+        try {
+            boolean ok = freightBillService.writeOff(id, currentOperator());
+            return ok ? Result.ok() : Result.error(400, "核销失败：账单不存在或状态非已确认");
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        }
     }
 
     @Operation(summary = "作废账单（→3，原因必填，释放其下结算单）")
@@ -134,8 +145,12 @@ public class FreightBillController {
         if (StringUtils.isBlank(reason)) {
             return Result.error(400, "作废原因必填");
         }
-        boolean ok = freightBillService.voidBill(id, currentOperator(), reason);
-        return ok ? Result.ok() : Result.error(400, "作废失败：账单不存在或状态非待确认/已确认");
+        try {
+            boolean ok = freightBillService.voidBill(id, currentOperator(), reason);
+            return ok ? Result.ok() : Result.error(400, "作废失败：账单不存在或状态非待确认/已确认");
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        }
     }
 
     @Operation(summary = "标记争议（→4，原因必填，不进核销统计）")
@@ -149,8 +164,12 @@ public class FreightBillController {
         if (StringUtils.isBlank(reason)) {
             return Result.error(400, "争议原因必填");
         }
-        boolean ok = freightBillService.dispute(id, currentOperator(), reason);
-        return ok ? Result.ok() : Result.error(400, "转争议失败：账单不存在或状态非待确认/已确认");
+        try {
+            boolean ok = freightBillService.dispute(id, currentOperator(), reason);
+            return ok ? Result.ok() : Result.error(400, "转争议失败：账单不存在或状态非待确认/已确认");
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        }
     }
 
     @Operation(summary = "解除争议（4→1）")
@@ -160,8 +179,51 @@ public class FreightBillController {
         if (deny != null) {
             return deny;
         }
-        boolean ok = freightBillService.resolveDispute(id, currentOperator());
-        return ok ? Result.ok() : Result.error(400, "解除争议失败：账单不存在或状态非争议中");
+        try {
+            boolean ok = freightBillService.resolveDispute(id, currentOperator());
+            return ok ? Result.ok() : Result.error(400, "解除争议失败：账单不存在或状态非争议中");
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        }
+    }
+
+    /**
+     * 月结锁定：已确认账单置为「已关账」（《139》）。仅 status=1 且未锁；
+     * CAS 条件更新，并发冲突返回 409。锁定后核销/作废/争议/解除争议/差异标记一律拒绝。
+     */
+    @Operation(summary = "月结锁定（→已关账，写动作全冻）")
+    @PostMapping("/{id}/lock")
+    public Result lock(@PathVariable("id") Long id) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        try {
+            freightBillService.lock(id, currentOperator());
+            return Result.ok();
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        }
+    }
+
+    /**
+     * 反锁：解除月结锁定并留痕（原因必填）。与 {@link #lock} 同一权限码，
+     * 由 BFF 侧按角色控制（只授财务/主管，普通经办不给）。
+     */
+    @Operation(summary = "反锁（解除月结锁定，原因必填）")
+    @PostMapping("/{id}/unlock")
+    public Result unlock(@PathVariable("id") Long id,
+                         @RequestParam(value = "reason", required = false) String reason) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        try {
+            freightBillService.unlock(id, reason, currentOperator());
+            return Result.ok();
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        }
     }
 
     @Operation(summary = "账期毛利口径对账（应收−应付−赔付）")
@@ -187,8 +249,12 @@ public class FreightBillController {
         if (deny != null) {
             return deny;
         }
-        boolean ok = freightBillService.markDiffReason(id, reason, note, currentOperator());
-        return ok ? Result.ok() : Result.error(400, "标记失败：账单不存在或差异原因不在枚举白名单内");
+        try {
+            boolean ok = freightBillService.markDiffReason(id, reason, note, currentOperator());
+            return ok ? Result.ok() : Result.error(400, "标记失败：账单不存在或差异原因不在枚举白名单内");
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        }
     }
 
     /**

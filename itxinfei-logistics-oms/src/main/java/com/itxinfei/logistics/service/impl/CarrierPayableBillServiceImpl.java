@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.common.CustomIdGenerator;
+import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.entity.CarrierPayable;
 import com.itxinfei.logistics.entity.CarrierPayableBill;
@@ -66,6 +67,13 @@ public class CarrierPayableBillServiceImpl extends ServiceImpl<CarrierPayableBil
         }
         YearMonth ym = parseMonth(periodMonth);
         String period = ym.toString();
+
+        // 前置闸口：同承运商同账期已有锁定对账单（已关账）则拒绝重新出账，避免绕过锁定口径
+        Long lockedCount = countLocked(carrierId, period);
+        if (lockedCount != null && lockedCount > 0) {
+            log.warn("[对账单] 同承运商同账期存在已锁定对账单，拒绝生成: carrierId={}, period={}", carrierId, period);
+            throw new XfException("该承运商该账期对账单已锁定（已关账），如需调整请先反锁", 400);
+        }
 
         CarrierPayableBill existed = lambdaQuery()
                 .eq(CarrierPayableBill::getCarrierId, carrierId)
@@ -131,6 +139,17 @@ public class CarrierPayableBillServiceImpl extends ServiceImpl<CarrierPayableBil
         log.info("[对账单] 生成成功: billNo={}, 承运商={}, 账期={}, 归集{}行, 金额={}",
                 bill.getBillNo(), carrierId, period, items.size(), total);
         return bill;
+    }
+
+    /**
+     * 统计同承运商同账期的已锁定对账单数（抽为独立方法便于单测覆写；生产语义见 {@link #generate}）。
+     */
+    protected Long countLocked(Long carrierId, String period) {
+        return lambdaQuery()
+                .eq(CarrierPayableBill::getCarrierId, carrierId)
+                .eq(CarrierPayableBill::getPeriodMonth, period)
+                .eq(CarrierPayableBill::getLockStatus, CarrierPayableBill.LOCK_STATUS_LOCKED)
+                .count();
     }
 
     @Override
@@ -202,6 +221,7 @@ public class CarrierPayableBillServiceImpl extends ServiceImpl<CarrierPayableBil
                     billId, bill == null ? null : bill.getStatus());
             return false;
         }
+        assertNotLocked(bill);
         if (amount == null || amount.compareTo(BigDecimal.ZERO) == 0) {
             log.warn("[对账单差异] 追加失败：差异金额不能为 0: billId={}", billId);
             return false;
@@ -243,10 +263,102 @@ public class CarrierPayableBillServiceImpl extends ServiceImpl<CarrierPayableBil
             log.warn("[对账单差异] 删除失败：账单不存在或状态非待确认: billId={}", diff.getBillId());
             return false;
         }
+        assertNotLocked(bill);
         diffMapper.deleteById(diffId);
         recalcAmount(diff.getBillId(), operatorId, LocalDateTime.now());
         log.info("[对账单差异] 删除成功: diffId={}, billId={}", diffId, diff.getBillId());
         return true;
+    }
+
+    /**
+     * 月结闸口：锁定态对账单禁止差异行增删等写动作（《139》m3=freeze_all）。
+     * 例外是反锁本身（{@link #unlock}）与只读查询。
+     */
+    private void assertNotLocked(CarrierPayableBill bill) {
+        if (bill.getLockStatus() != null && bill.getLockStatus() == CarrierPayableBill.LOCK_STATUS_LOCKED) {
+            log.warn("[对账单] 对账单已锁定，写动作被拒: billNo={}, id={}", bill.getBillNo(), bill.getId());
+            throw new XfException("对账单已锁定，请先反锁", 400);
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void lock(Long id, Long operatorId) {
+        CarrierPayableBill bill = baseMapper.selectById(id);
+        if (bill == null) {
+            log.warn("[对账单] 锁定失败：对账单不存在: id={}", id);
+            throw new XfException("对账单不存在", 404);
+        }
+        if (bill.getStatus() == null || bill.getStatus() != CarrierPayableBill.STATUS_CONFIRMED) {
+            log.warn("[对账单] 锁定失败：仅已确认对账单可锁定: id={}, status={}", id, bill.getStatus());
+            throw new XfException("仅已确认对账单可锁定", 400);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        boolean updated = lockByCas(id, operatorId, now);
+        if (!updated) {
+            log.warn("[对账单] 锁定失败：CAS 未命中（并发或已锁定）: id={}, lockStatus={}",
+                    id, bill.getLockStatus());
+            throw new XfException("对账单状态已变更，请刷新重试", 409);
+        }
+        log.info("[对账单] 月结锁定成功: billNo={}, operator={}", bill.getBillNo(), operatorId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void unlock(Long id, String reason, Long operatorId) {
+        if (StringUtils.isBlank(reason)) {
+            throw new XfException("反锁原因必填", 400);
+        }
+        CarrierPayableBill bill = baseMapper.selectById(id);
+        if (bill == null) {
+            log.warn("[对账单] 反锁失败：对账单不存在: id={}", id);
+            throw new XfException("对账单不存在", 404);
+        }
+        if (bill.getLockStatus() == null || bill.getLockStatus() != CarrierPayableBill.LOCK_STATUS_LOCKED) {
+            log.warn("[对账单] 反锁失败：对账单未锁定: id={}, lockStatus={}", id, bill.getLockStatus());
+            throw new XfException("对账单未锁定，无需反锁", 400);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        boolean updated = unlockByCas(id, reason, operatorId, now);
+        if (!updated) {
+            log.warn("[对账单] 反锁失败：CAS 未命中（并发或已反锁）: id={}", id);
+            throw new XfException("对账单状态已变更，请刷新重试", 409);
+        }
+        log.info("[对账单] 反锁成功: billNo={}, operator={}, reason={}", bill.getBillNo(), operatorId,
+                StringUtils.left(reason, 50));
+    }
+
+    /**
+     * 锁定 CAS 落库（抽为独立方法便于单测覆写；生产语义见 {@link #lock}）。
+     * 条件带 lock_status=未锁定，并发下只可能一方成功。
+     */
+    protected boolean lockByCas(Long id, Long operatorId, LocalDateTime now) {
+        return lambdaUpdate()
+                .eq(CarrierPayableBill::getId, id)
+                .eq(CarrierPayableBill::getLockStatus, CarrierPayableBill.LOCK_STATUS_UNLOCKED)
+                .set(CarrierPayableBill::getLockStatus, CarrierPayableBill.LOCK_STATUS_LOCKED)
+                .set(CarrierPayableBill::getLockBy, operatorId)
+                .set(CarrierPayableBill::getLockTime, now)
+                .set(CarrierPayableBill::getUpdateBy, operatorId)
+                .set(CarrierPayableBill::getUpdateTime, now)
+                .update();
+    }
+
+    /**
+     * 反锁 CAS 落库（抽为独立方法便于单测覆写；生产语义见 {@link #unlock}）。
+     * 原因留痕（截断 200），操作人/时间随更新写入。
+     */
+    protected boolean unlockByCas(Long id, String reason, Long operatorId, LocalDateTime now) {
+        return lambdaUpdate()
+                .eq(CarrierPayableBill::getId, id)
+                .eq(CarrierPayableBill::getLockStatus, CarrierPayableBill.LOCK_STATUS_LOCKED)
+                .set(CarrierPayableBill::getLockStatus, CarrierPayableBill.LOCK_STATUS_UNLOCKED)
+                .set(CarrierPayableBill::getUnlockBy, operatorId)
+                .set(CarrierPayableBill::getUnlockTime, now)
+                .set(CarrierPayableBill::getUnlockReason, StringUtils.left(reason, 200))
+                .set(CarrierPayableBill::getUpdateBy, operatorId)
+                .set(CarrierPayableBill::getUpdateTime, now)
+                .update();
     }
 
     /**

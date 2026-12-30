@@ -49,4 +49,22 @@ public interface ICarrierPayableBillService extends IService<CarrierPayableBill>
 
     /** 删除差异行并重算账单总额（仅待确认态可改） */
     boolean removeDiff(Long diffId, Long operatorId);
+
+    /**
+     * 月结锁定（《139》D-71② A 钱路闭环）：把已确认对账单置为「已关账」。
+     *
+     * <p>仅 {@code status=1已确认} 且 {@code lock_status=0} 可锁；CAS 条件更新
+     * （id + lock_status=0），并发下影响 0 行即抛 {@code XfException(409,"账单状态已变更，请刷新重试")}。
+     * 锁定后差异行增删与付款申请一律拒绝；不产生资金动作、不改历史金额。</p>
+     *
+     * @throws com.itxinfei.logistics.common.exception.XfException 不存在(404) / 未确认(400) / 并发冲突(409)
+     */
+    void lock(Long id, Long operatorId);
+
+    /**
+     * 反锁（解除月结锁定）：{@code lock_status=1} → 0，落最近一次反锁人/时间/原因（原因必填）。
+     *
+     * @throws com.itxinfei.logistics.common.exception.XfException 原因空(400) / 未锁定(400) / 不存在(404) / 并发冲突(409)
+     */
+    void unlock(Long id, String reason, Long operatorId);
 }

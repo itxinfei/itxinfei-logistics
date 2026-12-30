@@ -54,7 +54,7 @@
         show-icon
         class="bill-hint"
         title="对账单是付款的凭据"
-        description="按承运商 + 账期归集「已确认且未归集」的应付；确认后金额不再随明细漂移，如需调整请走差异行（仅待确认态可改）。"
+        description="按承运商 + 账期归集「已确认且未归集」的应付；确认后金额不再随明细漂移，如需调整请走差异行（仅待确认态可改）。月结锁定后本单全冻（差异增删、付款申请一律拒绝），需反锁并填写原因才能继续。"
       />
 
       <div class="page-table-wrapper">
@@ -87,13 +87,25 @@
               </el-tag>
             </template>
           </el-table-column>
+          <el-table-column label="锁状态" width="132" align="center">
+            <template #default="scope">
+              <el-tooltip
+                v-if="scope.row.lockStatus === PayableBillLockStatus.LOCKED"
+                :content="lockHint(scope.row)"
+                placement="top"
+              >
+                <el-tag type="danger" effect="plain">已锁</el-tag>
+              </el-tooltip>
+              <span v-else class="page-text-sub">未锁</span>
+            </template>
+          </el-table-column>
           <el-table-column label="确认时间" min-width="146" show-overflow-tooltip align="center">
             <template #default="scope">
               <span v-if="scope.row.confirmTime">{{ scope.row.confirmTime }}</span>
               <span v-else class="page-text-sub">-</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="149" align="center">
+          <el-table-column label="操作" width="217" align="center">
             <template #default="scope">
               <el-button link type="primary" @click="openDetail(scope.row as CarrierPayableBillRecord)">
                 详情
@@ -106,6 +118,29 @@
                 @click="openConfirm(scope.row as CarrierPayableBillRecord)"
               >
                 确认
+              </el-button>
+              <el-button
+                v-if="
+                  scope.row.status === PayableBillStatus.CONFIRMED &&
+                  scope.row.lockStatus !== PayableBillLockStatus.LOCKED
+                "
+                v-hasPerm="'finance:payable-bill:lock'"
+                link
+                type="warning"
+                :loading="lockingId === scope.row.id"
+                @click="handleLock(scope.row as CarrierPayableBillRecord)"
+              >
+                锁定
+              </el-button>
+              <el-button
+                v-if="scope.row.lockStatus === PayableBillLockStatus.LOCKED"
+                v-hasPerm="'finance:payable-bill:lock'"
+                link
+                type="primary"
+                :loading="unlockingId === scope.row.id"
+                @click="handleUnlock(scope.row as CarrierPayableBillRecord)"
+              >
+                反锁
               </el-button>
             </template>
           </el-table-column>
@@ -191,6 +226,15 @@
 
       <div v-loading="detailLoading">
         <template v-if="detail">
+          <el-alert
+            v-if="isBillLocked(detail.bill)"
+            type="warning"
+            :closable="false"
+            show-icon
+            class="bill-hint"
+            title="对账单已锁定（已关账）"
+            :description="lockDesc(detail.bill)"
+          />
           <el-row :gutter="12" class="bill-cards">
             <el-col :xs="12" :sm="6">
               <div class="bill-card">
@@ -260,7 +304,7 @@
               </template>
             </el-table-column>
             <el-table-column prop="remark" label="说明" min-width="160" show-overflow-tooltip align="center"/>
-            <el-table-column v-if="detail.bill.status === PayableBillStatus.PENDING" label="操作" width="90" align="center">
+            <el-table-column v-if="detail.bill.status === PayableBillStatus.PENDING && !isBillLocked(detail.bill)" label="操作" width="90" align="center">
               <template #default="scope">
                 <el-button
                   v-hasPerm="'finance:payable-bill:diff'"
@@ -274,7 +318,7 @@
             </el-table-column>
           </AppTable>
 
-          <template v-if="detail.bill.status === PayableBillStatus.PENDING">
+          <template v-if="detail.bill.status === PayableBillStatus.PENDING && !isBillLocked(detail.bill)">
             <div class="section-title">追加差异（正数补付 / 负数扣回）</div>
             <el-form :model="diffForm" inline class="diff-form" @submit.prevent>
               <el-form-item label="关联应付">
@@ -326,6 +370,7 @@
               v-hasPerm="'finance:payable-payment:apply'"
               type="primary"
               :loading="payApplying"
+              :disabled="isBillLocked(detail.bill)"
               @click="handleApplyPayment"
             >
               申请付款
@@ -345,6 +390,7 @@ import { DocumentAdd } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import PayableBillAPI, {
   PayableBillStatus,
+  PayableBillLockStatus,
   PAYABLE_BILL_STATUS_LABELS,
   PAYABLE_BILL_DIFF_REASON_LABELS,
   type CarrierPayableBillRecord,
@@ -392,6 +438,90 @@ function payableStatusTagType(status?: number): "info" | "warning" | "success" {
     return "success";
   }
   return "info";
+}
+
+/** ---------- 月结锁定 / 反锁（《139》D-71② A 钱路闭环）---------- */
+const lockingId = ref("");
+const unlockingId = ref("");
+
+function isBillLocked(bill?: CarrierPayableBillRecord | null): boolean {
+  return !!bill && bill.lockStatus === PayableBillLockStatus.LOCKED;
+}
+
+/** 列表「已锁」标签的悬浮说明：锁定人 + 锁定时间 */
+function lockHint(row: CarrierPayableBillRecord): string {
+  const by = row.lockBy ?? "-";
+  const time = row.lockTime ?? "-";
+  return `锁定人 ${by} · ${time}`;
+}
+
+/** 详情抽屉的锁定提示：含最近一次反锁留痕 */
+function lockDesc(bill: CarrierPayableBillRecord): string {
+  const base = isBillLocked(bill)
+    ? `锁定人 ${bill.lockBy ?? "-"} · ${bill.lockTime ?? "-"}`
+    : "";
+  const history = bill.unlockReason
+    ? `；上次反锁原因：${bill.unlockReason}${bill.unlockBy ? `（${bill.unlockBy} ${bill.unlockTime ?? ""}）` : ""}`
+    : "";
+  return `${base}${history}。锁定期间差异增删与付款申请均被拒绝，如需调整请先反锁并填写原因。`;
+}
+
+async function handleLock(row: CarrierPayableBillRecord) {
+  try {
+    await ElMessageBox.confirm(
+      `锁定后本单全冻：差异增删、付款申请一律拒绝。确认锁定对账单 ${row.billNo}？`,
+      "月结锁定",
+      { type: "warning", confirmButtonText: "锁定", cancelButtonText: "取消" }
+    );
+  } catch {
+    return;
+  }
+  lockingId.value = row.id;
+  try {
+    await PayableBillAPI.lock(row.id);
+    ElMessage.success("对账单已锁定");
+    if (detailVisible.value && detail.value?.bill.id === row.id) {
+      await loadDetail(row.id);
+    }
+    await loadList();
+  } catch {
+    // 失败提示由拦截器统一弹出（状态变更/未确认等场景后端已给明确文案）
+  } finally {
+    lockingId.value = "";
+  }
+}
+
+async function handleUnlock(row: CarrierPayableBillRecord) {
+  let reason = "";
+  try {
+    const res = await ElMessageBox.prompt(
+      `反锁后恢复差异调整与付款申请，请填写反锁原因（必填，留痕操作人与时间）`,
+      "反锁对账单",
+      {
+        inputPlaceholder: "如：承运商反馈单价口径需重核",
+        inputValidator: (value: string) => !!value.trim() || "反锁原因必填",
+        confirmButtonText: "反锁",
+        cancelButtonText: "取消",
+        type: "warning",
+      }
+    );
+    reason = res.value.trim();
+  } catch {
+    return;
+  }
+  unlockingId.value = row.id;
+  try {
+    await PayableBillAPI.unlock(row.id, reason);
+    ElMessage.success("对账单已反锁");
+    if (detailVisible.value && detail.value?.bill.id === row.id) {
+      await loadDetail(row.id);
+    }
+    await loadList();
+  } catch {
+    // 同上
+  } finally {
+    unlockingId.value = "";
+  }
 }
 
 async function loadList() {

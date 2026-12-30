@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 管理端运费账单（对账）—— 薄转发至 itxinfei-logistics-oms，网关前缀 /api/manager/freight-bill。
  *
  * <p>P0-6b 应收对账闭环的网关暴露层（内部服务 itxinfei-logistics-oms 网关无路由，须由此聚合）。
- * 权限码 {@code finance:freight-bill:page|detail|generate|confirm|write-off|void|dispute}
+ * 权限码 {@code finance:freight-bill:page|detail|generate|confirm|write-off|void|dispute|lock}
  * （据《21》§1.5 前端收口定稿 2026-10-19，void/dispute 为《79》卡 D ③ 新增；
  * 禁用通配符——Sa-Token 通配仅对持通配权限用户生效，持具体码的普通角色会被误拦 403）。</p>
  */
@@ -119,6 +119,26 @@ public class ManagerFreightBillController {
     @SaCheckPermission("finance:freight-bill:dispute")
     public Result resolveDispute(@PathVariable("id") Long id) {
         return freightBillFeign.resolveDispute(id);
+    }
+
+    /**
+     * 月结锁定（《139》D-71②）：已确认账单置为「已关账」，其后核销/作废/争议/
+     * 解除争议/差异标记一律拒绝。权限码 finance:freight-bill:lock，只授财务/主管。
+     */
+    @Operation(summary = "月结锁定（→已关账）")
+    @PostMapping("/{id}/lock")
+    @SaCheckPermission("finance:freight-bill:lock")
+    public Result lock(@PathVariable("id") Long id) {
+        return freightBillFeign.lock(id);
+    }
+
+    /** 反锁：解除月结锁定，原因必填并留痕（与锁定同权限码）。 */
+    @Operation(summary = "反锁（解除月结锁定，原因必填）")
+    @PostMapping("/{id}/unlock")
+    @SaCheckPermission("finance:freight-bill:lock")
+    public Result unlock(@PathVariable("id") Long id,
+                         @RequestParam(value = "reason", required = false) String reason) {
+        return freightBillFeign.unlock(id, reason);
     }
 
     /**

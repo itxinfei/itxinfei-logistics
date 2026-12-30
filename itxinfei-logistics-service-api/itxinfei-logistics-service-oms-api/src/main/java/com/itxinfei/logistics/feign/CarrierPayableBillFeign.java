@@ -51,4 +51,16 @@ public interface CarrierPayableBillFeign {
     /** 删除差异行并重算总额（仅待确认态） */
     @PostMapping("/diff/remove")
     Result removeDiff(@RequestParam("diffId") Long diffId);
+
+    /**
+     * 月结锁定（《139》D-71② A 钱路闭环）：已确认对账单置为「已关账」，
+     * 差异行增删与付款申请一律拒绝。与 BFF 权限码 finance:payable-bill:lock 对应。
+     */
+    @PostMapping("/{id}/lock")
+    Result lock(@PathVariable("id") Long id);
+
+    /** 反锁（解除月结锁定，原因必填，落操作人/时间留痕） */
+    @PostMapping("/{id}/unlock")
+    Result unlock(@PathVariable("id") Long id,
+                  @RequestParam(value = "reason", required = false) String reason);
 }

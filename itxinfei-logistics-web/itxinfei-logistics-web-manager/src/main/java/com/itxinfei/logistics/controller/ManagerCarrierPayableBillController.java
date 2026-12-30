@@ -78,4 +78,24 @@ public class ManagerCarrierPayableBillController {
     public Result removeDiff(@RequestParam("diffId") Long diffId) {
         return billFeign.removeDiff(diffId);
     }
+
+    /**
+     * 月结锁定（《139》D-71②）：已确认对账单置为「已关账」，其后差异行增删与付款申请一律拒绝。
+     * 权限码 finance:payable-bill:lock，只授财务/主管。
+     */
+    @Operation(summary = "月结锁定（→已关账）")
+    @PostMapping("/{id}/lock")
+    @SaCheckPermission("finance:payable-bill:lock")
+    public Result lock(@PathVariable("id") Long id) {
+        return billFeign.lock(id);
+    }
+
+    /** 反锁：解除月结锁定，原因必填并留痕（与锁定同权限码）。 */
+    @Operation(summary = "反锁（解除月结锁定，原因必填）")
+    @PostMapping("/{id}/unlock")
+    @SaCheckPermission("finance:payable-bill:lock")
+    public Result unlock(@PathVariable("id") Long id,
+                         @RequestParam(value = "reason", required = false) String reason) {
+        return billFeign.unlock(id, reason);
+    }
 }

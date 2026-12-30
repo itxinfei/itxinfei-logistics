@@ -16,7 +16,12 @@ const BASE_URL = "/api/manager/freight-bill";
  * - POST /freight-bill/{id}/dispute   转争议（→4，原因必填，不进核销统计）
  * - POST /freight-bill/{id}/resolve-dispute 解除争议（4→1）
  *
- * 权限码：finance:freight-bill:page|detail|generate|confirm|write-off|void|dispute
+ * 权限码：finance:freight-bill:page|detail|generate|confirm|write-off|void|dispute|lock
+ *
+ * 月结锁定与反锁（《139》D-71② A 钱路闭环）：
+ * - POST /freight-bill/{id}/lock   锁定（仅已确认，独立标志位，可反复锁/解）
+ * - POST /freight-bill/{id}/unlock 反锁（原因必填，留痕操作人/时间）
+ * 权限码：finance:freight-bill:lock；锁定后核销/作废/争议/差异标记后端一律拒绝。
  */
 
 /** 账单状态（后端 FreightBill 常量口径，禁硬编码扩展） */
@@ -89,8 +94,33 @@ export interface FreightBillRecord {
   voidReason?: string;
   /** 争议原因（status=4 时必填项） */
   disputeReason?: string;
+  /**
+   * 月结锁定标志（《139》D-71② A 钱路闭环，m1=独立标志位）：与 status 正交，可反复锁/解。
+   * 锁定后核销/作废/争议/解除争议/差异标记一律拒绝（后端 400「账单已锁定，请先反锁」）。
+   */
+  lockStatus?: number;
+  /** 锁操作人id / 时间 */
+  lockBy?: string;
+  lockTime?: string;
+  /** 反锁操作人id / 时间 / 原因（反锁必填原因） */
+  unlockBy?: string;
+  unlockTime?: string;
+  unlockReason?: string;
   createTime?: string;
 }
+
+/** 月结锁定状态（后端 FreightBill.LOCK_STATUS_* 口径） */
+export enum FreightBillLockStatus {
+  /** 未锁定 */
+  UNLOCKED = 0,
+  /** 已锁定（已关账） */
+  LOCKED = 1,
+}
+
+export const FREIGHT_BILL_LOCK_LABELS: Record<number, string> = {
+  [FreightBillLockStatus.UNLOCKED]: "未锁",
+  [FreightBillLockStatus.LOCKED]: "已锁",
+};
 
 /** 归集的应收结算单（oms SettlementOrder 实体直出，节选对账所需字段） */
 export interface SettlementOrderRecord {
@@ -328,6 +358,23 @@ const FreightBillAPI = {
       url: `${BASE_URL}/${id}/diff-reason`,
       method: "post",
       params: { reason, note },
+    });
+  },
+
+  /**
+   * 月结锁定（仅已确认账单可锁；CAS 防并发，重复锁返回 409「账单状态已变更，请刷新重试」）。
+   * 锁定不产生任何资金动作，只是内部关账闸口。
+   */
+  lock(id: string) {
+    return request<unknown, unknown>({ url: `${BASE_URL}/${id}/lock`, method: "post" });
+  },
+
+  /** 反锁（必填原因，后端留痕操作人/时间；未锁定时返回 400「账单未锁定，无需反锁」） */
+  unlock(id: string, reason: string) {
+    return request<unknown, unknown>({
+      url: `${BASE_URL}/${id}/unlock`,
+      method: "post",
+      params: { reason },
     });
   },
 };

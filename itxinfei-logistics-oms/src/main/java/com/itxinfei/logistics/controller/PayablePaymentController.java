@@ -54,6 +54,8 @@ public class PayablePaymentController {
             return Result.ok().put("data", paymentService.apply(billId, currentOperator()));
         } catch (IllegalArgumentException e) {
             return Result.error(400, e.getMessage());
+        } catch (com.itxinfei.logistics.common.exception.XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
         }
     }
 

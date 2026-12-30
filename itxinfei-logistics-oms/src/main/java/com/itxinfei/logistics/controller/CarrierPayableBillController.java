@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.controller;
 
 import com.itxinfei.logistics.common.context.RequestContext;
+import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.IdConverter;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.entity.CarrierPayableBill;
@@ -62,6 +63,8 @@ public class CarrierPayableBillController {
             return Result.ok().put("data", bill);
         } catch (IllegalArgumentException e) {
             return Result.error(400, e.getMessage());
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
         }
     }
 
@@ -98,8 +101,12 @@ public class CarrierPayableBillController {
         if (deny != null) {
             return deny;
         }
-        boolean ok = billService.confirm(id, currentOperator(), remark);
-        return ok ? Result.ok() : Result.error(400, "确认失败：对账单不存在或状态非待确认");
+        try {
+            boolean ok = billService.confirm(id, currentOperator(), remark);
+            return ok ? Result.ok() : Result.error(400, "确认失败：对账单不存在或状态非待确认");
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        }
     }
 
     @Operation(summary = "追加差异行并重算总额（仅待确认态）")
@@ -119,8 +126,12 @@ public class CarrierPayableBillController {
         } catch (Exception e) {
             return Result.error(400, "差异金额格式非法");
         }
-        boolean ok = billService.addDiff(id, payableId, diffAmount, reason, remark, currentOperator());
-        return ok ? Result.ok() : Result.error(400, "追加失败：对账单不存在、状态非待确认，或参数不合法");
+        try {
+            boolean ok = billService.addDiff(id, payableId, diffAmount, reason, remark, currentOperator());
+            return ok ? Result.ok() : Result.error(400, "追加失败：对账单不存在、状态非待确认，或参数不合法");
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        }
     }
 
     @Operation(summary = "删除差异行并重算总额（仅待确认态）")
@@ -130,7 +141,47 @@ public class CarrierPayableBillController {
         if (deny != null) {
             return deny;
         }
-        boolean ok = billService.removeDiff(diffId, currentOperator());
-        return ok ? Result.ok() : Result.error(400, "删除失败：差异行不存在或对账单状态非待确认");
+        try {
+            boolean ok = billService.removeDiff(diffId, currentOperator());
+            return ok ? Result.ok() : Result.error(400, "删除失败：差异行不存在或对账单状态非待确认");
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        }
+    }
+
+    /**
+     * 月结锁定：已确认对账单置为「已关账」（《139》）。仅 status=1 且未锁；
+     * CAS 条件更新，并发冲突返回 409。锁定后差异行增删与付款申请一律拒绝。
+     */
+    @Operation(summary = "月结锁定（→已关账，写动作全冻）")
+    @PostMapping("/{id}/lock")
+    public Result lock(@PathVariable("id") Long id) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        try {
+            billService.lock(id, currentOperator());
+            return Result.ok();
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        }
+    }
+
+    /** 反锁：解除月结锁定并留痕（原因必填）；权限码与锁定共用 finance:payable-bill:lock。 */
+    @Operation(summary = "反锁（解除月结锁定，原因必填）")
+    @PostMapping("/{id}/unlock")
+    public Result unlock(@PathVariable("id") Long id,
+                         @RequestParam(value = "reason", required = false) String reason) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        try {
+            billService.unlock(id, reason, currentOperator());
+            return Result.ok();
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        }
     }
 }

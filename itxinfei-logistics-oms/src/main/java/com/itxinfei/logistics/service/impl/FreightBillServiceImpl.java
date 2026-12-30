@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.common.CustomIdGenerator;
+import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.entity.CarrierPayable;
 import com.itxinfei.logistics.entity.FreightBill;
 import com.itxinfei.logistics.entity.ExportLog;
@@ -98,6 +99,18 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         }
         if (periodEnd.isBefore(periodStart)) {
             throw new IllegalArgumentException("账期起止不合法（结束早于开始）");
+        }
+
+        // ① 前置闸口：同客户同账期已有锁定账单（已关账）则拒绝重新出账，避免绕过锁定口径
+        Long lockedCount = baseMapper.selectCount(new LambdaQueryWrapper<FreightBill>()
+                .eq(FreightBill::getCustomerId, customerId)
+                .eq(FreightBill::getPeriodStart, periodStart)
+                .eq(FreightBill::getPeriodEnd, periodEnd)
+                .eq(FreightBill::getLockStatus, FreightBill.LOCK_STATUS_LOCKED));
+        if (lockedCount != null && lockedCount > 0) {
+            log.warn("[账单] 同客户同账期存在已锁定账单，拒绝生成: customerId={}, period={}~{}",
+                    customerId, periodStart, periodEnd);
+            throw new XfException("该客户该账期账单已锁定（已关账），如需调整请先反锁", 400);
         }
 
         // ① 幂等：同客户同账期已有未核销/未作废账单则拒绝（不重复归集）
@@ -292,6 +305,7 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
             log.warn("[账单] 确认失败：账单不存在或状态非待确认: billId={}, status={}", billId, bill == null ? null : bill.getStatus());
             return false;
         }
+        assertNotLocked(bill);
         LocalDateTime now = LocalDateTime.now();
         // 对账结论快照：确认即视为完成对账，落差异额与差异标记（度量基线数据源）。
         // 差异口径与 reconcile() 共用 computeDiff()；历史账单无此快照，聚合按未采集处理。
@@ -329,6 +343,7 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
             log.warn("[账单] 核销失败：账单不存在或状态非已确认: billId={}, status={}", billId, bill == null ? null : bill.getStatus());
             return false;
         }
+        assertNotLocked(bill);
         LocalDateTime now = LocalDateTime.now();
         FreightBill upd = new FreightBill();
         upd.setId(billId);
@@ -368,6 +383,7 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
             log.warn("[账单] 作废失败：仅待确认/已确认可作废: billId={}, status={}", billId, status);
             return false;
         }
+        assertNotLocked(bill);
 
         LocalDateTime now = LocalDateTime.now();
         FreightBill upd = new FreightBill();
@@ -413,6 +429,7 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
             log.warn("[账单] 转争议失败：仅待确认/已确认可转争议: billId={}, status={}", billId, status);
             return false;
         }
+        assertNotLocked(bill);
 
         LocalDateTime now = LocalDateTime.now();
         FreightBill upd = new FreightBill();
@@ -438,6 +455,7 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
                     billId, bill == null ? null : bill.getStatus());
             return false;
         }
+        assertNotLocked(bill);
         LocalDateTime now = LocalDateTime.now();
         // 回到已确认（可继续核销），清空争议原因。
         // 必须用条件更新链显式 set(dispute_reason, null)：updateById 走 NOT_NULL 策略，
@@ -457,6 +475,97 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         }
         log.info("[账单] 解除争议成功: billNo={}, operator={} (4→1)", bill.getBillNo(), operatorId);
         return true;
+    }
+
+    /**
+     * 月结闸口：锁定态账单禁止任何改变金额或推进状态的写动作（《139》m3=freeze_all）。
+     * 例外是反锁本身（{@link #unlock}）与只读查询。
+     */
+    private void assertNotLocked(FreightBill bill) {
+        if (bill.getLockStatus() != null && bill.getLockStatus() == FreightBill.LOCK_STATUS_LOCKED) {
+            log.warn("[账单] 账单已锁定，写动作被拒: billNo={}, billId={}", bill.getBillNo(), bill.getId());
+            throw new XfException("账单已锁定，请先反锁", 400);
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void lock(Long billId, Long operatorId) {
+        FreightBill bill = baseMapper.selectById(billId);
+        if (bill == null) {
+            log.warn("[账单] 锁定失败：账单不存在: billId={}", billId);
+            throw new XfException("账单不存在", 404);
+        }
+        if (bill.getStatus() == null || bill.getStatus() != FreightBill.STATUS_CONFIRMED) {
+            log.warn("[账单] 锁定失败：仅已确认账单可锁定: billId={}, status={}", billId, bill.getStatus());
+            throw new XfException("仅已确认账单可锁定", 400);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        boolean updated = lockByCas(billId, operatorId, now);
+        if (!updated) {
+            log.warn("[账单] 锁定失败：CAS 未命中（并发或已锁定）: billId={}, lockStatus={}",
+                    billId, bill.getLockStatus());
+            throw new XfException("账单状态已变更，请刷新重试", 409);
+        }
+        log.info("[账单] 月结锁定成功: billNo={}, operator={}", bill.getBillNo(), operatorId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void unlock(Long billId, String reason, Long operatorId) {
+        if (StringUtils.isBlank(reason)) {
+            throw new XfException("反锁原因必填", 400);
+        }
+        FreightBill bill = baseMapper.selectById(billId);
+        if (bill == null) {
+            log.warn("[账单] 反锁失败：账单不存在: billId={}", billId);
+            throw new XfException("账单不存在", 404);
+        }
+        if (bill.getLockStatus() == null || bill.getLockStatus() != FreightBill.LOCK_STATUS_LOCKED) {
+            log.warn("[账单] 反锁失败：账单未锁定: billId={}, lockStatus={}", billId, bill.getLockStatus());
+            throw new XfException("账单未锁定，无需反锁", 400);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        boolean updated = unlockByCas(billId, reason, operatorId, now);
+        if (!updated) {
+            log.warn("[账单] 反锁失败：CAS 未命中（并发或已反锁）: billId={}", billId);
+            throw new XfException("账单状态已变更，请刷新重试", 409);
+        }
+        log.info("[账单] 反锁成功: billNo={}, operator={}, reason={}", bill.getBillNo(), operatorId,
+                StringUtils.left(reason, 50));
+    }
+
+    /**
+     * 锁定 CAS 落库（抽为独立方法便于单测覆写；生产语义见 {@link #lock}）。
+     * 条件带 lock_status=未锁定，并发下只可能一方成功。
+     */
+    protected boolean lockByCas(Long billId, Long operatorId, LocalDateTime now) {
+        return lambdaUpdate()
+                .eq(FreightBill::getId, billId)
+                .eq(FreightBill::getLockStatus, FreightBill.LOCK_STATUS_UNLOCKED)
+                .set(FreightBill::getLockStatus, FreightBill.LOCK_STATUS_LOCKED)
+                .set(FreightBill::getLockBy, operatorId)
+                .set(FreightBill::getLockTime, now)
+                .set(FreightBill::getUpdateBy, operatorId)
+                .set(FreightBill::getUpdateTime, now)
+                .update();
+    }
+
+    /**
+     * 反锁 CAS 落库（抽为独立方法便于单测覆写；生产语义见 {@link #unlock}）。
+     * 原因留痕（截断 200），操作人/时间随更新写入。
+     */
+    protected boolean unlockByCas(Long billId, String reason, Long operatorId, LocalDateTime now) {
+        return lambdaUpdate()
+                .eq(FreightBill::getId, billId)
+                .eq(FreightBill::getLockStatus, FreightBill.LOCK_STATUS_LOCKED)
+                .set(FreightBill::getLockStatus, FreightBill.LOCK_STATUS_UNLOCKED)
+                .set(FreightBill::getUnlockBy, operatorId)
+                .set(FreightBill::getUnlockTime, now)
+                .set(FreightBill::getUnlockReason, StringUtils.left(reason, 200))
+                .set(FreightBill::getUpdateBy, operatorId)
+                .set(FreightBill::getUpdateTime, now)
+                .update();
     }
 
     @Override
@@ -715,6 +824,7 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
             log.warn("[账单] 标记差异原因失败：账单不存在: billId={}", billId);
             return false;
         }
+        assertNotLocked(bill);
         if (FreightBillDiffReason.parse(reason) == null) {
             log.warn("[账单] 标记差异原因失败：枚举非法: billId={}, reason={}", billId, reason);
             return false;

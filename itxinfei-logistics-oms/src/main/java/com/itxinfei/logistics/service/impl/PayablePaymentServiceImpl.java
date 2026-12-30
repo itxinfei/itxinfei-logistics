@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.common.CustomIdGenerator;
+import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.entity.CarrierPayableBill;
 import com.itxinfei.logistics.entity.PayablePayment;
@@ -49,6 +50,11 @@ public class PayablePaymentServiceImpl extends ServiceImpl<PayablePaymentMapper,
         }
         if (bill.getStatus() == null || bill.getStatus() != CarrierPayableBill.STATUS_CONFIRMED) {
             throw new IllegalArgumentException("对账单未确认，不能申请付款");
+        }
+        // 月结闸口：已关账的对账单不得再发起付款申请（《139》m3=freeze_all）
+        if (bill.getLockStatus() != null && bill.getLockStatus() == CarrierPayableBill.LOCK_STATUS_LOCKED) {
+            log.warn("[付款单] 对账单已锁定，拒绝申请付款: billId={}, billNo={}", billId, bill.getBillNo());
+            throw new XfException("对账单已锁定（已关账），请先反锁后再申请付款", 400);
         }
 
         // 防重复付款：同一张账单只允许一张「未作废」付款单；并发撞单时幂等返回既有单
