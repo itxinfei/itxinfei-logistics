@@ -14,13 +14,18 @@ import org.springframework.web.server.ServerWebExchange;
  *
  * <p>语义与原先各自解析完全一致：无 token / 空 token / 解析异常一律返回 null（匿名），
  * 不抛异常、不影响转发；解析结果为 null 也会写入属性（区分「未解析」与「解析为空」）。</p>
+ *
+ * <p>exchange 属性底层是 ConcurrentHashMap，不允许 null 值：匿名结果用 {@link #ANONYMOUS} 哨兵写入，
+ * 读取时再翻译回 null（2026-12-30 修复：原实现 put(key, null) 导致匿名请求——登录/验证码等
+ * 白名单接口——在 RequestLogFilter 触发 NPE，网关返回 500）。</p>
  */
 public final class GatewayIdentity {
 
-    /** 解析结果在 exchange 属性中的键；值为 String 或 null（null 表示已解析但非登录态） */
+    /** 解析结果在 exchange 属性中的键；值为 String 或 {@link #ANONYMOUS}（已解析但非登录态） */
     public static final String ATTR_LOGIN_ID = "xinfei.gateway.loginId";
 
     private static final Object UNRESOLVED = new Object();
+    private static final Object ANONYMOUS = new Object();
 
     private GatewayIdentity() {
     }
@@ -29,11 +34,11 @@ public final class GatewayIdentity {
     public static String resolveUserId(ServerWebExchange exchange) {
         Object cached = exchange.getAttributeOrDefault(ATTR_LOGIN_ID, UNRESOLVED);
         if (cached != UNRESOLVED) {
-            return cached == null ? null : String.valueOf(cached);
+            return cached == ANONYMOUS ? null : String.valueOf(cached);
         }
         String userId = resolveFromToken(exchange.getRequest().getHeaders().getFirst("token"));
-        // 写入属性：即使结果为 null 也标记「已解析」，后续过滤器不再重复查会话存储
-        exchange.getAttributes().put(ATTR_LOGIN_ID, userId);
+        // 写入属性：即使结果为匿名也标记「已解析」，后续过滤器不再重复查会话存储（不能用 null 值）
+        exchange.getAttributes().put(ATTR_LOGIN_ID, userId == null ? ANONYMOUS : userId);
         return userId;
     }
 
