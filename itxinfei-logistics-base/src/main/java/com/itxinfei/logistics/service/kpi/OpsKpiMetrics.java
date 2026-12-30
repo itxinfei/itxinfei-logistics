@@ -27,10 +27,27 @@ public final class OpsKpiMetrics {
     public static final String EXCEPTION_ORDER_COUNT = "exception_order_count";
     /** 异常平均处理时长（分钟）：当日处理完成的异常单 create_time→handle_time 均值 */
     public static final String EXCEPTION_HANDLE_AVG_MIN = "exception_handle_avg_min";
+    /**
+     * 异常率（%）：当日异常单数 ÷ 当日订单总数（《55》附录 B.1.1）。
+     * 分母取 oms_order 当日 create_time 入库数，分子取 oms_order_exception 当日 create_time 登记数；
+     * 两者都按租户分组，故比率不会跨租户混合。
+     */
+    public static final String EXCEPTION_RATE = "exception_rate";
 
     // ------------------------------------------------------------------
     // 待接入指标（后续批次补数据源后启用；启用前页面显示「未采集」）
     // ------------------------------------------------------------------
+
+    /**
+     * 状态机一致性（笔）：跨端状态不一致的工单数，越低越好（《55》附录 B.1，目标 0）。
+     * 依赖跨端同步桥（硬事实 6），当前无数据源，页面显「未采集」。
+     */
+    public static final String STATUS_CONSISTENCY = "status_consistency";
+    /**
+     * 合规红线完成率（%）：FR-30/31/36 三项 P0 合规硬闸口完成率（《55》附录 B.1，目标 100%）。
+     * 无数据源，页面显「未采集」。
+     */
+    public static final String COMPLIANCE_GATE_RATE = "compliance_gate_rate";
 
     /** 空驶趟次率（%）：loading_status=1 趟次 ÷ 在途总趟次（work_task_transport，RPT-06 同口径） */
     public static final String EMPTY_TRIP_RATE = "empty_trip_rate";
@@ -62,6 +79,12 @@ public final class OpsKpiMetrics {
                 return "异常单数";
             case EXCEPTION_HANDLE_AVG_MIN:
                 return "异常平均处理时长";
+            case EXCEPTION_RATE:
+                return "异常率";
+            case STATUS_CONSISTENCY:
+                return "状态机一致性";
+            case COMPLIANCE_GATE_RATE:
+                return "合规红线";
             case EMPTY_TRIP_RATE:
                 return "空驶趟次率";
             case LOADING_RATE:
@@ -89,6 +112,7 @@ public final class OpsKpiMetrics {
         switch (code) {
             case ORDER_CREATED_COUNT:
             case EXCEPTION_ORDER_COUNT:
+            case STATUS_CONSISTENCY:
                 return "笔";
             case EXCEPTION_HANDLE_AVG_MIN:
             case DISPATCH_RESPONSE_MIN:
@@ -100,6 +124,8 @@ public final class OpsKpiMetrics {
             case ONTIME_RATE:
             case TRACE_QUERY_SUCCESS_RATE:
             case SETTLEMENT_ACCURACY_RATE:
+            case EXCEPTION_RATE:
+            case COMPLIANCE_GATE_RATE:
                 return "%";
             default:
                 return null;

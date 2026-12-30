@@ -28,18 +28,27 @@ export interface OpsKpiMeta {
 }
 
 /**
- * 看板固定指标清单：顺序即展示顺序，与《55》附录 B.1 一致。
+ * 看板固定指标清单：顺序即展示顺序，与《55》附录 B.1 / B.1.1 对齐（2026-12-30 拍板）。
+ *
+ * - B.1 六项：状态机一致性 / 调度响应时长 / 空驶趟次率（原「空驶率」口径已订正）/ 查单成功率 /
+ *   合规红线 / 结算准确率；
+ * - B.1.1 三项拆行：下单量 / 异常单数 / 异常率 / 异常平均处理时长 / 对账工时；
+ * - 末尾两项（装载率 / 运输任务准时率）为实现的运营扩展项，不在附录 B 内，展示于末位。
+ *
  * 后端月报只返回实际有数据的指标，缺失项由本清单补齐为「未采集」。
  */
 export const OPS_KPI_METRICS: OpsKpiMeta[] = [
-  { code: "order_created_count", name: "下单量", unit: "笔", agg: "sum" },
-  { code: "exception_order_count", name: "异常单数", unit: "笔", agg: "sum" },
-  { code: "exception_handle_avg_min", name: "异常平均处理时长", unit: "分钟", agg: "avg" },
-  { code: "empty_trip_rate", name: "空驶趟次率", unit: "%", agg: "avg" },
-  { code: "loading_rate", name: "装载率", unit: "%", agg: "avg" },
-  { code: "ontime_rate", name: "运输任务准时率", unit: "%", agg: "avg" },
+  {
+    code: "status_consistency",
+    name: "状态机一致性",
+    unit: "笔",
+    agg: "sum",
+    lowerBetter: true,
+  },
   { code: "dispatch_response_min", name: "调度响应时长", unit: "分钟", agg: "avg" },
+  { code: "empty_trip_rate", name: "空驶趟次率", unit: "%", agg: "avg" },
   { code: "trace_query_success_rate", name: "查单成功率", unit: "%", agg: "avg" },
+  { code: "compliance_gate_rate", name: "合规红线", unit: "%", agg: "avg" },
   {
     code: "settlement_accuracy_rate",
     name: "结算准确率",
@@ -47,7 +56,13 @@ export const OPS_KPI_METRICS: OpsKpiMeta[] = [
     agg: "avg",
     lowerBetter: true,
   },
+  { code: "order_created_count", name: "下单量", unit: "笔", agg: "sum" },
+  { code: "exception_order_count", name: "异常单数", unit: "笔", agg: "sum" },
+  { code: "exception_rate", name: "异常率", unit: "%", agg: "avg" },
+  { code: "exception_handle_avg_min", name: "异常平均处理时长", unit: "分钟", agg: "avg" },
   { code: "reconcile_avg_hours", name: "对账工时", unit: "小时", agg: "avg" },
+  { code: "loading_rate", name: "装载率", unit: "%", agg: "avg" },
+  { code: "ontime_rate", name: "运输任务准时率", unit: "%", agg: "avg" },
 ];
 
 /** 月报中的一项（后端仅返回有数据的指标） */

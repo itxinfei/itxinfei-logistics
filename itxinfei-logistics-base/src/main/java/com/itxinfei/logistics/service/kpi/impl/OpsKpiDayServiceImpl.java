@@ -87,6 +87,23 @@ public class OpsKpiDayServiceImpl implements IOpsKpiDayService {
                                 + "GROUP BY o.tenant_id",
                         params(start, end), METRIC_ROW));
 
+        // 异常率：口径《55》附录 B.1.1「异常单数 ÷ 订单总数」。分子/分母同按当日 create_time、
+        // 同按租户分组，避免跨租户混合；分母为 0（当日无订单）时不落行 → 页面显「未采集」。
+        rows += saveMetric(OpsKpiMetrics.EXCEPTION_RATE, date,
+                jdbc.query("SELECT o.tenant_id AS tenant_id, "
+                                + "ROUND(COUNT(*) * 100.0 / NULLIF(d.day_orders, 0), 4) AS metric_value, "
+                                + "COUNT(*) AS sample_count, "
+                                + "'按异常单创建日入日；当日异常单数÷当日订单总数（分母0=未采集）' AS scope_note "
+                                + "FROM oms_order_exception e "
+                                + "JOIN oms_order o ON o.id = e.order_id "
+                                + "JOIN (SELECT tenant_id, COUNT(*) AS day_orders FROM oms_order "
+                                + "      WHERE create_time >= :start AND create_time < :end GROUP BY tenant_id) d "
+                                + "  ON d.tenant_id = o.tenant_id "
+                                + "WHERE e.deleted = 0 AND e.create_time >= :start AND e.create_time < :end "
+                                + "GROUP BY o.tenant_id, d.day_orders "
+                                + "HAVING metric_value IS NOT NULL",
+                        params(start, end), METRIC_ROW));
+
         // ---- work 域指标（work_task_transport，同库只读）----
         // 空驶趟次率：口径逐字对齐 RPT-06（work TruckUtilizationController /《20》§5.7），
         // 状态含 1 待执行/2 进行中/3 待确认/4 已完成，5 已取消不计。
@@ -280,7 +297,8 @@ public class OpsKpiDayServiceImpl implements IOpsKpiDayService {
     /** 计数类指标按月求和；比率/时长类按月加权平均 */
     private boolean isSumType(String code) {
         return OpsKpiMetrics.ORDER_CREATED_COUNT.equals(code)
-                || OpsKpiMetrics.EXCEPTION_ORDER_COUNT.equals(code);
+                || OpsKpiMetrics.EXCEPTION_ORDER_COUNT.equals(code)
+                || OpsKpiMetrics.STATUS_CONSISTENCY.equals(code);
     }
 
     private static BigDecimal scale(BigDecimal v) {
