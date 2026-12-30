@@ -67,9 +67,12 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
         m.put("work_load_plan", "start_org_id");
         // work：揽收调度任务自带机构
         m.put("work_pickup_dispatch_task", "org_id");
-        // work：趟次成本 / 交接单以起始机构归属（DDL 确认这两张表有 start_org_id）
-        m.put("work_task_cost", "start_org_id");
-        m.put("work_handover_order", "start_org_id");
+        // 注意：work_task_cost / work_handover_order 故意不在此列。
+        // 原注释称「DDL 确认这两张表有 start_org_id」有误（information_schema 实测）：
+        // work_task_cost 无任何机构列；work_handover_order 只有 from_org_id / to_org_id。
+        // 若照原样注入 start_org_id，分页 SQL 会因 Unknown column 直接报错（RPT-01 成本页 500）。
+        // 两表的机构隔离口径需另立决策（成本挂趟次还是挂订单；交接单涉交/接双方机构），
+        // 属 FEAT-022 单列过滤范围之外，本拦截器不做兜底猜测。
         DEFAULT_TABLE_COLUMNS = Map.copyOf(m);
     }
 
