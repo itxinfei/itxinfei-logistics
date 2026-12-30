@@ -24,6 +24,12 @@ public class WaybillOrderView {
 
     private String orderNo;
 
+    /**
+     * 快递承运商编码（oms_order.carrier_code）：面单按此路由到对应渠道，
+     * 空则走 {@code xinfei.courier.default-code}（111 §SPEC-2.3）。
+     */
+    private String carrierCode;
+
     /** 寄件人姓名（明文，仅渲染前使用） */
     private String senderName;
 

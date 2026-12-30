@@ -307,9 +307,11 @@ public class WaybillServiceImpl implements IWaybillService {
      */
     private String resolveWaybillNo(WaybillOrderView order, String transportOrderNo, String carrierCode) {
         String fallback = StringUtils.hasText(transportOrderNo) ? transportOrderNo : order.getOrderNo();
+        // 承运商来源：调用方显式传入优先，否则取订单上的 carrier_code（111 §SPEC-2.3，2026-12-30 用户拍板落订单）
+        String effectiveCarrier = StringUtils.hasText(carrierCode) ? carrierCode : order.getCarrierCode();
         CourierProvider provider;
         try {
-            provider = providerRegistry.resolve(carrierCode);
+            provider = providerRegistry.resolve(effectiveCarrier);
         } catch (Exception e) {
             log.error("[面单] 解析快递渠道失败，回落本地单号 {}: orderNo={}", fallback, order.getOrderNo(), e);
             return fallback;
@@ -319,7 +321,7 @@ public class WaybillServiceImpl implements IWaybillService {
             request.setOrderId(order.getOrderId());
             request.setOrderNo(order.getOrderNo());
             request.setTransportOrderNo(transportOrderNo);
-            request.setCarrierCode(carrierCode);
+            request.setCarrierCode(effectiveCarrier);
             request.setReceiverName(SensitiveMasker.maskName(order.getReceiverName()));
             request.setReceiverPhone(SensitiveMasker.maskPhone(order.getReceiverPhone()));
             request.setReceiverAddress(SensitiveMasker.maskAddress(order.getReceiverAddress()));

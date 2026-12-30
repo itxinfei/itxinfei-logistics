@@ -25,7 +25,7 @@ public interface WaybillOrderReadMapper {
      * 订单展示字段（含 tenant_id，作为落库与越权基准）
      */
     @Select("""
-            SELECT id AS orderId, tenant_id AS tenantId, order_no AS orderNo,
+            SELECT id AS orderId, tenant_id AS tenantId, order_no AS orderNo, carrier_code AS carrierCode,
                    sender_name AS senderName, sender_phone AS senderPhone, sender_address AS senderAddress,
                    receiver_name AS receiverName, receiver_phone AS receiverPhone, receiver_address AS receiverAddress,
                    amount AS freight, remark

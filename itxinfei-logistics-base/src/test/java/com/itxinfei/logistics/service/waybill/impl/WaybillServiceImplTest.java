@@ -262,6 +262,34 @@ class WaybillServiceImplTest {
     }
 
     @Test
+    @DisplayName("调用方不传承运商：按订单 carrier_code 路由（111 §SPEC-2.3）")
+    void routesByOrderCarrierCode() {
+        givenTenant(TENANT_ID);
+        WaybillOrderView view = order();
+        view.setCarrierCode("YTO");
+        when(orderReadMapper.selectOrder(ORDER_ID)).thenReturn(view);
+        when(recordMapper.selectOne(any())).thenReturn(null);
+        when(templateMapper.selectOne(any())).thenReturn(template());
+        when(orderReadMapper.selectCargos(ORDER_ID)).thenReturn(List.of());
+        when(orderReadMapper.selectSignByTask(3003L)).thenReturn(sign());
+        when(htmlRenderer.render(anyString(), any())).thenReturn("<html>masked</html>");
+        when(properties.isPdfAsync()).thenReturn(true);
+
+        CourierProvider channel = mock(CourierProvider.class);
+        when(channel.code()).thenReturn("COURIER_100");
+        when(channel.createWaybill(any())).thenReturn(WaybillCreateResult.ok("COURIER_100", "YT0001"));
+        when(providerRegistry.resolve("YTO")).thenReturn(channel);
+
+        // 不传承运商参数：路由依据必须来自订单
+        service.generateOnDispatch(ORDER_ID, "T123", 3003L, 2002L);
+
+        verify(providerRegistry).resolve("YTO");
+        verify(recordMapper).insert(recordCaptor.capture());
+        assertEquals("YT0001", recordCaptor.getValue().getWaybillNo());
+        verify(usageService).recordUsage("COURIER_100");
+    }
+
+    @Test
     @DisplayName("打印：状态置 PRINTED 且次数自增；打印回调失败不影响结果")
     void marksPrinted() {
         givenTenant(TENANT_ID);

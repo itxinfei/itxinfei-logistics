@@ -38,6 +38,12 @@ public class OrderDTO implements Serializable {
     private String externalNo;
 
     /**
+     * 快递承运商编码（111 §SPEC-2.3：决定电子面单走哪个渠道，如 SF / YTO；空=默认渠道）
+     */
+    @Size(max = 32, message = "承运商编码超长")
+    private String carrierCode;
+
+    /**
      * 内部订单号
      *
      * <p>现网以雪花/可读主键 id 作为对外展示的单号，order_no 另存业务单号；

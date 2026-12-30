@@ -59,6 +59,11 @@ public class Order implements Serializable {
     private String externalNo;
 
     /**
+     * 快递承运商编码（111 §SPEC-2.3：决定电子面单走哪个渠道，如 SF / YTO；空=默认渠道）
+     */
+    private String carrierCode;
+
+    /**
      * 订单类型，1同城 2城际
      */
     private Integer orderType;
