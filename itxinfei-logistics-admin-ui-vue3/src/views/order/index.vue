@@ -677,6 +677,30 @@
           </el-col>
         </el-row>
 
+        <!-- 承运商：决定电子面单走哪个快递渠道；留空用默认渠道，填了需与服务端 routing 配置的键一致 -->
+        <el-row :gutter="12">
+          <el-col :span="12">
+            <el-form-item label="承运商">
+              <el-select
+                v-model="createForm.carrierCode"
+                filterable
+                allow-create
+                default-first-option
+                clearable
+                placeholder="留空=默认渠道；如 SF / YTO"
+                class="w-full"
+              >
+                <el-option
+                  v-for="c in CARRIER_OPTIONS"
+                  :key="c.value"
+                  :value="c.value"
+                  :label="c.label"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+
         <el-alert v-if="createPriceHint" :title="createPriceHint" :type="createPriceType" show-icon :closable="false" class="order-create__price" />
       </el-form>
       <template #footer>
@@ -1131,6 +1155,7 @@ const createForm = ref<OrderCreateParams>({
   paymentMethod: 1,
   deliveryMode: OrderDeliveryMode.DOOR_DELIVERY,
   pickupOrgId: "",
+  carrierCode: "",
   senderName: "",
   senderPhone: "",
   senderAddress: "",
@@ -1139,6 +1164,16 @@ const createForm = ref<OrderCreateParams>({
   receiverAddress: "",
   orderCargoDto: emptyCargo(),
 });
+
+/** 常见快递承运商编码（只做输入提示，实际路由以服务端 xinfei.courier.routing 为准；不在表里可直接输入） */
+const CARRIER_OPTIONS = [
+  { value: "SF", label: "SF 顺丰速运" },
+  { value: "YTO", label: "YTO 圆通速递" },
+  { value: "ZTO", label: "ZTO 中通快递" },
+  { value: "STO", label: "STO 申通快递" },
+  { value: "YD", label: "YD 韵达速递" },
+  { value: "JTSD", label: "JTSD 极兔速递" },
+];
 
 /** 省/市/县三级懒加载（国标区划，全局共享） */
 const areaCascaderProps: CascaderProps = {
@@ -1498,6 +1533,7 @@ function resetCreateForm() {
     paymentMethod: 1,
     deliveryMode: OrderDeliveryMode.DOOR_DELIVERY,
     pickupOrgId: "",
+    carrierCode: "",
     senderName: "",
     senderPhone: "",
     senderAddress: "",
@@ -1569,6 +1605,8 @@ function buildCreatePayload(): OrderCreateParams | null {
     receiverAddress: f.receiverAddress,
     receiverName: f.receiverName,
     receiverPhone: f.receiverPhone,
+    // 承运商：留空走默认渠道；填了要与 xinfei.courier.routing 的键一致才会路由到对应快递
+    carrierCode: f.carrierCode ? f.carrierCode : undefined,
     orderCargoDto: { ...f.orderCargoDto },
   };
 }

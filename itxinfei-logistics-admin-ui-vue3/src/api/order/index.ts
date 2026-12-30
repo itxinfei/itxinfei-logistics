@@ -194,6 +194,8 @@ export interface OrderCreateParams {
   receiverName: string;
   receiverPhone: string;
   currentAgencyId?: string;
+  /** 快递承运商编码（决定电子面单走哪个渠道；留空=默认渠道，如 SF / YTO） */
+  carrierCode?: string;
   orderCargoDto: OrderCargo;
 }
 
