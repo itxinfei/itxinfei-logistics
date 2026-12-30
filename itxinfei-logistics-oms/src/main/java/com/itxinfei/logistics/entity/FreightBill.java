@@ -126,6 +126,21 @@ public class FreightBill implements Serializable {
      */
     private Integer status;
 
+    /**
+     * 确认时间：状态 0待确认 → 1已确认 时写入，是「对账工时」的终点
+     * （口径《55》附录 B.1.1：工时 = 账单创建 → 确认时长）。
+     */
+    private LocalDateTime confirmTime;
+
+    /** 对账结论快照时间（与 confirmTime 同刻，供度量按日落日） */
+    private LocalDateTime reconcileTime;
+
+    /** 对账差异额快照：账单应收 − Σ结算单应收 − 当前附加费（确认时计算并落库） */
+    private BigDecimal diffAmount;
+
+    /** 对账是否有差异：0无 1有；NULL=未产生对账结论（历史数据，不计入分母） */
+    private Integer diffFlag;
+
     /** 作废操作人id（作废接口的登录人，需财务主管权限） */
     private Long voidBy;
 

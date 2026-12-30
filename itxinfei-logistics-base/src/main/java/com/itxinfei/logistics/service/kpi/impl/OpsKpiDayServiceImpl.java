@@ -134,6 +134,34 @@ public class OpsKpiDayServiceImpl implements IOpsKpiDayService {
                                 + "GROUP BY om.tenant_id",
                         params(start, end), METRIC_ROW));
 
+        // 结算准确率：口径《55》附录 B.1「对账差异笔数占比」（越低越好，目标 ≤0.5%）。
+        // 数据源为 oms_freight_bill 确认时落库的 diff_flag；未落快照的历史账单不计入分母
+        // （无数据按「未采集」处理，禁止以 0 冒充，D-64②）。
+        rows += saveMetric(OpsKpiMetrics.SETTLEMENT_ACCURACY_RATE, date,
+                jdbc.query("SELECT tenant_id AS tenant_id, "
+                                + "ROUND(SUM(CASE WHEN diff_flag = 1 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 4) AS metric_value, "
+                                + "COUNT(*) AS sample_count, "
+                                + "'按确认日落日；对账差异笔数÷已完成对账账单数，越低越好（未落快照不计）' AS scope_note "
+                                + "FROM oms_freight_bill "
+                                + "WHERE deleted = 0 AND status IN (1, 2) AND diff_flag IS NOT NULL "
+                                + "AND confirm_time >= :start AND confirm_time < :end "
+                                + "GROUP BY tenant_id",
+                        params(start, end), METRIC_ROW));
+
+        // 对账工时：口径《55》附录 B.1.1「账单创建→确认时长」，按确认日落日。
+        rows += saveMetric(OpsKpiMetrics.RECONCILE_AVG_HOURS, date,
+                jdbc.query("SELECT tenant_id AS tenant_id, "
+                                + "ROUND(AVG(TIMESTAMPDIFF(MINUTE, create_time, confirm_time)) / 60, 4) AS metric_value, "
+                                + "COUNT(*) AS sample_count, "
+                                + "'按确认日落日；账单创建→确认平均小时数' AS scope_note "
+                                + "FROM oms_freight_bill "
+                                + "WHERE deleted = 0 AND status IN (1, 2) "
+                                + "AND confirm_time IS NOT NULL AND create_time IS NOT NULL "
+                                + "AND confirm_time >= create_time "
+                                + "AND confirm_time >= :start AND confirm_time < :end "
+                                + "GROUP BY tenant_id",
+                        params(start, end), METRIC_ROW));
+
         // 调度响应时长：口径《55》B.1「订单创建→生成运输任务」。按运单取首个任务时间（MIN），
         // 关联链 work_transport_order_task → work_task_transport → work_transport_order.order_id → oms_order。
         // 复用旧任务时任务创建早于订单（算出负值）不计入，避免把「并入既有任务」误当成本次响应。

@@ -215,32 +215,27 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         BigDecimal sum = settlements.stream()
                 .map(s -> s.getReceivableAmount() == null ? BigDecimal.ZERO : s.getReceivableAmount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal billAmount = bill.getTotalAmount() == null ? BigDecimal.ZERO : bill.getTotalAmount();
 
         // FEAT-014 分项口径：账单快照四类（freight 来自结算单汇总，三类附加来自 oms_order_fee）
-        BigDecimal freight = nullToZero(bill.getFreightAmount());
         BigDecimal pickup = nullToZero(bill.getPickupAmount());
         BigDecimal delivery = nullToZero(bill.getDeliveryAmount());
         BigDecimal valueAdded = nullToZero(bill.getValueAddedAmount());
 
         // 附加费实时重算：与账单快照不同说明"出账后又有补录/调整"，需人工确认差异原因
-        Map<String, BigDecimal> feeSum = sumOrderFees(settlements);
-        BigDecimal pickupNow = nullToZero(feeSum.get(FreightBill.ITEM_PICKUP));
-        BigDecimal deliveryNow = nullToZero(feeSum.get(FreightBill.ITEM_DELIVERY));
-        BigDecimal valueAddedNow = nullToZero(feeSum.get(VALUE_ADDED_KEY));
-        BigDecimal surchargeNow = pickupNow.add(deliveryNow).add(valueAddedNow);
+        BigDecimal surchargeNow = currentSurcharge(settlements);
         BigDecimal surchargeSnapshot = pickup.add(delivery).add(valueAdded);
         boolean surchargeChanged = surchargeNow.compareTo(surchargeSnapshot) != 0;
 
         // 差异标记：账单应收 vs Σ(结算单应收 + 当前附加费)。
         // 恒为 0 表示账单与单据一致；非 0 只展示不自动改，需人工标记差异原因（FEAT-014 验收②）。
-        BigDecimal diff = billAmount.subtract(sum).subtract(surchargeNow);
+        // 与 confirm() 落库口径共用 computeDiff()，避免出现两套差异算法。
+        BigDecimal diff = computeDiff(bill, settlements);
 
         Map<String, Object> vo = new HashMap<>();
         vo.put("bill", bill);
         vo.put("settlements", settlements);
         vo.put("sumReceivable", sum);
-        vo.put("freightAmount", freight);
+        vo.put("freightAmount", nullToZero(bill.getFreightAmount()));
         vo.put("pickupAmount", pickup);
         vo.put("deliveryAmount", delivery);
         vo.put("valueAddedAmount", valueAdded);
@@ -298,9 +293,16 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
             return false;
         }
         LocalDateTime now = LocalDateTime.now();
+        // 对账结论快照：确认即视为完成对账，落差异额与差异标记（度量基线数据源）。
+        // 差异口径与 reconcile() 共用 computeDiff()；历史账单无此快照，聚合按未采集处理。
+        BigDecimal diff = computeDiff(bill, listSettlements(billId));
         FreightBill upd = new FreightBill();
         upd.setId(billId);
         upd.setStatus(FreightBill.STATUS_CONFIRMED);
+        upd.setConfirmTime(now);
+        upd.setReconcileTime(now);
+        upd.setDiffAmount(diff);
+        upd.setDiffFlag(diff.compareTo(BigDecimal.ZERO) != 0 ? 1 : 0);
         upd.setUpdateBy(operatorId);
         upd.setUpdateTime(now);
         if (baseMapper.updateById(upd) == 0) {
@@ -595,6 +597,33 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
             result.merge(key, amount, BigDecimal::add);
         }
         return result;
+    }
+
+    /**
+     * 当前附加费合计：Σ oms_order_fee 的 提货/送货/增值 三类。
+     *
+     * <p>与账单快照（freight/pickup/delivery/valueAdded）不同，这里是实时重算值——
+     * 出账后若有补录/调整，两者就会不等，需要人工确认差异原因。</p>
+     */
+    private BigDecimal currentSurcharge(List<SettlementOrder> settlements) {
+        Map<String, BigDecimal> feeSum = sumOrderFees(settlements);
+        return nullToZero(feeSum.get(FreightBill.ITEM_PICKUP))
+                .add(nullToZero(feeSum.get(FreightBill.ITEM_DELIVERY)))
+                .add(nullToZero(feeSum.get(VALUE_ADDED_KEY)));
+    }
+
+    /**
+     * 对账差异额（唯一口径）：账单应收 − Σ结算单应收 − 当前附加费。
+     *
+     * <p>恒为 0 表示账单与单据一致。reconcile() 展示与 confirm() 落库共用本方法，
+     * 避免出现两套差异算法（度量基线「结算准确率」取 confirm 落库的 diff_flag）。</p>
+     */
+    private BigDecimal computeDiff(FreightBill bill, List<SettlementOrder> settlements) {
+        BigDecimal sum = settlements.stream()
+                .map(s -> s.getReceivableAmount() == null ? BigDecimal.ZERO : s.getReceivableAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal billAmount = bill.getTotalAmount() == null ? BigDecimal.ZERO : bill.getTotalAmount();
+        return billAmount.subtract(sum).subtract(currentSurcharge(settlements));
     }
 
     /**

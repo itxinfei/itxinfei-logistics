@@ -42,8 +42,13 @@ public final class OpsKpiMetrics {
     public static final String DISPATCH_RESPONSE_MIN = "dispatch_response_min";
     /** 查单成功率（%）：客户查单成功 ÷ 查单总数（base_trace_query_log，web-customer 埋点上报） */
     public static final String TRACE_QUERY_SUCCESS_RATE = "trace_query_success_rate";
-    /** 结算准确率（%）：对账无差异账单笔数 ÷ 对账总笔数（需差异结果落库） */
+    /**
+     * 结算准确率（%）：对账差异笔数 ÷ 对账总笔数，<b>越低越好</b>（《55》附录 B.1 目标 ≤0.5%）。
+     * 数据源 oms_freight_bill.diff_flag（确认时落库；NULL=未产生对账结论，不计入分母）。
+     */
     public static final String SETTLEMENT_ACCURACY_RATE = "settlement_accuracy_rate";
+    /** 对账工时（小时）：账单创建 → 确认时长均值（oms_freight_bill.create_time→confirm_time） */
+    public static final String RECONCILE_AVG_HOURS = "reconcile_avg_hours";
 
     /** 指标中文名（月报/看板展示用） */
     public static String nameOf(String code) {
@@ -69,6 +74,8 @@ public final class OpsKpiMetrics {
                 return "查单成功率";
             case SETTLEMENT_ACCURACY_RATE:
                 return "结算准确率";
+            case RECONCILE_AVG_HOURS:
+                return "对账工时";
             default:
                 return code;
         }
@@ -86,6 +93,8 @@ public final class OpsKpiMetrics {
             case EXCEPTION_HANDLE_AVG_MIN:
             case DISPATCH_RESPONSE_MIN:
                 return "分钟";
+            case RECONCILE_AVG_HOURS:
+                return "小时";
             case EMPTY_TRIP_RATE:
             case LOADING_RATE:
             case ONTIME_RATE:
