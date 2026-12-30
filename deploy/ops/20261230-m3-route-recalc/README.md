@@ -56,6 +56,8 @@ BFF（web-manager DispatchOpsController）只做薄转发，operatorId 从登录
    - `10_apply.sql`：给 `disp_route_plan` 加重算列与 `idx_recalc_pending`；
    - `20_route_plan_version_history.sql`：建路线版本历史表。
 
+   > ✅ **dev（192.168.20.88 / xinfei_tms）已于 2026-12-30 执行完成**：执行前幂等自检三项均为 0（列/索引/表不存在），执行前备份 `deploy/run/backup_m3_disp_route_plan_20261230.sql`（结构 + 2 行数据）。执行后复核：`route_version`/`recalc_status`/`pending_line_id` 已在位，旧 2 行默认值 1/0 正确，`idx_recalc_pending` 存在，历史表 14 列与 `idx_plan_version` 就位。生产库仍需按同一顺序人工执行。
+
    执行前确认列不存在：
 
    ```sql
@@ -63,9 +65,11 @@ BFF（web-manager DispatchOpsController）只做薄转发，operatorId 从登录
     WHERE TABLE_SCHEMA='xinfei_tms' AND TABLE_NAME='disp_route_plan' AND COLUMN_NAME='route_version';
    ```
 
-2. **XXL-Job**：控制台新增任务，JobHandler = `routeRecalcApplyJob`，Cron 每 1~5 分钟一次，建议轮询调度策略（超确认窗口自动生效）。
+2. **重启 dispatch + web-manager**：`RouteRecalculationServiceImpl`、`RouteRecalcMQListener`、`RouteRecalcApplyJob`、web-manager `DispatchOpsController`/`RouteRecalcRabbitListener` 都是本轮新增类，运行中的旧 jar 里不存在；必须先重新打包部署这两个服务（dev 直接重启对应容器），再建 Job。
 
-3. **配置项**（均可选，带缺省值，写在 dispatch 的 Nacos 配置里）：
+3. **XXL-Job**：控制台（`http://192.168.20.88:8086`，admin/123456）新增任务：JobHandler = `routeRecalcApplyJob`，Cron 每 1~5 分钟一次（建议 `0 */2 * * * ?`），路由策略建议「第一个」或「轮询」，任务参数留空，阻塞处理策略「丢弃后续调度」（超确认窗口自动生效）。执行器选 dispatch 所在执行器，注册方式参照既有 `subsidySettlementJob` / `courierQuotaScanJob`。
+
+4. **配置项**（均可选，带缺省值，写在 dispatch 的 Nacos 配置里）：
 
    | 配置键 | 缺省 | 含义 |
    |---|---|---|
@@ -76,12 +80,12 @@ BFF（web-manager DispatchOpsController）只做薄转发，operatorId 从登录
    | `itxinfei-logistics.route-recalc.confirm-window-minutes` | 3 | 调度确认窗口（超时自动生效） |
    | `itxinfei-logistics.route-recalc.scoring-params` | WEIGHTED | 选优口径，与调度规划同名取值 |
 
-4. **RabbitMQ**（服务启动自动声明，无需手工建）：
+5. **RabbitMQ**（服务启动自动声明，无需手工建）：
    - dispatch：队列 `xinfei.domain.event.queue.route.recalc.required`，routingKey=`ROUTE_RECALC_REQUIRED`；
    - web-manager：队列 `xinfei.domain.event.queue.route.recalculated`，routingKey=`ROUTE_RECALCULATED`（可用 `xinfei.gps.realtime.rabbit.enabled=false` 关掉）。
    - 两者都绑到域事件交换机 `xinfei.domain.event.exchange`。
 
-5. **前端**：管理端「排线列表」页已支持待确认提示条、确认/驳回/手动重算与路线变更历史；
+6. **前端**：管理端「排线列表」页已支持待确认提示条、确认/驳回/手动重算与路线变更历史；
    按钮权限码 `dispatch:ops:rerun`，历史查看 `dispatch:ops:view`（沿用既有角色授权）。
 
 ## 4. 回滚
