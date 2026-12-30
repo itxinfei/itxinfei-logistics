@@ -2108,6 +2108,109 @@ function pageShell(rows: Record<string, unknown>[], config: any) {  const params
 }
 
 /**
+ * 村级按件补贴（111）演示样例。补贴类型只走「按件」=1；
+ * 站级 0 总部 / 1 一级 / 2 二级 / 3 三级；经营性质 0 全部 / 1 直营 / 2 加盟 / 3 承包 / 4 合作 / 5 第三方。
+ * 结算状态 0 待审 / 1 已审；低于月门槛的单据金额计 0，与真实月结口径一致。
+ */
+const demoSubsidyRuleRows: Array<Record<string, unknown>> = [
+  {
+    id: 101,
+    name: "村级驿站基础按件补贴（二级及以下）",
+    subsidyType: 1,
+    amount: 0.8,
+    currency: "CNY",
+    minCount: 200,
+    stationLevel: 2,
+    orgType: 0,
+    effectiveFrom: "2026-12-01",
+    effectiveTo: null,
+    enabled: 1,
+    remark: "月妥投满 200 件才计补贴，未达标当月不计",
+  },
+  {
+    id: 102,
+    name: "一级网点旺季加码（2026-12 至 2027-02）",
+    subsidyType: 1,
+    amount: 1.2,
+    currency: "CNY",
+    minCount: 500,
+    stationLevel: 1,
+    orgType: 1,
+    effectiveFrom: "2026-12-01",
+    effectiveTo: "2027-02-28",
+    enabled: 1,
+    remark: "仅直营一级网点，旺季三个月内有效",
+  },
+  {
+    id: 103,
+    name: "三级承包点保底补贴",
+    subsidyType: 1,
+    amount: 0.5,
+    currency: "CNY",
+    minCount: 100,
+    stationLevel: 3,
+    orgType: 3,
+    effectiveFrom: "2026-10-01",
+    effectiveTo: null,
+    enabled: 0,
+    remark: "政策暂停，2027 年起重评",
+  },
+];
+
+const demoSubsidySettlementRows: Array<Record<string, unknown>> = [
+  {
+    id: 201,
+    settleNo: "BT2026120001",
+    orgId: 31,
+    orgName: "武汉江汉区花楼街村级驿站",
+    statMonth: "2026-11",
+    pieceCount: 1286,
+    unitAmount: 0.8,
+    amount: 1028.8,
+    ruleName: "村级驿站基础按件补贴（二级及以下）",
+    status: 0,
+    createTime: "2026-12-01 02:00:12",
+    remark: "按 11 月妥投件数自动生成",
+  },
+  {
+    id: 202,
+    settleNo: "BT2026120002",
+    orgId: 32,
+    orgName: "武汉武昌区中华路直营一级网点",
+    statMonth: "2026-11",
+    pieceCount: 2140,
+    unitAmount: 1.2,
+    amount: 2568,
+    ruleName: "一级网点旺季加码（2026-12 至 2027-02）",
+    status: 1,
+    createTime: "2026-12-01 02:00:14",
+    auditRemark: "12-03 财务复核通过",
+  },
+  {
+    id: 203,
+    settleNo: "BT2026120003",
+    orgId: 33,
+    orgName: "黄冈市黄州区路口镇承包点",
+    statMonth: "2026-11",
+    pieceCount: 96,
+    unitAmount: 0.5,
+    amount: 0,
+    ruleName: "三级承包点保底补贴",
+    status: 0,
+    createTime: "2026-12-01 02:00:19",
+    remark: "未达月门槛 100 件，本次计 0",
+  },
+];
+
+const demoSubsidySettlementDetails: Array<Record<string, unknown>> = [
+  { id: 1, settlementId: 201, orderId: 2026121101, pickupDispatchTaskId: 2026121101001, signTime: "2026-11-03 10:12:40" },
+  { id: 2, settlementId: 201, orderId: 2026121102, pickupDispatchTaskId: 2026121101002, signTime: "2026-11-03 15:41:08" },
+  { id: 3, settlementId: 201, orderId: 2026121103, pickupDispatchTaskId: 2026121101003, signTime: "2026-11-04 09:02:55" },
+  { id: 4, settlementId: 202, orderId: 2026121104, pickupDispatchTaskId: 2026121101004, signTime: "2026-11-05 11:26:31" },
+  { id: 5, settlementId: 202, orderId: 2026121105, pickupDispatchTaskId: 2026121101005, signTime: "2026-11-06 16:08:12" },
+];
+
+/**
  * 计费规则（Drools 后台可管）：列表只给脚本摘要与长度，详情才有全文。
  * 规则文案按真实计价口径写：起步价 + 重量区间，别写成看不懂的伪代码。
  */
@@ -2957,6 +3060,89 @@ export function resolveDemo(config: any): DemoHit {
   // 成本票据（审核 PENDING/APPROVED/REJECTED、归集 PENDING/COLLECTED/SKIPPED）
   if (url.endsWith("/api/manager/finance/cost-expense/page")) {
     return { data: pageShell(demoCostExpenseRows, config) };
+  }
+
+  // 村级按件补贴（111）：规则分页/详情/增删改 + 月结分页/生成重算/详情/审核
+  // 写操作只改内存样例，刷新即回初始数据（与其他演示页一致）
+  if (url.endsWith("/api/manager/subsidy/rules/page")) {
+    return { data: pageShell(demoSubsidyRuleRows, config) };
+  }
+  if (url.endsWith("/api/manager/subsidy/rules") && method === "post") {
+    demoSubsidyRuleRows.unshift({
+      id: 300 + demoSubsidyRuleRows.length,
+      currency: "CNY",
+      enabled: 1,
+      effectiveTo: null,
+      subsidyType: 1,
+      stationLevel: 2,
+      orgType: 0,
+      minCount: 0,
+      ...(config?.data ?? {}),
+    });
+    return { data: true };
+  }
+  const subsidyRuleMatch = url.match(/\/api\/manager\/subsidy\/rules\/([^/]+)$/);
+  if (subsidyRuleMatch && method === "get") {
+    return { data: demoSubsidyRuleRows.find((r) => String(r.id) === subsidyRuleMatch[1]) ?? demoSubsidyRuleRows[0] };
+  }
+  if (subsidyRuleMatch && method === "put") {
+    const row = demoSubsidyRuleRows.find((r) => String(r.id) === subsidyRuleMatch[1]);
+    if (row) Object.assign(row, config?.data ?? {});
+    return { data: true };
+  }
+  if (subsidyRuleMatch && method === "delete") {
+    const idx = demoSubsidyRuleRows.findIndex((r) => String(r.id) === subsidyRuleMatch[1]);
+    if (idx >= 0) demoSubsidyRuleRows.splice(idx, 1);
+    return { data: true };
+  }
+
+  if (url.endsWith("/api/manager/settlement/subsidy/page")) {
+    return { data: pageShell(demoSubsidySettlementRows, config) };
+  }
+  if (url.endsWith("/api/manager/settlement/subsidy/calculate") && method === "post") {
+    const params = config?.params ?? config?.data ?? {};
+    const month = String(params.month ?? "2026-11");
+    demoSubsidySettlementRows.unshift({
+      id: 300 + demoSubsidySettlementRows.length,
+      settleNo: `BT${month.replace("-", "")}0004`,
+      orgId: 34,
+      orgName: "武汉洪山区光谷村级驿站",
+      statMonth: month,
+      pieceCount: 1640,
+      unitAmount: 0.8,
+      amount: 1312,
+      ruleName: "村级驿站基础按件补贴（二级及以下）",
+      status: 0,
+      createTime: "2026-12-30 09:12:00",
+      remark: "本次重算新生成",
+    });
+    return {
+      data: {
+        month,
+        orgTotal: 18,
+        settledCount: 4,
+        belowThresholdCount: 2,
+        noRuleCount: 3,
+        skippedAuditedCount: 1,
+        totalAmount: 5920.8,
+      },
+    };
+  }
+  const subsidyApproveMatch = url.match(/\/api\/manager\/settlement\/subsidy\/([^/]+)\/approve$/);
+  if (subsidyApproveMatch && method === "post") {
+    const row = demoSubsidySettlementRows.find((r) => String(r.id) === subsidyApproveMatch[1]);
+    if (row) {
+      row.status = 1;
+      row.auditRemark = String(config?.params?.auditRemark ?? "财务复核通过");
+    }
+    return { data: true };
+  }
+  const subsidySettlementMatch = url.match(/\/api\/manager\/settlement\/subsidy\/([^/]+)$/);
+  if (subsidySettlementMatch && method === "get") {
+    const row =
+      demoSubsidySettlementRows.find((r) => String(r.id) === subsidySettlementMatch[1]) ?? demoSubsidySettlementRows[0];
+    const details = demoSubsidySettlementDetails.filter((d) => String(d.settlementId) === String(row.id));
+    return { data: { settlement: row, details: details.length ? details : demoSubsidySettlementDetails.slice(0, 2) } };
   }
 
   // 异常理赔：分页；导出接口页面会直接遍历行数组组 CSV，必须回真数组

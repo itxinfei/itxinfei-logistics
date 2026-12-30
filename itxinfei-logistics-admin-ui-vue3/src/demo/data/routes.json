@@ -445,6 +445,30 @@
               "keepAlive": true
             },
             "children": []
+          },
+          {
+            "path": "/subsidy-rule",
+            "name": "SubsidyRulePage",
+            "component": "finance/subsidyRule/index",
+            "meta": {
+              "title": "补贴规则",
+              "icon": "el-icon-Wallet",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/subsidy-settlement",
+            "name": "SubsidySettlementPage",
+            "component": "finance/subsidySettlement/index",
+            "meta": {
+              "title": "补贴月结",
+              "icon": "el-icon-Coin",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
           }
         ]
       },
