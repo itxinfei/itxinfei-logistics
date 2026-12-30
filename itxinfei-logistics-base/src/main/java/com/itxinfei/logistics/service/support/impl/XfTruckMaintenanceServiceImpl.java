@@ -75,7 +75,7 @@ public class XfTruckMaintenanceServiceImpl
         if (truckIds.isEmpty()) {
             return Map.of();
         }
-        return truckMapper.selectBatchIds(truckIds).stream()
+        return truckMapper.selectByIds(truckIds).stream()
                 .filter(truck -> truck.getId() != null && truck.getLicensePlate() != null)
                 .collect(Collectors.toMap(XfTruck::getId, XfTruck::getLicensePlate, (a, b) -> a));
     }

@@ -171,7 +171,7 @@ public class MailingController {
         // C24 / 卡 A-2：把已校验的取件时间窗透传给 oms 做字典归一（含旧 pickUpTime 兼容）；
         // 三个字段全空=老客户端未选时段，不传则 oms 落 pickup_time_slot=null、不收时段费
         PickupTimeValidator.PickupTimeSlot pickupSlot = PickupTimeValidator.parse(
-                entity.getPickupStartTime(), entity.getPickupEndTime(), entity.getPickUpTime());
+                entity.getPickupStartTime(), entity.getPickupEndTime(), PickupTimeValidator.legacyPickUpTime(entity));
         if (pickupSlot != null) {
             orderAddDto.setPickupStartTime(pickupSlot.start().toString());
             orderAddDto.setPickupEndTime(pickupSlot.end().toString());
@@ -270,7 +270,7 @@ public class MailingController {
         // 预估也要校验收发地址归属本人，先解析会员身份；禁用会员在此即被拦截（USR-01）
         MemberDTO activeMember = memberIdentityResolver.requireActiveMember();
         // C24：取件时段契约前置校验，非法入参在写任何数据前即 400
-        PickupTimeValidator.parse(entity.getPickupStartTime(), entity.getPickupEndTime(), entity.getPickUpTime());
+        PickupTimeValidator.parse(entity.getPickupStartTime(), entity.getPickupEndTime(), PickupTimeValidator.legacyPickUpTime(entity));
         String memberId = activeMember.getId();
         OrderDTO orderAddDto = buildOrderAndPrice(entity, memberId);
         log.info("结果：{}", orderAddDto);
@@ -301,7 +301,7 @@ public class MailingController {
         // 认证账号 ID 解析为会员雪花 ID，订单归属会员而非认证账号；禁用会员拒绝下单（USR-01）
         MemberDTO activeMember = memberIdentityResolver.requireActiveMember();
         // C24：取件时段契约前置校验，拦截发生在 orderFeign.save 之前，避免留下半截订单
-        PickupTimeValidator.parse(entity.getPickupStartTime(), entity.getPickupEndTime(), entity.getPickUpTime());
+        PickupTimeValidator.parse(entity.getPickupStartTime(), entity.getPickupEndTime(), PickupTimeValidator.legacyPickUpTime(entity));
         String memberId = activeMember.getId();
 
         // 获取地址详细信息
@@ -871,7 +871,7 @@ public class MailingController {
         // 归属校验唯一入口：非本人订单直接拒绝（订单不存在 400 / 越权 403）
         OrderDTO order = orderAccess.requireOwned(id);
         // C24：取件时段契约前置校验，拦截发生在改价/改单之前
-        PickupTimeValidator.parse(entity.getPickupStartTime(), entity.getPickupEndTime(), entity.getPickUpTime());
+        PickupTimeValidator.parse(entity.getPickupStartTime(), entity.getPickupEndTime(), PickupTimeValidator.legacyPickUpTime(entity));
         log.info("原订单 id:{} result：{}", id, order);
         String oldSenderCountId = order.getSenderCountyId();
         String oldSendAdress = order.getSenderAddress();

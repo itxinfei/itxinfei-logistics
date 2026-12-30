@@ -151,7 +151,7 @@ public class CacheService {
      * Redis 概览信息：INFO/DBSIZE 指标 + 采样类型分布。
      */
     public CacheInfoVO info() {
-        Properties props = redisTemplate.execute((RedisCallback<Properties>) connection -> connection.info());
+        Properties props = redisTemplate.execute((RedisCallback<Properties>) connection -> connection.serverCommands().info());
 
         CacheInfoVO vo = new CacheInfoVO();
         if (props != null) {
@@ -163,7 +163,7 @@ public class CacheService {
             vo.setMaxMemoryHuman(props.getProperty("maxmemory_human"));
         }
 
-        Long dbSize = redisTemplate.execute((RedisCallback<Long>) connection -> connection.dbSize());
+        Long dbSize = redisTemplate.execute((RedisCallback<Long>) connection -> connection.serverCommands().dbSize());
         vo.setDbSize(dbSize == null ? 0L : dbSize);
 
         // 类型分布：复用 SCAN 采样，按 TYPE 聚合（P1 #11：pipeline 批量取，不再逐键 TYPE）

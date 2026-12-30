@@ -41,6 +41,7 @@ import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Controller;
@@ -865,7 +866,7 @@ public class DriverCargoController {
                     isFinal=true;
                 }
             }else{
-                if(StringUtils.equals(String.valueOf(endOrgId),orderLocationDto.getReceiveAgentId())){
+                if(Strings.CS.equals(String.valueOf(endOrgId),orderLocationDto.getReceiveAgentId())){
                     isFinal=true;
                 }
             }

@@ -28,8 +28,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.converter.HttpMessageConverter;
-import org.springframework.http.converter.StringHttpMessageConverter;
+import org.springframework.http.converter.HttpMessageConverters;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
@@ -45,7 +44,6 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -149,37 +147,21 @@ public class CourierConfigurationSupport implements WebMvcConfigurer {
      * 默认转成 ''
      */
     @Override
-    public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
+    public void configureMessageConverters(HttpMessageConverters.ServerBuilder builder) {
         if (!emptyNullContract) {
             // 单体模式：不替换全局 Jackson 转换器，保持与各微服务生产口径一致（null -> null）
             return;
         }
         log.info("初始化jackson配置( null -> ''、枚举类型、时间格式 )");
-        // Boot4 迁移：不再继承 WebMvcConfigurationSupport（其 configureMessageConverters /
-        // addDefaultHttpMessageConverters 已 @Deprecated(forRemoval=true)，Spring Framework 7 将移除）。
-        // 改用 WebMvcConfigurer.extendMessageConverters 在 Boot 默认转换器列表上做增量：
-        // 移除 Boot 自动注入的默认 Jackson converter，替换为保留 null->''、Long->String 等
-        // 全局 JSON 契约的定制版，并保留其余默认 converter（表单/字节/资源等）。
-        // 先记住 Boot 默认 Jackson converter 的位置，替换时原位放回。
-        // 历史写法 add(0)/add(1) 会把自定义 Jackson 顶到 ByteArrayHttpMessageConverter 前面，
-        // 于是 byte[] 响应（springdoc 的 /v3/api-docs）被当成普通对象序列化成 base64 字符串，
-        // 前端和 Swagger UI 都解析不了。必须保持「字节 → 字符串 → … → JSON」的原顺序。
-        int jsonIndex = -1;
-        for (int i = 0; i < converters.size(); i++) {
-            if (converters.get(i) instanceof JacksonJsonHttpMessageConverter) {
-                jsonIndex = i;
-                break;
-            }
-        }
-        converters.removeIf(c -> c instanceof JacksonJsonHttpMessageConverter);
-        // 字符串转换保持在 JSON 之前：Boot 默认已带 StringHttpMessageConverter，缺失时才补
-        boolean hasStringConverter = converters.stream().anyMatch(c -> c instanceof StringHttpMessageConverter);
-        if (!hasStringConverter) {
-            converters.add(0, new StringHttpMessageConverter());
-        }
-        // 添加自定义 json 转换（保留现有序列化契约），位置沿用被替换的那一个
-        JacksonJsonHttpMessageConverter jacksonJsonHttpMessageConverter = new JacksonJsonHttpMessageConverter(buildJacksonObjectMapper());
-        converters.add(jsonIndex < 0 ? converters.size() : Math.min(jsonIndex, converters.size()), jacksonJsonHttpMessageConverter);
+        // Spring Framework 7 起 extendMessageConverters(List)/configureMessageConverters(List)
+        // 均已 @Deprecated(forRemoval=true)，官方替代是在 ServerBuilder 上按格式覆盖：
+        // jsonMessageConverter(...) 原位替换自动探测到的 Jackson JSON 转换器，其余默认转换器
+        // （字节、字符串、资源等）及其顺序原样保留。因此不再需要手动定位 jsonIndex、
+        // removeIf 再 add(index)，也不会把 Jackson 顶到 ByteArrayHttpMessageConverter 之前
+        // （历史坑：byte[] 响应被当成普通对象序列化成 base64，springdoc 的 /v3/api-docs 解析不了）。
+        // 本项目依赖的 Spring Framework 7.0.10 实际方法名为 withJsonConverter（javadoc 最新页叫
+        // jsonMessageConverter）；语义一致：原位覆盖自动探测到的 Jackson JSON 转换器。
+        builder.withJsonConverter(new JacksonJsonHttpMessageConverter(buildJacksonObjectMapper()));
     }
 
     private static JsonMapper buildJacksonObjectMapper() {

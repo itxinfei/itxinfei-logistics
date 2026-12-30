@@ -42,6 +42,7 @@ import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -401,7 +402,7 @@ public class CourierController {
         courierTaskAccess.checkOwner(ownedTask.getCourierId(), false);
         // 绑定校验：body.orderNumber 必须与 path id 对应的任务订单一致，
         // 否则「本人任务 + 他人 orderNumber」可跨单改订单/写货物/建运单（C4 Step 2.3）
-        if (!StringUtils.equals(StringUtils.trimToNull(pickupDispatchDetailDTO.getOrderNumber()),
+        if (!Strings.CS.equals(StringUtils.trimToNull(pickupDispatchDetailDTO.getOrderNumber()),
                 StringUtils.trimToNull(String.valueOf(ownedTask.getOrderId())))) {
             log.warn("[揽收] 订单与任务不匹配被拒绝: taskId={}, taskOrderId={}, bodyOrderId={}, userId={}",
                     id, ownedTask.getOrderId(), pickupDispatchDetailDTO.getOrderNumber(), RequestContext.getUserId());
@@ -1116,7 +1117,7 @@ public class CourierController {
         if (!OrderDeliveryMode.PICKUP_POINT_SELF_PICK.getCode().equals(orderDto.getDeliveryMode())) {
             return Result.error(400, "该订单不是自提点自取，不能入自提点");
         }
-        if (!StringUtils.equals(StringUtils.trimToNull(orderDto.getPickupOrgId()), StringUtils.trimToNull(pickupOrgId))) {
+        if (!Strings.CS.equals(StringUtils.trimToNull(orderDto.getPickupOrgId()), StringUtils.trimToNull(pickupOrgId))) {
             return Result.error(400, "入库自提点与下单所选不一致");
         }
         TaskPickupDispatchDTO taskDto = pickupDispatchTaskFeign.findByOrderId(Long.valueOf(orderId), PickupDispatchTaskType.DISPATCH.getCode());

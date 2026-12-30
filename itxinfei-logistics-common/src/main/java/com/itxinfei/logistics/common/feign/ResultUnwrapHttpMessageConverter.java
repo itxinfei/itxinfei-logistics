@@ -101,11 +101,11 @@ public final class ResultUnwrapHttpMessageConverter implements GenericHttpMessag
         JsonNode codeNode = root.path("code");
         if (!codeNode.isNumber()) {
             throw new FeignResultException(500,
-                    root.path("msg").asText("远程服务响应格式异常"));
+                    root.path("msg").asString("远程服务响应格式异常"));
         }
         int code = codeNode.asInt();
         if (code != 0) {
-            String msg = root.path("msg").asText("远程服务调用失败");
+            String msg = root.path("msg").asString("远程服务调用失败");
             throw new FeignResultException(code, msg);
         }
         JsonNode data = root.get("data");

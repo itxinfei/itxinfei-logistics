@@ -81,7 +81,7 @@ public class CarrierKpiServiceImpl extends ServiceImpl<CarrierKpiMonthMapper, Ca
             existingMap.put(row.getStatMonth() + "|" + row.getCarrierId(), row);
         }
         Map<Long, String> carrierNames = new LinkedHashMap<>();
-        for (XfCarrier carrier : carrierMapper.selectBatchIds(carrierIds)) {
+        for (XfCarrier carrier : carrierMapper.selectByIds(carrierIds)) {
             carrierNames.put(carrier.getId(), carrier.getName());
         }
 

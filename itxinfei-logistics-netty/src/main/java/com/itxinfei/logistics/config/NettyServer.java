@@ -7,8 +7,9 @@ import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoopGroup;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.WriteBufferWaterMark;
-import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.LineBasedFrameDecoder;
@@ -78,8 +79,8 @@ public class NettyServer implements CommandLineRunner {
         applyLeakDetection();
 
         // NIO线程组在启动时按配置创建（构造器执行早于 @Value 注入，不能放构造器里读配置）
-        mainGroup = new NioEventLoopGroup(bossThreads, new DefaultThreadFactory("netty-boss"));
-        subGroup = new NioEventLoopGroup(workerThreads, new DefaultThreadFactory("netty-worker"));
+        mainGroup = new MultiThreadIoEventLoopGroup(bossThreads, new DefaultThreadFactory("netty-boss"), NioIoHandler.newFactory());
+        subGroup = new MultiThreadIoEventLoopGroup(workerThreads, new DefaultThreadFactory("netty-worker"), NioIoHandler.newFactory());
 
         // 服务初始化工具，封装初始化服务的复杂代码
         server = new ServerBootstrap();

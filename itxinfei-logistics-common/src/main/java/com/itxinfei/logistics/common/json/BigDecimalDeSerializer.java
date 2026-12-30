@@ -13,7 +13,7 @@ public class BigDecimalDeSerializer extends ValueDeserializer<BigDecimal> {
     public BigDecimal deserialize(JsonParser jsonParser,
                                   DeserializationContext deserializationContext) {
         //千分位分隔的数值从前端到后端是需要反序列化为BigDecimal。需要去掉"，"
-        String text = jsonParser.getText();
+        String text = jsonParser.getString();
         if (text == null || text.trim().isEmpty() || "null".equals(text.trim())) {
             return null;
         }

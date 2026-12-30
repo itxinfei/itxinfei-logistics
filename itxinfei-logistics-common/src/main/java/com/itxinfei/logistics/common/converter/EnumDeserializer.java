@@ -32,7 +32,7 @@ public class EnumDeserializer extends StdDeserializer<Enum<?>> {
         JsonToken token = p.currentToken();
         String value = null;
         while (!token.isStructEnd()) {
-            if (ALL_ENUM_KEY_FIELD.equals(p.getText())) {
+            if (ALL_ENUM_KEY_FIELD.equals(p.getString())) {
                 p.nextToken();
                 value = p.getValueAsString();
             } else {

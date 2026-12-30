@@ -273,7 +273,7 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         // FEAT-003：账单详情展示各订单的计价依据（协议价/规则价）与规则版本，便于对账追溯
         List<Map<String, Object>> priceSources = new java.util.ArrayList<>();
         if (!orderIds.isEmpty()) {
-            for (com.itxinfei.logistics.entity.Order order : orderMapper.selectBatchIds(orderIds)) {
+            for (com.itxinfei.logistics.entity.Order order : orderMapper.selectByIds(orderIds)) {
                 Map<String, Object> item = new LinkedHashMap<>();
                 item.put("orderId", order.getId());
                 item.put("orderNo", order.getOrderNo());
@@ -524,8 +524,8 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         head.put("状态", BILL_STATUS_LABELS.getOrDefault(
                 bill.getStatus() == null ? -1 : bill.getStatus(), String.valueOf(bill.getStatus())));
         head.put("差异(元)", hasDiff ? diff.toPlainString() : "0.00");
-        head.put("差异原因", hasDiff ? StringUtils.defaultString(bill.getDiffReason(), "") : "");
-        head.put("差异说明", hasDiff ? StringUtils.defaultString(bill.getDiffNote(), "") : "");
+        head.put("差异原因", hasDiff ? Objects.toString(bill.getDiffReason(), "") : "");
+        head.put("差异说明", hasDiff ? Objects.toString(bill.getDiffNote(), "") : "");
         rows.add(head);
 
         // ② 明细行：每张结算单一笔应收；差异属性随账单头（行级无独立口径，不伪造行级差异）
@@ -544,8 +544,8 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
             row.put("应收合计(元)", nullToZero(s.getReceivableAmount()).toPlainString());
             row.put("状态", "");
             row.put("差异(元)", hasDiff ? diff.toPlainString() : "0.00");
-            row.put("差异原因", hasDiff ? StringUtils.defaultString(bill.getDiffReason(), "") : "");
-            row.put("差异说明", hasDiff ? StringUtils.defaultString(bill.getDiffNote(), "") : "");
+            row.put("差异原因", hasDiff ? Objects.toString(bill.getDiffReason(), "") : "");
+            row.put("差异说明", hasDiff ? Objects.toString(bill.getDiffNote(), "") : "");
             rows.add(row);
         }
 

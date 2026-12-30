@@ -34,12 +34,14 @@ import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -133,7 +135,7 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
      * 同一地址在缓存命中时不再发起外网 HTTP，显著降低事务持锁时间。
      */
     private final Cache<String, String> coordinateCache = CacheBuilder.newBuilder()
-            .expireAfterWrite(10, TimeUnit.MINUTES)
+            .expireAfterWrite(Duration.ofMinutes(10))
             .maximumSize(5000)
             .build();
 
@@ -142,7 +144,7 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
      * key=坐标字符串 "lng,lat"；value= 百度返回的 addressComponent Map。仅缓存成功结果。
      */
     private final Cache<String, Map> reverseGeoCache = CacheBuilder.newBuilder()
-            .expireAfterWrite(10, TimeUnit.MINUTES)
+            .expireAfterWrite(Duration.ofMinutes(10))
             .maximumSize(5000)
             .build();
 
@@ -922,7 +924,7 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
 
         // order 侧的区域 id 是 String（列 varchar(20)），area.getId() 是 Long，
         // 直接 equals 恒 false，会让每一单都被判成"区域不一致"而无法进分单
-        if (!StringUtils.equals(order.getSenderCountyId(), String.valueOf(area.getId()))) {
+        if (!Strings.CS.equals(order.getSenderCountyId(), String.valueOf(area.getId()))) {
             throw exceptionHappend("发件地址区域id和根据坐标计算出的区域不一致");
         }
 
@@ -1056,7 +1058,7 @@ public class TaskOrderClassifyServiceImpl implements ITaskOrderClassifyService {
         }
 
         // 同上：Area.id 是 Long、order 侧县 id 是 varchar，直接 equals 恒 false
-        if(!StringUtils.equals(order.getReceiverCountyId(), String.valueOf(area.getId()))){
+        if(!Strings.CS.equals(order.getReceiverCountyId(), String.valueOf(area.getId()))){
             throw exceptionHappend("收货地址区域id和根据坐标计算出的区域不一致");
         }
 

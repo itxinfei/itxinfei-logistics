@@ -319,9 +319,9 @@ public class UserService {
         Set<Long> orgIds = users.stream().map(AuthUser::getOrgId).filter(java.util.Objects::nonNull).collect(Collectors.toSet());
         Set<Long> stationIds = users.stream().map(AuthUser::getStationId).filter(java.util.Objects::nonNull).collect(Collectors.toSet());
         Map<Long, String> orgNames = orgIds.isEmpty() ? Collections.emptyMap()
-                : orgMapper.selectBatchIds(orgIds).stream().collect(Collectors.toMap(CoreOrg::getId, CoreOrg::getName, (a, b) -> a));
+                : orgMapper.selectByIds(orgIds).stream().collect(Collectors.toMap(CoreOrg::getId, CoreOrg::getName, (a, b) -> a));
         Map<Long, String> stationNames = stationIds.isEmpty() ? Collections.emptyMap()
-                : stationMapper.selectBatchIds(stationIds).stream().collect(Collectors.toMap(CoreStation::getId, CoreStation::getName, (a, b) -> a));
+                : stationMapper.selectByIds(stationIds).stream().collect(Collectors.toMap(CoreStation::getId, CoreStation::getName, (a, b) -> a));
         Set<Long> userIds = users.stream().map(AuthUser::getId).collect(Collectors.toSet());
         Map<Long, List<String>> roleNameMap = new HashMap<>();
         if (!userIds.isEmpty()) {
@@ -329,7 +329,7 @@ public class UserService {
                     .in(AuthUserRole::getUserId, userIds));
             Set<Long> roleIds = links.stream().map(AuthUserRole::getRoleId).collect(Collectors.toSet());
             Map<Long, String> rn = roleIds.isEmpty() ? Collections.emptyMap()
-                    : roleMapper.selectBatchIds(roleIds).stream().collect(Collectors.toMap(Role::getId, Role::getName, (a, b) -> a));
+                    : roleMapper.selectByIds(roleIds).stream().collect(Collectors.toMap(Role::getId, Role::getName, (a, b) -> a));
             for (AuthUserRole l : links) {
                 String n = rn.get(l.getRoleId());
                 if (n != null) {
@@ -377,8 +377,8 @@ public class UserService {
             if (r == null || (!StringUtils.hasText(r.getUsername()) && !StringUtils.hasText(r.getNickname()))) {
                 continue; // 空行跳过
             }
-            String account = StringUtils.trimWhitespace(r.getUsername());
-            String name = StringUtils.trimWhitespace(r.getNickname());
+            String account = strip(r.getUsername());
+            String name = strip(r.getNickname());
             if (!StringUtils.hasText(account)) {
                 errors.add("第" + rowNo + "行：登录账号为空");
             }
@@ -407,8 +407,8 @@ public class UserService {
             u.setAccount(account);
             u.setName(name);
             u.setSex(r.getGender());
-            u.setMobile(StringUtils.trimWhitespace(r.getMobile()));
-            u.setEmail(StringUtils.trimWhitespace(r.getEmail()));
+            u.setMobile(strip(r.getMobile()));
+            u.setEmail(strip(r.getEmail()));
             u.setStatus(r.getStatus() == null ? 1 : r.getStatus());
             u.setOrgId(orgId);
             u.setStationId(stationId);
@@ -443,11 +443,16 @@ public class UserService {
         return com.itxinfei.logistics.auth.common.v1.ExcelResult.of(inserted, errors.size(), errors);
     }
 
+    /** 去首尾空白并保留 null（String.strip() 对 null 抛 NPE；Excel 单元格与请求参数可能为空） */
+    private static String strip(String s) {
+        return s == null ? null : s.strip();
+    }
+
     private Long matchByName(Map<String, Long> map, String name, String label, int rowNo, List<String> errors) {
         if (!StringUtils.hasText(name)) {
             return null;
         }
-        Long id = map.get(StringUtils.trimWhitespace(name));
+        Long id = map.get(strip(name));
         if (id == null) {
             errors.add("第" + rowNo + "行：" + label + "名称不存在 [" + name + "]");
         }
@@ -627,7 +632,7 @@ public class UserService {
     }
 
     private void verifyCode(String code) {
-        if (!DEV_VERIFY_CODE.equals(StringUtils.trimWhitespace(code))) {
+        if (!DEV_VERIFY_CODE.equals(strip(code))) {
             throw BizException.validFail("验证码不正确（dev 环境固定为 " + DEV_VERIFY_CODE + "）");
         }
     }
@@ -640,7 +645,7 @@ public class UserService {
         }
         String key = SMS_CODE_KEY_PREFIX + mobile;
         String saved = stringRedisTemplate.opsForValue().get(key);
-        if (saved == null || !saved.equals(StringUtils.trimWhitespace(code))) {
+        if (saved == null || !saved.equals(strip(code))) {
             throw BizException.validFail("验证码不正确或已过期");
         }
         stringRedisTemplate.delete(key); // 一次性使用
@@ -743,9 +748,9 @@ public class UserService {
         Set<Long> orgIds = users.stream().map(AuthUser::getOrgId).filter(java.util.Objects::nonNull).collect(Collectors.toSet());
         Set<Long> stationIds = users.stream().map(AuthUser::getStationId).filter(java.util.Objects::nonNull).collect(Collectors.toSet());
         Map<Long, String> orgNames = orgIds.isEmpty() ? Collections.emptyMap()
-                : orgMapper.selectBatchIds(orgIds).stream().collect(Collectors.toMap(CoreOrg::getId, CoreOrg::getName, (a, b) -> a));
+                : orgMapper.selectByIds(orgIds).stream().collect(Collectors.toMap(CoreOrg::getId, CoreOrg::getName, (a, b) -> a));
         Map<Long, String> stationNames = stationIds.isEmpty() ? Collections.emptyMap()
-                : stationMapper.selectBatchIds(stationIds).stream().collect(Collectors.toMap(CoreStation::getId, CoreStation::getName, (a, b) -> a));
+                : stationMapper.selectByIds(stationIds).stream().collect(Collectors.toMap(CoreStation::getId, CoreStation::getName, (a, b) -> a));
 
         // 角色：一次查关联 + 一次查角色名，按 userId 分组
         Set<Long> userIds = users.stream().map(AuthUser::getId).collect(Collectors.toSet());
@@ -756,7 +761,7 @@ public class UserService {
                     .in(AuthUserRole::getUserId, userIds));
             Set<Long> roleIds = links.stream().map(AuthUserRole::getRoleId).collect(Collectors.toSet());
             Map<Long, String> roleNameById = roleIds.isEmpty() ? Collections.emptyMap()
-                    : roleMapper.selectBatchIds(roleIds).stream()
+                    : roleMapper.selectByIds(roleIds).stream()
                     .collect(Collectors.toMap(Role::getId, Role::getName, (a, b) -> a));
             for (AuthUserRole l : links) {
                 roleIdMap.computeIfAbsent(l.getUserId(), k -> new ArrayList<>()).add(l.getRoleId());

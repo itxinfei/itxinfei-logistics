@@ -185,7 +185,7 @@ public class LicenseVerifier {
         if (v == null || v.isNull()) {
             return null;
         }
-        String s = v.asText("");
+        String s = v.asString("");
         return StringUtils.hasText(s) ? s.trim() : null;
     }
 

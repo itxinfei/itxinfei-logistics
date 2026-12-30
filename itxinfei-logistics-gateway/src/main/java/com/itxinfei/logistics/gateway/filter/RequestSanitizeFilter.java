@@ -79,7 +79,7 @@ public class RequestSanitizeFilter implements GlobalFilter, Ordered {
         if (contentLength != null) {
             try {
                 if (Long.parseLong(contentLength.trim()) > MAX_BODY_BYTES) {
-                    return writeError(exchange, HttpStatus.PAYLOAD_TOO_LARGE, 413, "请求体过大");
+                    return writeError(exchange, HttpStatus.CONTENT_TOO_LARGE, 413, "请求体过大");
                 }
             } catch (NumberFormatException ignore) {
                 // 非法 Content-Length 交由框架解析报错

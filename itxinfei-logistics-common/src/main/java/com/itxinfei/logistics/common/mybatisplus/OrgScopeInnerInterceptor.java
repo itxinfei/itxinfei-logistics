@@ -228,7 +228,9 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
             }
             return null;
         }
-        if (!(select.getSelectBody() instanceof PlainSelect plain)) {
+        // 新 API：SetOperationList（UNION 等）时 getPlainSelect() 返回 null，语义同旧版
+        PlainSelect plain = select.getPlainSelect();
+        if (plain == null) {
             return null;
         }
         Map<String, String> targets = collectTargets(plain);
@@ -302,7 +304,7 @@ public class OrgScopeInnerInterceptor implements InnerInterceptor {
         collectTarget(plain.getFromItem(), targets);
         if (plain.getJoins() != null) {
             for (Join join : plain.getJoins()) {
-                collectTarget(join.getRightItem(), targets);
+                collectTarget(join.getFromItem(), targets);
             }
         }
         return targets;

@@ -34,6 +34,7 @@ import com.itxinfei.logistics.vo.base.userCenter.SysUserVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -299,7 +300,7 @@ public class BusinessHallController {
                 if (StringUtils.isBlank(adcode)) {
                     return Result.error(5000, "根据地图获取区划编码为空");
                 }
-                if (i > 0 && !StringUtils.equals(adcode, adcodeOld)) {
+                if (i > 0 && !Strings.CS.equals(adcode, adcodeOld)) {
                     return Result.error(5000, crossAreaMsg);
                 }
                 // 远程调用直接返回 AreaDTO，可能为 null，判空避免脏数据落库

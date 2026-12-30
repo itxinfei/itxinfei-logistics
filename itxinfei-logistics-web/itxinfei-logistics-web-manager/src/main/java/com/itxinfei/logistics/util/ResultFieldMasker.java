@@ -68,8 +68,8 @@ public final class ResultFieldMasker {
             for (Map.Entry<String, JsonNode> entry : obj.properties()) {
                 String name = entry.getKey();
                 JsonNode value = entry.getValue();
-                if (fields.contains(name) && value != null && value.isTextual()) {
-                    obj.put(name, SensitiveMasker.maskCertNo(value.asText()));
+                if (fields.contains(name) && value != null && value.isString()) {
+                    obj.put(name, SensitiveMasker.maskCertNo(value.asString()));
                 } else {
                     walk(value, fields);
                 }

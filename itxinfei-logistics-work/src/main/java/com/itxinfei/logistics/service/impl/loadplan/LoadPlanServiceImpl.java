@@ -61,6 +61,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -1163,7 +1164,7 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
         if (used == null || capacity == null || capacity.signum() <= 0) {
             return BigDecimal.ZERO.setScale(2);
         }
-        return used.multiply(BigDecimal.valueOf(100)).divide(capacity, 2, BigDecimal.ROUND_HALF_UP);
+        return used.multiply(BigDecimal.valueOf(100)).divide(capacity, 2, RoundingMode.HALF_UP);
     }
 
     private Integer loadingStatus(WorkLoadPlan plan) {

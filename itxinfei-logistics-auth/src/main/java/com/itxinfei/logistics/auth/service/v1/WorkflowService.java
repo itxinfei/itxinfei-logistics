@@ -796,7 +796,7 @@ public class WorkflowService {
                 Set<Long> userIds = links.stream().map(AuthUserRole::getUserId).collect(Collectors.toSet());
                 Map<Long, String> accountById = new HashMap<>();
                 if (!userIds.isEmpty()) {
-                    for (AuthUser u : userMapper.selectBatchIds(userIds)) {
+                    for (AuthUser u : userMapper.selectByIds(userIds)) {
                         accountById.put(u.getId(), u.getAccount());
                     }
                 }
@@ -931,7 +931,7 @@ public class WorkflowService {
             return Set.of();
         }
         Set<Long> ids = links.stream().map(AuthUserRole::getRoleId).collect(Collectors.toSet());
-        return roleMapper.selectBatchIds(ids).stream().map(Role::getCode).collect(Collectors.toSet());
+        return roleMapper.selectByIds(ids).stream().map(Role::getCode).collect(Collectors.toSet());
     }
 
     private boolean isAdmin() {

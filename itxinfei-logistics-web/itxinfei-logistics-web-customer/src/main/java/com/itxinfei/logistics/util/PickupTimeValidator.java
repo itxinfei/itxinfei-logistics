@@ -76,9 +76,18 @@ public final class PickupTimeValidator {
         throw new XfException("取件时段格式非法，请选择同一天内的起止时间（如 09:00-18:00）", 400);
     }
 
+    /**
+     * 旧版取件时间字符串的统一读入口：DTO 字段 pickUpTime 为过渡兼容（@Deprecated），
+     * 客户端全部切到 pickupStartTime/pickupEndTime 后，本方法与字段一并删除。
+     */
+    @SuppressWarnings("deprecation")
+    public static String legacyPickUpTime(CustomerMailingSaveDTO entity) {
+        return entity.getPickUpTime();
+    }
+
     /** 下单/改单统一入口：先严格校验，再返回当日「结束时刻」作为预计上门时间 */
     public static LocalDateTime resolveEstimatedEnd(CustomerMailingSaveDTO entity) {
-        PickupTimeSlot slot = parse(entity.getPickupStartTime(), entity.getPickupEndTime(), entity.getPickUpTime());
+        PickupTimeSlot slot = parse(entity.getPickupStartTime(), entity.getPickupEndTime(), legacyPickUpTime(entity));
         if (slot == null) {
             return LocalDateTime.now().plusHours(2);
         }
