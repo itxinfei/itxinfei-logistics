@@ -17,16 +17,16 @@
             </el-empty>
             <el-empty v-else description="暂无渠道，先执行建表种子脚本" />
           </template>
-          <el-table-column prop="code" label="渠道编码" min-width="130" show-overflow-tooltip />
-          <el-table-column prop="name" label="渠道名称" min-width="130" show-overflow-tooltip />
-          <el-table-column label="实现" width="96" align="center">
+          <el-table-column prop="code" label="渠道编码" width="160" show-overflow-tooltip />
+          <el-table-column prop="name" label="渠道名称" min-width="140" show-overflow-tooltip />
+          <el-table-column label="实现" width="88" align="center">
             <template #default="scope">
               <el-tag :type="scope.row.implemented ? 'success' : 'info'" effect="plain">
                 {{ scope.row.implemented ? "已注册" : "未上线" }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="96" align="center">
+          <el-table-column label="状态" width="80" align="center">
             <template #default="scope">
               <el-switch
                 :model-value="scope.row.enabled === 1"
@@ -36,27 +36,26 @@
               />
             </template>
           </el-table-column>
-          <el-table-column prop="priority" label="优先级" width="82" align="center" />
-          <el-table-column label="月限额" width="96" align="center">
-            <template #default="scope">{{ quotaText(scope.row) }}</template>
-          </el-table-column>
-          <el-table-column prop="usedQuota" label="本月已用" width="96" align="center" />
-          <el-table-column label="用量" min-width="150">
+          <el-table-column prop="priority" label="优先级" width="76" align="center" />
+          <el-table-column label="本月用量" min-width="200">
             <template #default="scope">
-              <el-progress
-                v-if="(scope.row.monthlyQuota ?? 0) > 0"
-                :percentage="usagePercent(scope.row)"
-                :stroke-width="8"
-                :color="usageColor(scope.row)"
-              />
-              <span v-else class="courier-unlimited">不限量</span>
+              <div class="courier-usage">
+                <span class="courier-usage__text" :class="{ 'courier-usage__text--muted': (scope.row.monthlyQuota ?? 0) <= 0 }">
+                  {{ usageLabel(scope.row) }}
+                </span>
+                <el-progress
+                  v-if="(scope.row.monthlyQuota ?? 0) > 0"
+                  :percentage="usagePercent(scope.row)"
+                  :stroke-width="8"
+                  :color="usageColor(scope.row)"
+                />
+              </div>
             </template>
           </el-table-column>
-          <el-table-column label="预警阈值" width="96" align="center">
+          <el-table-column label="预警阈值" width="92" align="center">
             <template #default="scope">{{ thresholdText(scope.row) }}</template>
           </el-table-column>
-          <el-table-column prop="credentialRef" label="凭据引用" min-width="150" show-overflow-tooltip />
-          <el-table-column label="操作" width="86" align="center">
+          <el-table-column label="操作" width="84" align="center">
             <template #default="scope">
               <el-button type="primary" link @click="openEdit(scope.row)">配置</el-button>
             </template>
@@ -69,6 +68,10 @@
       <el-form ref="editFormRef" :model="editForm" :rules="editRules" label-width="110px">
         <el-form-item label="渠道编码">
           <span class="courier-readonly">{{ current?.code || "-" }}</span>
+        </el-form-item>
+        <el-form-item v-if="current?.credentialRef" label="凭据引用">
+          <span class="courier-readonly">{{ current.credentialRef }}</span>
+          <span class="courier-form-tip">对应配置项名，密钥值不在此展示</span>
         </el-form-item>
         <el-form-item label="渠道名称" prop="name">
           <el-input v-model="editForm.name" maxlength="64" show-word-limit placeholder="如 本地渲染 / 快递100" />
@@ -135,13 +138,15 @@ const editRules: FormRules = {
   alertThreshold: [{ required: true, message: "请填写预警阈值", trigger: "change" }],
 };
 
-function quotaText(row: CourierProviderRecord): string {
-  return (row.monthlyQuota ?? 0) > 0 ? String(row.monthlyQuota) : "不限";
+function usageLabel(row: CourierProviderRecord): string {
+  const quota = row.monthlyQuota ?? 0;
+  const used = row.usedQuota ?? 0;
+  return quota > 0 ? `${used} / ${quota}` : `已用 ${used}，不限量`;
 }
 
 function thresholdText(row: CourierProviderRecord): string {
   const threshold = row.alertThreshold;
-  return threshold == null ? "80%" : `${threshold}%`;
+  return threshold == null ? "80%" : `${Number(threshold)}%`;
 }
 
 function usagePercent(row: CourierProviderRecord): number {
@@ -265,7 +270,19 @@ onMounted(loadList);
   font-size: var(--el-font-size-small);
   line-height: 1.6;
 }
-.courier-unlimited {
+.courier-usage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+}
+.courier-usage__text {
+  color: var(--el-text-color-regular);
+  font-size: var(--el-font-size-small);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.courier-usage__text--muted {
   color: var(--el-text-color-secondary);
 }
 .courier-readonly {
@@ -275,5 +292,15 @@ onMounted(loadList);
   margin-left: var(--space-3);
   color: var(--el-text-color-secondary);
   font-size: var(--el-font-size-small);
+}
+
+@media (max-width: 767px) {
+  .courier-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .courier-toolbar > .el-button {
+    width: 100%;
+  }
 }
 </style>
