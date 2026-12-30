@@ -38,7 +38,7 @@ public final class OpsKpiMetrics {
     public static final String LOADING_RATE = "loading_rate";
     /** 运输任务准时率（%）：准时到达趟次 ÷ 应付趟次（work_task_transport） */
     public static final String ONTIME_RATE = "ontime_rate";
-    /** 调度响应时长（分钟）：订单创建 → 运输任务生成（需 assign_time 或指派事件） */
+    /** 调度响应时长（分钟）：订单创建 → 生成首个运输任务（work_task_transport.create_time，同库只读） */
     public static final String DISPATCH_RESPONSE_MIN = "dispatch_response_min";
     /** 查单成功率（%）：客户轨迹查询成功 ÷ 查询总数（需查询事件埋点） */
     public static final String TRACE_QUERY_SUCCESS_RATE = "trace_query_success_rate";

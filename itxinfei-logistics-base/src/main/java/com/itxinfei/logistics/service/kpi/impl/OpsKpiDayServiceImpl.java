@@ -121,6 +121,25 @@ public class OpsKpiDayServiceImpl implements IOpsKpiDayService {
                                 + "GROUP BY tenant_id",
                         params(start, end), METRIC_ROW));
 
+        // 调度响应时长：口径《55》B.1「订单创建→生成运输任务」。按运单取首个任务时间（MIN），
+        // 关联链 work_transport_order_task → work_task_transport → work_transport_order.order_id → oms_order。
+        // 复用旧任务时任务创建早于订单（算出负值）不计入，避免把「并入既有任务」误当成本次响应。
+        rows += saveMetric(OpsKpiMetrics.DISPATCH_RESPONSE_MIN, date,
+                jdbc.query("SELECT om.tenant_id AS tenant_id, "
+                                + "ROUND(AVG(TIMESTAMPDIFF(SECOND, om.create_time, g.first_task_time)) / 60, 4) AS metric_value, "
+                                + "COUNT(*) AS sample_count, "
+                                + "'按首个运输任务生成日入日；订单创建→生成运输任务，复用旧任务(负值)剔除' AS scope_note "
+                                + "FROM (SELECT l.transport_order_id, o.order_id, MIN(t.create_time) AS first_task_time "
+                                + "FROM work_transport_order_task l "
+                                + "JOIN work_task_transport t ON t.id = l.task_id AND t.deleted = 0 "
+                                + "JOIN work_transport_order o ON o.id = l.transport_order_id AND o.deleted = 0 "
+                                + "GROUP BY l.transport_order_id, o.order_id) g "
+                                + "JOIN oms_order om ON om.id = g.order_id "
+                                + "WHERE g.first_task_time >= :start AND g.first_task_time < :end "
+                                + "AND g.first_task_time >= om.create_time "
+                                + "GROUP BY om.tenant_id",
+                        params(start, end), METRIC_ROW));
+
         log.info("[运营度量] {} 聚合完成，写入 {} 行", statDate, rows);
         return rows;
     }

@@ -256,6 +256,9 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
         // 5) 复用或新建运输任务，并写入关联
         if (task == null) {
             TaskTransport entity = new TaskTransport();
+            // 「生成运输任务」时刻即调度响应时长的终点（《55》B.1）；本表未配 MetaObjectHandler，
+            // 不显式落值会写 NULL，导致该样本在度量链被静默剔除
+            entity.setCreateTime(LocalDateTime.now());
             entity.setTripsId(dto.getTripsId());
             // FEAT-007：外协车把承运商落到任务上，供应付归集与结算（自有车为 null）
             entity.setCarrierId(dto.getCarrierId());
