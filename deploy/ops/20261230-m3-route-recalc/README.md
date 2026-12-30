@@ -88,6 +88,8 @@ BFF（web-manager DispatchOpsController）只做薄转发，operatorId 从登录
 6. **前端**：管理端「排线列表」页已支持待确认提示条、确认/驳回/手动重算与路线变更历史；
    按钮权限码 `dispatch:ops:rerun`，历史查看 `dispatch:ops:view`（沿用既有角色授权）。
 
+7. **验收**：按 `30_acceptance.md` 逐项跑（含 dev 数据准备与还原、四端点 curl、落库复核、SSE 观察、失败对照表）。
+
 ## 4. 回滚
 
 代码回滚照常（git revert）。DDL 回滚（仅在确需时执行，属破坏性操作，需人工确认）：
