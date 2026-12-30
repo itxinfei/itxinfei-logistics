@@ -160,6 +160,24 @@ xinfei:
       secret-key: ${MINIO_SECRET_KEY:minioadmin}
       bucket: ${MINIO_BUCKET:xinfei-attachments}
       public-base-url: ${MINIO_PUBLIC_BASE_URL:http://192.168.20.88:9000/xinfei-attachments}
+  # 多快递渠道（《111》§SPEC-2）。凭据一律走环境变量，默认全空 = 渠道未启用（自动回落本地渲染）
+  # 凭据齐全后再开路由：xinfei.courier.routing.{承运商}={COURIER_100}，否则所有承运商都走本地渲染
+  courier:
+    default-code: ${COURIER_DEFAULT_CODE:LOCAL_RENDER}
+    courier100:
+      endpoint: ${COURIER100_ENDPOINT:https://api.kuaidi100.com/label/order}
+      # 授权码（快递100 企业管理后台）+ 签名密钥，两者配套
+      key: ${COURIER100_KEY:}
+      secret: ${COURIER100_SECRET:}
+      # 电子面单账号：各家含义不同（顺丰=月结账号、圆通=商家代码、中通=电子面单账号）
+      partner-id: ${COURIER100_PARTNER_ID:}
+      partner-key: ${COURIER100_PARTNER_KEY:}
+      partner-secret: ${COURIER100_PARTNER_SECRET:}
+      # NON 只下单不打印 / IMAGE / HTML / CLOUD
+      print-type: ${COURIER100_PRINT_TYPE:NON}
+      # SHIPPER 寄付 / CONSIGNEE 到付 / MONTHLY 月结 / THIRDPARTY 第三方付
+      pay-type: ${COURIER100_PAY_TYPE:SHIPPER}
+      timeout-ms: ${COURIER100_TIMEOUT_MS:3000}
 
 
 

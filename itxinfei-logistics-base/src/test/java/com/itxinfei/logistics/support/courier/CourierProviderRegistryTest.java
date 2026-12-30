@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.support.courier;
 
 import com.itxinfei.logistics.config.CourierProviderProperties;
+import com.itxinfei.logistics.support.courier.courier100.Courier100Client;
 import com.itxinfei.logistics.support.courier.model.WaybillCreateRequest;
 import com.itxinfei.logistics.support.courier.model.WaybillCreateResult;
 import org.junit.jupiter.api.DisplayName;
@@ -10,6 +11,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
 
 /**
  * 渠道路由（111《111》§SPEC-4「渠道切换可配置」）。
@@ -27,7 +29,7 @@ class CourierProviderRegistryTest {
         CourierProviderProperties props = new CourierProviderProperties();
         props.getRouting().put("SF", Courier100Adapter.CODE);
         CourierProviderRegistry registry = new CourierProviderRegistry(
-                List.of(local, new Courier100Adapter(props)), props);
+                List.of(local, new Courier100Adapter(props, mock(Courier100Client.class))), props);
 
         assertEquals(Courier100Adapter.CODE, registry.resolve("SF").code());
         // 承运商 code 小写也要命中（配置大小写不敏感）
@@ -38,7 +40,7 @@ class CourierProviderRegistryTest {
     @DisplayName("承运商没配映射 → 走默认渠道（本地渲染）")
     void resolveDefault() {
         CourierProviderProperties props = new CourierProviderProperties();
-        CourierProviderRegistry registry = new CourierProviderRegistry(List.of(local, new Courier100Adapter(props)), props);
+        CourierProviderRegistry registry = new CourierProviderRegistry(List.of(local, new Courier100Adapter(props, mock(Courier100Client.class))), props);
 
         assertEquals(LocalRenderCourierProvider.CODE, registry.resolve("YTO").code());
         assertEquals(LocalRenderCourierProvider.CODE, registry.resolve(null).code());
@@ -49,7 +51,7 @@ class CourierProviderRegistryTest {
     void resolveUnregisteredFallsBack() {
         CourierProviderProperties props = new CourierProviderProperties();
         props.getRouting().put("SF", "CAINIAO");
-        CourierProviderRegistry registry = new CourierProviderRegistry(List.of(local, new Courier100Adapter(props)), props);
+        CourierProviderRegistry registry = new CourierProviderRegistry(List.of(local, new Courier100Adapter(props, mock(Courier100Client.class))), props);
 
         assertEquals(LocalRenderCourierProvider.CODE, registry.resolve("SF").code());
     }

@@ -121,7 +121,7 @@ public class WaybillServiceImpl implements IWaybillService {
 
         // 111 §SPEC-2：按承运商解析渠道取号（本地渲染渠道走本地单号；真实渠道拿号即用），
         // 取号失败只降级不阻断——面单是签收后置动作，不能因为渠道不可用把签收结果挂掉
-        String waybillNo = resolveWaybillNo(order, transportOrderNo, carrierCode);
+        String waybillNo = resolveWaybillNo(order, cargos, transportOrderNo, carrierCode);
 
         Map<String, Object> model = buildModel(order, cargos, sign, waybillNo);
         String html = htmlRenderer.render(template.getHtmlContent(), model);
@@ -322,9 +322,12 @@ public class WaybillServiceImpl implements IWaybillService {
      * <p>无论渠道成败都计量一次（失败也占了对方额度，不计量会让配额少算、晚停）；
      * 本地渲染渠道 quota=0 不会被计量。</p>
      *
-     * <p>请求体只带脱敏后的收件信息：渠道侧不需要明文，脱敏是 PI-01 的硬口径。</p>
+     * <p>请求体带两套人：脱敏值（{@code receiverName/Phone/Address}）只给本地渲染与日志；
+     * 明文（{@code *Plain}）只用于向快递公司下单——第三方必须拿真实现收寄件人，脱敏号会印错面单或被拒。
+     * 明文仅存在于请求对象内，不进日志、不进模板、不落库。</p>
      */
-    private String resolveWaybillNo(WaybillOrderView order, String transportOrderNo, String carrierCode) {
+    private String resolveWaybillNo(WaybillOrderView order, List<WaybillCargoView> cargos,
+                                    String transportOrderNo, String carrierCode) {
         String fallback = StringUtils.hasText(transportOrderNo) ? transportOrderNo : order.getOrderNo();
         // 承运商来源：调用方显式传入优先，否则取订单上的 carrier_code（111 §SPEC-2.3，2026-12-30 用户拍板落订单）
         String effectiveCarrier = StringUtils.hasText(carrierCode) ? carrierCode : order.getCarrierCode();
@@ -344,6 +347,16 @@ public class WaybillServiceImpl implements IWaybillService {
             request.setReceiverName(SensitiveMasker.maskName(order.getReceiverName()));
             request.setReceiverPhone(SensitiveMasker.maskPhone(order.getReceiverPhone()));
             request.setReceiverAddress(SensitiveMasker.maskAddress(order.getReceiverAddress()));
+            // 明文只进请求体：真实取号必须给快递公司真实现收寄件人（Courier100Adapter 日志不含这些字段）
+            request.setReceiverNamePlain(order.getReceiverName());
+            request.setReceiverPhonePlain(order.getReceiverPhone());
+            request.setReceiverAddressPlain(order.getReceiverAddress());
+            request.setSenderNamePlain(order.getSenderName());
+            request.setSenderPhonePlain(order.getSenderPhone());
+            request.setSenderAddressPlain(order.getSenderAddress());
+            request.setCargoName(cargoNameOf(cargos));
+            request.setCount(cargoCountOf(cargos));
+            request.setWeight(totalWeightOf(cargos));
             WaybillCreateResult result = provider.createWaybill(request);
             usageService.recordUsage(provider.code());
             if (result != null && result.isSuccess() && StringUtils.hasText(result.getWaybillNo())) {
@@ -419,6 +432,53 @@ public class WaybillServiceImpl implements IWaybillService {
             sb.append("；总体积").append(totalVolume.stripTrailingZeros().toPlainString()).append("m³");
         }
         return sb.toString();
+    }
+
+    /** 面单「内件品名」：取首个货物名，多品种用「等」收口（面单该栏有长度限制，不铺全文） */
+    private String cargoNameOf(List<WaybillCargoView> cargos) {
+        if (cargos == null || cargos.isEmpty()) {
+            return null;
+        }
+        int named = 0;
+        String first = null;
+        for (WaybillCargoView cargo : cargos) {
+            if (StringUtils.hasText(cargo.getName())) {
+                named++;
+                if (first == null) {
+                    first = cargo.getName().trim();
+                }
+            }
+        }
+        if (first == null) {
+            return null;
+        }
+        return named > 1 ? first + "等" : first;
+    }
+
+    /**
+     * 包裹件数：按货物行数算（不是数量求和）。
+     *
+     * <p>口径说明：{@code oms_order_cargo.quantity} 是每行数量、单位各行不同（箱/件/kg 混用），
+     * 直接求和的物理意义不成立；面单 count 指「几个包裹」，行数是最保守可解释的口径。
+     * 后续若订单补「包裹数」字段，改这里读订单值即可。</p>
+     */
+    private Integer cargoCountOf(List<WaybillCargoView> cargos) {
+        return cargos == null || cargos.isEmpty() ? 1 : cargos.size();
+    }
+
+    /** 总重量(kg)：货物行 单件重×数量 求和；全是空则返回 null，交给渠道按自身规则处理 */
+    private BigDecimal totalWeightOf(List<WaybillCargoView> cargos) {
+        if (cargos == null || cargos.isEmpty()) {
+            return null;
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        for (WaybillCargoView cargo : cargos) {
+            if (cargo.getWeight() != null) {
+                total = total.add(cargo.getWeight().multiply(BigDecimal.valueOf(
+                        cargo.getQuantity() == null ? 1 : cargo.getQuantity())));
+            }
+        }
+        return total.signum() > 0 ? total : null;
     }
 
     private String formatSignTime(WaybillSignView sign) {
