@@ -21,6 +21,18 @@ public interface IWaybillService {
     WaybillRecord generateOnDispatch(Long orderId, String transportOrderNo, Long dispatchTaskId, Long operatorId);
 
     /**
+     * 同上，额外指定承运商编码（111 §SPEC-2：按承运商路由渠道取号）。
+     *
+     * <p>默认实现忽略 carrierCode 直接走本地渲染口径，保证既有调用方与实现不受影响。</p>
+     *
+     * @param carrierCode 承运商编码（可空；空=走 {@code xinfei.courier.default-code}）
+     */
+    default WaybillRecord generateOnDispatch(Long orderId, String transportOrderNo, Long dispatchTaskId,
+                                             Long operatorId, String carrierCode) {
+        return generateOnDispatch(orderId, transportOrderNo, dispatchTaskId, operatorId);
+    }
+
+    /**
      * 打印面单：status → PRINTED(1)、print_count+1、last_print_at/last_print_by 更新。
      * pdf_url 为空时顺带补生成，保证「打印即可拿 PDF」。
      */

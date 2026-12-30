@@ -41,6 +41,14 @@ public class WaybillRecord {
     private String transportOrderNo;
 
     /**
+     * 面单/运单号（111 §SPEC-2 接入真实渠道后落渠道返回号）。
+     *
+     * <p>本地渲染渠道没有第三方单号，此值与 orderNo 相同（由 service 兜底写入），
+     * 保证面单「运单号」一栏永远有值。</p>
+     */
+    private String waybillNo;
+
+    /**
      * 派件任务ID（work_pickup_dispatch_task.id）：生成时的那次签收任务，
      * 用于回溯签名/派送员，避免同单多次派送时取错人。
      */

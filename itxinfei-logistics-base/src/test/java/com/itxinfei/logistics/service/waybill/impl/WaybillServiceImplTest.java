@@ -11,13 +11,19 @@ import com.itxinfei.logistics.entity.waybill.WaybillTemplate;
 import com.itxinfei.logistics.mapper.waybill.WaybillOrderReadMapper;
 import com.itxinfei.logistics.mapper.waybill.WaybillRecordMapper;
 import com.itxinfei.logistics.mapper.waybill.WaybillTemplateMapper;
+import com.itxinfei.logistics.service.courier.CourierUsageService;
 import com.itxinfei.logistics.service.waybill.IWaybillService;
+import com.itxinfei.logistics.support.courier.CourierProvider;
+import com.itxinfei.logistics.support.courier.CourierProviderRegistry;
+import com.itxinfei.logistics.support.courier.model.WaybillCreateRequest;
+import com.itxinfei.logistics.support.courier.model.WaybillCreateResult;
 import com.itxinfei.logistics.support.waybill.WaybillHtmlRenderer;
 import com.itxinfei.logistics.support.waybill.WaybillPdfPublisher;
 import com.itxinfei.logistics.support.waybill.WaybillQrCodeGenerator;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +32,7 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -36,6 +43,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -72,6 +81,12 @@ class WaybillServiceImplTest {
     private WaybillQrCodeGenerator qrCodeGenerator;
     @Mock
     private WaybillProperties properties;
+    @Mock
+    private CourierProviderRegistry providerRegistry;
+    @Mock
+    private CourierUsageService usageService;
+    @Mock
+    private CourierProvider localProvider;
 
     @InjectMocks
     private WaybillServiceImpl service;
@@ -95,6 +110,21 @@ class WaybillServiceImplTest {
     @AfterEach
     void clearTenant() {
         TenantContextHolder.clear();
+    }
+
+    /**
+     * 默认渠道 = 本地渲染（与生产一致）：取号结果直接沿用内部单号，不依赖任何外部服务。
+     * lenient 是因为仅「生成」类用例会走到那段代码。
+     */
+    @BeforeEach
+    void setUpLocalProvider() {
+        lenient().when(providerRegistry.resolve(any())).thenReturn(localProvider);
+        lenient().when(localProvider.code()).thenReturn("LOCAL_RENDER");
+        lenient().when(localProvider.createWaybill(any())).thenAnswer(inv -> {
+            WaybillCreateRequest req = inv.getArgument(0);
+            return WaybillCreateResult.local(StringUtils.hasText(req.getTransportOrderNo())
+                    ? req.getTransportOrderNo() : req.getOrderNo());
+        });
     }
 
     private void givenTenant(Long tenantId) {
@@ -178,6 +208,57 @@ class WaybillServiceImplTest {
         assertThrows(IllegalStateException.class,
                 () -> service.generateOnDispatch(ORDER_ID, "T123", 3003L, 2002L));
         verify(recordMapper, never()).insert(any(WaybillRecord.class));
+    }
+
+    @Test
+    @DisplayName("渠道取号成功：落渠道号、模型带 waybillNo、按渠道计量")
+    void usesChannelWaybillNoAndMeters() {
+        givenTenant(TENANT_ID);
+        when(orderReadMapper.selectOrder(ORDER_ID)).thenReturn(order());
+        when(recordMapper.selectOne(any())).thenReturn(null);
+        when(templateMapper.selectOne(any())).thenReturn(template());
+        when(orderReadMapper.selectCargos(ORDER_ID)).thenReturn(List.of());
+        when(orderReadMapper.selectSignByTask(3003L)).thenReturn(sign());
+        when(htmlRenderer.render(anyString(), any())).thenReturn("<html>masked</html>");
+        when(properties.isPdfAsync()).thenReturn(true);
+
+        CourierProvider channel = mock(CourierProvider.class);
+        when(channel.code()).thenReturn("COURIER_100");
+        when(channel.createWaybill(any())).thenReturn(WaybillCreateResult.ok("COURIER_100", "YT1234567890"));
+        when(providerRegistry.resolve("YTO")).thenReturn(channel);
+
+        service.generateOnDispatch(ORDER_ID, "T123", 3003L, 2002L, "YTO");
+
+        verify(recordMapper).insert(recordCaptor.capture());
+        assertEquals("YT1234567890", recordCaptor.getValue().getWaybillNo(), "渠道取号成功必须落渠道号");
+        verify(usageService).recordUsage("COURIER_100");
+        verify(htmlRenderer).render(anyString(), modelCaptor.capture());
+        assertEquals("YT1234567890", modelCaptor.getValue().get("waybillNo"));
+        assertEquals("WL20261226000123", modelCaptor.getValue().get("orderNo"), "orderNo 语义不变");
+    }
+
+    @Test
+    @DisplayName("渠道取号失败：回落本地单号，仍然计量（已占用渠道额度）")
+    void fallsBackToLocalNoWhenChannelFails() {
+        givenTenant(TENANT_ID);
+        when(orderReadMapper.selectOrder(ORDER_ID)).thenReturn(order());
+        when(recordMapper.selectOne(any())).thenReturn(null);
+        when(templateMapper.selectOne(any())).thenReturn(template());
+        when(orderReadMapper.selectCargos(ORDER_ID)).thenReturn(List.of());
+        when(orderReadMapper.selectSignByTask(3003L)).thenReturn(sign());
+        when(htmlRenderer.render(anyString(), any())).thenReturn("<html>masked</html>");
+        when(properties.isPdfAsync()).thenReturn(true);
+
+        CourierProvider channel = mock(CourierProvider.class);
+        when(channel.code()).thenReturn("COURIER_100");
+        when(channel.createWaybill(any())).thenReturn(WaybillCreateResult.fail("COURIER_100", "凭据未配置"));
+        when(providerRegistry.resolve("YTO")).thenReturn(channel);
+
+        service.generateOnDispatch(ORDER_ID, "T123", 3003L, 2002L, "YTO");
+
+        verify(recordMapper).insert(recordCaptor.capture());
+        assertEquals("T123", recordCaptor.getValue().getWaybillNo(), "取号失败必须回落运输单号，不能为空、不能造号");
+        verify(usageService).recordUsage("COURIER_100");
     }
 
     @Test

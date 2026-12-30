@@ -15,7 +15,12 @@ import com.itxinfei.logistics.entity.waybill.WaybillTemplate;
 import com.itxinfei.logistics.mapper.waybill.WaybillOrderReadMapper;
 import com.itxinfei.logistics.mapper.waybill.WaybillRecordMapper;
 import com.itxinfei.logistics.mapper.waybill.WaybillTemplateMapper;
+import com.itxinfei.logistics.service.courier.CourierUsageService;
 import com.itxinfei.logistics.service.waybill.IWaybillService;
+import com.itxinfei.logistics.support.courier.CourierProvider;
+import com.itxinfei.logistics.support.courier.CourierProviderRegistry;
+import com.itxinfei.logistics.support.courier.model.WaybillCreateRequest;
+import com.itxinfei.logistics.support.courier.model.WaybillCreateResult;
 import com.itxinfei.logistics.support.waybill.WaybillHtmlRenderer;
 import com.itxinfei.logistics.support.waybill.WaybillPdfPublisher;
 import com.itxinfei.logistics.support.waybill.WaybillQrCodeGenerator;
@@ -52,6 +57,8 @@ public class WaybillServiceImpl implements IWaybillService {
     private final WaybillPdfPublisher pdfPublisher;
     private final WaybillQrCodeGenerator qrCodeGenerator;
     private final WaybillProperties properties;
+    private final CourierProviderRegistry providerRegistry;
+    private final CourierUsageService usageService;
 
     public WaybillServiceImpl(WaybillRecordMapper recordMapper,
                               WaybillTemplateMapper templateMapper,
@@ -59,7 +66,9 @@ public class WaybillServiceImpl implements IWaybillService {
                               WaybillHtmlRenderer htmlRenderer,
                               WaybillPdfPublisher pdfPublisher,
                               WaybillQrCodeGenerator qrCodeGenerator,
-                              WaybillProperties properties) {
+                              WaybillProperties properties,
+                              CourierProviderRegistry providerRegistry,
+                              CourierUsageService usageService) {
         this.recordMapper = recordMapper;
         this.templateMapper = templateMapper;
         this.orderReadMapper = orderReadMapper;
@@ -67,11 +76,20 @@ public class WaybillServiceImpl implements IWaybillService {
         this.pdfPublisher = pdfPublisher;
         this.qrCodeGenerator = qrCodeGenerator;
         this.properties = properties;
+        this.providerRegistry = providerRegistry;
+        this.usageService = usageService;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public WaybillRecord generateOnDispatch(Long orderId, String transportOrderNo, Long dispatchTaskId, Long operatorId) {
+        return generateOnDispatch(orderId, transportOrderNo, dispatchTaskId, operatorId, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public WaybillRecord generateOnDispatch(Long orderId, String transportOrderNo, Long dispatchTaskId,
+                                            Long operatorId, String carrierCode) {
         Long tenantId = TenantContextHolder.getTenantId();
         WaybillOrderView order = orderReadMapper.selectOrder(orderId);
         if (order == null) {
@@ -99,7 +117,11 @@ public class WaybillServiceImpl implements IWaybillService {
             sign = orderReadMapper.selectSign(orderId);
         }
 
-        Map<String, Object> model = buildModel(order, cargos, sign);
+        // 111 §SPEC-2：按承运商解析渠道取号（本地渲染渠道走本地单号；真实渠道拿号即用），
+        // 取号失败只降级不阻断——面单是签收后置动作，不能因为渠道不可用把签收结果挂掉
+        String waybillNo = resolveWaybillNo(order, transportOrderNo, carrierCode);
+
+        Map<String, Object> model = buildModel(order, cargos, sign, waybillNo);
         String html = htmlRenderer.render(template.getHtmlContent(), model);
 
         WaybillRecord record = new WaybillRecord();
@@ -107,6 +129,8 @@ public class WaybillServiceImpl implements IWaybillService {
         record.setOrderId(orderId);
         record.setOrderNo(order.getOrderNo());
         record.setTransportOrderNo(StringUtils.hasText(transportOrderNo) ? transportOrderNo : null);
+        // 运单号：渠道拿号成功即落渠道号；渠道失败/未配置则回落本地单号，保证面单「运单号」不缺值（111 §SPEC-2.3）
+        record.setWaybillNo(waybillNo);
         record.setDispatchTaskId(dispatchTaskId);
         record.setTemplateId(template.getId());
         record.setStatus(WaybillRecord.STATUS_UNPRINTED);
@@ -273,9 +297,53 @@ public class WaybillServiceImpl implements IWaybillService {
     /**
      * 组装渲染模型（全部脱敏）。key 与 waybill_template.html_content 占位符一一对应。
      */
-    private Map<String, Object> buildModel(WaybillOrderView order, List<WaybillCargoView> cargos, WaybillSignView sign) {
+    /**
+     * 解析运单号（111 §SPEC-2.3）：渠道拿号 → 渠道号；渠道失败/未配 → 本地单号（运输单号优先，其次订单号）。
+     *
+     * <p>无论渠道成败都计量一次（失败也占了对方额度，不计量会让配额少算、晚停）；
+     * 本地渲染渠道 quota=0 不会被计量。</p>
+     *
+     * <p>请求体只带脱敏后的收件信息：渠道侧不需要明文，脱敏是 PI-01 的硬口径。</p>
+     */
+    private String resolveWaybillNo(WaybillOrderView order, String transportOrderNo, String carrierCode) {
+        String fallback = StringUtils.hasText(transportOrderNo) ? transportOrderNo : order.getOrderNo();
+        CourierProvider provider;
+        try {
+            provider = providerRegistry.resolve(carrierCode);
+        } catch (Exception e) {
+            log.error("[面单] 解析快递渠道失败，回落本地单号 {}: orderNo={}", fallback, order.getOrderNo(), e);
+            return fallback;
+        }
+        try {
+            WaybillCreateRequest request = new WaybillCreateRequest();
+            request.setOrderId(order.getOrderId());
+            request.setOrderNo(order.getOrderNo());
+            request.setTransportOrderNo(transportOrderNo);
+            request.setCarrierCode(carrierCode);
+            request.setReceiverName(SensitiveMasker.maskName(order.getReceiverName()));
+            request.setReceiverPhone(SensitiveMasker.maskPhone(order.getReceiverPhone()));
+            request.setReceiverAddress(SensitiveMasker.maskAddress(order.getReceiverAddress()));
+            WaybillCreateResult result = provider.createWaybill(request);
+            usageService.recordUsage(provider.code());
+            if (result != null && result.isSuccess() && StringUtils.hasText(result.getWaybillNo())) {
+                log.info("[面单] 渠道[{}]取号成功: orderNo={}, waybillNo={}",
+                        provider.code(), order.getOrderNo(), result.getWaybillNo());
+                return result.getWaybillNo();
+            }
+            log.warn("[面单] 渠道[{}]未取到号，回落本地单号 {}: orderNo={}, reason={}",
+                    provider.code(), fallback, order.getOrderNo(), result == null ? "无响应" : result.getReason());
+        } catch (Exception e) {
+            log.error("[面单] 渠道[{}]取号异常，回落本地单号 {}: orderNo={}",
+                    provider.code(), fallback, order.getOrderNo(), e);
+        }
+        return fallback;
+    }
+
+    private Map<String, Object> buildModel(WaybillOrderView order, List<WaybillCargoView> cargos,
+                                           WaybillSignView sign, String waybillNo) {
         Map<String, Object> model = new HashMap<>(16);
         model.put("orderNo", safe(order.getOrderNo()));
+        model.put("waybillNo", safe(waybillNo));
         model.put("senderName", SensitiveMasker.maskName(order.getSenderName()));
         model.put("senderPhone", SensitiveMasker.maskPhone(order.getSenderPhone()));
         model.put("senderAddress", SensitiveMasker.maskAddress(order.getSenderAddress()));
