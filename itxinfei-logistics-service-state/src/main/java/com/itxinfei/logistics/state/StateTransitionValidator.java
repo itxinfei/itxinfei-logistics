@@ -2,6 +2,7 @@ package com.itxinfei.logistics.state;
 
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.enums.OrderStatusTransitions;
+import com.itxinfei.logistics.enums.PayRefundApplyStatus;
 import com.itxinfei.logistics.enums.exception.ComplaintStatus;
 import com.itxinfei.logistics.enums.exception.ExceptionClaimStatus;
 import com.itxinfei.logistics.enums.finance.FreightApprovalStatus;
@@ -101,6 +102,15 @@ public class StateTransitionValidator {
      */
     private static final Map<Integer, Set<Integer>> FREIGHT_APPROVAL_TRANSITIONS = new HashMap<>();
 
+    /**
+     * 退款申请单状态流转图（PAY-03 两级审批登记态，《137》§四）
+     *
+     * <p>PENDING_FIRST(1) → PENDING_FINAL(2) / REJECTED(4) / CANCELLED(5)；
+     * PENDING_FINAL(2) → APPROVED(3) / REJECTED(4) / CANCELLED(5)；
+     * APPROVED(3) → REFUND_RECORDED(6)；4/5/6 为终态。倒退/跳变一律拒绝。</p>
+     */
+    private static final Map<Integer, Set<Integer>> PAY_REFUND_APPLY_TRANSITIONS = new HashMap<>();
+
     static {
         // 初始化运单状态流转规则（状态维度与调度状态维度分离，避免 code 冲突）
         initTransportOrderStatusTransitions();
@@ -124,6 +134,9 @@ public class StateTransitionValidator {
         // 初始化运费审批单状态流转规则（卡 H-4）
         initFreightApprovalTransitions();
 
+        // 初始化退款申请单状态流转规则（PAY-03，《137》）
+        initPayRefundApplyTransitions();
+
         // 全部流转图对外只读：防止调用方拿到内部可变 Set 后改坏唯一的状态机真源（R-state-002）
         TRANSPORT_ORDER_STATUS_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
         TRANSPORT_ORDER_SCHEDULING_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
@@ -133,6 +146,7 @@ public class StateTransitionValidator {
         EXCEPTION_CLAIM_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
         COMPLAINT_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
         FREIGHT_APPROVAL_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
+        PAY_REFUND_APPLY_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
     }
 
     /**
@@ -372,6 +386,35 @@ public class StateTransitionValidator {
         FREIGHT_APPROVAL_TRANSITIONS.put(FreightApprovalStatus.APPROVED.getCode(), Collections.emptySet());
         FREIGHT_APPROVAL_TRANSITIONS.put(FreightApprovalStatus.REJECTED.getCode(), Collections.emptySet());
         FREIGHT_APPROVAL_TRANSITIONS.put(FreightApprovalStatus.WITHDRAWN.getCode(), Collections.emptySet());
+    }
+
+    /**
+     * 初始化退款申请单状态流转规则（PAY-03，《137》§四）
+     */
+    private static void initPayRefundApplyTransitions() {
+        // 待初审 → 待终审 / 已驳回 / 已作废
+        PAY_REFUND_APPLY_TRANSITIONS.put(PayRefundApplyStatus.PENDING_FIRST.getStatus(), new HashSet<>(Arrays.asList(
+                PayRefundApplyStatus.PENDING_FINAL.getStatus(),
+                PayRefundApplyStatus.REJECTED.getStatus(),
+                PayRefundApplyStatus.CANCELLED.getStatus()
+        )));
+
+        // 待终审 → 审批通过 / 已驳回 / 已作废
+        PAY_REFUND_APPLY_TRANSITIONS.put(PayRefundApplyStatus.PENDING_FINAL.getStatus(), new HashSet<>(Arrays.asList(
+                PayRefundApplyStatus.APPROVED.getStatus(),
+                PayRefundApplyStatus.REJECTED.getStatus(),
+                PayRefundApplyStatus.CANCELLED.getStatus()
+        )));
+
+        // 审批通过 → 已完成（登记线下退款）
+        PAY_REFUND_APPLY_TRANSITIONS.put(PayRefundApplyStatus.APPROVED.getStatus(), new HashSet<>(Collections.singletonList(
+                PayRefundApplyStatus.REFUND_RECORDED.getStatus()
+        )));
+
+        // 已驳回、已作废、已完成 → 终态（禁止回退，需要重开就新发起一单）
+        PAY_REFUND_APPLY_TRANSITIONS.put(PayRefundApplyStatus.REJECTED.getStatus(), Collections.emptySet());
+        PAY_REFUND_APPLY_TRANSITIONS.put(PayRefundApplyStatus.CANCELLED.getStatus(), Collections.emptySet());
+        PAY_REFUND_APPLY_TRANSITIONS.put(PayRefundApplyStatus.REFUND_RECORDED.getStatus(), Collections.emptySet());
     }
 
     /**
@@ -716,5 +759,44 @@ public class StateTransitionValidator {
      */
     public Set<Integer> getAllowedNextComplaintStatuses(Integer currentStatus) {
         return COMPLAINT_TRANSITIONS.getOrDefault(currentStatus, Collections.emptySet());
+    }
+
+    /**
+     * 校验退款申请单状态流转是否合法（PAY-03，《137》§四）
+     *
+     * @param currentStatus 当前状态（PayRefundApplyStatus.status）
+     * @param targetStatus  目标状态（PayRefundApplyStatus.status）
+     * @return 是否允许流转
+     */
+    public boolean validatePayRefundApplyTransition(Integer currentStatus, Integer targetStatus) {
+        if (currentStatus == null || targetStatus == null) {
+            log.warn("退款申请单状态校验失败：状态值不能为空");
+            return false;
+        }
+
+        Set<Integer> allowedTransitions = PAY_REFUND_APPLY_TRANSITIONS.get(currentStatus);
+        if (allowedTransitions == null) {
+            log.warn("退款申请单状态校验失败：当前状态[{}]不存在或为终态", currentStatus);
+            return false;
+        }
+
+        boolean allowed = allowedTransitions.contains(targetStatus);
+        if (!allowed) {
+            log.warn("退款申请单状态流转非法：当前状态[{}]不能流转到目标状态[{}]",
+                    PayRefundApplyStatus.getEnumByStatus(currentStatus),
+                    PayRefundApplyStatus.getEnumByStatus(targetStatus));
+        }
+
+        return allowed;
+    }
+
+    /**
+     * 获取退款申请单允许的下一个状态（不可变集合）
+     *
+     * @param currentStatus 当前状态
+     * @return 允许的下一个状态集合（不可变）
+     */
+    public Set<Integer> getAllowedNextPayRefundApplyStatuses(Integer currentStatus) {
+        return PAY_REFUND_APPLY_TRANSITIONS.getOrDefault(currentStatus, Collections.emptySet());
     }
 }

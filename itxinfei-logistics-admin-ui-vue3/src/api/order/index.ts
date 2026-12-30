@@ -334,15 +334,11 @@ const OrderAPI = {
     });
   },
   /**
-   * 退款（PAY-03）：经 BFF 转发 oms，按原支付渠道退回；
-   * 仅「已支付」单可退，并发抢占 / 失败回滚由后端保证，前端不做金额与次数限制。
+   * 退款入口已迁至 `@/api/orderRefund`（PAY-03 两级审批登记态，《137》）：
+   * 真实支付通道挂起期间不再有「一键退款」，订单页按钮改为「发起退款申请」。
+   * 本文件刻意保留旧 `refund`（渠道原路退回）会形成两套退款口径，故移除；
+   * 真实通道解冻后由 pay-manager 的既有端点承担。
    */
-  refund(id: string) {
-    return request<unknown, void>({
-      url: `/api/manager/pay-manager/refund/${id}`,
-      method: "post",
-    });
-  },
   /**
    * 改价（服务端按订单地址+货物 Drools 重算运费，FR-75 决策留痕）
    * @param reasonEnum 枚举白名单：COST_CORRECTION/QUOTATION_ERROR/CUSTOMER_DISCOUNT

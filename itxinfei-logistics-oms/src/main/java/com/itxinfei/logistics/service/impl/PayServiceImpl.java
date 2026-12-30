@@ -503,6 +503,59 @@ public class PayServiceImpl implements IPayService {
     }
 
     /**
+     * 登记线下退款完成（PAY-03 登记态，《137》§七）——**不调用任何支付渠道 API**。
+     *
+     * <p>与 {@link #refund(String)} 的差别：本方法只做本地两写（支付单置已退款 + 订单联动已退款），
+     * 且收进同一个短事务，消除「支付单已退、订单未同步」的半更新窗口。用于真实通道挂起期间
+     * （D-65 + Q-X46）的线下退款登记，界面与文档一律表述为「线下退款已登记」，不得写成资金已退回。</p>
+     *
+     * <p>并发口径：仅当支付单当前为「已支付」才置为「已退款」（条件更新 CAS），影响行数 0 即拒绝，
+     * 避免与渠道退款链（{@link #refund(String)}）或另一笔登记互相覆盖。</p>
+     */
+    @Override
+    public boolean recordOfflineRefund(PaymentOrder paymentOrder, BigDecimal actualAmount, Long operator) {
+        if (paymentOrder == null || paymentOrder.getId() == null || paymentOrder.getOrderId() == null) {
+            log.warn("[支付] 线下退款登记失败：支付单参数不全");
+            return false;
+        }
+
+        PaymentOrder done = new PaymentOrder();
+        done.setId(paymentOrder.getId());
+        done.setStatus(PaymentOrder.STATUS_REFUNDED);
+        done.setUpdateTime(LocalDateTime.now());
+        LambdaUpdateWrapper<PaymentOrder> doneWrapper = new LambdaUpdateWrapper<>();
+        doneWrapper.eq(PaymentOrder::getId, paymentOrder.getId())
+                .eq(PaymentOrder::getStatus, PaymentOrder.STATUS_PAID);
+
+        Boolean localDone = txTemplate().execute(status -> {
+            int rows = paymentOrderMapper.update(done, doneWrapper);
+            if (rows <= 0) {
+                // 支付单已非「已支付」（被渠道退款链或并发登记处理）：回滚本次本地写
+                status.setRollbackOnly();
+                return Boolean.FALSE;
+            }
+            // 联动订单支付状态：仅当订单当前仍为「已支付」才置已退款，避免覆盖其它支付状态
+            Order orderUpdate = new Order();
+            orderUpdate.setId(paymentOrder.getOrderId());
+            orderUpdate.setPaymentStatus(OrderPaymentStatus.REFUNDED.getStatus());
+            LambdaUpdateWrapper<Order> orderWrapper = new LambdaUpdateWrapper<>();
+            orderWrapper.eq(Order::getId, paymentOrder.getOrderId())
+                    .eq(Order::getPaymentStatus, OrderPaymentStatus.PAID.getStatus());
+            orderService.update(orderUpdate, orderWrapper);
+            return Boolean.TRUE;
+        });
+
+        if (!Boolean.TRUE.equals(localDone)) {
+            log.warn("[支付] 线下退款登记失败：支付单非已支付或已被并发改动，需人工核对: payId={}, orderId={}",
+                    paymentOrder.getId(), paymentOrder.getOrderId());
+            return false;
+        }
+        log.info("[支付] 线下退款登记成功（登记态，未调用渠道）: payId={}, orderId={}, actualAmount={}, operator={}",
+                paymentOrder.getId(), paymentOrder.getOrderId(), actualAmount, operator);
+        return true;
+    }
+
+    /**
      * 按渠道编码解析渠道实现
      *
      * @param channelCode 渠道编码

@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.state;
 
 import com.itxinfei.logistics.enums.OrderStatus;
+import com.itxinfei.logistics.enums.PayRefundApplyStatus;
 import com.itxinfei.logistics.enums.exception.ComplaintStatus;
 import com.itxinfei.logistics.enums.exception.ExceptionClaimStatus;
 import com.itxinfei.logistics.enums.loadplan.LoadPlanStatus;
@@ -479,5 +480,95 @@ public class StateTransitionValidatorTest {
         assertEquals(0, validator.getAllowedNextComplaintStatuses(ComplaintStatus.CLOSED.getCode()).size());
         assertEquals(0, validator.getAllowedNextComplaintStatuses(ComplaintStatus.REJECTED.getCode()).size());
         assertEquals(0, validator.getAllowedNextComplaintStatuses(999999).size());
+    }
+
+    // ==================== 退款申请两级审批状态机（PAY-03《137》§四） ====================
+
+    @Test
+    public void testPayRefundApplyNormalFlow() {
+        Integer pendingFirst = PayRefundApplyStatus.PENDING_FIRST.getStatus();
+        Integer pendingFinal = PayRefundApplyStatus.PENDING_FINAL.getStatus();
+        Integer approved = PayRefundApplyStatus.APPROVED.getStatus();
+        Integer recorded = PayRefundApplyStatus.REFUND_RECORDED.getStatus();
+
+        // 待初审 → 待终审 → 审批通过 → 已完成（线下退款已登记）
+        assertTrue(validator.validatePayRefundApplyTransition(pendingFirst, pendingFinal));
+        assertTrue(validator.validatePayRefundApplyTransition(pendingFinal, approved));
+        assertTrue(validator.validatePayRefundApplyTransition(approved, recorded));
+    }
+
+    @Test
+    public void testPayRefundApplyRejectAndCancelBranches() {
+        Integer pendingFirst = PayRefundApplyStatus.PENDING_FIRST.getStatus();
+        Integer pendingFinal = PayRefundApplyStatus.PENDING_FINAL.getStatus();
+        Integer rejected = PayRefundApplyStatus.REJECTED.getStatus();
+        Integer cancelled = PayRefundApplyStatus.CANCELLED.getStatus();
+
+        // 两级均可驳回；两级均可作废（撤回在途申请）
+        assertTrue(validator.validatePayRefundApplyTransition(pendingFirst, rejected));
+        assertTrue(validator.validatePayRefundApplyTransition(pendingFinal, rejected));
+        assertTrue(validator.validatePayRefundApplyTransition(pendingFirst, cancelled));
+        assertTrue(validator.validatePayRefundApplyTransition(pendingFinal, cancelled));
+    }
+
+    @Test
+    public void testPayRefundApplyIllegalJumpRejected() {
+        Integer pendingFirst = PayRefundApplyStatus.PENDING_FIRST.getStatus();
+        Integer approved = PayRefundApplyStatus.APPROVED.getStatus();
+        Integer recorded = PayRefundApplyStatus.REFUND_RECORDED.getStatus();
+
+        // 待初审直跳审批通过：跳过终审，必须拦截（禁止单人一键通过）
+        assertFalse(validator.validatePayRefundApplyTransition(pendingFirst, approved));
+        // 待初审直跳已完成：跳过终审与登记，必须拦截
+        assertFalse(validator.validatePayRefundApplyTransition(pendingFirst, recorded));
+        // 审批通过后不得倒回任一审级
+        assertFalse(validator.validatePayRefundApplyTransition(approved, pendingFirst));
+        assertFalse(validator.validatePayRefundApplyTransition(approved,
+                PayRefundApplyStatus.PENDING_FINAL.getStatus()));
+    }
+
+    @Test
+    public void testPayRefundApplyTerminalStatesLocked() {
+        Integer recorded = PayRefundApplyStatus.REFUND_RECORDED.getStatus();
+        Integer rejected = PayRefundApplyStatus.REJECTED.getStatus();
+        Integer cancelled = PayRefundApplyStatus.CANCELLED.getStatus();
+
+        // 三个终态不可流出
+        assertFalse(validator.validatePayRefundApplyTransition(recorded,
+                PayRefundApplyStatus.APPROVED.getStatus()));
+        assertFalse(validator.validatePayRefundApplyTransition(rejected,
+                PayRefundApplyStatus.PENDING_FIRST.getStatus()));
+        assertFalse(validator.validatePayRefundApplyTransition(cancelled,
+                PayRefundApplyStatus.PENDING_FINAL.getStatus()));
+    }
+
+    @Test
+    public void testPayRefundApplyNullAndUnknownRejected() {
+        assertFalse(validator.validatePayRefundApplyTransition(null,
+                PayRefundApplyStatus.PENDING_FINAL.getStatus()));
+        assertFalse(validator.validatePayRefundApplyTransition(
+                PayRefundApplyStatus.PENDING_FIRST.getStatus(), null));
+        assertFalse(validator.validatePayRefundApplyTransition(999999,
+                PayRefundApplyStatus.APPROVED.getStatus()));
+    }
+
+    @Test
+    public void testGetAllowedNextPayRefundApplyStatuses() {
+        Set<Integer> fromPendingFirst = validator.getAllowedNextPayRefundApplyStatuses(
+                PayRefundApplyStatus.PENDING_FIRST.getStatus());
+        assertEquals(3, fromPendingFirst.size());
+        assertTrue(fromPendingFirst.contains(PayRefundApplyStatus.PENDING_FINAL.getStatus()));
+        assertTrue(fromPendingFirst.contains(PayRefundApplyStatus.REJECTED.getStatus()));
+        assertTrue(fromPendingFirst.contains(PayRefundApplyStatus.CANCELLED.getStatus()));
+
+        Set<Integer> fromApproved = validator.getAllowedNextPayRefundApplyStatuses(
+                PayRefundApplyStatus.APPROVED.getStatus());
+        assertEquals(1, fromApproved.size());
+        assertTrue(fromApproved.contains(PayRefundApplyStatus.REFUND_RECORDED.getStatus()));
+
+        // 终态与未知状态返回空集合而非异常
+        assertEquals(0, validator.getAllowedNextPayRefundApplyStatuses(
+                PayRefundApplyStatus.REFUND_RECORDED.getStatus()).size());
+        assertEquals(0, validator.getAllowedNextPayRefundApplyStatuses(999999).size());
     }
 }

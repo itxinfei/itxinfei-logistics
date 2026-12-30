@@ -156,9 +156,8 @@
                         v-if="canRefund(scope.row as OrderRecord)"
                         command="refund"
                         v-hasPerm="'order:refund'"
-                        :disabled="refundingId === scope.row.id"
                       >
-                        退款
+                        发起退款申请
                       </el-dropdown-item>
                       <el-dropdown-item v-if="canReprice(scope.row.status)" command="reprice">改价</el-dropdown-item>
                       <el-dropdown-item
@@ -381,10 +380,9 @@
             v-if="detail && canRefund(detail)"
             v-hasPerm="'order:refund'"
             type="danger"
-            :loading="refundingId === detail.id"
-            @click="handleRefund(detail)"
+            @click="openRefund(detail)"
           >
-            退款
+            发起退款申请
           </el-button>
           <el-button
             v-if="detail && canReprice(detail.status)"
@@ -691,6 +689,9 @@
     </el-dialog>
 
     <OrderImportDialog v-model="importVisible" @import-success="handleSearch" />
+
+    <!-- 发起退款申请（PAY-03 两级审批登记态，提交走 /api/manager/pay-refund/submit） -->
+    <RefundSubmitDialog v-model="refundVisible" :order="refundOrder" @submitted="handleRefundSubmitted" />
   </div>
 </template>
 
@@ -717,6 +718,7 @@ import CargoPanel from "./components/CargoPanel.vue";
 import OrderFeePanel from "./components/OrderFeePanel.vue";
 import ShareLinkDialog from "./components/ShareLinkDialog.vue";
 import OrderImportDialog from "./components/OrderImportDialog.vue";
+import RefundSubmitDialog from "./components/RefundSubmitDialog.vue";
 import { useIsMobile } from "@/layouts/composables/useLayoutDevice";
 import { TransportOrderStatus, SchedulingStatus } from "@/api/transport-order";
 import {
@@ -1003,7 +1005,7 @@ async function handleRowCommand(command: string, row: OrderRecord) {
   if (command === "cargo") goCargo(row);
   else if (command === "share") openShare(row);
   else if (command === "pay") await handlePay(row);
-  else if (command === "refund") await handleRefund(row);
+  else if (command === "refund") openRefund(row);
   else if (command === "reprice") openReprice(row);
   else if (command === "cancel") await handleCancel(row);
 }
@@ -1045,34 +1047,24 @@ async function handlePay(row: OrderRecord) {
   }
 }
 
-const refundingId = ref<string>();
+const refundVisible = ref(false);
+const refundOrder = ref<OrderRecord>();
 
 /**
- * 退款（PAY-03）：按原支付渠道原路退回。
- * 只对已付且未取消的单显示；退款成功后支付状态变「已退款」，由 loadList/openDetail 回读真实值。
+ * 发起退款申请（PAY-03）：登记态两级审批，真实支付通道挂起期不直接退款。
+ * 只对已付且未取消的单显示；金额上限、在途校验、冲正前置均由后端判定。
  */
-async function handleRefund(row: OrderRecord) {
-  try {
-    await ElMessageBox.confirm(
-      `确认对订单 ${row.id} 发起退款 ¥${row.amount ?? "-"}？款项将按原支付渠道退回，退款后不可撤销。`,
-      "退款",
-      { confirmButtonText: "确认退款", cancelButtonText: "取消", type: "warning" }
-    );
-  } catch {
-    return;
-  }
-  refundingId.value = row.id;
-  try {
-    await OrderAPI.refund(row.id);
-    ElMessage.success("退款成功");
-    loadList();
-    if (detailVisible.value && detail.value?.id === row.id) {
-      openDetail(row);
-    }
-  } catch {
-    // 失败已由拦截器统一提示（含「支付单未支付或已处理」等后端拒绝原因）
-  } finally {
-    refundingId.value = undefined;
+function openRefund(row: OrderRecord) {
+  refundOrder.value = row;
+  refundVisible.value = true;
+}
+
+/** 提交成功后刷新列表与详情，保证支付状态/退款台账一致 */
+async function handleRefundSubmitted() {
+  await loadList();
+  const current = detail.value;
+  if (detailVisible.value && current && refundOrder.value && current.id === refundOrder.value.id) {
+    await openDetail(current);
   }
 }
 

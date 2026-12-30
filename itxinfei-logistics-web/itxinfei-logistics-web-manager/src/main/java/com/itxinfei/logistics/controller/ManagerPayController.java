@@ -23,6 +23,10 @@ import org.springframework.web.bind.annotation.RestController;
  * 并发抢占、失败回滚重试都在 oms 事务里，BFF 不做二次校验、不缓存结果。</p>
  *
  * <p>权限码 {@code order:refund}（sys_menu 挂在订单管理 210 下）。</p>
+ *
+ * <p>⚠️ <b>挂起期口径</b>（D-65 + Q-X46）：真实支付通道挂起期间，业务侧一律走
+ * {@link ManagerPayRefundController}（{@code /api/manager/pay-refund/**}）的两级审批登记态，
+ * 本端点保留给真实通道解冻后的渠道原路退回，不要在登记态流程里复用。</p>
  */
 @RestController
 @RequestMapping("pay-manager")
