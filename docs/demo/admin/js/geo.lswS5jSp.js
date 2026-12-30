@@ -1,0 +1,1 @@
+import{w as e}from"./index.BwU7GSiO.js";var t=`/api/geo`,n={drivingRoute(n){return e({url:`${t}/route`,method:`get`,params:n})},drivingRouteBatch(n,r=3){return e({url:`${t}/driving-route/batch`,method:`post`,data:n,params:{precision:r}})}};export{n as t};
