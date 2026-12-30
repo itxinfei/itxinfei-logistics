@@ -27,6 +27,8 @@ import com.itxinfei.logistics.support.waybill.WaybillQrCodeGenerator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -150,18 +152,35 @@ public class WaybillServiceImpl implements IWaybillService {
 
     /**
      * 异步发布 PDF 任务；异步关闭（联调开关）时同步兜底，仍失败不影响已落库的签收结果。
+     *
+     * <p><b>必须等事务提交后再发</b>（2026-12-30 修）：异步线程是另一个连接、另一个事务，
+     * 看不到本事务未提交的 waybill_record，提前发布会打「记录不存在，跳过 PDF 生成」——
+     * 面单生成了但 PDF 永远不出来，只能等补偿任务捞。同步分支同样挪到提交后（语义一致）。</p>
      */
     private void publishPdf(WaybillRecord record) {
-        try {
-            if (properties.isPdfAsync()) {
-                pdfPublisher.publishAsync(record.getId(), record.getTenantId());
-            } else {
-                // 联调开关：同步出 PDF，便于一条命令看到结果（性能换可观测性）
-                pdfPublisher.renderAndUpload(record.getId());
+        Runnable publish = () -> {
+            try {
+                if (properties.isPdfAsync()) {
+                    pdfPublisher.publishAsync(record.getId(), record.getTenantId());
+                } else {
+                    // 联调开关：同步出 PDF，便于一条命令看到结果（性能换可观测性）
+                    pdfPublisher.renderAndUpload(record.getId());
+                }
+            } catch (Exception e) {
+                // 线程池满/未装配等：不抛给签收链路，留补偿任务兜底
+                log.error("[面单] 提交 PDF 任务失败，留待补偿: recordId={}, reason={}", record.getId(), e.getMessage());
             }
-        } catch (Exception e) {
-            // 线程池满/未装配等：不抛给签收链路，留补偿任务兜底
-            log.error("[面单] 提交异步 PDF 任务失败，留待补偿: recordId={}, reason={}", record.getId(), e.getMessage());
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    publish.run();
+                }
+            });
+        } else {
+            // 无事务上下文（单测/内部直调）：直接执行，行为与旧版一致
+            publish.run();
         }
     }
 
