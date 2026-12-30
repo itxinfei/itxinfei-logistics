@@ -220,6 +220,22 @@ public class OrderDTO implements Serializable {
     private String pickupCode;
 
     /**
+     * 取件时段开始时间（C24 / 卡 A-2）：HH:mm，与 pickupEndTime 成对出现；
+     * 由服务端按字典 pickup_time_slot 归一为 pickupTimeSlot。
+     */
+    private String pickupStartTime;
+
+    /**
+     * 取件时段结束时间（C24 / 卡 A-2）：HH:mm，须晚于 pickupStartTime（同一天内）。
+     */
+    private String pickupEndTime;
+
+    /**
+     * 取件时段 code（C24 / 卡 A-2）：归一结果回显（字典 value，如 08-10），空=未选时段。
+     */
+    private String pickupTimeSlot;
+
+    /**
      * 到件通知状态 0=已通知 1=7天提醒 2=14天提醒 3=退回触发 4=已核销（A-6 /《108》§4.3）
      */
     private Integer pickupNoticeStatus;

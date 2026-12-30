@@ -33,7 +33,9 @@ import com.itxinfei.logistics.service.IRateCardService;
 import com.itxinfei.logistics.service.IOrderFeeService;
 import com.itxinfei.logistics.service.IOrderService;
 import com.itxinfei.logistics.service.ISettlementOutboxService;
+import com.itxinfei.logistics.service.ITimeSlotChargeService;
 import com.itxinfei.logistics.service.SettlementService;
+import com.itxinfei.logistics.service.support.PickupTimeSlotResolver;
 import com.itxinfei.logistics.service.dto.PickupVerifyCmd;
 import com.itxinfei.logistics.service.dto.RateCardPriceResult;
 import com.itxinfei.logistics.common.utils.PageQuery;
@@ -131,6 +133,15 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     // R2 业务指标埋点：下单/自提/妥投计数（MeterRegistry 经 actuator 自动装配，见 OrderMetrics）
     @Autowired
     private com.itxinfei.logistics.metrics.OrderMetrics orderMetrics;
+
+    // C24 / 卡 A-2：取件时段归一（自由时间窗 → 字典 pickup_time_slot 的 value），
+    // 下单/改单入口共用；无档位命中抛 400，字典缺失降级放行
+    @Autowired
+    private PickupTimeSlotResolver pickupTimeSlotResolver;
+
+    // C24 / 卡 A-2：取件核销（9→10）事务提交后生成待审时段费（fail-open，失败不回滚核销）
+    @Autowired
+    private ITimeSlotChargeService timeSlotChargeService;
 
     /**
      * 修改订单（重写以接入状态流转校验）
@@ -277,6 +288,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         }
         // DTO（String）转实体（Long/Integer），currentAgencyId→currentOrgId
         Order order = orderConverter.toEntity(orderDTO);
+        // C24 / 卡 A-2：自由时间窗归一到字典档位（事务外、写库前）
+        // 字典缺失→降级放行(null)；已配置但无档位命中→抛 400 拒绝下单
+        order.setPickupTimeSlot(pickupTimeSlotResolver.resolve(
+                orderDTO.getPickupStartTime(), orderDTO.getPickupEndTime()));
         // toEntity 之后再设置，确保预计到达时间不被空值覆盖
         order.setEstimatedArrivalTime(LocalDateTime.now().plus(2, ChronoUnit.DAYS));
         order.setAmount(new BigDecimal(map.get("amount").toString()));
@@ -598,6 +613,31 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         // K1：取件核销 → 网点库存 -1（已签收的幂等分支在上面 return，不会重复登记）
         outletStockOutboxService.publish(order.getPickupOrgId(), -1);
         orderMetrics.recordPickupVerify();
+
+        // C24 / 卡 A-2：取件核销（9→10）事务提交后生成待审时段费（bill_no=TS{订单id} 幂等）；
+        // 服务内部 fail-open，异常只记日志，不回滚核销主流程
+        publishTimeSlotChargeAfterCommit(order.getId(), verifierId);
+    }
+
+    /**
+     * 事务提交后触发生成时段费（C24 / 卡 A-2）：无事务上下文时立即执行。
+     *
+     * @param orderId    订单ID
+     * @param verifierId 核销操作人（String 遗留口径，可空；客户自取时为空）
+     */
+    private void publishTimeSlotChargeAfterCommit(Long orderId, String verifierId) {
+        Runnable charge = () -> timeSlotChargeService.chargeOnPickupVerify(
+                orderId, IdUtils.parseOrNull(verifierId));
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    charge.run();
+                }
+            });
+        } else {
+            charge.run();
+        }
     }
 
     /**

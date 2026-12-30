@@ -28,6 +28,7 @@ import com.itxinfei.logistics.service.IDecisionLogService;
 import com.itxinfei.logistics.service.IOrderCargoService;
 import com.itxinfei.logistics.service.IOrderLocationService;
 import com.itxinfei.logistics.service.IOrderService;
+import com.itxinfei.logistics.service.support.PickupTimeSlotResolver;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.apache.commons.lang3.StringUtils;
@@ -56,6 +57,9 @@ public class OrderController {
     private IDecisionLogService decisionLogService;
     @Autowired
     private IOrderService orderService;
+    // C24 / 卡 A-2：改单入口的取件时段归一（与下单同一口径）
+    @Autowired
+    private PickupTimeSlotResolver pickupTimeSlotResolver;
     @Autowired
     private IOrderLocationService orderLocationService;
     @Autowired
@@ -117,6 +121,13 @@ public class OrderController {
         orderDTO.setPaymentStatus(null);
         orderDTO.setEstimatedArrivalTime(null);
         orderDTO.setCreateTime(null);
+        // C24 / 卡 A-2：改单传了自由时间窗才按字典归一并覆盖；两者都未传时保留回显的 pickupTimeSlot，
+        // 避免通用更新端点把时段误清空。无档位命中直接抛 400。
+        if (StringUtils.isNotBlank(orderDTO.getPickupStartTime())
+                || StringUtils.isNotBlank(orderDTO.getPickupEndTime())) {
+            orderDTO.setPickupTimeSlot(pickupTimeSlotResolver.resolve(
+                    orderDTO.getPickupStartTime(), orderDTO.getPickupEndTime()));
+        }
         Order order = orderConverter.toEntity(orderDTO);
         // 状态流转校验失败时显式抛错（不返回 null 让调用方误判成功）
         if (!orderService.updateById(order)) {

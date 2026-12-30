@@ -168,6 +168,14 @@ public class MailingController {
 
         orderAddDto.setOrderType(orderAddDto.getReceiverCityId().equals(orderAddDto.getSenderCityId()) ? OrderType.INCITY.getCode() : OrderType.OUTCITY.getCode());
         orderAddDto.setPickupType(entity.getPickupType());
+        // C24 / 卡 A-2：把已校验的取件时间窗透传给 oms 做字典归一（含旧 pickUpTime 兼容）；
+        // 三个字段全空=老客户端未选时段，不传则 oms 落 pickup_time_slot=null、不收时段费
+        PickupTimeValidator.PickupTimeSlot pickupSlot = PickupTimeValidator.parse(
+                entity.getPickupStartTime(), entity.getPickupEndTime(), entity.getPickUpTime());
+        if (pickupSlot != null) {
+            orderAddDto.setPickupStartTime(pickupSlot.start().toString());
+            orderAddDto.setPickupEndTime(pickupSlot.end().toString());
+        }
         // 预估价也必须带货物信息：itxinfei-logistics-oms orderMsg 契约要求 orderCargoDto 非空且重量>0，
         // 否则返回空 map，BFF 端 getOrDefault("amount","23") 恒落兜底价，预估价失去意义
         orderAddDto.setOrderCargoDto(buildOrderCargo(entity));

@@ -214,6 +214,12 @@ public class Order implements Serializable {
     private String pickupCode;
 
     /**
+     * 取件时段 code（C24 / 卡 A-2）：字典 pickup_time_slot 的 value（如 08-10），
+     * 由下单/改单传入的 pickupStartTime/pickupEndTime 时间窗归一而来；空=未选时段。
+     */
+    private String pickupTimeSlot;
+
+    /**
      * 核销照片 URL（MinIO，A-6 /《108》§4.3）；网点代取必传
      */
     private String confirmPhoto;
