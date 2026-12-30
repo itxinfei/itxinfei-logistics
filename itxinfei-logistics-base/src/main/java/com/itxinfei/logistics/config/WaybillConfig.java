@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit;
  */
 @Slf4j
 @Configuration
-@EnableConfigurationProperties(WaybillProperties.class)
+@EnableConfigurationProperties({WaybillProperties.class, CourierProviderProperties.class})
 @EnableAsync
 @EnableScheduling
 public class WaybillConfig {
