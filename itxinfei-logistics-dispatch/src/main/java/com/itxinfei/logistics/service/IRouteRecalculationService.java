@@ -30,6 +30,18 @@ public interface IRouteRecalculationService {
     RecalcResult recalculate(Long transportTaskId, Long truckId, String reason, String message);
 
     /**
+     * 调度手动触发重算（《113》§SPEC-3.2「手动触发重算」）
+     *
+     * <p>与告警触发同一套流程（频控/候选/评分/阈值），区别只是原因码为 MANUAL、
+     * 且要求排线已指派（在途）。</p>
+     *
+     * @param planId     排线id
+     * @param operatorId 操作人id（用于版本历史留痕与事件 triggeredBy）
+     * @return 处理结论
+     */
+    RecalcResult recalculateByPlan(Long planId, Long operatorId);
+
+    /**
      * 调度确认建议：把 pending 线路切为生效（line_id/total_distance 更新，版本 +1）
      *
      * @param planId     排线id

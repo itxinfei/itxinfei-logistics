@@ -105,4 +105,27 @@ public interface DispatchOpsFeign {
     @PutMapping("/routePlan/{id}/withdraw")
     Result routePlanWithdraw(@PathVariable("id") Long id,
                              @RequestParam(value = "reason", required = false) String reason);
+
+    // ---------- M3 智能路径重算（《113》§SPEC-3）----------
+    // 口径：机构级线路重选 + 人工确认闭环；端点与 dispatch RoutePlanController 一一对应，BFF 只做薄转发。
+
+    /** 手动触发路径重算（仅已指派排线） */
+    @PostMapping("/routePlan/{id}/recalculate")
+    Result routePlanRecalculate(@PathVariable("id") Long id,
+                                @RequestParam(value = "operatorId", required = false) Long operatorId);
+
+    /** 确认路线建议（切生效，版本+1） */
+    @PostMapping("/routePlan/{id}/recalc/confirm")
+    Result routePlanRecalcConfirm(@PathVariable("id") Long id,
+                                  @RequestParam(value = "operatorId", required = false) Long operatorId);
+
+    /** 驳回路线建议（保留原线路） */
+    @PostMapping("/routePlan/{id}/recalc/reject")
+    Result routePlanRecalcReject(@PathVariable("id") Long id,
+                                 @RequestParam(value = "operatorId", required = false) Long operatorId,
+                                 @RequestParam(value = "reason", required = false) String reason);
+
+    /** 路线历史版本（最近变更在前） */
+    @GetMapping("/routePlan/{id}/versions")
+    Result routePlanVersions(@PathVariable("id") Long id);
 }

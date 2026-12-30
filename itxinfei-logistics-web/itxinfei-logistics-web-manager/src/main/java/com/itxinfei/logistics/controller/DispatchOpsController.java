@@ -114,6 +114,45 @@ public class DispatchOpsController {
         return dispatchOpsFeign.interveneRerun(form);
     }
 
+    // ---------- M3 智能路径重算（《113》§SPEC-3）----------
+
+    /**
+     * 当前登录用户id：留痕与「触发方=调度」判定用；未登录按空处理（dispatch 侧会记为系统触发）。
+     */
+    private Long currentOperatorId() {
+        String userId = RequestContext.getUserId();
+        return userId == null || userId.isBlank() ? null : IdUtils.parseOrNull(userId);
+    }
+
+    @Operation(summary = "手动触发路径重算（仅已指派排线）")
+    @PostMapping("/routePlan/{id}/recalculate")
+    @SaCheckPermission("dispatch:ops:rerun")
+    public Result routePlanRecalculate(@PathVariable("id") Long id) {
+        return dispatchOpsFeign.routePlanRecalculate(id, currentOperatorId());
+    }
+
+    @Operation(summary = "确认路线建议（切生效，版本+1）")
+    @PostMapping("/routePlan/{id}/recalc/confirm")
+    @SaCheckPermission("dispatch:ops:rerun")
+    public Result routePlanRecalcConfirm(@PathVariable("id") Long id) {
+        return dispatchOpsFeign.routePlanRecalcConfirm(id, currentOperatorId());
+    }
+
+    @Operation(summary = "驳回路线建议（保留原线路）")
+    @PostMapping("/routePlan/{id}/recalc/reject")
+    @SaCheckPermission("dispatch:ops:rerun")
+    public Result routePlanRecalcReject(@PathVariable("id") Long id,
+                                        @RequestParam(value = "reason", required = false) String reason) {
+        return dispatchOpsFeign.routePlanRecalcReject(id, currentOperatorId(), reason);
+    }
+
+    @Operation(summary = "路线历史版本（最近变更在前）")
+    @GetMapping("/routePlan/{id}/versions")
+    @SaCheckPermission("dispatch:ops:view")
+    public Result routePlanVersions(@PathVariable("id") Long id) {
+        return dispatchOpsFeign.routePlanVersions(id);
+    }
+
     @Operation(summary = "该机构干预留痕")
     @GetMapping("/records")
     @SaCheckPermission("dispatch:ops:view")

@@ -2,10 +2,14 @@ package com.itxinfei.logistics.service;
 
 import com.alibaba.fastjson2.JSON;
 import com.itxinfei.logistics.event.GpsLocationUpdatedEvent;
+import com.itxinfei.logistics.event.RouteRecalculatedEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -28,10 +32,28 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class GpsSseBroadcaster {
 
+    /**
+     * SSE 广播专用调度线程池（4 线程）：默认单线程 {@code scheduling-1} 会被慢定时任务
+     * （如 GPS 心跳扫描调用不可用的 base 服务、超时 30s）阻塞，导致 500ms 窗口聚合与
+     * keepalive 饿死、前端收不到业务帧（2026-12-30 实推复现）。
+     */
+    @Bean("gpsSseTaskScheduler")
+    public static TaskScheduler gpsSseTaskScheduler() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(4);
+        scheduler.setThreadNamePrefix("gps-sse-");
+        scheduler.setDaemon(true);
+        scheduler.initialize();
+        return scheduler;
+    }
+
     /** 聚合窗口默认毫秒（《89》§4.2），可由 xinfei.gps.sse.window-ms / Nacos 覆盖 */
     public static final long WINDOW_MS = 500L;
     /** keepalive 默认间隔（毫秒），可由 xinfei.gps.sse.keepalive-ms / Nacos 覆盖 */
     public static final long KEEPALIVE_MS = 15_000L;
+
+    /** 路线重算生效帧事件名（M3《113》§SPEC-3.2.1 ROUTE_UPDATED） */
+    public static final String ROUTE_EVENT_NAME = "route_updated";
 
     @Value("${xinfei.gps.sse.window-ms:500}")
     private long windowMs = WINDOW_MS;
@@ -118,7 +140,7 @@ public class GpsSseBroadcaster {
     }
 
     /** 500ms 窗口聚合 flush：同车多条只发最新一帧 */
-    @Scheduled(fixedDelayString = "${xinfei.gps.sse.window-ms:500}")
+    @Scheduled(fixedDelayString = "${xinfei.gps.sse.window-ms:500}", scheduler = "gpsSseTaskScheduler")
     public void flush() {
         if (pending.isEmpty() || sessions.isEmpty()) {
             pending.clear();
@@ -146,8 +168,30 @@ public class GpsSseBroadcaster {
         }
     }
 
+    /**
+     * 路线重算生效帧（M3《113》§SPEC-3.2.1 Step 5）：向全部连接推 {@code route_updated}。
+     *
+     * <p>与 gps 帧分开处理、不走进 500ms 聚合窗口：路线改道是低频强提示事件，需要即时送达；
+     * 发送失败即注销连接（与 gps 帧同口径）。</p>
+     */
+    public void broadcastRouteUpdated(RouteRecalculatedEvent event) {
+        if (event == null || sessions.isEmpty()) {
+            return;
+        }
+        String payload = JSON.toJSONString(event);
+        for (Session session : sessions.values()) {
+            try {
+                session.emitter.send(SseEmitter.event().name(ROUTE_EVENT_NAME).data(payload));
+            } catch (Exception e) {
+                log.warn("[GPS-SSE] 发送路线变更帧失败，注销连接 connectionId={}: {}",
+                        session.connectionId, e.getMessage());
+                unregister(session.connectionId);
+            }
+        }
+    }
+
     /** 15s keepalive，防 nginx/代理空闲断流 */
-    @Scheduled(fixedDelayString = "${xinfei.gps.sse.keepalive-ms:15000}")
+    @Scheduled(fixedDelayString = "${xinfei.gps.sse.keepalive-ms:15000}", scheduler = "gpsSseTaskScheduler")
     public void keepalive() {
         for (Session session : sessions.values()) {
             try {

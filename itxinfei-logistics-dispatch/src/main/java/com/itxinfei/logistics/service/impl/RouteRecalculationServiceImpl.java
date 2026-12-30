@@ -7,19 +7,27 @@ import com.itxinfei.logistics.DTO.transportline.TransportLineDto;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.entity.CacheLineEntity;
 import com.itxinfei.logistics.entity.RoutePlanEntity;
+import com.itxinfei.logistics.entity.RoutePlanVersionHistoryEntity;
 import com.itxinfei.logistics.enums.RouteRecalcStatus;
+import com.itxinfei.logistics.event.DomainEvent;
+import com.itxinfei.logistics.event.RouteRecalculatedEvent;
 import com.itxinfei.logistics.feign.transportline.TransportLineFeign;
+import com.itxinfei.logistics.mq.EventPublishCmd;
+import com.itxinfei.logistics.service.IEventOutboxService;
 import com.itxinfei.logistics.service.IRoutePlanService;
+import com.itxinfei.logistics.service.IRoutePlanVersionHistoryService;
 import com.itxinfei.logistics.service.IRouteRecalculationService;
 import com.itxinfei.logistics.utils.IdConvert;
 import com.itxinfei.logistics.utils.RouteScoring;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -52,6 +60,15 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
     /** 启用线路状态（base_transport_line.status=1），与调度规划口径一致 */
     private static final int LINE_STATUS_ENABLED = 1;
 
+    /** 调度手动触发的原因码（写入 pending_reason / recalculate_reason / 版本历史） */
+    private static final String REASON_MANUAL = "MANUAL";
+
+    /** 版本历史触发方：系统自动（告警/超时自动生效） */
+    private static final String TRIGGERED_BY_SYSTEM = "SYSTEM";
+
+    /** 版本历史触发方：调度手动（手动触发/手动确认） */
+    private static final String TRIGGERED_BY_DISPATCHER = "DISPATCHER";
+
     /** 频控 Redis key 前缀 */
     private static final String RATE_LIMIT_KEY_PREFIX = "tms:route:recalc:";
 
@@ -63,6 +80,19 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
 
     @Autowired
     private StringRedisTemplate redisTemplate;
+
+    /** 生效后留痕（版本历史 + outbox 事件），失败只降级不阻断生效 */
+    @Autowired
+    private IRoutePlanVersionHistoryService versionHistoryService;
+
+    /** 事件发布统一走 outbox（D13：不落第二套进程内重试） */
+    @Autowired
+    private IEventOutboxService eventOutboxService;
+
+    /** 与 MQ 监听器同款的 Jackson 3 mapper，用于把事件序列化成 outbox payload */
+    @Autowired
+    @Qualifier("jacksonJsonMapper")
+    private ObjectMapper objectMapper;
 
     /**
      * 接受阈值之距离改善比例：新线路里程 &le; 当前里程 &times; (1 - ratio) 才认为「更优」。
@@ -96,7 +126,7 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
 
     @Override
     public RecalcResult recalculate(Long transportTaskId, Long truckId, String reason, String message) {
-        // 1. 定位在途排线：优先按运输任务（告警主键），其次按车辆
+        // 定位在途排线：优先按运输任务（告警主键），其次按车辆
         RoutePlanEntity plan = locatePlan(transportTaskId, truckId);
         if (plan == null) {
             log.info("[路径重算] 未关联到在途排线，跳过: taskId={}, truckId={}, reason={}",
@@ -104,19 +134,40 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
             return RecalcResult.of(RouteRecalcStatus.NO_PLAN, null,
                     "未找到该任务/车辆对应的在途排线，转人工处理");
         }
+        return doRecalc(plan, reason);
+    }
+
+    @Override
+    public RecalcResult recalculateByPlan(Long planId, Long operatorId) {
+        RoutePlanEntity plan = routePlanService.getById(planId);
+        if (plan == null) {
+            return RecalcResult.of(RouteRecalcStatus.NO_PLAN, planId, "排线不存在或已删除");
+        }
+        if (!Objects.equals(plan.getStatus(), RoutePlanEntity.STATUS_ASSIGNED)) {
+            return RecalcResult.of(RouteRecalcStatus.NOT_ASSIGNED, planId,
+                    "排线未指派，无法重算（仅已指派排线在途可重算）");
+        }
+        log.info("[路径重算] 调度手动触发: planId={}, operatorId={}", planId, operatorId);
+        return doRecalc(plan, REASON_MANUAL);
+    }
+
+    /**
+     * 重算主流程：校验 → 频控 → 当前线路作基线 → 同起终点候选 → 评分选优 → 阈值 → 写待确认建议
+     */
+    private RecalcResult doRecalc(RoutePlanEntity plan, String reason) {
         if (plan.getLineId() == null || plan.getStartOrgId() == null || plan.getEndOrgId() == null) {
             return RecalcResult.of(RouteRecalcStatus.INVALID, plan.getId(),
                     "排线缺少生效线路或起终点机构，无法比较");
         }
 
-        // 2. 频控（同排线窗口内最多 N 次）
+        // 频控（同排线窗口内最多 N 次）
         if (!tryAcquireRateLimit(plan.getId())) {
             log.info("[路径重算] 命中频控，丢弃: planId={}, reason={}", plan.getId(), reason);
             return RecalcResult.of(RouteRecalcStatus.RATE_LIMITED, plan.getId(),
                     "该排线最近已重算过，本次触发被频控丢弃");
         }
 
-        // 3. 当前生效线路作基线
+        // 当前生效线路作基线
         TransportLineDto current = safeFineById(plan.getLineId());
         if (current == null || current.getDistance() == null || current.getDistance().signum() <= 0) {
             return RecalcResult.of(RouteRecalcStatus.INVALID, plan.getId(),
@@ -175,8 +226,72 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
         if (!applyPending(plan)) {
             throw new XfException("重算状态已变化，请刷新后重试");
         }
+        recordHistoryAndPublish(plan, operatorId);
         log.info("[路径重算] 已生效: planId={}, line {} -> {}, 操作人={}",
                 planId, plan.getLineId(), plan.getPendingLineId(), operatorId);
+    }
+
+    /**
+     * 生效留痕：写一条版本历史 + 经 outbox 发 {@code ROUTE_RECALCULATED}（供管理端 SSE 推 route_updated）。
+     *
+     * <p>两者都只做增量记录，失败降级为告警日志——线路已经切成功，不能因留痕失败让调度看到「生效失败」。</p>
+     */
+    private void recordHistoryAndPublish(RoutePlanEntity plan, Long operatorId) {
+        TransportLineDto oldLine = safeFineById(plan.getLineId());
+        TransportLineDto newLine = safeFineById(plan.getPendingLineId());
+        Integer version = plan.getRouteVersion() == null ? 2 : plan.getRouteVersion() + 1;
+        boolean byDispatcher = operatorId != null;
+
+        RoutePlanVersionHistoryEntity history = new RoutePlanVersionHistoryEntity();
+        history.setRoutePlanId(plan.getId());
+        history.setRouteVersion(version);
+        history.setOldLineId(plan.getLineId());
+        history.setNewLineId(plan.getPendingLineId());
+        history.setOldDistance(oldLine == null ? plan.getTotalDistance() : oldLine.getDistance());
+        history.setNewDistance(newLine == null ? plan.getPendingDistance() : newLine.getDistance());
+        // 耗时取整：DTO 是 BigDecimal（分钟），历史表是 Integer；缺数据时回落建议值，全缺则留空。
+        // 必须写成 if/else：三元「Integer : int」的结果类型会被 JLS 统一成 int，
+        // 对可能为 null 的建议耗时自动拆箱直接 NPE。
+        Integer oldMinutes = null;
+        if (oldLine != null && oldLine.getEstimatedTime() != null) {
+            oldMinutes = oldLine.getEstimatedTime().intValue();
+        }
+        Integer newMinutes = plan.getPendingEstimatedTime();
+        if (newLine != null && newLine.getEstimatedTime() != null) {
+            newMinutes = newLine.getEstimatedTime().intValue();
+        }
+        history.setOldEstimatedTime(oldMinutes);
+        history.setNewEstimatedTime(newMinutes);
+        history.setReason(plan.getPendingReason());
+        history.setTriggeredBy(byDispatcher ? TRIGGERED_BY_DISPATCHER : TRIGGERED_BY_SYSTEM);
+        history.setOperatorId(operatorId);
+        try {
+            versionHistoryService.record(history);
+        } catch (Exception e) {
+            log.warn("[路径重算] 版本历史写入失败（不阻断生效）: planId={}", plan.getId(), e);
+        }
+
+        RouteRecalculatedEvent event = new RouteRecalculatedEvent();
+        event.setRoutePlanId(plan.getId());
+        event.setPlanNo(plan.getPlanNo());
+        event.setRouteVersion(version);
+        event.setOldLineId(plan.getLineId());
+        event.setNewLineId(plan.getPendingLineId());
+        event.setOldDistance(history.getOldDistance());
+        event.setNewDistance(history.getNewDistance());
+        event.setReason(plan.getPendingReason());
+        event.setTriggeredBy(history.getTriggeredBy());
+        try {
+            String payload = objectMapper.writeValueAsString(event);
+            EventPublishCmd cmd = new EventPublishCmd();
+            cmd.setEventId(event.getEventId());
+            cmd.setEventType(RouteRecalculatedEvent.EVENT_TYPE);
+            cmd.setPayload(payload);
+            cmd.setTenantId(event.getTenantId());
+            eventOutboxService.publish(cmd);
+        } catch (Exception e) {
+            log.warn("[路径重算] 生效事件发布失败（不阻断生效）: planId={}", plan.getId(), e);
+        }
     }
 
     @Override

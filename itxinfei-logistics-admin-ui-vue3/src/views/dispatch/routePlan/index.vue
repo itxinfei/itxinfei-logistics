@@ -8,6 +8,15 @@
       title="排线是把同一方向的多张待调度订单定成一条执行顺序：按「时效紧的在前、大件在前」排序，并带上线路预计里程。生成后是草稿，可取消；确认派车时点「指派」，会把整批明细按该顺序灌进配载确认并生成波次；已指派的排线可「撤回」，订单与司机作业单一并清干净。"
     />
 
+    <el-alert
+      v-if="pendingRecalcCount > 0"
+      class="route-hint"
+      type="warning"
+      :closable="false"
+      show-icon
+      :title="`当前页有 ${pendingRecalcCount} 条排线出现更优路线建议，请在操作列点「确认」或「驳回」；超过确认窗口未处理会自动生效。`"
+    />
+
     <el-card class="page-search" shadow="never">
       <div class="page-toolbar">
         <div class="page-toolbar__left">
@@ -69,11 +78,26 @@
               {{ (scope.row as RoutePlanRow).totalDistance != null ? (scope.row as RoutePlanRow).totalDistance : "-" }}
             </template>
           </el-table-column>
+          <el-table-column label="路线版本" width="90" align="center">
+            <template #default="scope">{{ (scope.row as RoutePlanRow).routeVersion ?? 1 }}</template>
+          </el-table-column>
           <el-table-column label="状态" width="80" align="center">
             <template #default="scope">
               <el-tag :type="statusTag((scope.row as RoutePlanRow).status)" effect="plain">
                 {{ statusLabel((scope.row as RoutePlanRow).status) }}
               </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="重算状态" width="100" align="center">
+            <template #default="scope">
+              <el-tag
+                v-if="hasRecalcStatus((scope.row as RoutePlanRow).recalcStatus)"
+                :type="recalcStatusTag((scope.row as RoutePlanRow).recalcStatus)"
+                effect="plain"
+              >
+                {{ recalcStatusLabel((scope.row as RoutePlanRow).recalcStatus) }}
+              </el-tag>
+              <span v-else>-</span>
             </template>
           </el-table-column>
           <el-table-column label="指派车辆" width="100" align="center">
@@ -84,9 +108,39 @@
               <span class="page-cell-nowrap">{{ formatTime((scope.row as RoutePlanRow).createTime) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="140" align="center">
+          <el-table-column label="操作" width="250" align="center">
             <template #default="scope">
               <el-button link type="primary" @click="openDetail((scope.row as RoutePlanRow).id)">详情</el-button>
+              <el-button
+                v-if="(scope.row as RoutePlanRow).status === 2"
+                v-hasPerm="'dispatch:ops:rerun'"
+                link
+                type="primary"
+                :disabled="recalcBusy[(scope.row as RoutePlanRow).id]"
+                @click="handleRecalculate(scope.row as RoutePlanRow)"
+              >
+                重算
+              </el-button>
+              <el-button
+                v-if="(scope.row as RoutePlanRow).recalcStatus === 1"
+                v-hasPerm="'dispatch:ops:rerun'"
+                link
+                type="success"
+                :disabled="recalcBusy[(scope.row as RoutePlanRow).id]"
+                @click="handleConfirmRecalc(scope.row as RoutePlanRow)"
+              >
+                确认
+              </el-button>
+              <el-button
+                v-if="(scope.row as RoutePlanRow).recalcStatus === 1"
+                v-hasPerm="'dispatch:ops:rerun'"
+                link
+                type="danger"
+                :disabled="recalcBusy[(scope.row as RoutePlanRow).id]"
+                @click="handleRejectRecalc(scope.row as RoutePlanRow)"
+              >
+                驳回
+              </el-button>
               <el-button
                 v-if="(scope.row as RoutePlanRow).status === 1"
                 v-hasPerm="'dispatch:route:assign'"
@@ -268,8 +322,74 @@
             <el-descriptions-item label="配载方案">{{ detail.plan?.workPlanId || "-" }}</el-descriptions-item>
             <el-descriptions-item label="运输任务">{{ detail.plan?.workTaskId || "-" }}</el-descriptions-item>
             <el-descriptions-item label="创建时间">{{ formatTime(detail.plan?.createTime) }}</el-descriptions-item>
+            <el-descriptions-item label="路线版本">{{ detail.plan?.routeVersion ?? 1 }}</el-descriptions-item>
+            <el-descriptions-item label="重算状态">
+              <el-tag
+                v-if="hasRecalcStatus(detail.plan?.recalcStatus)"
+                :type="recalcStatusTag(detail.plan?.recalcStatus)"
+                effect="plain"
+              >
+                {{ recalcStatusLabel(detail.plan?.recalcStatus) }}
+              </el-tag>
+              <span v-else>无建议</span>
+            </el-descriptions-item>
+            <el-descriptions-item v-if="detail.plan?.recalcStatus === 1" label="建议线路">
+              {{ detail.plan?.pendingLineId || "-" }}（{{ detail.plan?.pendingDistance ?? "-" }} km）
+            </el-descriptions-item>
             <el-descriptions-item label="备注">{{ detail.plan?.remark || "-" }}</el-descriptions-item>
           </el-descriptions>
+
+          <!-- 路线变更历史：调度追溯「这条排线换过几次线、每次为什么换」 -->
+          <div class="route-versions">
+            <div class="route-versions__title">路线变更历史</div>
+            <div class="page-table-wrapper">
+              <AppTable v-loading="versionsLoading" :data="versions" class="page-table" border>
+                <template #empty>
+                  <el-empty v-if="versionsError" description="历史加载失败">
+                    <el-button type="primary" size="small" @click="retryVersions">重试</el-button>
+                  </el-empty>
+                  <el-empty v-else description="暂无路线变更记录" />
+                </template>
+                <el-table-column label="版本" width="80" align="center">
+                  <template #default="scope">{{ (scope.row as RouteVersionRow).routeVersion ?? "-" }}</template>
+                </el-table-column>
+                <el-table-column label="线路变更" min-width="180" show-overflow-tooltip align="center">
+                  <template #default="scope">
+                    {{ (scope.row as RouteVersionRow).oldLineId || "-" }}
+                    <span class="route-arrow">→</span>
+                    {{ (scope.row as RouteVersionRow).newLineId || "-" }}
+                  </template>
+                </el-table-column>
+                <el-table-column label="里程(km)" width="120" align="center">
+                  <template #default="scope">
+                    {{ (scope.row as RouteVersionRow).oldDistance ?? "-" }}
+                    <span class="route-arrow">→</span>
+                    {{ (scope.row as RouteVersionRow).newDistance ?? "-" }}
+                  </template>
+                </el-table-column>
+                <el-table-column label="耗时(min)" width="130" align="center">
+                  <template #default="scope">
+                    {{ (scope.row as RouteVersionRow).oldEstimatedTime ?? "-" }}
+                    <span class="route-arrow">→</span>
+                    {{ (scope.row as RouteVersionRow).newEstimatedTime ?? "-" }}
+                  </template>
+                </el-table-column>
+                <el-table-column label="触发原因" width="110" align="center">
+                  <template #default="scope">{{ recalcReasonLabel((scope.row as RouteVersionRow).reason) }}</template>
+                </el-table-column>
+                <el-table-column label="触发方" width="90" align="center">
+                  <template #default="scope">
+                    {{ (scope.row as RouteVersionRow).triggeredBy === "DISPATCHER" ? "调度" : "系统" }}
+                  </template>
+                </el-table-column>
+                <el-table-column label="时间" width="160" align="center">
+                  <template #default="scope">
+                    <span class="page-cell-nowrap">{{ formatTime((scope.row as RouteVersionRow).createTime) }}</span>
+                  </template>
+                </el-table-column>
+              </AppTable>
+            </div>
+          </div>
 
           <div class="page-table-wrapper route-detail__table">
             <AppTable :data="detail.orders ?? []" class="page-table" border>
@@ -298,7 +418,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Plus, Refresh } from "@element-plus/icons-vue";
 import DispatchAPI, { type DispatchOrderPoint } from "@/api/dispatch";
@@ -309,6 +429,10 @@ import RoutePlanAPI, {
   type RoutePlanRow,
   type RoutePlanStatus,
 } from "@/api/route-plan";
+import DispatchOpsAPI, {
+  type RouteRecalcResult,
+  type RouteVersionRow,
+} from "@/api/dispatch-ops";
 
 defineOptions({ name: "DispatchRoutePlan" });
 
@@ -317,6 +441,18 @@ const statusOptions: { value: RoutePlanStatus; label: string }[] = [
   { value: 2, label: "已指派" },
   { value: 3, label: "已取消" },
 ];
+
+/** 重算状态展示（null/0=无建议不显示）；口径同后端 disp_route_plan.recalc_status */
+const recalcStatusOptions: { value: number; label: string; tag: "warning" | "success" | "info" }[] = [
+  { value: 1, label: "待确认", tag: "warning" },
+  { value: 2, label: "已生效", tag: "success" },
+  { value: 3, label: "已驳回", tag: "info" },
+];
+
+/** 当前页等待调度确认的排线数：驱动顶部提示条，避免「建议生成了但没人知道」 */
+const pendingRecalcCount = computed(
+  () => plans.value.filter((item) => item.recalcStatus === 1).length,
+);
 
 const query = reactive({ status: undefined as number | undefined, page: 1, pageSize: 10 });
 const loading = ref(false);
@@ -336,6 +472,14 @@ const detailVisible = ref(false);
 const detailLoading = ref(false);
 const detail = ref<RoutePlanDetail | null>(null);
 
+/** 路线变更历史（详情抽屉内；单独 loading，失败不影响排线明细展示） */
+const versions = ref<RouteVersionRow[]>([]);
+const versionsLoading = ref(false);
+const versionsError = ref(false);
+
+/** 行内动作进行中：key=排线id，避免「重算/确认」被重复点击 */
+const recalcBusy = ref<Record<string, boolean>>({});
+
 const assignVisible = ref(false);
 const assignRow = ref<RoutePlanRow | null>(null);
 const assignLoading = ref(false);
@@ -352,6 +496,29 @@ function statusTag(status?: RoutePlanStatus): "success" | "warning" | "danger" |
   if (status === 3) return "danger";
   if (status === 1) return "warning";
   return "info";
+}
+
+/** 重算状态文案：无建议（null/0）返回空串，列表不渲染标签 */
+function recalcStatusLabel(recalcStatus?: number): string {
+  return recalcStatusOptions.find((item) => item.value === recalcStatus)?.label ?? "";
+}
+
+function recalcStatusTag(recalcStatus?: number): "warning" | "success" | "info" | null {
+  return recalcStatusOptions.find((item) => item.value === recalcStatus)?.tag ?? null;
+}
+
+/** 是否有可展示的重算状态（模板用它替代对 tag 的非空判断，避免给 el-tag 传 null） */
+function hasRecalcStatus(recalcStatus?: number): boolean {
+  return recalcStatusOptions.some((item) => item.value === recalcStatus);
+}
+
+/** 触发原因展示：DEVIATE_ROUTE/ETA_DEVIATION/MANUAL → 人话；未知原样返回 */
+function recalcReasonLabel(reason?: string): string {
+  if (!reason) return "-";
+  if (reason === "DEVIATE_ROUTE") return "偏航偏离";
+  if (reason === "ETA_DEVIATION") return "预计延误";
+  if (reason === "MANUAL") return "手动触发";
+  return reason;
 }
 
 function formatTime(value?: string | null): string {
@@ -434,13 +601,99 @@ async function submitGenerate() {
 async function openDetail(id: string) {
   detail.value = null;
   detailLoading.value = true;
+  versions.value = [];
+  versionsError.value = false;
+  versionsLoading.value = true;
   detailVisible.value = true;
   try {
-    detail.value = await RoutePlanAPI.detail(id);
-  } catch {
-    detail.value = null;
+    // 明细与路线历史独立请求：历史接口异常不能拖垮整个抽屉
+    const [detailRes, versionRes] = await Promise.allSettled([
+      RoutePlanAPI.detail(id),
+      DispatchOpsAPI.routePlanVersions(id),
+    ]);
+    detail.value = detailRes.status === "fulfilled" ? detailRes.value : null;
+    versions.value = versionRes.status === "fulfilled" ? (versionRes.value ?? []) : [];
+    versionsError.value = versionRes.status === "rejected";
   } finally {
     detailLoading.value = false;
+    versionsLoading.value = false;
+  }
+}
+
+/** 历史加载失败后的重试：复用打开抽屉逻辑，重新拉明细与历史 */
+function retryVersions() {
+  const id = detail.value?.plan?.id;
+  if (id) void openDetail(id);
+}
+
+/** 手动重算：结论由后端统一给出一句人话，前端只弹结果与刷新列表 */
+async function handleRecalculate(row: RoutePlanRow) {
+  const confirmed = await ElMessageBox.confirm(
+    `按「${row.startOrgId || "-"} → ${row.endOrgId || "-"}」重新选路；只有新线路明显更优才会生成待确认建议，否则保持原线路。`,
+    "手动重算",
+    { confirmButtonText: "开始重算", cancelButtonText: "取消", type: "info" },
+  )
+    .then(() => true)
+    .catch(() => false);
+  if (!confirmed) return;
+
+  recalcBusy.value[row.id] = true;
+  try {
+    const result = (await DispatchOpsAPI.routePlanRecalculate(row.id)) as RouteRecalcResult | undefined;
+    ElMessage({
+      type: result?.status === "PENDING" ? "success" : "info",
+      message: result?.message || "已触发重算",
+    });
+    await loadPlans();
+  } catch {
+    // 失败提示由 request 拦截器统一弹出
+  } finally {
+    recalcBusy.value[row.id] = false;
+  }
+}
+
+async function handleConfirmRecalc(row: RoutePlanRow) {
+  const confirmed = await ElMessageBox.confirm(
+    `采用建议线路（${row.pendingLineId || "-"}，${row.pendingDistance ?? "-"} km）？确认后立即生效，路线版本 +1 并推送给调度大屏。`,
+    "确认路线建议",
+    { confirmButtonText: "确认生效", cancelButtonText: "再想想", type: "warning" },
+  )
+    .then(() => true)
+    .catch(() => false);
+  if (!confirmed) return;
+
+  recalcBusy.value[row.id] = true;
+  try {
+    await DispatchOpsAPI.routePlanRecalcConfirm(row.id);
+    ElMessage.success("路线建议已生效");
+    await loadPlans();
+  } catch {
+    // 失败提示由 request 拦截器统一弹出
+  } finally {
+    recalcBusy.value[row.id] = false;
+  }
+}
+
+async function handleRejectRecalc(row: RoutePlanRow) {
+  const reason = await ElMessageBox.prompt("驳回原因（写进排线备注，便于事后追溯）", "驳回路线建议", {
+    confirmButtonText: "确定驳回",
+    cancelButtonText: "关闭",
+    inputPlaceholder: "如：原线路司机更熟、建议线路限行",
+    inputValue: "",
+  })
+    .then((value) => value.value)
+    .catch(() => null);
+  if (reason === null) return;
+
+  recalcBusy.value[row.id] = true;
+  try {
+    await DispatchOpsAPI.routePlanRecalcReject(row.id, reason.trim());
+    ElMessage.success("已驳回该建议，保留原线路");
+    await loadPlans();
+  } catch {
+    // 失败提示由 request 拦截器统一弹出
+  } finally {
+    recalcBusy.value[row.id] = false;
   }
 }
 
@@ -569,6 +822,15 @@ onMounted(loadPlans);
 
 .route-truck-select {
   width: 260px;
+}
+
+.route-versions {
+  margin-top: var(--space-4);
+}
+
+.route-versions__title {
+  margin-bottom: var(--space-2);
+  font-weight: var(--font-weight-semibold);
 }
 
 .route-detail__table {

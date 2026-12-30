@@ -3,10 +3,13 @@ package com.itxinfei.logistics.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.DTO.RecalcResult;
 import com.itxinfei.logistics.DTO.RoutePlanDetailDTO;
 import com.itxinfei.logistics.DTO.RoutePlanGenerateDTO;
 import com.itxinfei.logistics.entity.RoutePlanEntity;
 import com.itxinfei.logistics.service.IRoutePlanService;
+import com.itxinfei.logistics.service.IRoutePlanVersionHistoryService;
+import com.itxinfei.logistics.service.IRouteRecalculationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +40,12 @@ import java.util.Map;
 public class RoutePlanController {
 
     private final IRoutePlanService routePlanService;
+
+    /** M3 智能路径重算（手动触发/确认/驳回） */
+    private final IRouteRecalculationService routeRecalculationService;
+
+    /** M3 路线版本历史（versions 接口） */
+    private final IRoutePlanVersionHistoryService versionHistoryService;
 
     @Operation(summary = "生成排线（按 时效→大件→订单id 排序，回填预计里程）")
     @PostMapping("/generate")
@@ -91,6 +100,40 @@ public class RoutePlanController {
                            @RequestParam(value = "reason", required = false) String reason) {
         routePlanService.markWithdrawn(id, reason);
         return Result.ok();
+    }
+
+    // ---------- M3 智能路径重算（《113》）----------
+
+    @Operation(summary = "手动触发路径重算（仅已指派排线）")
+    @PostMapping("/{id}/recalculate")
+    public Result recalculate(@PathVariable("id") Long id,
+                              @RequestParam(value = "operatorId", required = false) Long operatorId) {
+        RecalcResult result = routeRecalculationService.recalculateByPlan(id, operatorId);
+        return Result.ok().put("data", result);
+    }
+
+    @Operation(summary = "确认路线建议（切生效，版本+1）")
+    @PostMapping("/{id}/recalc/confirm")
+    public Result confirmRecalc(@PathVariable("id") Long id,
+                                @RequestParam(value = "operatorId", required = false) Long operatorId) {
+        routeRecalculationService.confirm(id, operatorId);
+        return Result.ok();
+    }
+
+    @Operation(summary = "驳回路线建议（保留原线路）")
+    @PostMapping("/{id}/recalc/reject")
+    public Result rejectRecalc(@PathVariable("id") Long id,
+                               @RequestParam(value = "operatorId", required = false) Long operatorId,
+                               @RequestParam(value = "reason", required = false) String reason) {
+        routeRecalculationService.reject(id, operatorId,
+                StringUtils.hasText(reason) ? reason.trim() : "调度驳回");
+        return Result.ok();
+    }
+
+    @Operation(summary = "路线历史版本（最近变更在前）")
+    @GetMapping("/{id}/versions")
+    public Result versions(@PathVariable("id") Long id) {
+        return Result.ok().put("data", versionHistoryService.listByPlan(id));
     }
 
     /** Feign 反序列化后数值可能是 Integer/Long，统一转 Long；空白非法返回 null */

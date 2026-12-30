@@ -118,6 +118,51 @@ export interface InterveneForm {
   note?: string;
 }
 
+/**
+ * 路径重算结论状态（与后端 RouteRecalcStatus 枚举一一对应，M3《113》§SPEC-3）
+ * PENDING 是唯一「需要调度处理」的结论，其余都是告知性结论，直接展示 message 即可。
+ */
+export type RouteRecalcStatusCode =
+  | "PENDING"
+  | "NO_PLAN"
+  | "NOT_ASSIGNED"
+  | "RATE_LIMITED"
+  | "NOT_IMPROVED"
+  | "NO_CANDIDATE"
+  | "INVALID";
+
+/** 路径重算结论（POST /dispatch-ops/routePlan/{id}/recalculate 的 data） */
+export interface RouteRecalcResult {
+  status: RouteRecalcStatusCode;
+  /** 关联到的排线 id（NO_PLAN 时为空） */
+  planId?: string;
+  /** 结论说明（后端统一好的一句人话，前端直接弹） */
+  message?: string;
+  currentLineId?: string;
+  currentDistance?: number;
+  pendingLineId?: string;
+  pendingDistance?: number;
+}
+
+/** 路线版本历史行（disp_route_plan_version_history，最近变更在前） */
+export interface RouteVersionRow {
+  id: string;
+  routePlanId?: string;
+  routeVersion?: number;
+  oldLineId?: string;
+  newLineId?: string;
+  oldDistance?: number;
+  newDistance?: number;
+  oldEstimatedTime?: number;
+  newEstimatedTime?: number;
+  /** DEVIATE_ROUTE / ETA_DEVIATION / MANUAL */
+  reason?: string;
+  /** SYSTEM（告警/超时自动）/ DISPATCHER（调度手动或确认） */
+  triggeredBy?: string;
+  operatorId?: string;
+  createTime?: string;
+}
+
 const DispatchOpsAPI = {
   page(params: { page: number; pageSize: number; orgId?: string; jobId?: string }) {
     return request<unknown, DispatchLogPage>({
@@ -162,6 +207,42 @@ const DispatchOpsAPI = {
       url: `${BASE_URL}/records`,
       method: "get",
       params,
+    });
+  },
+
+  /**
+   * 手动触发路径重算（仅已指派排线；结论 message 由后端统一给出，前端直接弹）。
+   * 权限 dispatch:ops:rerun。
+   */
+  routePlanRecalculate(id: string) {
+    return request<unknown, RouteRecalcResult>({
+      url: `${BASE_URL}/routePlan/${id}/recalculate`,
+      method: "post",
+    });
+  },
+
+  /** 确认路线建议（切生效、版本 +1，并经 outbox 发 ROUTE_RECALCULATED）。权限 dispatch:ops:rerun */
+  routePlanRecalcConfirm(id: string) {
+    return request<unknown, unknown>({
+      url: `${BASE_URL}/routePlan/${id}/recalc/confirm`,
+      method: "post",
+    });
+  },
+
+  /** 驳回路线建议（保留原线路，原因写进排线备注）。权限 dispatch:ops:rerun */
+  routePlanRecalcReject(id: string, reason?: string) {
+    return request<unknown, unknown>({
+      url: `${BASE_URL}/routePlan/${id}/recalc/reject`,
+      method: "post",
+      params: { reason },
+    });
+  },
+
+  /** 路线历史版本（最近变更在前）。权限 dispatch:ops:view */
+  routePlanVersions(id: string) {
+    return request<unknown, RouteVersionRow[]>({
+      url: `${BASE_URL}/routePlan/${id}/versions`,
+      method: "get",
     });
   },
 };

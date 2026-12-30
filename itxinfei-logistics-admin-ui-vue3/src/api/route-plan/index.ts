@@ -37,6 +37,27 @@ export interface RoutePlanRow {
   remark?: string;
   createTime?: string;
   updateTime?: string;
+  // ---- M3 智能路径重算（《113》§SPEC-3）----
+  /** 路线版本号（首次生效 +1，缺省视为 1） */
+  routeVersion?: number;
+  /** 重算状态：null/0=无建议 1=待确认 2=已生效 3=已驳回 */
+  recalcStatus?: number;
+  /** 待确认的建议线路 id（recalcStatus=1 时有值） */
+  pendingLineId?: string;
+  /** 建议线路里程 km */
+  pendingDistance?: number;
+  /** 建议线路预计时长(分钟) */
+  pendingEstimatedTime?: number;
+  /** 触发原因 DEVIATE_ROUTE / ETA_DEVIATION / MANUAL */
+  pendingReason?: string;
+  /** 建议生成时间 */
+  pendingTime?: string;
+  /** 最近一次生效时间 */
+  recalculatedAt?: string;
+  /** 最近一次生效的触发原因 */
+  recalculateReason?: string;
+  /** 累计重算次数 */
+  recalculateCount?: number;
 }
 
 /** 排线明细（disp_route_plan_order），seq 即执行顺序 */

@@ -17,6 +17,9 @@ public enum RouteRecalcStatus {
     /** 告警关联不到在途排线（任务/车辆都没有匹配），跳过 */
     NO_PLAN,
 
+    /** 手动触发时排线不在「已指派」态（未上路，不需要重算） */
+    NOT_ASSIGNED,
+
     /** 同一排线在频控窗口内已重算过，本次丢弃 */
     RATE_LIMITED,
 

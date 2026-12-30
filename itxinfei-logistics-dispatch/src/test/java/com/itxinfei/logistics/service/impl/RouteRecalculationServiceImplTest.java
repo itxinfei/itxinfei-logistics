@@ -13,18 +13,25 @@ import com.itxinfei.logistics.DTO.RecalcResult;
 import com.itxinfei.logistics.DTO.transportline.TransportLineDto;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.entity.RoutePlanEntity;
+import com.itxinfei.logistics.entity.RoutePlanVersionHistoryEntity;
 import com.itxinfei.logistics.enums.RouteRecalcStatus;
+import com.itxinfei.logistics.event.RouteRecalculatedEvent;
 import com.itxinfei.logistics.feign.transportline.TransportLineFeign;
+import com.itxinfei.logistics.mq.EventPublishCmd;
 import com.itxinfei.logistics.service.IRoutePlanService;
+import com.itxinfei.logistics.service.IRoutePlanVersionHistoryService;
+import com.itxinfei.logistics.service.IEventOutboxService;
 import com.itxinfei.logistics.service.IRouteRecalculationService;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.mockito.ArgumentCaptor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.test.util.ReflectionTestUtils;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -59,9 +66,12 @@ public class RouteRecalculationServiceImplTest {
     private static final Long CANDIDATE_LINE_ID = 501L;
 
     private IRoutePlanService routePlanService;
+    private IRoutePlanVersionHistoryService versionHistoryService;
+    private IEventOutboxService eventOutboxService;
     private TransportLineFeign transportLineFeign;
     private StringRedisTemplate redisTemplate;
     private ValueOperations<String, String> valueOperations;
+    private ObjectMapper objectMapper;
     private IRouteRecalculationService service;
 
     @BeforeAll
@@ -73,18 +83,27 @@ public class RouteRecalculationServiceImplTest {
     @BeforeEach
     void setUp() {
         routePlanService = mock(IRoutePlanService.class);
+        versionHistoryService = mock(IRoutePlanVersionHistoryService.class);
+        eventOutboxService = mock(IEventOutboxService.class);
         transportLineFeign = mock(TransportLineFeign.class);
         redisTemplate = mock(StringRedisTemplate.class);
         valueOperations = mock(ValueOperations.class);
+        objectMapper = mock(ObjectMapper.class);
 
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         // 默认频控首次放行
         when(valueOperations.increment(anyString())).thenReturn(1L);
+        // 生效留痕默认成功，避免每个用例重复打桩
+        when(versionHistoryService.record(any(RoutePlanVersionHistoryEntity.class))).thenReturn(true);
+        when(eventOutboxService.publish(any(EventPublishCmd.class))).thenReturn(true);
 
         service = new RouteRecalculationServiceImpl();
         ReflectionTestUtils.setField(service, "routePlanService", routePlanService);
+        ReflectionTestUtils.setField(service, "versionHistoryService", versionHistoryService);
+        ReflectionTestUtils.setField(service, "eventOutboxService", eventOutboxService);
         ReflectionTestUtils.setField(service, "transportLineFeign", transportLineFeign);
         ReflectionTestUtils.setField(service, "redisTemplate", redisTemplate);
+        ReflectionTestUtils.setField(service, "objectMapper", objectMapper);
         ReflectionTestUtils.setField(service, "distanceImproveRatio", 0.20);
         ReflectionTestUtils.setField(service, "etaImproveMinutes", 10);
         ReflectionTestUtils.setField(service, "rateLimitCount", 2);
@@ -305,6 +324,75 @@ public class RouteRecalculationServiceImplTest {
         when(routePlanService.getById(PLAN_ID)).thenReturn(plan);
 
         assertThrows(XfException.class, () -> service.reject(PLAN_ID, 7L, "原线路更熟"));
+    }
+
+    @Test
+    @DisplayName("手动重算：排线未指派（草稿/已取消）：NOT_ASSIGNED，不查线路")
+    void recalculateByPlan_whenNotAssigned() {
+        RoutePlanEntity plan = assignedPlan();
+        plan.setStatus(RoutePlanEntity.STATUS_DRAFT);
+        when(routePlanService.getById(PLAN_ID)).thenReturn(plan);
+
+        RecalcResult result = service.recalculateByPlan(PLAN_ID, 7L);
+
+        assertEquals(RouteRecalcStatus.NOT_ASSIGNED, result.getStatus());
+        assertEquals(PLAN_ID, result.getPlanId());
+        verify(transportLineFeign, never()).fineById(anyString());
+        verify(routePlanService, never()).update(any(Wrapper.class));
+    }
+
+    @Test
+    @DisplayName("手动重算：已指派 + 候选明显更优：PENDING（写入建议，原因 MANUAL）")
+    void recalculateByPlan_manualProducesPending() {
+        when(routePlanService.getById(PLAN_ID)).thenReturn(assignedPlan());
+        when(transportLineFeign.fineById(anyString()))
+                .thenReturn(line(String.valueOf(CURRENT_LINE_ID), "100", "120"));
+        when(transportLineFeign.list(any(TransportLineDto.class)))
+                .thenReturn(Collections.singletonList(
+                        line(String.valueOf(CANDIDATE_LINE_ID), "70", "130")));
+        when(routePlanService.update(any(Wrapper.class))).thenReturn(true);
+
+        RecalcResult result = service.recalculateByPlan(PLAN_ID, 7L);
+
+        assertEquals(RouteRecalcStatus.PENDING, result.getStatus());
+        assertEquals(PLAN_ID, result.getPlanId());
+        assertEquals(CANDIDATE_LINE_ID, result.getPendingLineId());
+        verify(routePlanService).update(any(Wrapper.class));
+    }
+
+    @Test
+    @DisplayName("确认生效：写版本历史（旧→新线路、版本号）并经 outbox 发 ROUTE_RECALCULATED")
+    void confirm_recordsHistoryAndPublishesEvent() throws Exception {
+        RoutePlanEntity plan = assignedPlan();
+        plan.setRecalcStatus(1);
+        plan.setPendingLineId(CANDIDATE_LINE_ID);
+        plan.setPendingDistance(BigDecimal.valueOf(70));
+        plan.setPendingEstimatedTime(85);
+        plan.setPendingReason("DEVIATE_ROUTE");
+        plan.setTotalDistance(BigDecimal.valueOf(100));
+        plan.setRouteVersion(1);
+        plan.setPlanNo("RP20261230001");
+        when(routePlanService.getById(PLAN_ID)).thenReturn(plan);
+        when(routePlanService.update(any(Wrapper.class))).thenReturn(true);
+        when(objectMapper.writeValueAsString(any(RouteRecalculatedEvent.class)))
+                .thenReturn("{\"routePlanId\":100,\"newLineId\":501}");
+
+        service.confirm(PLAN_ID, 7L);
+
+        ArgumentCaptor<RoutePlanVersionHistoryEntity> historyCaptor =
+                ArgumentCaptor.forClass(RoutePlanVersionHistoryEntity.class);
+        verify(versionHistoryService).record(historyCaptor.capture());
+        RoutePlanVersionHistoryEntity history = historyCaptor.getValue();
+        assertEquals(PLAN_ID, history.getRoutePlanId());
+        assertEquals(Integer.valueOf(2), history.getRouteVersion());
+        assertEquals(CURRENT_LINE_ID, history.getOldLineId());
+        assertEquals(CANDIDATE_LINE_ID, history.getNewLineId());
+
+        ArgumentCaptor<EventPublishCmd> cmdCaptor = ArgumentCaptor.forClass(EventPublishCmd.class);
+        verify(eventOutboxService).publish(cmdCaptor.capture());
+        EventPublishCmd cmd = cmdCaptor.getValue();
+        assertEquals(RouteRecalculatedEvent.EVENT_TYPE, cmd.getEventType());
+        assertEquals("{\"routePlanId\":100,\"newLineId\":501}", cmd.getPayload());
     }
 
     private RoutePlanEntity assignedPlan() {
