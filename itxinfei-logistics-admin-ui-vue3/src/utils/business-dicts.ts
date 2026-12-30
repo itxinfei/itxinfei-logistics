@@ -66,7 +66,7 @@ export function useFaultDirectionDict() {
   );
 
   const partyLabel = (party?: string | null): string => {
-    if (!party) return "—";
+    if (!party) return "-";
     return (
       items(FAULT_DIRECTION_DICT_CODE).find((item) => String(item.value) === party)?.label ??
       RESPONSIBLE_PARTY_OPTIONS.find((o) => o.value === party)?.label ??
@@ -121,7 +121,7 @@ export function useComplaintDicts() {
   const sceneOptions: ComputedRef<DictOption<ComplaintScene>[]> = computed(() => COMPLAINT_SCENE_OPTIONS);
 
   const statusLabel = (status?: number | null): string => {
-    if (status === null || status === undefined) return "—";
+    if (status === null || status === undefined) return "-";
     return (
       statusOptions.value.find((o) => o.value === status)?.label ??
       COMPLAINT_STATUS_LABELS[status] ??
@@ -130,7 +130,7 @@ export function useComplaintDicts() {
   };
 
   const typeLabel = (type?: string | null): string => {
-    if (!type) return "—";
+    if (!type) return "-";
     return (
       typeOptions.value.find((o) => o.value === type)?.label ??
       COMPLAINT_TYPE_OPTIONS.find((o) => o.value === type)?.label ??
@@ -139,7 +139,7 @@ export function useComplaintDicts() {
   };
 
   const partyLabel = (party?: string | null): string => {
-    if (!party) return "—";
+    if (!party) return "-";
     return (
       partyOptions.value.find((o) => o.value === party)?.label ??
       RESPONSIBLE_PARTY_OPTIONS.find((o) => o.value === party)?.label ??

@@ -67,9 +67,9 @@
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleSearch">查询</el-button>
+          <el-button :loading="loading" @click="handleSearch">查询</el-button>
           <el-button @click="handleReset">重置</el-button>
-          <el-button v-hasPerm="'order:create'" type="danger" plain @click="openCreate">新建订单</el-button>
+          <el-button v-hasPerm="'order:create'" type="primary" @click="openCreate">新建订单</el-button>
           <el-button v-hasPerm="'order:import'" plain @click="openImport">批量导入</el-button>
         </el-form-item>
       </el-form>
@@ -86,7 +86,7 @@
               </div>
               <!-- 手机端精简列：收件人/金额/时间并入主列副标题，避免宽表横滑；桌面端不渲染 -->
               <div v-if="isMobile" class="page-text-sub">
-                {{ scope.row.receiverName || "-" }}<template v-if="scope.row.receiverPhone"> · {{ scope.row.receiverPhone }}</template>
+                {{ scope.row.receiverName || "-" }}<template v-if="scope.row.receiverPhone"> · {{ displayPhone(scope.row.receiverPhone) }}</template>
               </div>
               <div v-if="isMobile" class="page-text-sub">
                 {{ formatAmount(scope.row.amount) }} 元 · {{ formatShortTime(scope.row.createTime) }}
@@ -97,7 +97,7 @@
             <template #default="scope">
               <div>
                 {{ scope.row.receiverName || "-" }}
-                <template v-if="scope.row.receiverPhone"> · {{ scope.row.receiverPhone }}</template>
+                <template v-if="scope.row.receiverPhone"> · {{ displayPhone(scope.row.receiverPhone) }}</template>
               </div>
               <div class="page-text-sub order-address">{{ receiverFullAddress(scope.row) }}</div>
             </template>
@@ -105,7 +105,7 @@
           <el-table-column v-if="!isMobile" label="发件人" min-width="110" align="center">
             <template #default="scope">
               <div class="order-sender" :title="scope.row.senderName">{{ scope.row.senderName || "-" }}</div>
-              <div v-if="scope.row.senderPhone" class="page-text-sub">{{ scope.row.senderPhone }}</div>
+              <div v-if="scope.row.senderPhone" class="page-text-sub">{{ displayPhone(scope.row.senderPhone) }}</div>
             </template>
           </el-table-column>
           <el-table-column v-if="!isMobile" label="金额(元)" width="105" align="center">
@@ -278,14 +278,14 @@
 
           <el-descriptions title="收件信息" :column="2" border class="order-detail__block">
             <el-descriptions-item label="收件人">{{ detail.receiverName || "-" }}</el-descriptions-item>
-            <el-descriptions-item label="电话">{{ detail.receiverPhone }}</el-descriptions-item>
+            <el-descriptions-item label="电话">{{ displayPhone(detail.receiverPhone) }}</el-descriptions-item>
             <el-descriptions-item label="所在地区" :span="2">{{ receiverArea }}</el-descriptions-item>
             <el-descriptions-item label="详细地址" :span="2">{{ (detail.receiverAddress || "-") }}</el-descriptions-item>
           </el-descriptions>
 
           <el-descriptions title="发件信息" :column="2" border class="order-detail__block">
             <el-descriptions-item label="发件人">{{ detail.senderName || "-" }}</el-descriptions-item>
-            <el-descriptions-item label="电话">{{ detail.senderPhone }}</el-descriptions-item>
+            <el-descriptions-item label="电话">{{ displayPhone(detail.senderPhone) }}</el-descriptions-item>
             <el-descriptions-item label="所在地区" :span="2">{{ senderArea }}</el-descriptions-item>
             <el-descriptions-item label="详细地址" :span="2">{{ (detail.senderAddress || "-") }}</el-descriptions-item>
           </el-descriptions>
@@ -303,7 +303,7 @@
                   <el-descriptions-item label="任务状态">{{ taskStatusLabel(item.task.status) }}</el-descriptions-item>
                   <el-descriptions-item label="所属网点">{{ item.task.agency?.name || "-" }}</el-descriptions-item>
                   <el-descriptions-item label="快递员">{{ item.task.courier?.name || "-" }}</el-descriptions-item>
-                  <el-descriptions-item label="快递员电话">{{ item.task.courier?.mobile }}</el-descriptions-item>
+                  <el-descriptions-item label="快递员电话">{{ displayPhone(item.task.courier?.mobile) }}</el-descriptions-item>
                   <el-descriptions-item label="分配状态">{{ assignedStatusLabel(item.task.assignedStatus) }}</el-descriptions-item>
                   <el-descriptions-item label="预计开始">{{ item.task.estimatedStartTime || "-" }}</el-descriptions-item>
                   <el-descriptions-item label="实际开始">{{ item.task.actualStartTime || "-" }}</el-descriptions-item>
@@ -736,6 +736,7 @@ import { overlayDict } from "@/utils/dict-overlay";
 import { ScanGunMonitor, normalizeScanCode } from "@/utils/scan-gun";
 import { registerScanHandler } from "@/utils/scan-bus";
 import { recognizeWaybill, disposeOcrWorker, type WaybillOcrResult } from "@/utils/waybill-ocr";
+import { displayPhone } from "@/utils/phone-display";
 
 /** 查询筛选项：订单类型 / 付款方式（文案与表格标签共用枚举出口，禁止另写） */
 const ORDER_TYPE_OPTIONS = [

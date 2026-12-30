@@ -136,16 +136,21 @@
                 </div>
               </template>
             </el-table-column>
-            <el-table-column label="组织" min-width="105" prop="deptName" show-overflow-tooltip align="center"/>
-            <el-table-column label="角色" prop="roleNames" min-width="96" show-overflow-tooltip align="center"/>
-            <el-table-column prop="mobile" label="手机号码" width="110" align="center">
-              <template #default="scope">{{ scope.row.mobile }}</template>
+            <el-table-column label="组织" min-width="105" show-overflow-tooltip align="center">
+              <template #default="scope">{{ scope.row.deptName || "-" }}</template>
+            </el-table-column>
+            <el-table-column label="角色" min-width="96" show-overflow-tooltip align="center">
+              <template #default="scope">{{ scope.row.roleNames || "-" }}</template>
+            </el-table-column>
+            <el-table-column prop="mobile" label="手机号码" width="130" align="center">
+              <template #default="scope">{{ displayPhone(scope.row.mobile) }}</template>
             </el-table-column>
             <el-table-column label="状态" align="center" width="95">
               <template #default="scope">
                 <el-switch
                   v-model="scope.row.status"
                   v-hasPerm="['sys:user:update']"
+                  class="status-switch"
                   inline-prompt
                   active-text="正常"
                   inactive-text="禁用"
@@ -287,6 +292,7 @@
         <el-form-item label="状态" prop="status">
           <el-switch
             v-model="formData.status"
+            class="status-switch"
             inline-prompt
             active-text="正常"
             inactive-text="禁用"
@@ -369,6 +375,7 @@ import { useAppStore, useUserStore } from "@/stores";
 import { usePageTable, useTableSelection } from "@/composables";
 import { CommonStatus, DeviceEnum, DialogMode, UserGender } from "@/enums";
 import { downloadFile } from "@/utils";
+import { displayPhone } from "@/utils/phone-display";
 
 import UserDeptTree from "./components/UserDeptTree.vue";
 import UserImportDialog from "./components/UserImportDialog.vue";
@@ -768,6 +775,11 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 /* 查询与表单控件固定宽度（原模板内联 style 收口为类） */
+
+/* 用户状态属「已完成」语义，开启态用成功色，不占品牌红 */
+.status-switch {
+  --el-switch-on-color: var(--state-success);
+}
 
 .user-name-cell {
   display: inline-flex;

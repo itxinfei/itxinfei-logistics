@@ -191,7 +191,7 @@
             <CrudTable ref="villageTableRef" :content-config="villageCrudConfig">
               <template #receiver="{ row }">
                 <div>{{ row.receiverName || "-" }}</div>
-                <div v-if="row.receiverPhone" class="page-text-sub">{{ row.receiverPhone }}</div>
+                <div v-if="row.receiverPhone" class="page-text-sub">{{ displayPhone(row.receiverPhone) }}</div>
               </template>
               <template #receiverAddress="{ row }">
                 {{ (row.receiverAddress || "-") }}
@@ -264,14 +264,14 @@
 
         <el-descriptions title="寄件信息" :column="2" border class="pickup-dispatch-detail__block">
           <el-descriptions-item label="寄件人">{{ detail.order?.senderName || "-" }}</el-descriptions-item>
-          <el-descriptions-item label="电话">{{ detail.order?.senderPhone }}</el-descriptions-item>
+          <el-descriptions-item label="电话">{{ displayPhone(detail.order?.senderPhone) }}</el-descriptions-item>
           <el-descriptions-item label="所在地区" :span="2">{{ senderArea }}</el-descriptions-item>
           <el-descriptions-item label="详细地址" :span="2">{{ (detail.order?.senderAddress || "-") }}</el-descriptions-item>
         </el-descriptions>
 
         <el-descriptions title="收件信息" :column="2" border class="pickup-dispatch-detail__block">
           <el-descriptions-item label="收件人">{{ detail.order?.receiverName || "-" }}</el-descriptions-item>
-          <el-descriptions-item label="电话">{{ detail.order?.receiverPhone }}</el-descriptions-item>
+          <el-descriptions-item label="电话">{{ displayPhone(detail.order?.receiverPhone) }}</el-descriptions-item>
           <el-descriptions-item label="所在地区" :span="2">{{ receiverArea }}</el-descriptions-item>
           <el-descriptions-item label="详细地址" :span="2">{{ (detail.order?.receiverAddress || "-") }}</el-descriptions-item>
         </el-descriptions>
@@ -301,7 +301,7 @@
           class="pickup-dispatch-detail__block"
         >
           <el-descriptions-item v-if="detail.signStatus === 4" label="实收/计划件数">
-            {{ detail.receivedCount ?? "—" }} / {{ detail.planQuantity ?? "—" }}
+            {{ detail.receivedCount ?? "-" }} / {{ detail.planQuantity ?? "-" }}
           </el-descriptions-item>
           <el-descriptions-item v-if="detail.partialReason" label="部分签收原因" :span="2">{{ detail.partialReason }}</el-descriptions-item>
           <el-descriptions-item label="签收备注" :span="2">{{ detail.signRemark || "-" }}</el-descriptions-item>
@@ -370,6 +370,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { overlayDict } from "@/utils/dict-overlay";
+import { displayPhone } from "@/utils/phone-display";
 import { ElMessage, ElMessageBox } from "element-plus";
 import type { CascaderProps } from "element-plus";
 import PickupDispatchAPI from "@/api/pickup-dispatch";

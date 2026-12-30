@@ -108,10 +108,10 @@ const ORG_TYPE_LABELS: Record<number, string> = {
   5: "自提点",
 };
 function levelLabel(level?: number): string {
-  return level != null ? LEVEL_LABELS[level] ?? "—" : "—";
+  return level != null ? LEVEL_LABELS[level] ?? "-" : "-";
 }
 function orgTypeLabel(orgType?: number): string {
-  return orgType != null ? ORG_TYPE_LABELS[orgType] ?? "—" : "—";
+  return orgType != null ? ORG_TYPE_LABELS[orgType] ?? "-" : "-";
 }
 
 /** 是否登记了有效容量（null/0 视为未启用容量管理，与后端 usagePercent=0 同口径） */

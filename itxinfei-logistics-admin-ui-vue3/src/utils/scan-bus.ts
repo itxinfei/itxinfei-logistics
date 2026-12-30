@@ -40,10 +40,10 @@ async function showOrderByCode(code: string): Promise<void> {
     const order = items[0];
     await ElMessageBox.alert(
       [
-        `订单号：${order.id ?? "—"}`,
-        `发件人：${order.senderName ?? "—"} ${order.senderPhone ?? ""}`,
-        `收件人：${order.receiverName ?? "—"} ${order.receiverPhone ?? ""}`,
-        `订单状态：${order.status ?? "—"}`,
+        `订单号：${order.id ?? "-"}`,
+        `发件人：${order.senderName ?? "-"} ${order.senderPhone ?? ""}`,
+        `收件人：${order.receiverName ?? "-"} ${order.receiverPhone ?? ""}`,
+        `订单状态：${order.status ?? "-"}`,
       ].join("\n"),
       "扫码定位订单",
       { confirmButtonText: "知道了" }

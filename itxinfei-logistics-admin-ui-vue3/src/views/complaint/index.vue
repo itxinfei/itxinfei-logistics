@@ -72,17 +72,17 @@
               <div>{{ scope.row.orderNo }}</div>
               <div class="page-text-sub">
                 <span v-if="isMobile">{{ formatShortTime(scope.row.createTime) }}</span>
-                <span v-else>{{ scope.row.createTime || "—" }}</span>
+                <span v-else>{{ scope.row.createTime || "-" }}</span>
               </div>
               <!-- 手机端精简列：标题、订单、类型来源优先级并入主列副标题；桌面端不渲染 -->
               <div v-if="isMobile" class="page-text-sub">{{ scope.row.title }}</div>
               <div v-if="isMobile" class="page-text-sub">
-                {{ scope.row.orderId || "—" }} · {{ typeLabel(scope.row.type) }} · {{ COMPLAINT_SOURCE_LABELS[scope.row.source] ?? "—" }} · {{ COMPLAINT_PRIORITY_LABELS[scope.row.priority] ?? "—" }}
+                {{ scope.row.orderId || "-" }} · {{ typeLabel(scope.row.type) }} · {{ COMPLAINT_SOURCE_LABELS[scope.row.source] ?? "-" }} · {{ COMPLAINT_PRIORITY_LABELS[scope.row.priority] ?? "-" }}
               </div>
             </template>
           </el-table-column>
           <el-table-column v-if="!isMobile" prop="orderId" label="订单ID" min-width="100" show-overflow-tooltip align="center">
-            <template #default="scope">{{ scope.row.orderId || "—" }}</template>
+            <template #default="scope">{{ scope.row.orderId || "-" }}</template>
           </el-table-column>
           <el-table-column v-if="!isMobile" prop="title" label="标题" min-width="150" show-overflow-tooltip align="left">
             <template #default="scope">{{ scope.row.title }}</template>
@@ -105,12 +105,12 @@
             </template>
           </el-table-column>
           <el-table-column v-if="!isMobile" label="来源" width="96" align="center">
-            <template #default="scope">{{ COMPLAINT_SOURCE_LABELS[scope.row.source] ?? "—" }}</template>
+            <template #default="scope">{{ COMPLAINT_SOURCE_LABELS[scope.row.source] ?? "-" }}</template>
           </el-table-column>
           <el-table-column v-if="!isMobile" label="优先级" width="80" align="center">
             <template #default="scope">
               <el-tag :type="priorityTagType(scope.row.priority)" effect="plain" size="small">
-                {{ COMPLAINT_PRIORITY_LABELS[scope.row.priority] ?? "—" }}
+                {{ COMPLAINT_PRIORITY_LABELS[scope.row.priority] ?? "-" }}
               </el-tag>
             </template>
           </el-table-column>
@@ -203,33 +203,33 @@
 
         <el-descriptions v-if="current" :column="2" border size="small">
           <el-descriptions-item label="工单号">{{ current.orderNo }}</el-descriptions-item>
-          <el-descriptions-item label="订单ID">{{ current.orderId ?? "—" }}</el-descriptions-item>
+          <el-descriptions-item label="订单ID">{{ current.orderId ?? "-" }}</el-descriptions-item>
           <el-descriptions-item label="类型">{{ typeLabel(current.reasonType ?? current.type) }}</el-descriptions-item>
           <el-descriptions-item label="优先级">
-            {{ COMPLAINT_PRIORITY_LABELS[current.priority] ?? "—" }}
+            {{ COMPLAINT_PRIORITY_LABELS[current.priority] ?? "-" }}
           </el-descriptions-item>
           <el-descriptions-item label="来源">
-            {{ COMPLAINT_SOURCE_LABELS[current.source] ?? "—" }}
+            {{ COMPLAINT_SOURCE_LABELS[current.source] ?? "-" }}
           </el-descriptions-item>
           <el-descriptions-item label="SLA 场景">
             {{ sceneLabel(current.complaintScene) }}（升级 {{ current.escalationLevel ?? 0 }} 级）
           </el-descriptions-item>
-          <el-descriptions-item label="SLA 截止">{{ current.slaDeadline ?? "—" }}</el-descriptions-item>
-          <el-descriptions-item label="处理时限">{{ current.deadline ?? "—" }}</el-descriptions-item>
+          <el-descriptions-item label="SLA 截止">{{ current.slaDeadline ?? "-" }}</el-descriptions-item>
+          <el-descriptions-item label="处理时限">{{ current.deadline ?? "-" }}</el-descriptions-item>
           <el-descriptions-item label="定责方向">
             {{ partyLabel(current.faultDirection ?? current.responsibleParty) }}
           </el-descriptions-item>
-          <el-descriptions-item label="定责司机">{{ current.responsibleDriverId ?? "—" }}</el-descriptions-item>
+          <el-descriptions-item label="定责司机">{{ current.responsibleDriverId ?? "-" }}</el-descriptions-item>
           <el-descriptions-item label="受理人">{{ operatorName(current.handlerId) }}</el-descriptions-item>
-          <el-descriptions-item label="解决时间">{{ current.resolveTime ?? current.closeTime ?? "—" }}</el-descriptions-item>
+          <el-descriptions-item label="解决时间">{{ current.resolveTime ?? current.closeTime ?? "-" }}</el-descriptions-item>
           <el-descriptions-item label="关联理赔">
-            {{ current.exceptionClaimId ?? current.claimId ?? "—" }}
+            {{ current.exceptionClaimId ?? current.claimId ?? "-" }}
           </el-descriptions-item>
           <el-descriptions-item label="定责明细" :span="2">
-            {{ current.faultDetail ?? "—" }}
+            {{ current.faultDetail ?? "-" }}
           </el-descriptions-item>
           <el-descriptions-item label="处理结论" :span="2">
-            {{ current.handleResult ?? "—" }}
+            {{ current.handleResult ?? "-" }}
           </el-descriptions-item>
           <el-descriptions-item v-if="current.rejectReason" label="驳回原因" :span="2">
             {{ current.rejectReason }}
@@ -248,7 +248,7 @@
             </template>
             <div class="trace-item gap-2">
               <b>发起</b>
-              <span>{{ current.createTime ?? "—" }} · {{ operatorName(current.createBy) }}</span>
+              <span>{{ current.createTime ?? "-" }} · {{ operatorName(current.createBy) }}</span>
             </div>
           </el-timeline-item>
           <el-timeline-item timestamp-placement="top">
@@ -263,7 +263,7 @@
               <span>
                 {{
                   current.handlerId
-                    ? `${current.updateTime ?? "—"} · ${operatorName(current.handlerId)}`
+                    ? `${current.updateTime ?? "-"} · ${operatorName(current.handlerId)}`
                     : "未处理"
                 }}
               </span>
@@ -281,7 +281,7 @@
               <span>
                 {{
                   (current.faultDirection ?? current.responsibleParty)
-                    ? `${current.updateTime ?? "—"} · ${partyLabel(current.faultDirection ?? current.responsibleParty)}`
+                    ? `${current.updateTime ?? "-"} · ${partyLabel(current.faultDirection ?? current.responsibleParty)}`
                     : "未处理"
                 }}
               </span>
@@ -593,8 +593,8 @@ const endDotClass = (status?: ComplaintStatus): string => {
 };
 
 const endTraceText = (row: ComplaintRecord): string => {
-  if (row.status === ComplaintStatus.CLOSED) return row.resolveTime ?? row.closeTime ?? "—";
-  if (row.status === ComplaintStatus.REJECTED) return row.rejectReason ?? row.updateTime ?? "—";
+  if (row.status === ComplaintStatus.CLOSED) return row.resolveTime ?? row.closeTime ?? "-";
+  if (row.status === ComplaintStatus.REJECTED) return row.rejectReason ?? row.updateTime ?? "-";
   return "未处理";
 };
 
@@ -617,7 +617,7 @@ async function loadUserNames(): Promise<void> {
 }
 
 const operatorName = (userId?: string | number | null) => {
-  if (userId == null || userId === "") return "—";
+  if (userId == null || userId === "") return "-";
   const key = String(userId);
   return userNameMap.value[key] || key;
 };

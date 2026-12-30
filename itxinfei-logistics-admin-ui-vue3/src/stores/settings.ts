@@ -25,6 +25,7 @@ export const useSettingsStore = defineStore("setting", () => {
   );
   const showAppLogo = useStorage(STORAGE_KEYS.SHOW_APP_LOGO, defaults.showAppLogo);
   const showWatermark = useStorage(STORAGE_KEYS.SHOW_WATERMARK, defaults.showWatermark);
+  const maskMobile = useStorage(STORAGE_KEYS.MASK_MOBILE, defaults.maskMobile);
   const pageSwitchingAnimation = useStorage(
     STORAGE_KEYS.PAGE_SWITCHING_ANIMATION,
     defaults.pageSwitchingAnimation
@@ -137,6 +138,7 @@ export const useSettingsStore = defineStore("setting", () => {
     tagsViewStyle.value = defaults.tagsViewStyle;
     showAppLogo.value = defaults.showAppLogo;
     showWatermark.value = defaults.showWatermark;
+    maskMobile.value = defaults.maskMobile;
     pageSwitchingAnimation.value = defaults.pageSwitchingAnimation;
     grayMode.value = false;
     colorWeak.value = false;
@@ -153,6 +155,7 @@ export const useSettingsStore = defineStore("setting", () => {
     tagsViewStyle,
     showAppLogo,
     showWatermark,
+    maskMobile,
     pageSwitchingAnimation,
     grayMode,
     colorWeak,

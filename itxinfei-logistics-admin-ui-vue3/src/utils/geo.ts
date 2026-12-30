@@ -35,6 +35,6 @@ export function haversineKm(
 
 /** 就近距离展示：10 km 内保留 1 位小数，更远取整；无值占位 */
 export function formatDistanceKm(km: number | null | undefined): string {
-  if (km == null || !Number.isFinite(km)) return "—";
+  if (km == null || !Number.isFinite(km)) return "-";
   return km < 10 ? `${km.toFixed(1)} km` : `${Math.round(km)} km`;
 }

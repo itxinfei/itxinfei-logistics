@@ -241,6 +241,17 @@
           <el-switch v-model="settingsStore.colorWeak" />
         </div>
       </section>
+
+      <section class="layout-settings__section">
+        <div class="layout-settings__section-title">{{ t("settings.privacy") }}</div>
+
+        <div class="layout-settings__item flex-x-between">
+          <span class="text-xs">{{ t("settings.maskMobile") }}</span>
+          <el-switch v-model="settingsStore.maskMobile" />
+        </div>
+
+        <p class="settings-hint">{{ t("settings.maskMobileTip") }}</p>
+      </section>
     </div>
 
     <template #footer>
@@ -634,6 +645,13 @@ function handleCloseDrawer(): void {
     content: "";
     background: var(--el-border-color-lighter);
   }
+}
+
+.settings-hint {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-tip);
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
 }
 
 .theme-mode {

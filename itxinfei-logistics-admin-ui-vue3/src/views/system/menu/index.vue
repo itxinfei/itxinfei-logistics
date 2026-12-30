@@ -90,10 +90,10 @@
 
           <el-table-column label="类型" align="center" width="75">
             <template #default="scope">
-              <el-tag v-if="scope.row.type === MenuTypeEnum.CATALOG" type="warning">目录</el-tag>
-              <el-tag v-if="scope.row.type === MenuTypeEnum.MENU" type="success">菜单</el-tag>
-              <el-tag v-if="scope.row.type === MenuTypeEnum.EXTERNAL" type="primary">外链</el-tag>
-              <el-tag v-if="scope.row.type === MenuTypeEnum.BUTTON" type="danger">按钮</el-tag>
+              <el-tag v-if="scope.row.type === MenuTypeEnum.CATALOG" type="info" effect="plain">目录</el-tag>
+              <el-tag v-if="scope.row.type === MenuTypeEnum.MENU" type="info" effect="plain">菜单</el-tag>
+              <el-tag v-if="scope.row.type === MenuTypeEnum.EXTERNAL" type="info" effect="plain">外链</el-tag>
+              <el-tag v-if="scope.row.type === MenuTypeEnum.BUTTON" type="info" effect="plain">按钮</el-tag>
             </template>
           </el-table-column>
           <!-- 访问地址与页面路径合并双行，省掉一列宽度 -->
@@ -129,12 +129,13 @@
             align="center"
             width="150"
             show-overflow-tooltip
-            prop="perm"
-          />
+          >
+            <template #default="scope">{{ scope.row.perm || "-" }}</template>
+          </el-table-column>
           <el-table-column v-if="showMenuScope" label="范围" width="85" align="center">
             <template #default="scope">
-              <el-tag v-if="scope.row.scope === MenuScopeEnum.PLATFORM" type="danger">平台</el-tag>
-              <el-tag v-else type="success">业务</el-tag>
+              <el-tag v-if="scope.row.scope === MenuScopeEnum.PLATFORM" type="info" effect="plain">平台</el-tag>
+              <el-tag v-else type="info" effect="plain">业务</el-tag>
             </template>
           </el-table-column>
 

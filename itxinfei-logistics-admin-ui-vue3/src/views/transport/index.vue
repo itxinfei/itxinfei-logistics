@@ -23,7 +23,7 @@
           <el-input v-model="query.senderPhone" placeholder="寄件人电话" clearable @keyup.enter="handleSearch" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="handleSearch">查询</el-button>
+          <el-button @click="handleSearch">查询</el-button>
           <el-button @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
@@ -33,7 +33,7 @@
         <div class="page-toolbar__left">
           <el-button
             v-hasPerm="['transport:merge']"
-            type="primary"
+            :type="selectedRows.length >= 2 ? 'primary' : 'default'"
             :disabled="selectedRows.length < 2"
             @click="openMerge"
           >合单（已选 {{ selectedRows.length }}）</el-button>
@@ -55,7 +55,7 @@
               <div class="page-cell-nowrap">{{ scope.row.id }}</div>
               <!-- 手机端精简列：收件人、调度状态、时间并入主列副标题；桌面端不渲染 -->
               <div v-if="isMobile" class="page-text-sub">
-                {{ scope.row.order?.receiverName || "-" }}<template v-if="scope.row.order?.receiverPhone"> · {{ scope.row.order.receiverPhone }}</template>
+                {{ scope.row.order?.receiverName || "-" }}<template v-if="scope.row.order?.receiverPhone"> · {{ displayPhone(scope.row.order.receiverPhone) }}</template>
               </div>
               <div v-if="isMobile" class="page-text-sub">
                 {{ schedulingStatusLabel(scope.row.schedulingStatus) }} · {{ formatShortTime(scope.row.createTime) }}
@@ -65,13 +65,13 @@
           <el-table-column v-if="!isMobile" label="寄件人" min-width="130" align="center">
             <template #default="scope">
               <div>{{ scope.row.order?.senderName || "-" }}</div>
-              <div class="page-text-sub">{{ scope.row.order?.senderPhone }}</div>
+              <div class="page-text-sub">{{ displayPhone(scope.row.order?.senderPhone) }}</div>
             </template>
           </el-table-column>
           <el-table-column v-if="!isMobile" label="收件人" min-width="130" align="center">
             <template #default="scope">
               <div>{{ scope.row.order?.receiverName || "-" }}</div>
-              <div class="page-text-sub">{{ scope.row.order?.receiverPhone }}</div>
+              <div class="page-text-sub">{{ displayPhone(scope.row.order?.receiverPhone) }}</div>
             </template>
           </el-table-column>
           <el-table-column prop="status" label="运单状态" :width="isMobile ? 84 : 100" align="center">
@@ -183,14 +183,14 @@
 
           <el-descriptions title="寄件信息" :column="2" border class="transport-detail__block">
             <el-descriptions-item label="寄件人">{{ detail.order?.senderName || "-" }}</el-descriptions-item>
-            <el-descriptions-item label="电话">{{ detail.order?.senderPhone }}</el-descriptions-item>
+            <el-descriptions-item label="电话">{{ displayPhone(detail.order?.senderPhone) }}</el-descriptions-item>
             <el-descriptions-item label="所在地区" :span="2">{{ senderArea }}</el-descriptions-item>
             <el-descriptions-item label="详细地址" :span="2">{{ (detail.order?.senderAddress || "-") }}</el-descriptions-item>
           </el-descriptions>
 
           <el-descriptions title="收件信息" :column="2" border class="transport-detail__block">
             <el-descriptions-item label="收件人">{{ detail.order?.receiverName || "-" }}</el-descriptions-item>
-            <el-descriptions-item label="电话">{{ detail.order?.receiverPhone }}</el-descriptions-item>
+            <el-descriptions-item label="电话">{{ displayPhone(detail.order?.receiverPhone) }}</el-descriptions-item>
             <el-descriptions-item label="所在地区" :span="2">{{ receiverArea }}</el-descriptions-item>
             <el-descriptions-item label="详细地址" :span="2">{{ (detail.order?.receiverAddress || "-") }}</el-descriptions-item>
           </el-descriptions>
@@ -207,7 +207,7 @@
               <el-descriptions-item label="所属网点">{{ item.task.agency?.name || "-" }}</el-descriptions-item>
               <el-descriptions-item label="分配状态">{{ assignedStatusLabel(item.task.assignedStatus) }}</el-descriptions-item>
               <el-descriptions-item label="快递员">{{ item.task.courier?.name || "-" }}</el-descriptions-item>
-              <el-descriptions-item label="快递员电话">{{ item.task.courier?.mobile }}</el-descriptions-item>
+              <el-descriptions-item label="快递员电话">{{ displayPhone(item.task.courier?.mobile) }}</el-descriptions-item>
               <el-descriptions-item label="预计开始">{{ item.task.estimatedStartTime || "-" }}</el-descriptions-item>
               <el-descriptions-item label="实际开始">{{ item.task.actualStartTime || "-" }}</el-descriptions-item>
               <el-descriptions-item label="备注" :span="2">{{ item.task.mark || "-" }}</el-descriptions-item>
@@ -245,6 +245,7 @@ import { ref, computed, onMounted } from "vue";
 import { useIsMobile } from "@/layouts/composables/useLayoutDevice";
 import { formatShortTime } from "@/utils/format";
 import { overlayDict } from "@/utils/dict-overlay";
+import { displayPhone } from "@/utils/phone-display";
 import { ElMessage, ElMessageBox } from "element-plus";
 import TransportOrderAPI from "@/api/transport-order";
 import {

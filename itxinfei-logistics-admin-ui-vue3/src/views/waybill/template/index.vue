@@ -67,7 +67,7 @@
           </el-table-column>
           <el-table-column label="更新时间" min-width="170" align="center">
             <template #default="scope">
-              {{ scope.row.updatedAt || "—" }}
+              {{ scope.row.updatedAt || "-" }}
             </template>
           </el-table-column>
           <el-table-column label="操作" width="200" align="center">
@@ -278,7 +278,7 @@ const paperOptions = Object.entries(WAYBILL_PAPER_LABELS).map(([value, label]) =
 }));
 
 function paperLabel(paperType?: number): string {
-  return (paperType != null && WAYBILL_PAPER_LABELS[paperType]) || "—";
+  return (paperType != null && WAYBILL_PAPER_LABELS[paperType]) || "-";
 }
 
 function handleSizeChange(): void {

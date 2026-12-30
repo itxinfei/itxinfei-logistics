@@ -62,13 +62,13 @@ const SEED_ORDERS = [
     receiverCounty: { id: "420102", name: "江岸区" },
     receiverAddress: "解放大道 1168 号 中环大厦 12 层",
     receiverName: "周敏",
-    receiverPhone: "138****6621",
+    receiverPhone: "13800006621",
     senderProvince: { id: "420000", name: "湖北省" },
     senderCity: { id: "420100", name: "武汉市" },
     senderCounty: { id: "420111", name: "洪山区" },
     senderAddress: "关山大道 355 号 光谷软件园 C6 栋",
     senderName: "心飞供应链（武汉）",
-    senderPhone: "027-8765****",
+    senderPhone: "027-87650000",
     paymentMethod: 1,
     paymentStatus: 2,
     amount: 68.5,
@@ -85,13 +85,13 @@ const SEED_ORDERS = [
     receiverCounty: { id: "430102", name: "芙蓉区" },
     receiverAddress: "五一大道 800 号 华远国际 21 楼",
     receiverName: "李承泽",
-    receiverPhone: "139****2208",
+    receiverPhone: "13900002208",
     senderProvince: { id: "420000", name: "湖北省" },
     senderCity: { id: "420100", name: "武汉市" },
     senderCounty: { id: "420102", name: "江岸区" },
     senderAddress: "沿江大道 66 号 江城明珠 3 栋",
     senderName: "武汉吉泰机电",
-    senderPhone: "027-8233****",
+    senderPhone: "027-82330000",
     paymentMethod: 2,
     paymentStatus: 1,
     amount: 328,
@@ -108,13 +108,13 @@ const SEED_ORDERS = [
     receiverCounty: { id: "420106", name: "武昌区" },
     receiverAddress: "中南路 7 号 保利广场 A 座 1806",
     receiverName: "陈嘉禾",
-    receiverPhone: "186****9034",
+    receiverPhone: "18600009034",
     senderProvince: { id: "420000", name: "湖北省" },
     senderCity: { id: "420100", name: "武汉市" },
     senderCounty: { id: "420103", name: "江汉区" },
     senderAddress: "青年路 308 号 泛海国际 SOHO 城",
     senderName: "武汉云途电商仓",
-    senderPhone: "027-8551****",
+    senderPhone: "027-85510000",
     paymentMethod: 1,
     paymentStatus: 2,
     amount: 42,
@@ -131,13 +131,13 @@ const SEED_ORDERS = [
     receiverCounty: { id: "360102", name: "东湖区" },
     receiverAddress: "八一大道 333 号 财富广场 B 座",
     receiverName: "吴晓芸",
-    receiverPhone: "137****4419",
+    receiverPhone: "13700004419",
     senderProvince: { id: "420000", name: "湖北省" },
     senderCity: { id: "420100", name: "武汉市" },
     senderCounty: { id: "420112", name: "东西湖区" },
     senderAddress: "吴家山台商投资区 机电产业园 5 号库",
     senderName: "武汉中科精密",
-    senderPhone: "027-8399****",
+    senderPhone: "027-83990000",
     paymentMethod: 2,
     paymentStatus: 1,
     amount: 586,
@@ -154,13 +154,13 @@ const SEED_ORDERS = [
     receiverCounty: { id: "420105", name: "汉阳区" },
     receiverAddress: "王家湾 汉商 21 世纪购物中心 3 层",
     receiverName: "孙浩",
-    receiverPhone: "135****7712",
+    receiverPhone: "13500007712",
     senderProvince: { id: "420000", name: "湖北省" },
     senderCity: { id: "420100", name: "武汉市" },
     senderCounty: { id: "420106", name: "武昌区" },
     senderAddress: "徐东大街 100 号 中冶南方大厦",
     senderName: "武汉文印图文",
-    senderPhone: "027-8722****",
+    senderPhone: "027-87220000",
     paymentMethod: 1,
     paymentStatus: 2,
     amount: 55.5,
@@ -177,13 +177,13 @@ const SEED_ORDERS = [
     receiverCounty: { id: "410105", name: "金水区" },
     receiverAddress: "农业路 168 号 中原银行大厦 9 层",
     receiverName: "郑立群",
-    receiverPhone: "158****3367",
+    receiverPhone: "15800003367",
     senderProvince: { id: "420000", name: "湖北省" },
     senderCity: { id: "420100", name: "武汉市" },
     senderCounty: { id: "420104", name: "硚口区" },
     senderAddress: "解放大道 218 号 汉正街 市场 3 号仓",
     senderName: "汉正街服饰批发",
-    senderPhone: "027-8375****",
+    senderPhone: "027-83750000",
     paymentMethod: 2,
     paymentStatus: 1,
     amount: 412,
@@ -200,13 +200,13 @@ const SEED_ORDERS = [
     receiverCounty: { id: "420111", name: "洪山区" },
     receiverAddress: "珞喻路 1230 号 华中科技大学 教工宿舍 22 栋",
     receiverName: "方正",
-    receiverPhone: "130****5528",
+    receiverPhone: "13000005528",
     senderProvince: { id: "420000", name: "湖北省" },
     senderCity: { id: "420100", name: "武汉市" },
     senderCounty: { id: "420107", name: "青山区" },
     senderAddress: "和平大道 1288 号 武钢大厦",
     senderName: "武汉恒信工贸",
-    senderPhone: "027-8655****",
+    senderPhone: "027-86550000",
     paymentMethod: 1,
     paymentStatus: 3,
     amount: 76,
@@ -223,13 +223,13 @@ const SEED_ORDERS = [
     receiverCounty: { id: "440106", name: "天河区" },
     receiverAddress: "珠江新城 富力中心 26 层",
     receiverName: "梁文博",
-    receiverPhone: "136****8813",
+    receiverPhone: "13600008813",
     senderProvince: { id: "420000", name: "湖北省" },
     senderCity: { id: "420100", name: "武汉市" },
     senderCounty: { id: "420112", name: "东西湖区" },
     senderAddress: "金银湖路 18 号 科技园 2 号库",
     senderName: "武汉光谷电子",
-    senderPhone: "027-8466****",
+    senderPhone: "027-84660000",
     paymentMethod: 2,
     paymentStatus: 1,
     amount: 1240,
@@ -246,13 +246,13 @@ const SEED_ORDERS = [
     receiverCounty: { id: "420102", name: "江岸区" },
     receiverAddress: "京汉大道 皖通路 融科中心 15 层",
     receiverName: "谢文静",
-    receiverPhone: "187****4790",
+    receiverPhone: "18700004790",
     senderProvince: { id: "420000", name: "湖北省" },
     senderCity: { id: "420100", name: "武汉市" },
     senderCounty: { id: "420105", name: "汉阳区" },
     senderAddress: "龙阳大道 王家湾 家居广场 5 号馆",
     senderName: "武汉欧派家居",
-    senderPhone: "027-8488****",
+    senderPhone: "027-84880000",
     paymentMethod: 1,
     paymentStatus: 2,
     amount: 96,
@@ -269,13 +269,13 @@ const SEED_ORDERS = [
     receiverCounty: { id: "320102", name: "玄武区" },
     receiverAddress: "中山路 288 号 新丽华中心 12 层",
     receiverName: "顾晓东",
-    receiverPhone: "150****6620",
+    receiverPhone: "15000006620",
     senderProvince: { id: "420000", name: "湖北省" },
     senderCity: { id: "420100", name: "武汉市" },
     senderCounty: { id: "420111", name: "洪山区" },
     senderAddress: "黄家湖大学城 创业街 6 号",
     senderName: "武汉智联设备",
-    senderPhone: "027-8799****",
+    senderPhone: "027-87990000",
     paymentMethod: 2,
     paymentStatus: 1,
     amount: 735,
@@ -292,13 +292,13 @@ const SEED_ORDERS = [
     receiverCounty: { id: "420107", name: "青山区" },
     receiverAddress: "建设二路 青宜居 12 栋 2 单元",
     receiverName: "贺子豪",
-    receiverPhone: "132****1184",
+    receiverPhone: "13200001184",
     senderProvince: { id: "420000", name: "湖北省" },
     senderCity: { id: "420100", name: "武汉市" },
     senderCounty: { id: "420103", name: "江汉区" },
     senderAddress: "江汉路 步行街 中心百货 4 层",
     senderName: "武汉潮玩数码",
-    senderPhone: "027-8272****",
+    senderPhone: "027-82720000",
     paymentMethod: 1,
     paymentStatus: 2,
     amount: 38,
@@ -315,13 +315,13 @@ const SEED_ORDERS = [
     receiverCounty: { id: "510107", name: "武侯区" },
     receiverAddress: "天府大道 北段 1 号 高新国际广场",
     receiverName: "罗宇",
-    receiverPhone: "189****7751",
+    receiverPhone: "18900007751",
     senderProvince: { id: "420000", name: "湖北省" },
     senderCity: { id: "420100", name: "武汉市" },
     senderCounty: { id: "420112", name: "东西湖区" },
     senderAddress: "临空港大道 保税物流中心 B 库",
     senderName: "武汉跨境仓",
-    senderPhone: "027-8336****",
+    senderPhone: "027-83360000",
     paymentMethod: 2,
     paymentStatus: 3,
     amount: 1680,
@@ -1101,26 +1101,34 @@ function buildMenuTree(): any[] {
   return build(routes as any, "0");
 }
 
-/** 字典项池：按字典编码给出符合业务语义的选项 */
-const DICT_ITEMS: Record<string, string[]> = {
-  ORDER_STATUS: ["待取件", "已取件", "待装车", "运输中", "待派送", "已签收", "拒收", "已取消"],
-  PAY_METHOD: ["预结", "到付", "月结"],
-  TRANSPORT_TYPE: ["同城", "城际"],
-  ALARM_TYPE: ["超速", "长时间停留", "偏离线路", "温度异常"],
-  FEE_TYPE: ["基础运费", "装卸费", "冷链附加费", "上楼费"],
-  TRUCK_STATUS: ["空闲", "运输中", "维修中", "停用"],
-  BILL_TYPE: ["运费账单", "结算单", "发票"],
-  SETTLE_STATUS: ["待结算", "已结算", "已核销"],
+/** 字典项池：按真实枚举值给出词条（编码统一小写，与页面 overlayDict 入参一致）
+ *  只给词条不给 tagType，配色仍由页面的状态语义常量决定。 */
+const DICT_ITEMS: Record<string, Array<[string, string]>> = {
+  order_status: [
+    ["1", "待取件"], ["2", "已取件"], ["3", "网点自寄"], ["4", "网点入库"],
+    ["5", "待装车"], ["6", "运输中"], ["7", "网点出库"], ["8", "待派送"],
+    ["9", "派送中"], ["10", "已签收"], ["11", "拒收"], ["12", "已取消"],
+  ],
+  transport_order_status: [
+    ["1", "新建"], ["2", "已装车"], ["3", "到达"], ["4", "到达终端网点"], ["5", "已签收"], ["6", "拒收"],
+  ],
+  pay_method: [["1", "预结"], ["2", "到付"], ["3", "月结"]],
+  transport_type: [["1", "同城"], ["2", "城际"]],
+  alarm_type: [["1", "超速"], ["2", "长时间停留"], ["3", "偏离线路"], ["4", "温度异常"]],
+  fee_type: [["1", "基础运费"], ["2", "装卸费"], ["3", "冷链附加费"], ["4", "上楼费"]],
+  truck_status: [["1", "空闲"], ["2", "运输中"], ["3", "维修中"], ["4", "停用"]],
+  bill_type: [["1", "运费账单"], ["2", "结算单"], ["3", "发票"]],
+  settle_status: [["1", "待结算"], ["2", "已结算"], ["3", "已核销"]],
 };
 
 function dictItems(code: string) {
-  const labels = DICT_ITEMS[code] ?? ["常规", "加急", "次日达", "当日达"];
-  const tags = ["primary", "success", "warning", "danger", "info"];
-  return labels.map((label, i) => ({
-    id: `${code}-${i + 1}`,
+  const entry = DICT_ITEMS[String(code ?? "").toLowerCase()];
+  // 未知编码返回空列表，让页面回落到代码里的枚举文案，不再编造「常规/加急」这类时效词
+  if (!entry) return [];
+  return entry.map(([value, label], i) => ({
+    id: `${code}-${value}`,
     label,
-    value: String(i + 1),
-    tagType: tags[i % tags.length],
+    value,
     sort: i + 1,
     status: 1,
   }));
@@ -1164,7 +1172,7 @@ const complaintRows: Record<string, unknown>[] = [
     complaintScene: "TRUNK_LINE",
     escalationLevel: 1,
     slaBreached: 1,
-    createBy: "客户 138****6621",
+    createBy: "客户 13800006621",
     createTime: "2026-12-21 08:32:15",
     slaDeadline: "2026-12-21 12:32:15",
     deadline: "2026-12-22 18:00:00",
@@ -1226,7 +1234,7 @@ const complaintRows: Record<string, unknown>[] = [
     complaintScene: "DEFAULT",
     escalationLevel: 0,
     handlerId: "李伟",
-    createBy: "客户 159****0817",
+    createBy: "客户 15900000817",
     createTime: "2026-12-25 16:40:11",
     updateBy: "李伟",
     updateTime: "2026-12-25 17:05:53",
@@ -1251,7 +1259,7 @@ const complaintRows: Record<string, unknown>[] = [
     handlerId: "周敏",
     faultDirection: "CARRIER",
     faultDetail: "武汉至广州干线交接封签完好但件数短少 1 件，称重记录与分拣记录不一致，定责承运商武汉干线。",
-    createBy: "客户 186****3345",
+    createBy: "客户 18600003345",
     createTime: "2026-12-20 09:12:33",
     updateBy: "周敏",
     updateTime: "2026-12-24 15:20:00",
@@ -1306,7 +1314,7 @@ const complaintRows: Record<string, unknown>[] = [
     closeRemark: "已纳入下月城区配送时段优化评估，电话回访客户无异议，工单关闭。",
     resolveTime: "2026-12-21 10:15:00",
     closeTime: "2026-12-21 10:15:00",
-    createBy: "客户 135****7790",
+    createBy: "客户 13500007790",
     createTime: "2026-12-19 19:02:00",
     updateBy: "李伟",
     updateTime: "2026-12-21 10:15:00",
@@ -2007,14 +2015,14 @@ const demoWaybillRows: Record<string, unknown>[] = [
 /** 面单详情用的脱敏 HTML 样例（与真实链路一致：列表不回传，详情才给） */
 function demoWaybillHtml(row: any): string {
   const orderNo = row?.orderNo ?? "YD20261227001";
-  const transport = row?.transportOrderNo || "—";
+  const transport = row?.transportOrderNo || "-";
   return `<div style="font-family:sans-serif;padding:16px;border:1px solid #ddd;max-width:360px">
 <div style="font-size:18px;font-weight:700;margin-bottom:8px">心飞物流 电子面单</div>
 <div style="font-size:13px;line-height:1.9">
 <div>订单号：${orderNo}</div>
 <div>运输单号：${transport}</div>
 <div>收件人：陈**</div>
-<div>联系电话：138****6621</div>
+<div>联系电话：13800006621</div>
 <div>收件地址：武汉市洪山区珞喻路 ***</div>
 <div>货物：普通货物 2 件 / 18.5kg</div>
 <div style="margin-top:8px;color:#888">面单内容已按 PI-01 脱敏，明文不出库</div>
@@ -2306,11 +2314,11 @@ function demoFormRender(formKey: string) {
 /** 表单提交数据：客户/货物都是样例值，字段与 DEMO_FORM_FIELDS 对齐 */
 function demoFormRows(formKey: string): Array<Record<string, unknown>> {
   const samples: Array<[string, string, string, string, string, string, string]> = [
-    ["心飞供应链", "138****0111", "1", "12.6", "2026-12-20", "整批同城配送，上午到仓", "李伟"],
-    ["江城物流", "139****0222", "2", "8.4", "2026-12-21", "冷链，全程 2-8℃", "周敏"],
-    ["中科精密", "137****0333", "3", "26.0", "2026-12-22", "大件设备，需随车吊", "陈立"],
-    ["恒信商贸", "136****0444", "1", "5.2", "2026-12-23", "轻抛货，按体积计费", "赵强"],
-    ["长江电子", "135****0555", "2", "15.8", "2026-12-24", "高价值电子件，需签收回单", "孙倩"],
+    ["心飞供应链", "13800000111", "1", "12.6", "2026-12-20", "整批同城配送，上午到仓", "李伟"],
+    ["江城物流", "13900000222", "2", "8.4", "2026-12-21", "冷链，全程 2-8℃", "周敏"],
+    ["中科精密", "13700000333", "3", "26.0", "2026-12-22", "大件设备，需随车吊", "陈立"],
+    ["恒信商贸", "13600000444", "1", "5.2", "2026-12-23", "轻抛货，按体积计费", "赵强"],
+    ["长江电子", "13500000555", "2", "15.8", "2026-12-24", "高价值电子件，需签收回单", "孙倩"],
   ];
   // 首行客户名跟随当前表单：切换表单时数据有可见差异，避免"看起来没切换"
   const currentName = demoFormDefinition(formKey)?.formName;
@@ -2639,14 +2647,14 @@ export function resolveDemo(config: any): DemoHit {
     const row = rows.find((item) => String(item.id) === id) ?? rows[0] ?? {};
     return {
       data: {
-        carrier: { ...row, id: row.id ?? id, status: 1, contactName: "王强", contactPhone: "138****0111", licenseNo: "鄂交运管许可 4201****" },
+        carrier: { ...row, id: row.id ?? id, status: 1, contactName: "王强", contactPhone: "13800000111", licenseNo: "鄂交运管许可 4201****" },
         trucks: [
           { id: 1, carrierId: row.id, licensePlate: "鄂A·D1234", truckTypeId: "TT-1000", allowableLoad: 18000, allowableVolume: 42, status: 1 },
           { id: 2, carrierId: row.id, licensePlate: "鄂A·D5678", truckTypeId: "TT-1001", allowableLoad: 32000, allowableVolume: 68, status: 1 },
         ],
         drivers: [
-          { id: 1, carrierId: row.id, name: "张伟", phone: "138****0111", licenseNo: "4201**********1234", status: 1 },
-          { id: 2, carrierId: row.id, name: "刘洋", phone: "139****0222", licenseNo: "4201**********5678", status: 1 },
+          { id: 1, carrierId: row.id, name: "张伟", phone: "13800000111", licenseNo: "4201**********1234", status: 1 },
+          { id: 2, carrierId: row.id, name: "刘洋", phone: "13900000222", licenseNo: "4201**********5678", status: 1 },
         ],
       },
     };
@@ -2815,10 +2823,10 @@ export function resolveDemo(config: any): DemoHit {
   if (url.endsWith("/api/manager/common/user/simple")) {
     return {
       data: [
-        { id: 12, name: "李伟", account: "dispatcher01", phone: "138****0111" },
-        { id: 18, name: "周敏", account: "kefu02", phone: "139****0222" },
-        { id: 23, name: "陈立", account: "finance03", phone: "137****0333" },
-        { id: 31, name: "赵强", account: "warehouse01", phone: "136****0444" },
+        { id: 12, name: "李伟", account: "dispatcher01", phone: "13800000111" },
+        { id: 18, name: "周敏", account: "kefu02", phone: "13900000222" },
+        { id: 23, name: "陈立", account: "finance03", phone: "13700000333" },
+        { id: 31, name: "赵强", account: "warehouse01", phone: "13600000444" },
       ],
     };
   }

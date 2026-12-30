@@ -71,7 +71,7 @@
               </template>
             </el-table-column>
             <el-table-column label="挂起原因" min-width="180" align="center" show-overflow-tooltip>
-              <template #default="{ row }">{{ row.pauseReason || "—" }}</template>
+              <template #default="{ row }">{{ row.pauseReason || "-" }}</template>
             </el-table-column>
             <el-table-column label="宽限" min-width="140" align="center">
               <template #default="{ row }">
@@ -473,7 +473,7 @@
           <el-descriptions-item label="车牌">{{ truckLabel(detailDrawer.truck) }}</el-descriptions-item>
           <el-descriptions-item label="状态">{{ TRUCK_STATE_LABEL[truckState(detailDrawer.truck)] }}</el-descriptions-item>
           <el-descriptions-item label="司机">{{ detailDrawer.truck.name || "-" }}</el-descriptions-item>
-          <el-descriptions-item label="联系电话">{{ detailDrawer.truck.phone || "-" }}</el-descriptions-item>
+          <el-descriptions-item label="联系电话">{{ displayPhone(detailDrawer.truck.phone) }}</el-descriptions-item>
           <el-descriptions-item label="所属车队">{{ detailDrawer.truck.team || "-" }}</el-descriptions-item>
           <el-descriptions-item label="上报时间">{{ formatReportTime(detailDrawer.truck.reportTime) }}</el-descriptions-item>
           <el-descriptions-item label="定位来源">{{ detailDrawer.truck.source || "-" }}</el-descriptions-item>
@@ -522,6 +522,7 @@ import {
 } from "@/utils/baidu-map";
 import { parseBackendTime } from "@/utils/datetime";
 import { formatDistanceKm, haversineKm } from "@/utils/geo";
+import { displayPhone } from "@/utils/phone-display";
 
 /** SSE 不可用时降级轮询间隔外部化（红线：轮询间隔禁硬编码），与在途监控共用同一 env */
 const POLL_INTERVAL_MS = Number(import.meta.env.VITE_MAP_POLL_INTERVAL_MS || 10000);
@@ -665,12 +666,12 @@ function hasCargo(item: DispatchOrderPoint): boolean {
 }
 
 function cargoSummary(item: DispatchOrderPoint): string {
-  if (!hasCargo(item)) return "—";
+  if (!hasCargo(item)) return "-";
   const parts: string[] = [];
   if (Number(item.quantity) > 0) parts.push(`${formatNum(item.quantity)}件`);
   if (Number(item.totalWeight) > 0) parts.push(`${formatNum(item.totalWeight)}kg`);
   if (Number(item.totalVolume) > 0) parts.push(`${formatNum(item.totalVolume)}m³`);
-  return parts.join(" / ") || "—";
+  return parts.join(" / ") || "-";
 }
 
 /** 勾选订单货物聚合（右栏载重匹配的输入源） */

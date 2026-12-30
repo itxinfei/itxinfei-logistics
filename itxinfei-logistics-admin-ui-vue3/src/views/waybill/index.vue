@@ -56,7 +56,7 @@
             align="center"
           >
             <template #default="scope">
-              {{ scope.row.transportOrderNo || "—" }}
+              {{ scope.row.transportOrderNo || "-" }}
             </template>
           </el-table-column>
           <el-table-column label="状态" width="110" align="center">
@@ -68,17 +68,17 @@
           </el-table-column>
           <el-table-column label="打印次数" width="100" align="center">
             <template #default="scope">
-              {{ scope.row.printCount ? `${scope.row.printCount} 次` : "尚未打印" }}
+              {{ scope.row.printCount ?? 0 }} 次
             </template>
           </el-table-column>
           <el-table-column label="最后打印时间" min-width="160" align="center">
             <template #default="scope">
-              {{ scope.row.lastPrintAt || "—" }}
+              {{ scope.row.lastPrintAt || "-" }}
             </template>
           </el-table-column>
           <el-table-column label="生成时间" min-width="160" align="center">
             <template #default="scope">
-              {{ scope.row.createdAt || "—" }}
+              {{ scope.row.createdAt || "-" }}
             </template>
           </el-table-column>
           <el-table-column label="操作" width="150" align="center">
@@ -163,19 +163,19 @@
           <el-descriptions-item label="订单号">{{ current.orderNo }}</el-descriptions-item>
           <el-descriptions-item label="订单ID">{{ current.orderId }}</el-descriptions-item>
           <el-descriptions-item label="运输单号">
-            {{ current.transportOrderNo || "—" }}
+            {{ current.transportOrderNo || "-" }}
           </el-descriptions-item>
           <el-descriptions-item label="打印次数">
-            {{ current.printCount ? `${current.printCount} 次` : "尚未打印" }}
+            {{ current.printCount ?? 0 }} 次
           </el-descriptions-item>
           <el-descriptions-item label="最后打印时间">
-            {{ current.lastPrintAt || "—" }}
+            {{ current.lastPrintAt || "-" }}
           </el-descriptions-item>
           <el-descriptions-item label="签收派送员">
-            {{ current.courierId ?? "—" }}
+            {{ current.courierId ?? "-" }}
           </el-descriptions-item>
-          <el-descriptions-item label="使用模板">{{ current.templateId ?? "—" }}</el-descriptions-item>
-          <el-descriptions-item label="生成时间">{{ current.createdAt || "—" }}</el-descriptions-item>
+          <el-descriptions-item label="使用模板">{{ current.templateId ?? "-" }}</el-descriptions-item>
+          <el-descriptions-item label="生成时间">{{ current.createdAt || "-" }}</el-descriptions-item>
         </el-descriptions>
 
         <div class="detail-section-title">面单预览（脱敏）</div>

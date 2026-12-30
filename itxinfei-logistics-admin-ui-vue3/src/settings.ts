@@ -152,6 +152,8 @@ export const defaults = {
   tagsViewStyle: TagsViewStyle.CARD,
   showAppLogo: true,
   showWatermark: false,
+  /** 后台列表手机号脱敏展示：默认关闭（后台看明文），可随时在「项目配置」抽屉打开 */
+  maskMobile: false,
   pageSwitchingAnimation: "fade-slide",
   showSettings: true,
   watermarkContent: pkg.name,
