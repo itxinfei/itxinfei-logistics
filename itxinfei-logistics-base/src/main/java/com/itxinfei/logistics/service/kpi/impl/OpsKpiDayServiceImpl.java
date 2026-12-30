@@ -87,6 +87,40 @@ public class OpsKpiDayServiceImpl implements IOpsKpiDayService {
                                 + "GROUP BY o.tenant_id",
                         params(start, end), METRIC_ROW));
 
+        // ---- work 域指标（work_task_transport，同库只读）----
+        // 空驶趟次率：口径逐字对齐 RPT-06（work TruckUtilizationController /《20》§5.7），
+        // 状态含 1 待执行/2 进行中/3 待确认/4 已完成，5 已取消不计。
+        rows += saveMetric(OpsKpiMetrics.EMPTY_TRIP_RATE, date,
+                jdbc.query("SELECT tenant_id, "
+                                + "ROUND(SUM(CASE WHEN loading_status = 1 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 4) AS metric_value, "
+                                + "COUNT(*) AS sample_count, "
+                                + "'按 create_time 入日；分母为在途总趟次（状态1/2/3/4），分子为空载(loading_status=1)趟次' AS scope_note "
+                                + "FROM work_task_transport "
+                                + "WHERE status IN (1,2,3,4) AND create_time >= :start AND create_time < :end "
+                                + "GROUP BY tenant_id",
+                        params(start, end), METRIC_ROW));
+        // 装载率：实际载重 ÷ 计划载重（重量口径）；行级 weight_utilization 仅作对照，不取均值以免小单权重大。
+        rows += saveMetric(OpsKpiMetrics.LOADING_RATE, date,
+                jdbc.query("SELECT tenant_id, "
+                                + "ROUND(SUM(loaded_weight) * 100.0 / NULLIF(SUM(planned_weight), 0), 4) AS metric_value, "
+                                + "COUNT(*) AS sample_count, "
+                                + "'按 create_time 入日；Σ实际载重÷Σ计划载重（planned_weight 全 0 时为未采集）' AS scope_note "
+                                + "FROM work_task_transport "
+                                + "WHERE status IN (1,2,3,4) AND create_time >= :start AND create_time < :end "
+                                + "GROUP BY tenant_id",
+                        params(start, end), METRIC_ROW));
+        // 准时率：口径与 work TaskDashboardServiceImpl /《20》准点率一致，避免两套算法。
+        rows += saveMetric(OpsKpiMetrics.ONTIME_RATE, date,
+                jdbc.query("SELECT tenant_id, "
+                                + "ROUND(SUM(CASE WHEN actual_arrival_time <= plan_arrival_time THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 4) AS metric_value, "
+                                + "COUNT(*) AS sample_count, "
+                                + "'按 actual_arrival_time 入日；已送达任务中实际到达≤计划到达占比（口径同《20》准点率）' AS scope_note "
+                                + "FROM work_task_transport "
+                                + "WHERE actual_arrival_time IS NOT NULL "
+                                + "AND actual_arrival_time >= :start AND actual_arrival_time < :end "
+                                + "GROUP BY tenant_id",
+                        params(start, end), METRIC_ROW));
+
         log.info("[运营度量] {} 聚合完成，写入 {} 行", statDate, rows);
         return rows;
     }
