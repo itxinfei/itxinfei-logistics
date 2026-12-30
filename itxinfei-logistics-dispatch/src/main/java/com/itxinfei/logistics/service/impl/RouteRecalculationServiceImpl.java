@@ -1,0 +1,402 @@
+package com.itxinfei.logistics.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.itxinfei.logistics.DTO.RecalcResult;
+import com.itxinfei.logistics.DTO.transportline.TransportLineDto;
+import com.itxinfei.logistics.common.exception.XfException;
+import com.itxinfei.logistics.entity.CacheLineEntity;
+import com.itxinfei.logistics.entity.RoutePlanEntity;
+import com.itxinfei.logistics.enums.RouteRecalcStatus;
+import com.itxinfei.logistics.feign.transportline.TransportLineFeign;
+import com.itxinfei.logistics.service.IRoutePlanService;
+import com.itxinfei.logistics.service.IRouteRecalculationService;
+import com.itxinfei.logistics.utils.IdConvert;
+import com.itxinfei.logistics.utils.RouteScoring;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+/**
+ * 路径重算服务实现（M3，《113》§SPEC-2/§SPEC-3；口径 A：机构级线路重选＋人工确认闭环）
+ *
+ * <p>流程：定位在途排线 → 频控 → 取当前直达线路作基线 → 同起终点机构下取候选直达线路 →
+ * 按综合评分选最优 → 达接受阈值才写 {@code pending_*}（待调度确认）→ 确认/超时自动生效。</p>
+ *
+ * <p>为什么不做几何投影：{@code disp_route_plan}/{@code work_task_transport} 均无轨迹点串列，
+ * GPS 偏离只有坐标；本项目「路线」的粒度就是机构到机构的 base_transport_line。</p>
+ *
+ * <p>幂等与并发：重算入口按排线频控（Redis 计数窗口）；建议写入用 CAS（仅 无/待确认/已驳回 可覆盖），
+ * 版本递增用 {@code setSql} 原子完成，避免并发下版本回退。</p>
+ *
+ * @author itxinfei
+ * @since 2026-12-30
+ */
+@Slf4j
+@Service
+public class RouteRecalculationServiceImpl implements IRouteRecalculationService {
+
+    /** 启用线路状态（base_transport_line.status=1），与调度规划口径一致 */
+    private static final int LINE_STATUS_ENABLED = 1;
+
+    /** 频控 Redis key 前缀 */
+    private static final String RATE_LIMIT_KEY_PREFIX = "tms:route:recalc:";
+
+    @Autowired
+    private IRoutePlanService routePlanService;
+
+    @Autowired
+    private TransportLineFeign transportLineFeign;
+
+    @Autowired
+    private StringRedisTemplate redisTemplate;
+
+    /**
+     * 接受阈值之距离改善比例：新线路里程 &le; 当前里程 &times; (1 - ratio) 才认为「更优」。
+     * 《113》§SPEC-2.3 口径为 20%。
+     */
+    @Value("${itxinfei-logistics.route-recalc.distance-improve-ratio:0.20}")
+    private double distanceImproveRatio;
+
+    /**
+     * 接受阈值之耗时改善（分钟）：新线路预计时长 &le; 当前 &minus; 该值 才认为「更优」。
+     * 《113》§SPEC-2.3 口径为 10 分钟。
+     */
+    @Value("${itxinfei-logistics.route-recalc.eta-improve-minutes:10}")
+    private int etaImproveMinutes;
+
+    /** 同一排线在频控窗口内最多重算次数（《113》§SPEC-2.4） */
+    @Value("${itxinfei-logistics.route-recalc.rate-limit-count:2}")
+    private int rateLimitCount;
+
+    /** 频控窗口（分钟） */
+    @Value("${itxinfei-logistics.route-recalc.rate-limit-minutes:10}")
+    private long rateLimitMinutes;
+
+    /** 调度确认窗口（分钟）：超时自动生效 */
+    @Value("${itxinfei-logistics.route-recalc.confirm-window-minutes:3}")
+    private long confirmWindowMinutes;
+
+    /** 选优口径，与 TaskRoutePlanningServiceImpl#defaultLine 的 ScheduleParams 同名取值；缺省 WEIGHTED（等权） */
+    @Value("${itxinfei-logistics.route-recalc.scoring-params:WEIGHTED}")
+    private String scoringParams;
+
+    @Override
+    public RecalcResult recalculate(Long transportTaskId, Long truckId, String reason, String message) {
+        // 1. 定位在途排线：优先按运输任务（告警主键），其次按车辆
+        RoutePlanEntity plan = locatePlan(transportTaskId, truckId);
+        if (plan == null) {
+            log.info("[路径重算] 未关联到在途排线，跳过: taskId={}, truckId={}, reason={}",
+                    transportTaskId, truckId, reason);
+            return RecalcResult.of(RouteRecalcStatus.NO_PLAN, null,
+                    "未找到该任务/车辆对应的在途排线，转人工处理");
+        }
+        if (plan.getLineId() == null || plan.getStartOrgId() == null || plan.getEndOrgId() == null) {
+            return RecalcResult.of(RouteRecalcStatus.INVALID, plan.getId(),
+                    "排线缺少生效线路或起终点机构，无法比较");
+        }
+
+        // 2. 频控（同排线窗口内最多 N 次）
+        if (!tryAcquireRateLimit(plan.getId())) {
+            log.info("[路径重算] 命中频控，丢弃: planId={}, reason={}", plan.getId(), reason);
+            return RecalcResult.of(RouteRecalcStatus.RATE_LIMITED, plan.getId(),
+                    "该排线最近已重算过，本次触发被频控丢弃");
+        }
+
+        // 3. 当前生效线路作基线
+        TransportLineDto current = safeFineById(plan.getLineId());
+        if (current == null || current.getDistance() == null || current.getDistance().signum() <= 0) {
+            return RecalcResult.of(RouteRecalcStatus.INVALID, plan.getId(),
+                    "当前生效线路不存在或里程缺失，无法比较");
+        }
+
+        // 4. 同起终点、启用、排除当前线路的直达候选
+        List<TransportLineDto> candidates = listCandidates(plan);
+        if (CollectionUtils.isEmpty(candidates)) {
+            return RecalcResult.of(RouteRecalcStatus.NO_CANDIDATE, plan.getId(),
+                    "起终点机构下没有其他可选直达线路");
+        }
+
+        // 5. 选优（口径与调度规划 defaultLine 一致）
+        CacheLineEntity best = pickBest(candidates);
+        if (best == null) {
+            return RecalcResult.of(RouteRecalcStatus.NO_CANDIDATE, plan.getId(), "候选线路评分后为空");
+        }
+
+        // 6. 接受阈值：距离或耗时有一项明显改善才写建议
+        if (!improves(best, current)) {
+            RecalcResult result = RecalcResult.of(RouteRecalcStatus.NOT_IMPROVED, plan.getId(),
+                    "候选线路未达接受阈值（距离需改善 " + (int) (distanceImproveRatio * 100)
+                            + "% 或耗时需减少 " + etaImproveMinutes + " 分钟）");
+            result.setCurrentLineId(plan.getLineId());
+            result.setCurrentDistance(current.getDistance());
+            return result;
+        }
+
+        // 7. 写待确认建议（CAS：无/待确认/已驳回 均可被新建议覆盖）
+        boolean stored = storePending(plan, best, reason);
+        RecalcResult result = RecalcResult.of(
+                stored ? RouteRecalcStatus.PENDING : RouteRecalcStatus.INVALID, plan.getId(),
+                stored ? "已生成更优线路建议，等待调度确认（" + confirmWindowMinutes + " 分钟内可驳回，超时自动生效）"
+                        : "写入建议失败（排线状态已变化），请稍后重试");
+        result.setCurrentLineId(plan.getLineId());
+        result.setCurrentDistance(current.getDistance());
+        if (stored) {
+            result.setPendingLineId(best.getId());
+            result.setPendingDistance(best.getDistance());
+        }
+        log.info("[路径重算] planId={}, reason={}, {} -> {}, 结论={}", plan.getId(), reason,
+                plan.getLineId(), stored ? best.getId() : null, result.getStatus());
+        return result;
+    }
+
+    @Override
+    public void confirm(Long planId, Long operatorId) {
+        RoutePlanEntity plan = routePlanService.getById(planId);
+        if (plan == null) {
+            throw new XfException("排线不存在或已删除");
+        }
+        if (!Objects.equals(plan.getRecalcStatus(), 1) || plan.getPendingLineId() == null) {
+            throw new XfException("该排线没有待确认的路线建议");
+        }
+        if (!applyPending(plan)) {
+            throw new XfException("重算状态已变化，请刷新后重试");
+        }
+        log.info("[路径重算] 已生效: planId={}, line {} -> {}, 操作人={}",
+                planId, plan.getLineId(), plan.getPendingLineId(), operatorId);
+    }
+
+    @Override
+    public void reject(Long planId, Long operatorId, String reason) {
+        RoutePlanEntity plan = routePlanService.getById(planId);
+        if (plan == null) {
+            throw new XfException("排线不存在或已删除");
+        }
+        if (!Objects.equals(plan.getRecalcStatus(), 1)) {
+            throw new XfException("该排线没有待确认的路线建议");
+        }
+        LambdaUpdateWrapper<RoutePlanEntity> update = new LambdaUpdateWrapper<>();
+        update.eq(RoutePlanEntity::getId, planId)
+                .eq(RoutePlanEntity::getRecalcStatus, 1)
+                .set(RoutePlanEntity::getRecalcStatus, 3)
+                .set(RoutePlanEntity::getRemark, appendRejectReason(plan.getRemark(), operatorId, reason))
+                .set(RoutePlanEntity::getUpdateTime, new Date());
+        if (!routePlanService.update(update)) {
+            throw new XfException("重算状态已变化，请刷新后重试");
+        }
+        log.info("[路径重算] 已驳回: planId={}, 建议线路={}, 操作人={}, 原因={}",
+                planId, plan.getPendingLineId(), operatorId, reason);
+    }
+
+    /**
+     * 定位在途排线（status=已指派）：先按 work_task_id，再按 assign_truck_id 取最近指派的一条
+     */
+    private RoutePlanEntity locatePlan(Long transportTaskId, Long truckId) {
+        if (transportTaskId != null) {
+            List<RoutePlanEntity> matched = routePlanService.list(new LambdaQueryWrapper<RoutePlanEntity>()
+                    .eq(RoutePlanEntity::getWorkTaskId, transportTaskId)
+                    .eq(RoutePlanEntity::getStatus, RoutePlanEntity.STATUS_ASSIGNED)
+                    .last("limit 1"));
+            if (!matched.isEmpty()) {
+                return matched.get(0);
+            }
+        }
+        if (truckId != null) {
+            List<RoutePlanEntity> matched = routePlanService.list(new LambdaQueryWrapper<RoutePlanEntity>()
+                    .eq(RoutePlanEntity::getAssignTruckId, truckId)
+                    .eq(RoutePlanEntity::getStatus, RoutePlanEntity.STATUS_ASSIGNED)
+                    .orderByDesc(RoutePlanEntity::getAssignTime)
+                    .last("limit 1"));
+            if (!matched.isEmpty()) {
+                return matched.get(0);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 频控：窗口内第 N+1 次起返回 false；Redis 不可用时降级放行并告警（不因增值能力阻塞主链路）
+     */
+    private boolean tryAcquireRateLimit(Long planId) {
+        String key = RATE_LIMIT_KEY_PREFIX + planId;
+        try {
+            Long count = redisTemplate.opsForValue().increment(key);
+            if (count != null && count == 1L) {
+                redisTemplate.expire(key, Duration.ofMinutes(rateLimitMinutes));
+            }
+            return count != null && count <= rateLimitCount;
+        } catch (Exception e) {
+            log.warn("[路径重算] 频控 Redis 不可用，本次降级放行: planId={}", planId, e);
+            return true;
+        }
+    }
+
+    /**
+     * 查当前生效线路，Feign 异常降级为 null（由调用方转 INVALID 结论）
+     */
+    private TransportLineDto safeFineById(Long lineId) {
+        try {
+            return transportLineFeign.fineById(IdConvert.toStr(lineId));
+        } catch (Exception e) {
+            log.warn("[路径重算] 反查当前线路失败: lineId={}", lineId, e);
+            return null;
+        }
+    }
+
+    /**
+     * 取同起终点机构下的启用直达线路，排除当前生效线路
+     */
+    private List<TransportLineDto> listCandidates(RoutePlanEntity plan) {
+        TransportLineDto query = new TransportLineDto();
+        query.setStartAgencyId(IdConvert.toStr(plan.getStartOrgId()));
+        query.setEndAgencyId(IdConvert.toStr(plan.getEndOrgId()));
+        query.setStatus(LINE_STATUS_ENABLED);
+        List<TransportLineDto> lines;
+        try {
+            lines = transportLineFeign.list(query);
+        } catch (Exception e) {
+            log.warn("[路径重算] 查询候选线路失败: start={}, end={}", plan.getStartOrgId(), plan.getEndOrgId(), e);
+            return new ArrayList<>();
+        }
+        if (CollectionUtils.isEmpty(lines)) {
+            return new ArrayList<>();
+        }
+        return lines.stream()
+                .filter(line -> line != null && line.getId() != null)
+                .filter(line -> !Objects.equals(IdConvert.toLong(line.getId()), plan.getLineId()))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * 选优：复用 {@link RouteScoring} 加权评分，权重口径由 scoringParams 决定（与调度规划一致）
+     */
+    private CacheLineEntity pickBest(List<TransportLineDto> candidates) {
+        List<CacheLineEntity> routes = candidates.stream()
+                .map(this::toCacheLine)
+                .collect(Collectors.toList());
+        List<CacheLineEntity> ranked = RouteScoring.rank(routes, weightsOf(scoringParams));
+        return ranked.isEmpty() ? null : ranked.get(0);
+    }
+
+    /**
+     * 直达线路 → 评分模型（transferCount 恒 0）
+     */
+    private CacheLineEntity toCacheLine(TransportLineDto line) {
+        CacheLineEntity entity = new CacheLineEntity();
+        entity.setId(IdConvert.toLong(line.getId()));
+        entity.setStartOrgId(IdConvert.toLong(line.getStartAgencyId()));
+        entity.setEndOrgId(IdConvert.toLong(line.getEndAgencyId()));
+        entity.setDistance(line.getDistance());
+        entity.setCost(line.getCost());
+        // TransportLineDto.estimatedTime 为 BigDecimal（分钟），评分模型用 Integer，这里取整避免精度歧义
+        entity.setEstimatedTime(line.getEstimatedTime() == null ? null : line.getEstimatedTime().intValue());
+        entity.setTransferCount(0);
+        return entity;
+    }
+
+    /**
+     * 解析权重：DISTANCE/COST/ESTIMATEDTIME/TRANSFER 单维时只留该维（与 defaultLine 同语义），
+     * 其余（含 WEIGHTED/未知）走等权。
+     */
+    private Map<String, Double> weightsOf(String params) {
+        if (!StringUtils.hasText(params)) {
+            return null;
+        }
+        switch (params.trim().toUpperCase()) {
+            case "DISTANCE":
+                return Map.of(RouteScoring.WEIGHT_DISTANCE, 1.0);
+            case "COST":
+                return Map.of(RouteScoring.WEIGHT_COST, 1.0);
+            case "ESTIMATEDTIME":
+                return Map.of(RouteScoring.WEIGHT_TIME, 1.0);
+            case "TRANSFER":
+                return Map.of(RouteScoring.WEIGHT_TRANSFER, 1.0);
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * 接受阈值：距离改善达标 或 耗时改善达标（任一满足即接受）
+     */
+    private boolean improves(CacheLineEntity best, TransportLineDto current) {
+        if (best.getDistance() != null && current.getDistance() != null
+                && current.getDistance().signum() > 0) {
+            double threshold = current.getDistance().doubleValue() * (1 - distanceImproveRatio);
+            if (best.getDistance().doubleValue() <= threshold) {
+                return true;
+            }
+        }
+        if (best.getEstimatedTime() != null && current.getEstimatedTime() != null) {
+            // DTO 的预计时长是 BigDecimal（分钟），统一按 double 比较
+            if (best.getEstimatedTime() <= current.getEstimatedTime().doubleValue() - etaImproveMinutes) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 写待确认建议（pending_* + recalc_status=1），并原子累加重算次数
+     *
+     * @return true=写入成功
+     */
+    private boolean storePending(RoutePlanEntity plan, CacheLineEntity best, String reason) {
+        Date now = new Date();
+        LambdaUpdateWrapper<RoutePlanEntity> update = new LambdaUpdateWrapper<>();
+        update.eq(RoutePlanEntity::getId, plan.getId())
+                .and(w -> w.isNull(RoutePlanEntity::getRecalcStatus)
+                        .or().in(RoutePlanEntity::getRecalcStatus, 0, 1, 3))
+                .set(RoutePlanEntity::getPendingLineId, best.getId())
+                .set(RoutePlanEntity::getPendingDistance, best.getDistance())
+                .set(RoutePlanEntity::getPendingEstimatedTime, best.getEstimatedTime())
+                .set(RoutePlanEntity::getPendingReason, reason)
+                .set(RoutePlanEntity::getPendingTime, now)
+                .set(RoutePlanEntity::getRecalcStatus, 1)
+                .setSql("recalculate_count = COALESCE(recalculate_count, 0) + 1")
+                .set(RoutePlanEntity::getUpdateTime, now);
+        return routePlanService.update(update);
+    }
+
+    /**
+     * 应用建议：切 line_id/total_distance，版本 +1，状态置已生效（CAS：仍为待确认且有建议）
+     *
+     * @return true=生效成功
+     */
+    private boolean applyPending(RoutePlanEntity plan) {
+        LambdaUpdateWrapper<RoutePlanEntity> update = new LambdaUpdateWrapper<>();
+        update.eq(RoutePlanEntity::getId, plan.getId())
+                .eq(RoutePlanEntity::getRecalcStatus, 1)
+                .isNotNull(RoutePlanEntity::getPendingLineId)
+                .set(RoutePlanEntity::getLineId, plan.getPendingLineId())
+                .set(RoutePlanEntity::getTotalDistance, plan.getPendingDistance())
+                .set(RoutePlanEntity::getRecalculatedAt, new Date())
+                .set(RoutePlanEntity::getRecalculateReason, plan.getPendingReason())
+                .set(RoutePlanEntity::getRecalcStatus, 2)
+                .setSql("route_version = COALESCE(route_version, 1) + 1")
+                .set(RoutePlanEntity::getUpdateTime, new Date());
+        return routePlanService.update(update);
+    }
+
+    /**
+     * 驳回原因追加进备注（保留排线原有备注）
+     */
+    private String appendRejectReason(String remark, Long operatorId, String reason) {
+        String text = "路线建议被驳回[" + (operatorId == null ? "系统" : operatorId) + ": "
+                + (StringUtils.hasText(reason) ? reason.trim() : "未填原因") + "]";
+        return StringUtils.hasText(remark) ? remark + "；" + text : text;
+    }
+}

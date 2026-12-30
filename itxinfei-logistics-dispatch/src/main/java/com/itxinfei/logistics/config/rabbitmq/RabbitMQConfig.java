@@ -70,6 +70,12 @@ public class RabbitMQConfig {
     public static final String QUEUE_DISPATCH_DRIVER_STATUS = "xinfei.domain.event.queue.dispatch.driver.status";
 
     /**
+     * 路径重算触发队列（M3 智能路径重算，《113》§SPEC-2/§SPEC-3）：
+     * netty 的 DEVIATE_ROUTE / ETA_DEVIATION 告警落库后发 {@code ROUTE_RECALC_REQUIRED}，本队列消费并做机构级线路重选。
+     */
+    public static final String QUEUE_ROUTE_RECALC_REQUIRED = "xinfei.domain.event.queue.route.recalc.required";
+
+    /**
      * 交换机
      */
     @Bean
@@ -152,6 +158,17 @@ public class RabbitMQConfig {
     }
 
     /**
+     * 路径重算触发队列（M3）：失败进统一死信，不无限重投
+     */
+    @Bean
+    public Queue routeRecalcRequiredQueue() {
+        return QueueBuilder.durable(QUEUE_ROUTE_RECALC_REQUIRED)
+            .withArgument("x-dead-letter-exchange", "")
+            .withArgument("x-dead-letter-routing-key", QUEUE_DEAD_LETTER)
+            .build();
+    }
+
+    /**
      * 绑定：订单确认队列 -> 交换机
      */
     @Bean
@@ -209,6 +226,16 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(dispatchDriverStatusQueue())
             .to(domainEventExchange())
             .with("DRIVER_STATUS_CHANGED");
+    }
+
+    /**
+     * 绑定：路径重算触发队列 -> 交换机（M3）
+     */
+    @Bean
+    public Binding routeRecalcRequiredBinding() {
+        return BindingBuilder.bind(routeRecalcRequiredQueue())
+            .to(domainEventExchange())
+            .with("ROUTE_RECALC_REQUIRED");
     }
 
     /**

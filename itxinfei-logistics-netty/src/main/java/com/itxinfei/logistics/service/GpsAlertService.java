@@ -4,6 +4,7 @@ import com.alibaba.fastjson2.JSON;
 import com.itxinfei.logistics.controller.support.IdConverter;
 import com.itxinfei.logistics.config.GpsAlertSettings;
 import com.itxinfei.logistics.entity.AlarmRecord;
+import com.itxinfei.logistics.event.RouteRecalcRequiredEvent;
 import com.itxinfei.logistics.entity.LocationEntity;
 import com.itxinfei.logistics.enums.AlarmTypeEnum;
 import com.itxinfei.logistics.utils.TextTruncator;
@@ -49,6 +50,12 @@ public class GpsAlertService {
      */
     @Autowired
     private IAlarmRecordService alarmRecordService;
+
+    /**
+     * 路径重算触发事件发布器（M3）：偏离/ETA 告警「新落库」才发，避免幂等窗口内重复触发
+     */
+    @Autowired
+    private RouteAlarmEventPublisher routeAlarmEventPublisher;
 
     /** Webhook 推送用：必须带超时，外部 URL 挂起不能拖死 MQ 消费线程（R-netty-002） */
     private final RestTemplate restTemplate = buildRestTemplate();
@@ -96,7 +103,16 @@ public class GpsAlertService {
         }
 
         // 2. 落库告警（best effort：失败只 log，不影响 GPS 主消费链路）
-        persistAlarm(alertType, location, fenceId, message);
+        boolean inserted = persistAlarm(alertType, location, fenceId, message);
+
+        // 2.1 路径重算触发（M3）：仅「新落库的」偏离/ETA 告警发事件，幂等窗口内的重复命中不发
+        if (inserted && routeAlarmEventPublisher.supportsRecalc(alertType) && location != null) {
+            Long taskId = IdConverter.toLong(location.getTransportTaskId());
+            // businessId 按上报类型可能是车辆或司机（courier），重算只用任务维度关联排线，另一个仅作展示
+            Long truckOrDriverId = IdConverter.toLong(location.getBusinessId());
+            routeAlarmEventPublisher.publishRequired(taskId, truckOrDriverId, alertType,
+                    message, null);
+        }
 
         // 3. HTTP Webhook 推送（可选）
         pushWebhook(alertType, businessId, message);
@@ -166,7 +182,12 @@ public class GpsAlertService {
             record.setCreateTime(now);
             record.setTransportTaskId(transportTaskId);
             record.setTruckId(truckId);
-            return alarmRecordService.saveIfNotDuplicate(record);
+            boolean inserted = alarmRecordService.saveIfNotDuplicate(record);
+            if (inserted) {
+                routeAlarmEventPublisher.publishRequired(transportTaskId, truckId,
+                        RouteRecalcRequiredEvent.REASON_ETA, record.getAlarmContent(), null);
+            }
+            return inserted;
         } catch (Exception e) {
             // 与轨迹告警同口径：落库失败只记录，不影响调用方（dispatch 任务是批量扫描）
             log.warn("[GPS告警] ETA 偏离告警落库失败（已降级）: taskId={}", transportTaskId, e);
@@ -196,8 +217,9 @@ public class GpsAlertService {
      * @param location  轨迹点上下文（可为 null）
      * @param fenceId   围栏id（仅 ENTER_FENCE/EXIT_FENCE，其余传 null）
      * @param message   告警内容
+     * @return true=本次是新落库（调用方据此决定是否触发下游动作）；false=幂等命中/落库失败/类型未知
      */
-    private void persistAlarm(String alertType, LocationEntity location, Long fenceId, String message) {
+    private boolean persistAlarm(String alertType, LocationEntity location, Long fenceId, String message) {
         try {
             // 枚举漏配时 codeOfKey 返回 null；alarm_type 为非空列，直接落库会 insert 失败被吞成
             // 「告警消失」。这里显式拦下并记录，避免静默丢失。
@@ -205,7 +227,7 @@ public class GpsAlertService {
             if (alarmTypeCode == null) {
                 log.warn("[GPS告警] 未知告警类型，跳过落库: type={}, businessId={}", alertType,
                         location == null ? null : location.getBusinessId());
-                return;
+                return false;
             }
             LocalDateTime now = LocalDateTime.now();
             AlarmRecord record = new AlarmRecord();
@@ -230,9 +252,11 @@ public class GpsAlertService {
             if (inserted) {
                 log.info("[GPS告警] 告警已落库: id={}, type={}", record.getId(), alertType);
             }
+            return inserted;
         } catch (Exception e) {
             // 落库失败不影响 GPS 主消费链路，仅记录
             log.warn("[GPS告警] 告警落库失败（已降级，不影响主流程）: type={}", alertType, e);
+            return false;
         }
     }
 

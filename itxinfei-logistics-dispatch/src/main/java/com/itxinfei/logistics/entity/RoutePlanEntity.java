@@ -99,6 +99,62 @@ public class RoutePlanEntity implements Serializable {
      */
     private String remark;
 
+    // ===== M3 智能路径重算（《113》）=====
+    // 口径：本项目干线路线的载体是 line_id（机构到机构的 base_transport_line），不存轨迹点串，
+    // 因此「重算」= 同一对起终点机构下重选一条更优直达线路，而不是几何投影裁剪剩余路径。
+    // 版本化沿用 disp_cache_line 的 version/is_current 思路，但落在排线表上：
+    // 新方案先写 pending_*（待调度确认），确认/超时后才切 line_id 并递增 route_version。
+
+    /**
+     * 当前生效路线版本号（初始 1；每次重算生效 +1）
+     */
+    private Integer routeVersion;
+
+    /**
+     * 最近一次重算生效时间
+     */
+    private Date recalculatedAt;
+
+    /**
+     * 最近一次重算触发原因：DEVIATE_ROUTE / ETA_DEVIATION / MANUAL
+     */
+    private String recalculateReason;
+
+    /**
+     * 累计重算次数（含被驳回的建议，用于频次观测）
+     */
+    private Integer recalculateCount;
+
+    /**
+     * 待确认的新线路id（base_transport_line.id；空=当前无待确认建议）
+     */
+    private Long pendingLineId;
+
+    /**
+     * 待确认的新线路里程(km)
+     */
+    private BigDecimal pendingDistance;
+
+    /**
+     * 待确认的新线路预计时长(分钟)
+     */
+    private Integer pendingEstimatedTime;
+
+    /**
+     * 待确认的触发原因：DEVIATE_ROUTE / ETA_DEVIATION / MANUAL
+     */
+    private String pendingReason;
+
+    /**
+     * 建议产生时间（调度确认窗口起点，默认 3 分钟内可驳回）
+     */
+    private Date pendingTime;
+
+    /**
+     * 重算状态：0=无 1=待调度确认 2=已生效 3=已驳回
+     */
+    private Integer recalcStatus;
+
     /**
      * 创建人
      */
