@@ -21,4 +21,12 @@ public class NotifyFeignFallback implements NotifyFeign {
                 receiverType, receiverId, businessType, businessId, node);
         return false;
     }
+
+    @Override
+    public Integer pushToRole(String roleCode, Integer type, String businessType, Long businessId,
+                              String node, String title, String content, Boolean ackRequired) {
+        log.warn("[站内信降级] auth 不可用，按角色广播未投递: roleCode={}, businessType={}, businessId={}, node={}",
+                roleCode, businessType, businessId, node);
+        return 0;
+    }
 }

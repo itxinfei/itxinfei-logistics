@@ -3,11 +3,13 @@ package com.itxinfei.logistics.task;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.context.TenantJobSupport;
 import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.feign.NotifyFeign;
 import com.itxinfei.logistics.feign.SubsidySettlementFeign;
 import com.xxl.job.core.context.XxlJobHelper;
 import com.xxl.job.core.handler.annotation.XxlJob;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -45,6 +47,21 @@ public class SubsidySettlementJob {
 
     @Autowired
     private SubsidySettlementFeign subsidySettlementFeign;
+
+    @Autowired
+    private NotifyFeign notifyFeign;
+
+    /**
+     * 月结结果站内信的目标角色（逗号分隔多个角色 code，默认财务）。
+     * 角色下没人时 auth 侧自动回退 ADMIN 成员，这里不需要判断人多人少。
+     */
+    @Value("${xinfei.subsidy.notice-role-codes:FINANCE}")
+    private String noticeRoleCodes;
+
+    /** 站内信业务类型（幂等键之一），与结算单区分 */
+    private static final String NOTICE_BUSINESS_TYPE = "SUBSIDY_SETTLEMENT";
+    /** 站内信类别：系统消息（NotifyService.TYPE_SYSTEM） */
+    private static final int NOTICE_TYPE_SYSTEM = 3;
 
     @XxlJob("subsidySettlementJob")
     public void runJob() {
@@ -88,11 +105,65 @@ public class SubsidySettlementJob {
         if (!failures.isEmpty()) {
             summary += "；失败明细：" + String.join("；", failures);
             log.error("[补贴月结] {}", summary);
+            // 失败也要让财务知道（node 用 -fail，避免与成功通知的幂等键撞车）
+            notifyFinance(month, tenantIds.size(), success, failures, "monthly-fail");
             XxlJobHelper.handleFail(summary);
             return;
         }
         log.warn("[补贴月结] {}", summary);
+        notifyFinance(month, tenantIds.size(), success, failures, "monthly");
         XxlJobHelper.handleSuccess(summary);
+    }
+
+    /**
+     * 月结结果站内信（111《111》§SPEC-3.2）：只发财务角色，成员由 auth 解析。
+     *
+     * <p>幂等键 = 业务类型 + 账期数字 + node，同一账期重跑不会重复打扰财务；
+     * 通知属附加动作，投递失败只记日志，不改月结任务的成败结论。</p>
+     *
+     * @param node monthly=全成功 / monthly-fail=有失败，两者分开避免互相幂等掉
+     */
+    private void notifyFinance(String month, int tenantCount, int success, List<String> failures, String node) {
+        String period = (month == null || month.isBlank()) ? "上一自然月" : month;
+        long bizId = monthToBizId(month);
+        String title = "补贴月结" + (failures.isEmpty() ? "已完成" : "部分失败") + "（" + period + "）";
+        StringBuilder content = new StringBuilder()
+                .append("账期：").append(period)
+                .append("；租户：").append(tenantCount).append(" 个，成功 ").append(success).append(" 个。");
+        if (!failures.isEmpty()) {
+            content.append("失败：").append(String.join("；", failures)).append("。");
+        }
+        content.append("请到「财务结算 → 应付与结算 → 补贴月结」复核并审核（0 待审 → 1 已审）。");
+
+        if (noticeRoleCodes == null || noticeRoleCodes.isBlank()) {
+            log.warn("[补贴月结] 未配置通知角色，跳过站内信");
+            return;
+        }
+        for (String raw : noticeRoleCodes.split(",")) {
+            String roleCode = raw.trim();
+            if (roleCode.isEmpty()) {
+                continue;
+            }
+            try {
+                Integer n = notifyFeign.pushToRole(roleCode, NOTICE_TYPE_SYSTEM, NOTICE_BUSINESS_TYPE,
+                        bizId, node, title, content.toString(), Boolean.FALSE);
+                log.info("[补贴月结] 站内信投递 roleCode={} 条数={}", roleCode, n == null ? 0 : n);
+            } catch (Exception e) {
+                log.warn("[补贴月结] 站内信投递异常 roleCode={}，不影响月结结果", roleCode, e);
+            }
+        }
+    }
+
+    /** yyyy-MM → yyyyMM 作为幂等业务主键；缺失或格式不对返回 0（此时只靠 node 区分） */
+    private long monthToBizId(String month) {
+        if (month == null || !month.matches("\\d{4}-\\d{2}")) {
+            return 0L;
+        }
+        try {
+            return Long.parseLong(month.replace("-", ""));
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
     }
 
     /**

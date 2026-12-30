@@ -48,6 +48,25 @@ public class NotifyInternalController {
                 node, title, content, Boolean.TRUE.equals(ackRequired));
     }
 
+    /**
+     * 按角色广播站内信（111《111》§SPEC-3.2：补贴月结完成通知）。
+     *
+     * <p>业务侧（dispatch 的月结 Job）只知道角色 code，成员解析在 auth 内部完成；
+     * 角色下无用户时回退 ADMIN 成员，返回实际新投递条数。</p>
+     */
+    @PostMapping("/push-to-role")
+    public Integer pushToRole(@RequestParam("roleCode") String roleCode,
+                              @RequestParam(value = "type", defaultValue = "3") Integer type,
+                              @RequestParam("businessType") String businessType,
+                              @RequestParam(value = "businessId", defaultValue = "0") Long businessId,
+                              @RequestParam(value = "node", required = false) String node,
+                              @RequestParam("title") String title,
+                              @RequestParam(value = "content", required = false) String content,
+                              @RequestParam(value = "ackRequired", defaultValue = "false") Boolean ackRequired) {
+        return notifyService.pushToRoleCode(roleCode, type, businessType, businessId,
+                node, title, content, Boolean.TRUE.equals(ackRequired));
+    }
+
     /** 会员消息分页（客户 H5 通过 web-customer BFF 调用） */
     @GetMapping("/member/{memberId}/page")
     public PageResult<SysNotifyRecord> memberPage(@PathVariable("memberId") Long memberId,

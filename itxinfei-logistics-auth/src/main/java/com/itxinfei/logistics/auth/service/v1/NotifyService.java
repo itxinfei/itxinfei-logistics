@@ -6,7 +6,11 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.itxinfei.logistics.auth.common.BizException;
 import com.itxinfei.logistics.auth.common.v1.PageResult;
+import com.itxinfei.logistics.auth.entity.AuthUserRole;
+import com.itxinfei.logistics.auth.entity.Role;
 import com.itxinfei.logistics.auth.entity.SysNotifyRecord;
+import com.itxinfei.logistics.auth.mapper.AuthUserRoleMapper;
+import com.itxinfei.logistics.auth.mapper.RoleMapper;
 import com.itxinfei.logistics.auth.mapper.SysNotifyRecordMapper;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +24,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 用户站内信（《79》卡 C：MSG-01 收件箱 / MSG-03 调度指令回执）。
@@ -38,6 +43,11 @@ import java.util.List;
 public class NotifyService {
 
     private final SysNotifyRecordMapper notifyMapper;
+    private final RoleMapper roleMapper;
+    private final AuthUserRoleMapper userRoleMapper;
+
+    /** 财务角色缺失时的兜底角色（超级管理员），避免通知静默丢失 */
+    public static final String ADMIN_ROLE_CODE = "ADMIN";
 
     /** 接收人类型：用户（sys_user） */
     public static final int RT_USER = 1;
@@ -249,6 +259,58 @@ public class NotifyService {
             }
         }
         return n;
+    }
+
+    /**
+     * 按角色广播站内信（111《111》§SPEC-3.2：补贴月结完成通知）。
+     *
+     * <p>角色解析留在 auth 内部，业务侧只给角色 code（如 {@code FINANCE}），不需要知道有哪些人。
+     * 角色下没有用户时回退 {@link #ADMIN_ROLE_CODE} 成员——"财务还没配人"是常见状态，
+     * 通知不能因此静默丢失；两者都空才返回 0，由调用方记 warn。</p>
+     *
+     * @return 实际新投递条数（幂等命中不计）
+     */
+    public int pushToRoleCode(String roleCode, int type, String businessType, Long businessId,
+                              String node, String title, String content, boolean ackRequired) {
+        List<Long> userIds = resolveRoleUserIds(roleCode);
+        int n = pushBatch(userIds, type, businessType, businessId, node, title, content, ackRequired);
+        log.info("[站内信] 按角色广播 roleCode={} 命中用户 {} 人，实际投递 {} 条（businessType={}, businessId={}, node={}）",
+                roleCode, userIds.size(), n, businessType, businessId, node);
+        return n;
+    }
+
+    /** 角色 code → 用户 id；查不到人回退 ADMIN，仍为空返回空列表 */
+    private List<Long> resolveRoleUserIds(String roleCode) {
+        List<Long> ids = userIdsOfRole(roleCode);
+        if (!ids.isEmpty()) {
+            return ids;
+        }
+        log.warn("[站内信] 角色 {} 下无可用用户，回退 {}", roleCode, ADMIN_ROLE_CODE);
+        return userIdsOfRole(ADMIN_ROLE_CODE);
+    }
+
+    /** 单个角色 code 的直接成员（不含继承/子角色），已按启用与未删除过滤 */
+    private List<Long> userIdsOfRole(String roleCode) {
+        if (!StringUtils.hasText(roleCode)) {
+            return List.of();
+        }
+        List<Role> roles = roleMapper.selectList(Wrappers.<Role>lambdaQuery()
+                .eq(Role::getCode, roleCode.trim())
+                .eq(Role::getStatus, 1)
+                .eq(Role::getDeleted, 0));
+        if (roles == null || roles.isEmpty()) {
+            return List.of();
+        }
+        List<Long> roleIds = roles.stream().map(Role::getId).filter(Objects::nonNull).toList();
+        if (roleIds.isEmpty()) {
+            return List.of();
+        }
+        List<AuthUserRole> links = userRoleMapper.selectList(Wrappers.<AuthUserRole>lambdaQuery()
+                .in(AuthUserRole::getRoleId, roleIds));
+        if (links == null || links.isEmpty()) {
+            return List.of();
+        }
+        return links.stream().map(AuthUserRole::getUserId).filter(Objects::nonNull).distinct().toList();
     }
 
     // ============ 内部 ============
