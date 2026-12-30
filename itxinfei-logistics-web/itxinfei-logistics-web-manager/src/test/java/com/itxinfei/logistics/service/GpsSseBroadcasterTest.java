@@ -1,8 +1,11 @@
 package com.itxinfei.logistics.service;
 
+import com.itxinfei.logistics.controller.StreamController;
 import com.itxinfei.logistics.event.GpsLocationUpdatedEvent;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.math.BigDecimal;
@@ -66,5 +69,23 @@ class GpsSseBroadcasterTest {
         broadcaster.unregister("conn-3");
         broadcaster.keepalive();
         verify(emitter, times(1)).send(any(SseEmitter.SseEventBuilder.class));
+    }
+
+    @Test
+    @DisplayName("时序参数已外置到配置键，且无容器直接构造时保留默认值")
+    void sseTimingExternalized() throws Exception {
+        GpsSseBroadcaster broadcaster = new GpsSseBroadcaster();
+        assertEquals(GpsSseBroadcaster.WINDOW_MS, broadcaster.getWindowMs());
+        assertEquals(GpsSseBroadcaster.KEEPALIVE_MS, broadcaster.getKeepaliveMs());
+        assertEquals("${xinfei.gps.sse.window-ms:500}",
+                GpsSseBroadcaster.class.getMethod("flush").getAnnotation(Scheduled.class).fixedDelayString());
+        assertEquals("${xinfei.gps.sse.keepalive-ms:15000}",
+                GpsSseBroadcaster.class.getMethod("keepalive").getAnnotation(Scheduled.class).fixedDelayString());
+        assertEquals("${xinfei.gps.sse.window-ms:500}",
+                GpsSseBroadcaster.class.getDeclaredField("windowMs").getAnnotation(Value.class).value());
+        assertEquals("${xinfei.gps.sse.keepalive-ms:15000}",
+                GpsSseBroadcaster.class.getDeclaredField("keepaliveMs").getAnnotation(Value.class).value());
+        assertEquals("${xinfei.gps.sse.emitter-timeout-ms:300000}",
+                StreamController.class.getDeclaredField("emitterTimeoutMs").getAnnotation(Value.class).value());
     }
 }

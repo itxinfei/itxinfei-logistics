@@ -163,6 +163,11 @@ xinfei:
     required-roles: ADMIN
   # 《89》§4.2 / 《134》拍板 4：微服务版 netty 与 BFF 分进程，走 RabbitMQ；单体版同进程走 ApplicationEvent
   gps:
+    # SSE 业务帧时序参数（《89》§SPEC-6.2 无硬编码，Nacos 可按同键覆盖；值与原类常量一致）
+    sse:
+      window-ms: ${GPS_SSE_WINDOW_MS:500}
+      keepalive-ms: ${GPS_SSE_KEEPALIVE_MS:15000}
+      emitter-timeout-ms: ${GPS_SSE_EMITTER_TIMEOUT_MS:300000}
     realtime:
       rabbit:
         enabled: ${GPS_REALTIME_RABBIT_ENABLED:true}

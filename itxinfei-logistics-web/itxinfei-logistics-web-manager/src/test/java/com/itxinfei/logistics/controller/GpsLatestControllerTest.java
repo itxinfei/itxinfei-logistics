@@ -69,8 +69,24 @@ class GpsLatestControllerTest {
     }
 
     @Test
-    @DisplayName("空 truckIds 返回 400")
+    @DisplayName("空 truckIds 返回空列表（前端无订阅车辆时不报错）")
     void blankTruckIds() {
-        assertEquals(400, controller.latestBatch(" , ").get("code"));
+        Result result = controller.latestBatch(" , ");
+        assertEquals(0, result.get("code"));
+        assertEquals("none", result.get("source"));
+        assertEquals(List.of(), result.get("data"));
+    }
+
+    @Test
+    @DisplayName("超过 100 辆车返回 400")
+    void tooManyTruckIds() {
+        StringBuilder ids = new StringBuilder();
+        for (long i = 1; i <= GpsLatestController.MAX_TRUCKS + 1; i++) {
+            if (ids.length() > 0) {
+                ids.append(',');
+            }
+            ids.append(i);
+        }
+        assertEquals(400, controller.latestBatch(ids.toString()).get("code"));
     }
 }

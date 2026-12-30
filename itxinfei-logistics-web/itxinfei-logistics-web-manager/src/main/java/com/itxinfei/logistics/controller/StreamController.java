@@ -10,6 +10,7 @@ import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,8 +40,12 @@ import java.util.List;
 @RequestMapping("stream-manager")
 public class StreamController {
 
-    /** SSE 连接超时（毫秒），与 nginx proxy_read_timeout 目标值对齐（《100》§SPEC-6 A-07） */
+    /** SSE 连接超时默认毫秒，与 nginx proxy_read_timeout 目标值对齐（《100》§SPEC-6 A-07） */
     private static final long EMITTER_TIMEOUT_MS = 300_000L;
+
+    /** 可由 xinfei.gps.sse.emitter-timeout-ms / Nacos 覆盖；直接 new 时保留默认值 */
+    @Value("${xinfei.gps.sse.emitter-timeout-ms:300000}")
+    private long emitterTimeoutMs = EMITTER_TIMEOUT_MS;
 
     /**
      * Resilience4j 限流实例名（《100》A-06：SSE 建流端点 5 次/秒）。
@@ -86,7 +91,7 @@ public class StreamController {
             return reject(response, HttpStatus.TOO_MANY_REQUESTS, "too many connections");
         }
 
-        SseEmitter emitter = new SseEmitter(EMITTER_TIMEOUT_MS);
+        SseEmitter emitter = new SseEmitter(emitterTimeoutMs);
         emitter.onCompletion(() -> {
             gpsSseBroadcaster.unregister(connectionId);
             sseTokenService.releaseConnection(userId, connectionId);

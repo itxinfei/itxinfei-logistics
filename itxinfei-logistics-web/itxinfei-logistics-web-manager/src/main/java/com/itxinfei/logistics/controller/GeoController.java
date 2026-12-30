@@ -4,6 +4,7 @@ import com.itxinfei.logistics.common.geo.DrivingRoute;
 import com.itxinfei.logistics.common.geo.RouteCacheKey;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.service.geo.RouteService;
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.Data;
@@ -71,6 +72,7 @@ public class GeoController {
      * @param precision   缓存精度：3=公开 0.001°（默认），4=M7 轨迹段间 0.0001°
      */
     @Operation(summary = "驾车路线（L1/L2 缓存 + 限流熔断 + 直线降级，百度 AK 不下发）")
+    @SaCheckPermission("geo:route:query")
     @GetMapping("/route")
     public Result route(@RequestParam("origin") String origin,
                         @RequestParam("destination") String destination,
@@ -97,6 +99,7 @@ public class GeoController {
      * 驾车路线批量代理（《88》§SPEC-4.2，上限 10 对，逐条降级、单条失败不拖垮整批）。
      */
     @Operation(summary = "驾车路线批量（上限 10 对，逐条降级）")
+    @SaCheckPermission("geo:route:batch")
     @PostMapping("/driving-route/batch")
     public Result drivingRouteBatch(@RequestBody List<RoutePair> pairs,
                                     @RequestParam(value = "precision", required = false, defaultValue = "3") Integer precision) {

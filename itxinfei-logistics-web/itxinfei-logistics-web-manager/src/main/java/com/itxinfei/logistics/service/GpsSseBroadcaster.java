@@ -3,6 +3,7 @@ package com.itxinfei.logistics.service;
 import com.alibaba.fastjson2.JSON;
 import com.itxinfei.logistics.event.GpsLocationUpdatedEvent;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -27,10 +28,23 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class GpsSseBroadcaster {
 
-    /** 聚合窗口（毫秒，《89》§4.2） */
+    /** 聚合窗口默认毫秒（《89》§4.2），可由 xinfei.gps.sse.window-ms / Nacos 覆盖 */
     public static final long WINDOW_MS = 500L;
-    /** keepalive 间隔（毫秒） */
+    /** keepalive 默认间隔（毫秒），可由 xinfei.gps.sse.keepalive-ms / Nacos 覆盖 */
     public static final long KEEPALIVE_MS = 15_000L;
+
+    @Value("${xinfei.gps.sse.window-ms:500}")
+    private long windowMs = WINDOW_MS;
+    @Value("${xinfei.gps.sse.keepalive-ms:15000}")
+    private long keepaliveMs = KEEPALIVE_MS;
+
+    public long getWindowMs() {
+        return windowMs;
+    }
+
+    public long getKeepaliveMs() {
+        return keepaliveMs;
+    }
 
     private final Map<String, Session> sessions = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, GpsLocationUpdatedEvent> pending = new ConcurrentHashMap<>();
@@ -104,7 +118,7 @@ public class GpsSseBroadcaster {
     }
 
     /** 500ms 窗口聚合 flush：同车多条只发最新一帧 */
-    @Scheduled(fixedDelay = WINDOW_MS)
+    @Scheduled(fixedDelayString = "${xinfei.gps.sse.window-ms:500}")
     public void flush() {
         if (pending.isEmpty() || sessions.isEmpty()) {
             pending.clear();
@@ -133,7 +147,7 @@ public class GpsSseBroadcaster {
     }
 
     /** 15s keepalive，防 nginx/代理空闲断流 */
-    @Scheduled(fixedDelay = KEEPALIVE_MS)
+    @Scheduled(fixedDelayString = "${xinfei.gps.sse.keepalive-ms:15000}")
     public void keepalive() {
         for (Session session : sessions.values()) {
             try {

@@ -33,6 +33,14 @@ public class RouteClient {
     private static final Duration FALLBACK_TTL = Duration.ofMinutes(1);
     /** 配额告警时由监控 Job 写入的熔断闸 */
     public static final String QUOTA_OPEN_KEY = "baidu:api:quota-open";
+    /** 本地固定窗口 QPS 上限（与 {@code resilience4j.ratelimiter.instances.baiduApi} 同口径，5 次/秒） */
+    private static final int QPS_LIMIT = 5;
+    /** 限流窗口长度（1 秒） */
+    private static final long QPS_WINDOW_NANOS = 1_000_000_000L;
+
+    private final Object qpsLock = new Object();
+    private long qpsWindowStartNanos = System.nanoTime();
+    private int qpsWindowCount = 0;
 
     private final StringRedisTemplate redis;
     private final RouteCacheStats stats;
@@ -66,6 +74,13 @@ public class RouteClient {
         }
         if (isQuotaOpen()) {
             throw new IllegalStateException("百度 API 日配额告警熔断已打开");
+        }
+        // 本地 QPS 闸：Resilience4j 注解切面在单体运行态实测未生效（《88》M1.5 / 《136》N-1），
+        // 这里用同口径的 5 次/秒固定窗口兜底，超限直接走直线降级，保证百度配额不被瞬时打爆。
+        if (!tryAcquireQps()) {
+            log.warn("[百度限流] 超出 {} 次/秒，走直线降级 key={}", QPS_LIMIT, key);
+            return straightLineFallback(key, origin, destination, waypoints,
+                    new IllegalStateException("百度 QPS 超过 " + QPS_LIMIT + " 次/秒（本地固定窗口限流）"));
         }
         // 百度异常/空结果必须向上抛，让 Resilience4j 统计失败并在达到阈值时熔断；降级统一由 fallbackMethod 处理
         DrivingRoute route = baiduGeoClient.drivingRoute(origin, destination, waypoints);
@@ -113,6 +128,25 @@ public class RouteClient {
         } catch (Exception e) {
             log.warn("[路线L2] 读缓存失败: {}", e.getMessage());
             return null;
+        }
+    }
+
+    /**
+     * 本地固定窗口限流：每秒最多放行 {@link #QPS_LIMIT} 次真实百度调用。
+     * 只在 L1/L2 未命中、真正要出网时调用，缓存命中不消耗额度。
+     */
+    private boolean tryAcquireQps() {
+        synchronized (qpsLock) {
+            long now = System.nanoTime();
+            if (now - qpsWindowStartNanos >= QPS_WINDOW_NANOS) {
+                qpsWindowStartNanos = now;
+                qpsWindowCount = 0;
+            }
+            if (qpsWindowCount >= QPS_LIMIT) {
+                return false;
+            }
+            qpsWindowCount++;
+            return true;
         }
     }
 
