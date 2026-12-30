@@ -48,7 +48,10 @@ class ManagerOperLogInterceptorTest {
 
     @BeforeEach
     void setUp() {
-        interceptor = new ManagerOperLogInterceptor(logFeign, new OperLogRecorder(logMapper));
+        OperLogRecorder recorder = new OperLogRecorder();
+        // mapper 改为可选注入（纯 BFF 无数据源），单测用反射注入 mock
+        org.springframework.test.util.ReflectionTestUtils.setField(recorder, "logMapper", logMapper);
+        interceptor = new ManagerOperLogInterceptor(logFeign, recorder);
     }
 
     private void dispatch(String method, String uri, int status) {

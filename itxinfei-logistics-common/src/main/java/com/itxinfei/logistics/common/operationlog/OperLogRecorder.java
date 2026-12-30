@@ -5,8 +5,8 @@ import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.SensitiveMasker;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -17,16 +17,21 @@ import org.springframework.stereotype.Component;
  *
  * <p><b>region</b>：需要 IP 归属地库，全仓当前没有该能力（geo 只有百度路线/地理编码），
  * 本组件不凭空造数据，region 维持留空，等引入归属地能力时再补。</p>
+ *
+ * <p><b>mapper 可选</b>：纯 BFF 服务（如 web-manager）只构造日志行并经 Feign 转报 auth 落库，
+ * 自身无数据源、不提供 SysOperationLogMapper bean；此时 {@link #save} 跳过落库而不是启动失败
+ * （2026-12-30 修复：原构造器强制注入导致 web-manager 无法启动）。有数据源的服务行为不变。</p>
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class OperLogRecorder {
 
     /** 异常信息落库上限，超出截断（与 auth 既有口径一致） */
     private static final int ERROR_MAX_LEN = 500;
 
-    private final SysOperationLogMapper logMapper;
+    /** 有数据源的服务由 MyBatis-Plus 自动注册；纯 BFF 服务无此 bean，跳过本地落库 */
+    @Autowired(required = false)
+    private SysOperationLogMapper logMapper;
 
     /**
      * 新建一行日志：只填 module / actionType / title / 类型 / 时间，其余由 {@link #fillRequest} 补齐。
@@ -74,6 +79,11 @@ public class OperLogRecorder {
      */
     public void save(SysOperationLog row) {
         try {
+            // 纯 BFF 服务无数据源（无 mapper bean）：日志行已由调用方转报 auth，这里跳过本地落库
+            if (logMapper == null) {
+                log.debug("当前服务未配置 SysOperationLogMapper，操作日志不落本地库");
+                return;
+            }
             if (row.getLogType() == null || row.getLogType().isBlank()) {
                 row.setLogType(SysOperationLog.TYPE_OPER);
             }

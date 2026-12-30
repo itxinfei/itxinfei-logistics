@@ -89,7 +89,9 @@ public class TaskOrderClassifyPayGateTest {
         dynamicConfigService = mock(DynamicConfigService.class);
         customerCreditLimitFeign = mock(CustomerCreditLimitFeign.class);
         logMapper = mock(SysOperationLogMapper.class);
-        operLogRecorder = new OperLogRecorder(logMapper);
+        operLogRecorder = new OperLogRecorder();
+        // mapper 改为可选注入（纯 BFF 无数据源），单测用反射注入 mock
+        org.springframework.test.util.ReflectionTestUtils.setField(operLogRecorder, "logMapper", logMapper);
         inject("orderFeign", orderFeign);
         inject("geoClient", geoClient);
         inject("agencyScopeFeign", agencyScopeFeign);
