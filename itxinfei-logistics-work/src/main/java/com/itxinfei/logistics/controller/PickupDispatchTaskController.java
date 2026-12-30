@@ -2,13 +2,16 @@ package com.itxinfei.logistics.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.itxinfei.logistics.DTO.AutoDispatchResultDTO;
 import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.entity.TaskPickupDispatch;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskAssignedStatus;
+import com.itxinfei.logistics.service.IAutoDispatchFallbackService;
 import com.itxinfei.logistics.service.ITaskPickupDispatchService;
 import lombok.extern.slf4j.Slf4j;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -29,6 +32,8 @@ import java.util.stream.Collectors;
 public class PickupDispatchTaskController {
     @Autowired
     private ITaskPickupDispatchService taskPickupDispatchService;
+    @Autowired
+    private IAutoDispatchFallbackService autoDispatchFallbackService;
 
     /**
      * 新增取派件任务
@@ -157,6 +162,24 @@ public class PickupDispatchTaskController {
             dto = null;
         }
         return dto;
+    }
+
+    /**
+     * 自动派兜底（D-43）：扫描超时未分配/待人工分配任务，按网点+负载自动指派。
+     *
+     * <p>本领域端点不带权限码（沿用本控制器风格），由管理端 BFF {@code pickup:update} 收口；
+     * 定时任务直接调用 {@link IAutoDispatchFallbackService}，不经过本端点。</p>
+     *
+     * @param limit 本轮处理上限，默认 200、最大 500
+     * @return 执行结果统计
+     */
+    @Operation(summary = "取派任务自动派兜底")
+    @PostMapping("/auto-assign")
+    public AutoDispatchResultDTO autoAssign(
+            @RequestParam(value = "limit", required = false, defaultValue = "200") Integer limit) {
+        int batch = (limit == null || limit <= 0) ? 200 : Math.min(limit, 500);
+        log.info("手动触发取派任务自动派兜底，limit={}", batch);
+        return autoDispatchFallbackService.scanAndAssign(batch);
     }
 
 }

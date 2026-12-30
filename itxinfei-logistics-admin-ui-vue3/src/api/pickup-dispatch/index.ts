@@ -131,6 +131,20 @@ export interface VillageBatchAssignResult {
   failures: string[];
 }
 
+/** 自动派兜底结果统计（DIS-01 / D-43） */
+export interface AutoDispatchResult {
+  /** 本轮扫描到的超时任务数 */
+  scanned: number;
+  /** 成功指派数 */
+  assigned: number;
+  /** 转「待人工分配」数 */
+  manualRequired: number;
+  /** CAS 冲突跳过数（已被并发改派） */
+  conflict: number;
+  /** 异常失败数 */
+  failed: number;
+}
+
 const PickupDispatchAPI = {
   /** 取派件任务分页 */
   page(data: PickupDispatchPageQuery) {
@@ -173,6 +187,17 @@ const PickupDispatchAPI = {
       url: `${PICKUP_DISPATCH_BASE_URL}/batch-assign`,
       method: "post",
       data,
+    });
+  },
+  /**
+   * 自动派兜底（DIS-01 / D-43）：扫描超时未分配任务，同网点按负载选人指派；
+   * 无候选人转「待人工分配」，不硬派。limit 不传由服务端按默认值处理
+   */
+  autoAssign(limit?: number) {
+    return request<unknown, AutoDispatchResult>({
+      url: `${PICKUP_DISPATCH_BASE_URL}/auto-assign`,
+      method: "post",
+      params: limit ? { limit } : {},
     });
   },
 };

@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.feign.fallback;
 
+import com.itxinfei.logistics.DTO.AutoDispatchResultDTO;
 import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.feign.PickupDispatchTaskFeign;
@@ -56,5 +57,11 @@ public class PickupDispatchTaskFeignFallback implements PickupDispatchTaskFeign 
     public TaskPickupDispatchDTO findByOrderId(Long orderId, Integer taskType) {
         log.warn("远程调用 itxinfei-logistics-work 失败: findByOrderId(orderId={}, taskType={}), 返回null", orderId, taskType);
         return null;
+    }
+
+    @Override
+    public AutoDispatchResultDTO autoAssign(Integer limit) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: autoAssign(limit={}), 返回空结果", limit);
+        return new AutoDispatchResultDTO();
     }
 }

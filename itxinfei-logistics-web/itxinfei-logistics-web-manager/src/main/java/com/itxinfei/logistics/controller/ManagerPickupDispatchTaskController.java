@@ -2,6 +2,7 @@ package com.itxinfei.logistics.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 
 import com.itxinfei.logistics.DTO.AreaDTO;
+import com.itxinfei.logistics.DTO.AutoDispatchResultDTO;
 import com.itxinfei.logistics.DTO.OrderDTO;
 import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
@@ -319,6 +320,22 @@ public class ManagerPickupDispatchTaskController {
             }
         }
         return new VillageBatchAssignResultVo(successCount, failures);
+    }
+
+    /**
+     * 取派任务自动派兜底（DIS-01 / D-43）：扫描超时未分配任务，按同网点负载选人指派；
+     * 无候选人转「待人工分配」，不硬派。定时兜底默认关闭，此端点用于人工触发。
+     *
+     * @param limit 本轮处理上限（不传默认 200）
+     * @return 本轮兜底结果统计（扫描/指派/转待人工/冲突/异常）
+     */
+    @Operation(summary = "取派任务自动派兜底")
+    @PostMapping("/auto-assign")
+    @SaCheckPermission("pickup:update")
+    public AutoDispatchResultDTO autoAssign(
+            @RequestParam(value = "limit", required = false, defaultValue = "200") Integer limit) {
+        log.info("手动触发取派任务自动派兜底, limit={}", limit);
+        return pickupDispatchTaskFeign.autoAssign(limit);
     }
 
     /** 订单 id 字符串转 Long（雪花 id 为纯数字；异常数据返回 null 由调用方降级），统一走 IdUtils */

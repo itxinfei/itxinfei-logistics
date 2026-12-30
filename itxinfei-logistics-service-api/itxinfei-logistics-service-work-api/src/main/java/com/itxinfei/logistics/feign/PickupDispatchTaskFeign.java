@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.feign;
 
+import com.itxinfei.logistics.DTO.AutoDispatchResultDTO;
 import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.feign.fallback.PickupDispatchTaskFeignFallback;
@@ -66,4 +67,13 @@ public interface PickupDispatchTaskFeign {
      */
     @GetMapping("/pickup-dispatch-task/orderId/{orderId}/{taskType}")
     TaskPickupDispatchDTO findByOrderId(@PathVariable("orderId") Long orderId, @PathVariable("taskType") Integer taskType);
+
+    /**
+     * 取派任务自动派兜底（DIS-01 / D-43）
+     *
+     * @param limit 本轮处理上限（不传或 &lt;=0 由服务端按默认值兜底）
+     * @return 本轮兜底结果统计
+     */
+    @PostMapping("/pickup-dispatch-task/auto-assign")
+    AutoDispatchResultDTO autoAssign(@RequestParam(value = "limit", required = false, defaultValue = "200") Integer limit);
 }

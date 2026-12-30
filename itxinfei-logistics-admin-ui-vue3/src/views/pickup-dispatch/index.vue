@@ -33,6 +33,9 @@
         <el-form-item>
           <el-button type="primary" @click="handleSearch">查询</el-button>
           <el-button @click="handleReset">重置</el-button>
+          <el-button type="warning" plain :loading="autoAssigning" @click="handleAutoAssign">
+            立即兜底
+          </el-button>
         </el-form-item>
       </el-form>
 
@@ -741,6 +744,46 @@ async function handleBatchAssign() {
     // 失败已由请求拦截器统一提示，保留勾选态供重试
   } finally {
     assigningBatch.value = false;
+  }
+}
+
+/** 自动派兜底（DIS-01 / D-43）：扫描超时未分配任务，同网点按负载选人指派；无候选人转待人工 */
+const autoAssigning = ref(false);
+
+async function handleAutoAssign() {
+  try {
+    await ElMessageBox.confirm(
+      "将扫描创建超过 15 分钟仍未分配的取派任务，按同网点快递员负载自动指派；无可用候选人将转为「待人工分配」。确认执行？",
+      "自动派兜底",
+      { type: "warning", confirmButtonText: "立即兜底", cancelButtonText: "取消" },
+    );
+  } catch {
+    return;
+  }
+  autoAssigning.value = true;
+  try {
+    const res = await PickupDispatchAPI.autoAssign();
+    const scanned = res?.scanned ?? 0;
+    const assigned = res?.assigned ?? 0;
+    const manual = res?.manualRequired ?? 0;
+    const conflict = res?.conflict ?? 0;
+    const failed = res?.failed ?? 0;
+    if (scanned === 0) {
+      ElMessage.info("当前没有超时未分配的任务");
+    } else if (failed > 0) {
+      ElMessage.warning(
+        `已处理 ${scanned} 条：指派 ${assigned}，转待人工 ${manual}，冲突 ${conflict}，异常 ${failed}`,
+      );
+    } else {
+      ElMessage.success(
+        `已处理 ${scanned} 条：指派 ${assigned}，转待人工 ${manual}，冲突 ${conflict}`,
+      );
+    }
+    loadList();
+  } catch {
+    // 失败已由请求拦截器统一提示
+  } finally {
+    autoAssigning.value = false;
   }
 }
 

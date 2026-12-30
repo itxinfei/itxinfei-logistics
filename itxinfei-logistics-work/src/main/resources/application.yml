@@ -108,6 +108,15 @@ sign:
     # 补偿扫描间隔（毫秒）
     interval-ms: ${SIGN_COMPENSATION_INTERVAL_MS:30000}
 
+# 取派件任务自动派兜底（D-43）：开关默认 false，随版本灰度后在 Nacos 打开；超时阈值/间隔/每轮条数均可覆盖
+pickup:
+  auto-dispatch:
+    enabled: ${PICKUP_AUTO_DISPATCH_ENABLED:false}
+    # 创建后超过该分钟数仍未分配即纳入兜底（按 create_time 判，不用可能为空的预计开始时间）
+    overdue-minutes: ${PICKUP_AUTO_DISPATCH_OVERDUE_MINUTES:15}
+    interval-ms: ${PICKUP_AUTO_DISPATCH_INTERVAL_MS:60000}
+    batch-limit: ${PICKUP_AUTO_DISPATCH_BATCH_LIMIT:50}
+
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
   type-aliases-package: com.itxinfei.logistics.entity
