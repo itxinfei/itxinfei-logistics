@@ -1,0 +1,1 @@
+function e(e){if(e==null||e===``)return`-`;let t=String(e),[n,r]=t.split(`@`);return r?n.length<=2?`${n[0]||``}***@${r}`:`${n.slice(0,2)}***@${r}`:t}var t=/(?<![0-9])(1[3-9]\d)\d{4}(\d{4})(?![0-9])/,n=new RegExp(t.source,`g`);function r(e){if(e==null||e===``)return`-`;let r=String(e);return t.test(r)?r.replace(n,`$1****$2`):r}export{r as n,e as t};

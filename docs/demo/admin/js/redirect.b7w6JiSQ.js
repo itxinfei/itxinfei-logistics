@@ -1,1 +1,0 @@
-import{Et as e,Ko as t,Tt as n,Vo as r,ls as i}from"./index.Dukv5Za2.js";var a=t({__name:`redirect`,setup(t){let a=n(),o=e(),s=a.params.path,c=Array.isArray(s)?s.join(`/`):s;return o.replace({path:`/${c||``}`,query:a.query}),(e,t)=>(i(),r(`div`))}});export{a as default};

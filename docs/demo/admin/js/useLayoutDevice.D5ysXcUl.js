@@ -1,0 +1,1 @@
+import{Lo as e,Q as t,Ss as n,W as r,lt as i}from"./index.jL4Yyoez.js";var a=992;function o(){let o=r(),{width:s}=t(),c=e(()=>s.value>=768),l=e(()=>s.value>=a);return n(()=>{let e=c.value?i.DESKTOP:i.MOBILE;o.toggleDevice(e),l.value?o.openSidebar():o.closeSidebar()}),{isDesktop:c}}function s(){let{width:n}=t();return e(()=>n.value<768)}export{o as n,s as t};
