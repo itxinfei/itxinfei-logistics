@@ -3,6 +3,7 @@ package com.itxinfei.logistics.state;
 import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.enums.OrderStatusTransitions;
 import com.itxinfei.logistics.enums.PayRefundApplyStatus;
+import com.itxinfei.logistics.enums.PayReconcileBatchStatus;
 import com.itxinfei.logistics.enums.exception.ComplaintStatus;
 import com.itxinfei.logistics.enums.exception.ExceptionClaimStatus;
 import com.itxinfei.logistics.enums.finance.FreightApprovalStatus;
@@ -111,6 +112,14 @@ public class StateTransitionValidator {
      */
     private static final Map<Integer, Set<Integer>> PAY_REFUND_APPLY_TRANSITIONS = new HashMap<>();
 
+    /**
+     * 渠道对账批次状态流转图（PAY-04，《138》§三）
+     *
+     * <p>PENDING(0) → CONFIRMED(1)；1 为终态。只描述「文件已导入、差异已人工核对登记」，
+     * 不代表资金到账或已原路退回（D-65 + Q-X46）。</p>
+     */
+    private static final Map<Integer, Set<Integer>> PAY_RECONCILE_BATCH_TRANSITIONS = new HashMap<>();
+
     static {
         // 初始化运单状态流转规则（状态维度与调度状态维度分离，避免 code 冲突）
         initTransportOrderStatusTransitions();
@@ -136,6 +145,7 @@ public class StateTransitionValidator {
 
         // 初始化退款申请单状态流转规则（PAY-03，《137》）
         initPayRefundApplyTransitions();
+        initPayReconcileBatchTransitions();
 
         // 全部流转图对外只读：防止调用方拿到内部可变 Set 后改坏唯一的状态机真源（R-state-002）
         TRANSPORT_ORDER_STATUS_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
@@ -147,6 +157,7 @@ public class StateTransitionValidator {
         COMPLAINT_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
         FREIGHT_APPROVAL_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
         PAY_REFUND_APPLY_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
+        PAY_RECONCILE_BATCH_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
     }
 
     /**
@@ -415,6 +426,18 @@ public class StateTransitionValidator {
         PAY_REFUND_APPLY_TRANSITIONS.put(PayRefundApplyStatus.REJECTED.getStatus(), Collections.emptySet());
         PAY_REFUND_APPLY_TRANSITIONS.put(PayRefundApplyStatus.CANCELLED.getStatus(), Collections.emptySet());
         PAY_REFUND_APPLY_TRANSITIONS.put(PayRefundApplyStatus.REFUND_RECORDED.getStatus(), Collections.emptySet());
+    }
+
+    /**
+     * 初始化渠道对账批次状态流转规则（PAY-04，《138》§三）
+     */
+    private static void initPayReconcileBatchTransitions() {
+        // 待核对 → 已核对（差异逐笔标注处理结论后整批确认）
+        PAY_RECONCILE_BATCH_TRANSITIONS.put(PayReconcileBatchStatus.PENDING.getStatus(),
+                new HashSet<>(Collections.singletonList(PayReconcileBatchStatus.CONFIRMED.getStatus())));
+
+        // 已核对 → 终态（锁定，反锁须新导入批次留痕）
+        PAY_RECONCILE_BATCH_TRANSITIONS.put(PayReconcileBatchStatus.CONFIRMED.getStatus(), Collections.emptySet());
     }
 
     /**
@@ -798,5 +821,44 @@ public class StateTransitionValidator {
      */
     public Set<Integer> getAllowedNextPayRefundApplyStatuses(Integer currentStatus) {
         return PAY_REFUND_APPLY_TRANSITIONS.getOrDefault(currentStatus, Collections.emptySet());
+    }
+
+    /**
+     * 校验渠道对账批次状态流转是否合法（PAY-04，《138》§三）
+     *
+     * @param currentStatus 当前状态（PayReconcileBatchStatus.status）
+     * @param targetStatus  目标状态（PayReconcileBatchStatus.status）
+     * @return 是否允许流转
+     */
+    public boolean validatePayReconcileBatchTransition(Integer currentStatus, Integer targetStatus) {
+        if (currentStatus == null || targetStatus == null) {
+            log.warn("对账批次状态校验失败：状态值不能为空");
+            return false;
+        }
+
+        Set<Integer> allowedTransitions = PAY_RECONCILE_BATCH_TRANSITIONS.get(currentStatus);
+        if (allowedTransitions == null) {
+            log.warn("对账批次状态校验失败：当前状态[{}]不存在或为终态", currentStatus);
+            return false;
+        }
+
+        boolean allowed = allowedTransitions.contains(targetStatus);
+        if (!allowed) {
+            log.warn("对账批次状态流转非法：当前状态[{}]不能流转到目标状态[{}]",
+                    PayReconcileBatchStatus.getEnumByStatus(currentStatus),
+                    PayReconcileBatchStatus.getEnumByStatus(targetStatus));
+        }
+
+        return allowed;
+    }
+
+    /**
+     * 获取渠道对账批次允许的下一个状态（不可变集合）
+     *
+     * @param currentStatus 当前状态
+     * @return 允许的下一个状态集合（不可变）
+     */
+    public Set<Integer> getAllowedNextPayReconcileBatchStatuses(Integer currentStatus) {
+        return PAY_RECONCILE_BATCH_TRANSITIONS.getOrDefault(currentStatus, Collections.emptySet());
     }
 }
