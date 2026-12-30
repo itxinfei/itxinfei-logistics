@@ -108,6 +108,16 @@
             <u-input v-model="form.goodsWeight" placeholder="请输入重量" border="none" type="digit" />
           </view>
         </u-form-item>
+        <!-- 承运商（111 §SPEC-2.3，选填）：只决定面单走哪家，不参与计价；留空由默认渠道取号 -->
+        <u-form-item :borderBottom="false">
+          <view id="field-carrierCode" class="form-row" @click="showCarrierPicker = true">
+            <text class="form-label t-body">承运商</text>
+            <view class="time-picker">
+              <text class="time-value t-body" :class="{ 't-tip': !form.carrierCode }">{{ carrierName }}</text>
+              <u-icon name="arrow-down" color="var(--c-text-3)" size="18" />
+            </view>
+          </view>
+        </u-form-item>
       </view>
 
       <!-- 费用：三态，不把失败伪装成 -- -->
@@ -150,6 +160,7 @@
     <!-- 取件时间段 / 物品类型 -->
     <u-picker :show="showTimePicker" :columns="timeColumns" @confirm="onTimeConfirm" @cancel="showTimePicker = false" />
     <u-picker :show="showGoodsPicker" :columns="goodsColumns" @confirm="onGoodsConfirm" @cancel="showGoodsPicker = false" />
+    <u-picker :show="showCarrierPicker" :columns="carrierColumns" @confirm="onCarrierConfirm" @cancel="showCarrierPicker = false" />
     <!-- 自提点选择（VLG-03）：按收件村拉取 -->
     <u-picker
       :show="showPickupPicker"
@@ -248,7 +259,33 @@ const form = reactive({
   goodsType: '',
   goodsName: '',
   goodsWeight: '',
+  carrierCode: '',
 });
+
+// 承运商（111 §SPEC-2.3，选填）：编码必须与后端 xinfei.courier.routing 的键一致，留空走默认渠道
+const CARRIERS = [
+  { code: 'SF', label: '顺丰速运' },
+  { code: 'YTO', label: '圆通速递' },
+  { code: 'ZTO', label: '中通快递' },
+  { code: 'STO', label: '申通快递' },
+  { code: 'YD', label: '韵达快递' },
+  { code: 'JTSD', label: '极兔速递' },
+  { code: 'JD', label: '京东物流' },
+  { code: 'DBL', label: '德邦快递' },
+];
+const CARRIER_NONE = '不指定（默认渠道）';
+const showCarrierPicker = ref(false);
+const carrierColumns = computed(() => [[CARRIER_NONE, ...CARRIERS.map((c) => c.label)]]);
+const carrierName = computed(() => {
+  const hit = CARRIERS.find((c) => c.code === form.carrierCode);
+  return hit ? hit.label : CARRIER_NONE;
+});
+const onCarrierConfirm = (e) => {
+  const name = (e.value || [])[0];
+  const hit = CARRIERS.find((c) => c.label === name);
+  form.carrierCode = hit ? hit.code : '';
+  showCarrierPicker.value = false;
+};
 
 const rules = {
   sendAddress: [{ required: true, message: '请选择发件地址', trigger: ['change', 'blur'] }],

@@ -42,4 +42,10 @@ public class CustomerMailingSaveDTO {
     private String goodsName;
     @Schema(description = "物品重量")
     private String goodsWeight;
+    /**
+     * 承运商编码（111 §SPEC-2.3，可选）：SF/YTO/ZTO/STO/YD/JTSD/JD/DBL，
+     * 留空则面单侧按 {@code xinfei.courier.default-code} 走默认渠道。
+     */
+    @Schema(description = "承运商编码（可选，留空走默认渠道）")
+    private String carrierCode;
 }

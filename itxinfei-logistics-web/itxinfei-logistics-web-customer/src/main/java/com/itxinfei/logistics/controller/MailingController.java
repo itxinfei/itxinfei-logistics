@@ -160,6 +160,10 @@ public class MailingController {
         orderAddDto.setReceiverAddressId(entity.getReceiptAddress());
 
         orderAddDto.setPaymentMethod(entity.getPayMethod());
+        // 111 §SPEC-2.3：承运商由客户选（选填），空则由面单侧按默认渠道取号，老客户端不传不影响
+        if (StringUtils.isNotBlank(entity.getCarrierCode())) {
+            orderAddDto.setCarrierCode(entity.getCarrierCode().trim().toUpperCase(java.util.Locale.ROOT));
+        }
         // 村级末端（VLG-01）：投递方式可选，未传由服务端按「送上门」处理（列可空）
         if (entity.getDeliveryMode() != null) orderAddDto.setDeliveryMode(entity.getDeliveryMode());
         // 村级末端（VLG-03）：自提点自取必须指定自提点，且该组织须为 PICKUP_POINT(5)
