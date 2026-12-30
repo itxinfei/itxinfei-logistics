@@ -40,7 +40,7 @@ public final class OpsKpiMetrics {
     public static final String ONTIME_RATE = "ontime_rate";
     /** 调度响应时长（分钟）：订单创建 → 生成首个运输任务（work_task_transport.create_time，同库只读） */
     public static final String DISPATCH_RESPONSE_MIN = "dispatch_response_min";
-    /** 查单成功率（%）：客户轨迹查询成功 ÷ 查询总数（需查询事件埋点） */
+    /** 查单成功率（%）：客户查单成功 ÷ 查单总数（base_trace_query_log，web-customer 埋点上报） */
     public static final String TRACE_QUERY_SUCCESS_RATE = "trace_query_success_rate";
     /** 结算准确率（%）：对账无差异账单笔数 ÷ 对账总笔数（需差异结果落库） */
     public static final String SETTLEMENT_ACCURACY_RATE = "settlement_accuracy_rate";

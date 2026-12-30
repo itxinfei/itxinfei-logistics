@@ -34,4 +34,11 @@ public interface OpsKpiDayFeign {
     /** 触发某日聚合（覆盖式，幂等；供补数/冒烟用，等价于 Job 带参执行）。 */
     @PostMapping("base/ops-kpi/aggregate")
     Result aggregate(@RequestParam(value = "statDate", required = false) String statDate);
+
+    /** 上报客户查单事件（度量埋点，web-customer 查单链异步调用；失败不影响查单主流程）。 */
+    @PostMapping("base/ops-kpi/trace-query")
+    Result traceQuery(@RequestParam("orderId") String orderId,
+                      @RequestParam(value = "success", defaultValue = "true") Boolean success,
+                      @RequestParam(value = "channel", required = false) String channel,
+                      @RequestParam(value = "failReason", required = false) String failReason);
 }

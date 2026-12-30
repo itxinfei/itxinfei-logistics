@@ -85,4 +85,19 @@ public class OpsKpiDayController {
         Map<String, Object> report = opsKpiDayService.monthlyReport(tid, target);
         return Result.ok().put("data", report);
     }
+
+    @Operation(summary = "上报客户查单事件（度量埋点，服务间内部调用）")
+    @PostMapping("/trace-query")
+    public Result traceQuery(@RequestParam("orderId") String orderId,
+                             @RequestParam(value = "success", defaultValue = "true") Boolean success,
+                             @RequestParam(value = "channel", required = false) String channel,
+                             @RequestParam(value = "failReason", required = false) String failReason) {
+        try {
+            opsKpiDayService.recordTraceQuery(orderId, Boolean.TRUE.equals(success), channel, failReason);
+            return Result.ok();
+        } catch (Exception e) {
+            log.error("[运营度量] 查单事件上报失败: orderId={}", orderId, e);
+            return Result.error(500, "事件上报失败");
+        }
+    }
 }

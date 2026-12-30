@@ -121,6 +121,19 @@ public class OpsKpiDayServiceImpl implements IOpsKpiDayService {
                                 + "GROUP BY tenant_id",
                         params(start, end), METRIC_ROW));
 
+        // 查单成功率：客户查单成功 ÷ 查单总数（web-customer OrderTraceController 埋点上报）。
+        // order_id 为字符串，CAST 回 BIGINT 关联 oms_order 取租户；解析不到的脏输入不计数。
+        rows += saveMetric(OpsKpiMetrics.TRACE_QUERY_SUCCESS_RATE, date,
+                jdbc.query("SELECT om.tenant_id AS tenant_id, "
+                                + "ROUND(SUM(CASE WHEN l.success = 1 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 4) AS metric_value, "
+                                + "COUNT(*) AS sample_count, "
+                                + "'按 query_time 入日；客户查单成功÷总查单（order_id 解析不到订单的输入不计）' AS scope_note "
+                                + "FROM base_trace_query_log l "
+                                + "JOIN oms_order om ON om.id = CAST(l.order_id AS UNSIGNED) "
+                                + "WHERE l.query_time >= :start AND l.query_time < :end "
+                                + "GROUP BY om.tenant_id",
+                        params(start, end), METRIC_ROW));
+
         // 调度响应时长：口径《55》B.1「订单创建→生成运输任务」。按运单取首个任务时间（MIN），
         // 关联链 work_transport_order_task → work_task_transport → work_transport_order.order_id → oms_order。
         // 复用旧任务时任务创建早于订单（算出负值）不计入，避免把「并入既有任务」误当成本次响应。
@@ -244,6 +257,27 @@ public class OpsKpiDayServiceImpl implements IOpsKpiDayService {
 
     private static BigDecimal scale(BigDecimal v) {
         return v.setScale(4, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * 客户查单事件落库（查单成功率的数据源）。
+     *
+     * <p>由 web-customer 经 Feign 异步上报；order_id 原样存字符串（C 端协议为 String，
+     * 非法输入也要留痕），聚合时再 CAST 回 BIGINT 关联 oms_order 取租户。</p>
+     */
+    @Override
+    public void recordTraceQuery(String orderId, boolean success, String channel, String failReason) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("id", idWorker.nextId());
+        p.put("orderId", orderId);
+        p.put("channel", channel == null || channel.trim().isEmpty() ? "customer_app" : channel.trim());
+        p.put("success", success ? 1 : 0);
+        p.put("failReason", failReason != null && failReason.length() > 255
+                ? failReason.substring(0, 255) : failReason);
+        jdbc.update("INSERT INTO base_trace_query_log "
+                        + "(id, order_id, channel, success, fail_reason, query_time, create_time) "
+                        + "VALUES (:id, :orderId, :channel, :success, :failReason, NOW(), NOW())",
+                p);
     }
 
     /**

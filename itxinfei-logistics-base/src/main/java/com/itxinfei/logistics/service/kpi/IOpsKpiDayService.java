@@ -38,4 +38,14 @@ public interface IOpsKpiDayService {
      * @param month    月份，格式 yyyy-MM
      */
     Map<String, Object> monthlyReport(Long tenantId, String month);
+
+    /**
+     * 上报一次客户查单事件（度量埋点写入口，由 web-customer 经 Feign 异步调用）。
+     *
+     * @param orderId    订单ID（C 端协议为 String；非法输入原样留存以便留痕）
+     * @param success    是否成功：true 成功 / false 失败（入参为空、越权、依赖异常等）
+     * @param channel    查询渠道，空则取默认 customer_app
+     * @param failReason 失败原因，成功时传 null
+     */
+    void recordTraceQuery(String orderId, boolean success, String channel, String failReason);
 }
