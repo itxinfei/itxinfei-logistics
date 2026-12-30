@@ -107,7 +107,7 @@
 | 数据表 | **129 张** | 2026-12-23 生产库（`xinfei_tms`）实测：129 张表 + 13 个视图；建库脚本私有，不在开源仓库内 |
 | 功能需求 | **117 条** | 《55》§6.29「117 条全量状态表」（2026-12-23 全量逐条重判，2026-12-24 复核）：✅69 / 🟡26 / ❌16 / 🔲2 / ⏸4 |
 | 技术栈 | **27 项** | 后端 / 中间件 / 前端合计 |
-| 单体版 | **已移出本仓库** | 2026-12-16 起独立为 `itxinfei-logistics-monolith`；本仓库只保留微服务 |
+| 单体版 | **[itxinfei-logistics-monolith](https://gitee.com/itxinfei/itxinfei-logistics-monolith)** | 2026-12-16 起独立成仓。里面只有装配层（19 个 Java 类 + 配置），业务代码不复制一份，直接依赖本仓的 11 个服务模块与 4 个 BFF 端；同一套接口、同一套库表，差别只是跑成 1 个 8080 进程。**功能与本仓同步**：代码靠 Maven 依赖，前端产物（`web-admin`/`web-app`）与 `docs` 站点随发版同步过去 |
 
 <sub>演示站不在上面的数字里：它只证明界面，不证明后端。</sub>
 
@@ -121,7 +121,7 @@
 | **业务自己实现，不是壳** | 订单、调度、作业、运单、轨迹、告警都有状态机和实现，不是把第三方页面套个皮 |
 | **规则外置** | 调度与计费走 Drools，改规则改配置，不用动 Java 代码重新发版 |
 | **轨迹自己扛** | Netty 长连接接设备上报，不依赖第三方轨迹平台，费用和数据都在自己手里 |
-| **微服务为主，单体独立成仓** | 本仓库只保留微服务；单机部署用的单体装配层已于 2026-12-16 移出，独立为 `itxinfei-logistics-monolith` |
+| **微服务为主，单体独立成仓** | 本仓库只保留微服务；单机部署用的单体装配层在 [itxinfei-logistics-monolith](https://gitee.com/itxinfei/itxinfei-logistics-monolith)（远端同时镜像到 GitHub 同名仓）。装配层只依赖本仓模块、不复制业务代码，**功能与本仓同步**，差别只在部署形态 | |
 | **技术栈是当前版本** | JDK 25 + Spring Boot 4.0.10 + Vue 3.5，没有 JDK 8 历史包袱，也不用面对二次升级 |
 
 <details>
@@ -229,7 +229,7 @@ itxinfei-logistics-optimizer/    智能配载          itxinfei-logistics-web/  
 
 公共模块：`itxinfei-logistics-common/`、`itxinfei-logistics-service-api/`、`itxinfei-logistics-service-state/`（被各服务依赖，不单独部署）。
 
-> 单体装配层已于 2026-12-16 移出本仓库，独立为 `itxinfei-logistics-monolith`；本仓库不再包含单体版。
+> 单体装配层已于 2026-12-16 移出本仓库，独立为 [itxinfei-logistics-monolith](https://gitee.com/itxinfei/itxinfei-logistics-monolith)。业务代码不复制：它直接依赖本仓 11 个服务模块 + 4 个 BFF 端，组装成一个 8080 进程；**功能与本仓同步**（只允许差部署形态，不允许差功能），前端产物与 `docs` 站点随发版同步。
 
 </details>
 

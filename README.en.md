@@ -232,7 +232,7 @@ itxinfei-logistics/
 │       ├── itxinfei-logistics-web-courier/   #   Courier BFF
 │       ├── itxinfei-logistics-web-customer/  #   Customer BFF
 │       └── itxinfei-logistics-web-driver/    #   Driver BFF
-├── Monolith (moved out 2026-12-16 → sibling dir itxinfei-logistics-monolith; not in this repo)
+├── Monolith (moved out 2026-12-16 → separate repo itxinfei-logistics-monolith; not in this repo)
 ├── Support libs (3 jars)
 │   ├── itxinfei-logistics-common/            # Common components (utils / context / interceptors)
 │   └── itxinfei-logistics-service-api/       # Inter-service API contracts (Feign)
@@ -260,7 +260,7 @@ itxinfei-logistics/
 
 ### 6.2.1 Monolith (moved out)
 
-The monolith assembly layer was moved out of this repo on 2026-12-16 and now lives in a sibling directory `D:/MyCode/itxinfei-logistics-monolith`. This repo contains microservices only — there is no monolith module to build here.
+The monolith assembly layer was moved out of this repo on 2026-12-16 and now lives in its own repo: [itxinfei-logistics-monolith](https://gitee.com/itxinfei/itxinfei-logistics-monolith) (Gitee; the same history is mirrored to a GitHub repo of the same name). It holds only the assembly layer (19 Java classes + config) and depends on this repo's 11 service modules and 4 BFF ends — no business code is copied. Same APIs, same schema, one 8080 process. **Features stay in sync with this repo** (deployment form may differ, capabilities may not); front-end bundles (`web-admin`/`web-app`) and the `docs` site are synced on each release. This repo contains microservices only — there is no monolith module to build here.
 
 ### 6.3 Technology Architecture
 
@@ -422,7 +422,7 @@ docker compose -f deploy/middleware/docker-compose.infra.yml up -d   # start mid
 
 ### 7.3 Monolith
 
-The monolith assembly layer was moved out of this repo on 2026-12-16 (sibling dir `itxinfei-logistics-monolith`). There is no monolith build in this repo; see that repo for its one-command startup.
+The monolith assembly layer was moved out of this repo on 2026-12-16 into [itxinfei-logistics-monolith](https://gitee.com/itxinfei/itxinfei-logistics-monolith). There is no monolith build in this repo; see that repo for its one-command startup. It reuses this repo's modules as Maven dependencies (no copied business code) and is kept feature-synchronised with it.
 
 ---
 
