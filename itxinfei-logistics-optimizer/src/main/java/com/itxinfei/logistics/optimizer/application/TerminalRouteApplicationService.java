@@ -16,7 +16,11 @@ import java.util.UUID;
  *
  * <p>职责：入参校验 → 调 OR-Tools 引擎 → 组装响应。引擎不可用/无解不抛异常，
  * 返回 {@code status=FAILED}，由 dispatch 降级到本地贪心最近邻（绝不让排线失败）。</p>
+ *
+ * <p>{@code @Service} 不可省：{@code LoadPlanController} 构造注入本类，缺注解时
+ * 「No qualifying bean」会让整个 optimizer 启动失败（2026-12-31 实测）。</p>
  */
+@Service
 public class TerminalRouteApplicationService {
 
     private static final Logger log = LoggerFactory.getLogger(TerminalRouteApplicationService.class);
