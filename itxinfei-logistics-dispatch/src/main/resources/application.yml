@@ -236,6 +236,26 @@ itxinfei-logistics:
     # 单轮扫描上限：与 work 端 500 对齐，防止历史脏任务一次刷出海量告警
     scan-limit: ${ITXINFEI_LOGISTICS_ETA_SCAN_LIMIT:500}
 
+# 运维告警扫描（MON-03 最小可观测，《135》§0.3 B 组）：MQ 堆积 / 待发箱与补偿失败 / 待发卡住 / 磁盘。
+# 任务 opsAlertScanTask 由 xxl-job 控制台调度（建议每 30 分钟），参数必填 tenantIds=1。
+# 管理接口账号与 AMQP 同源（dev 唯一管理员 xf，见《57》§1）；口令只进配置，不进日志。
+xinfei:
+  ops:
+    alert:
+      # 总开关；关闭后任务只回执跳过
+      enabled: ${OPS_ALERT_ENABLED:true}
+      # 队列积压阈值（ready + unacked 达到即告警）
+      queue-ready-threshold: ${OPS_ALERT_QUEUE_READY_THRESHOLD:200}
+      # 待发箱长时间未发出（status=0 且创建早于该小时数），0 关闭该项
+      outbox-stuck-hours: ${OPS_ALERT_OUTBOX_STUCK_HOURS:6}
+      # 磁盘使用率阈值（百分比），0 关闭磁盘检查
+      disk-usage-percent: ${OPS_ALERT_DISK_USAGE_PERCENT:90}
+      # 告警接收角色码（逗号分隔；角色下无人时 auth 回退 ADMIN）
+      alert-role-codes: ${OPS_ALERT_ROLE_CODES:ADMIN}
+      rabbit-management-url: ${RABBITMQ_MGMT_URL:http://192.168.20.88:15672}
+      rabbit-management-username: ${RABBITMQ_MGMT_USERNAME:xf}
+      rabbit-management-password: ${RABBITMQ_MGMT_PASSWORD:123456}
+      rabbit-management-timeout-ms: ${RABBITMQ_MGMT_TIMEOUT_MS:5000}
 
 # 日志文件留存（网络安全法第二十一条：不少于 6 个月）；容器内需把 LOG_PATH 挂载到宿主机，否则重启即失
 logging:
