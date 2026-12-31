@@ -58,6 +58,16 @@
           </view>
         </view>
 
+        <!-- 发票服务（批 2.2）：开票金额以本账单应收合计为准；同账单已有未作废发票时后端幂等拒绝 -->
+        <view class="card inv-card">
+          <view class="inv-head">
+            <text class="t-sub">开具发票</text>
+            <u-icon name="file-text" color="var(--c-primary)" size="20" />
+          </view>
+          <text class="t-tip inv-tip">开票金额 ¥{{ money(bill.totalAmount) }}，财务开具后可在「我的发票」查看进度</text>
+          <u-button type="primary" plain text="申请开票" shape="circle" class="inv-btn" :loading="applying" @click="openApply" />
+        </view>
+
         <!-- 差异提示：出账后附加费被补录/调整时出现，只展示不自动改账单 -->
         <view v-if="surchargeChanged" class="card diff-card">
           <view class="diff-title">
@@ -150,6 +160,40 @@
         </scroll-view>
       </view>
     </view>
+
+    <!-- 申请开票浮层：票种 chips + 税号/邮箱；提交先经账单归属校验（BFF），防拿他人账单开票 -->
+    <view v-if="applyOpen" class="overlay" @click="closeApply">
+      <view class="sheet" @click.stop>
+        <view class="sheet-head">
+          <text class="t-sub">申请开票</text>
+          <u-icon name="close" color="var(--c-text-3)" size="20" @click="closeApply" />
+        </view>
+        <view class="sheet-body">
+          <!-- 表单必须落在 u-form 内（R9 卡口）；校验沿用提交前手写判断，errorType=none 避免组件重复提示 -->
+          <u-form :model="applyForm" :rules="{}" errorType="none">
+            <view class="field-label t-aux">票种</view>
+            <view class="type-row">
+              <view
+                v-for="t in TYPE_TABS"
+                :key="t.value"
+                class="type-chip"
+                :class="{ 'is-on': applyForm.type === t.value }"
+                @click="applyForm.type = t.value"
+              >{{ t.label }}</view>
+            </view>
+            <u-form-item label="客户税号" prop="taxNo" borderBottom>
+              <u-input v-model="applyForm.taxNo" placeholder="纳税人识别号（专票建议填写）" border="none" :maxlength="30" />
+            </u-form-item>
+            <u-form-item label="接收邮箱" prop="mailAddress" :borderBottom="false">
+              <u-input v-model="applyForm.mailAddress" placeholder="用于接收电子发票（选填）" border="none" :maxlength="60" />
+            </u-form-item>
+          </u-form>
+        </view>
+        <view class="sheet-foot">
+          <u-button type="primary" text="提交申请" shape="circle" :loading="applying" @click="onApply" />
+        </view>
+      </view>
+    </view>
   </view>
 </template>
 
@@ -157,6 +201,7 @@
 import { ref, computed } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { detail, confirm as confirmBill, objection, exportRows } from '../../../common/api/statement.js';
+import { apply as applyInvoice } from '../../../common/api/invoice.js';
 import { useUserStore } from '../../../stores/user.js';
 import { createInFlight, requestSafe, RequestState } from '../../../common/request/safe.js';
 import StatusBlock from '../../../components/StatusBlock.vue';
@@ -177,6 +222,14 @@ const acting = ref(false);
 const exporting = ref(false);
 const exportOpen = ref(false);
 const exportRowsList = ref([]);
+// 申请开票（批 2.2）：票种口径与 Invoice.TYPE_* 一致（1普票 2专票）
+const TYPE_TABS = [
+  { value: 1, label: '增值税普票' },
+  { value: 2, label: '增值税专票' },
+];
+const applyOpen = ref(false);
+const applying = ref(false);
+const applyForm = ref({ type: 1, taxNo: '', mailAddress: '' });
 const inFlight = createInFlight();
 
 // 与后端 StatementController#export 的列白名单保持一致，顺序即导出顺序
@@ -308,6 +361,43 @@ const closeExport = () => {
   exportOpen.value = false;
 };
 
+// 开票表单每次打开重置，避免上次税号/邮箱残留串单
+const openApply = () => {
+  applyForm.value = { type: 1, taxNo: '', mailAddress: '' };
+  applyOpen.value = true;
+};
+const closeApply = () => {
+  if (applying.value) return;
+  applyOpen.value = false;
+};
+const onApply = async () => {
+  const mail = (applyForm.value.mailAddress || '').trim();
+  // 邮箱选填，但填了就必须像邮箱（后端不校验格式，这里先拦一道）
+  if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
+    uni.showToast({ title: '请填写正确的接收邮箱', icon: 'none' });
+    return;
+  }
+  applying.value = true;
+  try {
+    await applyInvoice({
+      billId: billId.value,
+      type: applyForm.value.type,
+      taxNo: (applyForm.value.taxNo || '').trim() || undefined,
+      mailAddress: mail || undefined,
+    });
+    applyOpen.value = false;
+    uni.showToast({ title: '开票申请已提交', icon: 'none' });
+    // 引导到「我的发票」看进度（新单状态=待申请）；延迟避开 toast 与跳转动画重叠
+    setTimeout(() => {
+      uni.navigateTo({ url: '/pages/customer/invoice/list' });
+    }, 600);
+  } catch (e) {
+    // guard-allow R1: 失败文案已由请求层（request 封装）统一 toast，这里不重复提示
+  } finally {
+    applying.value = false;
+  }
+};
+
 onLoad((query) => {
   billId.value = query && query.id ? query.id : '';
   if (!billId.value) {
@@ -382,6 +472,21 @@ onLoad((query) => {
 .num {
   font-variant-numeric: tabular-nums;
 }
+
+/* 发票服务卡：与相邻卡片同内边距，标题行右侧只用主色图标点缀，不铺底 */
+.inv-card {
+  padding: var(--s-4);
+}
+.inv-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.inv-tip {
+  display: block;
+  margin-top: var(--s-2);
+}
+.inv-btn { margin-top: var(--s-4); }
 
 /* 差异卡：浅警示底，承载「正在核对」语义，不用品牌红铺底 */
 .diff-card {
@@ -513,5 +618,33 @@ onLoad((query) => {
 .exp-val {
   text-align: right;
   word-break: break-all;
+}
+
+/* 开票浮层：字段标签、票种 chips（热区由内边距撑到 44px 以上）、底部提交安全区 */
+.field-label {
+  margin-top: var(--s-4);
+}
+.sheet-body .field-label:first-child { margin-top: 0; }
+.type-row {
+  display: flex;
+  gap: var(--s-3);
+  margin-top: var(--s-2);
+}
+.type-chip {
+  padding: var(--s-3) var(--s-5);
+  border-radius: var(--r-full);
+  border: 1rpx solid var(--c-border);
+  font-size: var(--f-body);
+  color: var(--c-text-2);
+}
+.type-chip.is-on {
+  color: var(--c-primary);
+  border-color: var(--c-primary);
+  background: var(--c-primary-light);
+}
+.sheet-foot {
+  padding: var(--s-4);
+  padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom));
+  border-top: 1rpx solid var(--c-border);
 }
 </style>

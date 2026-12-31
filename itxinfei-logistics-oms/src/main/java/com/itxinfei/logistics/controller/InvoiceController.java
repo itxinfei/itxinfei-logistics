@@ -146,4 +146,22 @@ public class InvoiceController {
         Page<Invoice> p = invoiceService.page(page, pageSize, customerId, status);
         return Result.ok().put("data", p);
     }
+
+    /**
+     * 单张发票（供 C 端门户详情与归属校验用；管理端仍走 page 列表）。
+     * 不做归属判断——调用方（BFF）拿到 customerId 后自行比对当前登录会员。
+     */
+    @Operation(summary = "发票详情（按 id）")
+    @GetMapping("/{id}")
+    public Result detail(@PathVariable("id") Long id) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        Invoice inv = invoiceService.getById(id);
+        if (inv == null) {
+            return Result.error(400, "发票不存在");
+        }
+        return Result.ok().put("data", inv);
+    }
 }

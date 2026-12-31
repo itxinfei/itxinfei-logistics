@@ -53,4 +53,10 @@ public class InvoiceFeignFallback implements InvoiceFeign {
         log.warn("远程调用 itxinfei-logistics-oms 失败: page(customerId={}, status={})", customerId, status);
         return Result.error("服务降级，分页查询失败");
     }
+
+    @Override
+    public Result detail(Long id) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: detail(id={})", id);
+        return Result.error("服务降级，发票详情获取失败");
+    }
 }

@@ -2,6 +2,7 @@ package com.itxinfei.logistics.web;
 
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.component.BillAccessException;
+import com.itxinfei.logistics.component.InvoiceAccessException;
 import com.itxinfei.logistics.component.MemberIdentityException;
 import com.itxinfei.logistics.component.OrderAccessException;
 import lombok.extern.slf4j.Slf4j;
@@ -40,6 +41,13 @@ public class MemberIdentityExceptionHandler {
     @ExceptionHandler(BillAccessException.class)
     public Result handleBillAccess(BillAccessException e) {
         log.warn("[对账单归属] 请求被拒绝: code={}, msg={}", e.getCode(), e.getMessage());
+        return Result.error(e.getCode(), e.getMessage());
+    }
+
+    /** 发票归属校验失败（批 2.2）：400 发票不存在 / 403 非本人发票 */
+    @ExceptionHandler(InvoiceAccessException.class)
+    public Result handleInvoiceAccess(InvoiceAccessException e) {
+        log.warn("[发票归属] 请求被拒绝: code={}, msg={}", e.getCode(), e.getMessage());
         return Result.error(e.getCode(), e.getMessage());
     }
 }

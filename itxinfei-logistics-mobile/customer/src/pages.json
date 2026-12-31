@@ -118,6 +118,21 @@
 			}
 		},
 		{
+			"path": "pages/customer/invoice/list",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "我的发票",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/customer/invoice/detail",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "发票详情"
+			}
+		},
+		{
 			"path": "pages/customer/profile/index",
 			"style": {
 				"navigationStyle": "custom",

@@ -84,6 +84,8 @@ const goAddress = () => uni.navigateTo({ url: '/pages/customer/address/list' });
 const goMailingList = () => uni.switchTab({ url: '/pages/customer/mailing/list' });
 // 账单页是普通页面（非 tab），用 navigateTo 保留「我的」页面栈
 const goStatement = () => uni.navigateTo({ url: '/pages/customer/statement/list' });
+// 发票列表同为普通页面；入口放「我的」菜单，避免改动 portal 三宫格布局
+const goInvoice = () => uni.navigateTo({ url: '/pages/customer/invoice/list' });
 const goAgency = () => uni.navigateTo({ url: '/pages/customer/agency/list' });
 const goAbout = () => uni.showToast({ title: '心飞物流 v1.0', icon: 'none' });
 const goService = () => uni.navigateTo({ url: '/pages/customer/complaint/list' });
@@ -95,6 +97,7 @@ const menuGroups = [
     items: [
       { text: '我的运单', icon: 'order', click: goMailingList },
       { text: '我的账单', icon: 'rmb', click: goStatement },
+      { text: '我的发票', icon: 'file-text', click: goInvoice },
       { text: '网点查询', icon: 'map', click: goAgency },
     ],
   },

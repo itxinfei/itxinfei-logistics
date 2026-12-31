@@ -42,4 +42,8 @@ public interface InvoiceFeign {
                 @RequestParam(value = "pageSize", required = false) Integer pageSize,
                 @RequestParam(value = "customerId", required = false) String customerId,
                 @RequestParam(value = "status", required = false) Integer status);
+
+    /** 单张发票详情（供 C 端门户；归属由调用方按 customerId 校验） */
+    @GetMapping("/{id}")
+    Result detail(@PathVariable("id") Long id);
 }
