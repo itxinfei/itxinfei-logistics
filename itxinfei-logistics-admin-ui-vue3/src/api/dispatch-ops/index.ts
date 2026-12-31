@@ -144,6 +144,52 @@ export interface RouteRecalcResult {
   pendingDistance?: number;
 }
 
+/**
+ * 末端路线重算结论状态（与后端 TerminalRouteStatus 枚举一一对应）。
+ * SOLVED=已求解并回写顺序；NOT_ENOUGH_POINTS=带坐标的剩余点不足 2 个，保持原顺序不回写；
+ * FAILED=求解或回写出错（异常已吞并记录，不影响快递员既有顺序）。
+ */
+export type TerminalRouteStatusCode = "SOLVED" | "NOT_ENOUGH_POINTS" | "FAILED";
+
+/**
+ * 末端路线重算结果（POST /dispatch-ops/terminalRoute/recalculate 的 data）。
+ * 与干线重算不同：末端直接改快递员手上的执行顺序，没有待确认建议。
+ */
+export interface TerminalRouteResult {
+  status: TerminalRouteStatusCode;
+  /** 结论说明（后端统一好的一句人话，前端直接弹） */
+  message?: string;
+  courierId?: string;
+  /** 实际参与求解的点数（有坐标的剩余任务） */
+  solvedPoints?: number;
+  /** 回写成功的任务数 */
+  updatedTasks?: number;
+  /** 求解引擎：OR_TOOLS / LOCAL_GREEDY */
+  engine?: string;
+  /** 算法码：4=OR-Tools 路由求解，2=本地贪心+2opt */
+  algorithm?: number;
+  /** 新顺序总行驶距离（米） */
+  totalMeters?: number;
+  /** 求解耗时（毫秒） */
+  solveDurationMs?: number;
+}
+
+/** 末端路线停靠点行（CourierRoutePointDTO；网点未维护坐标时 lng/lat 为空） */
+export interface CourierRoutePointRow {
+  taskId?: string;
+  orderId?: string;
+  /** 1取件 2派件 */
+  taskType?: number;
+  /** 任务状态：1待执行 2进行中 3待确认 */
+  status?: number;
+  /** 当前末端路线顺序号（1 起；空=未排线，排在最后） */
+  seq?: number;
+  orgId?: string;
+  orgName?: string;
+  lng?: string;
+  lat?: string;
+}
+
 /** 路线版本历史行（disp_route_plan_version_history，最近变更在前） */
 export interface RouteVersionRow {
   id: string;
@@ -243,6 +289,27 @@ const DispatchOpsAPI = {
     return request<unknown, RouteVersionRow[]>({
       url: `${BASE_URL}/routePlan/${id}/versions`,
       method: "get",
+    });
+  },
+
+  /**
+   * 手动重排某快递员的剩余末端停靠点（直接生效，无确认闭环；结论 message 由后端统一给出）。
+   * 权限 dispatch:ops:rerun。
+   */
+  terminalRouteRecalculate(courierId: string) {
+    return request<unknown, TerminalRouteResult>({
+      url: `${BASE_URL}/terminalRoute/recalculate`,
+      method: "post",
+      params: { courierId },
+    });
+  },
+
+  /** 查某快递员当前末端路线（按 route_seq 升序）。权限 dispatch:ops:view */
+  terminalRouteToday(courierId: string) {
+    return request<unknown, CourierRoutePointRow[]>({
+      url: `${BASE_URL}/terminalRoute/today`,
+      method: "get",
+      params: { courierId },
     });
   },
 };

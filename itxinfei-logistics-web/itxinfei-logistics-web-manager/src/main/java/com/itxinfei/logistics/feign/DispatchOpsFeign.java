@@ -136,4 +136,14 @@ public interface DispatchOpsFeign {
     @PostMapping("/terminalRoute/recalculate")
     Result terminalRouteRecalculate(@RequestParam("courierId") Long courierId,
                                     @RequestParam(value = "reason", required = false) String reason);
+
+    /**
+     * 查某快递员当前末端路线（按 route_seq 升序）。
+     *
+     * <p>dispatch 侧 {@code TerminalRouteController#todayRoute} 返回裸 List，
+     * 这里用 {@code Result} 接住由控制器统一包装，与同组其它端点一致，
+     * 避免前端拦截器读不到 {@code code} 把正常响应当失败。</p>
+     */
+    @GetMapping("/terminalRoute/today")
+    Result terminalRouteToday(@RequestParam("courierId") Long courierId);
 }

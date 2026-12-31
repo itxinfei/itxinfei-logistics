@@ -181,4 +181,14 @@ public class DispatchOpsController {
         }
         return dispatchOpsFeign.terminalRouteRecalculate(courierId, "MANUAL");
     }
+
+    @Operation(summary = "查某快递员的当前末端路线（按顺序）")
+    @GetMapping("/terminalRoute/today")
+    @SaCheckPermission("dispatch:ops:view")
+    public Result terminalRouteToday(@RequestParam("courierId") Long courierId) {
+        if (courierId == null) {
+            return Result.error(400, "快递员id不能为空");
+        }
+        return dispatchOpsFeign.terminalRouteToday(courierId);
+    }
 }
