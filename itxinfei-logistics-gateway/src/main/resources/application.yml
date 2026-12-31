@@ -256,6 +256,17 @@ resilience4j:
         timeout-duration: 10s
         cancel-running-future: false
 
+  # 舱壁（bulkhead）并发上限：不配时用 Spring Cloud CircuitBreaker 默认 25，且 maxWaitDuration=0。
+  # 2026-12-31 压测实测：50 并发打 web-manager 订单分页，超过 25 的请求直接
+  # BulkheadFullException → 500（157 条），可用性被一个默认值卡死。
+  # 对齐 BFF 线程池量级（Tomcat 默认 200）取 200，并给 100ms 排队余量，让瞬时毛刺排队而不是立刻失败。
+  # 注意：bulkhead 实例名=路由 id，各路由独立计数，不会互相挤占。
+  bulkhead:
+    configs:
+      default:
+        max-concurrent-calls: 200
+        max-wait-duration: 100ms
+
 
 # 日志文件留存（网络安全法第二十一条：不少于 6 个月）；容器内需把 LOG_PATH 挂载到宿主机，否则重启即失
 logging:

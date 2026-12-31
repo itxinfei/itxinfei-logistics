@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        压测工程（《110》§3.3 性能压测场景）。
+        - 独立 Maven 工程，不加入根 aggregator：压测不参与业务构建，避免把 Gatling/Scala 依赖带进主仓。
+        - 运行方式：mvn -f perf/pom.xml gatling:test -Dgatling.simulationClass=perf.OrderPageSimulation -Dperf.token=xxx
+        - 产出的 HTML 报告在 perf/target/gatling/<sim>-<timestamp>/index.html
+    -->
+    <groupId>com.itxinfei.logistics</groupId>
+    <artifactId>itxinfei-logistics-perf</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>21</maven.compiler.release>
+        <gatling.version>3.17.0</gatling.version>
+        <gatling.maven.plugin.version>4.23.0</gatling.maven.plugin.version>
+        <scala.version>2.13.16</scala.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.gatling</groupId>
+            <artifactId>gatling-app</artifactId>
+            <version>${gatling.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.gatling</groupId>
+            <artifactId>gatling-http-java</artifactId>
+            <version>${gatling.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.gatling.highcharts</groupId>
+            <artifactId>gatling-charts-highcharts</artifactId>
+            <version>${gatling.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>io.gatling</groupId>
+                <artifactId>gatling-maven-plugin</artifactId>
+                <version>${gatling.maven.plugin.version}</version>
+                <configuration>
+                    <jvmArgs>
+                        <jvmArg>-Xmx1g</jvmArg>
+                    </jvmArgs>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
