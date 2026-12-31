@@ -48,3 +48,31 @@ export function notifyRead(id: string | number) {
 export function notifyAck(id: string | number) {
   return put(`${NOTIFY_BASE_URL}/${id}/ack`)
 }
+
+/** 全部已读，返回影响条数（消息中心顶部按钮用） */
+export function notifyReadAll() {
+  return put<number>(`${NOTIFY_BASE_URL}/read-all`)
+}
+
+/**
+ * 改道待推箱（M3《113》§SPEC-3.2.1）：后端 dispatch 在路线生效时写入 Redis（TTL 7 天），
+ * 这里只读最近一次，用于断线重连/再次进 App 时补发「路线已自动优化」弹窗。
+ * 无待推内容时后端返回 null，按「无需补发」处理。
+ */
+export interface DriverRouteChangeNotice {
+  routePlanId: string | number
+  planNo?: string
+  routeVersion?: string | number
+  oldLineId?: string | number
+  newLineId?: string | number
+  /** 节省里程(km)，正数表示更短，可空 */
+  distanceReductionKm?: number | string | null
+  /** 节省时间(分钟)，正数表示更快，可空 */
+  timeReductionMinutes?: number | string | null
+  reason?: string
+  effectiveTime?: string
+}
+
+export function notifyLastRouteUpdate() {
+  return get<DriverRouteChangeNotice | null>(`${NOTIFY_BASE_URL}/last-route-update`)
+}

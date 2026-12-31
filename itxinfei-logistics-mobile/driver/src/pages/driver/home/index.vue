@@ -85,7 +85,10 @@
     <view v-if="notifyState === 'ok' && notifyList.length > 0" class="card notify-card">
       <view class="notify-head">
         <text class="notify-title t-sub">新的调度指令</text>
-        <text class="t-aux">{{ notifyCount }} 条未读</text>
+        <view class="notify-side">
+          <text class="t-aux">{{ notifyCount }} 条未读</text>
+          <u-button size="mini" :plain="true" text="查看全部" @click="goNotify" />
+        </view>
       </view>
       <view v-for="item in notifyList" :key="item.id" class="notify-row">
         <view class="notify-body">
@@ -142,12 +145,22 @@
     </view>
 
     <ErrorBar :message="errorMsg" />
+
+    <!-- 改道补发弹窗（M3《113》§SPEC-3.2.1）：断线重连/再次进 App 时拉待推箱，
+         同一排线同一版本只自动弹一次；未读站内信仍在消息中心可回看 -->
+    <RouteChangeModal
+      :visible="routeModalVisible"
+      :notice="routeNotice"
+      @view="onRouteView"
+      @later="onRouteLater"
+    />
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onUnmounted } from 'vue'
 import ErrorBar from '@shared/ui/ErrorBar.vue'
+import RouteChangeModal from '@shared/ui/RouteChangeModal.vue'
 import { onShow } from '@dcloudio/uni-app'
 import {
   cargoWait,
@@ -160,7 +173,15 @@ import {
   type LicenseReminderItem,
 } from '@/common/api/driver'
 import { getOfflineQueue } from '@/common/utils/offline'
-import { notifyUnreadCount, notifyPage, notifyAck, type NotifyItem } from '@/common/api/notify'
+import {
+  notifyUnreadCount,
+  notifyPage,
+  notifyAck,
+  notifyLastRouteUpdate,
+  type NotifyItem,
+  type DriverRouteChangeNotice,
+} from '@/common/api/notify'
+import { hasShownRouteChange, markRouteChangeShown } from '@/common/utils/routeChangeShown'
 import { flushQueue } from '@/common/utils/flushQueue'
 import { useUserStore } from '@/common/store/user'
 import { maskName } from '@/common/utils/desensitive'
@@ -297,6 +318,47 @@ async function ackItem(item: NotifyItem) {
   } finally {
     ackingId.value = ''
   }
+}
+
+// ============ 改道补发（M3《113》§SPEC-3.2.1）：拉 Redis 待推箱 + 本地防重复 ============
+const routeNotice = ref<DriverRouteChangeNotice | null>(null)
+const routeModalVisible = ref(false)
+
+function goNotify() {
+  uni.navigateTo({ url: '/pages/driver/notify/index' })
+}
+
+/**
+ * 断线重连/再次进 App 时拉一次待推箱：有改道且该「排线+版本」没弹过才弹。
+ * 已弹过的不再打扰——待推箱后端 TTL 7 天只读不删，靠本地标记去重。
+ */
+async function maybePopupRouteChange() {
+  if (routeModalVisible.value) return
+  try {
+    const n = await notifyLastRouteUpdate()
+    if (!n || n.routePlanId == null) return
+    const version = n.routeVersion ?? '-'
+    if (hasShownRouteChange(n.routePlanId, version)) return
+    routeNotice.value = n
+    routeModalVisible.value = true
+  } catch {
+    // guard-allow R1: 待推箱读取失败按「无需补发」处理；改道站内信仍在消息中心未读，不重复打扰司机
+  }
+}
+
+function markAndClose() {
+  const n = routeNotice.value
+  if (n && n.routePlanId != null) markRouteChangeShown(n.routePlanId, n.routeVersion ?? '-')
+  routeModalVisible.value = false
+}
+
+function onRouteView() {
+  markAndClose()
+  goOnTheWay()
+}
+
+function onRouteLater() {
+  markAndClose()
 }
 
 // ============ 定位上报：状态条 + 离线队列 ============
@@ -550,6 +612,7 @@ onShow(() => {
   loadTruck()
   loadLicense()
   loadNotify()
+  maybePopupRouteChange()
   refreshQueue()
   silentFlush()
 })
@@ -630,6 +693,12 @@ onUnmounted(() => {
   gap: var(--s-3);
 }
 .notify-title { font-weight: var(--fw-semibold); color: var(--c-text-1); }
+.notify-side {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-shrink: 0;
+}
 .notify-row {
   display: flex;
   justify-content: space-between;

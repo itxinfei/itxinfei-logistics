@@ -91,6 +91,13 @@
 			}
 		},
 		{
+			"path": "pages/driver/notify/index",
+			"style": {
+				"navigationBarTitleText": "消息中心",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
 			"path": "pages/driver/profile/index",
 			"style": {
 				"navigationBarTitleText": "个人中心"
