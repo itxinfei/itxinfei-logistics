@@ -42,9 +42,9 @@ public class CourierRoutePointDTO implements Serializable {
     /** 所属网点名称 */
     private String orgName;
 
-    /** 网点经度（GCJ-02；未维护为 null） */
+    /** 网点经度（口径随 sys_org，未维护为 null） */
     private String lng;
 
-    /** 网点纬度（GCJ-02；未维护为 null） */
+    /** 网点纬度（口径随 sys_org，未维护为 null） */
     private String lat;
 }

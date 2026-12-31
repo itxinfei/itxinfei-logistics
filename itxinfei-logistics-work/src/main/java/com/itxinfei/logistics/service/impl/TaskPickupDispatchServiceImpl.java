@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.DTO.CourierRoutePointDTO;
 import com.itxinfei.logistics.DTO.OrgDTO;
+import com.itxinfei.logistics.DTO.TerminalRoutePlanPointDTO;
 import com.itxinfei.logistics.entity.TaskPickupDispatch;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskAssignedStatus;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskStatus;
@@ -19,14 +20,17 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -240,5 +244,54 @@ public class TaskPickupDispatchServiceImpl
             log.warn("[末端路线] 网点坐标解析失败（降级为无坐标）: orgIds={}", orgIds, e);
             return Collections.emptyMap();
         }
+    }
+
+    /**
+     * 回写末端路线顺序（口径见接口声明）。
+     *
+     * <p>用条件更新（id + courier_id + 状态白名单）而不是先查后改：
+     * 既避免并发下读到旧状态，也保证「不属于该快递员/已终结」的行不会被误写。</p>
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int saveCourierRoutePlan(Long courierId, List<TerminalRoutePlanPointDTO> points) {
+        if (courierId == null || points == null || points.isEmpty()) {
+            return 0;
+        }
+        Set<Integer> editable = Set.of(
+                PickupDispatchTaskStatus.PENDING.getCode(),
+                PickupDispatchTaskStatus.PROCESSING.getCode(),
+                PickupDispatchTaskStatus.CONFIRM.getCode());
+
+        List<TerminalRoutePlanPointDTO> valid = new ArrayList<>();
+        for (TerminalRoutePlanPointDTO point : points) {
+            if (point == null || point.getTaskId() == null || point.getSeq() == null
+                    || point.getSeq() < 1) {
+                log.warn("[末端路线] 回写项非法，跳过: courierId={}, point={}", courierId, point);
+                continue;
+            }
+            valid.add(point);
+        }
+        if (valid.isEmpty()) {
+            return 0;
+        }
+
+        int updated = 0;
+        for (TerminalRoutePlanPointDTO point : valid) {
+            LambdaUpdateWrapper<TaskPickupDispatch> wrapper = new LambdaUpdateWrapper<TaskPickupDispatch>()
+                    .eq(TaskPickupDispatch::getId, point.getTaskId())
+                    .eq(TaskPickupDispatch::getCourierId, courierId)
+                    .in(TaskPickupDispatch::getStatus, editable)
+                    .set(TaskPickupDispatch::getRouteSeq, point.getSeq())
+                    .set(TaskPickupDispatch::getPlannedArriveTime, point.getPlannedArriveTime());
+            if (baseMapper.update(null, wrapper) > 0) {
+                updated++;
+            } else {
+                log.warn("[末端路线] 回写未命中（任务不存在/不属于该快递员/已终结），跳过: courierId={}, taskId={}, seq={}",
+                        courierId, point.getTaskId(), point.getSeq());
+            }
+        }
+        log.info("[末端路线] 回写完成: courierId={}, 请求={}, 生效={}", courierId, valid.size(), updated);
+        return updated;
     }
 }

@@ -3,6 +3,7 @@ package com.itxinfei.logistics.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.spring.service.IService;
 import com.itxinfei.logistics.DTO.CourierRoutePointDTO;
+import com.itxinfei.logistics.DTO.TerminalRoutePlanPointDTO;
 import com.itxinfei.logistics.entity.TaskPickupDispatch;
 
 import java.util.List;
@@ -49,4 +50,17 @@ public interface ITaskPickupDispatchService extends IService<TaskPickupDispatch>
      * @return 停靠点列表；courierId 为空返回空列表
      */
     List<CourierRoutePointDTO> listCourierRoutePoints(Long courierId);
+
+    /**
+     * 回写快递员末端路线顺序与预计到达时间（《109》§4.3，dispatch 求解后调用）。
+     *
+     * <p>口径：只更新「属于该 courierId 且状态为待执行/进行中/待确认」的任务的
+     * {@code route_seq} 与 {@code planned_arrive_time}；不属于该快递员或已完成/已取消的
+     * taskId 一律跳过并告警，避免越权改写他人任务。整体事务，失败全滚。</p>
+     *
+     * @param courierId 快递员id（sys_user.id）
+     * @param points    新的顺序明细（seq 由调用方从 1 连续编号）
+     * @return 实际更新的任务数
+     */
+    int saveCourierRoutePlan(Long courierId, List<TerminalRoutePlanPointDTO> points);
 }

@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.itxinfei.logistics.DTO.AutoDispatchResultDTO;
 import com.itxinfei.logistics.DTO.CourierRoutePointDTO;
 import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
+import com.itxinfei.logistics.DTO.TerminalRoutePlanPointDTO;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.entity.TaskPickupDispatch;
@@ -142,6 +143,24 @@ public class PickupDispatchTaskController {
     @GetMapping("/internal/courier-route")
     public List<CourierRoutePointDTO> courierRoutePoints(@RequestParam("courierId") Long courierId) {
         return taskPickupDispatchService.listCourierRoutePoints(courierId);
+    }
+
+    /**
+     * 回写快递员末端路线顺序与预计到达时间（《109》§4.3，内部）。
+     *
+     * <p>供 dispatch 求解出新的末端顺序后回写 {@code route_seq}/{@code planned_arrive_time}；
+     * 只影响「顺序 + 预计到达」，不触碰任务状态机。无登录态校验但走 Same-Token
+     * （与 {@code /internal/courier-route} 同惯例）。</p>
+     *
+     * @param courierId 快递员id（sys_user.id）
+     * @param points    新的顺序明细
+     * @return 实际更新的任务数
+     */
+    @Operation(summary = "回写末端路线顺序（内部）")
+    @PostMapping("/internal/route-plan")
+    public Integer saveCourierRoutePlan(@RequestParam("courierId") Long courierId,
+                                        @RequestBody List<TerminalRoutePlanPointDTO> points) {
+        return taskPickupDispatchService.saveCourierRoutePlan(courierId, points);
     }
 
     /**
