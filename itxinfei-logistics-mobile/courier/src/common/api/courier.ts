@@ -71,6 +71,29 @@ export function taskDetail(id: string) {
 export function taskRoute(id: string) {
   return get(BASE_URL + '/courier/route', { id })
 }
+// ============ 末端路线（《109》§4.3 / M3 缺口 6）============
+// 今日末端路线：后端按 route_seq 升序返回剩余取派件停靠点，seq=null 表示未排线（由后端排在最后）；
+// courierId 取登录态，前端不传参；dispatch 不可用时后端回 503，页面走失败态重试。
+export interface TerminalRoutePoint {
+  /** 取派件任务id */
+  taskId: number
+  /** 关联订单id */
+  orderId: number
+  /** 1 取件 / 2 派件 */
+  taskType: number
+  /** 任务状态（1待执行 2进行中 3待确认…） */
+  status?: number
+  /** 末端顺序号，null=未排线 */
+  seq?: number | null
+  orgId?: number
+  orgName?: string
+  /** 网点坐标口径随 sys_org，未维护为 null */
+  lng?: string | null
+  lat?: string | null
+}
+export function terminalRouteToday(): Promise<TerminalRoutePoint[]> {
+  return get(BASE_URL + '/courier/terminal-route/today')
+}
 // 联系客户取号（PI-02）：详情里的收寄件人号码已脱敏，拨号前按次取真号；
 // 后端强制归属校验并记审计日志（谁/何时/哪个订单/哪一方），越权返回 403
 export function contactPhone(id: string, type: 'sender' | 'receiver') {

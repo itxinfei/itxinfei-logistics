@@ -84,6 +84,13 @@
 			}
 		},
 		{
+			"path": "pages/courier/task/terminal-route",
+			"style": {
+				"navigationBarTitleText": "今日末端路线",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
 			"path": "pages/courier/stats/index",
 			"style": {
 				"navigationBarTitleText": "绩效统计"

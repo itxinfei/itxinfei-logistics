@@ -157,7 +157,7 @@ DROP INDEX idx_recalc_pending ON disp_route_plan;
 
 ### 7.1 末端 TSP 部署要点
 
-- **DDL 未执行**：`sql/V20261231_1000_terminal_route.sql` 给 `work_pickup_dispatch_task` 加 `route_seq`/`planned_arrive_time`（含索引）；**菜单** `sql/V20261231_1500_terminal_route_menu.sql` 登记「末端路线」页（sys_menu 365 + 按钮 36501，权限沿用 `dispatch:ops:view`/`dispatch:ops:rerun`）。两份脚本均为幂等（`WHERE NOT EXISTS`），但 `sql/` 已 gitignore，需人工在目标库执行。
+- **DDL 与菜单已在 dev 库就位**（2026-12-31 只读复核）：`sql/V20261231_1000_terminal_route.sql` 的两列 `route_seq`/`planned_arrive_time` 与索引 `idx_courier_status_seq(courier_id,status,route_seq)` 均存在；`sql/V20261231_1500_terminal_route_menu.sql` 落 sys_menu 365「末端路线」（挂 103 调度中心、sort=8）+ 按钮 36501，`sys_role_menu` 授 role 1/2/8 共 6 行（create_time 2026-12-31 16:43:19）。⚠️ DDL 脚本本身**非幂等**（`ADD COLUMN`/`CREATE INDEX`），重跑前必须先查列与索引是否已存在；菜单脚本为 `WHERE NOT EXISTS` 幂等可重跑。生产库执行仍需人工，脚本随部署手册下发。
 - **坐标口径**：轨迹落库为 WGS84（netty 侧 `CoordTransform` 已转），而 `sys_org.longitude/latitude` 是 BD09。偏离判定前必须先 `wgs84ToBd09`，否则国内有约 500m 系统性偏移、持续误报。求解器只对有坐标的点重排，无坐标点保持原 `route_seq` 不动。
 - **自动触发开关**：`gps.alert.courier-deviate-threshold-meters`（默认 500）、`gps.alert.courier-deviate-times`（默认 3）、`gps.alert.courier-route-recalc-enabled`（默认 true）。
 - **验证实跑（本地，不起微服务栈）**：dispatch 单测 `Tests run: 182, Failures: 0, Errors: 0`、optimizer `25`（Skipped 2）、netty `47`；web-manager+web-courier `mvn -o compile` BUILD SUCCESS；admin-ui `vue-tsc --noEmit` EXIT=0、stylelint EXIT=0、`ui:check` PASS。auth 模块有 2 处**既有**失败（`CacheServiceTest.testInfoParsesAndAggregates` mock 缺 `serverCommands()`、`UserServiceTest.testPageEnriches` 断言机构名），与本批无关，两文件工作区无改动。

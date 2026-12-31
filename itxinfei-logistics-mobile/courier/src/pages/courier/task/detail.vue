@@ -384,6 +384,7 @@ function handlePickupArrive() {
         loadDetail()
       } catch (e) {
         // 在线调用失败：网络不可达/超时也转队列（幂等可重放）；业务拒绝按队列预检拒收，不改状态
+        // guard-allow R1: 用户可见反馈在被调用的 queueOffline() 内（成功 showToast / 失败 errorMsg），本块只负责转队列
         const queued = await queueOffline()
         if (!queued) return
       }

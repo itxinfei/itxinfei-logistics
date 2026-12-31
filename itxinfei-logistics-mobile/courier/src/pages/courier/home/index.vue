@@ -66,6 +66,10 @@
           <view class="func-icon"><u-icon name="list" size="24" color="var(--c-primary)"></u-icon></view>
           <text class="func-text">我的任务</text>
         </view>
+        <view class="func-item" hover-class="func-item-hover" @click="goTerminalRoute">
+          <view class="func-icon"><u-icon name="map" size="24" color="var(--c-primary)"></u-icon></view>
+          <text class="func-text">今日路线</text>
+        </view>
         <view class="func-item" hover-class="func-item-hover" @click="onScanHandover">
           <view class="func-icon"><u-icon name="scan" size="24" color="var(--c-primary)"></u-icon></view>
           <text class="func-text">扫单交接</text>
@@ -199,6 +203,11 @@ function goTab(path: string) {
 // 绩效统计不是 tabBar 页，switchTab 不可达，走 navigateTo
 function goStats() {
   uni.navigateTo({ url: '/pages/courier/stats/index' })
+}
+
+// 今日末端路线（M3 缺口 6）：非 tabBar 页，走 navigateTo
+function goTerminalRoute() {
+  uni.navigateTo({ url: '/pages/courier/task/terminal-route' })
 }
 
 // 扫码接单：解析运单号后跳详情；取消扫码也给出明确反馈
