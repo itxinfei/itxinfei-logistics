@@ -153,4 +153,13 @@ public interface DispatchOpsFeign {
      */
     @GetMapping("/terminalRoute/today")
     List<Map<String, Object>> terminalRouteToday(@RequestParam("courierId") Long courierId);
+
+    /**
+     * 人工调序：按管理端拖拽排定的任务顺序回写末端路线（《109》§4.2 人工微调）。
+     *
+     * <p>body：{@code {courierId, taskIds:[...]}}；dispatch 侧同样返回裸 {@code TerminalRouteResult}，
+     * 仍用 Map 接住由控制器包成 {@code Result.ok().put("data", ...)}。</p>
+     */
+    @PostMapping("/terminalRoute/adjust")
+    Map<String, Object> terminalRouteAdjust(@RequestBody Map<String, Object> body);
 }

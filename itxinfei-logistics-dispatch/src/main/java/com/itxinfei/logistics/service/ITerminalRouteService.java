@@ -23,6 +23,9 @@ public interface ITerminalRouteService {
     /** 触发原因：调度手动重排 */
     String REASON_MANUAL = "MANUAL";
 
+    /** 触发原因：调度人工拖拽调序（不是重算，不改算法来源判定） */
+    String REASON_ADJUST = "MANUAL_ADJUST";
+
     /**
      * 重算某快递员的剩余末端路线并回写。
      *
@@ -42,4 +45,17 @@ public interface ITerminalRouteService {
      * @return 停靠点列表；无数据返回空列表
      */
     List<CourierRoutePointDTO> todayRoute(Long courierId);
+
+    /**
+     * 人工调序：按调度拖拽排定的顺序回写末端路线（《109》§4.2 人工微调）。
+     *
+     * <p>与 {@link #recalculate} 的区别：不求解、不调 optimizer，人给什么顺序就落什么顺序；
+     * 只按相邻停靠点直线距离重算 planned_arrive_time 与总里程，并把
+     * {@code terminal_route_snapshot.adjusted} 置 1、algorithm 置 5。</p>
+     *
+     * @param courierId 快递员id
+     * @param taskIds   人工排定的任务顺序（从前到后）
+     * @return 处理结论（engine=MANUAL）
+     */
+    TerminalRouteResult adjust(Long courierId, List<Long> taskIds);
 }

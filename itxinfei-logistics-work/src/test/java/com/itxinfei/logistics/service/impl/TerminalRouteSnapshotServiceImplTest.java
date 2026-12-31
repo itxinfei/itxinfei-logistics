@@ -113,6 +113,37 @@ class TerminalRouteSnapshotServiceImplTest {
         verify(mapper, never()).insert(any(TerminalRouteSnapshot.class));
     }
 
+    @Test
+    @DisplayName("人工调序写 adjusted=1、algorithm=5（拖拽留痕不能丢）")
+    void shouldPersistAdjustedFlag() {
+        when(mapper.selectOne(any())).thenReturn(null);
+        TerminalRouteSnapshotDTO dto = dto();
+        dto.setAlgorithm(5);
+        dto.setAdjusted(1);
+
+        assertEquals(ITerminalRouteSnapshotService.INSERTED, service.upsert(dto));
+
+        ArgumentCaptor<TerminalRouteSnapshot> captor = ArgumentCaptor.forClass(TerminalRouteSnapshot.class);
+        verify(mapper).insert(captor.capture());
+        assertEquals(1, captor.getValue().getAdjusted());
+        assertEquals(5, captor.getValue().getAlgorithm());
+    }
+
+    @Test
+    @DisplayName("系统重算覆盖人工调过的行时如实改回 adjusted=0，不留与顺序不符的 1")
+    void shouldResetAdjustedWhenSystemRecalculateOverwrites() {
+        TerminalRouteSnapshot existing = new TerminalRouteSnapshot();
+        existing.setId(9527L);
+        existing.setAdjusted(1);
+        when(mapper.selectOne(any())).thenReturn(existing);
+
+        assertEquals(ITerminalRouteSnapshotService.UPDATED, service.upsert(dto()));
+
+        ArgumentCaptor<TerminalRouteSnapshot> captor = ArgumentCaptor.forClass(TerminalRouteSnapshot.class);
+        verify(mapper).updateById(captor.capture());
+        assertEquals(0, captor.getValue().getAdjusted());
+    }
+
     private TerminalRouteSnapshotDTO dto() {
         TerminalRouteSnapshotDTO dto = new TerminalRouteSnapshotDTO();
         dto.setDate(LocalDate.of(2026, 12, 31));

@@ -24,8 +24,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 末端路径（TSP）重算实现（《109》§SPEC-3 / M3 缺口 6）。
@@ -65,7 +67,14 @@ public class TerminalRouteServiceImpl implements ITerminalRouteService {
 
     private static final String ENGINE_OR_TOOLS = "OR_TOOLS";
     private static final String ENGINE_LOCAL_GREEDY = "LOCAL_GREEDY";
+    /** 人工调序：没有求解引擎，顺序由调度给定 */
+    private static final String ENGINE_MANUAL = "MANUAL";
     private static final int ALGORITHM_OR_TOOLS = 4;
+    /** 人工调序算法码（与 terminal_route_snapshot.algorithm 口径一致：5=人工调序） */
+    private static final int ALGORITHM_MANUAL = 5;
+
+    /** 快照 adjusted：人工微调过 */
+    private static final int ADJUSTED_YES = 1;
 
     @Autowired
     private WorkCourierRouteFeign workCourierRouteFeign;
@@ -156,7 +165,7 @@ public class TerminalRouteServiceImpl implements ITerminalRouteService {
             int updated = workCourierRouteFeign.saveCourierRoutePlan(courierId, plan);
             terminalRouteMetrics.recordSolved(engine);
             // 快照写入失败只告警：离线包数据源缺一份不构成排线失败（《109》§4.3）
-            saveSnapshotQuietly(courierId, solvable, order, totalMeters, algorithm);
+            saveSnapshotQuietly(courierId, applyOrder(solvable, order), totalMeters, algorithm, null);
 
             TerminalRouteResult result = TerminalRouteResult.of(TerminalRouteStatus.SOLVED, courierId,
                     "重排完成：引擎=" + engine + "，点数=" + n + "，总里程=" + totalMeters + "m，回写=" + updated);
@@ -183,6 +192,125 @@ public class TerminalRouteServiceImpl implements ITerminalRouteService {
         }
         List<CourierRoutePointDTO> points = workCourierRouteFeign.listCourierRoutePoints(courierId);
         return points == null ? List.of() : points;
+    }
+
+    @Override
+    public TerminalRouteResult adjust(Long courierId, List<Long> taskIds) {
+        terminalRouteMetrics.recordTriggered(REASON_ADJUST);
+        long startedAt = System.currentTimeMillis();
+        if (courierId == null) {
+            terminalRouteMetrics.recordSkipped(TerminalRouteStatus.FAILED.name());
+            return TerminalRouteResult.of(TerminalRouteStatus.FAILED, null, "快递员id为空");
+        }
+        if (taskIds == null || taskIds.isEmpty()) {
+            terminalRouteMetrics.recordSkipped(TerminalRouteStatus.FAILED.name());
+            return TerminalRouteResult.of(TerminalRouteStatus.FAILED, courierId, "人工调序的任务顺序为空");
+        }
+
+        try {
+            List<CourierRoutePointDTO> points = workCourierRouteFeign.listCourierRoutePoints(courierId);
+            if (points == null || points.isEmpty()) {
+                terminalRouteMetrics.recordSkipped(TerminalRouteStatus.NOT_ENOUGH_POINTS.name());
+                return TerminalRouteResult.of(TerminalRouteStatus.NOT_ENOUGH_POINTS, courierId,
+                        "没有剩余末端停靠点，无需调序");
+            }
+
+            Map<Long, CourierRoutePointDTO> byTaskId = new HashMap<>();
+            for (CourierRoutePointDTO point : points) {
+                if (point.getTaskId() != null) {
+                    byTaskId.put(point.getTaskId(), point);
+                }
+            }
+
+            Set<Long> arranged = new LinkedHashSet<>();
+            List<CourierRoutePointDTO> ordered = new ArrayList<>(points.size());
+            List<Long> unknown = new ArrayList<>();
+            for (Long taskId : taskIds) {
+                if (taskId == null || !arranged.add(taskId)) {
+                    // 重复只认第一次，空值跳过：拖拽组件偶尔会重复上报
+                    continue;
+                }
+                CourierRoutePointDTO point = byTaskId.get(taskId);
+                if (point == null) {
+                    unknown.add(taskId);
+                    continue;
+                }
+                ordered.add(point);
+            }
+            if (!unknown.isEmpty()) {
+                // 整单拒绝而不是跳过坏 id：跳过会让用户以为调好了，实际顺序和眼前的不一致
+                terminalRouteMetrics.recordSkipped(TerminalRouteStatus.FAILED.name());
+                return TerminalRouteResult.of(TerminalRouteStatus.FAILED, courierId,
+                        "以下任务不属于该快递员的剩余停靠点，已拒绝调序: " + unknown);
+            }
+            // 未列出的剩余任务按原顺序补在末尾（前端分页漏传时不至于把任务挤出路线）
+            for (CourierRoutePointDTO point : points) {
+                if (point.getTaskId() == null || !arranged.contains(point.getTaskId())) {
+                    ordered.add(point);
+                }
+            }
+
+            LocalDateTime base = LocalDateTime.now();
+            double cumulativeMeters = 0d;
+            List<TerminalRoutePlanPointDTO> plan = new ArrayList<>(ordered.size());
+            for (int position = 0; position < ordered.size(); position++) {
+                if (position > 0) {
+                    cumulativeMeters += segmentMeters(ordered.get(position - 1), ordered.get(position));
+                }
+                TerminalRoutePlanPointDTO item = new TerminalRoutePlanPointDTO();
+                item.setTaskId(ordered.get(position).getTaskId());
+                item.setSeq(position + 1);
+                item.setPlannedArriveTime(base.plusSeconds(
+                        Math.round(cumulativeMeters / AVG_SPEED_METERS_PER_SECOND)));
+                plan.add(item);
+            }
+            long totalMeters = Math.round(cumulativeMeters);
+
+            int updated = workCourierRouteFeign.saveCourierRoutePlan(courierId, plan);
+            long solvedMillis = System.currentTimeMillis() - startedAt;
+            terminalRouteMetrics.recordSolved(ENGINE_MANUAL);
+            terminalRouteMetrics.recordSolveMillis(solvedMillis);
+            terminalRouteMetrics.recordTotalMeters(totalMeters);
+            saveSnapshotQuietly(courierId, ordered, totalMeters, ALGORITHM_MANUAL, ADJUSTED_YES);
+
+            TerminalRouteResult result = TerminalRouteResult.of(TerminalRouteStatus.SOLVED, courierId,
+                    "人工调序完成：点数=" + ordered.size() + "，总里程=" + totalMeters + "m，回写=" + updated);
+            result.setSolvedPoints(ordered.size());
+            result.setUpdatedTasks(updated);
+            result.setEngine(ENGINE_MANUAL);
+            result.setAlgorithm(ALGORITHM_MANUAL);
+            result.setTotalMeters(totalMeters);
+            result.setSolveDurationMs(solvedMillis);
+            log.info("[末端路线] 人工调序完成: {}", result.getMessage());
+            return result;
+        } catch (Exception e) {
+            log.error("[末端路线] 人工调序异常: courierId={}", courierId, e);
+            terminalRouteMetrics.recordSkipped(TerminalRouteStatus.FAILED.name());
+            return TerminalRouteResult.of(TerminalRouteStatus.FAILED, courierId,
+                    "人工调序失败: " + e.getClass().getSimpleName() + ": " + safeMessage(e));
+        }
+    }
+
+    /**
+     * 相邻两点直线距离（米）；任一端未维护坐标按 0 计——人工调序不为此调百度，
+     * 只用于推算 planned_arrive_time 与展示总里程，不影响顺序本身。
+     */
+    private double segmentMeters(CourierRoutePointDTO from, CourierRoutePointDTO to) {
+        double[] start = parseCoord(from.getLng(), from.getLat());
+        double[] end = parseCoord(to.getLng(), to.getLat());
+        if (start == null || end == null) {
+            return 0d;
+        }
+        return GeoMath.haversineMeters(start[0], start[1], end[0], end[1]);
+    }
+
+    /** 把「下标顺序」还原成按顺序排列的停靠点，供快照写入复用。 */
+    private List<CourierRoutePointDTO> applyOrder(List<CourierRoutePointDTO> points, List<Integer> order) {
+        List<CourierRoutePointDTO> ordered = new ArrayList<>(order.size());
+        for (Integer index : order) {
+            ordered.add(points.get(index));
+        }
+        return ordered;
     }
 
     /**
@@ -287,24 +415,26 @@ public class TerminalRouteServiceImpl implements ITerminalRouteService {
     /**
      * 写当日路线快照（《109》§4.3，网点离线包数据源）。
      *
-     * <p>只写「参与求解且有坐标」的点，seq 用新顺序；失败仅告警返回 0，
+     * <p>入参是「已按新顺序排好的停靠点」，seq 直接取位置 +1；失败仅告警返回 0，
      * 绝不中断排线（快照缺一份不该让快递员看不到今日路线）。</p>
      *
+     * @param adjusted 0/null=系统自动生成，1=人工调序（写入 terminal_route_snapshot.adjusted）
      * @return 1=新增 2=覆盖 0=未写
      */
-    int saveSnapshotQuietly(Long courierId, List<CourierRoutePointDTO> solvable,
-                            List<Integer> order, Long totalMeters, Integer algorithm) {
+    int saveSnapshotQuietly(Long courierId, List<CourierRoutePointDTO> orderedPoints,
+                            Long totalMeters, Integer algorithm, Integer adjusted) {
         try {
             TerminalRouteSnapshotDTO dto = new TerminalRouteSnapshotDTO();
             dto.setDate(LocalDate.now());
             dto.setCourierId(courierId);
-            dto.setStationId(dominantStationId(solvable));
+            dto.setStationId(dominantStationId(orderedPoints));
             dto.setTotalMeters(totalMeters == null ? null : totalMeters.intValue());
             dto.setAlgorithm(algorithm);
+            dto.setAdjusted(adjusted);
 
-            List<TerminalRouteSnapshotDTO.Point> points = new ArrayList<>(order.size());
-            for (int position = 0; position < order.size(); position++) {
-                CourierRoutePointDTO source = solvable.get(order.get(position));
+            List<TerminalRouteSnapshotDTO.Point> points = new ArrayList<>(orderedPoints.size());
+            for (int position = 0; position < orderedPoints.size(); position++) {
+                CourierRoutePointDTO source = orderedPoints.get(position);
                 TerminalRouteSnapshotDTO.Point point = new TerminalRouteSnapshotDTO.Point();
                 point.setSeq(position + 1);
                 point.setOrderId(source.getOrderId());
@@ -318,8 +448,8 @@ public class TerminalRouteServiceImpl implements ITerminalRouteService {
             dto.setPoints(points);
 
             Integer rows = workTerminalRouteSnapshotFeign.upsert(dto);
-            log.info("[末端路线] 快照写入: courierId={}, date={}, stationId={}, 点数={}, 结果={}",
-                    courierId, dto.getDate(), dto.getStationId(), points.size(), rows);
+            log.info("[末端路线] 快照写入: courierId={}, date={}, stationId={}, 点数={}, adjusted={}, 结果={}",
+                    courierId, dto.getDate(), dto.getStationId(), points.size(), dto.getAdjusted(), rows);
             return rows == null ? 0 : rows;
         } catch (Exception e) {
             log.warn("[末端路线] 快照写入失败（不影响排线）: courierId={}, err={}", courierId, e.toString());

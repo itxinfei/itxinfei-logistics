@@ -205,6 +205,78 @@ class TerminalRouteServiceImplTest {
         assertEquals(3, result.getUpdatedTasks());
     }
 
+    @Test
+    @DisplayName("人工调序：按给定顺序落 seq 1..n，engine=MANUAL、快照 adjusted=1")
+    void shouldApplyManualOrder() {
+        when(workFeign.listCourierRoutePoints(13L)).thenReturn(points());
+        when(workFeign.saveCourierRoutePlan(anyLong(), any())).thenReturn(3);
+        when(snapshotFeign.upsert(any())).thenReturn(2);
+
+        TerminalRouteResult result = service.adjust(13L, List.of(33L, 11L, 22L));
+
+        assertEquals(TerminalRouteStatus.SOLVED, result.getStatus());
+        assertEquals("MANUAL", result.getEngine());
+        assertEquals(5, result.getAlgorithm());
+        assertEquals(3, result.getSolvedPoints());
+        assertEquals(3, result.getUpdatedTasks());
+        assertTrue(result.getTotalMeters() > 0L);
+        // 人工调序既不求解也不额外调百度：顺序是人给的
+        verify(optimizerFeign, never()).solveTerminalRoute(any());
+
+        List<TerminalRoutePlanPointDTO> plan = capturePlan();
+        assertEquals(33L, taskIdOfSeq(plan, 1));
+        assertEquals(11L, taskIdOfSeq(plan, 2));
+        assertEquals(22L, taskIdOfSeq(plan, 3));
+        assertTrue(plan.stream().allMatch(p -> p.getPlannedArriveTime() != null));
+
+        ArgumentCaptor<TerminalRouteSnapshotDTO> captor =
+                ArgumentCaptor.forClass(TerminalRouteSnapshotDTO.class);
+        verify(snapshotFeign).upsert(captor.capture());
+        assertEquals(1, captor.getValue().getAdjusted());
+        assertEquals(5, captor.getValue().getAlgorithm());
+        assertEquals(List.of(1, 2, 3),
+                captor.getValue().getPoints().stream().map(TerminalRouteSnapshotDTO.Point::getSeq).toList());
+        assertEquals(List.of(33L, 11L, 22L),
+                captor.getValue().getPoints().stream().map(TerminalRouteSnapshotDTO.Point::getOrderId).toList());
+    }
+
+    @Test
+    @DisplayName("人工调序未列出的剩余任务按原顺序补在末尾，不把任务挤出路线")
+    void shouldAppendUnlistedTasksAtTail() {
+        when(workFeign.listCourierRoutePoints(14L)).thenReturn(points());
+        when(workFeign.saveCourierRoutePlan(anyLong(), any())).thenReturn(3);
+
+        TerminalRouteResult result = service.adjust(14L, List.of(22L));
+
+        assertEquals(TerminalRouteStatus.SOLVED, result.getStatus());
+        assertEquals(3, result.getSolvedPoints());
+        List<TerminalRoutePlanPointDTO> plan = capturePlan();
+        assertEquals(List.of(22L, 11L, 33L),
+                List.of(taskIdOfSeq(plan, 1), taskIdOfSeq(plan, 2), taskIdOfSeq(plan, 3)));
+    }
+
+    @Test
+    @DisplayName("顺序里混入别人的任务整单拒绝，不回写也不写快照")
+    void shouldRejectForeignTaskId() {
+        when(workFeign.listCourierRoutePoints(15L)).thenReturn(points());
+
+        TerminalRouteResult result = service.adjust(15L, List.of(11L, 999L));
+
+        assertEquals(TerminalRouteStatus.FAILED, result.getStatus());
+        assertTrue(result.getMessage().contains("999"));
+        verify(workFeign, never()).saveCourierRoutePlan(anyLong(), any());
+        verify(snapshotFeign, never()).upsert(any());
+    }
+
+    @Test
+    @DisplayName("人工调序顺序为空直接失败，不发起任何远程调用")
+    void shouldFailOnEmptyTaskIds() {
+        TerminalRouteResult result = service.adjust(16L, List.of());
+
+        assertEquals(TerminalRouteStatus.FAILED, result.getStatus());
+        verify(workFeign, never()).listCourierRoutePoints(any());
+    }
+
     @SuppressWarnings("unchecked")
     private List<TerminalRoutePlanPointDTO> capturePlan() {
         ArgumentCaptor<List<TerminalRoutePlanPointDTO>> captor = ArgumentCaptor.forClass(List.class);

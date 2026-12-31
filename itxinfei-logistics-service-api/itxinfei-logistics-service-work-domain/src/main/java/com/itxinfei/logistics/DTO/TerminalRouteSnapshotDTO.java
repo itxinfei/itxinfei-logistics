@@ -40,8 +40,17 @@ public class TerminalRouteSnapshotDTO implements Serializable {
     /** 总里程（米） */
     private Integer totalMeters;
 
-    /** 算法：1=贪心 2=贪心+2opt 3=分治 4=OR-Tools */
+    /** 算法：1=贪心 2=贪心+2opt 3=分治 4=OR-Tools 5=人工调序 */
     private Integer algorithm;
+
+    /**
+     * 是否人工微调过：0=系统自动生成 1=人工拖拽调过（缺省按 0）。
+     *
+     * <p>系统重算入口 {@code POST /terminalRoute/recalculate} 不传本字段（落 0），
+     * 人工调序入口 {@code POST /terminalRoute/adjust} 显式传 1——让「这份顺序是算出来的
+     * 还是人改过的」在库里可查，重算覆盖时也会明确改回 0。</p>
+     */
+    private Integer adjusted;
 
     /** 路线落点（按 seq 升序，即新的派送顺序） */
     private List<Point> points;

@@ -35,6 +35,14 @@
           >
             重算
           </el-button>
+          <el-button
+            v-hasPerm="'dispatch:ops:rerun'"
+            :icon="Sort"
+            :disabled="!courierId || !points.length"
+            @click="openAdjust"
+          >
+            人工调序
+          </el-button>
         </div>
       </div>
     </el-card>
@@ -91,13 +99,43 @@
         />
       </div>
     </el-card>
+
+    <el-dialog v-model="adjustVisible" title="人工调序" width="620px" :close-on-click-modal="false">
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        title="按住左侧图标拖动调整顺序，保存后按新顺序直接生效；已完成的任务不受影响，未显示的剩余任务会按原顺序排在末尾。"
+      />
+      <VueDraggable
+        v-model="adjustRows"
+        class="adjust-list"
+        :animation="150"
+        handle=".adjust-item__handle"
+        ghost-class="adjust-item--ghost"
+      >
+        <div v-for="(row, index) in adjustRows" :key="row.taskId" class="adjust-item">
+          <span class="adjust-item__handle"><el-icon><Sort /></el-icon></span>
+          <span class="adjust-item__seq">{{ index + 1 }}</span>
+          <span class="adjust-item__text">
+            {{ taskTypeLabel(row.taskType) }} · 订单 {{ row.orderId || "-" }} ·
+            {{ row.orgName || row.orgId || "-" }}
+          </span>
+        </div>
+      </VueDraggable>
+      <template #footer>
+        <el-button @click="adjustVisible = false">取消</el-button>
+        <el-button type="primary" :loading="adjusting" @click="handleSaveAdjust">保存顺序</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { Rank, Refresh, Search } from "@element-plus/icons-vue";
+import { Rank, Refresh, Search, Sort } from "@element-plus/icons-vue";
+import { VueDraggable } from "vue-draggable-plus";
 import DispatchOpsAPI, {
   type CourierRoutePointRow,
   type TerminalRouteResult,
@@ -117,6 +155,11 @@ const searched = ref(false);
 const page = ref(1);
 const pageSize = ref(PAGE_SIZE_OPTIONS[0]);
 const recalculating = ref(false);
+
+/** 人工调序弹窗：拖的是完整顺序，不受列表分页影响 */
+const adjustVisible = ref(false);
+const adjusting = ref(false);
+const adjustRows = ref<CourierRoutePointRow[]>([]);
 
 const pagedPoints = computed(() => {
   const start = (page.value - 1) * pageSize.value;
@@ -211,6 +254,49 @@ async function handleRecalculate() {
     recalculating.value = false;
   }
 }
+
+/** 打开人工调序：拖的是完整顺序（不分页），关闭再开重新取当前顺序 */
+function openAdjust() {
+  adjustRows.value = [...points.value];
+  adjustVisible.value = true;
+}
+
+/**
+ * 保存人工顺序：提交完整 taskId 顺序，后端按序落 route_seq 并把快照 adjusted 置 1。
+ * 只弹后端的 message——「顺序里混了别人的任务」这类拒绝理由由后端统一给。
+ */
+async function handleSaveAdjust() {
+  const id = resolveCourierId();
+  if (id == null) return;
+
+  // 后端 taskId 是 Long（JSON 数字），这里统一转字符串再提交，避免被当成非字符串整批丢掉
+  const taskIds = adjustRows.value
+    .map((row) => (row.taskId === null || row.taskId === undefined ? "" : String(row.taskId).trim()))
+    .filter((taskId) => taskId.length > 0);
+  if (!taskIds.length) {
+    ElMessage({ type: "warning", message: "没有可保存的任务顺序" });
+    return;
+  }
+
+  adjusting.value = true;
+  try {
+    const result = (await DispatchOpsAPI.terminalRouteAdjust(id.toString(), taskIds)) as
+      | TerminalRouteResult
+      | undefined;
+    ElMessage({
+      type: result?.status === "SOLVED" ? "success" : "error",
+      message: result?.message || "已保存",
+    });
+    if (result?.status === "SOLVED") {
+      adjustVisible.value = false;
+      await loadRoute();
+    }
+  } catch {
+    // 失败提示由 request 拦截器统一弹出
+  } finally {
+    adjusting.value = false;
+  }
+}
 </script>
 
 <style scoped>
@@ -226,5 +312,53 @@ async function handleRecalculate() {
   margin-left: var(--space-2);
   font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
+}
+
+.adjust-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 50vh;
+  margin-top: var(--space-3);
+  overflow-y: auto;
+  padding-right: var(--space-1);
+}
+
+.adjust-item {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--el-fill-color-blank);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--el-border-radius-base);
+}
+
+.adjust-item__handle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  color: var(--el-text-color-placeholder);
+  cursor: grab;
+}
+
+.adjust-item__seq {
+  flex: 0 0 auto;
+  font-weight: var(--font-weight-semibold);
+  color: var(--el-text-color-regular);
+}
+
+.adjust-item__text {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--el-font-size-base);
+  color: var(--el-text-color-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adjust-item--ghost {
+  opacity: 0.5;
 }
 </style>

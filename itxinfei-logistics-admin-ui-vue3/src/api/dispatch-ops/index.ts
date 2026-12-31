@@ -176,7 +176,8 @@ export interface TerminalRouteResult {
 
 /** 末端路线停靠点行（CourierRoutePointDTO；网点未维护坐标时 lng/lat 为空） */
 export interface CourierRoutePointRow {
-  taskId?: string;
+  /** 后端 taskId 为 Long，JSON 里是数字；老接口字符串透传也要兼容 */
+  taskId?: string | number;
   orderId?: string;
   /** 1取件 2派件 */
   taskType?: number;
@@ -310,6 +311,19 @@ const DispatchOpsAPI = {
       url: `${BASE_URL}/terminalRoute/today`,
       method: "get",
       params: { courierId },
+    });
+  },
+
+  /**
+   * 人工调序：按拖拽后的任务顺序直接落 route_seq（不求解、无确认，结论 message 由后端给）。
+   * 未列出的剩余任务由后端按原顺序补在末尾；传入不属于该快递员的任务 id 会整单拒绝。
+   * 权限 dispatch:ops:rerun（与重算同权限）。
+   */
+  terminalRouteAdjust(courierId: string, taskIds: string[]) {
+    return request<unknown, TerminalRouteResult>({
+      url: `${BASE_URL}/terminalRoute/adjust`,
+      method: "post",
+      data: { courierId, taskIds },
     });
   },
 };

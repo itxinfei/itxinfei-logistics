@@ -20,9 +20,10 @@ import java.time.LocalDateTime;
  * 同一快递员同一天多次重算（如 netty 偏离自动触发）只保留一行、覆盖内容，
  * 避免快照表被重算次数撑大，也保证网点离线包永远读最新一次结果。</p>
  *
- * <p>{@code adjusted} 恒写 0：本入口只服务系统自动排线；人工微调（拖拽）
- * 尚未实现，将来由微调入口写 1，不应在重算时把人工微调标记抹掉——
- * 故覆盖已有行时若原值为 1 且路线未变，仍按系统重算视为「重新生成」置 0。</p>
+ * <p>{@code adjusted} 由调用方声明：系统重算（dispatch {@code /terminalRoute/recalculate}）
+ * 不传、落 0；人工拖拽调序（{@code /terminalRoute/adjust}）显式传 1。覆盖同一行时按
+ * 本次来源整列重写——系统重算覆盖人工调过的顺序即视为「重新生成」，如实改回 0，
+ * 不留一个与当前 route_json 不符的 1。</p>
  *
  * @author itxinfei
  * @since 2026-12-31
@@ -37,6 +38,9 @@ public class TerminalRouteSnapshotServiceImpl implements ITerminalRouteSnapshotS
 
     /** 系统自动生成 */
     private static final int ADJUSTED_NO = 0;
+
+    /** 人工微调过（拖拽调序） */
+    private static final int ADJUSTED_YES = 1;
 
     /** 逻辑删除：正常 */
     private static final int NOT_DELETED = 0;
@@ -66,6 +70,7 @@ public class TerminalRouteSnapshotServiceImpl implements ITerminalRouteSnapshotS
 
         LocalDateTime now = LocalDateTime.now();
         int algorithm = dto.getAlgorithm() == null ? ALGORITHM_GREEDY_2OPT : dto.getAlgorithm();
+        int adjusted = resolveAdjusted(dto.getAdjusted());
 
         TerminalRouteSnapshot existing = snapshotMapper.selectOne(
                 Wrappers.<TerminalRouteSnapshot>lambdaQuery()
@@ -82,7 +87,7 @@ public class TerminalRouteSnapshotServiceImpl implements ITerminalRouteSnapshotS
             update.setTotalMeters(dto.getTotalMeters());
             update.setAlgorithm(algorithm);
             update.setGeneratedAt(now);
-            update.setAdjusted(ADJUSTED_NO);
+            update.setAdjusted(adjusted);
             update.setDeleted(NOT_DELETED);
             update.setUpdateTime(now);
             snapshotMapper.updateById(update);
@@ -99,7 +104,7 @@ public class TerminalRouteSnapshotServiceImpl implements ITerminalRouteSnapshotS
         insert.setTotalMeters(dto.getTotalMeters());
         insert.setAlgorithm(algorithm);
         insert.setGeneratedAt(now);
-        insert.setAdjusted(ADJUSTED_NO);
+        insert.setAdjusted(adjusted);
         insert.setDeleted(NOT_DELETED);
         insert.setCreateTime(now);
         insert.setUpdateTime(now);
@@ -107,5 +112,13 @@ public class TerminalRouteSnapshotServiceImpl implements ITerminalRouteSnapshotS
         log.info("[路线快照] 新增快照: id={}, courierId={}, date={}, 点数={}, 里程={}m",
                 insert.getId(), dto.getCourierId(), dto.getDate(), dto.getPoints().size(), dto.getTotalMeters());
         return INSERTED;
+    }
+
+    /**
+     * 归一化 {@code adjusted}：只认 1（人工调过），其余（含 null）一律按系统自动处理，
+     * 避免上游传 2 / true 之类把 TINYINT 口径搞乱。
+     */
+    private int resolveAdjusted(Integer adjusted) {
+        return adjusted != null && adjusted == ADJUSTED_YES ? ADJUSTED_YES : ADJUSTED_NO;
     }
 }

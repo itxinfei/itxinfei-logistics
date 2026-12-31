@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Collection;
 import java.util.Map;
 
 /**
@@ -190,5 +191,29 @@ public class DispatchOpsController {
             return Result.error(400, "快递员id不能为空");
         }
         return Result.ok().put("data", dispatchOpsFeign.terminalRouteToday(courierId));
+    }
+
+    /**
+     * 人工调序：按拖拽排定的顺序直接落 route_seq（《109》§4.2 人工微调）。
+     *
+     * <p>与重算同权限 {@code dispatch:ops:rerun}：两者都改快递员手上的执行顺序、都直接生效，
+     * 不另开权限码，避免再动一次菜单与角色授权。</p>
+     *
+     * <p>入参在前置校验：{@code taskIds} 必须是非空数组，否则直接 400——
+     * 空列表到 service 层也只是被拒，但到了前端提示不如这里直接给清楚。</p>
+     */
+    @Operation(summary = "人工调序（拖拽末端路线顺序，直接生效）")
+    @PostMapping("/terminalRoute/adjust")
+    @SaCheckPermission("dispatch:ops:rerun")
+    public Result terminalRouteAdjust(@RequestBody Map<String, Object> form) {
+        if (form == null || form.get("courierId") == null
+                || String.valueOf(form.get("courierId")).isBlank()) {
+            return Result.error(400, "快递员id不能为空");
+        }
+        Object taskIds = form.get("taskIds");
+        if (!(taskIds instanceof Collection<?> ids) || ids.isEmpty()) {
+            return Result.error(400, "任务顺序不能为空");
+        }
+        return Result.ok().put("data", dispatchOpsFeign.terminalRouteAdjust(form));
     }
 }
