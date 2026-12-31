@@ -45,6 +45,13 @@ export function request(options) {
       mock = DEMO_MISS;
     }
     if (mockLoading) uni.hideLoading();
+    if (mock !== DEMO_MISS && mock && mock.success === false) {
+      // 演示层同样还原失败语义：假数据用 { success:false, msg } 表达业务失败，
+      // 不在这里 reject 的话页面 catch 永远收不到错误（会把取件码校验失败显示成成功）
+      const msg = mock.msg || '请求失败，请稍后重试';
+      uni.showToast({ title: msg, icon: 'none', duration: 2500 });
+      return Promise.reject(mock);
+    }
     return Promise.resolve(mock === DEMO_MISS ? {} : mock);
   }
   return new Promise((resolve, reject) => {

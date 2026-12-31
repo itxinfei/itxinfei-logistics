@@ -144,6 +144,15 @@ itxinfei-logistics:
   exception-claim:
     # 理赔结案时限（天）：登记起超过该天数未结即标记超期；禁硬编码，可用环境变量覆盖
     deadline-days: ${EXC_CLAIM_DEADLINE_DAYS:30}
+  # ==================== 自取核销双因子防爆破（《108》Q-V25） ====================
+  # 计数维度：订单 + 会员（任一达阈值即锁）；失败计数存 Redis，键前缀 tms:pickup:verify:fail:
+  pickup-verify:
+    # 锁定阈值（次）：连续校验失败达到该次数即锁定；置 0 = 关闭本保护
+    max-fail-count: ${PICKUP_VERIFY_MAX_FAIL_COUNT:5}
+    # 计数窗口（分钟）：窗口内未再失败则计数自然归零
+    fail-window-minutes: ${PICKUP_VERIFY_FAIL_WINDOW_MINUTES:30}
+    # 锁定时长（分钟）：达阈值后到期自动解锁；锁定期间需走网点人工核验
+    lock-minutes: ${PICKUP_VERIFY_LOCK_MINUTES:30}
 
 # ==================== 财务口径（《79》卡 D 承运商应付） ====================
 finance:

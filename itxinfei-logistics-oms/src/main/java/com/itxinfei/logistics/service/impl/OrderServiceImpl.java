@@ -36,6 +36,7 @@ import com.itxinfei.logistics.service.ISettlementOutboxService;
 import com.itxinfei.logistics.service.ITimeSlotChargeService;
 import com.itxinfei.logistics.service.SettlementService;
 import com.itxinfei.logistics.service.support.PickupTimeSlotResolver;
+import com.itxinfei.logistics.service.support.PickupVerifyAttemptGuard;
 import com.itxinfei.logistics.service.dto.PickupVerifyCmd;
 import com.itxinfei.logistics.service.dto.RateCardPriceResult;
 import com.itxinfei.logistics.common.utils.PageQuery;
@@ -53,11 +54,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import lombok.extern.slf4j.Slf4j;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -142,6 +145,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     // C24 / 卡 A-2：取件核销（9→10）事务提交后生成待审时段费（fail-open，失败不回滚核销）
     @Autowired
     private ITimeSlotChargeService timeSlotChargeService;
+
+    // Q-V25 /《108》§3.2.1：双因子校验失败计数与锁定（订单维度 + 会员维度，阈值/窗口/锁定时长走配置），
+    // 所有核销入口（客户自取、快递员端、网点代取）共用同一份计数
+    @Autowired
+    private PickupVerifyAttemptGuard pickupVerifyAttemptGuard;
 
     /**
      * 修改订单（重写以接入状态流转校验）
@@ -514,6 +522,29 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     }
 
     /**
+     * 自取核销校验失败的异常构造（Q-V25 /《108》§3.2.1）：把剩余次数或锁定时长拼进提示。
+     *
+     * <p>正常客户打错一位时要知道还能试几次；达阈值后明确告知走人工核验路径，
+     * 而不是只回一句「取件码不正确」让人反复试。</p>
+     *
+     * @param baseMsg 具体失败原因（取件码不正确 / 手机尾号与收件人不符）
+     * @param state   本次登记后的计数状态
+     * @return 待抛出的业务异常
+     */
+    private static XfException pickupVerifyFailure(String baseMsg,
+                                                   PickupVerifyAttemptGuard.PickupAttemptState state) {
+        if (state.locked()) {
+            return new XfException(baseMsg + "；失败次数已达上限，已锁定 " + state.remainMinutes()
+                    + " 分钟，请联系自提点工作人员核验身份后到店取件");
+        }
+        if (!state.degraded() && state.remainingAttempts() > 0
+                && state.remainingAttempts() != Integer.MAX_VALUE) {
+            return new XfException(baseMsg + "；还可尝试 " + state.remainingAttempts() + " 次");
+        }
+        return new XfException(baseMsg);
+    }
+
+    /**
      * 自取核销（VLG-03 批3，A-6 /《108》§3.2 扩展）：已入库的自提件由客户或网点人员确认取件。
      *
      * <p>订单 9→10：走 {@link #updateById(Order)}，复用状态机矩阵校验并触发签收后结算；
@@ -525,6 +556,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
      *   <li>PICKUP_CODE_PHONE（取件码 + 手机尾号）：客户自取档，phoneSuffix 必填（恰好 4 位）且须与收件人手机号后 4 位一致——2026-12-28 拍板强制双因子；</li>
      *   <li>PICKUP_CODE（仅取件码）：枚举保留兼容历史数据，新请求不再命中该档。</li>
      * </ul>
+     * <h3>失败计数与锁定（Q-V25，2026-12-31 落地）</h3>
+     * <p>取件码或手机尾号校验失败都会计入 {@link PickupVerifyAttemptGuard}（订单维度 + 会员维度，两者任一达阈值即锁），
+     * 达 {@code itxinfei-logistics.pickup-verify.max-fail-count}（默认 5）次后锁定 {@code lock-minutes}（默认 30）分钟；
+     * 锁定期间在比对取件码之前直接拒绝，不给继续枚举码空间的机会；核销成功即清空计数。</p>
      * <p>已签收幂等返回；失败抛 {@link XfException}。</p>
      */
     @Override
@@ -562,12 +597,22 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         if (!OrderStatus.DISPATCHING.getCode().equals(status)) {
             throw new XfException("当前订单状态不可核销");
         }
+        // Q-V25：锁定判定必须在取件码比对之前——锁定期间不再消耗码空间，也不再泄露「码对不对」
+        Long memberId = order.getMemberId();
+        PickupVerifyAttemptGuard.PickupAttemptState attemptState =
+                pickupVerifyAttemptGuard.check(order.getId(), memberId);
+        if (attemptState.locked()) {
+            throw new XfException("取件码校验失败次数过多，已锁定，请 " + attemptState.remainMinutes()
+                    + " 分钟后重试；或联系自提点工作人员核验身份后到店取件");
+        }
         // 取件码校验：必填且须与入库时生成的码一致（VLG-03 补强；三种核销方式均要求）
         if (order.getPickupCode() == null || order.getPickupCode().trim().isEmpty()) {
             throw new XfException("该订单缺少取件码，请联系自提点");
         }
         if (pickupCode == null || !order.getPickupCode().equals(pickupCode)) {
-            throw new XfException("取件码不正确");
+            // 失败计数写 Redis，不随事务回滚（本方法是 @Transactional，异常会回滚订单侧写入）
+            throw pickupVerifyFailure("取件码不正确",
+                    pickupVerifyAttemptGuard.recordFailure(order.getId(), memberId));
         }
 
         // A-6 /《108》§3.2.1：按携带字段判定核销方式，并补齐该方式的必要证据
@@ -585,7 +630,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 throw new XfException("请填写收件人手机号后 4 位");
             }
             if (!phoneSuffixMatches(order.getReceiverPhone(), phoneSuffix)) {
-                throw new XfException("手机尾号与收件人不符");
+                throw pickupVerifyFailure("手机尾号与收件人不符",
+                        pickupVerifyAttemptGuard.recordFailure(order.getId(), memberId));
             }
             verifyMethod = PickupVerifyMethod.PICKUP_CODE_PHONE.getCode();
         }
@@ -595,6 +641,9 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         statusUpdate.setId(order.getId());
         statusUpdate.setStatus(OrderStatus.RECEIVED.getCode());
         updateById(statusUpdate);
+
+        // Q-V25：核销成功清空两维度失败计数，避免历史失败影响后续取件
+        pickupVerifyAttemptGuard.clear(order.getId(), memberId);
 
         // 核销留痕（A-6）：时间/操作人/核销方式，并把到件通知置为「已取走」，7/14 天提醒任务据此跳过
         LambdaUpdateWrapper<Order> verifyUpdate = new LambdaUpdateWrapper<>();
@@ -933,11 +982,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             return null;
         }
         AddressCheckResult addressCheckResult = new AddressCheckResult();
+        AddressRule addressRule = new AddressRule();
         KieSession session = null;
         try {
             session = container.newKieSession();
             //设置Fact对象
-            AddressRule addressRule = new AddressRule();
             if (orderDTO.getOrderCargoDto() != null && orderDTO.getOrderCargoDto().getTotalWeight() != null) {
                 addressRule.setTotalWeight(orderDTO.getOrderCargoDto().getTotalWeight().doubleValue());
             }
@@ -971,11 +1020,47 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             Map map = new HashMap();
             map.put("orderDto", orderDTO);
             map.put("amount", addressCheckResult.getResult());
+            // ORD-03：按规则计价的明细（首重/续重/金额），供试算展示与对账追溯。
+            // 总重缺失（如 EMS 批量收件只传 weight×quantity，未填 totalWeight）时不组装明细，避免 NPE。
+            BigDecimal totalWeight = orderDTO.getOrderCargoDto().getTotalWeight();
+            if (totalWeight != null) {
+                Map<String, Object> priceDetail = buildRulePriceDetail(
+                        totalWeight,
+                        addressRule.getFirstWeight(), addressRule.getFirstFee(), addressRule.getContinuedFee(),
+                        orderDTO.getAmount(), orderDTO.getRuleVersion());
+                orderDTO.setPriceDetail(priceDetail);
+                map.put("priceDetail", priceDetail);
+            }
 
             return map;
         }
 
         return null;
+    }
+
+    /**
+     * ORD-03：组装规则引擎计价的运费明细。
+     * 续重重量与 DroolsRulesServiceImpl.calcFee 口径一致：floor(max(0, 总重 - 首重))。
+     */
+    static Map<String, Object> buildRulePriceDetail(BigDecimal totalWeight,
+                                                    double firstWeightVal, double firstFeeVal, double continuedFeeVal,
+                                                    BigDecimal amount, String ruleVersion) {
+        BigDecimal firstWeight = BigDecimal.valueOf(firstWeightVal);
+        BigDecimal firstFee = BigDecimal.valueOf(firstFeeVal);
+        BigDecimal continuedFee = BigDecimal.valueOf(continuedFeeVal);
+        BigDecimal continuedWeight = totalWeight.subtract(firstWeight).max(BigDecimal.ZERO).setScale(0, RoundingMode.DOWN);
+        BigDecimal continuedFeeAmount = continuedFee.multiply(continuedWeight);
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("priceBasis", Order.PRICE_BASIS_RULE);
+        detail.put("totalWeight", totalWeight);
+        detail.put("firstWeight", firstWeight);
+        detail.put("firstFee", firstFee);
+        detail.put("continuedWeight", continuedWeight);
+        detail.put("continuedFee", continuedFee);
+        detail.put("continuedFeeAmount", continuedFeeAmount);
+        detail.put("amount", amount);
+        detail.put("ruleVersion", ruleVersion);
+        return detail;
     }
 
     /**
@@ -1015,6 +1100,13 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             Map map = new HashMap();
             map.put("orderDto", orderDTO);
             map.put("amount", amount.toString());
+            // ORD-03：协议价明细（计价依据 + 命中协议 + 金额）
+            Map<String, Object> priceDetail = new LinkedHashMap<>();
+            priceDetail.put("priceBasis", Order.PRICE_BASIS_AGREEMENT);
+            priceDetail.put("amount", amount);
+            priceDetail.put("agreementId", agreement.getId());
+            orderDTO.setPriceDetail(priceDetail);
+            map.put("priceDetail", priceDetail);
             return map;
         } catch (Exception e) {
             log.warn("[订单价格计算] 协议价匹配异常，回落默认规则计费: {}", e.getMessage());
@@ -1053,6 +1145,14 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             if (result.getFees() != null && !result.getFees().isEmpty()) {
                 map.put("fees", result.getFees());
             }
+            // ORD-03：费率卡明细（计价依据 + 卡号 + 基础运费 + 附加费分项）
+            Map<String, Object> priceDetail = new LinkedHashMap<>();
+            priceDetail.put("priceBasis", Order.PRICE_BASIS_RATE_CARD);
+            priceDetail.put("amount", result.getAmount());
+            priceDetail.put("cardNo", result.getCardNo());
+            priceDetail.put("fees", result.getFees());
+            orderDTO.setPriceDetail(priceDetail);
+            map.put("priceDetail", priceDetail);
             return map;
         } catch (Exception e) {
             log.warn("[订单价格计算] 费率卡匹配异常，回落默认规则计费: {}", e.getMessage());

@@ -426,7 +426,9 @@ const handlePickup = () => {
               loadDetail();
               loadRoute();
             } catch (e) {
-              errorMsg.value = (e && e.msg) || '取件码或手机尾号不正确';
+              // Q-V25：具体失败原因（「还可尝试 N 次」/「已锁定 X 分钟」）由请求层统一 toast，
+              // 这里只兜页面态，避免同一个提示弹两遍
+              errorMsg.value = (e && (e.msg || e.message)) || '取件码或手机尾号不正确';
             }
           },
         });

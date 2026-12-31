@@ -433,6 +433,47 @@ export function resolveDemo(url = '', method = 'GET', data = {}) {
     const suffix = String((data && data.phoneSuffix) || '').trim();
     if (!code) return { success: false, msg: '请输入取件码' };
     if (suffix.length !== 4) return { success: false, msg: '请填写收件人手机号后 4 位' };
+    // 《108》Q-V25：与后端同一口径——订单维度失败计数，5 次即锁 30 分钟，计数窗口 30 分钟；
+    // 演示层保留同一组默认值，便于在演示站真实体验「还可尝试 N 次 / 已锁定」
+    const PICKUP_LOCK_LIMIT = 5;
+    const PICKUP_WINDOW_MS = 30 * 60 * 1000;
+    const PICKUP_LOCK_MS = 30 * 60 * 1000;
+    const now = Date.now();
+    state.pickupFail = state.pickupFail || {};
+    const fail = state.pickupFail[id] || { count: 0, windowAt: now, lockedUntil: 0 };
+    if (fail.lockedUntil > now) {
+      const mins = Math.ceil((fail.lockedUntil - now) / 60000);
+      return {
+        success: false,
+        msg: `取件码校验失败次数过多，已锁定，请 ${mins} 分钟后重试；或联系自提点工作人员核验身份后到店取件`,
+      };
+    }
+    // 锁定到期或窗口过期：重新开始计数
+    if (fail.lockedUntil) {
+      fail.count = 0;
+      fail.lockedUntil = 0;
+      fail.windowAt = now;
+    } else if (now - fail.windowAt > PICKUP_WINDOW_MS) {
+      fail.count = 0;
+      fail.windowAt = now;
+    }
+    const failWith = (baseMsg) => {
+      fail.count += 1;
+      if (fail.count >= PICKUP_LOCK_LIMIT) {
+        fail.lockedUntil = now + PICKUP_LOCK_MS;
+        state.pickupFail[id] = fail;
+        commit();
+        return { success: false, msg: `${baseMsg}；失败次数已达上限，已锁定 30 分钟，请联系自提点工作人员核验身份后到店取件` };
+      }
+      state.pickupFail[id] = fail;
+      commit();
+      return { success: false, msg: `${baseMsg}；还可尝试 ${PICKUP_LOCK_LIMIT - fail.count} 次` };
+    };
+    if (!order.pickupCode || order.pickupCode !== code) return failWith('取件码不正确');
+    const expectSuffix = String(order.receiverPhone || '').replace(/\D/g, '').slice(-4);
+    if (expectSuffix !== suffix) return failWith('手机尾号与收件人不符');
+    // 核销成功：清空该单失败计数
+    delete state.pickupFail[id];
     order.status = 10;
     order.signStatus = 1;
     // 核销后退出「待自取」派生档：清掉 customerStatus 与取件码，页面状态条才会切到已签收
