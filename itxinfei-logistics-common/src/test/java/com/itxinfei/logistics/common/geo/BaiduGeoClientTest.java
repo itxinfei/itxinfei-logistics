@@ -116,6 +116,101 @@ class BaiduGeoClientTest {
     }
 
     @Test
+    @DisplayName("parseDrivingRoute：取路线级与 steps 级的最拥堵等级（T3）")
+    void testParseTrafficLevel() {
+        java.util.Map<String, Object> step1 = new java.util.HashMap<>();
+        step1.put("path", "116.40,39.90;116.45,39.92");
+        step1.put("traffic_condition", 2);
+        java.util.Map<String, Object> step2 = new java.util.HashMap<>();
+        step2.put("path", "116.45,39.92;116.50,39.95");
+        step2.put("trafficCondition", 4);
+        java.util.Map<String, Object> route = new java.util.HashMap<>();
+        route.put("distance", 15253.0);
+        route.put("duration", 1825);
+        route.put("traffic_condition", 1);
+        route.put("steps", java.util.List.of(step1, step2));
+        java.util.Map<String, Object> response = java.util.Map.of(
+                "result", java.util.Map.of("routes", java.util.List.of(route)));
+
+        DrivingRoute parsed = BaiduGeoClient.parseDrivingRoute(response);
+
+        assertNotNull(parsed);
+        assertEquals(4, parsed.getWorstTrafficLevel());
+    }
+
+    @Test
+    @DisplayName("parseDrivingRoute：无路况字段 → worstTrafficLevel=null（未知不等于畅通）")
+    void testParseTrafficLevelAbsent() {
+        java.util.Map<String, Object> route = new java.util.HashMap<>();
+        route.put("distance", 15253.0);
+        route.put("duration", 1825);
+        DrivingRoute parsed = BaiduGeoClient.parseDrivingRoute(
+                java.util.Map.of("result", java.util.Map.of("routes", java.util.List.of(route))));
+        assertNull(parsed.getWorstTrafficLevel());
+        assertNull(parsed.getTrafficEvent());
+    }
+
+    @Test
+    @DisplayName("parseDrivingRoute：脏路况值（非数字/越界）忽略，不抛异常")
+    void testParseTrafficLevelMalformedIgnored() {
+        java.util.Map<String, Object> step = new java.util.HashMap<>();
+        step.put("traffic_condition", "严重拥堵");
+        step.put("trafficCondition", 9);
+        java.util.Map<String, Object> route = new java.util.HashMap<>();
+        route.put("traffic_condition", 3);
+        route.put("steps", java.util.List.of(step));
+        DrivingRoute parsed = BaiduGeoClient.parseDrivingRoute(
+                java.util.Map.of("result", java.util.Map.of("routes", java.util.List.of(route))));
+        assertEquals(3, parsed.getWorstTrafficLevel());
+    }
+
+    @Test
+    @DisplayName("parseDrivingRoute：交通事件三态（列表/明确无/未返回）")
+    void testParseTrafficEvent() {
+        java.util.Map<String, Object> withEvent = new java.util.HashMap<>();
+        withEvent.put("traffic_event", java.util.List.of("京藏高速施工"));
+        assertEquals(Boolean.TRUE, parseSingle(withEvent).getTrafficEvent());
+
+        java.util.Map<String, Object> noEvent = new java.util.HashMap<>();
+        noEvent.put("traffic_event", java.util.List.of());
+        assertEquals(Boolean.FALSE, parseSingle(noEvent).getTrafficEvent());
+
+        java.util.Map<String, Object> unknown = new java.util.HashMap<>();
+        assertNull(parseSingle(unknown).getTrafficEvent());
+    }
+
+    @Test
+    @DisplayName("parseDrivingRoute：road_condition 纯描述文本不算事件，命中关键词才算")
+    void testParseRoadConditionText() {
+        java.util.Map<String, Object> smooth = new java.util.HashMap<>();
+        smooth.put("road_condition", "缓行");
+        assertEquals(Boolean.FALSE, parseSingle(smooth).getTrafficEvent());
+
+        java.util.Map<String, Object> closed = new java.util.HashMap<>();
+        closed.put("roadCondition", "前方封路，请绕行");
+        assertEquals(Boolean.TRUE, parseSingle(closed).getTrafficEvent());
+    }
+
+    @Test
+    @DisplayName("bd09ToWgs84(String)：往返一致；非法输入返回 null 不抛异常")
+    void testBd09ToWgs84String() {
+        // toBd09 输出未格式化，回读后按数值比较（六位小数精度足够定位网点）
+        String wgs = "116.404000,39.915000";
+        String back = BaiduGeoClient.bd09ToWgs84(BaiduGeoClient.toBd09(wgs));
+        assertNotNull(back);
+        String[] parts = back.split(",");
+        assertEquals(116.404, Double.parseDouble(parts[0]), 1e-5);
+        assertEquals(39.915, Double.parseDouble(parts[1]), 1e-5);
+        assertNull(BaiduGeoClient.bd09ToWgs84("not-a-coordinate"));
+        assertNull(BaiduGeoClient.bd09ToWgs84(null));
+    }
+
+    private DrivingRoute parseSingle(java.util.Map<String, Object> route) {
+        return BaiduGeoClient.parseDrivingRoute(
+                java.util.Map.of("result", java.util.Map.of("routes", java.util.List.of(route))));
+    }
+
+    @Test
     @DisplayName("maskAk 将 URL 中 ak 参数值替换为 ***，null 原样")
     void testMaskAk() {
         assertEquals("http://api.map.baidu.com/x?ak=***&output=json",

@@ -243,9 +243,17 @@ itxinfei-logistics:
     rate-limit-minutes: ${ROUTE_RECALC_RATE_LIMIT_MINUTES:10}
     # 超限后的降频期（分钟）：降频期内触发一律丢弃，到期自动恢复
     rate-limit-downgrade-minutes: ${ROUTE_RECALC_RATE_LIMIT_DOWNGRADE_MINUTES:30}
-    # T3 路网变更开关：占位默认关。百度 drivingRoute 未解析 roadCondition/trafficEvent（M1 调用未扩展），
-    # 打开也拿不到数据；接线前先补 M1 解析与字段落地（《113》§SPEC-2.1 T3）。
+    # T3 路网/拥堵开关（《113》§SPEC-2.1）：routeConditionScanTask 扫描在途排线，取实时路况后按
+    # RoadConditionEvaluator 判定「拥堵达阈值 / 有交通事件」，命中即触发一次重算评估（原因码 ROAD_CONDITION）。
+    # 仍默认关：百度 directionlite v1 是否真返回 traffic_condition/traffic_event 需联网实测（见《113》§0.3），
+    # 未确认前打开只会空转并消耗 AK 额度。
     road-condition-enabled: ${ROUTE_RECALC_ROAD_CONDITION_ENABLED:false}
+    # 拥堵阈值（1~4：1 畅通/2 缓行/3 拥堵/4 严重拥堵），>= 该值即认为值得评估换线
+    road-condition-congested-level: ${ROUTE_RECALC_ROAD_CONDITION_CONGESTED_LEVEL:3}
+    # 同一条排线的最小检查间隔（分钟）：未到点跳过，省 AK 额度
+    road-condition-check-interval-minutes: ${ROUTE_RECALC_ROAD_CONDITION_CHECK_INTERVAL_MINUTES:15}
+    # 单租户单次扫描上限
+    road-condition-scan-limit: ${ROUTE_RECALC_ROAD_CONDITION_SCAN_LIMIT:200}
   # T2 时间窗口监控（《113》§SPEC-2.1 T2）：routeProgressMonitorTask 扫描在途排线进度，
   # 「已耗时 / 预计总耗时」达到 progress-threshold-ratio 即等价「剩余时间 < (1 - 阈值) × 总时长」，触发一次重算建议。
   # 任务参数必填 tenantIds=1；缺参直接 handleFail（系统线程无租户上下文，禁止回落租户 0）。

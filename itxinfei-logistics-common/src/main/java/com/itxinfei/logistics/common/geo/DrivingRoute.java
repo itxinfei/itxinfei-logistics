@@ -17,6 +17,9 @@ import java.util.List;
  * （见 {@link GeoClient} 类注释）。二者坐标系不同是有意为之：出参服务地图渲染，
  * 入参服务后端计费/校验，各自对齐自己的消费方。</p>
  *
+ * <p><b>路况字段</b>（{@link #worstTrafficLevel}/{@link #trafficEvent}/{@link #trafficSummary}）：
+ * 为 M3 T3「路网/拥堵触发」补，只承载百度原生响应里的路况信息；缺失即 null，语义见各字段注释。</p>
+ *
  * <p><b>兼容字段</b>：{@code distance}/{@code duration} 是《100》原始字段，
  * {@code distanceMeters}/{@code durationSeconds}/{@code polylinePoints}/{@code isFallback}
  * 为《88》新增，前者通过 getter 委托后者，保证老前端与老单测零改动。</p>
@@ -40,6 +43,30 @@ public class DrivingRoute implements Serializable {
 
     /** 降级标记：true=限流/熔断/百度不可达时的 Haversine 直线近似，前端须渲染虚线 + tooltip */
     private Boolean isFallback = false;
+
+    /**
+     * 最拥堵等级（《113》§SPEC-2.1 T3）：1 畅通 / 2 缓行 / 3 拥堵 / 4 严重拥堵。
+     *
+     * <p>取路线级与逐段 steps 级路况的最大值；{@code null} = 百度本次响应未返回路况字段，
+     * 调用方**不得**当作「畅通」，否则会把「拿不到数据」误判成「一路畅通」。</p>
+     */
+    private Integer worstTrafficLevel;
+
+    /**
+     * 是否存在交通事件（封路 / 施工 / 管制等）。
+     *
+     * <p>三态：{@code true}=有事件；{@code false}=百度明确返回无事件；
+     * {@code null}=响应未提供该字段（未知，不等于没有）。</p>
+     */
+    private Boolean trafficEvent;
+
+    /**
+     * 路况原始摘要（仅排查用，不参与业务判定）。
+     *
+     * <p>只保留能安全转字符串的短文本（路段名/事件描述），结构异常时留空，
+     * 避免第三方响应结构变动穿透成业务字段。</p>
+     */
+    private String trafficSummary;
 
     public Double getDistanceMeters() {
         return distance;

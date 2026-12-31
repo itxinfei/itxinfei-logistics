@@ -320,7 +320,210 @@ public class BaiduGeoClient implements GeoClient {
         }
         result.setPolyline(line);
         result.syncPolylinePoints();
+        // T3 路况（《113》§SPEC-2.1）：路线级 + 逐段 steps 级各取一次，拥堵等级取最大值。
+        // 百度 directionlite v1 是否真的返回该字段需联网实测；未返回时保持 null（未知），
+        // 由调用方按「未知不触发」处理，绝不回落成「畅通」。
+        result.setWorstTrafficLevel(worstTrafficLevel(route));
+        result.setTrafficEvent(trafficEvent(route));
+        result.setTrafficSummary(trafficSummary(route));
         return result;
+    }
+
+    /** 拥堵等级键名候选：同时容忍下划线序与驼峰序（不同版本/文档口径不一致，宁可多读一个键） */
+    private static final String[] TRAFFIC_LEVEL_KEYS = {"traffic_condition", "trafficCondition"};
+
+    /** 交通事件键名候选（百度原生事件字段） */
+    private static final String[] TRAFFIC_EVENT_KEYS = {"traffic_event", "trafficEvent"};
+
+    /**
+     * 《113》原始规格写的 roadCondition/roadCondition 拼法。
+     * 该字段语义不明（可能是事件列表，也可能是「畅通/缓行」这类路况描述文本），
+     * 因此只在值是集合、或文本命中事件关键词时判为有事件，纯描述文本不算。
+     */
+    private static final String[] ROAD_CONDITION_KEYS = {"road_condition", "roadCondition"};
+
+    /** 事件关键词：仅这些词才把路况描述文本判成交通事件 */
+    private static final String[] EVENT_KEYWORDS = {"封路", "施工", "管制", "事故", "禁行", "阻断", "积水", "封闭"};
+
+    /**
+     * 取路线级与 steps 级的最拥堵等级（1~4），无有效值返回 null。
+     */
+    static Integer worstTrafficLevel(Map<?, ?> route) {
+        Integer worst = null;
+        for (String key : TRAFFIC_LEVEL_KEYS) {
+            worst = max(worst, toTrafficLevel(route.get(key)));
+        }
+        // road_condition 若回的是数字等级也并入（语义不明，能读出等级就算有效信息）
+        for (String key : ROAD_CONDITION_KEYS) {
+            worst = max(worst, toTrafficLevel(route.get(key)));
+        }
+        Object stepsObj = route == null ? null : route.get("steps");
+        if (stepsObj instanceof List<?> steps) {
+            for (Object stepObj : steps) {
+                if (!(stepObj instanceof Map<?, ?> step)) {
+                    continue;
+                }
+                for (String key : TRAFFIC_LEVEL_KEYS) {
+                    worst = max(worst, toTrafficLevel(step.get(key)));
+                }
+                for (String key : ROAD_CONDITION_KEYS) {
+                    worst = max(worst, toTrafficLevel(step.get(key)));
+                }
+            }
+        }
+        return worst;
+    }
+
+    /**
+     * 单个值 → 拥堵等级；非法（null / 非数字 / 越界）一律忽略，避免脏响应影响判定。
+     *
+     * <p>不复用 {@link #toInteger}：那个方法对字符串走 {@code Integer.valueOf} 会抛
+     * NumberFormatException，而路况字段的值类型由第三方决定（可能是「严重拥堵」这类描述文本）。</p>
+     */
+    private static Integer toTrafficLevel(Object value) {
+        if (!(value instanceof Number number)) {
+            return null;
+        }
+        int level = number.intValue();
+        return level >= 1 && level <= 4 ? level : null;
+    }
+
+    private static Integer max(Integer a, Integer b) {
+        if (a == null) {
+            return b;
+        }
+        return b == null || a >= b ? a : b;
+    }
+
+    /**
+     * 判定是否存在交通事件（三态，见 {@link DrivingRoute#getTrafficEvent()}）。
+     */
+    static Boolean trafficEvent(Map<?, ?> route) {
+        Boolean verdict = null;
+        for (String key : TRAFFIC_EVENT_KEYS) {
+            verdict = mergeEventVerdict(verdict, eventValue(route.get(key)));
+        }
+        for (String key : ROAD_CONDITION_KEYS) {
+            verdict = mergeEventVerdict(verdict, conditionTextEvent(route.get(key)));
+        }
+        Object stepsObj = route == null ? null : route.get("steps");
+        if (stepsObj instanceof List<?> steps) {
+            for (Object stepObj : steps) {
+                if (!(stepObj instanceof Map<?, ?> step)) {
+                    continue;
+                }
+                for (String key : TRAFFIC_EVENT_KEYS) {
+                    verdict = mergeEventVerdict(verdict, eventValue(step.get(key)));
+                }
+                for (String key : ROAD_CONDITION_KEYS) {
+                    verdict = mergeEventVerdict(verdict, conditionTextEvent(step.get(key)));
+                }
+            }
+        }
+        return verdict;
+    }
+
+    /**
+     * 合并多处事件判定：任一处为 true 即 true；全部明确 false 才 false；全缺失才 null。
+     */
+    private static Boolean mergeEventVerdict(Boolean current, Boolean other) {
+        if (Boolean.TRUE.equals(other) || Boolean.TRUE.equals(current)) {
+            return Boolean.TRUE;
+        }
+        if (current == null) {
+            return other;
+        }
+        return current;
+    }
+
+    /**
+     * 单个事件值 → 三态判定。
+     * 列表/对象非空、非空字符串（排除 "0"/"无"）视为有事件；空集合与空白串视为明确无事件。
+     */
+    private static Boolean eventValue(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Map<?, ?> map) {
+            return map.isEmpty() ? Boolean.FALSE : Boolean.TRUE;
+        }
+        if (value instanceof List<?> list) {
+            return list.isEmpty() ? Boolean.FALSE : Boolean.TRUE;
+        }
+        String text = value.toString().trim();
+        if (text.isEmpty() || "0".equals(text) || "无".equals(text) || "none".equalsIgnoreCase(text)) {
+            return Boolean.FALSE;
+        }
+        return Boolean.TRUE;
+    }
+
+    /**
+     * road_condition 的文本值 → 三态判定：集合非空即事件；纯文本只在命中事件关键词时算事件，
+     * 「畅通/缓行」这类描述返回「明确无事件」。
+     */
+    private static Boolean conditionTextEvent(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Map<?, ?> map) {
+            return map.isEmpty() ? Boolean.FALSE : Boolean.TRUE;
+        }
+        if (value instanceof List<?> list) {
+            return list.isEmpty() ? Boolean.FALSE : Boolean.TRUE;
+        }
+        String text = value.toString().trim();
+        if (text.isEmpty() || "0".equals(text) || "无".equals(text)) {
+            return Boolean.FALSE;
+        }
+        for (String keyword : EVENT_KEYWORDS) {
+            if (text.contains(keyword)) {
+                return Boolean.TRUE;
+            }
+        }
+        return Boolean.FALSE;
+    }
+
+    /**
+     * 路况摘要：仅拼路段名与事件文本，超长截断；无任何可展示内容时留空。
+     */
+    static String trafficSummary(Map<?, ?> route) {
+        StringBuilder sb = new StringBuilder();
+        appendSummary(sb, route == null ? null : route.get("road_name"), route == null ? null : route.get("roadName"));
+        Object stepsObj = route == null ? null : route.get("steps");
+        if (stepsObj instanceof List<?> steps) {
+            for (Object stepObj : steps) {
+                if (!(stepObj instanceof Map<?, ?> step)) {
+                    continue;
+                }
+                appendSummary(sb, step.get("road_name"), step.get("roadName"));
+                for (String key : TRAFFIC_EVENT_KEYS) {
+                    appendSummary(sb, step.get(key), null);
+                }
+                for (String key : ROAD_CONDITION_KEYS) {
+                    appendSummary(sb, step.get(key), null);
+                }
+            }
+        }
+        if (sb.length() > 200) {
+            return sb.substring(0, 200);
+        }
+        return sb.toString();
+    }
+
+    private static void appendSummary(StringBuilder sb, Object... values) {
+        for (Object value : values) {
+            if (value == null) {
+                continue;
+            }
+            String text = value.toString().trim();
+            if (text.isEmpty() || "0".equals(text)) {
+                continue;
+            }
+            if (!sb.isEmpty()) {
+                sb.append('；');
+            }
+            sb.append(text);
+        }
     }
 
     /** 拼接 steps[].path 为完整折线；相邻段端点重复只保留一个，异常结构安全跳过 */
@@ -381,6 +584,32 @@ public class BaiduGeoClient implements GeoClient {
             throw new IllegalArgumentException("坐标格式必须为 'lng,lat': " + lngLat);
         }
         return parts[1] + "," + parts[0];
+    }
+
+    /**
+     * BD09 序 {@code "lng,lat"} → 契约序 WGS84 {@code "lng,lat"}（六位小数，与 {@link #geocode} 输出同格式）。
+     *
+     * <p>用途：本仓 {@code sys_org} 等网点坐标按 BD09 存（见 netty CoordTransform 同口径），
+     * 而 {@link GeoClient} 的入参契约是 WGS84。T3 扫描等「拿网点坐标直接查路况」的场景必须先转一次，
+     * 否则会被 {@link #toBd09} 二次偏移（国内约 500m 系统性偏差）。</p>
+     *
+     * <p>与 {@link #toBd09} 相反，本方法不抛异常：解析失败返回 null，由调用方跳过该条。</p>
+     */
+    public static String bd09ToWgs84(String lngLat) {
+        if (lngLat == null || lngLat.isBlank()) {
+            return null;
+        }
+        String[] parts = lngLat.split(",");
+        if (parts.length < 2) {
+            return null;
+        }
+        try {
+            double[] wgs = bd09ToWgs84(Double.parseDouble(parts[0].trim()), Double.parseDouble(parts[1].trim()));
+            DecimalFormat df = new DecimalFormat("#.######", DecimalFormatSymbols.getInstance(Locale.ROOT));
+            return df.format(wgs[0]) + "," + df.format(wgs[1]);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     /** 契约序 "lng,lat"（WGS84）→ BD09 序 "lng,lat"（喂百度 directionlite 前转换；包级供降级直线出参对齐地图坐标系） */
