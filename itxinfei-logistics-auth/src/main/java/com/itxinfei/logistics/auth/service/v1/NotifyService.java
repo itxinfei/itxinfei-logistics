@@ -13,12 +13,16 @@ import com.itxinfei.logistics.auth.mapper.AuthUserRoleMapper;
 import com.itxinfei.logistics.auth.mapper.RoleMapper;
 import com.itxinfei.logistics.auth.mapper.SysNotifyRecordMapper;
 import com.itxinfei.logistics.common.utils.PageQuery;
+import com.itxinfei.logistics.event.DriverRouteChangeNotice;
+import com.itxinfei.logistics.event.RouteRecalcKeys;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -45,6 +49,10 @@ public class NotifyService {
     private final SysNotifyRecordMapper notifyMapper;
     private final RoleMapper roleMapper;
     private final AuthUserRoleMapper userRoleMapper;
+    private final StringRedisTemplate redisTemplate;
+
+    /** 待推箱 JSON 读写（与 dispatch 侧同款 Jackson 3 mapper） */
+    private static final tools.jackson.databind.ObjectMapper NOTICE_MAPPER = JsonMapper.builder().build();
 
     /** 财务角色缺失时的兜底角色（超级管理员），避免通知静默丢失 */
     public static final String ADMIN_ROLE_CODE = "ADMIN";
@@ -89,6 +97,28 @@ public class NotifyService {
     /** 未读数（顶栏铃铛红点，前端默认 60s 轮询） */
     public long unreadCount() {
         return doUnreadCount(me(), RT_USER);
+    }
+
+    /**
+     * 司机端「最后一次改道」待推箱（M3《113》§SPEC-3.2.1）。
+     *
+     * <p>dispatch 在路线生效时写 {@code lastRouteUpdate:{userId}}（TTL 7 天）；
+     * 司机端断线重连或再次进 App 时拉一次，用于补发「新的调度指令」弹窗。
+     * 没有待推内容、Redis 不可用或 JSON 损坏都返回 null——调用方按「无需补发」处理。</p>
+     */
+    public DriverRouteChangeNotice lastRouteUpdate() {
+        Long me = me();
+        String key = RouteRecalcKeys.LAST_ROUTE_UPDATE_KEY_PREFIX + me;
+        try {
+            String json = redisTemplate.opsForValue().get(key);
+            if (!StringUtils.hasText(json)) {
+                return null;
+            }
+            return NOTICE_MAPPER.readValue(json, DriverRouteChangeNotice.class);
+        } catch (Exception e) {
+            log.warn("[站内信] 读取改道待推箱失败（按无待推处理）: userId={}", me, e);
+            return null;
+        }
     }
 
     /** 会员未读数（客户 H5） */

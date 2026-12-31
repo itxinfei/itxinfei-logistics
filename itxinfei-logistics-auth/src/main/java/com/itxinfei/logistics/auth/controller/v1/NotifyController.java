@@ -6,6 +6,7 @@ import com.itxinfei.logistics.auth.common.v1.ApiResult;
 import com.itxinfei.logistics.auth.common.v1.PageResult;
 import com.itxinfei.logistics.auth.entity.SysNotifyRecord;
 import com.itxinfei.logistics.auth.service.v1.NotifyService;
+import com.itxinfei.logistics.event.DriverRouteChangeNotice;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -38,6 +39,15 @@ public class NotifyController {
     @GetMapping("/unread-count")
     public ApiResult<Long> unreadCount() {
         return ApiResult.success(notifyService.unreadCount());
+    }
+
+    /**
+     * 最后一次改道待推箱（M3《113》§SPEC-3.2.1）：司机端断线重连/再进 App 时拉一次，
+     * 用于补发「路线已自动优化」弹窗；无待推内容返回 null。
+     */
+    @GetMapping("/last-route-update")
+    public ApiResult<DriverRouteChangeNotice> lastRouteUpdate() {
+        return ApiResult.success(notifyService.lastRouteUpdate());
     }
 
     /** 我的消息分页：readFlag 0未读/1已读，type 1订单节点/2调度指令/3系统，均可不传 */

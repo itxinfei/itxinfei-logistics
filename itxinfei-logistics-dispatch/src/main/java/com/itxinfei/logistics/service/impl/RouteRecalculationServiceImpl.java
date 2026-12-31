@@ -17,6 +17,7 @@ import com.itxinfei.logistics.mq.EventPublishCmd;
 import com.itxinfei.logistics.service.IEventOutboxService;
 import com.itxinfei.logistics.service.IRoutePlanService;
 import com.itxinfei.logistics.service.IRoutePlanVersionHistoryService;
+import com.itxinfei.logistics.service.DriverRouteNotifyService;
 import com.itxinfei.logistics.service.IRouteRecalculationService;
 import com.itxinfei.logistics.utils.IdConvert;
 import com.itxinfei.logistics.utils.RouteScoring;
@@ -79,6 +80,10 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
     /** 生效后留痕（版本历史 + outbox 事件），失败只降级不阻断生效 */
     @Autowired
     private IRoutePlanVersionHistoryService versionHistoryService;
+
+    /** 生效后通知司机（站内信 + Redis 待推箱），失败只降级不阻断生效 */
+    @Autowired
+    private DriverRouteNotifyService driverRouteNotifyService;
 
     /** 事件发布统一走 outbox（D13：不落第二套进程内重试） */
     @Autowired
@@ -217,9 +222,10 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
     }
 
     /**
-     * 生效留痕：写一条版本历史 + 经 outbox 发 {@code ROUTE_RECALCULATED}（供管理端 SSE 推 route_updated）。
+     * 生效留痕：写一条版本历史 + 经 outbox 发 {@code ROUTE_RECALCULATED}（供管理端 SSE 推 route_updated）
+     * + 通知司机（站内信 + Redis 待推箱）。
      *
-     * <p>两者都只做增量记录，失败降级为告警日志——线路已经切成功，不能因留痕失败让调度看到「生效失败」。</p>
+     * <p>三者都只做增量记录，失败降级为告警日志——线路已经切成功，不能因留痕/通知失败让调度看到「生效失败」。</p>
      */
     private void recordHistoryAndPublish(RoutePlanEntity plan, Long operatorId) {
         TransportLineDto oldLine = safeFineById(plan.getLineId());
@@ -276,6 +282,15 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
             eventOutboxService.publish(cmd);
         } catch (Exception e) {
             log.warn("[路径重算] 生效事件发布失败（不阻断生效）: planId={}", plan.getId(), e);
+        }
+
+        // 通知司机：站内信（消息中心可见）+ Redis 待推箱（断线重连补发），同样只做增量、失败不阻断
+        try {
+            driverRouteNotifyService.notifyRouteChanged(plan, version,
+                    history.getOldDistance(), history.getNewDistance(),
+                    oldMinutes, newMinutes, plan.getPendingReason());
+        } catch (Exception e) {
+            log.warn("[路径重算] 改道通知失败（不阻断生效）: planId={}", plan.getId(), e);
         }
     }
 

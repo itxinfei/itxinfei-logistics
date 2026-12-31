@@ -20,6 +20,7 @@ import com.itxinfei.logistics.feign.transportline.TransportLineFeign;
 import com.itxinfei.logistics.mq.EventPublishCmd;
 import com.itxinfei.logistics.service.IRoutePlanService;
 import com.itxinfei.logistics.service.IRoutePlanVersionHistoryService;
+import com.itxinfei.logistics.service.DriverRouteNotifyService;
 import com.itxinfei.logistics.service.IEventOutboxService;
 import com.itxinfei.logistics.service.IRouteRecalculationService;
 import org.junit.jupiter.api.BeforeAll;
@@ -68,6 +69,7 @@ public class RouteRecalculationServiceImplTest {
     private IRoutePlanVersionHistoryService versionHistoryService;
     private IEventOutboxService eventOutboxService;
     private TransportLineFeign transportLineFeign;
+    private DriverRouteNotifyService driverRouteNotifyService;
     private ObjectMapper objectMapper;
     private IRouteRecalculationService service;
 
@@ -83,6 +85,7 @@ public class RouteRecalculationServiceImplTest {
         versionHistoryService = mock(IRoutePlanVersionHistoryService.class);
         eventOutboxService = mock(IEventOutboxService.class);
         transportLineFeign = mock(TransportLineFeign.class);
+        driverRouteNotifyService = mock(DriverRouteNotifyService.class);
         objectMapper = mock(ObjectMapper.class);
 
         // 生效留痕默认成功，避免每个用例重复打桩
@@ -94,6 +97,7 @@ public class RouteRecalculationServiceImplTest {
         ReflectionTestUtils.setField(service, "versionHistoryService", versionHistoryService);
         ReflectionTestUtils.setField(service, "eventOutboxService", eventOutboxService);
         ReflectionTestUtils.setField(service, "transportLineFeign", transportLineFeign);
+        ReflectionTestUtils.setField(service, "driverRouteNotifyService", driverRouteNotifyService);
         ReflectionTestUtils.setField(service, "objectMapper", objectMapper);
         ReflectionTestUtils.setField(service, "distanceImproveRatio", 0.20);
         ReflectionTestUtils.setField(service, "etaImproveMinutes", 10);
