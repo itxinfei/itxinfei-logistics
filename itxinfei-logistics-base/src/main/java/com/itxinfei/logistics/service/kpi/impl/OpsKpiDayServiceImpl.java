@@ -127,13 +127,16 @@ public class OpsKpiDayServiceImpl implements IOpsKpiDayService {
                                 + "GROUP BY tenant_id",
                         params(start, end), METRIC_ROW));
         // 准时率：口径与 work TaskDashboardServiceImpl /《20》准点率一致，避免两套算法。
+        // 分母只取「计划到达时间非空」的趟次：plan_arrival_time 为 NULL 时
+        // `actual_arrival_time <= plan_arrival_time` 结果为 NULL，会被 CASE WHEN 计入「不准时」，
+        // 把未排计划的趟次误判为迟到（2026-12-31 首份月报发现的口径瑕疵，已修）。
         rows += saveMetric(OpsKpiMetrics.ONTIME_RATE, date,
                 jdbc.query("SELECT tenant_id, "
                                 + "ROUND(SUM(CASE WHEN actual_arrival_time <= plan_arrival_time THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 4) AS metric_value, "
                                 + "COUNT(*) AS sample_count, "
-                                + "'按 actual_arrival_time 入日；已送达任务中实际到达≤计划到达占比（口径同《20》准点率）' AS scope_note "
+                                + "'按 actual_arrival_time 入日；计划到达非空的已送达任务中实际到达≤计划到达占比（口径同《20》准点率）' AS scope_note "
                                 + "FROM work_task_transport "
-                                + "WHERE actual_arrival_time IS NOT NULL "
+                                + "WHERE actual_arrival_time IS NOT NULL AND plan_arrival_time IS NOT NULL "
                                 + "AND actual_arrival_time >= :start AND actual_arrival_time < :end "
                                 + "GROUP BY tenant_id",
                         params(start, end), METRIC_ROW));
