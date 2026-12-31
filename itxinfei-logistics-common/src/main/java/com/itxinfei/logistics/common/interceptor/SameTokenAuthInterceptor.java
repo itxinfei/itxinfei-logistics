@@ -45,24 +45,52 @@ public class SameTokenAuthInterceptor implements HandlerInterceptor {
             if (!(handler instanceof HandlerMethod)) {
                 return true;
             }
+            String presented = request.getHeader(SaSameUtil.SAME_TOKEN);
+            // 熔断窗口内（已知 Redis 挂了）：不再等连接超时，直接按本地快照判定
+            if (SameTokenRedisFallback.inBreakerWindow()) {
+                if (SameTokenRedisFallback.matchesSnapshot(presented)) {
+                    log.debug("[降级] 熔断窗口内，Same-Token 按本地快照放行: uri={}", request.getRequestURI());
+                    return true;
+                }
+                return reject(request, response, "熔断窗口内且凭证与本地快照不符");
+            }
             try {
-                // 头缺失/无效/Redis 异常均抛异常 → 统一按 401 拒绝（fail-close）
-                SaSameUtil.checkToken(request.getHeader(SaSameUtil.SAME_TOKEN));
+                // 头缺失/无效均抛异常 → 统一按 401 拒绝（fail-close）
+                SaSameUtil.checkToken(presented);
+                // 校验通过才记快照，天然保持最新
+                SameTokenRedisFallback.recordSnapshot(presented);
+                SameTokenRedisFallback.resetBreaker();
                 return true;
             } catch (Exception e) {
+                // 只有 Redis 类异常才走兜底：真 Token 不匹配照旧 401，不能变成放行口子
+                if (SameTokenRedisFallback.redisUnavailable(e)) {
+                    SameTokenRedisFallback.tripBreaker();
+                    if (SameTokenRedisFallback.matchesSnapshot(presented)) {
+                        log.warn("[降级] Redis 不可用，Same-Token 按本地快照放行: uri={} err={}（{} 秒内短路）",
+                            request.getRequestURI(), e.getMessage(), SameTokenRedisFallback.breakerWindowSeconds());
+                        return true;
+                    }
+                    log.error("[降级] Redis 不可用且无可放行的本地快照: uri={} hasSnapshot={}",
+                        request.getRequestURI(), SameTokenRedisFallback.hasSnapshot());
+                    return reject(request, response, "鉴权缓存不可用: " + e.getMessage());
+                }
                 log.warn("[鉴权] 请求缺少/携带无效 Same-Token，拒绝访问: uri={}, remote={}, reason={}",
                     request.getRequestURI(), request.getRemoteAddr(), e.getMessage());
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                response.setContentType("application/json;charset=UTF-8");
-                response.getWriter().write("{\"code\":401,\"msg\":\"缺少有效的 Same-Token，请通过网关访问\"}");
-                // preHandle 返回 false 时 afterCompletion 不会被调用，这里必须手动清 MDC 防线程复用串号
-                MDC.remove("traceId");
-                return false;
+                return reject(request, response, "缺少有效的 Same-Token，请通过网关访问");
             }
         } catch (Exception e) {
             MDC.remove("traceId");
             throw e;
         }
+    }
+
+    /** fail-close 拒绝：401 + 统一 JSON 壳，并手动清 MDC（preHandle 返回 false 时 afterCompletion 不会被调用） */
+    private boolean reject(HttpServletRequest request, HttpServletResponse response, String reason) throws Exception {
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write("{\"code\":401,\"msg\":\"缺少有效的 Same-Token，请通过网关访问\"}");
+        MDC.remove("traceId");
+        return false;
     }
 
     @Override

@@ -5,6 +5,7 @@ import cn.dev33.satoken.exception.SameTokenInvalidException;
 import cn.dev33.satoken.same.SaSameUtil;
 import cn.dev33.satoken.servlet.model.SaRequestForServlet;
 import com.itxinfei.logistics.auth.common.BizException;
+import com.itxinfei.logistics.common.interceptor.SameTokenRedisFallback;
 import io.lettuce.core.RedisConnectionException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,11 +16,9 @@ import org.mockito.MockedStatic;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -40,6 +39,8 @@ class SameTokenFallbackGuardTest {
 
     @BeforeEach
     void setUp() {
+        // 降级状态在 common 的静态工具里，属于进程级共享，用例间必须清
+        SameTokenRedisFallback.clearForTest();
         guard = new SameTokenFallbackGuard();
         request = mock(SaRequestForServlet.class);
         holder = mockStatic(SaHolder.class);
@@ -51,6 +52,7 @@ class SameTokenFallbackGuardTest {
     void tearDown() {
         sameUtil.close();
         holder.close();
+        SameTokenRedisFallback.clearForTest();
     }
 
     /** 先成功走一次，让守卫记下快照 */
@@ -131,11 +133,11 @@ class SameTokenFallbackGuardTest {
     void testSuccessPathRefreshesSnapshot() {
         sameUtil.when(SaSameUtil::checkCurrentRequestToken).thenAnswer(inv -> null);
         sameUtil.when(SaSameUtil::getTokenNh).thenReturn(TOKEN_VALUE);
+        // 正常链路里 header 缺失也不该影响结果：放行判定只看 checkCurrentRequestToken
+        when(request.getHeader(SaSameUtil.SAME_TOKEN)).thenReturn(null);
 
         assertDoesNotThrow(() -> guard.check());
         assertDoesNotThrow(() -> guard.check());
         sameUtil.verify(SaSameUtil::checkCurrentRequestToken, times(2));
-        // 成功路径不应访问请求头
-        verify(request, times(0)).getHeader(anyString());
     }
 }
