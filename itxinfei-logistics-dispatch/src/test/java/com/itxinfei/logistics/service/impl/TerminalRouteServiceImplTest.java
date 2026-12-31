@@ -11,9 +11,11 @@ import com.itxinfei.logistics.DTO.CourierRoutePointDTO;
 import com.itxinfei.logistics.DTO.OptimizerTerminalRouteResponse;
 import com.itxinfei.logistics.DTO.TerminalRoutePlanPointDTO;
 import com.itxinfei.logistics.DTO.TerminalRouteResult;
+import com.itxinfei.logistics.DTO.TerminalRouteSnapshotDTO;
 import com.itxinfei.logistics.enums.TerminalRouteStatus;
 import com.itxinfei.logistics.feign.OptimizerTerminalRouteFeign;
 import com.itxinfei.logistics.feign.WorkCourierRouteFeign;
+import com.itxinfei.logistics.feign.WorkTerminalRouteSnapshotFeign;
 import com.itxinfei.logistics.metrics.TerminalRouteMetrics;
 import com.itxinfei.logistics.service.ITerminalRouteService;
 import com.itxinfei.logistics.service.TerminalRouteSolver;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -49,12 +52,14 @@ class TerminalRouteServiceImplTest {
 
     private WorkCourierRouteFeign workFeign;
     private OptimizerTerminalRouteFeign optimizerFeign;
+    private WorkTerminalRouteSnapshotFeign snapshotFeign;
     private TerminalRouteServiceImpl service;
 
     @BeforeEach
     void setUp() {
         workFeign = mock(WorkCourierRouteFeign.class);
         optimizerFeign = mock(OptimizerTerminalRouteFeign.class);
+        snapshotFeign = mock(WorkTerminalRouteSnapshotFeign.class);
         BaiduGeoClient geoClient = mock(BaiduGeoClient.class);
         // 百度一律返回 null → 矩阵走直线概算，测试不依赖外部服务
         when(geoClient.drivingDistance(any(), any())).thenReturn(null);
@@ -62,6 +67,7 @@ class TerminalRouteServiceImplTest {
         service = new TerminalRouteServiceImpl();
         ReflectionTestUtils.setField(service, "workCourierRouteFeign", workFeign);
         ReflectionTestUtils.setField(service, "optimizerTerminalRouteFeign", optimizerFeign);
+        ReflectionTestUtils.setField(service, "workTerminalRouteSnapshotFeign", snapshotFeign);
         ReflectionTestUtils.setField(service, "terminalRouteSolver", new TerminalRouteSolver());
         ReflectionTestUtils.setField(service, "baiduGeoClient", geoClient);
         ReflectionTestUtils.setField(service, "terminalRouteMetrics",
@@ -153,6 +159,52 @@ class TerminalRouteServiceImplTest {
         verify(workFeign, never()).listCourierRoutePoints(any());
     }
 
+    @Test
+    @DisplayName("排线成功后写当日快照：seq 连续、stationId 取多数网点、algorithm 随引擎")
+    void shouldWriteSnapshotAfterPlanSaved() {
+        when(workFeign.listCourierRoutePoints(11L)).thenReturn(points());
+        when(optimizerFeign.solveTerminalRoute(any()))
+                .thenReturn(new OptimizerTerminalRouteResponse("r3", "0", List.of(0, 2, 1), 8L,
+                        "OR_TOOLS", "SOLVED", "ok", 4, 12L));
+        when(workFeign.saveCourierRoutePlan(anyLong(), any())).thenReturn(3);
+        when(snapshotFeign.upsert(any())).thenReturn(1);
+
+        TerminalRouteResult result = service.recalculate(11L, ITerminalRouteService.REASON_MANUAL);
+
+        assertEquals(TerminalRouteStatus.SOLVED, result.getStatus());
+        ArgumentCaptor<TerminalRouteSnapshotDTO> captor =
+                ArgumentCaptor.forClass(TerminalRouteSnapshotDTO.class);
+        verify(snapshotFeign).upsert(captor.capture());
+        TerminalRouteSnapshotDTO snapshot = captor.getValue();
+        assertEquals(11L, snapshot.getCourierId());
+        assertEquals(LocalDate.now(), snapshot.getDate());
+        // 网点 100 两票、200 一票 → 起点镇取 100
+        assertEquals(100L, snapshot.getStationId());
+        assertEquals(4, snapshot.getAlgorithm());
+        assertEquals(8, snapshot.getTotalMeters());
+        // 顺序 [0,2,1] → 任务 11、33、22，seq 从 1 连续
+        assertEquals(List.of(1, 2, 3),
+                snapshot.getPoints().stream().map(TerminalRouteSnapshotDTO.Point::getSeq).toList());
+        assertEquals(List.of(11L, 33L, 22L),
+                snapshot.getPoints().stream().map(TerminalRouteSnapshotDTO.Point::getOrderId).toList());
+        assertTrue(snapshot.getPoints().stream().allMatch(p -> p.getLat() != null && p.getLng() != null));
+    }
+
+    @Test
+    @DisplayName("快照写入失败不影响排线结果（离线包缺一份不该让排线失败）")
+    void shouldIgnoreSnapshotFailure() {
+        when(workFeign.listCourierRoutePoints(12L)).thenReturn(points());
+        when(optimizerFeign.solveTerminalRoute(any())).thenThrow(new RuntimeException("optimizer down"));
+        when(workFeign.saveCourierRoutePlan(anyLong(), any())).thenReturn(3);
+        when(snapshotFeign.upsert(any())).thenThrow(new RuntimeException("work down"));
+
+        TerminalRouteResult result = service.recalculate(12L, ITerminalRouteService.REASON_MANUAL);
+
+        assertEquals(TerminalRouteStatus.SOLVED, result.getStatus());
+        assertEquals("LOCAL_GREEDY", result.getEngine());
+        assertEquals(3, result.getUpdatedTasks());
+    }
+
     @SuppressWarnings("unchecked")
     private List<TerminalRoutePlanPointDTO> capturePlan() {
         ArgumentCaptor<List<TerminalRoutePlanPointDTO>> captor = ArgumentCaptor.forClass(List.class);
@@ -168,18 +220,27 @@ class TerminalRouteServiceImplTest {
                 .getTaskId();
     }
 
-    /** 三角形三个停靠点：A(116.40,39.90) B(116.40,39.93) C(116.44,39.90) */
+    /**
+     * 三角形三个停靠点：A(116.40,39.90) B(116.40,39.93) C(116.44,39.90)。
+     * 网点 100 占两票、200 占一票，用于验证快照 stationId 取多数；订单 ID 与任务 ID 同值便于断言。
+     */
     private List<CourierRoutePointDTO> points() {
         List<CourierRoutePointDTO> points = new ArrayList<>();
-        points.add(point(11L, "116.40", "39.90"));
-        points.add(point(22L, "116.40", "39.93"));
-        points.add(point(33L, "116.44", "39.90"));
+        points.add(point(11L, 11L, 100L, "116.40", "39.90"));
+        points.add(point(22L, 22L, 100L, "116.40", "39.93"));
+        points.add(point(33L, 33L, 200L, "116.44", "39.90"));
         return points;
     }
 
     private CourierRoutePointDTO point(Long taskId, String lng, String lat) {
+        return point(taskId, taskId, null, lng, lat);
+    }
+
+    private CourierRoutePointDTO point(Long taskId, Long orderId, Long orgId, String lng, String lat) {
         CourierRoutePointDTO dto = new CourierRoutePointDTO();
         dto.setTaskId(taskId);
+        dto.setOrderId(orderId);
+        dto.setOrgId(orgId);
         dto.setLng(lng);
         dto.setLat(lat);
         return dto;

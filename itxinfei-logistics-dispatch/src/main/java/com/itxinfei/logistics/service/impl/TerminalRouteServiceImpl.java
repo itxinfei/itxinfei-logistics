@@ -8,9 +8,11 @@ import com.itxinfei.logistics.DTO.OptimizerTerminalRouteRequest;
 import com.itxinfei.logistics.DTO.OptimizerTerminalRouteResponse;
 import com.itxinfei.logistics.DTO.TerminalRoutePlanPointDTO;
 import com.itxinfei.logistics.DTO.TerminalRouteResult;
+import com.itxinfei.logistics.DTO.TerminalRouteSnapshotDTO;
 import com.itxinfei.logistics.enums.TerminalRouteStatus;
 import com.itxinfei.logistics.feign.OptimizerTerminalRouteFeign;
 import com.itxinfei.logistics.feign.WorkCourierRouteFeign;
+import com.itxinfei.logistics.feign.WorkTerminalRouteSnapshotFeign;
 import com.itxinfei.logistics.metrics.TerminalRouteMetrics;
 import com.itxinfei.logistics.service.ITerminalRouteService;
 import com.itxinfei.logistics.service.TerminalRouteSolver;
@@ -18,9 +20,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 末端路径（TSP）重算实现（《109》§SPEC-3 / M3 缺口 6）。
@@ -64,6 +69,9 @@ public class TerminalRouteServiceImpl implements ITerminalRouteService {
 
     @Autowired
     private WorkCourierRouteFeign workCourierRouteFeign;
+
+    @Autowired
+    private WorkTerminalRouteSnapshotFeign workTerminalRouteSnapshotFeign;
 
     @Autowired
     private OptimizerTerminalRouteFeign optimizerTerminalRouteFeign;
@@ -147,6 +155,8 @@ public class TerminalRouteServiceImpl implements ITerminalRouteService {
             List<TerminalRoutePlanPointDTO> plan = buildPlan(solvable, order, matrix);
             int updated = workCourierRouteFeign.saveCourierRoutePlan(courierId, plan);
             terminalRouteMetrics.recordSolved(engine);
+            // 快照写入失败只告警：离线包数据源缺一份不构成排线失败（《109》§4.3）
+            saveSnapshotQuietly(courierId, solvable, order, totalMeters, algorithm);
 
             TerminalRouteResult result = TerminalRouteResult.of(TerminalRouteStatus.SOLVED, courierId,
                     "重排完成：引擎=" + engine + "，点数=" + n + "，总里程=" + totalMeters + "m，回写=" + updated);
@@ -272,6 +282,66 @@ public class TerminalRouteServiceImpl implements ITerminalRouteService {
             plan.add(item);
         }
         return plan;
+    }
+
+    /**
+     * 写当日路线快照（《109》§4.3，网点离线包数据源）。
+     *
+     * <p>只写「参与求解且有坐标」的点，seq 用新顺序；失败仅告警返回 0，
+     * 绝不中断排线（快照缺一份不该让快递员看不到今日路线）。</p>
+     *
+     * @return 1=新增 2=覆盖 0=未写
+     */
+    int saveSnapshotQuietly(Long courierId, List<CourierRoutePointDTO> solvable,
+                            List<Integer> order, Long totalMeters, Integer algorithm) {
+        try {
+            TerminalRouteSnapshotDTO dto = new TerminalRouteSnapshotDTO();
+            dto.setDate(LocalDate.now());
+            dto.setCourierId(courierId);
+            dto.setStationId(dominantStationId(solvable));
+            dto.setTotalMeters(totalMeters == null ? null : totalMeters.intValue());
+            dto.setAlgorithm(algorithm);
+
+            List<TerminalRouteSnapshotDTO.Point> points = new ArrayList<>(order.size());
+            for (int position = 0; position < order.size(); position++) {
+                CourierRoutePointDTO source = solvable.get(order.get(position));
+                TerminalRouteSnapshotDTO.Point point = new TerminalRouteSnapshotDTO.Point();
+                point.setSeq(position + 1);
+                point.setOrderId(source.getOrderId());
+                double[] coord = parseCoord(source.getLng(), source.getLat());
+                if (coord != null) {
+                    point.setLng(coord[0]);
+                    point.setLat(coord[1]);
+                }
+                points.add(point);
+            }
+            dto.setPoints(points);
+
+            Integer rows = workTerminalRouteSnapshotFeign.upsert(dto);
+            log.info("[末端路线] 快照写入: courierId={}, date={}, stationId={}, 点数={}, 结果={}",
+                    courierId, dto.getDate(), dto.getStationId(), points.size(), rows);
+            return rows == null ? 0 : rows;
+        } catch (Exception e) {
+            log.warn("[末端路线] 快照写入失败（不影响排线）: courierId={}, err={}", courierId, e.toString());
+            return 0;
+        }
+    }
+
+    /**
+     * 起点镇网点：同快递员跨网点时取点数最多的那个（末端派送以主网点为起点）；
+     * 全部无网点返回 null（表唯一键含 station_id，NULL 不去重，由写入端先查后写兜住）。
+     */
+    Long dominantStationId(List<CourierRoutePointDTO> points) {
+        Map<Long, Integer> counter = new HashMap<>();
+        for (CourierRoutePointDTO point : points) {
+            if (point != null && point.getOrgId() != null) {
+                counter.merge(point.getOrgId(), 1, Integer::sum);
+            }
+        }
+        return counter.entrySet().stream()
+                .max(Map.Entry.<Long, Integer>comparingByValue())
+                .map(Map.Entry::getKey)
+                .orElse(null);
     }
 
     private long pathLength(List<Integer> order, long[][] matrix) {
