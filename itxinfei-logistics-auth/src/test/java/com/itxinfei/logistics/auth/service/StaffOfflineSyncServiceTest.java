@@ -125,7 +125,7 @@ class StaffOfflineSyncServiceTest {
     @Test
     @DisplayName("核销成功：调 OMS 并新增成功记录，核销人取登录态")
     void testPickupVerifySuccess() {
-        when(recordMapper.selectOne(any())).thenReturn(null);
+        when(recordMapper.selectList(any())).thenReturn(List.of());
         when(omsOrderInternalFeign.pickupVerify(eq("123"), any()))
                 .thenReturn(Result.ok().put("data", "ok"));
 
@@ -163,7 +163,7 @@ class StaffOfflineSyncServiceTest {
         exist.setOrderNo("NO1");
         exist.setSyncStatus(1);
         exist.setRetryCount(0);
-        when(recordMapper.selectOne(any())).thenReturn(exist);
+        when(recordMapper.selectList(any())).thenReturn(List.of(exist));
 
         StaffOfflineSyncVO vo = service.sync(dtoOf(
                 item("NO1", "PICKUP_VERIFY", Map.of("orderId", "123", "pickupCode", "8888"))));
@@ -177,7 +177,7 @@ class StaffOfflineSyncServiceTest {
     @Test
     @DisplayName("OMS 调用异常计入失败并落失败记录，不抛出（不拖累整批）")
     void testOmsFailureRecorded() {
-        when(recordMapper.selectOne(any())).thenReturn(null);
+        when(recordMapper.selectList(any())).thenReturn(List.of());
         when(omsOrderInternalFeign.pickupVerify(anyString(), any()))
                 .thenThrow(new RuntimeException("read timed out"));
 
@@ -195,7 +195,7 @@ class StaffOfflineSyncServiceTest {
     @Test
     @DisplayName("OMS 返回业务失败码计入失败并透出原因")
     void testOmsBusinessFailure() {
-        when(recordMapper.selectOne(any())).thenReturn(null);
+        when(recordMapper.selectList(any())).thenReturn(List.of());
         when(omsOrderInternalFeign.pickupVerify(anyString(), any()))
                 .thenReturn(Result.error(400, "取件码不正确"));
 
@@ -207,6 +207,47 @@ class StaffOfflineSyncServiceTest {
     }
 
     @Test
+    @DisplayName("一批多条只做一次批量预查（不再逐条 selectOne）")
+    void testSinglePreloadQueryPerBatch() {
+        when(recordMapper.selectList(any())).thenReturn(List.of());
+        when(omsOrderInternalFeign.pickupVerify(anyString(), any())).thenReturn(Result.ok());
+
+        try (MockedStatic<RequestContext> ctx = mockStatic(RequestContext.class)) {
+            ctx.when(RequestContext::getUserId).thenReturn("999");
+            StaffOfflineSyncVO vo = service.sync(dtoOf(
+                    item("NO1", "PICKUP_VERIFY", Map.of("orderId", "1", "pickupCode", "1")),
+                    item("NO2", "PICKUP_VERIFY", Map.of("orderId", "2", "pickupCode", "2")),
+                    item("NO3", "PICKUP_VERIFY", Map.of("orderId", "3", "pickupCode", "3")),
+                    item("NO4", "GPS_REPORT", null)));
+
+            assertEquals(3, vo.getSucceeded());
+            assertEquals(1, vo.getPending());
+            // 三条核销共用一次预查；GPS_REPORT 不参与预查；逐条 selectOne 已彻底移除
+            verify(recordMapper, times(1)).selectList(any());
+            verify(recordMapper, never()).selectOne(any());
+        }
+    }
+
+    @Test
+    @DisplayName("同批内相同单号：第一条落库后第二条按已存在记录处理，不重复插入")
+    void testDuplicateOrderNoWithinBatch() {
+        when(recordMapper.selectList(any())).thenReturn(List.of());
+        when(omsOrderInternalFeign.pickupVerify(anyString(), any())).thenReturn(Result.ok());
+
+        try (MockedStatic<RequestContext> ctx = mockStatic(RequestContext.class)) {
+            ctx.when(RequestContext::getUserId).thenReturn("999");
+            StaffOfflineSyncVO vo = service.sync(dtoOf(
+                    item("DUP-1", "PICKUP_VERIFY", Map.of("orderId", "1", "pickupCode", "1")),
+                    item("DUP-1", "PICKUP_VERIFY", Map.of("orderId", "1", "pickupCode", "1"))));
+
+            // 第一条成功插入并回填索引，第二条按「已成功」跳过
+            assertEquals(1, vo.getSucceeded());
+            assertEquals(1, vo.getSkipped());
+            verify(recordMapper, times(1)).insert(any(StaffOfflineSyncRecord.class));
+        }
+    }
+
+    @Test
     @DisplayName("混合批次：成功/跳过/待实现各计各的，互不影响")
     void testMixedBatch() {
         StaffOfflineSyncRecord exist = new StaffOfflineSyncRecord();
@@ -215,7 +256,7 @@ class StaffOfflineSyncServiceTest {
         exist.setOrderNo("NO-SKIP");
         exist.setSyncStatus(1);
         exist.setRetryCount(0);
-        when(recordMapper.selectOne(any())).thenReturn(null).thenReturn(exist);
+        when(recordMapper.selectList(any())).thenReturn(List.of(exist));
         when(omsOrderInternalFeign.pickupVerify(anyString(), any())).thenReturn(Result.ok());
 
         StaffOfflineSyncVO vo = service.sync(dtoOf(

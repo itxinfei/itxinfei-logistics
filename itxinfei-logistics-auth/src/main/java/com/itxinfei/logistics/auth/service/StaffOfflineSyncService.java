@@ -17,9 +17,11 @@ import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * 网点离线队列同步（《110》§2.4 / §2.5，后端落点 auth）。
@@ -72,6 +74,10 @@ public class StaffOfflineSyncService {
         StaffOfflineSyncVO vo = new StaffOfflineSyncVO();
         vo.setTotal(items.size());
 
+        // 一次批量预查本批已存在的同步记录，替代逐条 selectOne（《110》§3.2「离线队列批量」）。
+        // 100 条一批时原本要打 100 次 selectOne，现在只打 1 次 IN 查询。
+        Map<String, StaffOfflineSyncRecord> existing = preloadExisting(items);
+
         for (StaffOfflineSyncDTO.Item item : items) {
             String opType = StringUtils.hasText(item.getOpType()) ? item.getOpType().trim() : null;
             String orderNo = StringUtils.hasText(item.getOrderNo()) ? item.getOrderNo().trim() : null;
@@ -85,22 +91,56 @@ public class StaffOfflineSyncService {
                 vo.setPending(vo.getPending() + 1);
                 continue;
             }
-            handlePickupVerify(item, orderNo, vo);
+            handlePickupVerify(item, orderNo, vo, existing);
         }
         return vo;
     }
 
     /**
+     * 批量预查本批 {@code PICKUP_VERIFY} 已存在的记录，按 {@code order_no} 建索引。
+     *
+     * <p>幂等键是 {@code (op_type, order_no)}，本服务只处理 PICKUP_VERIFY 一种，故只需按 order_no 索引。
+     * 查不到即视为新记录；并发下仍可能撞唯一键，{@code saveSuccess}/{@code saveFailure}
+     * 的 {@code DuplicateKeyException} 兜底保留。租户条件由租户插件自动追加。
+     */
+    private Map<String, StaffOfflineSyncRecord> preloadExisting(List<StaffOfflineSyncDTO.Item> items) {
+        Set<String> orderNos = new LinkedHashSet<>();
+        for (StaffOfflineSyncDTO.Item item : items) {
+            String opType = item.getOpType();
+            if (opType == null || !OP_PICKUP_VERIFY.equals(opType.trim())) {
+                continue;
+            }
+            String orderNo = item.getOrderNo();
+            if (StringUtils.hasText(orderNo)) {
+                orderNos.add(orderNo.trim());
+            }
+        }
+        if (orderNos.isEmpty()) {
+            return new HashMap<>();
+        }
+        List<StaffOfflineSyncRecord> rows = recordMapper.selectList(
+                Wrappers.<StaffOfflineSyncRecord>lambdaQuery()
+                        .eq(StaffOfflineSyncRecord::getOpType, OP_PICKUP_VERIFY)
+                        .in(StaffOfflineSyncRecord::getOrderNo, orderNos));
+        Map<String, StaffOfflineSyncRecord> indexed = new HashMap<>(Math.max(4, rows.size() * 2));
+        for (StaffOfflineSyncRecord row : rows) {
+            indexed.put(row.getOrderNo(), row);
+        }
+        return indexed;
+    }
+
+    /**
      * 处理一条取件核销：幂等检查 → 调 oms → 回写同步记录。
      */
-    private void handlePickupVerify(StaffOfflineSyncDTO.Item item, String orderNo, StaffOfflineSyncVO vo) {
+    private void handlePickupVerify(StaffOfflineSyncDTO.Item item, String orderNo, StaffOfflineSyncVO vo,
+                                    Map<String, StaffOfflineSyncRecord> existing) {
         if (orderNo == null) {
             vo.setFailed(vo.getFailed() + 1);
             vo.getFailures().add(new StaffOfflineSyncVO.Failure(null, OP_PICKUP_VERIFY, "业务单号不能为空"));
             return;
         }
 
-        StaffOfflineSyncRecord exist = findRecord(OP_PICKUP_VERIFY, orderNo);
+        StaffOfflineSyncRecord exist = existing.get(orderNo);
         if (exist != null && Objects.equals(exist.getSyncStatus(), STATUS_SUCCESS)) {
             vo.setSkipped(vo.getSkipped() + 1);
             return;
@@ -110,13 +150,13 @@ public class StaffOfflineSyncService {
         String orderId = payload == null ? null : asString(payload.get("orderId"));
         String pickupCode = payload == null ? null : asString(payload.get("pickupCode"));
         if (!StringUtils.hasText(orderId) || !orderId.chars().allMatch(Character::isDigit)) {
-            saveFailure(exist, OP_PICKUP_VERIFY, orderNo, orderId, "缺少有效的订单ID（payload.orderId）");
+            saveFailure(exist, OP_PICKUP_VERIFY, orderNo, orderId, "缺少有效的订单ID（payload.orderId）", existing);
             vo.setFailed(vo.getFailed() + 1);
             vo.getFailures().add(new StaffOfflineSyncVO.Failure(orderNo, OP_PICKUP_VERIFY, "缺少有效的订单ID（payload.orderId）"));
             return;
         }
         if (!StringUtils.hasText(pickupCode)) {
-            saveFailure(exist, OP_PICKUP_VERIFY, orderNo, orderId, "缺少取件码（payload.pickupCode）");
+            saveFailure(exist, OP_PICKUP_VERIFY, orderNo, orderId, "缺少取件码（payload.pickupCode）", existing);
             vo.setFailed(vo.getFailed() + 1);
             vo.getFailures().add(new StaffOfflineSyncVO.Failure(orderNo, OP_PICKUP_VERIFY, "缺少取件码（payload.pickupCode）"));
             return;
@@ -132,36 +172,27 @@ public class StaffOfflineSyncService {
             Result result = omsOrderInternalFeign.pickupVerify(orderId, body);
             boolean ok = result != null && result.get("code") instanceof Number n && n.intValue() == 0;
             if (ok) {
-                saveSuccess(exist, OP_PICKUP_VERIFY, orderNo, orderId);
+                saveSuccess(exist, OP_PICKUP_VERIFY, orderNo, orderId, existing);
                 vo.setSucceeded(vo.getSucceeded() + 1);
             } else {
                 String msg = result == null ? "订单服务无响应" : String.valueOf(result.get("msg"));
-                saveFailure(exist, OP_PICKUP_VERIFY, orderNo, orderId, msg);
+                saveFailure(exist, OP_PICKUP_VERIFY, orderNo, orderId, msg, existing);
                 vo.setFailed(vo.getFailed() + 1);
                 vo.getFailures().add(new StaffOfflineSyncVO.Failure(orderNo, OP_PICKUP_VERIFY, msg));
             }
         } catch (Exception e) {
             log.warn("[离线同步] 核销调用 OMS 失败 orderNo={}, orderId={}, err={}", orderNo, orderId, e.getMessage());
-            saveFailure(exist, OP_PICKUP_VERIFY, orderNo, orderId, "订单服务不可用，请稍后重试");
+            saveFailure(exist, OP_PICKUP_VERIFY, orderNo, orderId, "订单服务不可用，请稍后重试", existing);
             vo.setFailed(vo.getFailed() + 1);
             vo.getFailures().add(new StaffOfflineSyncVO.Failure(orderNo, OP_PICKUP_VERIFY, "订单服务不可用，请稍后重试"));
         }
     }
 
     /**
-     * 按幂等键查记录（同键唯一，正常至多一条）。
-     */
-    private StaffOfflineSyncRecord findRecord(String opType, String orderNo) {
-        return recordMapper.selectOne(Wrappers.<StaffOfflineSyncRecord>lambdaQuery()
-                .eq(StaffOfflineSyncRecord::getOpType, opType)
-                .eq(StaffOfflineSyncRecord::getOrderNo, orderNo)
-                .last("limit 1"));
-    }
-
-    /**
      * 写成功状态：已有记录（此前失败过）则更新，否则新增。
      */
-    private void saveSuccess(StaffOfflineSyncRecord exist, String opType, String orderNo, String bizId) {
+    private void saveSuccess(StaffOfflineSyncRecord exist, String opType, String orderNo, String bizId,
+                             Map<String, StaffOfflineSyncRecord> existing) {
         if (exist == null) {
             StaffOfflineSyncRecord record = new StaffOfflineSyncRecord();
             record.setOpType(opType);
@@ -177,6 +208,8 @@ public class StaffOfflineSyncService {
                 log.info("离线同步记录并发写入触发唯一键（已存在，跳过）: opType={}, orderNo={}", opType, orderNo);
                 return;
             }
+            // 回填索引：同一批里若还有相同 orderNo，后续条目直接按已存在记录处理，不再重复插入
+            existing.put(orderNo, record);
             return;
         }
         recordMapper.update(null, Wrappers.<StaffOfflineSyncRecord>lambdaUpdate()
@@ -185,13 +218,16 @@ public class StaffOfflineSyncService {
                 .set(StaffOfflineSyncRecord::getBizId, bizId)
                 .set(StaffOfflineSyncRecord::getOperatorId, currentUserIdLong())
                 .eq(StaffOfflineSyncRecord::getId, exist.getId()));
+        exist.setSyncStatus(STATUS_SUCCESS);
+        exist.setFailReason(null);
+        exist.setBizId(bizId);
     }
 
     /**
      * 写失败状态并累加 retry_count（对应前端退避重试的计数口径，第 4 次由前端推站内信）。
      */
     private void saveFailure(StaffOfflineSyncRecord exist, String opType, String orderNo,
-                             String bizId, String reason) {
+                             String bizId, String reason, Map<String, StaffOfflineSyncRecord> existing) {
         String trimmed = reason == null ? null : (reason.length() > 250 ? reason.substring(0, 250) : reason);
         if (exist == null) {
             StaffOfflineSyncRecord record = new StaffOfflineSyncRecord();
@@ -209,6 +245,7 @@ public class StaffOfflineSyncService {
                 log.info("离线同步记录并发写入触发唯一键（已存在，跳过）: opType={}, orderNo={}", opType, orderNo);
                 return;
             }
+            existing.put(orderNo, record);
             return;
         }
         Integer retry = exist.getRetryCount() == null ? 0 : exist.getRetryCount();
@@ -219,6 +256,10 @@ public class StaffOfflineSyncService {
                 .set(StaffOfflineSyncRecord::getBizId, bizId)
                 .set(StaffOfflineSyncRecord::getOperatorId, currentUserIdLong())
                 .eq(StaffOfflineSyncRecord::getId, exist.getId()));
+        exist.setSyncStatus(STATUS_FAILED);
+        exist.setFailReason(trimmed);
+        exist.setRetryCount(retry + 1);
+        exist.setBizId(bizId);
     }
 
     /**
