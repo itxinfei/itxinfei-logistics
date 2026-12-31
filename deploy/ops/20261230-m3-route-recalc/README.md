@@ -113,7 +113,7 @@ DROP INDEX idx_recalc_pending ON disp_route_plan;
 - 生效留痕（版本历史、事件发布）失败只告警不阻断——线路已经切成功，不能因留痕失败让调度看到「生效失败」。
 - SQL 文件按仓库约定（`.gitignore` 的 `*.sql`）不入库，仅随工作区交付；如需入库需显式 `-f` 或改忽略规则。
 - **SSE 会话是单实例内存态**：`GpsSseBroadcaster` 的连接表在 JVM 内存（ConcurrentHashMap），`RouteRecalcRabbitListener` 声明的是 `autoDelete` 队列。多实例部署下 `ROUTE_RECALCULATED` 只会被其中一台实例消费，其他实例上的管理端连接收不到 `route_updated` 帧。当前用 `GET /api/manager/dispatch-ops/routePlan/{id}/versions` 兜底（刷新排线列表或打开详情抽屉即可看到新线路）；如需跨实例推送，得把队列改为非 autoDelete 的共享队列或改用 fanout，属独立改造项。
-- 司机端路线变更推送（规格 §3.2.1 的 `ROUTE_UPDATED` + App Dialog + Redis 断连补发）本期未做，管理端 SSE 只是调度侧提示，不等于司机能收到改道通知。
+- ~~司机端路线变更推送（规格 §3.2.1 的 `ROUTE_UPDATED` + App Dialog + Redis 断连补发）本期未做~~ **2026-12-31 已收口**：用户拍板改走站内信口径（不用 SSE 业务帧），见 §7；管理端 SSE `route_updated` 仍只是调度侧提示。
 
 ## 6. dev 验收实测（2026-12-31，192.168.20.88）
 
@@ -142,3 +142,22 @@ DROP INDEX idx_recalc_pending ON disp_route_plan;
 现象：job 每 2 分钟成功执行但恒「自动生效 0 条」。根因：调度线程没有 HTTP 头也没有 `TenantContextHolder` 上下文，`TenantResolver` 非严格模式回落 0，多租户拦截器把 SQL 恒定拼成 `tenant_id=0`，扫不到任何租户的待确认排线（与 `event_outbox` 补偿任务同款缺陷，见 `MybatisPlusConfig#ignoreTable` 注释）。
 
 改动：`RoutePlanMapper#selectPendingTenantIds`（`@InterceptorIgnore(tenantLine = "true")`）先查有待确认排线的租户列表，`RouteRecalcApplyJob` 再逐租户设置 `TenantContextHolder` 执行扫描并在 `finally` 清理。HTTP 链路不受影响（租户过滤仍在），仅系统态任务全租户执行。
+
+## 7. 五项缺口收尾（2026-12-31，提交见各条）
+
+§5 里列的缺口在本日全部收口，条目与落点如下（代码均已本地提交，未 push）：
+
+| 缺口 | 落点 |
+|---|---|
+| 司机端改道通知 + 断线补发 | dispatch `DriverRouteNotifyService` 写 `sys_notify_record`（type=2 调度指令、businessType=`ROUTE_RECALCULATED`）经 `NotifyFeign` 投递；失败写 Redis 待推箱 `lastRouteUpdate:{driverId}`（TTL 7 天）；auth `GET /notify/last-route-update`；移动端 driver「消息中心」页 + `RouteChangeModal` + `routeChangeShown` 去重（提交 e9f3792c3） |
+| T2/T3 触发源 | T2 `RouteProgressMonitor` + xxl-job handler `routeProgressMonitorTask`（必填 `tenantIds`，进度阈值 `progress-threshold-ratio` 默认 0.40＝剩余不足 60%）；T3 仅 `REASON_ROAD_CONDITION` 常量 + 开关 `itxinfei-logistics.route-recalc.road-condition-enabled` 占位，接线阻塞于 M1 未实现 |
+| 频控注解化 | `@RouteRecalcRateLimit` + `RouteRecalcRateLimitAspect`（不用 Resilience4j：其限流实例名需预注册，按 planId 动态建实例会膨胀）；超限短路 `RATE_LIMITED` 并进 `downgradeMinutes` 降频期 |
+| 指标埋点 | `RouteRecalcMetrics` 六指标（`tms.route.recalc.triggered{reason}`/`accepted`/`rejected{outcome}`/`rate_limited`/`save.minutes`/`push{result}`） |
+| 末端 TSP 重算 | optimizer OR-Tools `TerminalRouteSolver` + work 内部读序 `/pickup-dispatch-task/internal/courier-route` 与回写 `/internal/route-plan` + dispatch 末端核心（含 `GeoMath`）+ netty 连续偏离 >500m 自动触发（`GpsAlertSettings` 三键）+ 管理端页面 `admin-ui-vue3/src/views/dispatch/terminalRoute` 与 web-manager/web-courier 两端入口 |
+
+### 7.1 末端 TSP 部署要点
+
+- **DDL 未执行**：`sql/V20261231_1000_terminal_route.sql` 给 `work_pickup_dispatch_task` 加 `route_seq`/`planned_arrive_time`（含索引）；**菜单** `sql/V20261231_1500_terminal_route_menu.sql` 登记「末端路线」页（sys_menu 365 + 按钮 36501，权限沿用 `dispatch:ops:view`/`dispatch:ops:rerun`）。两份脚本均为幂等（`WHERE NOT EXISTS`），但 `sql/` 已 gitignore，需人工在目标库执行。
+- **坐标口径**：轨迹落库为 WGS84（netty 侧 `CoordTransform` 已转），而 `sys_org.longitude/latitude` 是 BD09。偏离判定前必须先 `wgs84ToBd09`，否则国内有约 500m 系统性偏移、持续误报。求解器只对有坐标的点重排，无坐标点保持原 `route_seq` 不动。
+- **自动触发开关**：`gps.alert.courier-deviate-threshold-meters`（默认 500）、`gps.alert.courier-deviate-times`（默认 3）、`gps.alert.courier-route-recalc-enabled`（默认 true）。
+- **验证实跑（本地，不起微服务栈）**：dispatch 单测 `Tests run: 182, Failures: 0, Errors: 0`、optimizer `25`（Skipped 2）、netty `47`；web-manager+web-courier `mvn -o compile` BUILD SUCCESS；admin-ui `vue-tsc --noEmit` EXIT=0、stylelint EXIT=0、`ui:check` PASS。auth 模块有 2 处**既有**失败（`CacheServiceTest.testInfoParsesAndAggregates` mock 缺 `serverCommands()`、`UserServiceTest.testPageEnriches` 断言机构名），与本批无关，两文件工作区无改动。
