@@ -14,7 +14,7 @@ function withOfflineQueue(promise, item) {
   });
 }
 
-/** 运费试算 POST /mailing/totalPrice → { amount, priceBasis?, fallbackReason? }（FEAT-003：协议未命中时回传回落原因） */
+/** 运费试算 POST /mailing/totalPrice → { amount, priceBasis?, fallbackReason?, priceDetail? }（FEAT-003 回落原因；ORD-03 priceDetail 首重/续重/计价依据明细） */
 export const totalPrice = (data) => request({ url: '/web-customer/mailing/totalPrice', method: 'POST', data });
 
 /** 创建寄件 POST /mailing（断网入离线队列，恢复后补传；后端防重保证不重复建单） */
@@ -37,8 +37,16 @@ export const pay = (id) => request({ url: `/web-customer/mailing/pay/${id}`, met
 /** 取消 PUT /mailing/cancel/{id} */
 export const cancel = (id) => request({ url: `/web-customer/mailing/cancel/${id}`, method: 'PUT' });
 
-/** 确认已取件（VLG-03） PUT /mailing/{id}/pickup/verify，body 需带 pickupCode */
-export const pickupVerify = (id, code) => request({ url: `/web-customer/mailing/${id}/pickup/verify`, method: 'PUT', data: { pickupCode: code || '' } });
+/**
+ * 确认已取件（VLG-03） PUT /mailing/{id}/pickup/verify
+ * 《108》§3.2.1：客户自取是「取件码 + 收件人手机号后 4 位」双因子，后端缺尾号直接 400，
+ * 所以 phoneSuffix 必须一起传，不能只传取件码。
+ */
+export const pickupVerify = (id, code, phoneSuffix) => request({
+  url: `/web-customer/mailing/${id}/pickup/verify`,
+  method: 'PUT',
+  data: { pickupCode: code || '', phoneSuffix: phoneSuffix || '' },
+});
 
 /** 分页 GET /mailing/page 参数 page/pagesize/keyword/mailType(0我寄的1我收的) */
 export const page = (params) => request({ url: '/web-customer/mailing/page', data: params });

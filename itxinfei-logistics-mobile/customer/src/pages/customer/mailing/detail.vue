@@ -395,25 +395,42 @@ const handleCancel = async () => {
 };
 
 const handlePickup = () => {
+  // 《108》§3.2.1：客户自取是「取件码 + 收件人手机号后 4 位」双因子，后端缺尾号直接 400，
+  // 所以必须分两步收齐再提交（第二步留 120ms 间隔，避开上一弹窗关闭动画）
   uni.showModal({
     title: '确认已取件',
     editable: true,
     placeholderText: '请输入自提点出示的 6 位取件码',
-    success: async (res) => {
-      if (!res.confirm) return;
-      const code = String(res.content || '').trim();
+    success: (res1) => {
+      if (!res1.confirm) return;
+      const code = String(res1.content || '').trim();
       if (!code) {
-        uni.showToast({ title: '请输入取件码', icon: 'none' })
-        return
+        uni.showToast({ title: '请输入取件码', icon: 'none' });
+        return;
       }
-      try {
-        await pickupVerify(id.value, code);
-        uni.showToast({ title: '已确认取件', icon: 'success' });
-        loadDetail();
-        loadRoute();
-      } catch (e) {
-        errorMsg.value = (e && e.msg) || '取件码不正确或核销失败';
-      }
+      setTimeout(() => {
+        uni.showModal({
+          title: '核对收件人',
+          editable: true,
+          placeholderText: '请输入收件人手机号后 4 位',
+          success: async (res2) => {
+            if (!res2.confirm) return;
+            const suffix = String(res2.content || '').trim();
+            if (!/^\d{4}$/.test(suffix)) {
+              uni.showToast({ title: '请填写手机号后 4 位数字', icon: 'none' });
+              return;
+            }
+            try {
+              await pickupVerify(id.value, code, suffix);
+              uni.showToast({ title: '已确认取件', icon: 'success' });
+              loadDetail();
+              loadRoute();
+            } catch (e) {
+              errorMsg.value = (e && e.msg) || '取件码或手机尾号不正确';
+            }
+          },
+        });
+      }, 120);
     },
   });
 };

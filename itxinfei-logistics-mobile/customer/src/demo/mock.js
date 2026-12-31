@@ -166,6 +166,18 @@ const SEED_ORDERS = [
     routeDTO: { msg: '已签收，签收人：罗宇' },
     name: '罗宇', mobile: '13800138003',
   },
+  // 待自取档样本（《108》§3.2.1）：deliveryMode=2 自提点自取 + 已到件 + status 9，
+  // 后端 detail 接口同口径派生 customerStatus='待自取' 并随单下发 pickupCode
+  {
+    id: 'ITXINFEI202612310009', tranOrderId: 'YD202612310009', status: 9, amount: 66, paymentMethod: 2,
+    senderFullAddress: '湖北省武汉市武昌区中南路 7 号 保利广场 A 座 21 层',
+    receiverFullAddress: '湖北省武汉市洪山区珞喻路 1037 号 华中科技大学东区 3 栋 502',
+    receiverName: '演示用户', receiverPhone: '138****8000', senderName: '演示用户', senderPhone: '138****8000',
+    createTime: daysAgo(0, 9, 20), planPickUpTime: daysAgo(0, 11, 0), actualDispathedTime: daysAgo(0, 14, 10), cancelTime: null,
+    orderType: 1, pickupType: 2, deliveryMode: 2, weight: 1.6, volume: 0.01, goodsName: '证件资料',
+    pickupArriveTime: daysAgo(0, 15, 30), customerStatus: '待自取', pickupCode: '482913',
+    routeDTO: { msg: '已到达「武汉洪山自提点」，请凭取件码 482913 自取' },
+  },
 ];
 
 /* ---------- 地址簿 ---------- */
@@ -380,6 +392,26 @@ export function resolveDemo(url = '', method = 'GET', data = {}) {
     state.orders.unshift(order);
     commit();
     return { id: order.id, status: order.status, amount: order.amount };
+  }
+  // 自提核销（《108》§3.2.1 双因子：取件码 + 收件人手机号后 4 位，缺尾号后端直接 400）
+  // 放在通用 /mailing/{id} PUT 之前，否则 id 会被解析成 'verify'
+  if (path.includes('/mailing/') && path.endsWith('/pickup/verify') && m === 'PUT') {
+    const parts = path.split('/').filter(Boolean);
+    const id = parts[parts.length - 3];
+    const order = state.orders.find((o) => String(o.id) === id);
+    if (!order) return { success: false, msg: '订单不存在' };
+    const code = String((data && data.pickupCode) || '').trim();
+    const suffix = String((data && data.phoneSuffix) || '').trim();
+    if (!code) return { success: false, msg: '请输入取件码' };
+    if (suffix.length !== 4) return { success: false, msg: '请填写收件人手机号后 4 位' };
+    order.status = 10;
+    order.signStatus = 1;
+    // 核销后退出「待自取」派生档：清掉 customerStatus 与取件码，页面状态条才会切到已签收
+    order.customerStatus = null;
+    order.pickupCode = null;
+    order.routeDTO = { msg: '已到自提点自行取件' };
+    commit();
+    return { success: true };
   }
   if (path.includes('/mailing/') && m === 'PUT') {
     const id = String(path.split('/').pop() || '');
