@@ -4,12 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.itxinfei.logistics.optimizer.OptimizerTestFixtures;
 import com.itxinfei.logistics.optimizer.api.dto.SolveLoadPlanRequest;
 import com.itxinfei.logistics.optimizer.application.LoadPlanApplicationService;
+import com.itxinfei.logistics.optimizer.application.TerminalRouteApplicationService;
 import com.itxinfei.logistics.optimizer.config.OptimizerProperties;
 import com.itxinfei.logistics.optimizer.domain.EngineName;
 import com.itxinfei.logistics.optimizer.engine.LoadPlanPreparator;
 import com.itxinfei.logistics.optimizer.engine.LoadPlanResponseAssembler;
 import com.itxinfei.logistics.optimizer.engine.ortools.OrToolsLoadPlanEngine;
 import com.itxinfei.logistics.optimizer.engine.ortools.OrToolsRuntimeProbe;
+import com.itxinfei.logistics.optimizer.engine.ortools.OrToolsTerminalRouteEngine;
 import com.itxinfei.logistics.optimizer.engine.rule.RuleLoadPlanEngine;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,7 +44,8 @@ class LoadPlanControllerTest {
 
         mockMvc = MockMvcBuilders.standaloneSetup(
                         new EngineController(service),
-                        new LoadPlanController(service))
+                        new LoadPlanController(service,
+                                new TerminalRouteApplicationService(new OrToolsTerminalRouteEngine(probe))))
                 .setControllerAdvice(new OptimizerExceptionHandler())
                 .build();
     }
@@ -92,9 +95,19 @@ class LoadPlanControllerTest {
     }
 
     @Test
-    void shouldReturn501ForRouteSolve() throws Exception {
-        mockMvc.perform(post("/api/v1/optimizer/routes/solve"))
-                .andExpect(status().isNotImplemented())
-                .andExpect(jsonPath("$.code").value("NOT_IMPLEMENTED"));
+    void shouldReturn400WhenTerminalRouteMatrixMismatched() throws Exception {
+        String invalidRequest = """
+                {
+                  "tenantId": "tenant-001",
+                  "pointIds": ["A", "B"],
+                  "matrixMeters": [[0, 100]]
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/optimizer/routes/solve")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidRequest))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
 }

@@ -2,7 +2,10 @@ package com.itxinfei.logistics.optimizer.api;
 
 import com.itxinfei.logistics.optimizer.api.dto.LoadPlanSolveResponse;
 import com.itxinfei.logistics.optimizer.api.dto.SolveLoadPlanRequest;
+import com.itxinfei.logistics.optimizer.api.dto.SolveTerminalRouteRequest;
+import com.itxinfei.logistics.optimizer.api.dto.TerminalRouteSolveResponse;
 import com.itxinfei.logistics.optimizer.application.LoadPlanApplicationService;
+import com.itxinfei.logistics.optimizer.application.TerminalRouteApplicationService;
 import com.itxinfei.logistics.optimizer.domain.OptimizerUnsupportedException;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -17,9 +20,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class LoadPlanController {
 
     private final LoadPlanApplicationService applicationService;
+    private final TerminalRouteApplicationService terminalRouteApplicationService;
 
-    public LoadPlanController(LoadPlanApplicationService applicationService) {
+    public LoadPlanController(LoadPlanApplicationService applicationService,
+                              TerminalRouteApplicationService terminalRouteApplicationService) {
         this.applicationService = applicationService;
+        this.terminalRouteApplicationService = terminalRouteApplicationService;
     }
 
     @PostMapping("/load-plans/solve")
@@ -27,10 +33,15 @@ public class LoadPlanController {
         return applicationService.solveLoadPlan(request);
     }
 
+    /**
+     * 末端路径（TSP）求解（《109》§SPEC-3）。
+     *
+     * <p>无解/引擎不可用返回 {@code status=FAILED}（HTTP 200），由调用方降级本地贪心，
+     * 不让末端排线整体失败。</p>
+     */
     @PostMapping("/routes/solve")
-    @ResponseStatus(HttpStatus.NOT_IMPLEMENTED)
-    public void solveRoute() {
-        throw new OptimizerUnsupportedException("车辆路径/时间窗求解在容量配载试点稳定后开启");
+    public TerminalRouteSolveResponse solveTerminalRoute(@Valid @RequestBody SolveTerminalRouteRequest request) {
+        return terminalRouteApplicationService.solve(request);
     }
 
     @PostMapping("/schedules/solve")
