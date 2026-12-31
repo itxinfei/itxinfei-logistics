@@ -128,4 +128,12 @@ public interface DispatchOpsFeign {
     /** 路线历史版本（最近变更在前） */
     @GetMapping("/routePlan/{id}/versions")
     Result routePlanVersions(@PathVariable("id") Long id);
+
+    // ---------- 末端 TSP 重算（《109》§SPEC-3 / M3 缺口 6）----------
+    // 口径：与干线重算不同，末端改的是快递员手上取派件任务的执行顺序（route_seq），直接生效无需确认。
+
+    /** 手动重排某快递员的剩余末端路线 */
+    @PostMapping("/terminalRoute/recalculate")
+    Result terminalRouteRecalculate(@RequestParam("courierId") Long courierId,
+                                    @RequestParam(value = "reason", required = false) String reason);
 }

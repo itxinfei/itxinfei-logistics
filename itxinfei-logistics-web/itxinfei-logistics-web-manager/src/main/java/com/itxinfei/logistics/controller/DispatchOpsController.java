@@ -160,4 +160,25 @@ public class DispatchOpsController {
                           @RequestParam(value = "limit", required = false) Integer limit) {
         return dispatchOpsFeign.interveneRecords(orgId, limit);
     }
+
+    // ---------- 末端 TSP 重算（《109》§SPEC-3 / M3 缺口 6）----------
+
+    /**
+     * 手动重排某快递员的剩余末端停靠点。
+     *
+     * <p>与干线 {@link #routePlanRecalculate} 的区别：干线改机构级线路、要调度确认；
+     * 本端点改的是快递员手上取派件任务的执行顺序（work_pickup_dispatch_task.route_seq），
+     * 直接生效、无需确认，因此权限沿用 {@code dispatch:ops:rerun}。</p>
+     *
+     * @param courierId 快递员id（sys_user.id）
+     */
+    @Operation(summary = "手动重排某快递员的剩余末端路线")
+    @PostMapping("/terminalRoute/recalculate")
+    @SaCheckPermission("dispatch:ops:rerun")
+    public Result terminalRouteRecalculate(@RequestParam("courierId") Long courierId) {
+        if (courierId == null) {
+            return Result.error(400, "快递员id不能为空");
+        }
+        return dispatchOpsFeign.terminalRouteRecalculate(courierId, "MANUAL");
+    }
 }
