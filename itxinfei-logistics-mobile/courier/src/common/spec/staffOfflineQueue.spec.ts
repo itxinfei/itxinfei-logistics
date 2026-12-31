@@ -65,9 +65,26 @@ describe('容量上限', () => {
     expect(r.reason).toContain('5000')
   })
 
-  it('GPS_REPORT 不受容量限制', () => {
-    expect(checkCapacity('GPS_REPORT')).toBe(true)
+  it('INBOUND_ARRIVE 独立容量档 2000，满额拒绝入队并提示去同步', () => {
+    expect(CAPACITY_LIMITS.INBOUND_ARRIVE).toBe(2000)
+    seed(Array.from({ length: 2000 }, (_, n) => ({ orderNo: `IN${n}`, opType: 'INBOUND_ARRIVE' as const, synced: 0 as const })))
+    expect(checkCapacity('INBOUND_ARRIVE')).toBe(false)
+    const r = enqueue({
+      opType: 'INBOUND_ARRIVE',
+      orderNo: 'IN9999',
+      bizId: '9999',
+      payload: { orderId: '9999' },
+      photoPaths: [],
+      sizeBytes: 0,
+    })
+    expect(r.ok).toBe(false)
+    expect(r.reason).toContain('2000')
+    // 两类各自计数：核销档不受入库档占满影响
+    expect(checkCapacity('PICKUP_VERIFY')).toBe(true)
   })
+
+  it('GPS_REPORT 不受容量限制', () => {
+    expect(checkCapacity('GPS_REPORT')).toBe(true)  })
 })
 
 describe('失败重试与转人工', () => {

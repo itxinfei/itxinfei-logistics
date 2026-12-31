@@ -129,6 +129,69 @@ public class PickupDispatchTaskController {
     }
 
     /**
+     * 快递员当前剩余末端停靠点（《109》末端 TSP）。
+     *
+     * <p>内部端点：供 netty 偏离检测与 dispatch TerminalRouteSolver 读计划顺序，
+     * 无登录态校验但走 Same-Token（与 {@code /transport-task/internal/**} 同惯例）。
+     * 返回顺序＝库内 {@code route_seq} 计划顺序，未排线的任务排在最后。</p>
+     *
+     * @param courierId 快递员id（sys_user.id）
+     * @return 剩余停靠点（含网点坐标，未维护坐标为 null）
+     */
+    @Operation(summary = "快递员剩余末端停靠点（内部）")
+    @GetMapping("/internal/courier-route")
+    public List<CourierRoutePointDTO> courierRoutePoints(@RequestParam("courierId") Long courierId) {
+        return taskPickupDispatchService.listCourierRoutePoints(courierId);
+    }
+
+    /**
+     * 入自提点：把派件任务置「已完成 + 已入自提点」（内部，幂等）。
+     *
+     * <p>内部端点，供 auth 的网点离线同步（《110》§2.2 INBOUND_ARRIVE）在恢复网络后
+     * 补齐快递员端在线编排的第二步——在线走 {@code CourierController#pickupArrive}，
+     * 那一步是「oms 写 pickup_arrive_time」+「work 置任务 COMPLETED / sign_status=已入自提点」，
+     * 离线同步只做第一步会造成「已入库但任务没完成」的假成功，故这里补上第二步。
+     * 无登录态校验但走 Same-Token（与 {@code /internal/courier-route} 同惯例）。</p>
+     *
+     * <p>幂等口径：已置过（COMPLETED + PICKUP_ARRIVED）直接返回成功，便于离线重试；
+     * 任务已取消则拒绝，不把取消的任务改活。</p>
+     *
+     * @param id 派件任务id
+     */
+    @Operation(summary = "入自提点：派件任务置完成（内部，幂等）")
+    @PutMapping("/internal/{id}/pickup-arrived")
+    public Result pickupArrived(@PathVariable("id") Long id) {
+        TaskPickupDispatch task = taskPickupDispatchService.getById(id);
+        if (task == null) {
+            return Result.error(400, "派件任务不存在");
+        }
+        if (PickupDispatchTaskStatus.CANCELLED.getCode().equals(task.getStatus())) {
+            return Result.error(400, "任务已取消，无法入自提点");
+        }
+        if (PickupDispatchTaskStatus.COMPLETED.getCode().equals(task.getStatus())) {
+            if (PickupDispatchTaskSignStatus.PICKUP_ARRIVED.getCode().equals(task.getSignStatus())) {
+                // 幂等：离线重试不重复写
+                return Result.ok();
+            }
+            // 已完成但不是「已入自提点」（如已妥投/拒收/部分签收）：绝不能把签收状态改写成 3
+            return Result.error(400, "任务已完成（签收状态非已入自提点），请勿重复入自提点");
+        }
+        TaskPickupDispatch update = new TaskPickupDispatch();
+        update.setId(id);
+        update.setStatus(PickupDispatchTaskStatus.COMPLETED.getCode());
+        update.setSignStatus(PickupDispatchTaskSignStatus.PICKUP_ARRIVED.getCode());
+        update.setActualEndTime(LocalDateTime.now());
+        update.setConfirmTime(LocalDateTime.now());
+        boolean ok = taskPickupDispatchService.updateById(update);
+        if (!ok) {
+            log.error("入自提点（内部）失败：派件任务更新未生效 taskId={}", id);
+            return Result.error(500, "派件任务更新失败");
+        }
+        log.info("入自提点（内部）成功 taskId={}", id);
+        return Result.ok();
+    }
+
+    /**
      * 根据id获取取派件任务信息
      *
      * @param id 任务Id

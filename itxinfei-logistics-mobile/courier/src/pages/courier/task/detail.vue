@@ -163,6 +163,7 @@ import {
 import { taskStatusView, taskTypeView } from '@/common/constants'
 import { maskName, maskPhone } from '@/common/utils/desensitive'
 import { submitPickupVerify } from '@/common/utils/pickup-verify'
+import { submitInboundArrive } from '@/common/utils/inbound-arrive'
 import { parseScanResult, feedbackScan } from '@shared/scan/scan-code'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 
@@ -345,6 +346,9 @@ function goWarehousing() {
 }
 
 // 入自提点（VLG-03）：确认后调 BFF 编排端点，成功后刷新详情隐藏入口
+// 《110》§2.2 补齐（2026-12-31）：断网或网络类失败时转 staff 离线队列（INBOUND_ARRIVE），
+// 由后端恢复网络后做与在线相同的两步（oms 写入库时间 + work 任务置完成），两步都幂等、重放安全。
+// 业务类失败（如支付未结清、任务已取消）不进队列，直接提示，避免把确定失败的条目反复重试。
 function handlePickupArrive() {
   const d = detail.value
   if (!d) return
@@ -353,12 +357,35 @@ function handlePickupArrive() {
     content: '确认该包裹已送达自提点并交接入库吗？',
     success: async (res) => {
       if (!res.confirm) return
+      const orderNo = d.orderNumber || ''
+      const queueOffline = async () => {
+        const q = await submitInboundArrive({ orderId: orderNo, orderNo })
+        if (q.queued) {
+          uni.showToast({ title: q.message, icon: 'none' })
+          return true
+        }
+        errorMsg.value = q.message || '入自提点操作失败，请重试'
+        return false
+      }
+      // 断网：不白等超时，直接入队
+      const connected = await new Promise<boolean>((resolve) => {
+        uni.getNetworkType({
+          success: (r: any) => resolve(r?.networkType !== 'none'),
+          fail: () => resolve(false),
+        })
+      })
+      if (!connected) {
+        await queueOffline()
+        return
+      }
       try {
         await pickupArrive(d.tranOrderId || id.value, d.pickupOrgId || '')
         uni.showToast({ title: '已入自提点', icon: 'success' })
         loadDetail()
       } catch (e) {
-        errorMsg.value = '入自提点操作失败，请重试'
+        // 在线调用失败：网络不可达/超时也转队列（幂等可重放）；业务拒绝按队列预检拒收，不改状态
+        const queued = await queueOffline()
+        if (!queued) return
       }
     },
   })

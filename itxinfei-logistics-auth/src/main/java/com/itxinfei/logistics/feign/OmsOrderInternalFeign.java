@@ -29,4 +29,16 @@ public interface OmsOrderInternalFeign {
      */
     @PutMapping("/{id}/pickup/verify")
     Result pickupVerify(@PathVariable("id") String id, @RequestBody Map<String, String> body);
+
+    /**
+     * 入自提点标记：写 {@code pickup_arrive_time / pickup_operator_id}，订单状态不推进；幂等。
+     *
+     * <p>对应 work 侧在线「入自提点」的第一步（第二步见
+     * {@link WorkPickupDispatchInternalFeign#pickupArrived(Long)}）。</p>
+     *
+     * @param id   订单主键（明文数字串）
+     * @param body {@code operatorId} 操作人（登录用户ID）
+     */
+    @PutMapping("/{id}/pickup/arrive")
+    Result pickupArrive(@PathVariable("id") String id, @RequestBody Map<String, String> body);
 }

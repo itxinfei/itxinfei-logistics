@@ -12,15 +12,20 @@
 /** 队列存储键 */
 export const STAFF_OFFLINE_QUEUE_KEY = 'itxinfei_logistics_staff_offline_queue'
 
-/** 四类离线操作（与后端 /api/staff/outlet/offline-sync 的 opType 契约一致） */
+/** 五类离线操作（与后端 /api/staff/outlet/offline-sync 的 opType 契约一致）
+ *
+ *  INBOUND_ARRIVE（《110》§2.2 Q-V18 补齐，2026-12-31）：网点入库/入自提点。
+ *  后端两步都做——oms 写入库时间 + work 把派件任务置完成，与在线入库同口径。 */
 export type StaffOfflineOpType =
   | 'PICKUP_VERIFY'
+  | 'INBOUND_ARRIVE'
   | 'DISPATCH_DRAG'
   | 'PHOTO_UPLOAD'
   | 'GPS_REPORT'
 
 export const STAFF_OP_TYPES: StaffOfflineOpType[] = [
   'PICKUP_VERIFY',
+  'INBOUND_ARRIVE',
   'DISPATCH_DRAG',
   'PHOTO_UPLOAD',
   'GPS_REPORT',
@@ -49,6 +54,7 @@ export interface StaffOfflineItem {
 /** 各类型独立容量上限（《110》§2.4.1；GPS_REPORT 被动上报不设限） */
 export const CAPACITY_LIMITS: Record<StaffOfflineOpType, number> = {
   PICKUP_VERIFY: 5000,
+  INBOUND_ARRIVE: 2000,
   DISPATCH_DRAG: 2000,
   PHOTO_UPLOAD: 2000,
   GPS_REPORT: Number.POSITIVE_INFINITY,
@@ -268,6 +274,7 @@ export function takeSyncable(limitPerType = 100): StaffOfflineItem[] {
 
 const OP_TYPE_LABELS: Record<StaffOfflineOpType, string> = {
   PICKUP_VERIFY: '核销',
+  INBOUND_ARRIVE: '入库',
   DISPATCH_DRAG: '派单',
   PHOTO_UPLOAD: '照片',
   GPS_REPORT: '定位',
