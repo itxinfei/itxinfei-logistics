@@ -179,7 +179,7 @@ public class DispatchOpsController {
         if (courierId == null) {
             return Result.error(400, "快递员id不能为空");
         }
-        return dispatchOpsFeign.terminalRouteRecalculate(courierId, "MANUAL");
+        return Result.ok().put("data", dispatchOpsFeign.terminalRouteRecalculate(courierId, "MANUAL"));
     }
 
     @Operation(summary = "查某快递员的当前末端路线（按顺序）")
@@ -189,6 +189,6 @@ public class DispatchOpsController {
         if (courierId == null) {
             return Result.error(400, "快递员id不能为空");
         }
-        return dispatchOpsFeign.terminalRouteToday(courierId);
+        return Result.ok().put("data", dispatchOpsFeign.terminalRouteToday(courierId));
     }
 }

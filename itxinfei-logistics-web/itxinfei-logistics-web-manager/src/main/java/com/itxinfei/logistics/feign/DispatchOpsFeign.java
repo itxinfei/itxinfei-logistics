@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -132,18 +133,24 @@ public interface DispatchOpsFeign {
     // ---------- 末端 TSP 重算（《109》§SPEC-3 / M3 缺口 6）----------
     // 口径：与干线重算不同，末端改的是快递员手上取派件任务的执行顺序（route_seq），直接生效无需确认。
 
-    /** 手动重排某快递员的剩余末端路线 */
+    /**
+     * 手动重排某快递员的剩余末端路线。
+     *
+     * <p>dispatch 侧 {@code TerminalRouteController#recalculate} 返回裸 {@code TerminalRouteResult}
+     * （非 {@code Result}），这里用 Map 接住、由控制器统一包成 {@code Result.ok().put("data", ...)}，
+     * 口径同 {@link #logPage}——直接用 {@code Result} 解码会因缺 code/msg 得到空壳。</p>
+     */
     @PostMapping("/terminalRoute/recalculate")
-    Result terminalRouteRecalculate(@RequestParam("courierId") Long courierId,
-                                    @RequestParam(value = "reason", required = false) String reason);
+    Map<String, Object> terminalRouteRecalculate(@RequestParam("courierId") Long courierId,
+                                                 @RequestParam(value = "reason", required = false) String reason);
 
     /**
      * 查某快递员当前末端路线（按 route_seq 升序）。
      *
-     * <p>dispatch 侧 {@code TerminalRouteController#todayRoute} 返回裸 List，
-     * 这里用 {@code Result} 接住由控制器统一包装，与同组其它端点一致，
-     * 避免前端拦截器读不到 {@code code} 把正常响应当失败。</p>
+     * <p>dispatch 侧 {@code TerminalRouteController#todayRoute} 返回裸 {@code List<CourierRoutePointDTO>}
+     * （顶层是 JSON 数组），这里必须用 List 接住；声明成 {@code Result} 会在解码时报
+     * {@code Cannot deserialize value of type Result from Array value}，BFF 侧直接 500。</p>
      */
     @GetMapping("/terminalRoute/today")
-    Result terminalRouteToday(@RequestParam("courierId") Long courierId);
+    List<Map<String, Object>> terminalRouteToday(@RequestParam("courierId") Long courierId);
 }
