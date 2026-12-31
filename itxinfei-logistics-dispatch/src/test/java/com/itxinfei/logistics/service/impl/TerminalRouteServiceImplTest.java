@@ -1,0 +1,187 @@
+/**
+ * 作者：心飞为你飞
+ * 主页：https://gitee.com/itxinfei
+ * 仓库：https://gitee.com/itxinfei/itxinfei-logistics.git
+ * 描述：末端路径（TSP）重算服务测试
+ */
+package com.itxinfei.logistics.service.impl;
+
+import com.itxinfei.logistics.common.geo.BaiduGeoClient;
+import com.itxinfei.logistics.DTO.CourierRoutePointDTO;
+import com.itxinfei.logistics.DTO.OptimizerTerminalRouteResponse;
+import com.itxinfei.logistics.DTO.TerminalRoutePlanPointDTO;
+import com.itxinfei.logistics.DTO.TerminalRouteResult;
+import com.itxinfei.logistics.enums.TerminalRouteStatus;
+import com.itxinfei.logistics.feign.OptimizerTerminalRouteFeign;
+import com.itxinfei.logistics.feign.WorkCourierRouteFeign;
+import com.itxinfei.logistics.metrics.TerminalRouteMetrics;
+import com.itxinfei.logistics.service.ITerminalRouteService;
+import com.itxinfei.logistics.service.TerminalRouteSolver;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * 锁三件事：optimizer 失败必须降级本地贪心且仍回写；点数不足不得写库；
+ * optimizer 成功时必须采用它给出的顺序（不能自作主张再排一遍）。
+ *
+ * @author itxinfei
+ * @since 2026-12-31
+ */
+@DisplayName("末端路径重算")
+class TerminalRouteServiceImplTest {
+
+    private WorkCourierRouteFeign workFeign;
+    private OptimizerTerminalRouteFeign optimizerFeign;
+    private TerminalRouteServiceImpl service;
+
+    @BeforeEach
+    void setUp() {
+        workFeign = mock(WorkCourierRouteFeign.class);
+        optimizerFeign = mock(OptimizerTerminalRouteFeign.class);
+        BaiduGeoClient geoClient = mock(BaiduGeoClient.class);
+        // 百度一律返回 null → 矩阵走直线概算，测试不依赖外部服务
+        when(geoClient.drivingDistance(any(), any())).thenReturn(null);
+
+        service = new TerminalRouteServiceImpl();
+        ReflectionTestUtils.setField(service, "workCourierRouteFeign", workFeign);
+        ReflectionTestUtils.setField(service, "optimizerTerminalRouteFeign", optimizerFeign);
+        ReflectionTestUtils.setField(service, "terminalRouteSolver", new TerminalRouteSolver());
+        ReflectionTestUtils.setField(service, "baiduGeoClient", geoClient);
+        ReflectionTestUtils.setField(service, "terminalRouteMetrics",
+                new TerminalRouteMetrics(new SimpleMeterRegistry()));
+    }
+
+    @Test
+    @DisplayName("optimizer 返回 FAILED 时降级本地贪心，仍然完成回写")
+    void shouldFallbackToLocalGreedyWhenOptimizerFailed() {
+        when(workFeign.listCourierRoutePoints(7L)).thenReturn(points());
+        when(optimizerFeign.solveTerminalRoute(any()))
+                .thenReturn(new OptimizerTerminalRouteResponse("r1", "0", List.of(), 0L,
+                        "OR_TOOLS", "FAILED", "native lib unavailable", null, 1L));
+        when(workFeign.saveCourierRoutePlan(anyLong(), any())).thenReturn(3);
+
+        TerminalRouteResult result = service.recalculate(7L, ITerminalRouteService.REASON_MANUAL);
+
+        assertEquals(TerminalRouteStatus.SOLVED, result.getStatus());
+        assertEquals("LOCAL_GREEDY", result.getEngine());
+        assertEquals(TerminalRouteSolver.ALGORITHM_GREEDY_2OPT, result.getAlgorithm());
+        assertEquals(3, result.getSolvedPoints());
+        assertEquals(3, result.getUpdatedTasks());
+
+        List<TerminalRoutePlanPointDTO> plan = capturePlan();
+        assertEquals(3, plan.size());
+        // seq 必须从 1 连续编号，且每个任务只出现一次
+        assertEquals(List.of(1, 2, 3), plan.stream().map(TerminalRoutePlanPointDTO::getSeq).sorted().toList());
+        assertEquals(3, plan.stream().map(TerminalRoutePlanPointDTO::getTaskId).distinct().count());
+        assertTrue(plan.stream().allMatch(p -> p.getPlannedArriveTime() != null));
+    }
+
+    @Test
+    @DisplayName("带坐标的点不足 2 个时不写库")
+    void shouldSkipWhenNotEnoughCoordinates() {
+        List<CourierRoutePointDTO> onlyOne = new ArrayList<>();
+        onlyOne.add(point(11L, "116.40", "39.90"));
+        when(workFeign.listCourierRoutePoints(8L)).thenReturn(onlyOne);
+
+        TerminalRouteResult result = service.recalculate(8L, ITerminalRouteService.REASON_DEVIATE);
+
+        assertEquals(TerminalRouteStatus.NOT_ENOUGH_POINTS, result.getStatus());
+        verify(workFeign, never()).saveCourierRoutePlan(anyLong(), any());
+        verify(optimizerFeign, never()).solveTerminalRoute(any());
+    }
+
+    @Test
+    @DisplayName("optimizer 成功时按它的顺序回写")
+    void shouldUseOptimizerOrderWhenSolved() {
+        when(workFeign.listCourierRoutePoints(9L)).thenReturn(points());
+        // 故意给一个非直觉顺序，验证 dispatch 不自己再排一遍
+        when(optimizerFeign.solveTerminalRoute(any()))
+                .thenReturn(new OptimizerTerminalRouteResponse("r2", "0", List.of(0, 2, 1), 8L,
+                        "OR_TOOLS", "SOLVED", "ok", 4, 12L));
+        when(workFeign.saveCourierRoutePlan(anyLong(), any())).thenReturn(3);
+
+        TerminalRouteResult result = service.recalculate(9L, ITerminalRouteService.REASON_MANUAL);
+
+        assertEquals(TerminalRouteStatus.SOLVED, result.getStatus());
+        assertEquals("OR_TOOLS", result.getEngine());
+        assertEquals(8L, result.getTotalMeters());
+
+        List<TerminalRoutePlanPointDTO> plan = capturePlan();
+        // points() 顺序为 task 11/22/33，optimizer 给出下标 [0,2,1] → 11→1、33→2、22→3
+        assertEquals(11L, taskIdOfSeq(plan, 1));
+        assertEquals(33L, taskIdOfSeq(plan, 2));
+        assertEquals(22L, taskIdOfSeq(plan, 3));
+    }
+
+    @Test
+    @DisplayName("optimizer 调用抛异常同样降级，不把异常抛给触发方")
+    void shouldSwallowOptimizerException() {
+        when(workFeign.listCourierRoutePoints(10L)).thenReturn(points());
+        when(optimizerFeign.solveTerminalRoute(any())).thenThrow(new RuntimeException("connection refused"));
+        when(workFeign.saveCourierRoutePlan(anyLong(), any())).thenReturn(3);
+
+        TerminalRouteResult result = service.recalculate(10L, ITerminalRouteService.REASON_DEVIATE);
+
+        assertEquals(TerminalRouteStatus.SOLVED, result.getStatus());
+        assertEquals("LOCAL_GREEDY", result.getEngine());
+    }
+
+    @Test
+    @DisplayName("courierId 为空直接失败，不发起任何远程调用")
+    void shouldFailFastOnBlankCourier() {
+        TerminalRouteResult result = service.recalculate(null, ITerminalRouteService.REASON_MANUAL);
+
+        assertEquals(TerminalRouteStatus.FAILED, result.getStatus());
+        assertNull(result.getCourierId());
+        verify(workFeign, never()).listCourierRoutePoints(any());
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<TerminalRoutePlanPointDTO> capturePlan() {
+        ArgumentCaptor<List<TerminalRoutePlanPointDTO>> captor = ArgumentCaptor.forClass(List.class);
+        verify(workFeign).saveCourierRoutePlan(anyLong(), captor.capture());
+        return captor.getValue();
+    }
+
+    private Long taskIdOfSeq(List<TerminalRoutePlanPointDTO> plan, int seq) {
+        return plan.stream()
+                .filter(p -> p.getSeq() == seq)
+                .findFirst()
+                .orElseThrow()
+                .getTaskId();
+    }
+
+    /** 三角形三个停靠点：A(116.40,39.90) B(116.40,39.93) C(116.44,39.90) */
+    private List<CourierRoutePointDTO> points() {
+        List<CourierRoutePointDTO> points = new ArrayList<>();
+        points.add(point(11L, "116.40", "39.90"));
+        points.add(point(22L, "116.40", "39.93"));
+        points.add(point(33L, "116.44", "39.90"));
+        return points;
+    }
+
+    private CourierRoutePointDTO point(Long taskId, String lng, String lat) {
+        CourierRoutePointDTO dto = new CourierRoutePointDTO();
+        dto.setTaskId(taskId);
+        dto.setLng(lng);
+        dto.setLat(lat);
+        return dto;
+    }
+}
