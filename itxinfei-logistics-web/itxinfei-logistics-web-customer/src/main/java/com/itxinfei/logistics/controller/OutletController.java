@@ -17,8 +17,10 @@ import java.util.List;
 /**
  * 客户端自提到件（A-6 /《108》§4.2）
  *
- * <p>「我的到件」归属字段统一 {@code oms_order.pickup_org_id}；自提点由服务端按当前登录会员
- * 最近一笔自提点订单反查，前端不传 orgId（2026-12-28 拍板，防任意 orgId 越权）。</p>
+ * <p>「我的到件」按<b>当前登录会员</b>过滤（{@code oms_order.member_id} + {@code delivery_mode=2} +
+ * {@code pickup_arrive_time} 非空），前端不传 orgId 与会员号（2026-12-31 安全订正：
+ * 2026-12-28 的「反查最近一笔订单所属网点后返回该网点全部到件」会把同网点其他客户的
+ * 收件人手机号与取件码一并下发，双因子全暴露，已废弃）。</p>
  *
  * @author itxinfei
  * @since 2026-12-28

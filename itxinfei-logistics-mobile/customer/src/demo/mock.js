@@ -178,6 +178,18 @@ const SEED_ORDERS = [
     pickupArriveTime: daysAgo(0, 15, 30), customerStatus: '待自取', pickupCode: '482913',
     routeDTO: { msg: '已到达「武汉洪山自提点」，请凭取件码 482913 自取' },
   },
+  // 已取件档样本（《108》§3.2.1）：同自提点，核销后 status=10、pickup_verify_time 有值、取件码已清
+  {
+    id: 'ITXINFEI202612290010', tranOrderId: 'YD202612290010', status: 10, amount: 39, paymentMethod: 1,
+    senderFullAddress: '湖北省武汉市江汉区解放大道 1168 号 中环大厦 18 层',
+    receiverFullAddress: '湖北省武汉市洪山区珞喻路 1037 号 华中科技大学东区 3 栋 502',
+    receiverName: '演示用户', receiverPhone: '138****8000', senderName: '演示用户', senderPhone: '138****8000',
+    createTime: daysAgo(2, 10, 15), planPickUpTime: daysAgo(2, 15, 0), actualDispathedTime: daysAgo(1, 9, 40), cancelTime: null,
+    orderType: 1, pickupType: 2, deliveryMode: 2, weight: 2.4, volume: 0.02, goodsName: '鞋服',
+    pickupArriveTime: daysAgo(1, 11, 20), pickupVerifyTime: daysAgo(1, 18, 5), pickupVerifyMethod: 'PICKUP_CODE_PHONE',
+    signStatus: 1, signRemark: '本人凭取件码 + 手机尾号到自提点自取',
+    routeDTO: { msg: '已签收，签收人：本人自提' },
+  },
 ];
 
 /* ---------- 地址簿 ---------- */
@@ -306,6 +318,23 @@ export function resolveDemo(url = '', method = 'GET', data = {}) {
   // 用户
   if (path.includes('/user/profile')) {
     return { ...USER, phone: USER.mobile, idCardMasked: '4201**********1234', level: '普通会员', balance: 128.5, couponCount: 3, points: 860 };
+  }
+
+  // 自提到件（《108》§4.2 A-6「我的到件」）
+  // 服务端按登录会员 + 自提点自取 + 已入库过滤；演示集只有单会员，等价于按 deliveryMode=2 过滤。
+  // statusList 口径与后端一致：8/9=待取件（入库不推进订单状态）、10=已取件（核销后推进）。
+  if (path.includes('/outlet/arrivals')) {
+    const sl = String((data && data.statusList) || '')
+      .split(',')
+      .map((n) => Number(n))
+      .filter((n) => !Number.isNaN(n) && n > 0);
+    let rows = state.orders.filter((o) => o.deliveryMode === 2 && o.pickupArriveTime);
+    if (sl.length) rows = rows.filter((o) => sl.indexOf(o.status) >= 0);
+    // 后端 DTO 字段是 orderId / orderNo；演示集内部用 id / tranOrderId 存，出参补一层映射
+    return pageOf(
+      rows.map((o) => ({ ...o, orderId: o.id, orderNo: o.orderNo || o.tranOrderId })),
+      data
+    );
   }
 
   // 运单

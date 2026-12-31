@@ -66,6 +66,14 @@
 			}
 		},
 		{
+			"path": "pages/customer/outlet/arrivals",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "我的到件",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
 			"path": "pages/customer/waybill/detail",
 			"style": {
 				"navigationStyle": "custom",

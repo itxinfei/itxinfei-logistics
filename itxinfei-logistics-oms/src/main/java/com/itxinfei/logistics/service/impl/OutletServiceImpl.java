@@ -160,22 +160,29 @@ public class OutletServiceImpl implements IOutletService {
         if (mid == null) {
             throw new XfException("会员ID格式错误");
         }
-        // 最近一笔未核销的自提点订单即视为该客户的当前自提点（2026-12-28 拍板）
-        Order latest = orderMapper.selectOne(new LambdaQueryWrapper<Order>()
-                .eq(Order::getMemberId, mid)
+        // 2026-12-31 安全订正：直接按「本人 + 自提点自取」过滤。
+        // 原实现先反查会员最近一笔未核销订单的 pickup_org_id，再按网点返回该网点全部到件，
+        // 会把同网点其他客户的 receiver_phone 与 pickup_code 明文下发（双因子全部泄露、可冒领），
+        // 且订单核销后状态推进到 10 即反查不到、自己的取件记录反而消失。
+        Page<Order> iPage = new Page<>(PageQuery.normalizePage(page, pageSize),
+                PageQuery.normalizeSize(page, pageSize));
+        LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Order::getMemberId, mid)
                 .eq(Order::getDeliveryMode, OrderDeliveryMode.PICKUP_POINT_SELF_PICK.getCode())
-                .in(Order::getStatus, OrderStatus.TO_BE_DISPATCHED.getCode(),
-                        OrderStatus.DISPATCHING.getCode())
-                .isNotNull(Order::getPickupOrgId)
-                .orderByDesc(Order::getPickupArriveTime)
-                .last("limit 1"));
-        if (latest == null || latest.getPickupOrgId() == null) {
-            Page<OutletArrivalDTO> empty = new Page<>(PageQuery.normalizePage(page, pageSize),
-                    PageQuery.normalizeSize(page, pageSize), 0);
-            empty.setRecords(new ArrayList<>());
-            return empty;
+                .isNotNull(Order::getPickupArriveTime);
+        if (statusList != null && !statusList.isEmpty()) {
+            wrapper.in(Order::getStatus, statusList);
         }
-        return arrivals(latest.getPickupOrgId(), statusList, page, pageSize);
+        wrapper.orderByDesc(Order::getPickupArriveTime);
+        IPage<Order> result = orderMapper.selectPage(iPage, wrapper);
+
+        List<OutletArrivalDTO> items = new ArrayList<>(result.getRecords().size());
+        for (Order order : result.getRecords()) {
+            items.add(toArrival(order));
+        }
+        Page<OutletArrivalDTO> out = new Page<>(result.getCurrent(), result.getSize(), result.getTotal());
+        out.setRecords(items);
+        return out;
     }
 
     @Override

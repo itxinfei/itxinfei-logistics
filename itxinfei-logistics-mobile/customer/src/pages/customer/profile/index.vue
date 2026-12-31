@@ -87,6 +87,8 @@ const goStatement = () => uni.navigateTo({ url: '/pages/customer/statement/list'
 // 发票列表同为普通页面；入口放「我的」菜单，避免改动 portal 三宫格布局
 const goInvoice = () => uni.navigateTo({ url: '/pages/customer/invoice/list' });
 const goAgency = () => uni.navigateTo({ url: '/pages/customer/agency/list' });
+// 「我的到件」：《108》§4.2 A-6，自提点到件 + 取件码核销入口（BFF /web-customer/outlet/arrivals）
+const goArrivals = () => uni.navigateTo({ url: '/pages/customer/outlet/arrivals' });
 const goAbout = () => uni.showToast({ title: '心飞物流 v1.0', icon: 'none' });
 const goService = () => uni.navigateTo({ url: '/pages/customer/complaint/list' });
 
@@ -96,6 +98,7 @@ const menuGroups = [
     title: '寄件服务',
     items: [
       { text: '我的运单', icon: 'order', click: goMailingList },
+      { text: '我的到件', icon: 'shopping-cart', click: goArrivals },
       { text: '我的账单', icon: 'rmb', click: goStatement },
       { text: '我的发票', icon: 'file-text', click: goInvoice },
       { text: '网点查询', icon: 'map', click: goAgency },
