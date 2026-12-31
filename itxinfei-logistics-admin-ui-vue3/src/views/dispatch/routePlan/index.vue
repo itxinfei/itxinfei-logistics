@@ -418,7 +418,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Plus, Refresh } from "@element-plus/icons-vue";
 import DispatchAPI, { type DispatchOrderPoint } from "@/api/dispatch";
@@ -433,6 +433,7 @@ import DispatchOpsAPI, {
   type RouteRecalcResult,
   type RouteVersionRow,
 } from "@/api/dispatch-ops";
+import { onRouteUpdated } from "@/stores/vehicleLocation";
 
 defineOptions({ name: "DispatchRoutePlan" });
 
@@ -783,6 +784,23 @@ async function handleWithdraw(row: RoutePlanRow) {
 }
 
 onMounted(loadPlans);
+
+/** 取消 route_updated 订阅（页面卸载时；SSE 连接由全局实时推送单例持有，不随页面关闭） */
+let offRouteUpdated: (() => void) | null = null;
+
+// 路线改道帧（M3《113》§SPEC-3.2.1）：收到生效帧即刷新列表，省去手动「刷新」。
+// 轻提示由主布局统一弹，这里只负责数据刷新。
+onMounted(() => {
+  offRouteUpdated = onRouteUpdated((frame) => {
+    if (!frame || frame.routeVersion == null) return;
+    void loadPlans();
+  });
+});
+
+onUnmounted(() => {
+  offRouteUpdated?.();
+  offRouteUpdated = null;
+});
 </script>
 
 <style scoped>

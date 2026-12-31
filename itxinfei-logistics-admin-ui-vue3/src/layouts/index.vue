@@ -15,11 +15,15 @@ import TopLayout from "./modes/TopLayout.vue";
 import MixLayout from "./modes/MixLayout.vue";
 import DoubleLayout from "./modes/DoubleLayout.vue";
 import Settings from "./components/LayoutSettings.vue";
+import { useRouteUpdatedNotice } from "./composables/useRouteUpdatedNotice";
 
 const route = useRoute();
 const { currentLayout, showSettings } = useLayout();
 
 useLayoutDevice();
+
+// 路线改道实时提示（M3《113》§SPEC-3.2.1）：登录后全局接入 route_updated 帧
+useRouteUpdatedNotice();
 
 const currentLayoutComponent = computed(() => {
   const override = route.meta?.layout as LayoutMode | undefined;

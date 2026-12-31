@@ -30,6 +30,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.ObjectMapper;
 
@@ -69,6 +70,7 @@ public class RouteRecalculationServiceImplTest {
     private IRoutePlanService routePlanService;
     private IRoutePlanVersionHistoryService versionHistoryService;
     private IEventOutboxService eventOutboxService;
+    private ApplicationEventPublisher eventPublisher;
     private TransportLineFeign transportLineFeign;
     private DriverRouteNotifyService driverRouteNotifyService;
     private RouteRecalcMetrics routeRecalcMetrics;
@@ -86,6 +88,7 @@ public class RouteRecalculationServiceImplTest {
         routePlanService = mock(IRoutePlanService.class);
         versionHistoryService = mock(IRoutePlanVersionHistoryService.class);
         eventOutboxService = mock(IEventOutboxService.class);
+        eventPublisher = mock(ApplicationEventPublisher.class);
         transportLineFeign = mock(TransportLineFeign.class);
         driverRouteNotifyService = mock(DriverRouteNotifyService.class);
         routeRecalcMetrics = mock(RouteRecalcMetrics.class);
@@ -99,6 +102,7 @@ public class RouteRecalculationServiceImplTest {
         ReflectionTestUtils.setField(service, "routePlanService", routePlanService);
         ReflectionTestUtils.setField(service, "versionHistoryService", versionHistoryService);
         ReflectionTestUtils.setField(service, "eventOutboxService", eventOutboxService);
+        ReflectionTestUtils.setField(service, "eventPublisher", eventPublisher);
         ReflectionTestUtils.setField(service, "transportLineFeign", transportLineFeign);
         ReflectionTestUtils.setField(service, "driverRouteNotifyService", driverRouteNotifyService);
         ReflectionTestUtils.setField(service, "routeRecalcMetrics", routeRecalcMetrics);
@@ -360,6 +364,13 @@ public class RouteRecalculationServiceImplTest {
         EventPublishCmd cmd = cmdCaptor.getValue();
         assertEquals(RouteRecalculatedEvent.EVENT_TYPE, cmd.getEventType());
         assertEquals("{\"routePlanId\":100,\"newLineId\":501}", cmd.getPayload());
+
+        // 进程内出口（单体版本地监听推 SSE）与 outbox 同步发出
+        ArgumentCaptor<RouteRecalculatedEvent> eventCaptor =
+                ArgumentCaptor.forClass(RouteRecalculatedEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertEquals(PLAN_ID, eventCaptor.getValue().getRoutePlanId());
+        assertEquals(Integer.valueOf(2), eventCaptor.getValue().getRouteVersion());
     }
 
     private RoutePlanEntity assignedPlan() {

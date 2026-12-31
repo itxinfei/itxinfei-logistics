@@ -4,13 +4,16 @@ import request from "@/utils/request";
 import { wgs84ToBd09 } from "@/utils/baidu-map";
 
 /**
- * 实时车辆位置单例 store（《89》§3.1 / §3.3.1；《134》AC-2）
+ * 实时推送单例 store（《89》§3.1 / §3.3.1；《134》AC-2；M3《113》§SPEC-3.2.1）
  *
- * - 单例 EventSource 订阅 BFF SSE 业务帧（event: gps），短 token 经
+ * - 单例 EventSource 订阅 BFF SSE 业务帧，短 token 经
  *   GET /api/manager/stream-manager/gps/token 换取，5 分钟过期前由重连自动重签；
- * - 按 truckId 维护最新位置 Map；500ms 窗口聚合由后端 GpsSseBroadcaster 完成；
+ * - 帧一：{@code event: gps} —— 按 truckId 维护最新位置 Map，500ms 窗口聚合由后端
+ *   GpsSseBroadcaster 完成；
+ * - 帧二：{@code event: route_updated} —— 路线重算生效，供管理端页面订阅后刷新；
  * - SSE 不可用/连续失败时自动切 10s 轮询 GET /api/gps/latest-batch 兜底；
- * - 两端（调度工作台 / 运输看板）共享同一连接，不重复建流。
+ * - 各端（调度工作台 / 运输看板 / 末端路线）共享同一连接，不重复建流
+ *   （后端限制每用户并发连接数上限 3，多建流会互相挤掉）。
  */
 export interface VehicleLocation {
   truckId: string;
@@ -30,6 +33,39 @@ interface SseGpsFrame {
     licensePlate?: string;
     locateTime?: string | null;
   }>;
+}
+
+/**
+ * 路线重算生效帧载荷（后端 GpsSseBroadcaster#broadcastRouteUpdated，
+ * 事件类 com.itxinfei.logistics.event.RouteRecalculatedEvent）。
+ */
+export interface RouteUpdatedFrame {
+  routePlanId?: number | string;
+  planNo?: string;
+  routeVersion?: number;
+  oldLineId?: number | string;
+  newLineId?: number | string;
+  reason?: string;
+  triggeredBy?: string;
+}
+
+/** 最近一次路线变更（供页面显示「排线 xxx 已改道」） */
+export const lastRouteUpdated = ref<RouteUpdatedFrame | null>(null);
+
+type RouteUpdatedHandler = (frame: RouteUpdatedFrame) => void;
+const routeUpdatedHandlers = new Set<RouteUpdatedHandler>();
+
+/**
+ * 订阅路线改道帧，返回取消订阅函数。
+ *
+ * <p>与 gps 帧共用同一条 EventSource 连接：多建流会触发后端「每用户并发连接上限 3」，
+ * 且断连重签时会把其它页面正在用的连接挤掉。</p>
+ */
+export function onRouteUpdated(handler: RouteUpdatedHandler): () => void {
+  routeUpdatedHandlers.add(handler);
+  return () => {
+    routeUpdatedHandlers.delete(handler);
+  };
 }
 
 interface LatestBatchItem {
@@ -198,6 +234,22 @@ export const useVehicleLocationStore = defineStore("vehicleLocation", () => {
         }
       });
 
+      source.addEventListener("route_updated", (event: MessageEvent) => {
+        try {
+          const frame = JSON.parse(event.data) as RouteUpdatedFrame;
+          lastRouteUpdated.value = frame;
+          routeUpdatedHandlers.forEach((handler) => {
+            try {
+              handler(frame);
+            } catch {
+              // 单个订阅者异常不影响其它订阅者与连接
+            }
+          });
+        } catch {
+          // 单帧解析失败丢弃，不影响后续帧
+        }
+      });
+
       source.onerror = () => {
         closeStream();
         failures += 1;
@@ -228,6 +280,19 @@ export const useVehicleLocationStore = defineStore("vehicleLocation", () => {
     void connect();
   }
 
+  /**
+   * 确保连接已建立，且不打扰既有订阅车辆集合。
+   *
+   * <p>给不关心具体卡车范围的页面用（如末端路线页）：直接调 {@link start} 会把
+   * 调度工作台已订阅的 truckIds 重置为「全部车辆」，GPS 帧量会明显变大。</p>
+   */
+  function ensureStartRealtime() {
+    if (!started) {
+      started = true;
+      void connect();
+    }
+  }
+
   function stop() {
     started = false;
     closeStream();
@@ -253,6 +318,7 @@ export const useVehicleLocationStore = defineStore("vehicleLocation", () => {
     fallbackMode,
     lastUpdatedAt,
     start,
+    ensureStartRealtime,
     stop,
     getBd09Point,
   };

@@ -26,6 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -90,6 +91,14 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
     /** 事件发布统一走 outbox（D13：不落第二套进程内重试） */
     @Autowired
     private IEventOutboxService eventOutboxService;
+
+    /**
+     * 进程内事件出口（双形态口径）：微服务由 web-manager 的 Rabbit 监听器消费 outbox 消息，
+     * 本进程事件无人监听、空放；单体版 web-manager 关闭 Rabbit 监听，改由本地
+     * {@code @EventListener} 接收本事件直接推 SSE {@code route_updated}，避免 MQ 回环。
+     */
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     /** M3 业务指标（R2 埋点）：触发/采纳/拒绝/频控/时长差 */
     @Autowired
@@ -314,6 +323,13 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
             eventOutboxService.publish(cmd);
         } catch (Exception e) {
             log.warn("[路径重算] 生效事件发布失败（不阻断生效）: planId={}", plan.getId(), e);
+        }
+
+        // 进程内同步出口：单体版 web-manager 本地监听直接推 SSE；微服务无监听者，空放
+        try {
+            eventPublisher.publishEvent(event);
+        } catch (Exception e) {
+            log.warn("[路径重算] 进程内事件发布失败（不阻断生效）: planId={}", plan.getId(), e);
         }
 
         // 通知司机：站内信（消息中心可见）+ Redis 待推箱（断线重连补发），同样只做增量、失败不阻断
