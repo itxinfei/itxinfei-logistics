@@ -26,6 +26,16 @@
 			<artifactId>itxinfei-logistics-service-base-domain</artifactId>
 			<version>1.0.0</version>
 		</dependency>
+		<!-- 自动化月结（批 2.2）：批量出账 Feign 客户端（复用 oms 既有 generate，口径不分叉） -->
+		<dependency>
+			<groupId>com.itxinfei</groupId>
+			<artifactId>itxinfei-logistics-service-oms-api</artifactId>
+			<version>1.0.0</version>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.cloud</groupId>
+			<artifactId>spring-cloud-starter-openfeign</artifactId>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-web</artifactId>

@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Map;
 
 /**
  * 承运商对账单内部接口（FEAT-015）
@@ -65,6 +67,29 @@ public class CarrierPayableBillController {
             return Result.error(400, e.getMessage());
         } catch (XfException e) {
             return Result.error(e.getCode(), e.getMessage());
+        }
+    }
+
+    @Operation(summary = "按账期批量出账（自动化月结：扫描全部有已确认应付行的承运商）")
+    @PostMapping("/generate-by-period")
+    public Result generateByPeriod(@RequestParam("periodStart") LocalDate periodStart,
+                                   @RequestParam("periodEnd") LocalDate periodEnd) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        if (periodStart == null || periodEnd == null) {
+            return Result.error(400, "账期起止不能为空");
+        }
+        try {
+            Map<String, Object> summary = billService.generateByPeriod(
+                    periodStart.toString(), periodEnd.toString(), currentOperator());
+            return Result.ok().put("data", summary);
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        } catch (Exception e) {
+            log.error("[对账单] 批量出账异常: period={}~{}", periodStart, periodEnd, e);
+            return Result.error(500, "批量出账异常: " + e.getMessage());
         }
     }
 

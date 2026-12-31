@@ -19,6 +19,12 @@ public class FreightBillFeignFallback implements FreightBillFeign {
     }
 
     @Override
+    public Result generateByPeriod(String periodStart, String periodEnd) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: generateByPeriod(period={}~{})", periodStart, periodEnd);
+        return Result.error("服务降级，批量出账失败");
+    }
+
+    @Override
     public Result page(Integer page, Integer pageSize, String billNo, String customerId, Integer status,
                        String billType, String counterparty) {
         log.warn("远程调用 itxinfei-logistics-oms 失败: page(page={}, pageSize={}, billNo={}, customerId={}, status={}, billType={}, counterparty={})",

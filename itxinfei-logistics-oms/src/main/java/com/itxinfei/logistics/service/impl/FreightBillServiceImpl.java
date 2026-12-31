@@ -32,6 +32,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -66,6 +67,15 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
 
     @Autowired
     private com.itxinfei.logistics.mapper.ExportLogMapper exportLogMapper;
+
+    /**
+     * 自身代理：批量出账需逐个调用带 {@code @Transactional} 的 {@link #generate}，
+     * 类内自调用会绕过 Spring 代理导致事务失效（出现「账单已落库但结算单未回写」的中间态），
+     * 故注入自身代理；{@code @Lazy} 断开构造期循环依赖。
+     */
+    @Autowired
+    @org.springframework.context.annotation.Lazy
+    private IFreightBillService self;
 
     @Autowired
     private CustomIdGenerator idGenerator;
@@ -182,6 +192,89 @@ public class FreightBillServiceImpl extends ServiceImpl<FreightBillMapper, Freig
         log.info("[账单] 生成成功: billNo={}, customerId={}, 归集结算单={} 笔, 应收总额={}",
                 bill.getBillNo(), customerId, settlements.size(), total);
         return bill;
+    }
+
+    /**
+     * 按账期批量出账（自动化月结）。
+     *
+     * <p>口径守恒：客户清单＝账期内「有可归集应收结算单」的 settle_object_id 去重，
+     * 出账动作一律走 {@link #generate}（自身代理调用，事务与幂等语义不变），
+     * 本方法<b>不加</b>事务——单个客户失败不回滚其余客户，结果逐条留痕返回。</p>
+     */
+    @Override
+    public Map<String, Object> generateByPeriod(String periodStart, String periodEnd, Long operatorId) {
+        LocalDate start = LocalDate.parse(periodStart);
+        LocalDate end = LocalDate.parse(periodEnd);
+        if (end.isBefore(start)) {
+            throw new IllegalArgumentException("账期起止不合法（结束早于开始）");
+        }
+        long op = operatorId == null ? 0L : operatorId;
+
+        List<String> customerIds = listSettleableCustomerIds(start, end);
+
+        int generated = 0;
+        int skipped = 0;
+        int failed = 0;
+        List<String> billNos = new ArrayList<>();
+        List<Map<String, Object>> failures = new ArrayList<>();
+        for (String customerId : customerIds) {
+            try {
+                FreightBill bill = self.generate(customerId, start, end, op, null);
+                if (bill == null) {
+                    // 同客户同账期已有未核销账单（幂等）或无可归集结算单
+                    skipped++;
+                    continue;
+                }
+                generated++;
+                billNos.add(bill.getBillNo());
+            } catch (XfException e) {
+                // 已锁定（已关账）等业务拒绝：计跳过，不视为故障
+                skipped++;
+                log.warn("[月结] 客户{}跳过: {}", customerId, e.getMessage());
+            } catch (Exception e) {
+                failed++;
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("customerId", customerId);
+                item.put("reason", e.getMessage());
+                failures.add(item);
+                log.error("[月结] 客户{}出账失败", customerId, e);
+            }
+        }
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("periodStart", periodStart);
+        summary.put("periodEnd", periodEnd);
+        summary.put("scanned", customerIds.size());
+        summary.put("generated", generated);
+        summary.put("skipped", skipped);
+        summary.put("failed", failed);
+        summary.put("billNos", billNos);
+        summary.put("failures", failures);
+        log.info("[月结] 应收批量出账完成: period={}~, 扫描={}, 生成={}, 跳过={}, 失败={}",
+                periodStart, periodEnd, customerIds.size(), generated, skipped, failed);
+        return summary;
+    }
+
+    /**
+     * 账期内「有可归集应收结算单」的客户 id（去重排序）。
+     *
+     * <p>抽为独立 protected 方法便于单测覆写（生产语义＝generate 的归集条件：
+     * direction=应收、status∈{待对账,已对账}、bill_id 为空、period_start 落账期）。</p>
+     */
+    protected List<String> listSettleableCustomerIds(LocalDate start, LocalDate end) {
+        List<SettlementOrder> settleable = settlementOrderService.lambdaQuery()
+                .eq(SettlementOrder::getDirection, SettlementOrder.DIRECTION_RECEIVABLE)
+                .in(SettlementOrder::getStatus, SettlementOrder.STATUS_PENDING, SettlementOrder.STATUS_RECONCILED)
+                .isNull(SettlementOrder::getBillId)
+                .ge(SettlementOrder::getPeriodStart, start)
+                .le(SettlementOrder::getPeriodStart, end)
+                .list();
+        return settleable.stream()
+                .map(SettlementOrder::getSettleObjectId)
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .sorted()
+                .toList();
     }
 
     /**

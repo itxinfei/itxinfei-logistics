@@ -22,6 +22,12 @@ public class CarrierPayableBillFeignFallback implements CarrierPayableBillFeign 
     }
 
     @Override
+    public Result generateByPeriod(String periodStart, String periodEnd) {
+        log.warn("[对账单降级] oms 不可用，generateByPeriod(period={}~{})", periodStart, periodEnd);
+        return Result.error("服务降级，批量出账失败");
+    }
+
+    @Override
     public Result page(Integer page, Integer pageSize, String billNo, Long carrierId, Integer status) {
         log.warn("[对账单降级] oms 不可用，page(page={}, pageSize={}, billNo={}, carrierId={}, status={})",
                 page, pageSize, billNo, carrierId, status);

@@ -26,7 +26,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -50,6 +52,14 @@ public class CarrierPayableBillServiceImpl extends ServiceImpl<CarrierPayableBil
 
     @Autowired
     private CarrierPayableBillDiffMapper diffMapper;
+
+    /**
+     * 自身代理：批量出账需逐个调用带 {@code @Transactional} 的 {@link #generate}，
+     * 类内自调用会绕过 Spring 代理导致事务失效；{@code @Lazy} 断开构造期循环依赖。
+     */
+    @Autowired
+    @org.springframework.context.annotation.Lazy
+    private ICarrierPayableBillService self;
 
     /** 允许的差异原因（与 CarrierPayableBillDiff.REASON_* 对应） */
     private static final Set<String> REASONS = Set.of(
@@ -150,6 +160,103 @@ public class CarrierPayableBillServiceImpl extends ServiceImpl<CarrierPayableBil
                 .eq(CarrierPayableBill::getPeriodMonth, period)
                 .eq(CarrierPayableBill::getLockStatus, CarrierPayableBill.LOCK_STATUS_LOCKED)
                 .count();
+    }
+
+    /**
+     * 按账期批量出账（自动化月结）。
+     *
+     * <p>承运商清单＝该账期内「有已确认且未归集应付行」的 carrier_id 去重（口径与 {@link #generate}
+     * 的归集查询同源：STATUS_CONFIRMED + bill_id 为空 + create_time 落账期），
+     * 本方法<b>不加</b>事务——单个承运商失败不回滚其余，结果逐条留痕返回。</p>
+     */
+    @Override
+    public Map<String, Object> generateByPeriod(String periodStart, String periodEnd, Long operatorId) {
+        YearMonth ym = YearMonth.from(java.time.LocalDate.parse(periodStart));
+        if (!YearMonth.from(java.time.LocalDate.parse(periodEnd)).equals(ym)) {
+            throw new IllegalArgumentException("账期起止须为同一自然月");
+        }
+        String period = ym.toString();
+        long op = operatorId == null ? 0L : operatorId;
+
+        List<Long> carrierIds = listSettleableCarrierIds(ym);
+
+        int generated = 0;
+        int skipped = 0;
+        int failed = 0;
+        List<String> billNos = new ArrayList<>();
+        List<Map<String, Object>> failures = new ArrayList<>();
+        for (Long carrierId : carrierIds) {
+            try {
+                CarrierPayableBill existed = findExistingBill(carrierId, period);
+                if (existed != null) {
+                    // 同承运商同账期已有未作废账单（幂等）
+                    skipped++;
+                    continue;
+                }
+                CarrierPayableBill bill = self.generate(carrierId, period, op);
+                if (bill == null) {
+                    skipped++;
+                    continue;
+                }
+                generated++;
+                billNos.add(bill.getBillNo());
+            } catch (XfException e) {
+                // 已锁定（已关账）等业务拒绝：计跳过，不视为故障
+                skipped++;
+                log.warn("[月结] 承运商{}跳过: {}", carrierId, e.getMessage());
+            } catch (Exception e) {
+                failed++;
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("carrierId", carrierId);
+                item.put("reason", e.getMessage());
+                failures.add(item);
+                log.error("[月结] 承运商{}出账失败", carrierId, e);
+            }
+        }
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("periodMonth", period);
+        summary.put("scanned", carrierIds.size());
+        summary.put("generated", generated);
+        summary.put("skipped", skipped);
+        summary.put("failed", failed);
+        summary.put("billNos", billNos);
+        summary.put("failures", failures);
+        log.info("[月结] 应付批量出账完成: period={}, 扫描={}, 生成={}, 跳过={}, 失败={}",
+                period, carrierIds.size(), generated, skipped, failed);
+        return summary;
+    }
+
+    /**
+     * 账期内「有已确认且未归集应付行」的承运商 id（去重排序）。
+     *
+     * <p>抽为独立 protected 方法便于单测覆写（生产语义与 {@link #generate} 的归集查询同源：
+     * STATUS_CONFIRMED + bill_id 为空 + create_time 落账期）。</p>
+     */
+    protected List<Long> listSettleableCarrierIds(YearMonth ym) {
+        List<CarrierPayable> payableRows = payableMapper.selectList(
+                new LambdaQueryWrapper<CarrierPayable>()
+                        .eq(CarrierPayable::getStatus, CarrierPayable.STATUS_CONFIRMED)
+                        .isNull(CarrierPayable::getBillId)
+                        .ge(CarrierPayable::getCreateTime, ym.atDay(1).atStartOfDay())
+                        .le(CarrierPayable::getCreateTime, ym.atEndOfMonth().atTime(23, 59, 59)));
+        return payableRows.stream()
+                .map(CarrierPayable::getCarrierId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .sorted()
+                .toList();
+    }
+
+    /**
+     * 同承运商同账期的既有账单（含全部状态，口径与 {@link #generate} 的幂等检查一致）；无则 null。
+     * 抽为独立 protected 方法便于单测覆写。
+     */
+    protected CarrierPayableBill findExistingBill(Long carrierId, String period) {
+        return lambdaQuery()
+                .eq(CarrierPayableBill::getCarrierId, carrierId)
+                .eq(CarrierPayableBill::getPeriodMonth, period)
+                .one();
     }
 
     @Override

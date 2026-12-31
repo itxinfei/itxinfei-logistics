@@ -43,6 +43,21 @@ public interface IFreightBillService extends IService<FreightBill> {
                          String counterparty);
 
     /**
+     * 按账期批量出账（自动化月结）：扫描账期内所有「有可归集应收结算单」的客户，逐个复用
+     * {@link #generate} 出账，口径与单次生成完全一致（幂等、锁定拒绝）。
+     *
+     * <p>用于 XXL-Job 定时月结：一次调用完成整月应收出账；已存在未核销账单或账期已锁定的客户计为
+     * 「跳过」，单个客户异常不影响其余客户（部分成功语义，逐条留痕返回）。</p>
+     *
+     * @param periodStart 账期开始（yyyy-MM-dd）
+     * @param periodEnd   账期结束（yyyy-MM-dd，含）
+     * @param operatorId  操作人id；定时任务无登录态时传 null，按系统操作人（0）处理
+     * @return 汇总：{periodStart, periodEnd, scanned, generated, skipped, failed,
+     *         billNos[], failures[{customerId, reason}]}
+     */
+    Map<String, Object> generateByPeriod(String periodStart, String periodEnd, Long operatorId);
+
+    /**
      * 对账视图：账单头 + 归集的结算单列表 + 差异标记（账单 total_amount vs Σ结算单 receivable_amount）。
      *
      * @param billId 账单id

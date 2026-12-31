@@ -23,6 +23,11 @@ public interface CarrierPayableBillFeign {
     Result generate(@RequestParam("carrierId") Long carrierId,
                     @RequestParam(value = "month", required = false) String month);
 
+    /** 按账期批量出账（自动化月结：服务端扫描全部承运商，逐个复用 generate） */
+    @PostMapping("/generate-by-period")
+    Result generateByPeriod(@RequestParam("periodStart") String periodStart,
+                            @RequestParam("periodEnd") String periodEnd);
+
     /** 对账单分页 */
     @GetMapping("/page")
     Result page(@RequestParam(value = "page", required = false) Integer page,

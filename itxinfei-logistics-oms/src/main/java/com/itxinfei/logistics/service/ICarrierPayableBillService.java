@@ -28,6 +28,20 @@ public interface ICarrierPayableBillService extends IService<CarrierPayableBill>
      */
     CarrierPayableBill generate(Long carrierId, String periodMonth, Long operatorId);
 
+    /**
+     * 按账期批量出账（自动化月结）：扫描该账期内所有「有已确认未归集应付行」的承运商，
+     * 逐个复用 {@link #generate}，口径与单次生成完全一致（幂等、锁定拒绝）。
+     *
+     * <p>用于 XXL-Job 定时月结；已存在账单或账期已锁定的承运商计为「跳过」，
+     * 单个异常不影响其余承运商（部分成功语义，逐条留痕返回）。</p>
+     *
+     * @param periodStart 账期开始（yyyy-MM-dd），须与 periodEnd 同月
+     * @param periodEnd   账期结束（yyyy-MM-dd，含）
+     * @param operatorId  操作人id；定时任务无登录态时传 null，按系统操作人（0）处理
+     * @return 汇总：{periodMonth, scanned, generated, skipped, failed, billNos[], failures[{carrierId, reason}]}
+     */
+    Map<String, Object> generateByPeriod(String periodStart, String periodEnd, Long operatorId);
+
     /** 分页查询 */
     IPage<CarrierPayableBill> page(Integer page, Integer pageSize, String billNo, Long carrierId, Integer status);
 

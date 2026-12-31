@@ -24,6 +24,11 @@ public interface FreightBillFeign {
                     @RequestParam("periodEnd") String periodEnd,
                     @RequestParam(value = "counterparty", required = false) String counterparty);
 
+    /** 按账期批量出账（自动化月结：服务端扫描全部客户，逐个复用 generate） */
+    @PostMapping("/generate-by-period")
+    Result generateByPeriod(@RequestParam("periodStart") String periodStart,
+                            @RequestParam("periodEnd") String periodEnd);
+
     @GetMapping("/page")
     Result page(@RequestParam(value = "page", required = false) Integer page,
                 @RequestParam(value = "pageSize", required = false) Integer pageSize,

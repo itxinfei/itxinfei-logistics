@@ -202,7 +202,10 @@ public class FreightBillItemsTest {
     @Test
     @DisplayName("幂等：同客户同账期已有未核销账单返回 null，不落库")
     public void testIdempotentReject() {
-        when(billMapper.selectCount(any())).thenReturn(1L);
+        // 两次 selectCount 分别对应 generate 的两道闸口，顺序固定：
+        // ① 锁定校验（《139》，须为 0）→ ② 幂等存在性（本用例要 1）。
+        // 早先写成 thenReturn(1L) 一把梭，锁定闸口被误判为「已关账」而抛 XfException。
+        when(billMapper.selectCount(any())).thenReturn(0L, 1L);
 
         FreightBill bill = service.generate(CUSTOMER_ID, START, END, 1L, null);
 

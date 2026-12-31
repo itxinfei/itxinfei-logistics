@@ -73,6 +73,29 @@ public class FreightBillController {
         }
     }
 
+    @Operation(summary = "按账期批量出账（自动化月结：扫描全部有可归集结算单的客户）")
+    @PostMapping("/generate-by-period")
+    public Result generateByPeriod(@RequestParam("periodStart") LocalDate periodStart,
+                                   @RequestParam("periodEnd") LocalDate periodEnd) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        if (periodStart == null || periodEnd == null) {
+            return Result.error(400, "账期起止不能为空");
+        }
+        try {
+            Map<String, Object> summary = freightBillService.generateByPeriod(
+                    periodStart.toString(), periodEnd.toString(), currentOperator());
+            return Result.ok().put("data", summary);
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        } catch (Exception e) {
+            log.error("[账单] 批量出账异常: period={}~{}", periodStart, periodEnd, e);
+            return Result.error(500, "批量出账异常: " + e.getMessage());
+        }
+    }
+
     @Operation(summary = "账单分页列表")
     @GetMapping("/page")
     public Result page(@RequestParam(value = "page", required = false) Integer page,
