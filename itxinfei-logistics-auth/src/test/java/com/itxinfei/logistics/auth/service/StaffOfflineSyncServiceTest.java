@@ -8,6 +8,10 @@ import com.itxinfei.logistics.auth.mapper.StaffOfflineSyncRecordMapper;
 import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.OmsOrderInternalFeign;
+import org.apache.ibatis.session.ExecutorType;
+import org.apache.ibatis.session.SqlSession;
+import org.apache.ibatis.session.SqlSessionFactory;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -47,8 +52,24 @@ class StaffOfflineSyncServiceTest {
     @Mock
     private OmsOrderInternalFeign omsOrderInternalFeign;
 
+    /** 批量落库走的独立 BATCH session（2026-12-31 起新增记录经它一次写入） */
+    @Mock
+    private SqlSessionFactory sqlSessionFactory;
+
+    @Mock
+    private SqlSession sqlSession;
+
+    @Mock
+    private StaffOfflineSyncRecordMapper batchMapper;
+
     @InjectMocks
     private StaffOfflineSyncService service;
+
+    @BeforeEach
+    void setUpBatchSession() {
+        lenient().when(sqlSessionFactory.openSession(ExecutorType.BATCH, false)).thenReturn(sqlSession);
+        lenient().when(sqlSession.getMapper(StaffOfflineSyncRecordMapper.class)).thenReturn(batchMapper);
+    }
 
     private static StaffOfflineSyncDTO dtoOf(StaffOfflineSyncDTO.Item... items) {
         StaffOfflineSyncDTO dto = new StaffOfflineSyncDTO();
@@ -97,7 +118,7 @@ class StaffOfflineSyncServiceTest {
 
         assertEquals(3, vo.getPending());
         assertEquals(0, vo.getSucceeded());
-        verify(recordMapper, never()).insert(any(StaffOfflineSyncRecord.class));
+        verify(batchMapper, never()).insert(any(StaffOfflineSyncRecord.class));
         verify(omsOrderInternalFeign, never()).pickupVerify(anyString(), any());
     }
 
@@ -144,7 +165,7 @@ class StaffOfflineSyncServiceTest {
 
             ArgumentCaptor<StaffOfflineSyncRecord> recordCaptor =
                     ArgumentCaptor.forClass(StaffOfflineSyncRecord.class);
-            verify(recordMapper).insert(recordCaptor.capture());
+            verify(batchMapper).insert(recordCaptor.capture());
             StaffOfflineSyncRecord record = recordCaptor.getValue();
             assertEquals("PICKUP_VERIFY", record.getOpType());
             assertEquals("NO1", record.getOrderNo());
@@ -171,7 +192,7 @@ class StaffOfflineSyncServiceTest {
         assertEquals(1, vo.getSkipped());
         assertEquals(0, vo.getSucceeded());
         verify(omsOrderInternalFeign, never()).pickupVerify(anyString(), any());
-        verify(recordMapper, never()).insert(any(StaffOfflineSyncRecord.class));
+        verify(batchMapper, never()).insert(any(StaffOfflineSyncRecord.class));
     }
 
     @Test
@@ -187,7 +208,7 @@ class StaffOfflineSyncServiceTest {
         assertEquals(1, vo.getFailed());
         assertTrue(vo.getFailures().get(0).getReason().contains("订单服务不可用"));
         ArgumentCaptor<StaffOfflineSyncRecord> captor = ArgumentCaptor.forClass(StaffOfflineSyncRecord.class);
-        verify(recordMapper).insert(captor.capture());
+        verify(batchMapper).insert(captor.capture());
         assertEquals(2, captor.getValue().getSyncStatus());
         assertEquals(1, captor.getValue().getRetryCount());
     }
@@ -243,7 +264,7 @@ class StaffOfflineSyncServiceTest {
             // 第一条成功插入并回填索引，第二条按「已成功」跳过
             assertEquals(1, vo.getSucceeded());
             assertEquals(1, vo.getSkipped());
-            verify(recordMapper, times(1)).insert(any(StaffOfflineSyncRecord.class));
+            verify(batchMapper, times(1)).insert(any(StaffOfflineSyncRecord.class));
         }
     }
 
