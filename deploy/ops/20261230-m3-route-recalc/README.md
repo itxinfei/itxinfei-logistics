@@ -88,7 +88,7 @@ BFF（web-manager DispatchOpsController）只做薄转发，operatorId 从登录
 6. **前端**：管理端「排线列表」页已支持待确认提示条、确认/驳回/手动重算与路线变更历史；
    按钮权限码 `dispatch:ops:rerun`，历史查看 `dispatch:ops:view`（沿用既有角色授权）。
 
-7. **验收**：按 `30_acceptance.md` 逐项跑（含 dev 数据准备与还原、四端点 curl、落库复核、SSE 观察、失败对照表）。
+7. **验收**：按 `30_acceptance.md` 逐项跑（含 dev 数据准备与还原、四端点 curl、落库复核、SSE 观察、失败对照表）。dev 实测结果见 §6。
 
 ## 4. 回滚
 
@@ -114,3 +114,31 @@ DROP INDEX idx_recalc_pending ON disp_route_plan;
 - SQL 文件按仓库约定（`.gitignore` 的 `*.sql`）不入库，仅随工作区交付；如需入库需显式 `-f` 或改忽略规则。
 - **SSE 会话是单实例内存态**：`GpsSseBroadcaster` 的连接表在 JVM 内存（ConcurrentHashMap），`RouteRecalcRabbitListener` 声明的是 `autoDelete` 队列。多实例部署下 `ROUTE_RECALCULATED` 只会被其中一台实例消费，其他实例上的管理端连接收不到 `route_updated` 帧。当前用 `GET /api/manager/dispatch-ops/routePlan/{id}/versions` 兜底（刷新排线列表或打开详情抽屉即可看到新线路）；如需跨实例推送，得把队列改为非 autoDelete 的共享队列或改用 fanout，属独立改造项。
 - 司机端路线变更推送（规格 §3.2.1 的 `ROUTE_UPDATED` + App Dialog + Redis 断连补发）本期未做，管理端 SSE 只是调度侧提示，不等于司机能收到改道通知。
+
+## 6. dev 验收实测（2026-12-31，192.168.20.88）
+
+数据：排线 `9800000000300` 临时指向 202→205（候选 303=830km/660min、322=830km/620min），管理端 admin 登录后走网关 `http://192.168.20.88:8760/api`。四端点与补充项全部通过：
+
+| 项 | 实测结果 |
+|---|---|
+| 手动重算 | `PENDING`，`pendingLineId=322`、`pendingDistance=830`、`pendingEstimatedTime=620` |
+| 版本历史（生效前） | 空列表 |
+| 确认建议 | `code=0`；`line_id=322`、`route_version=2`、`recalc_status=2`、`recalculate_count=1` |
+| 版本历史（生效后） | 新增一行 `oldLineId=303 / newLineId=322 / routeVersion=2 / triggered_by=DISPATCHER / operator_id=1000` |
+| 驳回路径 | `code=0`；`recalc_status=3`、`line_id` 保持 303 不变 |
+| 超时自动生效 | 制造 PENDING 后无需人工，XXL-Job 一个周期内切到 322；`handle_msg=自动生效 1 条路线建议`，历史行 `triggered_by=SYSTEM`、`operator_id=NULL` |
+| RabbitMQ 队列 | `xinfei.domain.event.queue.route.recalc.required` / `.route.recalculated` 均已声明 |
+
+验收后已还原：排线 9800000000300 恢复原值（100→201、`line_id=NULL`、`total_distance=186.50`、`route_version=1`、`recalc_status=0`），删除本轮产生的 2 行版本历史，`sys_user` id=1000 密码哈希恢复为改前备份值。
+
+### 6.1 环境修复：Same-Token 统一 HMAC 密钥
+
+现象：部署新包后 `recalculate`/`confirm` 报 500（`TransportLineFeignFallback fineById(303)`），base 日志 `[鉴权] ... reason=无效Same-Token：（空）`——dispatch 出站的 Same-Token 为空，未配 `secret-key` 时该值依赖 sa-token redis dao 共享，链路上取值为空（各服务 dao 装配不一致的深层原因未定论）。
+
+动作：在 88 的 `docker-compose.min.yml` / `docker-compose.biz.yml` 的 `x-jvm-core` 锚点注入全端统一 `SA_TOKEN_SECRET_KEY`（改前文件备份 `*.yml.bak-20261230185058`），重建容器后 Same-Token 改走 HMAC 签名校验，只依赖密钥、不再受 dao 实现影响；Redis 键 `token:var:same-token` 同步变为 HMAC 值。生产环境应改用 Nacos 配置或加密项承载该密钥，不要把明文留在编排文件里。
+
+### 6.2 代码修复：自动生效任务按租户扫描（本地提交 0794e116d）
+
+现象：job 每 2 分钟成功执行但恒「自动生效 0 条」。根因：调度线程没有 HTTP 头也没有 `TenantContextHolder` 上下文，`TenantResolver` 非严格模式回落 0，多租户拦截器把 SQL 恒定拼成 `tenant_id=0`，扫不到任何租户的待确认排线（与 `event_outbox` 补偿任务同款缺陷，见 `MybatisPlusConfig#ignoreTable` 注释）。
+
+改动：`RoutePlanMapper#selectPendingTenantIds`（`@InterceptorIgnore(tenantLine = "true")`）先查有待确认排线的租户列表，`RouteRecalcApplyJob` 再逐租户设置 `TenantContextHolder` 执行扫描并在 `finally` 清理。HTTP 链路不受影响（租户过滤仍在），仅系统态任务全租户执行。
