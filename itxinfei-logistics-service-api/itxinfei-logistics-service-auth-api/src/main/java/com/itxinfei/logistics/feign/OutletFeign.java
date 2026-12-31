@@ -1,11 +1,13 @@
 package com.itxinfei.logistics.feign;
 
+import com.itxinfei.logistics.DTO.OutletStockChangeItemDTO;
 import com.itxinfei.logistics.DTO.OutletSummaryVO;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.fallback.OutletFeignFallback;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
@@ -38,6 +40,22 @@ public interface OutletFeign {
     Result changeStock(@RequestParam("eventId") String eventId,
                        @RequestParam("orgId") Long orgId,
                        @RequestParam("delta") Integer delta);
+
+    /**
+     * 批量增减网点当前库存（《110》§3.2 库存同步批量化，2026-12-31）。
+     *
+     * <p>为什么要批量：补偿任务原来逐条 Feign，50 条一批就是 50 次 HTTP 往返 + 50 次单行 UPDATE，
+     * 吞吐被卡在「批次上限 × 调度频率」，与 §3.1 的 1000 次/秒相差 2~3 个数量级。
+     * 本接口一次收整批，auth 侧按 orgId 聚合 delta 后「每个网点只更新一次」。</p>
+     *
+     * <p>语义与单条接口一致：{@code eventId} 幂等、{@code GREATEST} 兜底不为负；
+     * 单条接口保留，便于灰度与回滚。</p>
+     *
+     * @param items 事件条目（单批上限 500，由 auth 侧校验）
+     * @return data={applied,duplicated,invalid,missing,orgs}
+     */
+    @PostMapping("/stock/batch")
+    Result changeStockBatch(@RequestBody List<OutletStockChangeItemDTO> items);
 
     /**
      * 三级网点库存汇总树（大屏用，《107》§SPEC-4.1）。

@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.auth.controller.internal;
 
+import com.itxinfei.logistics.DTO.OutletStockChangeItemDTO;
 import com.itxinfei.logistics.DTO.OutletSummaryVO;
 import com.itxinfei.logistics.auth.service.OutletAlertService;
 import com.itxinfei.logistics.auth.service.OutletService;
@@ -7,6 +8,7 @@ import com.itxinfei.logistics.common.utils.Result;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,6 +49,20 @@ public class InternalOutletController {
                               @RequestParam("orgId") Long orgId,
                               @RequestParam("delta") Integer delta) {
         return Result.ok().put("data", outletService.changeStock(eventId, orgId, delta));
+    }
+
+    /**
+     * 批量增减网点当前库存（《110》§3.2 库存同步批量化）。
+     *
+     * <p>一次收整批事件，按 orgId 聚合后每个网点只做一次原子 UPDATE；eventId 幂等语义与单条接口一致。
+     * 补偿任务改成调本端点，把「50 条 = 50 次 HTTP + 50 次 UPDATE」压成「1 次 HTTP + 每网点 1 次 UPDATE」。</p>
+     *
+     * @param items 事件条目（≤ 500 条/批）
+     * @return data={applied,duplicated,invalid,missing,orgs}
+     */
+    @PostMapping("/stock/batch")
+    public Result changeStockBatch(@RequestBody List<OutletStockChangeItemDTO> items) {
+        return Result.ok().put("data", outletService.changeStockBatch(items));
     }
 
     /**

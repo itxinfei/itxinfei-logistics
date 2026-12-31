@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.auth.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.itxinfei.logistics.DTO.OutletStockChangeItemDTO;
 import com.itxinfei.logistics.DTO.OutletSummaryVO;
 import com.itxinfei.logistics.auth.common.BizException;
 import com.itxinfei.logistics.auth.dto.OutletAlertVO;
@@ -17,6 +18,8 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -44,6 +47,9 @@ public class OutletService {
     /** 库存事件幂等键前缀（OMS 待发箱重投去重）；TTL 24h，覆盖补偿任务最长退避窗口。 */
     private static final String STOCK_EVENT_KEY = "outlet:stock:evt:";
     private static final Duration STOCK_EVENT_TTL = Duration.ofHours(24);
+
+    /** 批量库存变更单批上限：一次 HTTP 最多带 500 条事件，超限直接拒绝（不静默截断）。 */
+    private static final int STOCK_BATCH_MAX = 500;
 
     private final CoreOrgMapper orgMapper;
     private final OrgQueryService orgQueryService;
@@ -190,6 +196,97 @@ public class OutletService {
             return false;
         }
         return true;
+    }
+
+    /**
+     * 批量库存增减（内部接口，《110》§3.2 库存同步批量化，2026-12-31）。
+     *
+     * <p>与单条 {@link #changeStock(String, Long, Integer)} 同语义，但把「逐条一次 UPDATE」压成
+     * 「每个网点一次 UPDATE」：先逐条做 Redis 幂等标记，再把同 orgId 的 delta 求和，
+     * 每网点一次 {@code GREATEST(current_stock + sum, 0)}。</p>
+     *
+     * <p>失败处理：某网点 UPDATE 抛异常时，把该网点本批已标记的幂等键删掉再上抛，
+     * 保证待发箱重投时这条事件能重做（否则「键已标记、库存没加」就是永久丢一次变更）；
+     * 已成功的其它网点键保留，重投时按幂等跳过，不会重复增减。</p>
+     *
+     * @return {applied=实际生效事件数, duplicated=幂等命中数, invalid=参数非法数,
+     *         missing=网点不存在的网点数, orgs=合并后的网点数}
+     */
+    public Map<String, Object> changeStockBatch(List<OutletStockChangeItemDTO> items) {
+        if (items == null || items.isEmpty()) {
+            throw new BizException("库存变更批次为空");
+        }
+        if (items.size() > STOCK_BATCH_MAX) {
+            throw new BizException("单批库存变更不得超过 " + STOCK_BATCH_MAX + " 条");
+        }
+        int applied = 0;
+        int duplicated = 0;
+        int invalid = 0;
+        Map<Long, Integer> deltaByOrg = new LinkedHashMap<>();
+        Map<Long, List<String>> keysByOrg = new LinkedHashMap<>();
+        for (OutletStockChangeItemDTO item : items) {
+            if (item == null || item.getEventId() == null || item.getEventId().isBlank()
+                    || item.getOrgId() == null || item.getDelta() == null || item.getDelta() == 0) {
+                invalid++;
+                continue;
+            }
+            String key = STOCK_EVENT_KEY + item.getEventId().trim();
+            if (!tryMarkEvent(key)) {
+                duplicated++;
+                continue;
+            }
+            applied++;
+            deltaByOrg.merge(item.getOrgId(), item.getDelta(), Integer::sum);
+            keysByOrg.computeIfAbsent(item.getOrgId(), k -> new ArrayList<>()).add(key);
+        }
+        int missing = 0;
+        for (Map.Entry<Long, Integer> entry : deltaByOrg.entrySet()) {
+            Long orgId = entry.getKey();
+            Integer sum = entry.getValue();
+            if (sum == null || sum == 0) {
+                // 同批 +1/-1 抵消：事件已标记生效，净变化为 0，不必碰库存列
+                continue;
+            }
+            int rows;
+            try {
+                rows = orgMapper.changeStock(orgId, sum);
+            } catch (RuntimeException e) {
+                clearEventKeys(keysByOrg.get(orgId));
+                throw e;
+            }
+            if (rows == 0) {
+                // 网点不存在（历史脏数据/已删除）：清幂等键，与单条接口同口径
+                clearEventKeys(keysByOrg.get(orgId));
+                missing++;
+                log.warn("[网点] 批量库存变更目标网点 {} 不存在，本批 {} 条事件未生效",
+                        orgId, keysByOrg.get(orgId).size());
+            }
+        }
+        Map<String, Object> stat = new LinkedHashMap<>();
+        stat.put("applied", applied);
+        stat.put("duplicated", duplicated);
+        stat.put("invalid", invalid);
+        stat.put("missing", missing);
+        stat.put("orgs", deltaByOrg.size());
+        log.info("[网点] 批量库存变更：批次 {} 条 -> 生效 {} / 幂等 {} / 非法 {} / 网点缺失 {}，合并后 {} 个网点",
+                items.size(), applied, duplicated, invalid, missing, deltaByOrg.size());
+        return stat;
+    }
+
+    /**
+     * 批量失败补偿：删掉本批已标记的幂等键（best-effort），让重投能重做。
+     */
+    private void clearEventKeys(List<String> keys) {
+        if (keys == null || keys.isEmpty()) {
+            return;
+        }
+        for (String key : keys) {
+            try {
+                redis.delete(key);
+            } catch (Exception e) {
+                log.warn("[网点] 清理幂等键失败：{}", e.getMessage());
+            }
+        }
     }
 
     /**

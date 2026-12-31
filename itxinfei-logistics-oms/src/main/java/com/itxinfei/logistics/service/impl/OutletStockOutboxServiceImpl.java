@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.itxinfei.logistics.DTO.OutletStockChangeItemDTO;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.entity.OutletStockOutbox;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +32,12 @@ import java.util.UUID;
 public class OutletStockOutboxServiceImpl implements IOutletStockOutboxService {
 
     private static final int MAX_RETRY_COUNT = 5;
-    private static final int BATCH_LIMIT = 50;
+    /**
+     * 单批扫描上限。2026-12-31 由 50 提到 200：投递已改成整批一次 Feign + auth 侧按网点聚合，
+     * 单批条数不再受「逐条 HTTP 往返」限制，吞吐上限从「批次 × 调度频率」放开。
+     * 上限仍受 auth 侧 500 条校验保护（见 OutletService.changeStockBatch）。
+     */
+    private static final int BATCH_LIMIT = 200;
     /** 投递租约（分钟）：claim 时把 next_retry_time 原子后推，避免多实例重复扫描时重复投递 */
     private static final long LEASE_MINUTES = 2L;
     private static final long BASE_BACKOFF_SECONDS = 30L;
@@ -67,27 +74,44 @@ public class OutletStockOutboxServiceImpl implements IOutletStockOutboxService {
                 OutletStockOutbox.STATUS_PENDING, LocalDateTime.now(), BATCH_LIMIT);
         int sent = 0;
         int failed = 0;
+        // 先原子抢租约，抢到的一起打包成一批投递（同一批发一次 Feign，不再逐条往返）
+        List<OutletStockOutbox> claimed = new ArrayList<>();
         for (OutletStockOutbox box : pending) {
-            // 先原子抢租约：抢不到说明其它实例已在投递，跳过（多实例下防重复投递）
-            if (!claim(box)) {
-                continue;
+            if (claim(box)) {
+                claimed.add(box);
+            }
+        }
+        if (!claimed.isEmpty()) {
+            List<OutletStockChangeItemDTO> items = new ArrayList<>(claimed.size());
+            for (OutletStockOutbox box : claimed) {
+                OutletStockChangeItemDTO item = new OutletStockChangeItemDTO();
+                item.setEventId(box.getEventId());
+                item.setOrgId(box.getOrgId());
+                item.setDelta(box.getDelta());
+                items.add(item);
             }
             try {
-                Result result = outletFeign.changeStock(box.getEventId(), box.getOrgId(), box.getDelta());
+                Result result = outletFeign.changeStockBatch(items);
                 boolean ok = result != null && Integer.valueOf(0).equals(result.get("code"));
                 if (ok) {
-                    outboxMapper.markSent(box.getId(), OutletStockOutbox.STATUS_PENDING,
-                            OutletStockOutbox.STATUS_SENT, LocalDateTime.now());
-                    sent++;
+                    for (OutletStockOutbox box : claimed) {
+                        outboxMapper.markSent(box.getId(), OutletStockOutbox.STATUS_PENDING,
+                                OutletStockOutbox.STATUS_SENT, LocalDateTime.now());
+                        sent++;
+                    }
                 } else {
                     String msg = result == null ? "无返回" : String.valueOf(result.get("msg"));
-                    markRetry(box, msg);
-                    failed++;
+                    for (OutletStockOutbox box : claimed) {
+                        markRetry(box, msg);
+                        failed++;
+                    }
                 }
             } catch (Exception e) {
-                log.warn("[库存待发箱] 投递异常 eventId={}：{}", box.getEventId(), e.getMessage());
-                markRetry(box, e.getMessage());
-                failed++;
+                log.warn("[库存待发箱] 批量投递异常（本批 {} 条）：{}", claimed.size(), e.getMessage());
+                for (OutletStockOutbox box : claimed) {
+                    markRetry(box, e.getMessage());
+                    failed++;
+                }
             }
         }
         Map<String, Object> stat = new LinkedHashMap<>();
