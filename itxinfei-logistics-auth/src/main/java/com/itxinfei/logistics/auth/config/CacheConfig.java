@@ -33,6 +33,15 @@ public class CacheConfig {
     public static final String CACHE_ORG = "org";
     /** 机构列表（多条件）缓存 */
     public static final String CACHE_ORG_LIST = "orgList";
+    /**
+     * 机构树缓存（{@code OrgQueryService.tree}）。
+     *
+     * <p>《110》§3.2「网点树查询」条目。当前实现是「每次全表 selectList + 内存建树」，
+     * 10000 站点规模下每次请求都要拉全表，是压测 §3.3 场景 1 的一个重复读热点。
+     * 写入口（{@code OrgService} 增/改/删/停用）已全部 {@code @CacheEvict} 全清，
+     * 因此不需要 TTL 兜底；节点数上万时单份缓存为几 MB 量级，进程内可接受。
+     */
+    public static final String CACHE_ORG_TREE = "orgTree";
     /** 用户权限码缓存（StpInterface.getPermissionList，按 loginId） */
     public static final String CACHE_PERMS = "authPerms";
     /** 用户角色编码缓存（StpInterface.getRoleList，按 loginId） */

@@ -152,7 +152,13 @@ public class OrgQueryService {
 
     /**
      * 组织树。parentId 为 null / 空串均表示从根开始（兼容不同调用方传参）。
+     *
+     * <p>命中缓存后不再拉全表：写入口 {@code OrgService} 的增/改/删/停用均带
+     * {@code @CacheEvict(allEntries = true)}，改完下一次读即回源重建。
+     * 缓存 key 带租户（租户拦截器会给 selectList 追加 tenant_id 条件，结果与租户相关）。
      */
+    @Cacheable(cacheNames = CacheConfig.CACHE_ORG_TREE,
+            key = "T(com.itxinfei.logistics.common.context.TenantContextHolder).getTenantId() + ':' + (#parentId == null ? 'root' : #parentId.trim()) + ':' + #flag")
     public List<OrgTreeDTO> tree(String parentId, Boolean flag) {
         Long rootId = StringUtils.hasText(parentId) ? Long.valueOf(parentId.trim()) : 0L;
         List<CoreOrg> all = orgMapper.selectList(Wrappers.<CoreOrg>lambdaQuery()

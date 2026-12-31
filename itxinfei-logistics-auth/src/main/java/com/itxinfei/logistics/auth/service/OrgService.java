@@ -10,6 +10,7 @@ import com.itxinfei.logistics.auth.mapper.CoreOrgMapper;
 import com.itxinfei.logistics.enums.org.OrgType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -45,8 +46,13 @@ public class OrgService {
     private final AuthUserMapper userMapper;
 
     /**
-     * 当前租户的组织树
+     * 当前租户的组织树。
+     *
+     * <p>《110》§3.2「网点树查询」：每次全表 selectList 是 10000 站点规模下的重复读热点，
+     * 这里按租户缓存整棵树；本类的增/改/删/停用方法均带 {@code @CacheEvict} 全清，改完下一次读即回源。
+     * 缓存对象为只读展示用（含 children 引用链），调用方不得就地修改。
      */
+    @Cacheable(cacheNames = "orgTree", key = "T(com.itxinfei.logistics.common.context.TenantContextHolder).getTenantId() + ':app'")
     public List<CoreOrg> tree() {
         List<CoreOrg> all = orgMapper.selectList(Wrappers.<CoreOrg>lambdaQuery()
                 .orderByAsc(CoreOrg::getSortValue)
@@ -71,7 +77,7 @@ public class OrgService {
     /**
      * 新增组织，返回新ID
      */
-    @CacheEvict(cacheNames = {"org", "orgList"}, allEntries = true)
+    @CacheEvict(cacheNames = {"org", "orgList", "orgTree"}, allEntries = true)
     public Long save(CoreOrg org) {
         checkPickupPoint(org);
         org.setId(null);
@@ -98,7 +104,7 @@ public class OrgService {
     /**
      * 修改组织。parentId 变化时移动整棵子树并刷新 tree_path。
      */
-    @CacheEvict(cacheNames = {"org", "orgList"}, allEntries = true)
+    @CacheEvict(cacheNames = {"org", "orgList", "orgTree"}, allEntries = true)
     public void update(CoreOrg org) {
         if (org.getId() == null) {
             throw new BizException("缺少组织ID");
@@ -150,7 +156,7 @@ public class OrgService {
      * <p>K1 网点「搬家」的独立入口（《107》§SPEC-4.2），与 {@link #update} 共用
      * {@link #moveSubTree} 的移动算法，不复制一份实现。层级/自提点口径沿用组织域既有规则。</p>
      */
-    @CacheEvict(cacheNames = {"org", "orgList"}, allEntries = true)
+    @CacheEvict(cacheNames = {"org", "orgList", "orgTree"}, allEntries = true)
     public void relocate(Long id, Long newParentId) {
         CoreOrg self = orgMapper.selectById(id);
         if (self == null) {
@@ -180,7 +186,7 @@ public class OrgService {
     /**
      * 删除组织：存在下级时拒绝
      */
-    @CacheEvict(cacheNames = {"org", "orgList"}, allEntries = true)
+    @CacheEvict(cacheNames = {"org", "orgList", "orgTree"}, allEntries = true)
     public void remove(Long id) {
         Long childCount = orgMapper.selectCount(Wrappers.<CoreOrg>lambdaQuery()
                 .eq(CoreOrg::getParentId, id));
