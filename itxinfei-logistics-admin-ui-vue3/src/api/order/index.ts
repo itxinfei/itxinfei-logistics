@@ -131,6 +131,18 @@ export interface OrderDetail extends OrderRecord {
   taskPickup?: PickupDispatchTask;
   taskDispatch?: PickupDispatchTask;
   transportOrder?: TransportOrderBrief;
+  /** 是否已开箱验视（PI-05 收寄验视留痕）：0=未验视（含历史订单），1=已验视 */
+  inspected?: number;
+  /** 验视人（sys_user.id） */
+  inspectBy?: string;
+  /** 验视时间（yyyy-MM-dd HH:mm:ss） */
+  inspectTime?: string;
+  /** 验视结论：1=通过，2=拒收，3=需开箱复核（字典 inspect_result） */
+  inspectResult?: number;
+  /** 验视内件品名（开箱所见实际内件） */
+  innerGoods?: string;
+  /** 验视实重（kg，实测值） */
+  actualWeight?: number;
 }
 
 /** 订单分页查询条件（POST body，空字段不参与过滤） */

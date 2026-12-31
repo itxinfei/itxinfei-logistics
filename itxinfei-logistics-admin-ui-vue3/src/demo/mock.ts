@@ -352,6 +352,14 @@ function orderDetail(id: string) {
     distance: base.distance ?? (base.orderType === 1 ? 18.6 : 358.2),
     estimatedArrivalTime: fmt(dayOffset(1), false),
     cancelReason: base.status === 12 ? (base as any).cancelReason ?? "客户临时取消发货" : undefined,
+    // 收寄验视留痕（PI-05）：揽收之后的订单补一条验视记录，取件前订单保持「未验视」
+    inspected: base.status >= 2 ? 1 : 0,
+    inspectResult: base.status >= 2 ? 1 : undefined,
+    inspectBy: base.status >= 2 ? "31" : undefined,
+    inspectByName: base.status >= 2 ? "赵强" : undefined,
+    inspectTime: base.status >= 2 ? fmt(dayOffset(-2)) : undefined,
+    innerGoods: base.status >= 2 ? "文件袋 1 件（开箱核对）" : undefined,
+    actualWeight: base.status >= 2 ? 0.5 : undefined,
     cargoList: [
       {
         name: "文件袋",

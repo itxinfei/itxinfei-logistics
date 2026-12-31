@@ -289,6 +289,28 @@
             <el-descriptions-item label="详细地址" :span="2">{{ (detail.senderAddress || "-") }}</el-descriptions-item>
           </el-descriptions>
 
+          <!-- 收寄验视留痕（PI-05，《118》P0）：揽收环节由快递员开箱验视写入，管理端只读回显 -->
+          <el-descriptions title="收寄验视" :column="2" border class="order-detail__block">
+            <template v-if="detail.inspected === 1">
+              <el-descriptions-item label="验视结论">
+                <el-tag :type="inspectResultTagType(detail.inspectResult)">
+                  {{ inspectResultLabel(detail.inspectResult) }}
+                </el-tag>
+              </el-descriptions-item>
+              <el-descriptions-item label="验视时间">{{ detail.inspectTime || "-" }}</el-descriptions-item>
+              <el-descriptions-item label="验视人">{{ detail.inspectByName || detail.inspectBy || "-" }}</el-descriptions-item>
+              <el-descriptions-item label="验视实重">
+                {{ detail.actualWeight != null ? `${formatNumber(detail.actualWeight)} kg` : "-" }}
+              </el-descriptions-item>
+              <el-descriptions-item label="内件品名" :span="2">
+                <span class="order-detail__longtext">{{ detail.innerGoods || "-" }}</span>
+              </el-descriptions-item>
+            </template>
+            <el-descriptions-item v-else label="验视状态" :span="2">
+              <span class="order-detail__muted">未验视（历史订单或揽收时未做开箱验视）</span>
+            </el-descriptions-item>
+          </el-descriptions>
+
           <div class="order-detail__block">
             <div class="order-detail__title">取派件任务</div>
             <template v-if="pickupDispatchBlocks.length">
@@ -823,6 +845,18 @@ const statusLabel = (status?: number) =>
   ORDER_STATUS_OPTIONS.value.find((item) => item.value === status)?.label ?? "未知";
 const statusTagType = (status?: number): TagType =>
   ORDER_STATUS_OPTIONS.value.find((item) => item.value === status)?.type ?? "info";
+
+/** 收寄验视结论（PI-05）：1=通过 2=拒收 3=需开箱复核，中文名可被后台字典 inspect_result 覆盖 */
+const INSPECT_RESULT_OPTIONS_BASE: { value: number; label: string; type: TagType }[] = [
+  { value: 1, label: "通过", type: "success" },
+  { value: 2, label: "拒收", type: "danger" },
+  { value: 3, label: "需开箱复核", type: "warning" },
+];
+const INSPECT_RESULT_OPTIONS = computed(() => overlayDict("inspect_result", INSPECT_RESULT_OPTIONS_BASE));
+const inspectResultLabel = (result?: number) =>
+  INSPECT_RESULT_OPTIONS.value.find((item) => item.value === result)?.label ?? "-";
+const inspectResultTagType = (result?: number): TagType =>
+  INSPECT_RESULT_OPTIONS.value.find((item) => item.value === result)?.type ?? "info";
 
 const orderTypeLabel = (type?: number) => (type != null ? ORDER_TYPE_LABELS[type as OrderType] : undefined) ?? "-";
 
@@ -1904,6 +1938,18 @@ onBeforeUnmount(() => {
 
 .order-detail__block {
   margin-top: var(--space-4);
+}
+
+/* 收寄验视内件品名可能较长：允许换行，不把描述表格撑出抽屉 */
+.order-detail__longtext {
+  display: inline-block;
+  max-width: 100%;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.order-detail__muted {
+  color: var(--el-text-color-secondary);
 }
 
 .order-detail__title {

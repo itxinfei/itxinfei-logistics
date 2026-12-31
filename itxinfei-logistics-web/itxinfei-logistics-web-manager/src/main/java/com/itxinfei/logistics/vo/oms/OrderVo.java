@@ -121,6 +121,32 @@ public class OrderVo implements Serializable {
     )
     private LocalDateTime cancelTime;
 
+    // 收寄验视留痕（PI-05，《118》P0）：揽收时快递员开箱验视后由 courier 端写入，管理端详情只读回显
+    @Schema(description = "是否已开箱验视：0=未验视（含历史订单），1=已验视")
+    private Integer inspected;
+
+    @Schema(description = "验视人（sys_user.id）")
+    private String inspectBy;
+
+    // 验视人姓名仅用于详情回显（管理端按 inspectBy 查 sys_user 填充），不落 oms_order
+    @Schema(description = "验视人姓名（回显用）")
+    private String inspectByName;
+
+    @Schema(description = "验视时间")
+    @JsonFormat(
+            pattern = "yyyy-MM-dd HH:mm:ss"
+    )
+    private LocalDateTime inspectTime;
+
+    @Schema(description = "验视结论：1=通过，2=拒收，3=需开箱复核；字典 inspect_result")
+    private Integer inspectResult;
+
+    @Schema(description = "验视内件品名（开箱所见实际内件）")
+    private String innerGoods;
+
+    @Schema(description = "验视实重（kg，实测值）")
+    private BigDecimal actualWeight;
+
     @Schema(description = "页码")
     private Integer page;
 

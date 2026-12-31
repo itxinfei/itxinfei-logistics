@@ -69,7 +69,9 @@ public class IdCardUtils {
             int modValue = theLastOne % 11;
             String strVerifyCode = wf[modValue];
             iDCardNo = iDCardNo + strVerifyCode;
-            if (idStr.length() == 18 && !iDCardNo.equals(idStr)) {
+            // 校验位 X 一律大小写等价：wf 表算出的是小写 "x"，而实体证件与用户手输几乎都是大写 "X"，
+            // 旧实现在这里严格 equals 会把约 1/11 的合法持证人判成"身份证无效"，实名收寄直接做不下去。
+            if (idStr.length() == 18 && !iDCardNo.equalsIgnoreCase(idStr)) {
                 return "身份证无效，不是合法的身份证号码";
             }
         } catch (Exception e) {

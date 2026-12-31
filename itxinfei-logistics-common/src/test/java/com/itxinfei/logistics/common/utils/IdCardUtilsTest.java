@@ -52,6 +52,22 @@ class IdCardUtilsTest {
         assertEqualsByMessage("110101199003072341", "身份证无效，不是合法的身份证号码");
     }
 
+    /**
+     * 前 17 位 {@code 11010519491231002}，按 GB 11643 加权求和 167 % 11 = 2 → 校验码为 X。
+     *
+     * <p>回归用：旧实现用 {@code equals} 比对，而权重表算出的是小写 {@code x}，
+     * 实体证件与用户手输几乎都是大写 {@code X}，导致合法持证人被报"身份证无效"（PI-04 实名收寄卡死）。</p>
+     */
+    @Test
+    void 校验位为大写X的合法号_返回null() {
+        assertNull(IdCardUtils.IdentityCardVerification("11010519491231002X"));
+    }
+
+    @Test
+    void 校验位为小写x的合法号_同样通过() {
+        assertNull(IdCardUtils.IdentityCardVerification("11010519491231002x"));
+    }
+
     @Test
     void 出生日期格式非法_报生日无效() {
         assertEqualsByMessage("110101199013072340", "身份证生日无效");

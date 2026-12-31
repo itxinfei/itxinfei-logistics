@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.itxinfei.logistics.DTO.OrderCargoDto;
 import com.itxinfei.logistics.DTO.OrderCancelDTO;
 import com.itxinfei.logistics.DTO.OrderDTO;
+import com.itxinfei.logistics.DTO.UserDTO;
 import com.itxinfei.logistics.DTO.OrderLocationDto;
 import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
 import com.itxinfei.logistics.DTO.TransportOrderDTO;
@@ -127,6 +128,8 @@ public class ManagerOrderController {
             return new OrderVo();
         }
         OrderVo vo = ManagerBeanUtil.parseOrderDTO2Vo(orderDTO, areaFeign);
+        // 收寄验视留痕（PI-05）：oms 只存验视人 ID，详情回显补一次用户姓名；查不到则留空由前端回退展示 ID
+        fillInspectByName(vo);
         if (StringUtils.isNotEmpty(vo.getId())) {
             // 内部串统一走 IdUtils：解析失败跳过关联查询，不再抛 NFE 落 500
             Long relOrderId = IdUtils.parseOrNull(vo.getId());
@@ -158,6 +161,30 @@ public class ManagerOrderController {
         return vo;
     }
 
+    /**
+     * 收寄验视人姓名回显（PI-05）。
+     *
+     * <p>oms 侧只落验视人 ID（`oms_order.inspect_by`），管理端详情需要可读姓名。ID 缺失/非法、
+     * 用户已删除或远程查询失败时保持空值，由前端回退展示 ID——回显信息缺失不应让详情页报错。</p>
+     */
+    private void fillInspectByName(OrderVo vo) {
+        if (vo == null || StringUtils.isBlank(vo.getInspectBy())) {
+            return;
+        }
+        Long inspectUserId = IdUtils.parseOrNull(vo.getInspectBy());
+        if (inspectUserId == null) {
+            return;
+        }
+        try {
+            UserDTO user = userFeign.get(inspectUserId);
+            if (user != null && StringUtils.isNotBlank(user.getName())) {
+                vo.setInspectByName(user.getName());
+            }
+        } catch (Exception e) {
+            log.warn("[订单] 验视人姓名回显失败，前端回退展示ID: inspectBy={}", vo.getInspectBy(), e);
+        }
+    }
+
     @Operation(summary = "更新订单")
     @PostMapping("/{id}")
     @SaCheckPermission("order:update")
@@ -171,6 +198,14 @@ public class ManagerOrderController {
             dto.setAmount(null);
             dto.setPaymentStatus(null);
         }
+        // 收寄验视留痕属揽收环节审计字段（PI-05）：只在 courier 端开箱验视时写入，
+        // 详情回显带回这几个字段后编辑提交不得覆盖，避免改单洗掉合规留痕
+        dto.setInspected(null);
+        dto.setInspectBy(null);
+        dto.setInspectTime(null);
+        dto.setInspectResult(null);
+        dto.setInnerGoods(null);
+        dto.setActualWeight(null);
         OrderDTO updated = orderFeign.updateById(id, dto);
         // 状态流转校验失败时远端返回 null，避免 parseOrderDTO2Vo 对 null 处理引发 NPE
         if (updated == null) {
