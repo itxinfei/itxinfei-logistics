@@ -43,21 +43,21 @@ UPDATE xinfei_tms.disp_route_plan
 ```bash
 # ① 手动重算
 curl -X POST "http://192.168.20.88:8760/api/manager/dispatch-ops/routePlan/9800000000300/recalculate" \
-     -H "Authorization: <token>"
+     -H "token: <token>"
 # 期望：status=PENDING，pendingLineId=322，pendingDistance=830，pendingEstimatedTime=620
 
 # ② 看版本历史（此时应为空）
 curl "http://192.168.20.88:8760/api/manager/dispatch-ops/routePlan/9800000000300/versions" \
-     -H "Authorization: <token>"
+     -H "token: <token>"
 
 # ③ 确认建议
 curl -X POST "http://192.168.20.88:8760/api/manager/dispatch-ops/routePlan/9800000000300/recalc/confirm" \
-     -H "Authorization: <token>"
+     -H "token: <token>"
 # 期望：生效成功
 
 # ④ 再看版本历史（应多一条：oldLineId=303，newLineId=322，routeVersion=2）
 curl "http://192.168.20.88:8760/api/manager/dispatch-ops/routePlan/9800000000300/versions" \
-     -H "Authorization: <token>"
+     -H "token: <token>"
 ```
 
 驳回路径单独验：再改 `line_id=303`、`recalc_status=0`，重算出 PENDING 后调 `/recalc/reject?reason=验收驳回`，期望 `recalc_status=3`、`line_id` 保持 303 不变。
