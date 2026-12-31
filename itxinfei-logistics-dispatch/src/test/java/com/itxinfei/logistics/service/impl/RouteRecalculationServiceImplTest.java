@@ -103,6 +103,9 @@ public class RouteRecalculationServiceImplTest {
         ReflectionTestUtils.setField(service, "etaImproveMinutes", 10);
         ReflectionTestUtils.setField(service, "confirmWindowMinutes", 3);
         ReflectionTestUtils.setField(service, "scoringParams", "WEIGHTED");
+        // self 指向自身：单测环境没有 Spring 代理（频控切面不生效），此处仅保证 recalculate /
+        // recalculateByPlan 的代理调用路径不因自注入为 null 而 NPE；容器中该字段是 AOP 代理。
+        ReflectionTestUtils.setField(service, "self", service);
     }
 
     @Test

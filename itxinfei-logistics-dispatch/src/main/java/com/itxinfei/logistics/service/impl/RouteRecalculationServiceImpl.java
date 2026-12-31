@@ -25,6 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
@@ -95,6 +96,16 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
     private ObjectMapper objectMapper;
 
     /**
+     * 自注入代理：{@code recalculate} / {@code recalculateByPlan} 必须经 Spring 代理调用
+     * {@link #recalculatePlan}，否则同类内部 this 调用会绕过 AOP 切面，
+     * {@link RouteRecalcRateLimit} 频控在告警 MQ 监听与管理端手动两条路径上都不生效。
+     * {@code @Lazy} 用于打破装配期潜在的循环依赖。
+     */
+    @Autowired
+    @Lazy
+    private IRouteRecalculationService self;
+
+    /**
      * 接受阈值之距离改善比例：新线路里程 &le; 当前里程 &times; (1 - ratio) 才认为「更优」。
      * 《113》§SPEC-2.3 口径为 20%。
      */
@@ -128,7 +139,7 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
             return RecalcResult.of(RouteRecalcStatus.NO_PLAN, null,
                     "未找到该任务/车辆对应的在途排线，转人工处理");
         }
-        return recalculatePlan(plan, reason);
+        return self.recalculatePlan(plan, reason);
     }
 
     @Override
@@ -142,7 +153,7 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
                     "排线未指派，无法重算（仅已指派排线在途可重算）");
         }
         log.info("[路径重算] 调度手动触发: planId={}, operatorId={}", planId, operatorId);
-        return recalculatePlan(plan, REASON_MANUAL);
+        return self.recalculatePlan(plan, REASON_MANUAL);
     }
 
     /**

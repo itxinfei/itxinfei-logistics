@@ -25,9 +25,22 @@ public class RouteRecalcRequiredEvent extends DomainEvent {
 
     private static final long serialVersionUID = 1L;
 
-    /** 触发原因：DEVIATE_ROUTE / ETA_DEVIATION（对应 iot_alarm_record.alarm_type 3 / 5） */
+    /**
+     * 触发原因码全集（《113》§SPEC-2.1 T1/T2/T3 + 手动）：
+     * <ul>
+     *   <li>{@link #REASON_DEVIATE} DEVIATE_ROUTE —— T1 GPS 偏离告警（iot_alarm_record.alarm_type=3）；</li>
+     *   <li>{@link #REASON_ETA} ETA_DEVIATION —— 时间偏离告警（alarm_type=5）；</li>
+     *   <li>{@link #REASON_TIME_WINDOW} TIME_WINDOW —— T2 时间窗口（XXL-Job {@code routeProgressMonitorTask}
+     *       扫描在途排线：已耗时 / 预计总耗时 &ge; 阈值即等价「剩余时间 &lt; (1-阈值) × 总时长」）；</li>
+     *   <li>{@link #REASON_ROAD_CONDITION} ROAD_CONDITION —— T3 路网变更（占位：百度 drivingRoute
+     *       未解析 roadCondition/trafficEvent，M1 调用未扩展，暂不接线，开关默认关）；</li>
+     *   <li>调度手动触发不使用本事件，原因码 MANUAL 见 RouteRecalculationServiceImpl。</li>
+     * </ul>
+     */
     public static final String REASON_DEVIATE = "DEVIATE_ROUTE";
     public static final String REASON_ETA = "ETA_DEVIATION";
+    public static final String REASON_TIME_WINDOW = "TIME_WINDOW";
+    public static final String REASON_ROAD_CONDITION = "ROAD_CONDITION";
 
     /** 运输任务id（iot_alarm_record.transport_task_id；ETA 告警一定有值） */
     private Long transportTaskId;

@@ -243,6 +243,16 @@ itxinfei-logistics:
     rate-limit-minutes: ${ROUTE_RECALC_RATE_LIMIT_MINUTES:10}
     # 超限后的降频期（分钟）：降频期内触发一律丢弃，到期自动恢复
     rate-limit-downgrade-minutes: ${ROUTE_RECALC_RATE_LIMIT_DOWNGRADE_MINUTES:30}
+    # T3 路网变更开关：占位默认关。百度 drivingRoute 未解析 roadCondition/trafficEvent（M1 调用未扩展），
+    # 打开也拿不到数据；接线前先补 M1 解析与字段落地（《113》§SPEC-2.1 T3）。
+    road-condition-enabled: ${ROUTE_RECALC_ROAD_CONDITION_ENABLED:false}
+  # T2 时间窗口监控（《113》§SPEC-2.1 T2）：routeProgressMonitorTask 扫描在途排线进度，
+  # 「已耗时 / 预计总耗时」达到 progress-threshold-ratio 即等价「剩余时间 < (1 - 阈值) × 总时长」，触发一次重算建议。
+  # 任务参数必填 tenantIds=1；缺参直接 handleFail（系统线程无租户上下文，禁止回落租户 0）。
+  route-progress:
+    enabled: ${ROUTE_PROGRESS_ENABLED:true}
+    progress-threshold-ratio: ${ROUTE_PROGRESS_THRESHOLD_RATIO:0.40}
+    scan-limit: ${ROUTE_PROGRESS_SCAN_LIMIT:500}
 
 # 运维告警扫描（MON-03 最小可观测，《135》§0.3 B 组）：MQ 堆积 / 待发箱与补偿失败 / 待发卡住 / 磁盘。
 # 任务 opsAlertScanTask 由 xxl-job 控制台调度（建议每 30 分钟），参数必填 tenantIds=1。
