@@ -1,7 +1,6 @@
 package com.itxinfei.logistics.auth.config;
 
 import cn.dev33.satoken.interceptor.SaInterceptor;
-import cn.dev33.satoken.same.SaSameUtil;
 import cn.dev33.satoken.stp.StpUtil;
 import com.itxinfei.logistics.auth.interceptor.MobileRoleIsolationInterceptor;
 import com.itxinfei.logistics.auth.interceptor.OperLogInterceptor;
@@ -24,14 +23,18 @@ public class SaTokenConfigure implements WebMvcConfigurer {
 
     private final OperLogInterceptor operLogInterceptor;
 
+    /** Same-Token 校验 + Redis 故障降级（《110》§3.3 场景 4） */
+    private final SameTokenFallbackGuard sameTokenFallbackGuard;
+
     /** SEC-005 移动端角色清单（逗号分隔），缺省 ROLE_DRIVER,ROLE_COURIER,CUSTOMER */
     @Value("${xinfei.auth.mobile-roles:" + MobileRoleIsolationInterceptor.DEFAULT_MOBILE_ROLES + "}")
     private String mobileRoles;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        // 网关身份凭证校验：不经排除，/favicon.ico 由浏览器直连场景无需考虑
-        registry.addInterceptor(new SaInterceptor(handle -> SaSameUtil.checkCurrentRequestToken()))
+        // 网关身份凭证校验：不经排除，/favicon.ico 由浏览器直连场景无需考虑。
+        // 走 SameTokenFallbackGuard 而不是裸 SaSameUtil：Redis 故障时用本地快照兜住内部调用链（场景 4）
+        registry.addInterceptor(new SaInterceptor(handle -> sameTokenFallbackGuard.check()))
                 .addPathPatterns("/**")
                 .excludePathPatterns("/favicon.ico", "/actuator/**");
 

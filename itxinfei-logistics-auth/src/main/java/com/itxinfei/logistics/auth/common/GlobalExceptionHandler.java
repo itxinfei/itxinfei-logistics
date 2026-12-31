@@ -135,6 +135,20 @@ public class GlobalExceptionHandler {
         return R.fail(404, "请求的资源不存在");
     }
 
+    /**
+     * Redis 不可用：明确回 503 + 可识别语义，不要混成 500「系统繁忙」。
+     *
+     * <p>《110》§3.3 场景 4 实测：Redis 挂时会话/凭证校验会直接抛连接异常，
+     * 此前落到兜底 handler 变成 500，前端无法区分「自己的请求错了」和「依赖挂了」。
+     * Same-Token 那一条另有本地快照兜底（{@code SameTokenFallbackGuard}），这里兜的是登录校验等其余路径。</p>
+     */
+    @ExceptionHandler(org.springframework.dao.DataAccessResourceFailureException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public R<Void> handleRedisUnavailable(org.springframework.dao.DataAccessResourceFailureException e) {
+        log.error("缓存不可用（降级失败路径）: {}", e.getMostSpecificCause().getMessage());
+        return R.fail(HttpStatus.SERVICE_UNAVAILABLE.value(), "鉴权缓存不可用，请稍后重试");
+    }
+
     /** 兜底：未预期异常不向前端暴露细节 */
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
