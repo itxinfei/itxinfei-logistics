@@ -1,8 +1,10 @@
 package com.itxinfei.logistics.task;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.context.TenantJobSupport;
 import com.itxinfei.logistics.entity.RoutePlanEntity;
+import com.itxinfei.logistics.mapper.RoutePlanMapper;
 import com.itxinfei.logistics.service.IRoutePlanService;
 import com.itxinfei.logistics.service.IRouteRecalculationService;
 import com.xxl.job.core.context.XxlJobHelper;
@@ -42,6 +44,9 @@ public class RouteRecalcApplyJob {
     private IRoutePlanService routePlanService;
 
     @Autowired
+    private RoutePlanMapper routePlanMapper;
+
+    @Autowired
     private IRouteRecalculationService routeRecalculationService;
 
     @XxlJob("routeRecalcApplyJob")
@@ -53,25 +58,16 @@ public class RouteRecalcApplyJob {
         LocalDateTime deadline = LocalDateTime.now().minusMinutes(confirmWindowMinutes);
         int total = 0;
         try {
-            while (true) {
-                List<RoutePlanEntity> pending = routePlanService.list(new LambdaQueryWrapper<RoutePlanEntity>()
-                        .eq(RoutePlanEntity::getRecalcStatus, 1)
-                        .lt(RoutePlanEntity::getPendingTime, deadline)
-                        .last("limit " + SCAN_BATCH_SIZE));
-                if (pending.isEmpty()) {
-                    break;
-                }
-                for (RoutePlanEntity plan : pending) {
-                    try {
-                        routeRecalculationService.confirm(plan.getId(), null);
-                        total++;
-                    } catch (Exception e) {
-                        // 单条失败不拖累整轮：CAS 失败多为已被人工处理，其余记录后继续
-                        log.warn("[路径重算] 自动生效单条失败: planId={}", plan.getId(), e);
-                    }
-                }
-                if (pending.size() < SCAN_BATCH_SIZE) {
-                    break;
+            // 调度线程没有 HTTP 头也没有线程租户上下文，直接按 disp_route_plan 扫描会被多租户拦截器
+            // 拼上 tenant_id=0（TenantResolver 非严格模式回落值）而永远扫不到任何行；
+            // 因此先取「有待确认排线」的租户列表（Mapper 侧忽略租户过滤），再逐租户设置上下文执行。
+            List<Long> tenantIds = routePlanMapper.selectPendingTenantIds(deadline);
+            for (Long tenantId : tenantIds) {
+                TenantContextHolder.setTenantId(tenantId);
+                try {
+                    total += applyPendingOfCurrentTenant(deadline);
+                } finally {
+                    TenantContextHolder.clear();
                 }
             }
             XxlJobHelper.handleSuccess("自动生效 " + total + " 条路线建议");
@@ -79,5 +75,32 @@ public class RouteRecalcApplyJob {
             log.error("[路径重算] 自动生效任务异常", e);
             XxlJobHelper.handleFail("任务异常: " + e.getMessage());
         }
+    }
+
+    /** 处理「当前线程租户」下已过窗口的待确认排线，返回实际生效条数 */
+    private int applyPendingOfCurrentTenant(LocalDateTime deadline) {
+        int total = 0;
+        while (true) {
+            List<RoutePlanEntity> pending = routePlanService.list(new LambdaQueryWrapper<RoutePlanEntity>()
+                    .eq(RoutePlanEntity::getRecalcStatus, 1)
+                    .lt(RoutePlanEntity::getPendingTime, deadline)
+                    .last("limit " + SCAN_BATCH_SIZE));
+            if (pending.isEmpty()) {
+                break;
+            }
+            for (RoutePlanEntity plan : pending) {
+                try {
+                    routeRecalculationService.confirm(plan.getId(), null);
+                    total++;
+                } catch (Exception e) {
+                    // 单条失败不拖累整轮：CAS 失败多为已被人工处理，其余记录后继续
+                    log.warn("[路径重算] 自动生效单条失败: planId={}", plan.getId(), e);
+                }
+            }
+            if (pending.size() < SCAN_BATCH_SIZE) {
+                break;
+            }
+        }
+        return total;
     }
 }
