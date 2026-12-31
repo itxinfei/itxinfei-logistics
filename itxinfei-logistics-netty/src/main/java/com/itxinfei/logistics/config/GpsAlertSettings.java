@@ -42,6 +42,12 @@ public class GpsAlertSettings {
     public static final String KEY_FENCE_DEVIATE_TIMES = "gps.alert.fence-deviate-times";
     /** 到场自动打卡半径（米，《79》卡 H-3） */
     public static final String KEY_ARRIVE_RADIUS_METERS = "gps.alert.arrive-radius-meters";
+    /** 快递员偏离计划走廊阈值（米，《109》§SPEC-3） */
+    public static final String KEY_COURIER_DEVIATE_THRESHOLD_METERS = "gps.alert.courier-deviate-threshold-meters";
+    /** 连续几个轨迹点超阈值才判偏离（《109》§SPEC-3） */
+    public static final String KEY_COURIER_DEVIATE_TIMES = "gps.alert.courier-deviate-times";
+    /** 末端路线重排总开关（关掉后不再发 COURIER_ROUTE_DEVIATE 事件） */
+    public static final String KEY_COURIER_ROUTE_RECALC_ENABLED = "gps.alert.courier-route-recalc-enabled";
 
     private final DynamicConfigService config;
 
@@ -100,5 +106,27 @@ public class GpsAlertSettings {
     public double arriveRadiusMeters() {
         double meters = config.getDouble(KEY_ARRIVE_RADIUS_METERS, 500d);
         return meters <= 0 ? 500d : meters;
+    }
+
+    /**
+     * 快递员偏离计划走廊阈值（米，默认 500，《109》§SPEC-3）。
+     *
+     * <p>为什么不用干线那种 2km：末端停靠点间距本身只有几百米到几公里，
+     * 阈值过大等于永远不触发；500m 与《79》卡 H-3 的到场半径同值，口径统一。</p>
+     */
+    public double courierDeviateThresholdMeters() {
+        double meters = config.getDouble(KEY_COURIER_DEVIATE_THRESHOLD_METERS, 500d);
+        return meters <= 0 ? 500d : meters;
+    }
+
+    /** 连续超阈值的轨迹点个数（默认 3），与 {@link #fenceDeviateTimes()} 同语义 */
+    public int courierDeviateTimes() {
+        int times = config.getInt(KEY_COURIER_DEVIATE_TIMES, 3);
+        return times < 1 ? 1 : times;
+    }
+
+    /** 末端路线重排总开关（默认开）：排查期可经 sys_config 临时关掉事件发布 */
+    public boolean courierRouteRecalcEnabled() {
+        return config.getBoolean(KEY_COURIER_ROUTE_RECALC_ENABLED, true);
     }
 }

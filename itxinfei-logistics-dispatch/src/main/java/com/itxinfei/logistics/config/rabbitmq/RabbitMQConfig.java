@@ -76,6 +76,13 @@ public class RabbitMQConfig {
     public static final String QUEUE_ROUTE_RECALC_REQUIRED = "xinfei.domain.event.queue.route.recalc.required";
 
     /**
+     * 快递员偏离计划路线队列（《109》§SPEC-3 / M3 缺口 6）：
+     * netty 判定连续 N 个轨迹点离末端计划走廊 &gt; 500m 后发 {@code COURIER_ROUTE_DEVIATE}，
+     * 本队列消费并做末端 TSP 重排（直接回写 work_pickup_dispatch_task.route_seq）。
+     */
+    public static final String QUEUE_COURIER_ROUTE_DEVIATE = "xinfei.domain.event.queue.courier.route.deviate";
+
+    /**
      * 交换机
      */
     @Bean
@@ -169,6 +176,17 @@ public class RabbitMQConfig {
     }
 
     /**
+     * 快递员偏离计划路线队列（《109》§SPEC-3）：失败进统一死信，不无限重投
+     */
+    @Bean
+    public Queue courierRouteDeviateQueue() {
+        return QueueBuilder.durable(QUEUE_COURIER_ROUTE_DEVIATE)
+            .withArgument("x-dead-letter-exchange", "")
+            .withArgument("x-dead-letter-routing-key", QUEUE_DEAD_LETTER)
+            .build();
+    }
+
+    /**
      * 绑定：订单确认队列 -> 交换机
      */
     @Bean
@@ -236,6 +254,16 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(routeRecalcRequiredQueue())
             .to(domainEventExchange())
             .with("ROUTE_RECALC_REQUIRED");
+    }
+
+    /**
+     * 绑定：快递员偏离计划路线队列 -> 交换机（《109》§SPEC-3）
+     */
+    @Bean
+    public Binding courierRouteDeviateBinding() {
+        return BindingBuilder.bind(courierRouteDeviateQueue())
+            .to(domainEventExchange())
+            .with("COURIER_ROUTE_DEVIATE");
     }
 
     /**

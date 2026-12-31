@@ -5,8 +5,10 @@ import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.itxinfei.logistics.client.ScopeBaseClient;
 import com.itxinfei.logistics.client.TruckBaseClient;
+import com.itxinfei.logistics.client.WorkCourierRouteClient;
 import com.itxinfei.logistics.client.WorkTaskTransportClient;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
+import com.itxinfei.logistics.common.geo.GeoMath;
 import com.itxinfei.logistics.common.utils.PolygonFence;
 import com.itxinfei.logistics.config.GpsAlertSettings;
 import com.itxinfei.logistics.event.GpsLocationUpdatedEvent;
@@ -16,6 +18,7 @@ import com.itxinfei.logistics.entity.LocationRecord;
 import com.itxinfei.logistics.enums.BusinessType;
 import com.itxinfei.logistics.enums.CoordSystem;
 import com.itxinfei.logistics.enums.LocationSource;
+import com.itxinfei.logistics.service.CourierRouteDeviatePublisher;
 import com.itxinfei.logistics.service.GpsAlertService;
 import com.itxinfei.logistics.service.ILocationRecordService;
 import com.itxinfei.logistics.utils.CoordTransform;
@@ -95,6 +98,18 @@ public class RabbitGpsTraceConsumer {
     private WorkTaskTransportClient workTaskTransportClient;
 
     /**
+     * work 末端路线客户端（《109》§SPEC-3：偏离判定取计划走廊，带 60s 缓存）
+     */
+    @Autowired
+    private WorkCourierRouteClient workCourierRouteClient;
+
+    /**
+     * 快递员偏离事件发布器（best effort，失败不影响轨迹落库）
+     */
+    @Autowired
+    private CourierRouteDeviatePublisher courierRouteDeviatePublisher;
+
+    /**
      * 连续超围栏计数与「已到场打卡」标记的状态载体（P1 #5）。
      *
      * <p>原先是两个 static {@code ConcurrentHashMap}，只在本进程生效。P2 #16 给该队列开
@@ -119,6 +134,14 @@ public class RabbitGpsTraceConsumer {
      * 服务于偏航告警与到场打卡；本键记的是多边形围栏的内外状态翻转。</p>
      */
     private static final String REDIS_KEY_FENCE_STATE = "xf:logistics:gps:fence:state:";
+
+    /**
+     * 快递员连续偏离计划走廊计数键（《109》§SPEC-3）。
+     *
+     * <p>与 {@link #REDIS_KEY_FENCE_COUNTER} 分开：后者数的是「重卡离运输任务终点半径」，
+     * 本键数的是「快递员离自己末端计划走廊」，业务对象与阈值都不同，混用会互相清零。</p>
+     */
+    private static final String REDIS_KEY_COURIER_DEVIATE_COUNTER = "xf:logistics:gps:courier:deviate:cnt:";
 
     /**
      * 心跳离线扫描的分布式租约键（A-1）。
@@ -149,6 +172,9 @@ public class RabbitGpsTraceConsumer {
 
     /** Redis 不可用时的本地降级围栏内外状态（key=source:id，value=true 在栏内） */
     private final Map<String, Boolean> localFenceState = new ConcurrentHashMap<>();
+
+    /** Redis 不可用时的本地降级「快递员连续偏离计数」 */
+    private final Map<Long, Integer> localCourierDeviateCounter = new ConcurrentHashMap<>();
 
     /**
      * 围栏解析缓存：key=source:id → 该围栏各环的 PolygonFence。
@@ -310,6 +336,8 @@ public class RabbitGpsTraceConsumer {
         localArrivalStamped.entrySet().removeIf(entry -> entry.getValue() < fenceStateThreshold);
         // 围栏内外状态是「相对状态」，离场/长期不再上报后留着只会误导：清空由下次观测重建
         localFenceState.clear();
+        // 末端偏离计数同理：Redis 侧带 TTL 自动过期，本地降级表在此清空防无界增长
+        localCourierDeviateCounter.clear();
 
         int retention = gpsAlertSettings.traceRetentionDays();
         if (retention > 0) {
@@ -770,6 +798,8 @@ public class RabbitGpsTraceConsumer {
             // 进出围栏判定放在 checkAnomalies 之外：单轨迹点（缓存不足 2 点）也应当能判进/出，
             // 否则车辆第一次上报若正好跨越围栏，事件会被漏掉。
             checkFenceEntryExit(location);
+            // 末端偏离判定同样不依赖「本车历史轨迹」，只依赖 work 的计划走廊，单点即可判
+            checkCourierRouteDeviation(location);
         } catch (Exception e) {
             // 检测是增强项，异常只记录：此时轨迹已落库（或即将落库），不能反过来打断主流程
             log.warn("[GPS异常检测] 检测失败（已降级）: businessId={}", location.getBusinessId(), e);
@@ -1052,6 +1082,140 @@ public class RabbitGpsTraceConsumer {
                 String.format("偏离路线提醒: 距历史轨迹%.1fkm, 阈值%.1fkm, 位置=(%s, %s), 运输任务=%s",
                     deviateKm, deviateLimitKm, location.getLng(), location.getLat(),
                     location.getTransportTaskId()));
+        }
+    }
+
+    /**
+     * 末端偏离判定（《109》§SPEC-3 / M3 缺口 6）。
+     *
+     * <p>口径：取 work 返回的「当前剩余停靠点」作计划走廊，算本轨迹点到走廊的最短距离；
+     * 连续 N 个点超过阈值（默认 500m）即发 {@code COURIER_ROUTE_DEVIATE}，由 dispatch 重排。</p>
+     *
+     * <p>为什么只对 courier 生效：{@code checkFenceAndArrival} 的终点半径语义只适用于干线运输任务
+     * （truck + transportTaskId）；快递员的"计划"是手中取派件任务的执行顺序，两者不是一回事。</p>
+     *
+     * <p>坐标系：{@code sys_org} 坐标按百度 BD09（与 {@code BaiduGeoClient.geocode/drivingDistance} 同口径），
+     * 而轨迹落库前已统一为 WGS84，判定前先把轨迹点转 BD09，否则国内有 ~500m 系统性偏移会持续误报。
+     * 若日后确认网点坐标改为 GCJ-02，只需把这里的 {@code wgs84ToBd09} 换成 {@code wgs84ToGcj02}。</p>
+     *
+     * <p>降级：开关关闭、无 courierId、坐标非法、work 不可用、路线为空——一律跳过，
+     * 绝不影响轨迹落库与其余检测。</p>
+     */
+    private void checkCourierRouteDeviation(LocationEntity location) {
+        if (!gpsAlertSettings.courierRouteRecalcEnabled()) {
+            return;
+        }
+        if (!"courier".equalsIgnoreCase(location.getType())) {
+            return;
+        }
+        Long courierId = IdConverter.toLong(location.getBusinessId());
+        if (courierId == null) {
+            return;
+        }
+        double lng = parseDouble(location.getLng());
+        double lat = parseDouble(location.getLat());
+        if (Double.isNaN(lng) || Double.isNaN(lat)) {
+            return;
+        }
+        try {
+            List<WorkCourierRouteClient.RoutePoint> route =
+                    workCourierRouteClient.fetchRoutePoints(courierId);
+            double minMeters = minDistanceToCorridorMeters(lng, lat, route);
+            if (minMeters < 0) {
+                // 没有可用走廊（无任务/全无坐标）：判不了就不判
+                return;
+            }
+            double threshold = gpsAlertSettings.courierDeviateThresholdMeters();
+            if (minMeters <= threshold) {
+                courierDeviateCounterReset(courierId);
+                return;
+            }
+            int times = courierDeviateCounterIncr(courierId);
+            int needTimes = gpsAlertSettings.courierDeviateTimes();
+            if (times >= needTimes) {
+                // 归零：下一轮需重新连续 N 次才再触发，既防每点刷屏，也不在持续偏离时只报一次
+                courierDeviateCounterReset(courierId);
+                String message = String.format(
+                        "快递员偏离计划路线: 连续%d次距计划走廊%.0fm（阈值%.0fm），位置=(%s, %s)",
+                        times, minMeters, threshold, location.getLng(), location.getLat());
+                courierRouteDeviatePublisher.publishDeviation(
+                        courierId, IdConverter.toLong(location.getTransportTaskId()), minMeters, message);
+            }
+        } catch (Exception e) {
+            log.warn("[末端偏离] 判定异常（已降级）: courierId={}", courierId, e);
+        }
+    }
+
+    /**
+     * 轨迹点到计划走廊的最短距离（米）。
+     *
+     * @return 最短距离；走廊不可用（空/无有效坐标）返回 -1
+     */
+    private double minDistanceToCorridorMeters(double lng, double lat,
+                                               List<WorkCourierRouteClient.RoutePoint> route) {
+        if (route == null || route.isEmpty()) {
+            return -1;
+        }
+        // 统一到 BD09 再比：sys_org 坐标为百度口径，轨迹为 WGS84
+        double[] bd09 = CoordTransform.wgs84ToBd09(lng, lat);
+        double pointLng = bd09[0];
+        double pointLat = bd09[1];
+
+        List<double[]> corridor = new ArrayList<>();
+        for (WorkCourierRouteClient.RoutePoint point : route) {
+            double pLng = parseDouble(point.lng());
+            double pLat = parseDouble(point.lat());
+            if (Double.isNaN(pLng) || Double.isNaN(pLat)) {
+                continue;
+            }
+            corridor.add(new double[]{pLng, pLat});
+        }
+        if (corridor.isEmpty()) {
+            return -1;
+        }
+        if (corridor.size() == 1) {
+            return GeoMath.haversineMeters(pointLng, pointLat, corridor.get(0)[0], corridor.get(0)[1]);
+        }
+        double min = Double.MAX_VALUE;
+        for (int i = 0; i + 1 < corridor.size(); i++) {
+            double[] from = corridor.get(i);
+            double[] to = corridor.get(i + 1);
+            double meters = GeoMath.pointToSegmentMeters(pointLng, pointLat, from[0], from[1], to[0], to[1]);
+            if (meters < min) {
+                min = meters;
+            }
+        }
+        return min;
+    }
+
+    /** 快递员连续偏离计数 +1（Redis 优先，本地降级） */
+    private int courierDeviateCounterIncr(Long courierId) {
+        if (redisTemplate == null) {
+            return localCourierDeviateCounter.merge(courierId, 1, Integer::sum);
+        }
+        try {
+            Long value = redisTemplate.opsForValue().increment(REDIS_KEY_COURIER_DEVIATE_COUNTER + courierId);
+            redisTemplate.expire(REDIS_KEY_COURIER_DEVIATE_COUNTER + courierId,
+                    FENCE_STATE_TTL_MS, TimeUnit.MILLISECONDS);
+            return value == null ? 1 : value.intValue();
+        } catch (Exception e) {
+            log.warn("[末端偏离] Redis 计数失败，降级本地内存: courierId={}", courierId, e);
+            return localCourierDeviateCounter.merge(courierId, 1, Integer::sum);
+        }
+    }
+
+    /** 归零/移除快递员连续偏离计数 */
+    private void courierDeviateCounterReset(Long courierId) {
+        if (redisTemplate == null) {
+            localCourierDeviateCounter.put(courierId, 0);
+            return;
+        }
+        try {
+            redisTemplate.delete(REDIS_KEY_COURIER_DEVIATE_COUNTER + courierId);
+            localCourierDeviateCounter.remove(courierId);
+        } catch (Exception e) {
+            log.warn("[末端偏离] Redis 清零失败，降级本地内存: courierId={}", courierId, e);
+            localCourierDeviateCounter.put(courierId, 0);
         }
     }
 
