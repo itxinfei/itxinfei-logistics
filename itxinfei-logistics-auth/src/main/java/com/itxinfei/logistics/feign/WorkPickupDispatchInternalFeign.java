@@ -5,6 +5,7 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.Map;
 
@@ -32,15 +33,18 @@ import java.util.Map;
 public interface WorkPickupDispatchInternalFeign {
 
     /**
-     * 按订单 + 任务类型查取派件任务（work 现有端点，只读）。
+     * 按订单 + 任务类型查派件任务（work 内部端点，只返回 id/status/signStatus）。
+     *
+     * <p>不用公开的 {@code GET /orderId/{orderId}/{taskType}}：那是全字段查询，实体字段一多
+     * 而库里漏补列就整条 500，内部链路只需要这三列。</p>
      *
      * @param orderId  订单主键
      * @param taskType 1=取件 2=派件
-     * @return 任务对象（含 id/status/signStatus），订单无任务时返回 null
+     * @return {@code {id, status, signStatus}}；订单无任务时返回 null
      */
-    @GetMapping("/orderId/{orderId}/{taskType}")
-    Map<String, Object> findByOrderId(@PathVariable("orderId") Long orderId,
-                                      @PathVariable("taskType") Integer taskType);
+    @GetMapping("/internal/by-order")
+    Map<String, Object> findByOrderId(@RequestParam("orderId") Long orderId,
+                                      @RequestParam("taskType") Integer taskType);
 
     /**
      * 入自提点：派件任务置「已完成 + 已入自提点」，幂等（重复调用返回成功）。

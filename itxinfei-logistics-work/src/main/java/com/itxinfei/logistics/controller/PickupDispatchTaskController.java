@@ -24,7 +24,9 @@ import jakarta.validation.Valid;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -177,10 +179,47 @@ public class PickupDispatchTaskController {
      *
      * @param id 派件任务id
      */
+    /**
+     * 按订单 + 任务类型查派件任务（内部，只暴露必要列）。
+     *
+     * <p>为什么不复用 {@code GET /orderId/{orderId}/{taskType}}：那一个是全字段查询 + 全字段回填 DTO，
+     * 实体字段一多（如排线的 {@code route_seq}）而库里漏补列时整条查询 500；内部链路只需要
+     * id / status / signStatus，不该被无关字段拖死。故单独开这个最小暴露端点。</p>
+     *
+     * @param orderId  订单主键
+     * @param taskType 1=取件 2=派件
+     * @return {@code {id, status, signStatus}}；无任务返回 null
+     */
+    @Operation(summary = "按订单查派件任务（内部，只返回必要列）")
+    @GetMapping("/internal/by-order")
+    public Map<String, Object> findInternalByOrder(@RequestParam("orderId") Long orderId,
+                                                   @RequestParam("taskType") Integer taskType) {
+        LambdaQueryWrapper<TaskPickupDispatch> query = new LambdaQueryWrapper<>();
+        query.select(TaskPickupDispatch::getId, TaskPickupDispatch::getStatus, TaskPickupDispatch::getSignStatus)
+                .eq(TaskPickupDispatch::getOrderId, orderId)
+                .eq(TaskPickupDispatch::getTaskType, taskType)
+                .orderByDesc(TaskPickupDispatch::getId)
+                .last("LIMIT 1");
+        TaskPickupDispatch task = taskPickupDispatchService.getOne(query, false);
+        if (task == null) {
+            return null;
+        }
+        Map<String, Object> result = new HashMap<>(4);
+        result.put("id", task.getId());
+        result.put("status", task.getStatus());
+        result.put("signStatus", task.getSignStatus());
+        return result;
+    }
+
     @Operation(summary = "入自提点：派件任务置完成（内部，幂等）")
     @PutMapping("/internal/{id}/pickup-arrived")
     public Result pickupArrived(@PathVariable("id") Long id) {
-        TaskPickupDispatch task = taskPickupDispatchService.getById(id);
+        // 只查本端点关心的列：实体字段会随排线等功能持续增加（如 route_seq），
+        // 全字段查询会把「库里还没补列」放大成 500，内部端点不该被无关字段拖死
+        LambdaQueryWrapper<TaskPickupDispatch> query = new LambdaQueryWrapper<>();
+        query.select(TaskPickupDispatch::getId, TaskPickupDispatch::getStatus, TaskPickupDispatch::getSignStatus)
+                .eq(TaskPickupDispatch::getId, id);
+        TaskPickupDispatch task = taskPickupDispatchService.getOne(query, false);
         if (task == null) {
             return Result.error(400, "派件任务不存在");
         }
