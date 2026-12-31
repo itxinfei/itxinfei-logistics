@@ -14,6 +14,7 @@ import com.itxinfei.logistics.event.DomainEvent;
 import com.itxinfei.logistics.event.RouteRecalculatedEvent;
 import com.itxinfei.logistics.feign.transportline.TransportLineFeign;
 import com.itxinfei.logistics.mq.EventPublishCmd;
+import com.itxinfei.logistics.metrics.RouteRecalcMetrics;
 import com.itxinfei.logistics.service.IEventOutboxService;
 import com.itxinfei.logistics.service.IRoutePlanService;
 import com.itxinfei.logistics.service.IRoutePlanVersionHistoryService;
@@ -90,6 +91,10 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
     @Autowired
     private IEventOutboxService eventOutboxService;
 
+    /** M3 业务指标（R2 埋点）：触发/采纳/拒绝/频控/时长差 */
+    @Autowired
+    private RouteRecalcMetrics routeRecalcMetrics;
+
     /** 与 MQ 监听器同款的 Jackson 3 mapper，用于把事件序列化成 outbox payload */
     @Autowired
     @Qualifier("jacksonJsonMapper")
@@ -136,6 +141,7 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
         if (plan == null) {
             log.info("[路径重算] 未关联到在途排线，跳过: taskId={}, truckId={}, reason={}",
                     transportTaskId, truckId, reason);
+            routeRecalcMetrics.recordRejected("NO_PLAN");
             return RecalcResult.of(RouteRecalcStatus.NO_PLAN, null,
                     "未找到该任务/车辆对应的在途排线，转人工处理");
         }
@@ -146,9 +152,11 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
     public RecalcResult recalculateByPlan(Long planId, Long operatorId) {
         RoutePlanEntity plan = routePlanService.getById(planId);
         if (plan == null) {
+            routeRecalcMetrics.recordRejected("NO_PLAN");
             return RecalcResult.of(RouteRecalcStatus.NO_PLAN, planId, "排线不存在或已删除");
         }
         if (!Objects.equals(plan.getStatus(), RoutePlanEntity.STATUS_ASSIGNED)) {
+            routeRecalcMetrics.recordRejected("NOT_ASSIGNED");
             return RecalcResult.of(RouteRecalcStatus.NOT_ASSIGNED, planId,
                     "排线未指派，无法重算（仅已指派排线在途可重算）");
         }
@@ -163,7 +171,9 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
     @Override
     @RouteRecalcRateLimit
     public RecalcResult recalculatePlan(RoutePlanEntity plan, String reason) {
+        routeRecalcMetrics.recordTriggered(reason);
         if (plan.getLineId() == null || plan.getStartOrgId() == null || plan.getEndOrgId() == null) {
+            routeRecalcMetrics.recordRejected("INVALID");
             return RecalcResult.of(RouteRecalcStatus.INVALID, plan.getId(),
                     "排线缺少生效线路或起终点机构，无法比较");
         }
@@ -171,6 +181,7 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
         // 当前生效线路作基线
         TransportLineDto current = safeFineById(plan.getLineId());
         if (current == null || current.getDistance() == null || current.getDistance().signum() <= 0) {
+            routeRecalcMetrics.recordRejected("INVALID");
             return RecalcResult.of(RouteRecalcStatus.INVALID, plan.getId(),
                     "当前生效线路不存在或里程缺失，无法比较");
         }
@@ -178,6 +189,7 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
         // 4. 同起终点、启用、排除当前线路的直达候选
         List<TransportLineDto> candidates = listCandidates(plan);
         if (CollectionUtils.isEmpty(candidates)) {
+            routeRecalcMetrics.recordRejected("NO_CANDIDATE");
             return RecalcResult.of(RouteRecalcStatus.NO_CANDIDATE, plan.getId(),
                     "起终点机构下没有其他可选直达线路");
         }
@@ -185,11 +197,13 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
         // 5. 选优（口径与调度规划 defaultLine 一致）
         CacheLineEntity best = pickBest(candidates);
         if (best == null) {
+            routeRecalcMetrics.recordRejected("NO_CANDIDATE");
             return RecalcResult.of(RouteRecalcStatus.NO_CANDIDATE, plan.getId(), "候选线路评分后为空");
         }
 
         // 6. 接受阈值：距离或耗时有一项明显改善才写建议
         if (!improves(best, current)) {
+            routeRecalcMetrics.recordRejected("NOT_IMPROVED");
             RecalcResult result = RecalcResult.of(RouteRecalcStatus.NOT_IMPROVED, plan.getId(),
                     "候选线路未达接受阈值（距离需改善 " + (int) (distanceImproveRatio * 100)
                             + "% 或耗时需减少 " + etaImproveMinutes + " 分钟）");
@@ -200,6 +214,11 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
 
         // 7. 写待确认建议（CAS：无/待确认/已驳回 均可被新建议覆盖）
         boolean stored = storePending(plan, best, reason);
+        if (stored) {
+            routeRecalcMetrics.recordAccepted();
+        } else {
+            routeRecalcMetrics.recordRejected("INVALID");
+        }
         RecalcResult result = RecalcResult.of(
                 stored ? RouteRecalcStatus.PENDING : RouteRecalcStatus.INVALID, plan.getId(),
                 stored ? "已生成更优线路建议，等待调度确认（" + confirmWindowMinutes + " 分钟内可驳回，超时自动生效）"
@@ -264,6 +283,8 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
         }
         history.setOldEstimatedTime(oldMinutes);
         history.setNewEstimatedTime(newMinutes);
+        // 时长差分布（原 - 新）：只看耗时维度，用于看「重算平均省了多少分钟」
+        routeRecalcMetrics.recordSaveMinutes(oldMinutes, newMinutes);
         history.setReason(plan.getPendingReason());
         history.setTriggeredBy(byDispatcher ? TRIGGERED_BY_DISPATCHER : TRIGGERED_BY_SYSTEM);
         history.setOperatorId(operatorId);

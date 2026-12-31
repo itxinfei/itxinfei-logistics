@@ -12,6 +12,7 @@ import com.itxinfei.logistics.event.DriverRouteChangeNotice;
 import com.itxinfei.logistics.event.RouteRecalcKeys;
 import com.itxinfei.logistics.feign.NotifyFeign;
 import com.itxinfei.logistics.feign.DriverJobFeign;
+import com.itxinfei.logistics.metrics.RouteRecalcMetrics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,6 +53,7 @@ public class DriverRouteNotifyServiceTest {
     private NotifyFeign notifyFeign;
     private StringRedisTemplate redisTemplate;
     private ValueOperations<String, String> valueOperations;
+    private RouteRecalcMetrics routeRecalcMetrics;
     private DriverRouteNotifyService service;
 
     @BeforeEach
@@ -61,12 +63,14 @@ public class DriverRouteNotifyServiceTest {
         redisTemplate = mock(StringRedisTemplate.class);
         valueOperations = mock(ValueOperations.class);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        routeRecalcMetrics = mock(RouteRecalcMetrics.class);
 
         service = new DriverRouteNotifyService();
         ReflectionTestUtils.setField(service, "driverJobFeign", driverJobFeign);
         ReflectionTestUtils.setField(service, "notifyFeign", notifyFeign);
         ReflectionTestUtils.setField(service, "redisTemplate", redisTemplate);
         ReflectionTestUtils.setField(service, "objectMapper", new ObjectMapper());
+        ReflectionTestUtils.setField(service, "routeRecalcMetrics", routeRecalcMetrics);
     }
 
     @Test

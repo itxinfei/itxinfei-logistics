@@ -10,6 +10,7 @@ import com.itxinfei.logistics.DTO.RecalcResult;
 import com.itxinfei.logistics.annotation.RouteRecalcRateLimit;
 import com.itxinfei.logistics.entity.RoutePlanEntity;
 import com.itxinfei.logistics.enums.RouteRecalcStatus;
+import com.itxinfei.logistics.metrics.RouteRecalcMetrics;
 import com.itxinfei.logistics.service.RouteRecalcRateLimiter;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +45,8 @@ public class RouteRecalcRateLimitAspectTest {
     @BeforeEach
     void setUp() throws NoSuchMethodException {
         rateLimiter = mock(RouteRecalcRateLimiter.class);
-        aspect = new RouteRecalcRateLimitAspect(rateLimiter);
+        RouteRecalcMetrics metrics = mock(RouteRecalcMetrics.class);
+        aspect = new RouteRecalcRateLimitAspect(rateLimiter, metrics);
         joinPoint = mock(ProceedingJoinPoint.class);
         Method method = Stub.class.getDeclaredMethod("recalculate", RoutePlanEntity.class, String.class);
         annotation = method.getAnnotation(RouteRecalcRateLimit.class);

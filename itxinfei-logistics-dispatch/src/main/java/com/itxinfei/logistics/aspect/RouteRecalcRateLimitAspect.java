@@ -4,6 +4,7 @@ import com.itxinfei.logistics.DTO.RecalcResult;
 import com.itxinfei.logistics.annotation.RouteRecalcRateLimit;
 import com.itxinfei.logistics.entity.RoutePlanEntity;
 import com.itxinfei.logistics.enums.RouteRecalcStatus;
+import com.itxinfei.logistics.metrics.RouteRecalcMetrics;
 import com.itxinfei.logistics.service.RouteRecalcRateLimiter;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -29,9 +30,11 @@ import org.springframework.stereotype.Component;
 public class RouteRecalcRateLimitAspect {
 
     private final RouteRecalcRateLimiter rateLimiter;
+    private final RouteRecalcMetrics metrics;
 
-    public RouteRecalcRateLimitAspect(RouteRecalcRateLimiter rateLimiter) {
+    public RouteRecalcRateLimitAspect(RouteRecalcRateLimiter rateLimiter, RouteRecalcMetrics metrics) {
         this.rateLimiter = rateLimiter;
+        this.metrics = metrics;
     }
 
     @Around("@annotation(routeRecalcRateLimit)")
@@ -49,6 +52,7 @@ public class RouteRecalcRateLimitAspect {
                 routeRecalcRateLimit.downgradeMinutes());
 
         if (!decision.allowed()) {
+            metrics.recordRateLimited();
             log.info("[路径重算] 命中频控，丢弃: planId={}, count={}, degraded={}",
                     plan.getId(), decision.count(), decision.degraded());
             return RecalcResult.of(RouteRecalcStatus.RATE_LIMITED, plan.getId(),

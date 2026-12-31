@@ -5,6 +5,7 @@ import com.itxinfei.logistics.entity.RoutePlanEntity;
 import com.itxinfei.logistics.event.DriverRouteChangeNotice;
 import com.itxinfei.logistics.event.RouteRecalcKeys;
 import com.itxinfei.logistics.feign.NotifyFeign;
+import com.itxinfei.logistics.metrics.RouteRecalcMetrics;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -55,6 +56,10 @@ public class DriverRouteNotifyService {
     @Autowired
     @Qualifier("jacksonJsonMapper")
     private ObjectMapper objectMapper;
+
+    /** M3 业务指标：站内信投递成功/失败计数（待推箱失败不计入，口径见 RouteRecalcMetrics） */
+    @Autowired
+    private RouteRecalcMetrics routeRecalcMetrics;
 
     /**
      * 投递改道通知（待推箱 + 站内信）
@@ -108,9 +113,11 @@ public class DriverRouteNotifyService {
             Boolean pushed = notifyFeign.push(RECEIVER_TYPE_USER, driverId, TYPE_DISPATCH_CMD,
                     RouteRecalcKeys.BUSINESS_TYPE_ROUTE_CHANGED, notice.routePlanId(),
                     RouteRecalcKeys.NODE_ROUTE_CHANGED, notice.titleText(), notice.contentText(), true);
+            routeRecalcMetrics.recordPushSuccess();
             log.info("[改道通知] 站内信投递结果: driverId={}, planId={}, pushed={}",
                     driverId, notice.routePlanId(), pushed);
         } catch (Exception e) {
+            routeRecalcMetrics.recordPushFail();
             log.warn("[改道通知] 站内信投递异常（不阻断）: driverId={}, planId={}",
                     driverId, notice.routePlanId(), e);
         }
