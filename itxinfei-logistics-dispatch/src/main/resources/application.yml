@@ -235,6 +235,14 @@ itxinfei-logistics:
     deviation-threshold-minutes: ${ITXINFEI_LOGISTICS_ETA_THRESHOLD_MINUTES:60}
     # 单轮扫描上限：与 work 端 500 对齐，防止历史脏任务一次刷出海量告警
     scan-limit: ${ITXINFEI_LOGISTICS_ETA_SCAN_LIMIT:500}
+  # 智能路径重算（《113》§SPEC-2.4）：@RouteRecalcRateLimit 的默认值，注解未显式指定时生效
+  route-recalc:
+    # 窗口内允许的重算次数（同一条排线）
+    rate-limit-count: ${ROUTE_RECALC_RATE_LIMIT_COUNT:2}
+    # 频控窗口（分钟）
+    rate-limit-minutes: ${ROUTE_RECALC_RATE_LIMIT_MINUTES:10}
+    # 超限后的降频期（分钟）：降频期内触发一律丢弃，到期自动恢复
+    rate-limit-downgrade-minutes: ${ROUTE_RECALC_RATE_LIMIT_DOWNGRADE_MINUTES:30}
 
 # 运维告警扫描（MON-03 最小可观测，《135》§0.3 B 组）：MQ 堆积 / 待发箱与补偿失败 / 待发卡住 / 磁盘。
 # 任务 opsAlertScanTask 由 xxl-job 控制台调度（建议每 30 分钟），参数必填 tenantIds=1。

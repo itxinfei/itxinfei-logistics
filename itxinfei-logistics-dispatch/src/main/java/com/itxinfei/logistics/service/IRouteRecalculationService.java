@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.service;
 
 import com.itxinfei.logistics.DTO.RecalcResult;
+import com.itxinfei.logistics.entity.RoutePlanEntity;
 
 /**
  * 路径重算服务（M3 智能路径重算，《113》§SPEC-2/§SPEC-3）
@@ -40,6 +41,18 @@ public interface IRouteRecalculationService {
      * @return 处理结论
      */
     RecalcResult recalculateByPlan(Long planId, Long operatorId);
+
+    /**
+     * 已定位排线的重算主入口（《113》§SPEC-2/§SPEC-3）。
+     *
+     * <p>两个触发端（告警事件、调度手动）都收敛到这里，频控由
+     * {@code @RouteRecalcRateLimit} 声明式施加，语义见该注解。</p>
+     *
+     * @param plan   已定位的在途排线（调用方保证 status=已指派）
+     * @param reason 触发原因码
+     * @return 处理结论
+     */
+    RecalcResult recalculatePlan(RoutePlanEntity plan, String reason);
 
     /**
      * 调度确认建议：把 pending 线路切为生效（line_id/total_distance 更新，版本 +1）

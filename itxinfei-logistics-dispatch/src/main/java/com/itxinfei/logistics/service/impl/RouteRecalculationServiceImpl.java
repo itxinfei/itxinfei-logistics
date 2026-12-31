@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.itxinfei.logistics.DTO.RecalcResult;
 import com.itxinfei.logistics.DTO.transportline.TransportLineDto;
+import com.itxinfei.logistics.annotation.RouteRecalcRateLimit;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.entity.CacheLineEntity;
 import com.itxinfei.logistics.entity.RoutePlanEntity;
@@ -23,14 +24,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -41,13 +40,15 @@ import java.util.stream.Collectors;
 /**
  * 路径重算服务实现（M3，《113》§SPEC-2/§SPEC-3；口径 A：机构级线路重选＋人工确认闭环）
  *
- * <p>流程：定位在途排线 → 频控 → 取当前直达线路作基线 → 同起终点机构下取候选直达线路 →
- * 按综合评分选最优 → 达接受阈值才写 {@code pending_*}（待调度确认）→ 确认/超时自动生效。</p>
+ * <p>流程：定位在途排线 → {@link RouteRecalcRateLimit} 频控 → 取当前直达线路作基线 →
+ * 同起终点机构下取候选直达线路 → 按综合评分选最优 → 达接受阈值才写 {@code pending_*}
+ * （待调度确认）→ 确认/超时自动生效。</p>
  *
  * <p>为什么不做几何投影：{@code disp_route_plan}/{@code work_task_transport} 均无轨迹点串列，
  * GPS 偏离只有坐标；本项目「路线」的粒度就是机构到机构的 base_transport_line。</p>
  *
- * <p>幂等与并发：重算入口按排线频控（Redis 计数窗口）；建议写入用 CAS（仅 无/待确认/已驳回 可覆盖），
+ * <p>幂等与并发：频控由 {@code @RouteRecalcRateLimit} 声明式施加（Redis 计数窗口 + 超限降频，
+ * 实现见 {@link RouteRecalcRateLimiter}）；建议写入用 CAS（仅 无/待确认/已驳回 可覆盖），
  * 版本递增用 {@code setSql} 原子完成，避免并发下版本回退。</p>
  *
  * @author itxinfei
@@ -69,17 +70,11 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
     /** 版本历史触发方：调度手动（手动触发/手动确认） */
     private static final String TRIGGERED_BY_DISPATCHER = "DISPATCHER";
 
-    /** 频控 Redis key 前缀 */
-    private static final String RATE_LIMIT_KEY_PREFIX = "tms:route:recalc:";
-
     @Autowired
     private IRoutePlanService routePlanService;
 
     @Autowired
     private TransportLineFeign transportLineFeign;
-
-    @Autowired
-    private StringRedisTemplate redisTemplate;
 
     /** 生效后留痕（版本历史 + outbox 事件），失败只降级不阻断生效 */
     @Autowired
@@ -108,13 +103,7 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
     @Value("${itxinfei-logistics.route-recalc.eta-improve-minutes:10}")
     private int etaImproveMinutes;
 
-    /** 同一排线在频控窗口内最多重算次数（《113》§SPEC-2.4） */
-    @Value("${itxinfei-logistics.route-recalc.rate-limit-count:2}")
-    private int rateLimitCount;
-
-    /** 频控窗口（分钟） */
-    @Value("${itxinfei-logistics.route-recalc.rate-limit-minutes:10}")
-    private long rateLimitMinutes;
+    /** 频控参数已收敛到 {@link RouteRecalcRateLimiter}（注解 {@code @RouteRecalcRateLimit} 施加），此处不再重复声明 */
 
     /** 调度确认窗口（分钟）：超时自动生效 */
     @Value("${itxinfei-logistics.route-recalc.confirm-window-minutes:3}")
@@ -134,7 +123,7 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
             return RecalcResult.of(RouteRecalcStatus.NO_PLAN, null,
                     "未找到该任务/车辆对应的在途排线，转人工处理");
         }
-        return doRecalc(plan, reason);
+        return recalculatePlan(plan, reason);
     }
 
     @Override
@@ -148,23 +137,19 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
                     "排线未指派，无法重算（仅已指派排线在途可重算）");
         }
         log.info("[路径重算] 调度手动触发: planId={}, operatorId={}", planId, operatorId);
-        return doRecalc(plan, REASON_MANUAL);
+        return recalculatePlan(plan, REASON_MANUAL);
     }
 
     /**
-     * 重算主流程：校验 → 频控 → 当前线路作基线 → 同起终点候选 → 评分选优 → 阈值 → 写待确认建议
+     * 重算主流程（频控由 {@link RouteRecalcRateLimit} 切面施加）：
+     * 校验 → 当前线路作基线 → 同起终点候选 → 评分选优 → 阈值 → 写待确认建议
      */
-    private RecalcResult doRecalc(RoutePlanEntity plan, String reason) {
+    @Override
+    @RouteRecalcRateLimit
+    public RecalcResult recalculatePlan(RoutePlanEntity plan, String reason) {
         if (plan.getLineId() == null || plan.getStartOrgId() == null || plan.getEndOrgId() == null) {
             return RecalcResult.of(RouteRecalcStatus.INVALID, plan.getId(),
                     "排线缺少生效线路或起终点机构，无法比较");
-        }
-
-        // 频控（同排线窗口内最多 N 次）
-        if (!tryAcquireRateLimit(plan.getId())) {
-            log.info("[路径重算] 命中频控，丢弃: planId={}, reason={}", plan.getId(), reason);
-            return RecalcResult.of(RouteRecalcStatus.RATE_LIMITED, plan.getId(),
-                    "该排线最近已重算过，本次触发被频控丢弃");
         }
 
         // 当前生效线路作基线
@@ -340,23 +325,6 @@ public class RouteRecalculationServiceImpl implements IRouteRecalculationService
             }
         }
         return null;
-    }
-
-    /**
-     * 频控：窗口内第 N+1 次起返回 false；Redis 不可用时降级放行并告警（不因增值能力阻塞主链路）
-     */
-    private boolean tryAcquireRateLimit(Long planId) {
-        String key = RATE_LIMIT_KEY_PREFIX + planId;
-        try {
-            Long count = redisTemplate.opsForValue().increment(key);
-            if (count != null && count == 1L) {
-                redisTemplate.expire(key, Duration.ofMinutes(rateLimitMinutes));
-            }
-            return count != null && count <= rateLimitCount;
-        } catch (Exception e) {
-            log.warn("[路径重算] 频控 Redis 不可用，本次降级放行: planId={}", planId, e);
-            return true;
-        }
     }
 
     /**

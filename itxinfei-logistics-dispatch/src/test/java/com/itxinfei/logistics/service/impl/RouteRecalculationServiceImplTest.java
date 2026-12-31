@@ -28,8 +28,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.mockito.ArgumentCaptor;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.ObjectMapper;
 
@@ -50,9 +48,10 @@ import static org.mockito.Mockito.when;
 /**
  * 口径：机构级线路重选＋人工确认闭环。这里锁住四件事：
  * <ol>
- *   <li>触发后的结论分流（NO_PLAN / RATE_LIMITED / INVALID / NO_CANDIDATE / NOT_IMPROVED / PENDING）；</li>
+ *   <li>触发后的结论分流（NO_PLAN / INVALID / NO_CANDIDATE / NOT_IMPROVED / PENDING）；</li>
  *   <li>接受阈值按「距离改善 20% 或耗时减少 10 分钟」任一满足；</li>
- *   <li>频控命中不查线路、Redis 故障降级放行；</li>
+ *   <li>频控语义与切面短路（见 {@code RouteRecalcRateLimiterTest} /
+ *       {@code RouteRecalcRateLimitAspectTest}，本服务只保留纯重算判定）；</li>
  *   <li>确认/驳回的状态前置校验（非待确认态必须拒）。</li>
  * </ol>
  */
@@ -69,8 +68,6 @@ public class RouteRecalculationServiceImplTest {
     private IRoutePlanVersionHistoryService versionHistoryService;
     private IEventOutboxService eventOutboxService;
     private TransportLineFeign transportLineFeign;
-    private StringRedisTemplate redisTemplate;
-    private ValueOperations<String, String> valueOperations;
     private ObjectMapper objectMapper;
     private IRouteRecalculationService service;
 
@@ -86,13 +83,8 @@ public class RouteRecalculationServiceImplTest {
         versionHistoryService = mock(IRoutePlanVersionHistoryService.class);
         eventOutboxService = mock(IEventOutboxService.class);
         transportLineFeign = mock(TransportLineFeign.class);
-        redisTemplate = mock(StringRedisTemplate.class);
-        valueOperations = mock(ValueOperations.class);
         objectMapper = mock(ObjectMapper.class);
 
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        // 默认频控首次放行
-        when(valueOperations.increment(anyString())).thenReturn(1L);
         // 生效留痕默认成功，避免每个用例重复打桩
         when(versionHistoryService.record(any(RoutePlanVersionHistoryEntity.class))).thenReturn(true);
         when(eventOutboxService.publish(any(EventPublishCmd.class))).thenReturn(true);
@@ -102,12 +94,9 @@ public class RouteRecalculationServiceImplTest {
         ReflectionTestUtils.setField(service, "versionHistoryService", versionHistoryService);
         ReflectionTestUtils.setField(service, "eventOutboxService", eventOutboxService);
         ReflectionTestUtils.setField(service, "transportLineFeign", transportLineFeign);
-        ReflectionTestUtils.setField(service, "redisTemplate", redisTemplate);
         ReflectionTestUtils.setField(service, "objectMapper", objectMapper);
         ReflectionTestUtils.setField(service, "distanceImproveRatio", 0.20);
         ReflectionTestUtils.setField(service, "etaImproveMinutes", 10);
-        ReflectionTestUtils.setField(service, "rateLimitCount", 2);
-        ReflectionTestUtils.setField(service, "rateLimitMinutes", 10);
         ReflectionTestUtils.setField(service, "confirmWindowMinutes", 3);
         ReflectionTestUtils.setField(service, "scoringParams", "WEIGHTED");
     }
@@ -121,20 +110,6 @@ public class RouteRecalculationServiceImplTest {
 
         assertEquals(RouteRecalcStatus.NO_PLAN, result.getStatus());
         assertNull(result.getPlanId());
-        verify(transportLineFeign, never()).fineById(anyString());
-    }
-
-    @Test
-    @DisplayName("同一排线窗口内第 3 次触发：RATE_LIMITED，且不查线路")
-    void rateLimited_onThirdTriggerInWindow() {
-        when(routePlanService.list(any(Wrapper.class)))
-                .thenReturn(Collections.singletonList(assignedPlan()));
-        when(valueOperations.increment(anyString())).thenReturn(3L);
-
-        RecalcResult result = service.recalculate(WORK_TASK_ID, null, "ETA_DEVIATION", "延误");
-
-        assertEquals(RouteRecalcStatus.RATE_LIMITED, result.getStatus());
-        assertEquals(PLAN_ID, result.getPlanId());
         verify(transportLineFeign, never()).fineById(anyString());
     }
 
@@ -255,25 +230,6 @@ public class RouteRecalculationServiceImplTest {
 
         assertEquals(RouteRecalcStatus.INVALID, result.getStatus());
         assertNull(result.getPendingLineId());
-    }
-
-    @Test
-    @DisplayName("频控 Redis 故障：降级放行，正常产出建议")
-    void redisDown_degradesAndStillProduces() {
-        when(valueOperations.increment(anyString()))
-                .thenThrow(new RuntimeException("redis down"));
-        when(routePlanService.list(any(Wrapper.class)))
-                .thenReturn(Collections.singletonList(assignedPlan()));
-        when(transportLineFeign.fineById(anyString()))
-                .thenReturn(line(String.valueOf(CURRENT_LINE_ID), "100", "120"));
-        when(transportLineFeign.list(any(TransportLineDto.class)))
-                .thenReturn(Collections.singletonList(
-                        line(String.valueOf(CANDIDATE_LINE_ID), "70", "130")));
-        when(routePlanService.update(any(Wrapper.class))).thenReturn(true);
-
-        RecalcResult result = service.recalculate(WORK_TASK_ID, null, "DEVIATE_ROUTE", "偏航");
-
-        assertEquals(RouteRecalcStatus.PENDING, result.getStatus());
     }
 
     @Test
