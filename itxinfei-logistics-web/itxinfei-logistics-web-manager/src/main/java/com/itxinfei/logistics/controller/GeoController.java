@@ -90,8 +90,15 @@ public class GeoController {
         } catch (IllegalArgumentException e) {
             return Result.error(400, e.getMessage());
         } catch (Exception e) {
-            log.warn("[地图代理] 路线获取失败 origin={} destination={} waypoints={}", origin, destination, via, e);
-            return Result.error(5000, "地图服务不可用，请稍后重试");
+            // N-4（《141》A 方案）：与批量端点同构——服务层异常在 controller 层再兜一次直线近似，
+            // 返回 200 + isFallback=true（几何仅用于展示，禁用于计费/里程考核/SLA）；近似本身不可用才回落 5000。
+            log.warn("[地图代理] 路线获取失败，转直线近似 origin={} destination={} waypoints={}", origin, destination, via, e);
+            try {
+                DrivingRoute fallback = RouteCacheKey.straightLineFallback(origin.trim(), destination.trim());
+                return Result.ok().put("data", fallback);
+            } catch (IllegalArgumentException parseEx) {
+                return Result.error(5000, "地图服务不可用，请稍后重试");
+            }
         }
     }
 

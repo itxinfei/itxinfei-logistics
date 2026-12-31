@@ -893,9 +893,16 @@ async function onTruckDragMove(point: any) {
     if (!map.value || dragHighlightOrderId !== hit.id) return;
     const points = route?.polylinePoints?.filter((p) => Array.isArray(p) && p.length >= 2);
     if (points && points.length > 1) {
+      // N-4：单条接口现也会返回直线近似（isFallback=true）——虚线＋警示色，避免被当成真实驾车路径
+      const degraded = Boolean(route?.isFallback);
       dragPreviewLine = new BMap.Polyline(
         points.map(([lng, lat]) => new BMap.Point(lng, lat)),
-        { strokeColor: cssVar("--el-color-danger", "#CC0029"), strokeWeight: 4, strokeOpacity: 0.8 }
+        {
+          strokeColor: degraded ? cssVar("--el-color-warning", "#E6A23C") : cssVar("--el-color-danger", "#CC0029"),
+          strokeWeight: 4,
+          strokeOpacity: 0.8,
+          strokeStyle: degraded ? "dashed" : "solid",
+        }
       );
       map.value.addOverlay(dragPreviewLine);
     }
