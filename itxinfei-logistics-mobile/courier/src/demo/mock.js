@@ -190,6 +190,26 @@ const ROUTE_NODES = [
   { agencyName: '武昌中南路配送站 · 派送中', arrivalTime: hoursAgo(0), lng: 114.335, lat: 30.553 },
 ];
 
+/* ---------- 今日末端路线（《109》§4.3）：seq 升序，未排线（seq=null）排最后 ---------- */
+const TERMINAL_ORGS = ['武汉洪山直营网点', '武汉光谷中转场', '武昌中南路配送站', '汉阳王家湾配送站'];
+
+function buildTerminalRoute() {
+  // 只演示未签收的待办点；顺序号与网点坐标是假数据，真实顺序由 dispatch 排线写入 route_seq
+  const todo = TASK_LIST().filter((t) => t.status !== 4).slice(0, 7);
+  return todo.map((t, i) => ({
+    taskId: t.id,
+    orderId: t.orderNumber,
+    taskType: t.taskType,
+    status: t.status,
+    // 最后一条留 seq=null，演示「未排线」兜底展示
+    seq: i === todo.length - 1 ? null : i + 1,
+    orgId: 1001 + i,
+    orgName: TERMINAL_ORGS[i % TERMINAL_ORGS.length],
+    lng: (114.3 + i * 0.01).toFixed(4),
+    lat: (30.5 + i * 0.01).toFixed(4),
+  }));
+}
+
 /* ---------- 演示验证码：随机 4 位数字，登录时必须手动输入正确 ---------- */
 let captchaState = { key: '', code: '', src: '' };
 
@@ -324,6 +344,10 @@ export function resolveDemo(url = '', method = 'GET', data = {}) {
   // 任务详情 / 路由
   if (path.includes('/courier/detail')) {
     return detailOf(data && data.id);
+  }
+  // 今日末端路线（《109》§4.3）：必须排在 /courier/route 之前，避免被前缀匹配抢走
+  if (path.includes('/courier/terminal-route/today')) {
+    return buildTerminalRoute();
   }
   if (path.includes('/courier/route')) {
     return { items: ROUTE_NODES };
