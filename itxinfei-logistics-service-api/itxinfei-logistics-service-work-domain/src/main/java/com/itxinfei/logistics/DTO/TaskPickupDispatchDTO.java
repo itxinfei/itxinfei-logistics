@@ -161,6 +161,19 @@ public class TaskPickupDispatchDTO implements Serializable {
     private LocalDateTime partialSignTime;
 
     /**
+     * 末端路线顺序号（1起，TSP/人工重排后写入；NULL=未排线）
+     */
+    private Integer routeSeq;
+
+    /**
+     * 末端路线预计到达时间（TSP 按顺序+行驶时长推算）
+     */
+    @JsonFormat(
+            pattern = "yyyy-MM-dd HH:mm:ss"
+    )
+    private LocalDateTime plannedArriveTime;
+
+    /**
      * 备注
      */
     private String mark;

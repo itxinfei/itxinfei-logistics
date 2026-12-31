@@ -5,9 +5,12 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.itxinfei.logistics.DTO.CourierRoutePointDTO;
+import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.entity.TaskPickupDispatch;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskAssignedStatus;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskStatus;
+import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.mapper.TaskPickupDispatchMapper;
 import com.itxinfei.logistics.service.ITaskPickupDispatchService;
 import com.itxinfei.logistics.state.StateTransitionValidator;
@@ -16,9 +19,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * 取件、派件任务信息表 服务实现类
@@ -31,6 +40,10 @@ public class TaskPickupDispatchServiceImpl
 
     @Autowired
     private StateTransitionValidator stateTransitionValidator;
+
+    /** 末端停靠点坐标解析（sys_org 经纬度）；失败降级为无坐标，不阻断路线查询 */
+    @Autowired
+    private OrgFeign orgFeign;
 
     /**
      * 修改取派件任务（重写以接入状态流转校验，D7）
@@ -152,5 +165,80 @@ public class TaskPickupDispatchServiceImpl
         }
         wrapper.orderByDesc(TaskPickupDispatch::getId);
         return list(wrapper);
+    }
+
+    /**
+     * 查快递员当前剩余末端停靠点（口径见接口声明）。
+     *
+     * <p>刻意不做「有坐标排前」的重排：返回顺序就是当前计划顺序（route_seq），
+     * 是否可参与求解由调用方判断——重排计划顺序是 TerminalRouteSolver 的职责，
+     * 这里只如实读出库里的顺序。</p>
+     */
+    @Override
+    public List<CourierRoutePointDTO> listCourierRoutePoints(Long courierId) {
+        if (courierId == null) {
+            return Collections.emptyList();
+        }
+        // 剩余点 = 未完成（待执行/进行中/待确认）；未排线的 NULL 顺序号排最后，同序按 id 升序兜底
+        List<TaskPickupDispatch> tasks = lambdaQuery()
+                .eq(TaskPickupDispatch::getCourierId, courierId)
+                .in(TaskPickupDispatch::getStatus,
+                        PickupDispatchTaskStatus.PENDING.getCode(),
+                        PickupDispatchTaskStatus.PROCESSING.getCode(),
+                        PickupDispatchTaskStatus.CONFIRM.getCode())
+                .last("ORDER BY (route_seq IS NULL) ASC, route_seq ASC, id ASC")
+                .list();
+        if (tasks.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<Long> orgIds = tasks.stream()
+                .map(TaskPickupDispatch::getOrgId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, OrgDTO> orgMap = loadOrgMap(orgIds);
+
+        return tasks.stream().map(task -> {
+            CourierRoutePointDTO point = new CourierRoutePointDTO();
+            point.setTaskId(task.getId());
+            point.setOrderId(task.getOrderId());
+            point.setTaskType(task.getTaskType());
+            point.setStatus(task.getStatus());
+            point.setSeq(task.getRouteSeq());
+            point.setOrgId(task.getOrgId());
+            OrgDTO org = task.getOrgId() == null ? null : orgMap.get(task.getOrgId());
+            if (org != null) {
+                point.setOrgName(org.getName());
+                point.setLng(org.getLongitude());
+                point.setLat(org.getLatitude());
+            }
+            return point;
+        }).collect(Collectors.toList());
+    }
+
+    /**
+     * 批量取网点坐标；auth 不可用一律降级为空 map（调用方按「无坐标」处理），不抛异常。
+     */
+    private Map<Long, OrgDTO> loadOrgMap(List<Long> orgIds) {
+        if (orgIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        try {
+            List<OrgDTO> orgs = orgFeign.list(null, orgIds, null, null, null);
+            if (orgs == null || orgs.isEmpty()) {
+                return Collections.emptyMap();
+            }
+            Map<Long, OrgDTO> map = new HashMap<>();
+            for (OrgDTO org : orgs) {
+                if (org != null && org.getId() != null) {
+                    map.put(org.getId(), org);
+                }
+            }
+            return map;
+        } catch (Exception e) {
+            log.warn("[末端路线] 网点坐标解析失败（降级为无坐标）: orgIds={}", orgIds, e);
+            return Collections.emptyMap();
+        }
     }
 }
