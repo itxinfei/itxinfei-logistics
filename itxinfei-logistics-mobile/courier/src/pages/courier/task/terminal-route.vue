@@ -112,10 +112,10 @@ onPullDownRefresh(() => {
   gap: var(--s-3);
 }
 
-/* 顺序号：宽度固定，保证多行卡片的序号对齐 */
+/* 顺序号：最小宽度固定保证序号对齐；「未排线」三字横排时自然撑开，不折成竖排 */
 .stop-seq {
   flex: 0 0 auto;
-  width: var(--sz-56);
+  min-width: var(--sz-56);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -127,7 +127,10 @@ onPullDownRefresh(() => {
   color: var(--c-primary);
   font-variant-numeric: tabular-nums;
 }
-.seq-unplanned { margin-top: var(--s-1); }
+.seq-unplanned {
+  margin-top: var(--s-1);
+  white-space: nowrap;
+}
 
 /* 中间信息区可收缩，网点名超长时省略号截断，不撑破卡片 */
 .stop-main {
