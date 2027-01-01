@@ -125,6 +125,19 @@ class OrgScopeInnerInterceptorTest {
     }
 
     @Test
+    @DisplayName("判定：resolver 返回 null（解析不可判定）按 fail-open 放行，不拼 1 = 0")
+    void decideWithNullScopeIsNoFilter() {
+        // 与 OrgScopeResolverConfig 一致：auth 不可达时 lambda 吞异常返回 null，而不是抛出
+        OrgScopeInnerInterceptor nullResolver = new OrgScopeInnerInterceptor(userId -> null);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("userid", "10");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+        nullResolver.ensureDecided();
+        assertNull(OrgScopeHolder.effective());
+    }
+
+    @Test
     @DisplayName("strict 策略：resolver 抛异常直接拦住请求（不放行）")
     void strictModeRejectsOnResolveFailure() {
         OrgScopeInnerInterceptor strict = new OrgScopeInnerInterceptor(userId -> {

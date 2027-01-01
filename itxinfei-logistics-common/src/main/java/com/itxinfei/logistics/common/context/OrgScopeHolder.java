@@ -46,7 +46,11 @@ public final class OrgScopeHolder {
         if (scope == null || !scope.filtered) {
             return null;
         }
-        return scope.ids == null ? List.of() : scope.ids;
+        // filtered=true 但 ids=null 只可能来自 apply(null)，即「解析不可判定、按 fail-open 放行」。
+        // 2027-01-01 修正：原先这里把 null 折成 List.of()，与 apply() 的 fail-open 约定相反，
+        // 会让拦截器拼出「1 = 0」把列表/详情全部查空（OrgScopeResolverConfig 在 auth 不可达时
+        // 就是返回 null）。空列表仍代表「确实无可见数据」，由 List.copyOf(空) 原样保留。
+        return scope.ids;
     }
 
     public static void clear() {
