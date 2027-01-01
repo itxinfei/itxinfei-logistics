@@ -283,6 +283,19 @@ xinfei:
       rabbit-management-password: ${RABBITMQ_MGMT_PASSWORD:123456}
       rabbit-management-timeout-ms: ${RABBITMQ_MGMT_TIMEOUT_MS:5000}
 
+  # MSG-02 节点触达扩面（客户端补投 CANCELLED/DISPATCHING/ARRIVED_END 三节点的短信＋站内信）。
+  # 任务 orderNodeNotifyTask 由 xxl-job 控制台调度（建议每 1 分钟），参数必填 tenantIds=1。
+  # 真正总闸是 xxl_job_info.trigger_status：任务未启用就不会被触发，此处开关只是二道防线。
+  # 幂等：站内信靠 sys_notify_record uk_biz_node，短信靠 Redis 键 sms:order:{orderId}:{tplCode}。
+  order:
+    node-notify:
+      enabled: ${ORDER_NODE_NOTIFY_ENABLED:true}
+      # 只扫近 N 分钟内进入目标状态的单（进入时间用 update_time 近似，窗口内漏投由下一轮兜底）
+      window-minutes: ${ORDER_NODE_NOTIFY_WINDOW_MINUTES:60}
+      # 单节点单轮上限，防积压时一次性刷屏
+      limit-per-node: ${ORDER_NODE_NOTIFY_LIMIT_PER_NODE:200}
+      nodes: ${ORDER_NODE_NOTIFY_NODES:CANCELLED,DISPATCHING,ARRIVED_END}
+
 # 日志文件留存（网络安全法第二十一条：不少于 6 个月）；容器内需把 LOG_PATH 挂载到宿主机，否则重启即失
 logging:
   file:
