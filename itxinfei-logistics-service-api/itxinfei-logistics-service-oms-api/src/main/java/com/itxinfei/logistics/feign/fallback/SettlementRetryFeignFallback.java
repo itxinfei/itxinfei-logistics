@@ -20,4 +20,10 @@ public class SettlementRetryFeignFallback implements SettlementRetryFeign {
         log.error("远程调用 itxinfei-logistics-oms 失败: settlement/internal/retry——本轮结算补偿未执行");
         return Result.error("服务降级，结算补偿未执行");
     }
+
+    @Override
+    public Result settleRetry(String orderId, String transportOrderId) {
+        log.error("远程调用 itxinfei-logistics-oms 失败: settlement/internal/settle——订单[{}]结算重跑未执行", orderId);
+        return Result.error("服务降级，结算重跑未执行");
+    }
 }

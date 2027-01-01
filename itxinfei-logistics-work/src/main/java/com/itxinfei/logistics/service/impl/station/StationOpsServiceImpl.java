@@ -15,6 +15,7 @@ import com.itxinfei.logistics.entity.loadplan.WorkLoadPlan;
 import com.itxinfei.logistics.entity.station.HandoverOrder;
 import com.itxinfei.logistics.entity.station.StationCheckin;
 import com.itxinfei.logistics.entity.station.WorkReceipt;
+import com.itxinfei.logistics.feign.SettlementRetryFeign;
 import com.itxinfei.logistics.mapper.TaskTransportMapper;
 import com.itxinfei.logistics.mapper.loadplan.WorkLoadPlanMapper;
 import com.itxinfei.logistics.mapper.station.HandoverOrderMapper;
@@ -58,6 +59,10 @@ public class StationOpsServiceImpl implements IStationOpsService {
     private WorkLoadPlanMapper loadPlanMapper;
     @Autowired
     private TaskTransportMapper taskTransportMapper;
+
+    /** 内部结算重跑 Feign（POD-02：回单核销后触发应收结算）；非 Spring 单测环境可为空 */
+    @Autowired(required = false)
+    private SettlementRetryFeign settlementRetryFeign;
 
     private Long operatorId() {
         try {
@@ -331,6 +336,27 @@ public class StationOpsServiceImpl implements IStationOpsService {
         entity.setUpdateTime(LocalDateTime.now());
         receiptMapper.updateById(entity);
         log.info("回单[{}]核销", id);
+        triggerSettlement(entity);
+    }
+
+    /**
+     * 回单核销后触发应收结算重跑（POD-02）。
+     *
+     * <p>fail-open：Feign 降级/网络异常只记告警，不影响核销本身；结算侧幂等，
+     * 已有结算单或仍有挂账阻断时不会重复落单。</p>
+     */
+    private void triggerSettlement(WorkReceipt entity) {
+        if (settlementRetryFeign == null || entity.getOrderId() == null) {
+            return;
+        }
+        try {
+            settlementRetryFeign.settleRetry(
+                    String.valueOf(entity.getOrderId()),
+                    entity.getTransportOrderId() == null ? null : String.valueOf(entity.getTransportOrderId()));
+        } catch (Exception e) {
+            log.warn("回单[{}]核销后触发订单[{}]应收结算失败（不影响核销结果）",
+                    entity.getId(), entity.getOrderId(), e);
+        }
     }
 
     @Override

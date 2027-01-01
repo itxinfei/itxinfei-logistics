@@ -4,6 +4,7 @@ import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.fallback.SettlementRetryFeignFallback;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * 签收结算待发箱补偿内部 Feign（B-1，2026-12-24）。
@@ -22,4 +23,15 @@ public interface SettlementRetryFeign {
      */
     @PostMapping("/retry")
     Result retry();
+
+    /**
+     * 重跑指定订单的应收结算（POD-02：回单核销 / 回单挂账解除阻断后触发）。
+     *
+     * @param orderId          订单ID
+     * @param transportOrderId 运单ID，可空
+     * @return data 为 settle 处理结果（true/false）
+     */
+    @PostMapping("/settle")
+    Result settleRetry(@RequestParam("orderId") String orderId,
+                       @RequestParam(value = "transportOrderId", required = false) String transportOrderId);
 }

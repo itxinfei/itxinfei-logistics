@@ -9,10 +9,15 @@ import com.itxinfei.logistics.common.utils.PageQuery;
 import com.itxinfei.logistics.entity.ReceiptSuspense;
 import com.itxinfei.logistics.mapper.ReceiptSuspenseMapper;
 import com.itxinfei.logistics.service.IReceiptSuspenseService;
+import com.itxinfei.logistics.service.SettlementService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -27,6 +32,14 @@ import java.util.List;
 @Service
 public class ReceiptSuspenseServiceImpl extends ServiceImpl<ReceiptSuspenseMapper, ReceiptSuspense>
         implements IReceiptSuspenseService {
+
+    /**
+     * 结算服务（POD-02：挂账处理解除阻断后重跑应收结算）。
+     * SettlementServiceImpl 依赖本服务做挂账阻断判断，这里用 @Lazy 打破构造期循环依赖。
+     */
+    @Lazy
+    @Autowired
+    private SettlementService settlementService;
 
     @Override
     public boolean hasBlocking(Long orderId) {
@@ -129,7 +142,40 @@ public class ReceiptSuspenseServiceImpl extends ServiceImpl<ReceiptSuspenseMappe
         if (rows > 0) {
             log.info("[回单挂账] 订单[{}]挂账[{}]已处理: status={}，解除结算阻断",
                     entity.getOrderId(), id, status);
+            triggerSettlementAfterCommit(entity.getOrderId());
         }
         return rows;
+    }
+
+    /**
+     * 挂账处理提交后重跑应收结算。
+     *
+     * <p>本方法带事务，若直接调用 REQUIRES_NEW 的 settle，新事务看不到本事务尚未提交的
+     * settle_blocked=0，会再次判定仍有阻断而跳过；因此注册 afterCommit 回调，
+     * 等本事务提交后再触发。</p>
+     */
+    private void triggerSettlementAfterCommit(Long orderId) {
+        if (orderId == null || settlementService == null) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    doTriggerSettlement(orderId);
+                }
+            });
+        } else {
+            doTriggerSettlement(orderId);
+        }
+    }
+
+    private void doTriggerSettlement(Long orderId) {
+        try {
+            boolean settled = settlementService.settle(String.valueOf(orderId), null);
+            log.info("[回单挂账] 订单[{}]挂账解除后重跑结算: settled={}", orderId, settled);
+        } catch (Exception e) {
+            log.warn("[回单挂账] 订单[{}]挂账解除后重跑结算失败（不影响挂账处理结果）", orderId, e);
+        }
     }
 }
