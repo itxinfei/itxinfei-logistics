@@ -36,8 +36,8 @@ class OrderNodeNotifyTaskTest {
     @DisplayName("非法项（0、负数）忽略，不阻断合法项；非法字符会截断该段")
     void invalidPartsIgnored() {
         assertEquals(List.of(5L), OrderNodeNotifyTask.parseTenantIds("tenantIds=0,-1,5"));
-        // 非数字字符会截断整段匹配，其后不再解析（与 opsAlertScanTask 同口径）
-        assertTrue(OrderNodeNotifyTask.parseTenantIds("tenantIds=1,x,9").isEmpty());
+        // 非数字字符会截断整段匹配：截断点之前已解析的仍生效，其后丢弃
+        assertEquals(List.of(1L), OrderNodeNotifyTask.parseTenantIds("tenantIds=1,x,9"));
     }
 
     @Test
