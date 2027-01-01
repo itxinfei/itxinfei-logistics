@@ -46,4 +46,35 @@ public interface TaskTransportMapper extends BaseMapper<TaskTransport> {
             + "ORDER BY plan_arrival_time ASC LIMIT #{limit}")
     List<TaskTransport> selectEtaOverdue(@Param("threshold") LocalDateTime threshold,
                                          @Param("limit") int limit);
+
+    /**
+     * 查某车在 [from, to] 时间范围内的装/卸锚点候选任务（《93》§SPEC-3.6 / M7 第二批）。
+     *
+     * <p><b>口径</b>：装货锚点 = {@code actual_pick_up_time ?? plan_pick_up_time}，
+     * 卸货锚点 = {@code actual_delivery_time ?? plan_delivery_time}；任一锚点落在区间内即命中。
+     * 之所以不用状态码判定相位：work 的 {@code TransportTaskStatus} 只有
+     * PENDING/PROCESSING/CONFIRM/COMPLETED/CANCELLED，没有 PICKUP/DELIVERED，
+     * 状态码无法区分「去装」还是「去卸」（规格字面与代码不符，已在《93》记注）。</p>
+     *
+     * <p><b>为什么显式传 tenantId</b>：调用方是系统态（netty 消费者 / base 定时任务），
+     * 没有网关注入的租户头，SQL 直接按租户过滤，避免回落 0 恒查空。</p>
+     *
+     * @param tenantId 租户ID
+     * @param truckId  车辆ID
+     * @param from     区间起（含）
+     * @param to       区间止（含）
+     * @return 命中任务（含两端地址坐标与四个时间列）
+     */
+    @Select("SELECT id, pickup_longitude, pickup_latitude, deliver_longitude, deliver_latitude, "
+            + "plan_pick_up_time, actual_pick_up_time, plan_delivery_time, actual_delivery_time "
+            + "FROM work_task_transport "
+            + "WHERE deleted = 0 AND tenant_id = #{tenantId} AND truck_id = #{truckId} AND ("
+            + "(plan_pick_up_time IS NOT NULL AND plan_pick_up_time BETWEEN #{from} AND #{to}) "
+            + "OR (actual_pick_up_time IS NOT NULL AND actual_pick_up_time BETWEEN #{from} AND #{to}) "
+            + "OR (plan_delivery_time IS NOT NULL AND plan_delivery_time BETWEEN #{from} AND #{to}) "
+            + "OR (actual_delivery_time IS NOT NULL AND actual_delivery_time BETWEEN #{from} AND #{to}))")
+    List<TaskTransport> selectStayAnchors(@Param("tenantId") Long tenantId,
+                                          @Param("truckId") Long truckId,
+                                          @Param("from") LocalDateTime from,
+                                          @Param("to") LocalDateTime to);
 }

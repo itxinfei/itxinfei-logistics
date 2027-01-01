@@ -2,8 +2,10 @@ package com.itxinfei.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.itxinfei.logistics.client.StayLoadContextClient;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.context.TenantResolver;
+import com.itxinfei.logistics.common.gps.StayContextSelector;
 import com.itxinfei.logistics.common.gps.StayPointCandidate;
 import com.itxinfei.logistics.common.gps.StayTypeEnum;
 import com.itxinfei.logistics.common.gps.StayTypeClassifier;
@@ -55,11 +57,16 @@ public class StayPointServiceImpl extends ServiceImpl<StayPointMapper, StayPoint
 
     private final GpsAlertSettings gpsAlertSettings;
 
+    /** 跨域上下文客户端（work 任务相位 + auth 网点覆盖），查询失败降级为无上下文 */
+    private final StayLoadContextClient stayLoadContextClient;
+
     /** Redis 不可用时的本地降级标记（key → "起始秒:刷新毫秒"） */
     private final Map<String, String> localState = new ConcurrentHashMap<>();
 
-    public StayPointServiceImpl(GpsAlertSettings gpsAlertSettings) {
+    public StayPointServiceImpl(GpsAlertSettings gpsAlertSettings,
+                                StayLoadContextClient stayLoadContextClient) {
         this.gpsAlertSettings = gpsAlertSettings;
+        this.stayLoadContextClient = stayLoadContextClient;
     }
 
     @Override
@@ -173,11 +180,34 @@ public class StayPointServiceImpl extends ServiceImpl<StayPointMapper, StayPoint
     }
 
     /**
-     * 定性：本批未接跨域上下文（work 任务状态 / 107 网点），LOADING/UNLOADING 与 POSSIBLE_LOAD
-     * 分支在数据源接入前不会命中，实际可能的结果是 FAULT / REST / SHORT_REST / UNKNOWN。
+     * 定性：接入跨域上下文（M7 第二批）——work 任务时间锚点推导装/卸相位，auth 网点坐标判覆盖。
+     *
+     * <p>取数失败（work/auth 不可用、租户缺失、车辆ID非法）一律退回无上下文判定，
+     * 只可能少判 LOADING/UNLOADING/POSSIBLE_LOAD，不会让停留落库失败。</p>
      */
     private StayTypeClassifier.Result classify(StayPointCandidate candidate) {
-        return StayTypeClassifier.classify(candidate, null, null);
+        StayLoadContextClient.WindowContext context = fetchContext(candidate);
+        if (context == null) {
+            return StayTypeClassifier.classify(candidate, null, null);
+        }
+        StayTypeClassifier.LoadContext load = StayContextSelector.select(
+                context.candidates(), candidate.centerLng(), candidate.centerLat());
+        StayTypeClassifier.StationContext station =
+                new StayTypeClassifier.StationContext(context.nearStation());
+        return StayTypeClassifier.classify(candidate, load, station);
+    }
+
+    /** 取跨域上下文；车辆ID非数字时返回 null（历史脏数据不阻断） */
+    private StayLoadContextClient.WindowContext fetchContext(StayPointCandidate candidate) {
+        long truckId;
+        try {
+            truckId = Long.parseLong(candidate.truckId());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        return stayLoadContextClient.fetchWindowContext(resolveTenantId(), truckId,
+                candidate.startTime(), candidate.endTime(),
+                candidate.centerLng(), candidate.centerLat());
     }
 
     private void putState(String key, String value) {

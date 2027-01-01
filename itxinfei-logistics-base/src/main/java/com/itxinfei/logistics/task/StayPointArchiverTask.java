@@ -1,8 +1,10 @@
 package com.itxinfei.logistics.task;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.itxinfei.logistics.common.gps.StayContextSelector;
 import com.itxinfei.logistics.common.gps.StayPointCandidate;
 import com.itxinfei.logistics.common.gps.StayTypeClassifier;
+import com.itxinfei.logistics.support.track.WorkStayLoadContextClient;
 import com.xxl.job.core.context.XxlJobHelper;
 import com.xxl.job.core.handler.annotation.XxlJob;
 import lombok.extern.slf4j.Slf4j;
@@ -90,6 +92,9 @@ public class StayPointArchiverTask {
 
     private final JdbcTemplate jdbcTemplate;
 
+    /** 跨域上下文客户端（work 任务相位 + auth 网点覆盖）；查询失败降级为无上下文 */
+    private final WorkStayLoadContextClient stayLoadContextClient;
+
     /** 回填开关：Job 在 dev 注册为停用态，代码侧同样默认关闭，启用需两边都开 */
     @Value("${itxinfei-logistics.track-stay.archiver-enabled:false}")
     private boolean archiverEnabled;
@@ -106,8 +111,10 @@ public class StayPointArchiverTask {
     @Value("${itxinfei-logistics.track-stay.stay-position-threshold:0.001}")
     private double stayPositionThreshold;
 
-    public StayPointArchiverTask(JdbcTemplate jdbcTemplate) {
+    public StayPointArchiverTask(JdbcTemplate jdbcTemplate,
+                                 WorkStayLoadContextClient stayLoadContextClient) {
         this.jdbcTemplate = jdbcTemplate;
+        this.stayLoadContextClient = stayLoadContextClient;
     }
 
     @XxlJob("stayPointArchiverTask")
@@ -161,10 +168,28 @@ public class StayPointArchiverTask {
             return 0;
         }
         List<StaySpan> spans = detectSpans(trace);
-        int written = 0;
+        if (spans.isEmpty()) {
+            return 0;
+        }
+        // 一次性把全天窗口发给 work（请求数＝车辆数），避免逐停留打爆 work
+        List<WorkStayLoadContextClient.WindowQuery> windows = new ArrayList<>(spans.size());
         for (StaySpan span : spans) {
+            windows.add(new WorkStayLoadContextClient.WindowQuery(
+                    span.start, span.end, span.centerLng, span.centerLat));
+        }
+        List<WorkStayLoadContextClient.WindowContext> contexts =
+                stayLoadContextClient.fetch(tenantId, truckId, windows);
+        if (contexts == null) {
+            log.debug("[停留点回填] 跨域上下文不可用，本次按无上下文判定: tenantId={}, truckId={}",
+                    tenantId, truckId);
+        }
+        int written = 0;
+        for (int i = 0; i < spans.size(); i++) {
+            StaySpan span = spans.get(i);
+            WorkStayLoadContextClient.WindowContext context =
+                    contexts == null || i >= contexts.size() ? null : contexts.get(i);
             try {
-                writeSpan(tenantId, truckId, span);
+                writeSpan(tenantId, truckId, span, context);
                 written++;
             } catch (Exception e) {
                 log.warn("[停留点回填] 写入失败: tenantId={}, truckId={}, start={}, err={}",
@@ -221,7 +246,8 @@ public class StayPointArchiverTask {
     }
 
     /** 写一条停留（UPSERT） */
-    private void writeSpan(long tenantId, long truckId, StaySpan span) {
+    private void writeSpan(long tenantId, long truckId, StaySpan span,
+                           WorkStayLoadContextClient.WindowContext context) {
         Long faultCount = jdbcTemplate.queryForObject(SQL_FAULT_COUNT, Long.class,
                 tenantId, truckId, ALARM_TYPE_VEHICLE_BREAKDOWN, span.start, span.end);
         int faults = faultCount == null ? 0 : faultCount.intValue();
@@ -229,7 +255,12 @@ public class StayPointArchiverTask {
         StayPointCandidate candidate = new StayPointCandidate(
                 String.valueOf(truckId), span.plate == null ? "" : span.plate,
                 span.start, span.end, span.centerLng, span.centerLat, faults);
-        StayTypeClassifier.Result result = StayTypeClassifier.classify(candidate);
+        // 与在线识别同一口径：候选选最近的，覆盖标记来自 work 代查的 auth 网点坐标
+        StayTypeClassifier.LoadContext load = context == null ? null
+                : StayContextSelector.select(context.candidates(), span.centerLng, span.centerLat);
+        StayTypeClassifier.StationContext station = context == null ? null
+                : new StayTypeClassifier.StationContext(context.nearStation());
+        StayTypeClassifier.Result result = StayTypeClassifier.classify(candidate, load, station);
         jdbcTemplate.update(SQL_UPSERT,
                 IdWorker.getId(), tenantId, String.valueOf(truckId), span.plate == null ? "" : span.plate,
                 span.start, span.end, durationSeconds,
