@@ -2,7 +2,9 @@ package com.itxinfei.logistics.feign.fallback;
 
 import com.itxinfei.logistics.DTO.TransportOrderDTO;
 import com.itxinfei.logistics.DTO.TransportOrderSearchDTO;
+import com.itxinfei.logistics.DTO.TransportSplitMergeLogDTO;
 import com.itxinfei.logistics.DTO.WaybillMergeDTO;
+import com.itxinfei.logistics.DTO.WaybillSplitDTO;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
@@ -83,5 +85,23 @@ public class TransportOrderFeignFallback implements TransportOrderFeign {
     public Result splitWaybills(Long mainId) {
         log.warn("远程调用 itxinfei-logistics-work 失败: splitWaybills({})", mainId);
         return Result.error("服务降级，拆单失败");
+    }
+
+    @Override
+    public Result splitOrder(Long id, WaybillSplitDTO splitDTO) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: splitOrder({}, {})", id, splitDTO);
+        return Result.error("服务降级，拆件失败");
+    }
+
+    @Override
+    public PageResponse<TransportSplitMergeLogDTO> pageSplitMergeLog(Integer page, Integer pageSize) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: pageSplitMergeLog(page={}, pageSize={})，返回空分页", page, pageSize);
+        PageResponse<TransportSplitMergeLogDTO> result = new PageResponse<>();
+        result.setCounts(0L);
+        result.setPagesize(pageSize);
+        result.setPages(0L);
+        result.setPage(page);
+        result.setItems(Collections.emptyList());
+        return result;
     }
 }

@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -24,6 +25,24 @@ public class TransportOrderVo implements Serializable {
 
     @Schema(description = "调度状态调度状态(1.待调度2.未匹配线路3.已调度)")
     private Integer schedulingStatus;
+
+    @Schema(description = "父运单ID（合单组子单指向主单 / 拆件子单指向父单，ORD-05）")
+    private String parentId;
+
+    @Schema(description = "合并状态（ORD-05）：normal 普通 / merged 合并组主单 / split_child 合并组子单")
+    private String mergeStatus;
+
+    @Schema(description = "拆件原因（ORD-05）")
+    private String splitReason;
+
+    @Schema(description = "拆件子单件数（ORD-05）")
+    private Integer splitQuantity;
+
+    @Schema(description = "拆件子单重量（ORD-05）")
+    private BigDecimal splitWeight;
+
+    @Schema(description = "父单聚合展示态（ORD-05）：1进行中 5已签收 6拒收 7部分拒收；仅展示")
+    private Integer aggregateStatus;
 
     @Schema(description = "运单状态列表（IN 查询，看板到达阶段下钻用；与 status 二选一）")
     private List<Integer> statusList;

@@ -59,10 +59,43 @@ export interface TransportOrderRecord {
   order?: OrderRecord;
   status: number;
   schedulingStatus?: number;
-  /** 父运单ID（合单组子单指向主单，ORD-05） */
+  /** 父运单ID（合单组子单指向主单 / 拆件子单指向父单，ORD-05） */
   parentId?: string;
   /** 合并状态（ORD-05）：normal 普通 / merged 主单 / split_child 子单 */
   mergeStatus?: string;
+  /** 拆件原因（ORD-05） */
+  splitReason?: string;
+  /** 拆件子单件数（ORD-05） */
+  splitQuantity?: number;
+  /** 拆件子单重量（ORD-05） */
+  splitWeight?: number;
+  /** 父单聚合展示态（ORD-05）：1 进行中 / 5 已签收 / 6 拒收 / 7 部分拒收 */
+  aggregateStatus?: number;
+  createTime?: string;
+}
+
+/** 运单拆件入参（ORD-05，《82》§PRD-4.2） */
+export interface SplitOrderPayload {
+  /** 拆件原因（默认必填，后台可配 waybill.split.reason.required） */
+  reason?: string;
+  /** 子单明细（至少 2 张） */
+  children: { quantity: number; weight: number }[];
+}
+
+/** 拆合留痕记录（ORD-05 GET /waybill-split-merge/log） */
+export interface SplitMergeLogRecord {
+  id: string;
+  /** 操作类型：1 合单 / 2 拆单（含拆件） */
+  opType: number;
+  /** 主运单ID（合单组主单 / 拆件父运单） */
+  mainOrderId: string;
+  /** 涉及运单ID */
+  memberOrderId: string;
+  /** 操作前父运单ID（拆单留痕） */
+  oldParentId?: string;
+  /** 原因 / 备注 */
+  remark?: string;
+  operatorName?: string;
   createTime?: string;
 }
 
@@ -129,6 +162,22 @@ const TransportOrderAPI = {
     return request<unknown, unknown>({
       url: `/api/manager/waybill-split-merge/${mainId}/split`,
       method: "post",
+    });
+  },
+  /** 拆件：一单多运单，一张待调度运单拆成 N 张子运单（ORD-05） */
+  splitOrder(id: string, data: SplitOrderPayload) {
+    return request<unknown, unknown>({
+      url: `/api/manager/transport-order/${id}/split`,
+      method: "post",
+      data,
+    });
+  },
+  /** 拆合留痕分页（ORD-05，含操作人与原因） */
+  splitMergeLog(params: { page: number; pageSize: number }) {
+    return request<unknown, PageResponse<SplitMergeLogRecord>>({
+      url: "/api/manager/waybill-split-merge/log",
+      method: "get",
+      params,
     });
   },
 };

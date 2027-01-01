@@ -1,16 +1,20 @@
 package com.itxinfei.logistics.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.itxinfei.logistics.DTO.TransportSplitMergeLogDTO;
 import com.itxinfei.logistics.DTO.WaybillMergeDTO;
+import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -40,5 +44,14 @@ public class ManagerWaybillSplitMergeController {
     @SaCheckPermission("transport:split")
     public Result split(@PathVariable("mainId") Long mainId) {
         return transportOrderFeign.splitWaybills(mainId);
+    }
+
+    @Operation(summary = "拆合留痕分页（含操作人与原因）")
+    @GetMapping("/log")
+    @SaCheckPermission("transport:merge")
+    public PageResponse<TransportSplitMergeLogDTO> pageLog(
+            @RequestParam(name = "page", required = false, defaultValue = "1") Integer page,
+            @RequestParam(name = "pageSize", required = false, defaultValue = "10") Integer pageSize) {
+        return transportOrderFeign.pageSplitMergeLog(page, pageSize);
     }
 }

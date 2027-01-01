@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.entity.TransportOrder;
+import com.itxinfei.logistics.enums.transportorder.TransportAggregateStatus;
 import com.itxinfei.logistics.enums.transportorder.TransportOrderSchedulingStatus;
 import com.itxinfei.logistics.enums.transportorder.TransportOrderStatus;
 import com.itxinfei.logistics.mapper.TransportOrderMapper;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 运单服务实现类
@@ -95,7 +97,34 @@ public class TransportOrderServiceImpl extends
                     transportOrder.getId());
             return false;
         }
+        // ORD-05：子单状态变化后重算父单聚合展示态（仅写 aggregate_status，不走状态机）
+        if (existing.getParentId() != null && newStatus != null && !newStatus.equals(existing.getStatus())) {
+            recalculateAggregateStatus(existing.getParentId());
+        }
         return true;
+    }
+
+    @Override
+    public void recalculateAggregateStatus(Long parentId) {
+        if (parentId == null) {
+            return;
+        }
+        try {
+            List<TransportOrder> children = list(new LambdaQueryWrapper<TransportOrder>()
+                    .eq(TransportOrder::getParentId, parentId)
+                    .eq(TransportOrder::getMergeStatus, "split_child"));
+            if (children.isEmpty()) {
+                return;
+            }
+            Integer aggregate = TransportAggregateStatus.aggregate(
+                    children.stream().map(TransportOrder::getStatus).collect(Collectors.toList()));
+            if (aggregate != null) {
+                lambdaUpdate().eq(TransportOrder::getId, parentId)
+                        .set(TransportOrder::getAggregateStatus, aggregate).update();
+            }
+        } catch (Exception e) {
+            log.error("运单[{}]父单聚合展示态重算失败（不阻断主流程）", parentId, e);
+        }
     }
 
     @Override

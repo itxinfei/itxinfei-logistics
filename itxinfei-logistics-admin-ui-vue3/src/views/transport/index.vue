@@ -37,7 +37,8 @@
             :disabled="selectedRows.length < 2"
             @click="openMerge"
           >合单（已选 {{ selectedRows.length }}）</el-button>
-          <span class="page-toolbar__tip">仅待调度运单可参与合拆；合单校验口径：同目的网点 + 同收件区县</span>
+          <el-button v-hasPerm="['transport:merge']" @click="openLog">拆合留痕</el-button>
+          <span class="page-toolbar__tip">仅待调度运单可参与合拆；合单校验口径：同目的网点 + 同收件区县（后台可配）</span>
         </div>
       </div>
 
@@ -86,10 +87,15 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column v-if="!isMobile" label="合并状态" width="85" align="center">
+          <el-table-column v-if="!isMobile" label="拆合状态" width="100" align="center">
             <template #default="scope">
               <el-tag v-if="scope.row.mergeStatus === 'merged'" type="success" effect="plain">主单</el-tag>
               <el-tag v-else-if="scope.row.mergeStatus === 'split_child'" type="warning" effect="plain">子单</el-tag>
+              <el-tag
+                v-else-if="scope.row.aggregateStatus"
+                :type="aggregateTagType(scope.row.aggregateStatus)"
+                effect="plain"
+              >{{ aggregateStatusLabel(scope.row.aggregateStatus) }}</el-tag>
               <span v-else>-</span>
             </template>
           </el-table-column>
@@ -98,10 +104,18 @@
               <span class="page-cell-nowrap">{{ scope.row.createTime || "-" }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" :width="isMobile ? 96 : 105" align="center">
+          <el-table-column label="操作" :width="isMobile ? 96 : 150" align="center">
             <template #default="scope">
               <div class="table-actions">
                 <el-button type="primary" link size="small" @click="openDetail(scope.row as TransportOrderRecord)">详情</el-button>
+                <el-button
+                  v-if="canSplitOrder(scope.row as TransportOrderRecord)"
+                  v-hasPerm="['order:split']"
+                  type="primary"
+                  link
+                  size="small"
+                  @click="openSplitOrder(scope.row as TransportOrderRecord)"
+                >拆件</el-button>
                 <el-button
                   v-if="scope.row.mergeStatus === 'merged'"
                   v-hasPerm="['transport:split']"
@@ -157,6 +171,94 @@
         <el-button @click="mergeVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitting" :disabled="!mergeMainId" @click="submitMerge">确定合单</el-button>
       </template>
+    </el-dialog>
+
+    <!-- 拆件弹窗（一单多运单，ORD-05） -->
+    <el-dialog v-model="splitVisible" title="运单拆件" width="620px" append-to-body destroy-on-close>
+      <el-alert
+        type="info" :closable="false" class="merge-alert"
+        title="将父运单拆为多张子运单（一单多运单）；子单件数/重量合计须与订单申报值一致（后台可配严格/告警）" />
+      <el-form label-width="90px" @submit.prevent>
+        <el-form-item label="父运单">
+          <span class="merge-main-id">{{ splitParent?.id }}</span>
+        </el-form-item>
+        <el-form-item label="子单明细">
+          <div class="split-children">
+            <div v-for="(child, idx) in splitChildren" :key="idx" class="split-children__row">
+              <span class="split-children__idx">子单 {{ idx + 1 }}</span>
+              <el-input-number
+                v-model="child.quantity"
+                :min="1"
+                :step="1"
+                :precision="0"
+                controls-position="right"
+                class="split-input"
+              />
+              <el-input-number
+                v-model="child.weight"
+                :min="0.001"
+                :step="0.1"
+                :precision="3"
+                controls-position="right"
+                class="split-input"
+              />
+              <el-button type="danger" link :disabled="splitChildren.length <= 2" @click="removeSplitChild(idx)">移除</el-button>
+            </div>
+            <el-button
+              link
+              type="primary"
+              :disabled="splitChildren.length >= MAX_SPLIT_CHILDREN"
+              @click="addSplitChild"
+            >+ 增加子单</el-button>
+            <span class="split-children__tip">件数 / 重量(kg)；至少 2 张子单，最多 {{ MAX_SPLIT_CHILDREN }} 张</span>
+          </div>
+        </el-form-item>
+        <el-form-item label="拆件原因">
+          <el-input
+            v-model="splitReason"
+            type="textarea"
+            :rows="2"
+            maxlength="255"
+            show-word-limit
+            placeholder="拆件原因（默认必填，落留痕）"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="splitVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitSplitOrder">确定拆件</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 拆合留痕弹窗（ORD-05） -->
+    <el-dialog v-model="logVisible" title="拆合留痕" width="760px" append-to-body destroy-on-close>
+      <div v-loading="logLoading" class="log-wrapper">
+        <AppTable :data="logList" border size="small">
+          <el-table-column label="时间" prop="createTime" width="160" align="center" />
+          <el-table-column label="类型" width="90" align="center">
+            <template #default="scope">{{ scope.row.opType === 1 ? "合单" : "拆单/拆件" }}</template>
+          </el-table-column>
+          <el-table-column label="主运单" prop="mainOrderId" min-width="130" align="center" show-overflow-tooltip />
+          <el-table-column label="成员运单" prop="memberOrderId" min-width="130" align="center" show-overflow-tooltip />
+          <el-table-column label="操作人" prop="operatorName" width="100" align="center" />
+          <el-table-column label="原因/备注" prop="remark" min-width="180" show-overflow-tooltip />
+          <template #empty>
+            <el-empty description="暂无拆合留痕" :image-size="60" />
+          </template>
+        </AppTable>
+        <div class="log-pagination">
+          <el-pagination
+            v-model:current-page="logQuery.page"
+            v-model:page-size="logQuery.pageSize"
+            :page-sizes="[10, 20, 50]"
+            :total="logTotal"
+            background
+            layout="total, sizes, prev, pager, next"
+            @size-change="handleLogSizeChange"
+            @current-change="loadLog"
+          />
+        </div>
+      </div>
     </el-dialog>
 
     <!-- 运单详情 -->
@@ -255,6 +357,7 @@ import {
   type TransportOrderDetail,
   type TransportOrderPageQuery,
   type TaskPickupDispatch,
+  type SplitMergeLogRecord,
 } from "@/api/transport-order";
 import { AssignedStatus, TransportTaskStatus } from "@/api/transport-task";
 
@@ -448,6 +551,112 @@ async function openSplit(row: TransportOrderRecord) {
   }
 }
 
+/** 父单聚合展示态（ORD-05 aggregate_status）：1 进行中 / 5 已签收 / 6 拒收 / 7 部分拒收 */
+const AGGREGATE_STATUS_META: Record<number, { label: string; type: TagType }> = {
+  1: { label: "进行中", type: "info" },
+  5: { label: "已签收", type: "success" },
+  6: { label: "拒收", type: "danger" },
+  7: { label: "部分拒收", type: "warning" },
+};
+const aggregateStatusLabel = (status?: number) => AGGREGATE_STATUS_META[status ?? -1]?.label ?? "-";
+const aggregateTagType = (status?: number): TagType => AGGREGATE_STATUS_META[status ?? -1]?.type ?? "info";
+
+/** 拆件（一单多运单，ORD-05）：仅待调度、未参与合单、且本身不是子单的运单可拆 */
+const MAX_SPLIT_CHILDREN = 10;
+const splitVisible = ref(false);
+const splitParent = ref<TransportOrderRecord>();
+const splitChildren = ref<{ quantity: number; weight: number }[]>([]);
+const splitReason = ref("");
+
+function canSplitOrder(row: TransportOrderRecord): boolean {
+  return (
+    row.schedulingStatus === SchedulingStatus.PENDING &&
+    (row.mergeStatus ?? "normal") === "normal" &&
+    !row.parentId
+  );
+}
+
+function openSplitOrder(row: TransportOrderRecord) {
+  splitParent.value = row;
+  splitChildren.value = [
+    { quantity: 1, weight: 1 },
+    { quantity: 1, weight: 1 },
+  ];
+  splitReason.value = "";
+  splitVisible.value = true;
+}
+
+function addSplitChild() {
+  if (splitChildren.value.length < MAX_SPLIT_CHILDREN) {
+    splitChildren.value.push({ quantity: 1, weight: 1 });
+  }
+}
+
+function removeSplitChild(idx: number) {
+  if (splitChildren.value.length <= 2) return;
+  splitChildren.value.splice(idx, 1);
+}
+
+async function submitSplitOrder() {
+  if (!splitParent.value) return;
+  const invalid = splitChildren.value.some(
+    (child) => !child.quantity || child.quantity <= 0 || !child.weight || child.weight <= 0,
+  );
+  if (invalid) {
+    ElMessage.warning("子单件数与重量必须大于 0");
+    return;
+  }
+  submitting.value = true;
+  try {
+    await TransportOrderAPI.splitOrder(splitParent.value.id, {
+      reason: splitReason.value.trim() || undefined,
+      children: splitChildren.value.map((child) => ({ quantity: child.quantity, weight: child.weight })),
+    });
+    ElMessage.success("拆件成功");
+    splitVisible.value = false;
+    loadList();
+  } catch {
+    // 失败已由请求拦截器统一提示（含数量合计不符等 400），保持弹窗供修正重试
+  } finally {
+    submitting.value = false;
+  }
+}
+
+/** 拆合留痕（ORD-05）：分页查询操作人与原因 */
+const logVisible = ref(false);
+const logLoading = ref(false);
+const logList = ref<SplitMergeLogRecord[]>([]);
+const logTotal = ref(0);
+const logQuery = ref({ page: 1, pageSize: 10 });
+
+async function loadLog() {
+  logLoading.value = true;
+  try {
+    const res = await TransportOrderAPI.splitMergeLog({
+      page: logQuery.value.page,
+      pageSize: logQuery.value.pageSize,
+    });
+    logList.value = res?.items ?? [];
+    logTotal.value = res?.counts ?? 0;
+  } catch {
+    logList.value = [];
+    logTotal.value = 0;
+  } finally {
+    logLoading.value = false;
+  }
+}
+
+function handleLogSizeChange() {
+  logQuery.value.page = 1;
+  loadLog();
+}
+
+function openLog() {
+  logQuery.value = { page: 1, pageSize: 10 };
+  logVisible.value = true;
+  loadLog();
+}
+
 /** 详情 */
 const detailVisible = ref(false);
 const detailLoading = ref(false);
@@ -548,5 +757,46 @@ onMounted(loadList);
 .merge-main-id {
   font-weight: var(--font-weight-semibold);
   color: var(--el-color-primary);
+}
+
+/* 拆件弹窗：子单明细行（件数/重量） */
+.split-children {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.split-children__row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.split-children__idx {
+  width: 56px;
+  font-size: var(--font-tip);
+  color: var(--el-text-color-secondary);
+}
+
+.split-children__tip {
+  font-size: var(--font-tip);
+  color: var(--el-text-color-secondary);
+}
+
+.split-input {
+  width: 120px;
+}
+
+/* 拆合留痕弹窗 */
+.log-wrapper {
+  position: relative;
+  min-height: 200px;
+}
+
+.log-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-3);
 }
 </style>

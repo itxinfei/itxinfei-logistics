@@ -114,6 +114,12 @@
         transport_order.order_id,
         transport_order.status,
         transport_order.scheduling_status,
+        transport_order.parent_id,
+        transport_order.merge_status,
+        transport_order.split_reason,
+        transport_order.split_quantity,
+        transport_order.split_weight,
+        transport_order.aggregate_status,
         transport_order.create_time
         FROM work_transport_order transport_order
         <!-- pdorder 仅服务于发/收件人过滤条件，且按 order_id 唯一，不会放大行数 -->

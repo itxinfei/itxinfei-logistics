@@ -603,6 +603,8 @@ public class ManagerBeanUtil {
         TransportOrderVo vo = new TransportOrderVo();
         BeanUtils.copyProperties(dto, vo);
         vo.setId(toStr(dto.getId()));
+        // ORD-05：parentId 在 DTO 为 Long、VO 为 String（防前端精度丢失），类型不同 BeanUtils 不拷贝，须手动转
+        vo.setParentId(toStr(dto.getParentId()));
         if (dto.getOrderId() != null && orderFeign != null) {
             OrderDTO orderDTO = orderFeign.findById(toStr(dto.getOrderId()));
             if (orderDTO != null) {
@@ -619,6 +621,8 @@ public class ManagerBeanUtil {
         TransportOrderVo vo = new TransportOrderVo();
         BeanUtils.copyProperties(dto, vo);
         vo.setId(toStr(dto.getId()));
+        // ORD-05：parentId 在 DTO 为 Long、VO 为 String，类型不同须手动转
+        vo.setParentId(toStr(dto.getParentId()));
         if (dto.getOrderId() != null && ctx != null) {
             OrderDTO orderDTO = ctx.orderMap != null ? ctx.orderMap.get(toStr(dto.getOrderId())) : null;
             if (orderDTO == null && ctx.orderFeign != null) {

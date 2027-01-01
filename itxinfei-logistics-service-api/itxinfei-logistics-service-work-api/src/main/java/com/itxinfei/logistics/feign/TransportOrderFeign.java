@@ -2,7 +2,9 @@ package com.itxinfei.logistics.feign;
 
 import com.itxinfei.logistics.DTO.TransportOrderDTO;
 import com.itxinfei.logistics.DTO.TransportOrderSearchDTO;
+import com.itxinfei.logistics.DTO.TransportSplitMergeLogDTO;
 import com.itxinfei.logistics.DTO.WaybillMergeDTO;
+import com.itxinfei.logistics.DTO.WaybillSplitDTO;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.fallback.TransportOrderFeignFallback;
@@ -117,4 +119,25 @@ public interface TransportOrderFeign {
      */
     @PostMapping("/waybill-split-merge/{mainId}/split")
     Result splitWaybills(@PathVariable(name = "mainId") Long mainId);
+
+    /**
+     * 拆件（一单多运单，ORD-05）：一张待调度运单拆成 N 张子运单
+     *
+     * @param id       父运单ID
+     * @param splitDTO 子单明细（件数/重量）与原因
+     * @return 操作结果（code=0 成功，data=新建子运单列表；校验不通过 code=400）
+     */
+    @PostMapping("/transport-order/{id}/split")
+    Result splitOrder(@PathVariable(name = "id") Long id, @RequestBody WaybillSplitDTO splitDTO);
+
+    /**
+     * 拆合留痕分页（ORD-05）
+     *
+     * @param page     页码（1 起）
+     * @param pageSize 页尺寸
+     * @return 留痕分页（时间倒序）
+     */
+    @GetMapping("/waybill-split-merge/log")
+    PageResponse<TransportSplitMergeLogDTO> pageSplitMergeLog(@RequestParam(name = "page") Integer page,
+                                                              @RequestParam(name = "pageSize") Integer pageSize);
 }

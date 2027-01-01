@@ -49,4 +49,13 @@ public interface ITransportOrderService extends IService<TransportOrder> {
      * @return 运单信息
      */
     TransportOrder findByOrderId(Long orderId);
+
+    /**
+     * 重算拆件父运单的聚合展示态（ORD-05 aggregate_status），仅写展示列、不走状态机。
+     *
+     * <p>子单签收/拒收后调用：全部已签收→5 / 全部拒收→6 / 终态混合→7 部分拒收 / 其余→1 进行中。</p>
+     *
+     * @param parentId 父运单ID
+     */
+    void recalculateAggregateStatus(Long parentId);
 }

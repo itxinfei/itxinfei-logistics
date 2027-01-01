@@ -1,7 +1,9 @@
 package com.itxinfei.logistics.controller;
 
+import com.itxinfei.logistics.DTO.TransportSplitMergeLogDTO;
 import com.itxinfei.logistics.DTO.WaybillMergeDTO;
 import com.itxinfei.logistics.common.context.RequestContext;
+import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.service.IWaybillSplitMergeService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -64,5 +66,13 @@ public class WaybillSplitMergeController {
         } catch (IllegalArgumentException e) {
             return Result.error(400, e.getMessage());
         }
+    }
+
+    @Operation(summary = "拆合留痕分页（含操作人与原因，ORD-05）")
+    @GetMapping("/log")
+    public PageResponse<TransportSplitMergeLogDTO> pageLog(
+            @RequestParam(name = "page", required = false, defaultValue = "1") Integer page,
+            @RequestParam(name = "pageSize", required = false, defaultValue = "10") Integer pageSize) {
+        return waybillSplitMergeService.pageLog(page, pageSize);
     }
 }

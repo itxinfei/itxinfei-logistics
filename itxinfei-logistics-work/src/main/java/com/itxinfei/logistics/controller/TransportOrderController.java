@@ -5,10 +5,15 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.itxinfei.logistics.DTO.TransportOrderDTO;
 import com.itxinfei.logistics.DTO.TransportOrderSearchDTO;
+import com.itxinfei.logistics.DTO.WaybillSplitDTO;
+import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.utils.PageResponse;
+import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.entity.TransportOrder;
 import com.itxinfei.logistics.service.ITransportOrderService;
+import com.itxinfei.logistics.service.IWaybillSplitMergeService;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.CollectionUtils;
@@ -31,6 +36,9 @@ import java.util.stream.Collectors;
 public class TransportOrderController {
     @Autowired
     private ITransportOrderService transportOrderService;
+
+    @Autowired
+    private IWaybillSplitMergeService waybillSplitMergeService;
 
     /**
      * 新增运单
@@ -188,5 +196,33 @@ public class TransportOrderController {
             BeanUtils.copyProperties(item, dto);
             return dto;
         }).collect(Collectors.toList());
+    }
+
+    /**
+     * 运单拆件（一单多运单，ORD-05）：一张待调度运单拆成 N 张子运单。
+     *
+     * <p>由 itxinfei-logistics-web-manager 聚合为 POST /api/manager/transport-order/{id}/split，
+     * 权限码 order:split；校验不通过返回 400 且不落库（《82》§PRD-6.1）。</p>
+     *
+     * @param id       父运单ID
+     * @param splitDTO 子单明细（件数/重量）与原因
+     * @return Result，data=新建子运单列表
+     */
+    @PostMapping("/{id}/split")
+    public Result split(@PathVariable("id") Long id, @RequestBody WaybillSplitDTO splitDTO) {
+        if (StringUtils.isBlank(RequestContext.getUserId())) {
+            return Result.error(401, "未登录或身份信息缺失");
+        }
+        try {
+            List<TransportOrder> children = waybillSplitMergeService.splitOrder(id, splitDTO, RequestContext.getUserName());
+            List<TransportOrderDTO> dtoList = children.stream().map(child -> {
+                TransportOrderDTO dto = new TransportOrderDTO();
+                BeanUtils.copyProperties(child, dto);
+                return dto;
+            }).collect(Collectors.toList());
+            return Result.ok().put("data", dtoList);
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        }
     }
 }

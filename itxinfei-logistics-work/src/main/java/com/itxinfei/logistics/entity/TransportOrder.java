@@ -50,6 +50,26 @@ public class TransportOrder implements Serializable {
      */
     private String mergeStatus;
 
+    /**
+     * 拆件原因（ORD-05）
+     */
+    private String splitReason;
+
+    /**
+     * 拆件子单件数（ORD-05）
+     */
+    private Integer splitQuantity;
+
+    /**
+     * 拆件子单重量（ORD-05）
+     */
+    private java.math.BigDecimal splitWeight;
+
+    /**
+     * 父单聚合展示态（ORD-05）：1进行中 5已签收 6拒收 7部分拒收；仅展示
+     */
+    private Integer aggregateStatus;
+
     private Long createBy;
     private LocalDateTime createTime;
     private Long updateBy;
