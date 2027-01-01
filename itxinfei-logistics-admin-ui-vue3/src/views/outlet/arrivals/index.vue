@@ -42,52 +42,56 @@
 
       <div class="page-table-wrapper">
         <AppTable v-loading="loading && list.length === 0" :data="list" class="page-table" border>
-          <el-table-column prop="orderNo" label="订单号" min-width="180" align="center">
+          <el-table-column prop="orderNo" label="订单号" min-width="170" align="center">
             <template #default="scope">{{ scope.row.orderNo || "-" }}</template>
           </el-table-column>
-          <el-table-column prop="receiverName" label="收件人" width="110" align="center">
+          <el-table-column prop="receiverName" label="收件人" width="100" align="center">
             <template #default="scope">{{ scope.row.receiverName || "-" }}</template>
           </el-table-column>
-          <el-table-column prop="receiverPhone" label="手机号" width="140" align="center">
+          <el-table-column prop="receiverPhone" label="手机号" width="130" align="center">
             <template #default="scope">{{ scope.row.receiverPhone || "-" }}</template>
           </el-table-column>
-          <el-table-column prop="pickupCode" label="取件码" width="110" align="center">
+          <el-table-column prop="pickupCode" label="取件码" width="100" align="center">
             <template #default="scope">{{ scope.row.pickupCode || "-" }}</template>
           </el-table-column>
-          <el-table-column label="订单状态" width="110" align="center">
+          <el-table-column label="订单状态" width="100" align="center">
             <template #default="scope">
               <el-tag :type="statusTagType(scope.row.status)" effect="plain">
                 {{ statusLabel(scope.row.status) }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="到件时间" width="170" align="center">
-            <template #default="scope">{{ formatDateTime(scope.row.pickupArriveTime) }}</template>
-          </el-table-column>
-          <el-table-column label="通知状态" width="110" align="center">
+          <el-table-column label="到件 / 核销" width="200" align="center">
             <template #default="scope">
-              <el-tag :type="noticeTagType(scope.row.pickupNoticeStatus)" effect="plain">
-                {{ noticeLabel(scope.row.pickupNoticeStatus) }}
-              </el-tag>
+              <div class="outlet-arrivals__stack">
+                <span>到件 {{ formatShortDateTime(scope.row.pickupArriveTime) }}</span>
+                <span class="outlet-arrivals__stack-sub">
+                  核销 {{ formatShortDateTime(scope.row.pickupVerifyTime) }}
+                  <template v-if="scope.row.pickupVerifyMethod"> · {{ verifyMethodLabel(scope.row.pickupVerifyMethod) }}</template>
+                </span>
+              </div>
             </template>
           </el-table-column>
-          <el-table-column label="网点异常" width="100" align="center">
+          <el-table-column label="通知 / 异常" width="150" align="center">
             <template #default="scope">
-              <el-tag :type="exceptionTagType(scope.row.outletException)" effect="plain">
-                {{ exceptionLabel(scope.row.outletException) }}
-              </el-tag>
+              <div class="outlet-arrivals__stack">
+                <el-tag :type="noticeTagType(scope.row.pickupNoticeStatus)" effect="plain">
+                  {{ noticeLabel(scope.row.pickupNoticeStatus) }}
+                </el-tag>
+                <el-tag
+                  v-if="scope.row.outletException != null && scope.row.outletException !== 0"
+                  :type="exceptionTagType(scope.row.outletException)"
+                  effect="plain"
+                >
+                  {{ exceptionLabel(scope.row.outletException) }}
+                </el-tag>
+              </div>
             </template>
           </el-table-column>
-          <el-table-column label="核销时间" width="170" align="center">
-            <template #default="scope">{{ formatDateTime(scope.row.pickupVerifyTime) }}</template>
-          </el-table-column>
-          <el-table-column label="核销方式" width="150" align="center">
-            <template #default="scope">{{ verifyMethodLabel(scope.row.pickupVerifyMethod) }}</template>
-          </el-table-column>
-          <el-table-column label="操作" width="110" align="center" fixed="right">
+          <el-table-column label="操作" width="100" align="center">
             <template #default="scope">
               <el-button
-                v-if="scope.row.status === OrderStatus.PENDING_PICKUP"
+                v-if="scope.row.status === OrderStatus.DELIVERING"
                 link
                 type="primary"
                 :loading="unlockingId === scope.row.orderId"
@@ -242,6 +246,14 @@ function formatDateTime(value?: string): string {
   return matched ? matched[0].replace("T", " ") : text;
 }
 
+/** 紧凑形态 `MM-dd HH:mm`：列宽预算内一屏放下到件与核销两个时间点，年份由筛选周期表达 */
+function formatShortDateTime(value?: string): string {
+  const full = formatDateTime(value);
+  if (full === "-") return full;
+  const matched = full.match(/^\d{4}-(\d{2}-\d{2} \d{2}:\d{2})/);
+  return matched ? matched[1] : full;
+}
+
 const query = reactive<{ orgId?: string | number; statusList: number[]; page: number; pageSize: number }>({
   orgId: undefined,
   statusList: [],
@@ -367,5 +379,19 @@ onMounted(loadList);
 
 .outlet-arrivals__op-none {
   color: var(--el-text-color-secondary);
+}
+
+/* 双行单元格：主行到件/通知在上，次行核销/异常在下，避免为时间分开两列把操作列挤出去 */
+.outlet-arrivals__stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  line-height: 1.4;
+}
+
+.outlet-arrivals__stack-sub {
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-small);
 }
 </style>
