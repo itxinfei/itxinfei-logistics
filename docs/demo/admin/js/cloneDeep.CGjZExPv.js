@@ -1,0 +1,1 @@
+import{t}from"./_baseClone.BXk65_5i.js";function e(e){return t(e,5)}export{e as t};

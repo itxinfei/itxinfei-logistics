@@ -1,1 +1,0 @@
-import{t}from"./_baseClone.V6msx_1V.js";function e(e){return t(e,5)}export{e as t};

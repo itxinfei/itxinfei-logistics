@@ -2780,6 +2780,39 @@ function demoPickupLock(orderId: string): Record<string, unknown> {
   };
 }
 
+/** EMS-01/02/03 快递作业演示数据：收件清单 / 路由规则 / 装车清单 / 发运交接 */
+function demoEmsIntakeRows(): Array<Record<string, unknown>> {
+  return [
+    { id: "9300000000000001", waybillNo: "SF771200270101", orderId: "100301", stationId: 420102, courierId: 9001, grossWeight: 5.2, pieceCount: 1, receiverName: "李红梅", receiverPhone: "13871368205", destinationText: "湖北武汉江岸区一元路 12 号", sortStatus: 1, handoverStatus: 1, createTime: fmt(dayOffset(-3)) },
+    { id: "9300000000000002", waybillNo: "ZTO880120270102", orderId: "100302", stationId: 420102, courierId: 9002, grossWeight: 12.6, pieceCount: 3, receiverName: "王振", receiverPhone: "13907158832", destinationText: "湖北武汉武昌区中南路 88 号", sortStatus: 1, handoverStatus: 1, createTime: fmt(dayOffset(-2)) },
+    { id: "9300000000000003", waybillNo: "YTO556620270103", orderId: "100303", stationId: 420106, courierId: 9003, grossWeight: 0.8, pieceCount: 1, receiverName: "陈晓雨", receiverPhone: "18627891045", destinationText: "湖南长沙岳麓区枫林三路", sortStatus: 0, handoverStatus: 0, createTime: fmt(dayOffset(-1)) },
+    { id: "9300000000000004", waybillNo: "JD990120270104", orderId: "100304", stationId: 420103, courierId: 9004, grossWeight: 22.4, pieceCount: 4, receiverName: "刘伟强", receiverPhone: "13554327819", destinationText: "上海浦东新区张江路 66 号", sortStatus: 0, handoverStatus: 0, createTime: fmt(dayOffset(0)) },
+  ];
+}
+
+function demoEmsRuleRows(): Array<Record<string, unknown>> {
+  return [
+    { id: "9400000000000001", ruleName: "武汉同城次日达", destinationPrefix: "4201", lineId: 1, timeLevel: 1, priority: 10, status: 1, remark: "武汉三镇同城件固定走 1 号线" },
+    { id: "9400000000000002", ruleName: "长沙加急专线", destinationPrefix: "4301", lineId: 2, timeLevel: 2, priority: 20, status: 1, remark: "长株潭加急件走 2 号线，承诺次日 12 点前" },
+    { id: "9400000000000003", ruleName: "华东干线（上海）", destinationPrefix: "3101", lineId: 3, timeLevel: 1, priority: 30, status: 0, remark: "华东干线旺季停用，改走外包渠道" },
+  ];
+}
+
+function demoEmsLoadRows(): Array<Record<string, unknown>> {
+  return [
+    { id: "9500000000000001", lineId: 1, loadNo: 1, waybillNo: "SF771200270101", sortTime: fmt(dayOffset(-3)) },
+    { id: "9500000000000002", lineId: 1, loadNo: 2, waybillNo: "ZTO880120270102", sortTime: fmt(dayOffset(-3)) },
+    { id: "9500000000000003", lineId: 2, loadNo: 1, waybillNo: "YTO556620270103", sortTime: fmt(dayOffset(-2)) },
+  ];
+}
+
+function demoEmsHandoverRows(): Array<Record<string, unknown>> {
+  return [
+    { id: "9600000000000001", handoverNo: "HO202701001", lineId: 1, waybillCount: 2, totalWeight: 17.8, fromStationId: 420102, toStationId: 420106, handoverTime: fmt(dayOffset(-3)), remark: "江岸转武昌，车牌鄂A·8F231" },
+    { id: "9600000000000002", handoverNo: "HO202701002", lineId: 2, waybillCount: 1, totalWeight: 0.8, fromStationId: 420106, toStationId: 420103, handoverTime: fmt(dayOffset(-2)), remark: "加急件单独交接" },
+  ];
+}
+
 /** EMS-04 快递对账演示账单（对账口径：一致 / 仅账单 / 仅系统 / 重量差异） */
 function demoReconcileBills(): Array<Record<string, unknown>> {
   return [
@@ -2976,6 +3009,23 @@ export function resolveDemo(config: any): DemoHit {
 
   // 消息模板：列表只给正文预览，详情给全文，预览接口回渲染后的样例短信
   if (url.endsWith("/api/manager/message-template/page")) return { data: pageShell(messageTemplateRows, config) };
+
+  // EMS-01/02/03 快递作业：收件清单 / 路由规则 / 装车清单 / 发运交接（page 分支必须排在无 page 的分支前）
+  if (url.endsWith("/api/manager/ems/intake/page")) return { data: pageShell(demoEmsIntakeRows(), config) };
+  if (url.endsWith("/api/manager/ems/intake/batch") && method === "post") {
+    const body: any = bodyOf(config) ?? {};
+    const items = Array.isArray(body.items) ? body.items : [];
+    return { data: { count: items.length, message: `演示环境：本批 ${items.length} 票已登记并完成路由（未落库）` } };
+  }
+  if (url.endsWith("/api/manager/ems/rules/page")) return { data: pageShell(demoEmsRuleRows(), config) };
+  if (/\/api\/manager\/ems\/rules\/[^/]+\/status$/.test(url)) return { data: true };
+  if (url.endsWith("/api/manager/ems/rules") && method === "post") return { data: true };
+  if (url.endsWith("/api/manager/ems/sort") && method === "post") return { data: 3 };
+  if (url.endsWith("/api/manager/ems/sort-results/page")) return { data: pageShell(demoEmsLoadRows(), config) };
+  if (url.endsWith("/api/manager/ems/handover/page")) return { data: pageShell(demoEmsHandoverRows(), config) };
+  if (url.endsWith("/api/manager/ems/handover") && method === "post") {
+    return { data: { handoverNo: "HO202701003", waybillCount: 3, dispatchTaskCreated: 3 } };
+  }
 
   // EMS-04 快递对账：分页 → 详情 → 动作（顺序不可颠倒，/bill/page 会被详情正则误命中）
   if (url.endsWith("/api/manager/ems/reconcile/bill/page")) {
