@@ -49,4 +49,7 @@ public interface IEmsService {
     /** EMS-03 发运交接：按线路汇总已分拣未交接运单，落交接单并回写交接状态 */
     EmsHandoverRecord handover(Long lineId, Long fromStationId, Long toStationId,
                               Long handoverBy, String remark);
+
+    /** EMS-03 交接记录分页（按线路可选过滤，交接时间倒序） */
+    Page<EmsHandoverRecord> handoverPage(int page, int pageSize, Long lineId);
 }

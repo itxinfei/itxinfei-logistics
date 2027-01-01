@@ -117,4 +117,14 @@ public class ManagerEmsController {
                            @RequestParam(value = "remark", required = false) String remark) {
         return emsHandoverFeign.handover(lineId, fromStationId, toStationId, handoverBy, remark);
     }
+
+    /** EMS-03 交接记录分页（交接留痕查询） */
+    @Operation(summary = "交接记录分页")
+    @GetMapping("/handover/page")
+    @SaCheckPermission("express:ems:handover:page")
+    public Result handoverPage(@RequestParam(value = "page", required = false) Integer page,
+                               @RequestParam(value = "pageSize", required = false) Integer pageSize,
+                               @RequestParam(value = "lineId", required = false) Long lineId) {
+        return emsHandoverFeign.handoverPage(page, pageSize, lineId);
+    }
 }

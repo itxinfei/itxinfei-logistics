@@ -82,6 +82,25 @@ export interface SortResult {
   sortTime?: string;
 }
 
+/** 发运交接留痕行（ems_handover_record） */
+export interface HandoverRecord {
+  id: string;
+  handoverNo: string;
+  lineId: number;
+  waybillCount: number;
+  totalWeight?: number | null;
+  fromStationId?: number;
+  toStationId?: number;
+  handoverBy?: number;
+  handoverTime?: string;
+  remark?: string;
+  /** 本次交接生成的派件任务数（非表字段，交接接口回传） */
+  dispatchTaskCreated?: number;
+}
+
+/** 发运交接返回：交接单 + 生成的派件任务数 */
+export type HandoverResult = HandoverRecord & { dispatchTaskCreated?: number };
+
 /** EMS 分页结果（itxinfei-logistics-oms 聚合返回 items/total，与 BFF PageResponse 的 counts/pagesize 命名不同） */
 export interface EmsPageResult<T> {
   items: T[];
@@ -185,9 +204,18 @@ const EmsAPI = {
     handoverBy?: number;
     remark?: string;
   }) {
-    return request<unknown, unknown>({
+    return request<unknown, HandoverResult>({
       url: `${EMS_BASE_URL}/handover`,
       method: "post",
+      params,
+    });
+  },
+
+  /** EMS-03 交接记录分页（交接留痕查询） */
+  handoverPage(params: { page: number; pageSize: number; lineId?: number }) {
+    return request<unknown, EmsPageResult<HandoverRecord>>({
+      url: `${EMS_BASE_URL}/handover/page`,
+      method: "get",
       params,
     });
   },

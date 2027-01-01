@@ -19,4 +19,9 @@ public class EmsHandoverFeignFallback implements EmsHandoverFeign {
                           Long handoverBy, String remark) {
         return Result.error("发运交接服务暂不可用，请稍后重试");
     }
+
+    @Override
+    public Result handoverPage(Integer page, Integer pageSize, Long lineId) {
+        return Result.error("交接记录服务暂不可用，请稍后重试");
+    }
 }

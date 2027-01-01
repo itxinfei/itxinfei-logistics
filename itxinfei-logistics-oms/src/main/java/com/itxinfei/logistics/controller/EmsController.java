@@ -120,6 +120,15 @@ public class EmsController {
         return Result.ok().put("data", emsService.handover(lineId, fromStationId, toStationId, handoverBy, remark));
     }
 
+    /** EMS-03 交接记录分页（交接留痕查询） */
+    @Operation(summary = "交接记录分页")
+    @GetMapping("/handover/page")
+    public Result handoverPage(@RequestParam(value = "page", defaultValue = "1") Integer page,
+                               @RequestParam(value = "pageSize", defaultValue = "10") Integer pageSize,
+                               @RequestParam(value = "lineId", required = false) Long lineId) {
+        return wrapPage(emsService.handoverPage(page, pageSize, lineId));
+    }
+
     /** 统一分页包装（items/total/pages/page/pageSize，管理端分页结构） */
     private Result wrapPage(Page<?> page) {
         Map<String, Object> data = new HashMap<>();

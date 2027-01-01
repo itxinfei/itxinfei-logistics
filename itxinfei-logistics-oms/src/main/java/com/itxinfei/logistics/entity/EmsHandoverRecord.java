@@ -7,6 +7,7 @@
 package com.itxinfei.logistics.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -56,6 +57,9 @@ public class EmsHandoverRecord implements Serializable {
     private LocalDateTime handoverTime;
 
     private String remark;
+    /** 本次交接生成的派件任务数（非表字段，仅接口回传） */
+    @TableField(exist = false)
+    private Integer dispatchTaskCreated;
     private Long createBy;
     private LocalDateTime createTime;
     private Long updateBy;

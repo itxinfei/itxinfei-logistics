@@ -192,18 +192,44 @@
               <el-button type="primary" @click="openHandoverDialog">登记交接</el-button>
             </div>
             <div class="page-toolbar__right">
-              <el-tag effect="light">交接单按线路汇总留痕，登记后运单交接状态自动回写</el-tag>
+              <el-tag effect="light">交接后自动为每张运单生成派件任务，并回写运单交接状态</el-tag>
             </div>
           </div>
-          <!-- 本页只做登记，无交接记录查询接口：如实说明去向，不给虚假空态 -->
-          <div class="handover-tip">
-            <el-alert
-              type="info"
-              :closable="false"
-              show-icon
-              title="交接记录不在本页留痕：登记后系统按线路汇总并回写运单交接状态，可在「收件清单」页的「交接」列查看"
+          <div class="page-table-wrapper">
+            <AppTable v-loading="handoverLoading" :data="handoverList" class="page-table" border>
+              <template #empty>
+                <el-empty v-if="handoverLoadError" description="加载失败" :image-size="56">
+                  <el-button type="primary" @click="loadHandoverList">重试</el-button>
+                </el-empty>
+                <el-empty v-else description="暂无交接记录" :image-size="56" />
+              </template>
+              <el-table-column prop="handoverNo" label="交接单号" min-width="180" show-overflow-tooltip align="center"/>
+              <el-table-column prop="lineId" label="线路" width="90" align="center" />
+              <el-table-column prop="waybillCount" label="运单数" width="90" align="center" />
+              <el-table-column label="总重(kg)" width="110" align="center">
+                <template #default="scope">{{ money(scope.row.totalWeight) }}</template>
+              </el-table-column>
+              <el-table-column prop="fromStationId" label="交出网点" width="110" align="center" />
+              <el-table-column prop="toStationId" label="接收网点" width="110" align="center" />
+              <el-table-column label="交接时间" width="168" align="center">
+                <template #default="scope">
+                  <span class="page-cell-nowrap">{{ formatTime(scope.row.handoverTime) }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip align="center"/>
+            </AppTable>
+          </div>
+          <div class="page-pagination">
+            <el-pagination
+              v-model:current-page="handoverQuery.page"
+              v-model:page-size="handoverQuery.pageSize"
+              :page-sizes="[10, 20, 50, 100]"
+              :total="handoverTotal"
+              background
+              layout="total, sizes, prev, pager, next, jumper"
+              @size-change="loadHandoverList"
+              @current-change="loadHandoverList"
             />
-            <el-button link type="primary" @click="goIntake">前往收件清单查看交接状态</el-button>
           </div>
         </el-tab-pane>
       </el-tabs>
@@ -358,6 +384,7 @@ import EmsAPI, {
   TimeLevel,
   TIME_LEVEL_LABELS,
   type BatchIntakeItem,
+  type HandoverRecord,
   type IntakeRecord,
   type SortRule,
   type SortResult,
@@ -675,6 +702,30 @@ const handoverDialogVisible = ref(false);
 const handoverSubmitting = ref(false);
 const handoverForm = reactive<{ lineId?: number; fromStationId?: string; toStationId?: string; remark?: string }>({});
 
+/** 交接记录（交接留痕列表） */
+const handoverLoading = ref(false);
+const handoverLoadError = ref(false);
+const handoverList = ref<HandoverRecord[]>([]);
+const handoverTotal = ref(0);
+const handoverQuery = ref<{ page: number; pageSize: number }>({ page: 1, pageSize: 10 });
+
+async function loadHandoverList() {
+  handoverLoading.value = true;
+  handoverLoadError.value = false;
+  try {
+    const res = await EmsAPI.handoverPage(handoverQuery.value);
+    handoverList.value = res?.items ?? [];
+    handoverTotal.value = res?.total ?? 0;
+  } catch {
+    // 失败由拦截器统一提示；清空旧数据并置错误态
+    handoverLoadError.value = true;
+    handoverList.value = [];
+    handoverTotal.value = 0;
+  } finally {
+    handoverLoading.value = false;
+  }
+}
+
 function openHandoverDialog() {
   Object.assign(handoverForm, { lineId: undefined, fromStationId: "", toStationId: "", remark: "" });
   handoverDialogVisible.value = true;
@@ -687,26 +738,27 @@ async function submitHandover() {
   }
   handoverSubmitting.value = true;
   try {
-    await EmsAPI.handover({
+    const res = await EmsAPI.handover({
       lineId: handoverForm.lineId,
       fromStationId: Number(handoverForm.fromStationId),
       toStationId: Number(handoverForm.toStationId),
       remark: handoverForm.remark,
     });
-    ElMessage.success("交接已登记，运单交接状态已回写");
+    const created = Number(res?.dispatchTaskCreated ?? 0);
+    ElMessage.success(
+      created > 0
+        ? `交接已登记，已生成 ${created} 条派件任务，运单交接状态已回写`
+        : "交接已登记，运单交接状态已回写（无新增派件任务）"
+    );
     handoverDialogVisible.value = false;
     loadIntake();
+    handoverQuery.value.page = 1;
+    loadHandoverList();
   } catch {
     // 错误提示由请求拦截器统一弹出
   } finally {
     handoverSubmitting.value = false;
   }
-}
-
-/** 发运交接页无记录列表，跳回收件清单看「交接」列状态 */
-function goIntake() {
-  activeTab.value = "intake";
-  loadIntake();
 }
 
 /** ---------- Tab 懒加载 ---------- */
@@ -715,8 +767,11 @@ function handleTabChange(name: string | number) {
     loadRuleList();
     loadLoadList();
   }
-  if (name === "handover" && lineOptions.value.length === 0) {
-    loadLineOptions();
+  if (name === "handover") {
+    if (lineOptions.value.length === 0) {
+      loadLineOptions();
+    }
+    loadHandoverList();
   }
 }
 
@@ -774,12 +829,4 @@ onBeforeUnmount(() => {
   text-align: right;
 }
 
-/* 发运交接无记录列表：说明与跳转纵向排列 */
-.handover-tip {
-  display: flex;
-  flex-direction: column;
-  gap: var(--page-gap);
-  align-items: flex-start;
-  margin-top: var(--page-gap);
-}
 </style>

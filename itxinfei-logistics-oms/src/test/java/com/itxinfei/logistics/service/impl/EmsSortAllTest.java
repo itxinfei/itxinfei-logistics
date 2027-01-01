@@ -69,7 +69,7 @@ public class EmsSortAllTest {
         resultMapper = mock(EmsSortResultMapper.class);
         // 仅分拣链路用到前三个 mapper，其余依赖本测试不触发
         service = new EmsServiceImpl(intakeMapper, ruleMapper, resultMapper,
-                mock(EmsHandoverRecordMapper.class), null, null, null, null);
+                mock(EmsHandoverRecordMapper.class), null, null, null, null, null);
 
         // 默认：启用规则「北京」「上海」各一条；无既有结果
         // 生产环境 mapper 返回可变 ArrayList，这里保持一致（sortAll 会对规则原地排序）

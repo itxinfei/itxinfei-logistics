@@ -13,6 +13,7 @@ import com.itxinfei.logistics.DTO.EmsBatchIntakeDTO;
 import com.itxinfei.logistics.DTO.EmsRuleDTO;
 import com.itxinfei.logistics.DTO.OrderCargoDto;
 import com.itxinfei.logistics.DTO.OrderDTO;
+import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
 import com.itxinfei.logistics.common.exception.BizException;
 import com.itxinfei.logistics.converter.OrderCargoConverter;
 import com.itxinfei.logistics.converter.OrderConverter;
@@ -20,6 +21,8 @@ import com.itxinfei.logistics.entity.EmsHandoverRecord;
 import com.itxinfei.logistics.entity.EmsIntakeRecord;
 import com.itxinfei.logistics.entity.EmsSortResult;
 import com.itxinfei.logistics.entity.EmsSortRule;
+import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskType;
+import com.itxinfei.logistics.feign.PickupDispatchTaskFeign;
 import com.itxinfei.logistics.mapper.EmsHandoverRecordMapper;
 import com.itxinfei.logistics.mapper.EmsIntakeRecordMapper;
 import com.itxinfei.logistics.mapper.EmsSortResultMapper;
@@ -66,6 +69,7 @@ public class EmsServiceImpl implements IEmsService {
     private final IOrderCargoService orderCargoService;
     private final OrderConverter orderConverter;
     private final OrderCargoConverter orderCargoConverter;
+    private final PickupDispatchTaskFeign pickupDispatchTaskFeign;
 
     /** ---------- EMS-01 批量收件登记 ---------- */
 
@@ -388,13 +392,17 @@ public class EmsServiceImpl implements IEmsService {
             throw BizException.validFail("该线路无装车清单，请先执行分拣");
         }
         List<String> waybillNos = loads.stream().map(EmsSortResult::getWaybillNo).toList();
-        // 汇总总重：逐单回查收件重量（收件清单与运单一一对应）
+        // 汇总总重并收集收件记录（交接后按 orderId 生成派件任务）
         BigDecimal totalWeight = BigDecimal.ZERO;
+        List<EmsIntakeRecord> intakes = new ArrayList<>(waybillNos.size());
         for (String waybillNo : waybillNos) {
             EmsIntakeRecord intake = intakeMapper.selectOne(new LambdaQueryWrapper<EmsIntakeRecord>()
                 .eq(EmsIntakeRecord::getWaybillNo, waybillNo).last("LIMIT 1"));
-            if (intake != null && intake.getGrossWeight() != null) {
-                totalWeight = totalWeight.add(intake.getGrossWeight());
+            if (intake != null) {
+                intakes.add(intake);
+                if (intake.getGrossWeight() != null) {
+                    totalWeight = totalWeight.add(intake.getGrossWeight());
+                }
             }
         }
         // 交接单留痕（同线路重复交接生成新单，历史单不可覆盖）
@@ -430,9 +438,52 @@ public class EmsServiceImpl implements IEmsService {
             .set(EmsIntakeRecord::getHandoverStatus, 1)
             .set(EmsIntakeRecord::getUpdateTime, LocalDateTime.now());
         intakeMapper.update(null, wrapper);
-        log.info("[EMS交接] 发运交接完成: handoverNo={}, lineId={}, waybills={}, weight={}",
-            handover.getHandoverNo(), lineId, waybillNos.size(), totalWeight);
+        // EMS-03：交接后为每张运单生成 DISPATCH 派件任务（幂等查重，单条失败不阻断交接）
+        int dispatchTaskCreated = createDispatchTasks(intakes, toStationId);
+        handover.setDispatchTaskCreated(dispatchTaskCreated);
+        log.info("[EMS交接] 发运交接完成: handoverNo={}, lineId={}, waybills={}, weight={}, dispatchTaskCreated={}",
+            handover.getHandoverNo(), lineId, waybillNos.size(), totalWeight, dispatchTaskCreated);
         return handover;
+    }
+
+    /** 为已交接运单生成派件任务：同订单同类型已存在则跳过；work 不可用/单条异常只记日志不阻断交接 */
+    private int createDispatchTasks(List<EmsIntakeRecord> intakes, Long toStationId) {
+        int created = 0;
+        for (EmsIntakeRecord intake : intakes) {
+            if (intake.getOrderId() == null) {
+                continue;
+            }
+            try {
+                TaskPickupDispatchDTO existing = pickupDispatchTaskFeign.findByOrderId(
+                    intake.getOrderId(), PickupDispatchTaskType.DISPATCH.getCode());
+                if (existing != null) {
+                    continue;
+                }
+                TaskPickupDispatchDTO task = new TaskPickupDispatchDTO();
+                task.setOrderId(intake.getOrderId());
+                task.setTaskType(PickupDispatchTaskType.DISPATCH.getCode());
+                task.setOrgId(toStationId);
+                task.setReceiverName(intake.getReceiverName());
+                TaskPickupDispatchDTO saved = pickupDispatchTaskFeign.save(task);
+                if (saved != null) {
+                    created++;
+                }
+            } catch (Exception e) {
+                log.warn("[EMS交接] 生成派件任务失败（不阻断交接）: orderId={}, err={}",
+                    intake.getOrderId(), e.getMessage());
+            }
+        }
+        return created;
+    }
+
+    @Override
+    public Page<EmsHandoverRecord> handoverPage(int page, int pageSize, Long lineId) {
+        LambdaQueryWrapper<EmsHandoverRecord> wrapper = new LambdaQueryWrapper<>();
+        if (lineId != null) {
+            wrapper.eq(EmsHandoverRecord::getLineId, lineId);
+        }
+        wrapper.orderByDesc(EmsHandoverRecord::getHandoverTime).orderByDesc(EmsHandoverRecord::getId);
+        return handoverMapper.selectPage(new Page<>(PageQuery.normalizePage(page, pageSize), PageQuery.normalizeSize(page, pageSize)), wrapper);
     }
 
     /** 交接单号：HW + 毫秒 + 4 位单量 + 4 位随机，规避同毫秒同单量并发撞 uk_handover_no */
