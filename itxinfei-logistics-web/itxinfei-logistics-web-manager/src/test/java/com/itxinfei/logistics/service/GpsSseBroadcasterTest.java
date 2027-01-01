@@ -81,6 +81,10 @@ class GpsSseBroadcasterTest {
                 GpsSseBroadcaster.class.getMethod("flush").getAnnotation(Scheduled.class).fixedDelayString());
         assertEquals("${xinfei.gps.sse.keepalive-ms:15000}",
                 GpsSseBroadcaster.class.getMethod("keepalive").getAnnotation(Scheduled.class).fixedDelayString());
+        assertEquals("gpsSseTaskScheduler",
+                GpsSseBroadcaster.class.getMethod("flush").getAnnotation(Scheduled.class).scheduler());
+        assertEquals("gpsSseTaskScheduler",
+                GpsSseBroadcaster.class.getMethod("keepalive").getAnnotation(Scheduled.class).scheduler());
         assertEquals("${xinfei.gps.sse.window-ms:500}",
                 GpsSseBroadcaster.class.getDeclaredField("windowMs").getAnnotation(Value.class).value());
         assertEquals("${xinfei.gps.sse.keepalive-ms:15000}",

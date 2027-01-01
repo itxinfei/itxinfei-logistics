@@ -2,10 +2,14 @@ package com.itxinfei.logistics.service;
 
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageProperties;
+import org.springframework.amqp.core.MessagePropertiesBuilder;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
@@ -87,7 +91,16 @@ public class RabbitSender {
     private boolean doSend(String truckId, String message) {
         try {
             String routingKey = "gps." + truckId;
-            rabbitTemplate.convertAndSend(GPS_EXCHANGE, routingKey, message);
+            // message 本身已是 JSON 文本：必须发原始 UTF-8 字节，不能用 convertAndSend(String)。
+            // Spring Boot 的 Jackson2JsonMessageConverter 会把 String 再序列化成带引号的 JSON 字符串
+            // （如 "{\"businessId\":...}"），导致消费端 JSON.parseObject(body, LocationEntity.class) 解析失败（2026-12-30 实推复现）。
+            Message amqpMessage = new Message(
+                    message.getBytes(StandardCharsets.UTF_8),
+                    MessagePropertiesBuilder.newInstance()
+                            .setContentType(MessageProperties.CONTENT_TYPE_TEXT_PLAIN)
+                            .setContentEncoding("UTF-8")
+                            .build());
+            rabbitTemplate.send(GPS_EXCHANGE, routingKey, amqpMessage);
             log.debug("RabbitMQ GPS轨迹消息发送成功: truckId={}", truckId);
             return true;
         } catch (Exception e) {
