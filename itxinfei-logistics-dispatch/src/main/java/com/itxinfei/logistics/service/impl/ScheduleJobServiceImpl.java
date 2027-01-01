@@ -66,14 +66,25 @@ public class ScheduleJobServiceImpl extends ServiceImpl<ScheduleJobMapper, Sched
         Map<Long, ScheduleJobEntity> schedulerMap = schedulerEntity.stream()
                 .collect(Collectors.toMap(ScheduleJobEntity::getBusinessId, item -> item, (a, b) -> b));
 
-        List<OrgJobTreeDTO> orgJobTreeDTOS = new ArrayList<>();
-        mergeOrgJob(orgJobTreeDTOS, orgTreeDTOS, schedulerMap);
-
+        List<OrgTreeDTO> merged = mergeOrgJob(orgTreeDTOS, schedulerMap);
+        List<OrgJobTreeDTO> orgJobTreeDTOS = new ArrayList<>(merged.size());
+        for (OrgTreeDTO node : merged) {
+            orgJobTreeDTOS.add((OrgJobTreeDTO) node);
+        }
         return orgJobTreeDTOS;
     }
 
-    private void mergeOrgJob(List<OrgJobTreeDTO> orgJobTreeDTOS, List<OrgTreeDTO> orgTreeDTOS, Map<Long, ScheduleJobEntity> schedulerMap) {
-        orgTreeDTOS.forEach(item -> {
+    /**
+     * 递归把机构树每个节点转成 OrgJobTreeDTO 并挂上该机构的调度任务。
+     * 原实现只遍历顶层节点，子节点仍是 OrgTreeDTO（无 job 字段），
+     * 导致除根节点外所有机构在管理端都看不到任务。
+     */
+    private List<OrgTreeDTO> mergeOrgJob(List<OrgTreeDTO> orgTreeDTOS, Map<Long, ScheduleJobEntity> schedulerMap) {
+        List<OrgTreeDTO> merged = new ArrayList<>();
+        if (orgTreeDTOS == null) {
+            return merged;
+        }
+        for (OrgTreeDTO item : orgTreeDTOS) {
             OrgJobTreeDTO orgJobTreeDTO = new OrgJobTreeDTO();
             BeanUtils.copyProperties(item, orgJobTreeDTO);
             Long orgId = orgJobTreeDTO.getId();
@@ -85,8 +96,12 @@ public class ScheduleJobServiceImpl extends ServiceImpl<ScheduleJobMapper, Sched
                 orgJobTreeDTO.setRemark(schedulerDto.getRemark());
                 orgJobTreeDTO.setJobStatus(schedulerDto.getStatus());
             }
-            orgJobTreeDTOS.add(orgJobTreeDTO);
-        });
+            if (item.getChildren() != null && !item.getChildren().isEmpty()) {
+                orgJobTreeDTO.setChildren(mergeOrgJob(item.getChildren(), schedulerMap));
+            }
+            merged.add(orgJobTreeDTO);
+        }
+        return merged;
     }
 
 
