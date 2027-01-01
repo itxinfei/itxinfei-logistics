@@ -2328,6 +2328,8 @@ const licenseReminderRows: Array<Record<string, unknown>> = [
   { id: "LR20261220004", sourceType: 2, licenseType: "从业资格证", licenseId: "LIC-2007", ownerId: "D1007", ownerName: "王俊杰", dueDate: "2027-01-20", level: 30, status: 1, remainingDays: 23, remindTime: "2026-12-28 08:00:00", handleBy: null, handleTime: null, handleRemark: null },
   { id: "LR20261220005", sourceType: 1, licenseType: "检验有效期", licenseId: "LIC-1011", ownerId: "T1011", ownerName: "鄂A·DE459", dueDate: "2026-12-15", level: 0, status: 2, remainingDays: -13, remindTime: "2026-12-20 08:00:00", handleBy: "赵强", handleTime: "2026-12-22 10:35:00", handleRemark: "已上线年检，新证照 2027-12 到期" },
   { id: "LR20261220006", sourceType: 1, licenseType: "强制报废", licenseId: "LIC-1020", ownerId: "T1020", ownerName: "鄂A·DD347", dueDate: "2027-02-28", level: 30, status: 0, remainingDays: 62, remindTime: null, handleBy: null, handleTime: null, handleRemark: null },
+  { id: "LR20261220007", sourceType: 3, licenseType: "维保到期", licenseId: "TM20261220007", ownerId: "T1007", ownerName: "鄂A·8F732", dueDate: "2027-01-12", level: 15, status: 1, remainingDays: 11, remindTime: "2027-01-01 08:00:00", handleBy: null, handleTime: null, handleRemark: null },
+  { id: "LR20261220008", sourceType: 4, licenseType: "保险到期", licenseId: "TM20261220008", ownerId: "T1008", ownerName: "鄂A·6K219", dueDate: "2027-01-05", level: 7, status: 1, remainingDays: 4, remindTime: "2027-01-01 08:00:00", handleBy: null, handleTime: null, handleRemark: null },
 ];
 
 /** 车辆维保/保险/违章登记：type 1 维保、2 保险、3 违章 */
@@ -2338,6 +2340,8 @@ const truckMaintenanceRows: Array<Record<string, unknown>> = [
   { id: "TM20261220004", truckId: "T1008", truckPlate: "鄂A·6K219", type: 1, item: "更换前轮刹车片", recordDate: "2026-11-26", nextDate: "2027-02-26", amount: 960, remark: "附带轮胎换位" },
   { id: "TM20261220005", truckId: "T1011", truckPlate: "鄂A·DE459", type: 1, item: "冷机检修与制冷剂补充", recordDate: "2026-11-20", nextDate: "2027-05-20", amount: 2450, remark: "冷链车专用，检修记录归档" },
   { id: "TM20261220006", truckId: "T1011", truckPlate: "鄂A·DE459", type: 2, item: "货物运输险续保", recordDate: "2026-10-15", nextDate: "2027-10-15", amount: 3200, remark: "保额 200 万" },
+  { id: "TM20261220007", truckId: "T1007", truckPlate: "鄂A·8F732", type: 1, item: "四轮换位与动平衡", recordDate: "2026-10-12", nextDate: "2027-01-12", amount: 380, remark: "对应提醒 LR20261220007（维保到期）" },
+  { id: "TM20261220008", truckId: "T1008", truckPlate: "鄂A·6K219", type: 2, item: "交强险续保", recordDate: "2026-01-05", nextDate: "2027-01-05", amount: 3200, remark: "对应提醒 LR20261220008（保险到期）" },
 ];
 
 /** 消息模板：短信/站内通知/面单三类，正文用 ${变量} 占位 */

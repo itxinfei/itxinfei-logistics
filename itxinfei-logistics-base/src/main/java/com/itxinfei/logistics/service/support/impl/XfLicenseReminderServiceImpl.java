@@ -10,10 +10,12 @@ import com.itxinfei.logistics.common.enums.LicenseReminderStatus;
 import com.itxinfei.logistics.common.enums.LicenseTypes;
 import com.itxinfei.logistics.common.license.LicenseDueCalculator;
 import com.itxinfei.logistics.entity.support.XfLicenseReminder;
+import com.itxinfei.logistics.entity.support.XfTruckMaintenance;
 import com.itxinfei.logistics.entity.truck.XfTruck;
 import com.itxinfei.logistics.entity.truck.XfTruckLicense;
 import com.itxinfei.logistics.entity.user.XfTruckDriverLicense;
 import com.itxinfei.logistics.mapper.support.XfLicenseReminderMapper;
+import com.itxinfei.logistics.mapper.support.XfTruckMaintenanceMapper;
 import com.itxinfei.logistics.mapper.truck.XfTruckLicenseMapper;
 import com.itxinfei.logistics.mapper.truck.XfTruckMapper;
 import com.itxinfei.logistics.mapper.user.XfTruckDriverLicenseMapper;
@@ -39,7 +41,7 @@ import java.util.Map;
  *
  * <p>扫描口径：证照"是否过期"由权威到期日实时计算，不落 status；换证导致到期日变化时旧记录自动关闭留痕。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-09
  */
 @Slf4j
@@ -55,6 +57,10 @@ public class XfLicenseReminderServiceImpl extends ServiceImpl<XfLicenseReminderM
 
     @Autowired
     private XfTruckMapper truckMapper;
+
+    /** 维保/保险登记（CMP-03）：到期日来源之一 */
+    @Autowired
+    private XfTruckMaintenanceMapper truckMaintenanceMapper;
 
     /**
      * 业务统一时钟（2026-12-26 拍板 Q-X39）：扫描基准日按东八区取，禁跟随宿主机时区。
@@ -176,6 +182,24 @@ public class XfLicenseReminderServiceImpl extends ServiceImpl<XfLicenseReminderM
             driverLicenseMapper.updateById(license);
             return;
         }
+        if (LicenseTypes.SOURCE_MAINTENANCE == reminder.getSourceType()
+                || LicenseTypes.SOURCE_INSURANCE == reminder.getSourceType()) {
+            // CMP-03：维保/保险的权威到期日就是登记记录的 next_date，登记新到期日即回写该字段
+            XfTruckMaintenance record = truckMaintenanceMapper.selectById(reminder.getLicenseId());
+            if (record == null) {
+                throw new IllegalArgumentException("维保/保险登记记录不存在: " + reminder.getLicenseId());
+            }
+            boolean maintenance = LicenseTypes.SOURCE_MAINTENANCE == reminder.getSourceType();
+            if (maintenance && !Integer.valueOf(1).equals(record.getType())) {
+                throw new IllegalArgumentException("该提醒来源与登记记录类型不符（应为维保）: " + record.getId());
+            }
+            if (!maintenance && !Integer.valueOf(2).equals(record.getType())) {
+                throw new IllegalArgumentException("该提醒来源与登记记录类型不符（应为保险）: " + record.getId());
+            }
+            record.setNextDate(newDueDate);
+            truckMaintenanceMapper.updateById(record);
+            return;
+        }
         throw new IllegalArgumentException("未知提醒来源: " + reminder.getSourceType());
     }
 
@@ -198,7 +222,37 @@ public class XfLicenseReminderServiceImpl extends ServiceImpl<XfLicenseReminderM
                 checkDriver(today, thresholds, license);
             });
         }
-        log.info("[证照提醒] 扫描完成: 车辆={} 司机={}", trucks.size(), drivers.size());
+
+        // CMP-03：维保下次保养日 / 保险到期日（base_truck_maintenance.next_date）
+        List<XfTruckMaintenance> maintenances = truckMaintenanceMapper.selectAllForScan();
+        for (XfTruckMaintenance record : maintenances) {
+            runInTenant(record.getTenantId(), () -> {
+                checkMaintenance(today, thresholds, record, truckPlateMap);
+            });
+        }
+        log.info("[证照提醒] 扫描完成: 车辆={} 司机={} 维保/保险={}",
+                trucks.size(), drivers.size(), maintenances.size());
+    }
+
+    /**
+     * 维保/保险到期检查（CMP-03）。
+     *
+     * <p>type=1 维保 → 来源 3「维保到期」；type=2 保险 → 来源 4「保险到期」。
+     * licenseId 用登记记录 id（同一车辆可有多条维保/保险记录，各自独立到期）。</p>
+     */
+    private void checkMaintenance(LocalDate today, List<Integer> thresholds, XfTruckMaintenance record,
+                                  Map<Long, String> truckPlateMap) {
+        if (record.getType() == null || record.getNextDate() == null) {
+            return;
+        }
+        String plate = truckPlateMap.get(record.getTruckId());
+        if (record.getType() == 1) {
+            check(today, thresholds, LicenseTypes.SOURCE_MAINTENANCE, LicenseTypes.MAINTENANCE_DUE, record.getId(),
+                    record.getTruckId(), record.getNextDate(), plate);
+        } else if (record.getType() == 2) {
+            check(today, thresholds, LicenseTypes.SOURCE_INSURANCE, LicenseTypes.INSURANCE_DUE, record.getId(),
+                    record.getTruckId(), record.getNextDate(), plate);
+        }
     }
 
     private void checkVehicle(LocalDate today, List<Integer> thresholds, XfTruckLicense license,

@@ -54,7 +54,7 @@
           </template>
           <el-table-column label="来源" width="80" align="center">
             <template #default="scope">
-              <el-tag :type="scope.row.sourceType === ReminderSource.VEHICLE ? 'primary' : 'info'" effect="plain">
+              <el-tag :type="sourceTagType(scope.row.sourceType)" effect="plain">
                 {{ REMINDER_SOURCE_LABELS[scope.row.sourceType] ?? scope.row.sourceType }}
               </el-tag>
             </template>
@@ -202,6 +202,13 @@ const dealRules: FormRules = {
     },
   ],
 };
+
+/** 来源标签配色：车辆证件主色，司机中性，维保/保险（CMP-03）用警示色区分 */
+function sourceTagType(sourceType: number): "primary" | "info" | "warning" {
+  if (sourceType === ReminderSource.VEHICLE) return "primary";
+  if (sourceType === ReminderSource.MAINTENANCE || sourceType === ReminderSource.INSURANCE) return "warning";
+  return "info";
+}
 
 function ownerText(row: LicenseReminderRecord): string {
   if (row.ownerName) return row.ownerName;
