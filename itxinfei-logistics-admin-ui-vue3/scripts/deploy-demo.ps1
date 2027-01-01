@@ -47,12 +47,32 @@ $DocsDemo = Join-Path $RepoRoot "docs\demo"
 $AdminOut = Join-Path $DocsDemo "admin"
 $Dist = Join-Path $Root "dist-demo"
 
+# 产物目录自愈：历史沙箱构建会在 dist-demo 下留下 images / ocr 这类当前账号连列出都会被拒的子目录，
+# vite 构建前清空产物目录会直接失败（目录不是空的 / Access is denied），整条一键发布就卡在第一步。
+# 这里先探测这类子目录，命中就改用带时间戳的新产物目录构建，同步逻辑仍按 $Dist 走，不依赖管理员删目录。
+$BuildOutDir = $null
+if (-not $SkipBuild -and (Test-Path $Dist)) {
+    $blockedSubs = @()
+    foreach ($sub in Get-ChildItem -LiteralPath $Dist -Directory -Force -ErrorAction SilentlyContinue) {
+        try { Get-ChildItem -LiteralPath $sub.FullName -Force -ErrorAction Stop | Out-Null }
+        catch { $blockedSubs += $sub.Name }
+    }
+    if ($blockedSubs.Count -gt 0) {
+        $BuildOutDir = "dist-demo-run-" + (Get-Date -Format "yyyyMMdd-HHmmss")
+        $Dist = Join-Path $Root $BuildOutDir
+        Write-Host ("  旧产物目录里有当前账号不可访问的子目录（" + ($blockedSubs -join "、") + "），本次改构建到 " + $BuildOutDir) -ForegroundColor Yellow
+    }
+}
+$BuildStart = Get-Date
+
 if (-not $SkipBuild) {
     Write-Host "[1/4] 构建演示页（相对 base，挂任意子路径都能跑）" -ForegroundColor Cyan
     Push-Location $Root
     try {
         $env:NODE_OPTIONS = "--max-old-space-size=6144"
-        node node_modules\vite\bin\vite.js build --mode demo
+        $viteArgs = @("node_modules\vite\bin\vite.js", "build", "--mode", "demo")
+        if ($BuildOutDir) { $viteArgs += @("--outDir", $BuildOutDir) }
+        node @viteArgs
         if ($LASTEXITCODE -ne 0) { throw "vite build 失败，退出码 $LASTEXITCODE" }
     } finally {
         Pop-Location
@@ -60,6 +80,24 @@ if (-not $SkipBuild) {
 }
 
 if (-not (Test-Path (Join-Path $Dist "index.html"))) { throw "缺少 $Dist\index.html，请先构建" }
+
+# version.json 由构建插件按固定产物目录名写入（换 outDir 时不会跟过去），这里补齐到本次产物目录：
+# 优先用本次构建刚写下的那份；拿不到就现场生成时间戳，保证产物目录里始终有一份新鲜版本号。
+if (-not (Test-Path (Join-Path $Dist "version.json"))) {
+    $legacyVer = Join-Path $Root "dist-demo\version.json"
+    $copied = $false
+    if (Test-Path $legacyVer) {
+        $verTime = (Get-Item -LiteralPath $legacyVer).LastWriteTime
+        if ($verTime -ge $BuildStart.AddMinutes(-1)) {
+            Copy-Item -LiteralPath $legacyVer -Destination (Join-Path $Dist "version.json") -Force
+            $copied = $true
+        }
+    }
+    if (-not $copied) {
+        $ms = [DateTimeOffset]::Now.ToUnixTimeMilliseconds()
+        Set-Content -LiteralPath (Join-Path $Dist "version.json") -Value ('{"version":' + $ms + '}') -Encoding utf8NoBOM
+    }
+}
 
 # App 演示三端：先按需构建，再把已有产物合并进 dist-demo\app\<端>
 $Mobile = Join-Path $RepoRoot "itxinfei-logistics-mobile"
