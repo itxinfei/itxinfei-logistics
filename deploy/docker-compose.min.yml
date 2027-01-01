@@ -53,6 +53,15 @@ networks:
   middleware:
     external: true
 
+# 日志留存（《118》SL-02：网络日志留存不少于 6 个月）
+# 15 个 Java 容器统一注入 LOG_PATH=/app/logs 并挂同一个宿主目录；文件名取
+# ${spring.application.name}.log，因此共用一个宿主目录也不会互相覆盖。
+# 宿主目录用 XINFEI_LOG_HOST_DIR 指定（默认 /data/xinfei-logs），容器重建不丢日志。
+x-log-env: &log-env
+  LOG_PATH: /app/logs
+x-log-vol: &log-vol
+  - ${XINFEI_LOG_HOST_DIR:-/data/xinfei-logs}:/app/logs
+
 services:
   itxinfei-logistics-auth:
     image: xinfei/itxinfei-logistics-auth:dev
@@ -61,7 +70,7 @@ services:
     ports: ["19000:19000"]
     networks: [middleware]
     environment:
-      <<: [*jvm-core, *nacos-env, *db-env, *redis-env]
+      <<: [*jvm-core, *nacos-env, *db-env, *redis-env, *log-env]
       SPRING_PROFILES_ACTIVE: "dev"
       SERVER_PORT: "19000"
       # 报表中心：引擎前端地址 + 票据开关（引擎已部署，保持 true）
@@ -77,6 +86,7 @@ services:
     volumes:
       - /home/itxinfei/xinfei-apps/license:/data/xinfei-license
       - /etc/machine-id:/data/host/machine-id:ro
+      - ${XINFEI_LOG_HOST_DIR:-/data/xinfei-logs}:/app/logs
 
   itxinfei-logistics-web-manager:
     image: xinfei/itxinfei-logistics-web-manager:dev
@@ -85,9 +95,10 @@ services:
     ports: ["8161:8161"]
     networks: [middleware]
     environment:
-      <<: [*jvm-core, *nacos-env, *db-env, *redis-env]
+      <<: [*jvm-core, *nacos-env, *db-env, *redis-env, *log-env]
       SPRING_PROFILES_ACTIVE: "dev"
 
+    volumes: *log-vol
   itxinfei-logistics-gateway:
     image: xinfei/itxinfei-logistics-gateway:dev
     container_name: itxinfei-logistics-gateway
@@ -95,11 +106,12 @@ services:
     ports: ["8760:8760"]
     networks: [middleware]
     environment:
-      <<: [*jvm-core, *nacos-env, *redis-env]
+      <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       SPRING_PROFILES_ACTIVE: "dev"
       JAVA_OPTS: "-Xms96m -Xmx192m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:MaxMetaspaceSize=192m -XX:MaxDirectMemorySize=128m -Xss512k -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp -Dxinfei.security.cors.allowed-origin-patterns=http://192.168.20.88,http://192.168.20.88:8080,http://192.168.20.88:8081,http://192.168.20.88:18085,http://localhost:8080,http://localhost:3000,http://localhost:5173"
       JAVA_TOOL_OPTIONS: "-Dspring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration -Dspring.servlet.multipart.enabled=true -Dspring.servlet.multipart.max-file-size=100MB -Dspring.servlet.multipart.max-request-size=1000MB -Dspring.jackson.time-zone=GMT+8"
 
+    volumes: *log-vol
   itxinfei-logistics-admin-h5:
     image: nginx:1.27-alpine
     container_name: itxinfei-logistics-admin-h5

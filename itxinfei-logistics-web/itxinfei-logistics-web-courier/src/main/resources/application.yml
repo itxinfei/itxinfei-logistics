@@ -136,3 +136,16 @@ xinfei:
   auth:
     end-kind: courier
     required-roles: ROLE_COURIER,ADMIN
+
+# 日志留存（《118》SL-02：网络日志不少于 6 个月）
+# 文件日志落 ${LOG_PATH}（容器由 deploy/apps/docker-compose.app.yml 挂宿主机卷；本地默认 logs/），
+# 单文件 512MB、总量封顶 20GB、保留 180 天 —— 与 11 个业务服务 application.yml 同口径。
+# 补此段前本 BFF 只有控制台输出，容器重建即丢日志（《118》SL-02 缺口③）。
+logging:
+  file:
+    name: ${LOG_PATH:logs}/${spring.application.name}.log
+  logback:
+    rollingpolicy:
+      max-history: 180
+      max-file-size: 512MB
+      total-size-cap: 20GB

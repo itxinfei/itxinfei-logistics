@@ -268,6 +268,15 @@ x-redis-env: &redis-env
 # 百度地图 AK 与 Druid 占位符修复的 JVM 覆写已统一收进 x-jvm-core / x-jvm-small（见其 JAVA_TOOL_OPTIONS）。
 # 原 x-baidu-env 锚点废弃，避免与上面重复定义同一环境变量。
 
+# 日志留存（《118》SL-02：网络日志留存不少于 6 个月）
+# 15 个 Java 容器统一注入 LOG_PATH=/app/logs 并挂同一个宿主目录；文件名取
+# ${spring.application.name}.log，因此共用一个宿主目录也不会互相覆盖。
+# 宿主目录用 XINFEI_LOG_HOST_DIR 指定（默认 /data/xinfei-logs），容器重建不丢日志。
+x-log-env: &log-env
+  LOG_PATH: /app/logs
+x-log-vol: &log-vol
+  - ${XINFEI_LOG_HOST_DIR:-/data/xinfei-logs}:/app/logs
+
 
 services:
   # ---------- 网关与鉴权（profile=test） ----------
@@ -281,7 +290,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8760; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
-      <<: [*jvm-core, *nacos-env, *redis-env]
+      <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       # CORS 白名单: 覆盖默认(localhost), 允许局域网前端端口访问(无端口=80页面)
       # 8081=新版Vue3后台, 8082=uniapp H5, 8083/8084=预留另两个app
       # 注意：本服务显式写了 JAVA_OPTS，会整体覆盖 x-jvm-core 锚点，
@@ -296,6 +305,7 @@ services:
       JAVA_TOOL_OPTIONS: "-Dbaidu.map.ak=${BAIDU_MAP_AK:-} -Dspring.datasource.druid.stat-view-servlet.enabled=false -Dspring.datasource.druid.web-stat-filter.enabled=false -Dspring.servlet.multipart.enabled=true -Dspring.servlet.multipart.max-file-size=100MB -Dspring.servlet.multipart.max-request-size=1000MB -Dspring.jackson.time-zone=GMT+8 -Dmybatis-plus.configuration.map-underscore-to-camel-case=true -Dmybatis-plus.configuration.cache-enabled=true -Dmybatis-plus.configuration.call-setters-on-nulls=false -Dmybatis-plus.configuration.jdbc-type-for-null=NULL -Dmybatis-plus.global-config.db-config.id-type=ASSIGN_ID -Dmybatis-plus.global-config.banner=false -Dspring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration"
     volumes:
       - ${XINFEI_JWT_HOST_DIR:-/data/xinfei-jwt}:/data/xinfei-jwt:ro
+      - ${XINFEI_LOG_HOST_DIR:-/data/xinfei-logs}:/app/logs
 
   itxinfei-logistics-auth:
     <<: *app-edge
@@ -307,7 +317,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
-      <<: [*jvm-core, *nacos-env, *redis-env]
+      <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       # JWT 签名密钥对的外部来源。
       #
       # 背景：仓内旧模块 itxinfei-logistics-auth-server/src/main/resources/client/pri.key 与
@@ -327,6 +337,7 @@ services:
       - ${XINFEI_LICENSE_HOST_DIR:-/data/xinfei-license}:/data/xinfei-license
       # License：只读透传宿主 machine-id，作为机器指纹首选稳定因子（重建容器不变）
       - /etc/machine-id:/data/host/machine-id:ro
+      - ${XINFEI_LOG_HOST_DIR:-/data/xinfei-logs}:/app/logs
 
   # ---------- 基础微服务 ----------
   itxinfei-logistics-base:
@@ -341,13 +352,14 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8185; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
-      <<: [*jvm-core, *nacos-env, *redis-env]
+      <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       # XXL-Job 执行器注册（对齐 dispatch 块）：token 必须与 xxl-job-admin/执行器组同值，
       # 否则注册被拒（"The access token is wrong."）、地址列表恒为 null；IP 固定宿主 IP，
       # 否则 admin 跨 Docker 网回调到容器网 IP 会超时离线。值在服务器 .env，不进 Git。
       XXL_JOB_ACCESS_TOKEN: ${XXL_JOB_ACCESS_TOKEN:?缺少 .env 里的 XXL_JOB_ACCESS_TOKEN（与 xxl-job-admin 同值）}
       XXL_JOB_EXECUTOR_IP: ${NACOS_DISCOVERY_IP:-192.168.20.88}
 
+    volumes: *log-vol
   itxinfei-logistics-oms:
     <<: *app-core
     image: xinfei/itxinfei-logistics-oms:${ITXINFEI_LOGISTICS_OMS_TAG:-${TAG:?TAG_not_set}}
@@ -358,7 +370,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8186; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
-      <<: [*jvm-core, *nacos-env, *redis-env]
+      <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       # 真实使用 rabbit（消费 ORDER_DELIVERED 触发结算）→ 显式开启其健康指标
       MANAGEMENT_HEALTH_RABBIT_ENABLED: "true"
       # RabbitMQ 在 xinfei-infra 网络，跨网走宿主 IP（rabbitmq 在 xinfei-infra_default、itxinfei-logistics-oms 在 xinfei-apps_default）
@@ -366,6 +378,7 @@ services:
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-xf}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
 
+    volumes: *log-vol
   itxinfei-logistics-work:
     <<: *app-core
     image: xinfei/itxinfei-logistics-work:${ITXINFEI_LOGISTICS_WORK_TAG:-${TAG:?TAG_not_set}}
@@ -376,8 +389,9 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8187; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
-      <<: [*jvm-core, *nacos-env, *redis-env]
+      <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
 
+    volumes: *log-vol
   itxinfei-logistics-user:
     <<: *app-core
     image: xinfei/itxinfei-logistics-user:${ITXINFEI_LOGISTICS_USER_TAG:-${TAG:?TAG_not_set}}
@@ -388,8 +402,9 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8189; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
-      <<: [*jvm-core, *nacos-env, *redis-env]
+      <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
 
+    volumes: *log-vol
   itxinfei-logistics-dispatch:
     <<: *app-core
     image: xinfei/itxinfei-logistics-dispatch:${ITXINFEI_LOGISTICS_DISPATCH_TAG:-${TAG:?TAG_not_set}}
@@ -404,7 +419,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8190; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
-      <<: [*jvm-core, *nacos-env, *redis-env]
+      <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       # 真实使用 rabbit（调度事件消费）→ 显式开启其健康指标（连接参数在 Nacos itxinfei-logistics-dispatch.yml）
       MANAGEMENT_HEALTH_RABBIT_ENABLED: "true"
       # XXL-Job 执行器注册（2026-10-11 接入）：token 必须与 xxl-job-admin 容器启动参数同值，
@@ -415,6 +430,7 @@ services:
       # admin 跨 Docker 网经 192.168.20.88:8999 反向回调；换部署服务器时在 .env 覆盖。
       XXL_JOB_EXECUTOR_IP: ${NACOS_DISCOVERY_IP:-192.168.20.88}
 
+    volumes: *log-vol
   itxinfei-logistics-aggregation:
     <<: *app-core
     image: xinfei/itxinfei-logistics-aggregation:${ITXINFEI_LOGISTICS_AGGREGATION_TAG:-${TAG:?TAG_not_set}}
@@ -425,11 +441,12 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8191; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
-      <<: [*jvm-core, *nacos-env, *redis-env]
+      <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       # 2026-10-10：原破环变量 SPRING_DATASOURCE_DRUID_URL 指向已删除的 pd_aggregation 库，
       # 库名统一走单库 xinfei_tms，URL 由 jar 内 application.yml 的 ${MYSQL_DATABASE} 给出。
 
   # netty 承载长连接与直接内存，按 core 档给足堆外额度
+    volumes: *log-vol
   itxinfei-logistics-netty:
     <<: *app-edge
     image: xinfei/itxinfei-logistics-netty:${ITXINFEI_LOGISTICS_NETTY_TAG:-${TAG:?TAG_not_set}}
@@ -442,7 +459,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8192; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
-      <<: [*jvm-core, *nacos-env, *redis-env]
+      <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       # 真实使用 rabbit（GPS/告警上报消费）→ 显式开启其健康指标（连接参数在 Nacos itxinfei-logistics-netty.yml）
       MANAGEMENT_HEALTH_RABBIT_ENABLED: "true"
       # netty TCP 长连接吃堆外内存，显式恢复 256m（覆盖 jvm-core 锚点的 128m）
@@ -450,6 +467,7 @@ services:
       # 单库 xinfei_tms 后 netty 的 iot_alarm_record/iot_truck_location* 与其他表同库，URL 由 jar 内 application.yml 给出
 
   # ---------- 无状态智能求解服务（不连业务库/Redis/MQ，仅注册 Nacos） ----------
+    volumes: *log-vol
   itxinfei-logistics-optimizer:
     <<: *app-small
     image: xinfei/itxinfei-logistics-optimizer:${ITXINFEI_LOGISTICS_OPTIMIZER_TAG:-${TAG:?TAG_not_set}}
@@ -463,7 +481,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8193; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
-      <<: [*jvm-small, *nacos-env]
+      <<: [*jvm-small, *nacos-env, *log-env]
       SPRING_PROFILES_ACTIVE: docker
       # JDK25 加载 OR-Tools JNI 时需要显式放开 native access；默认不加载原生库时也无副作用。
       JAVA_OPTS: "--enable-native-access=ALL-UNNAMED -Xms64m -Xmx128m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:MaxMetaspaceSize=160m -XX:MaxDirectMemorySize=64m -Xss512k -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp"
@@ -474,6 +492,7 @@ services:
   # ---------- 附件服务（POD 照片，无数据库） ----------
   # 落盘目录与宿主同路径挂载，容器重建/换镜像不丢已上传文件。
   # 查看 URL 走网关匿名白名单 /api/file/view/**（前端 <img src> 不带 token），故不做鉴权。
+    volumes: *log-vol
   itxinfei-logistics-file-server:
     <<: *app-small
     image: xinfei/itxinfei-logistics-file-server:${ITXINFEI_LOGISTICS_FILE_SERVER_TAG:-${TAG:?TAG_not_set}}
@@ -482,11 +501,12 @@ services:
     ports: ["8195:8195"]
     volumes:
       - /data/attachments:/data/attachments
+      - ${XINFEI_LOG_HOST_DIR:-/data/xinfei-logs}:/app/logs
     healthcheck:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8195; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
-      <<: [*jvm-small, *nacos-env, *redis-env]
+      <<: [*jvm-small, *nacos-env, *redis-env, *log-env]
       # 查看 URL 前缀随部署宿主 IP 变化（Spring 松弛绑定 -> xinfei.file.public-base-url）
       XINFEI_FILE_PUBLIC_BASE_URL: http://${DEPLOY_HOST:-192.168.20.88}:8760/api/file/view
 
@@ -501,8 +521,9 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8161; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
-      <<: [*jvm-small, *nacos-env, *redis-env]
+      <<: [*jvm-small, *nacos-env, *redis-env, *log-env]
 
+    volumes: *log-vol
   itxinfei-logistics-web-driver:
     <<: *app-small
     image: xinfei/itxinfei-logistics-web-driver:${ITXINFEI_LOGISTICS_WEB_DRIVER_TAG:-${TAG:?TAG_not_set}}
@@ -513,8 +534,9 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8162; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
-      <<: [*jvm-small, *nacos-env, *redis-env]
+      <<: [*jvm-small, *nacos-env, *redis-env, *log-env]
 
+    volumes: *log-vol
   itxinfei-logistics-web-courier:
     <<: *app-small
     image: xinfei/itxinfei-logistics-web-courier:${ITXINFEI_LOGISTICS_WEB_COURIER_TAG:-${TAG:?TAG_not_set}}
@@ -525,8 +547,9 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8163; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
-      <<: [*jvm-small, *nacos-env, *redis-env]
+      <<: [*jvm-small, *nacos-env, *redis-env, *log-env]
 
+    volumes: *log-vol
   itxinfei-logistics-web-customer:
     <<: *app-small
     image: xinfei/itxinfei-logistics-web-customer:${ITXINFEI_LOGISTICS_WEB_CUSTOMER_TAG:-${TAG:?TAG_not_set}}
@@ -537,7 +560,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8164; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
-      <<: [*jvm-small, *nacos-env, *redis-env]
+      <<: [*jvm-small, *nacos-env, *redis-env, *log-env]
       # Feign 客户端 UserClient 的 base url：web-customer 经 compose 网络直连 itxinfei-logistics-user:8189。
       # client.user.url 在 Nacos 缺失，这里用环境变量注入（CLIENT_USER_URL 经 Spring 松弛绑定映射到 client.user.url）。
       CLIENT_USER_URL: "http://itxinfei-logistics-user:8189"
@@ -558,6 +581,7 @@ services:
   # ---------- 后台管理（Vue3 + Vite） ----------
   # 替代老 React 版后台（2026-10-09 下线：容器停用、镜像删除、git 取消跟踪，代码仅存本地）。
   # 端口 8081：老后台曾占用 8080，下线后不沿用，避免与历史书签/监控混淆。
+    volumes: *log-vol
   itxinfei-logistics-admin-h5:
     <<: *app-static
     image: xinfei/itxinfei-logistics-admin-h5:${ITXINFEI_LOGISTICS_ADMIN_H5_TAG:-${TAG:?TAG_not_set}}
