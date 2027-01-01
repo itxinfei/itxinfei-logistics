@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 自提点 Feign 契约（A-6 /《108》§4.2）——目标 oms。
@@ -81,4 +82,21 @@ public interface OutletOmsFeign {
      */
     @PostMapping("/internal/{orderId}/damage")
     Result damage(@PathVariable("orderId") String orderId, @RequestBody(required = false) OutletExceptionCmd cmd);
+
+    /**
+     * 自取核销失败锁定状态（Q-V25 人工解封入口，只读；BFF 按 orgId + orderId 查，oms 校验归属）。
+     */
+    @GetMapping("/internal/{orgId}/arrivals/{orderId}/pickup-lock")
+    Result pickupLock(@PathVariable("orgId") Long orgId, @PathVariable("orderId") String orderId);
+
+    /**
+     * 人工解除自取失败锁定（Q-V25）：清订单 + 会员两个维度计数。
+     *
+     * @param orgId     自提点组织ID（归属校验）
+     * @param orderId   订单ID
+     * @param body      含 operatorId（sys_user.id，仅留痕）
+     */
+    @PostMapping("/internal/{orgId}/arrivals/{orderId}/pickup-unlock")
+    Result pickupUnlock(@PathVariable("orgId") Long orgId, @PathVariable("orderId") String orderId,
+                        @RequestBody(required = false) Map<String, String> body);
 }

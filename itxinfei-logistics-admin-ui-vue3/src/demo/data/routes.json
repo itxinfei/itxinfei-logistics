@@ -811,6 +811,30 @@
               "keepAlive": true
             },
             "children": []
+          },
+          {
+            "path": "/outlet-stats",
+            "name": "OutletStats",
+            "component": "outlet/stats/index",
+            "meta": {
+              "title": "自提统计",
+              "icon": "el-icon-DataAnalysis",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
+          },
+          {
+            "path": "/outlet-arrivals",
+            "name": "OutletArrivals",
+            "component": "outlet/arrivals/index",
+            "meta": {
+              "title": "到货明细",
+              "icon": "el-icon-Tickets",
+              "hidden": false,
+              "keepAlive": true
+            },
+            "children": []
           }
         ]
       },

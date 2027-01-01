@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.itxinfei.logistics.DTO.OutletArrivalDTO;
 import com.itxinfei.logistics.DTO.OutletExceptionCmd;
 import com.itxinfei.logistics.DTO.OutletStatsDTO;
+import com.itxinfei.logistics.DTO.PickupLockDTO;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -74,4 +75,28 @@ public interface IOutletService {
      * @param end   周期止（不含，可空=次日 00:00）
      */
     OutletStatsDTO stats(Long pickupOrgId, LocalDateTime start, LocalDateTime end);
+
+    /**
+     * 查询某自提件当前的自取核销失败锁定状态（Q-V25 人工解封入口，只读）。
+     *
+     * <p>服务端强制校验订单归属：{@code order.pickup_org_id == pickupOrgId}，防跨网点窥探。
+     * 未达阈值时返回 {@code locked=false} 与剩余可试次数。</p>
+     *
+     * @param pickupOrgId 自提点组织ID
+     * @param orderId     订单ID（String 遗留口径）
+     */
+    PickupLockDTO queryPickupLock(Long pickupOrgId, String orderId);
+
+    /**
+     * 人工解除自取核销失败锁定（Q-V25 拍板 2026-12-31）。
+     *
+     * <p>清空该订单维度与该订单所属会员维度的失败计数——只清订单维度会让同一会员换单仍被锁，
+     * 现场等于没解开。解锁后回报解锁后状态，{@code locked=false} 才算成功。
+     * 归属校验同 {@link #queryPickupLock}；订单不存在/不属于该网点抛 403/400。</p>
+     *
+     * @param pickupOrgId 自提点组织ID
+     * @param orderId     订单ID（String 遗留口径）
+     * @param operatorId  操作人（sys_user.id，String，仅留痕）
+     */
+    PickupLockDTO unlockPickupLock(Long pickupOrgId, String orderId, String operatorId);
 }

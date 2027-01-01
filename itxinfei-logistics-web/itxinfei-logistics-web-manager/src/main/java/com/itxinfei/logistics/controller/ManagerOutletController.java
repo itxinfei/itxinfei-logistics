@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.OutletOmsFeign;
 import com.itxinfei.logistics.feign.outlet.OutletAggregatorFeign;
@@ -10,11 +11,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 网点库存汇总（K1，《107》§SPEC-4.1，大屏/网点管理页用）。
@@ -68,5 +72,43 @@ public class ManagerOutletController {
                           @RequestParam(value = "page", defaultValue = "1") Integer page,
                           @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize) {
         return Result.ok().put("data", outletFeign.arrivals(orgId, statusList, page, pageSize));
+    }
+
+    /**
+     * 自取核销失败锁定状态（Q-V25 人工解封入口，只读）：连续输错取件码达阈值后订单会被锁定，
+     * 锁定期内客户无法核销。管理端按网点 + 订单查状态，权限沿用 {@code sys:outlet:list}。
+     */
+    @Operation(summary = "自取锁定状态查询（Q-V25）")
+    @GetMapping("/{orgId}/arrivals/{orderId}/pickup-lock")
+    @SaCheckPermission("sys:outlet:list")
+    public Result pickupLock(@PathVariable("orgId") Long orgId, @PathVariable("orderId") String orderId) {
+        return delegate(outletFeign.pickupLock(orgId, orderId), "查询取件锁定状态");
+    }
+
+    /**
+     * 人工解除自取核销失败锁定（Q-V25，2026-12-31 拍板）。
+     *
+     * <p>区别于四类异常登记：解封只改 Redis 计数、不写订单业务字段，不要求操作人绑定该网点
+     * （客服/县镇管理员替客户解锁是常态），故在管理端开放；权限码单独收口
+     * {@code sys:outlet:unlock-pickup}，不与只读列表共用。</p>
+     */
+    @Operation(summary = "人工解除自取锁定（Q-V25）")
+    @PostMapping("/{orgId}/arrivals/{orderId}/pickup-unlock")
+    @SaCheckPermission("sys:outlet:unlock-pickup")
+    public Result pickupUnlock(@PathVariable("orgId") Long orgId, @PathVariable("orderId") String orderId) {
+        Map<String, String> body = new HashMap<>();
+        body.put("operatorId", RequestContext.getUserId());
+        return delegate(outletFeign.pickupUnlock(orgId, orderId, body), "解除取件锁定");
+    }
+
+    /**
+     * Feign 结果透传：oms 失败或熔断降级时原样回给端侧，绝不静默成功。
+     */
+    private Result delegate(Result remote, String action) {
+        if (remote == null || !"0".equals(String.valueOf(remote.get("code")))) {
+            log.warn("[网点自提] {} 失败: result={}", action, remote);
+            return remote != null ? remote : Result.error("自提点服务暂不可用，请稍后重试");
+        }
+        return Result.ok().put("data", remote.get("data"));
     }
 }

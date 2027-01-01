@@ -84,6 +84,20 @@
           <el-table-column label="核销方式" width="150" align="center">
             <template #default="scope">{{ verifyMethodLabel(scope.row.pickupVerifyMethod) }}</template>
           </el-table-column>
+          <el-table-column label="操作" width="110" align="center" fixed="right">
+            <template #default="scope">
+              <el-button
+                v-if="scope.row.status === OrderStatus.PENDING_PICKUP"
+                link
+                type="primary"
+                :loading="unlockingId === scope.row.orderId"
+                @click="handleUnlock(scope.row)"
+              >
+                解除锁定
+              </el-button>
+              <span v-else class="outlet-arrivals__op-none">-</span>
+            </template>
+          </el-table-column>
           <template #empty>
             <el-empty v-if="loadError" description="加载失败">
               <el-button type="primary" @click="loadList">重试</el-button>
@@ -112,18 +126,21 @@
 
 <script setup lang="ts">
 /**
- * 自提到货明细（A-6 /《108》§3.4，管理端只读）。
+ * 自提到货明细（A-6 /《108》§3.4，管理端）。
  *
  * 数据经 web-manager `GET /api/manager/outlet/{orgId}/arrivals` 转 oms 内部端点，
  * 归属字段 oms_order.pickup_org_id（sys_org.id，org_type=5），与员工端/客户端同源。
  *
- * 只读：四类异常登记（拒收/退回/改址/破损）要求登录用户绑定本网点
- * （oms 侧强制校验 operatorOrgId == pickup_org_id），写端点只挂 web-courier。
+ * 只读 + 一个解封动作：四类异常登记（拒收/退回/改址/破损）要求登录用户绑定本网点
+ * （oms 侧强制校验 operatorOrgId == pickup_org_id），写端点只挂 web-courier；
+ * 唯一例外是「解除取件锁定」（Q-V25，2026-12-31 拍板）——只清 Redis 失败计数、
+ * 不动订单业务字段，客服/县镇管理员替客户解锁是常态，故在管理端开放（权限码 sys:outlet:unlock-pickup）。
  */
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { Refresh } from "@element-plus/icons-vue";
+import { ElMessage, ElMessageBox } from "element-plus";
 import AppTable from "@/components/AppTable/index.vue";
-import OutletAPI, { type OutletArrivalRow } from "@/api/outlet";
+import OutletAPI, { type OutletArrivalRow, type PickupLockState } from "@/api/outlet";
 import { OrderStatus } from "@/api/order";
 import { overlayDict } from "@/utils/dict-overlay";
 import OutletOrgSelect from "@/views/outlet/components/OutletOrgSelect.vue";
@@ -236,6 +253,8 @@ const list = ref<OutletArrivalRow[]>([]);
 const total = ref(0);
 const loading = ref(false);
 const loadError = ref(false);
+/** 正在解除锁定的订单ID（行内按钮 loading，防重复点） */
+const unlockingId = ref<string>();
 
 function handleSizeChange(): void {
   query.page = 1;
@@ -279,6 +298,64 @@ function handleReset(): void {
   loadList();
 }
 
+/**
+ * 解除取件锁定（Q-V25 人工解封入口）。
+ *
+ * 先查锁定状态再确认：未锁定不给无意义操作，锁定中把「输错次数 / 剩余分钟」讲清楚，
+ * 并说明会员维度一并清零（否则客户拿同一会员的其它自提件也取不出）。
+ */
+async function handleUnlock(row: OutletArrivalRow): Promise<void> {
+  const orgId = query.orgId;
+  if (orgId == null || orgId === "") return;
+  let state: PickupLockState | undefined;
+  try {
+    state = await OutletAPI.pickupLock(orgId, row.orderId);
+  } catch {
+    return; // 失败提示由请求拦截器统一给出
+  }
+  if (state?.degraded) {
+    ElMessage.warning("锁定计数服务暂不可用，当前状态不可信，请现场核对客户身份后再放行");
+    return;
+  }
+  if (state?.protectionEnabled === false) {
+    ElMessage.info("取件锁定保护未启用，无需解除");
+    return;
+  }
+  if (!state?.locked) {
+    ElMessage.info(`该订单当前未锁定（已输错 ${state?.failCount ?? 0} 次，剩余 ${state?.remainingAttempts ?? 0} 次机会）`);
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `该订单取件码已连续输错 ${state.failCount} 次，锁定中（约 ${state.remainMinutes} 分钟后自动解锁）。`
+        + "解除后客户可重新尝试取件，同一会员名下的其他自提件也一并放开。",
+      "解除取件锁定",
+      { type: "warning", confirmButtonText: "解除锁定", cancelButtonText: "取消" },
+    );
+  } catch {
+    return; // 用户取消
+  }
+  unlockingId.value = row.orderId;
+  try {
+    const res = await OutletAPI.unlockPickup(orgId, row.orderId);
+    ElMessage.success(res?.lockedBefore === false ? "该订单本来未锁定，失败计数已清零" : "已解除锁定，客户可重新取件");
+    loadList();
+  } catch {
+    // 失败提示由请求拦截器统一给出
+  } finally {
+    unlockingId.value = undefined;
+  }
+}
+
+// 自提点选择器首次加载会异步回填默认值，切换自提点也要立刻刷新，别让用户多点一次「查询」
+watch(
+  () => query.orgId,
+  () => {
+    query.page = 1;
+    loadList();
+  },
+);
+
 onMounted(loadList);
 </script>
 
@@ -286,5 +363,9 @@ onMounted(loadList);
 .outlet-arrivals__toolbar {
   flex-wrap: wrap;
   row-gap: var(--space-3);
+}
+
+.outlet-arrivals__op-none {
+  color: var(--el-text-color-secondary);
 }
 </style>

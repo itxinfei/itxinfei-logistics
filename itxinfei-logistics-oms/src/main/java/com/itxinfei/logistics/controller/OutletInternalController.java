@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.itxinfei.logistics.DTO.OutletArrivalDTO;
 import com.itxinfei.logistics.DTO.OutletExceptionCmd;
 import com.itxinfei.logistics.DTO.OutletStatsDTO;
+import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.service.IOutletService;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 自提点内部端点（BFF 专用，A-6 /《108》§4.2）
@@ -144,9 +146,52 @@ public class OutletInternalController {
     }
 
     /**
-     * 校验请求体并把路径上的 orderId 注入 cmd（客户端传值不采信，防篡改）。
+     * 自取核销失败锁定状态（Q-V25 人工解封入口，只读）。
+     *
+     * <p>连续校验失败达阈值后 {@code PickupVerifyAttemptGuard} 会按订单 + 会员维度锁定，
+     * 锁定期内直接拒绝核销；本端点供网点端/管理端查看锁定状态与剩余时间。</p>
      */
-    private static OutletExceptionCmd requireCmd(OutletExceptionCmd cmd, String orderId) {
+    @Operation(summary = "自取锁定状态查询（Q-V25）")
+    @GetMapping("/{orgId}/arrivals/{orderId}/pickup-lock")
+    public Result pickupLock(@PathVariable("orgId") Long orgId,
+                             @PathVariable("orderId") String orderId) {
+        try {
+            return Result.ok().put("data", outletService.queryPickupLock(orgId, orderId));
+        } catch (XfException e) {
+            log.warn("[自取锁定] 查询被拒 orgId={}, orderId={}, msg={}", orgId, orderId, e.getMessage());
+            return Result.error(e.getCode(), e.getMessage());
+        } catch (Exception e) {
+            log.error("[自取锁定] 查询失败 orgId={}, orderId={}", orgId, orderId, e);
+            return Result.error(500, "查询取件锁定状态失败");
+        }
+    }
+
+    /**
+     * 人工解除自取核销失败锁定（Q-V25，2026-12-31 拍板）。
+     *
+     * <p>清理订单维度 + 会员维度计数，避免「解了这单、会员换单还被锁」。
+     * 操作人由调用方注入，仅留痕不参与鉴权（鉴权在上游 BFF 权限码）。</p>
+     */
+    @Operation(summary = "人工解除自取锁定（Q-V25）")
+    @PostMapping("/{orgId}/arrivals/{orderId}/pickup-unlock")
+    public Result pickupUnlock(@PathVariable("orgId") Long orgId,
+                               @PathVariable("orderId") String orderId,
+                               @RequestBody(required = false) Map<String, String> body) {
+        String operatorId = body == null ? null : body.get("operatorId");
+        try {
+            return Result.ok().put("data", outletService.unlockPickupLock(orgId, orderId, operatorId));
+        } catch (XfException e) {
+            log.warn("[自取锁定] 解除被拒 orgId={}, orderId={}, msg={}", orgId, orderId, e.getMessage());
+            return Result.error(e.getCode(), e.getMessage());
+        } catch (Exception e) {
+            log.error("[自取锁定] 解除失败 orgId={}, orderId={}", orgId, orderId, e);
+            return Result.error(500, "解除取件锁定失败");
+        }
+    }
+
+    /**
+     * 校验请求体并把路径上的 orderId 注入 cmd（客户端传值不采信，防篡改）。
+     */    private static OutletExceptionCmd requireCmd(OutletExceptionCmd cmd, String orderId) {
         if (cmd == null) {
             throw new com.itxinfei.logistics.common.exception.XfException("请求体不能为空");
         }

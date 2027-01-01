@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 自提点 Feign 熔断降级（A-6，目标 oms）
@@ -69,6 +70,18 @@ public class OutletOmsFeignFallback implements OutletOmsFeign {
     @Override
     public Result damage(String orderId, OutletExceptionCmd cmd) {
         log.warn("远程调用 itxinfei-logistics-oms 失败: damage(orderId={}), 返回失败", orderId);
+        return Result.error("自提点服务暂不可用，请稍后重试");
+    }
+
+    @Override
+    public Result pickupLock(Long orgId, String orderId) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: pickupLock(orgId={}, orderId={}), 返回失败", orgId, orderId);
+        return Result.error("自提点服务暂不可用，请稍后重试");
+    }
+
+    @Override
+    public Result pickupUnlock(Long orgId, String orderId, Map<String, String> body) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: pickupUnlock(orgId={}, orderId={}), 返回失败", orgId, orderId);
         return Result.error("自提点服务暂不可用，请稍后重试");
     }
 }

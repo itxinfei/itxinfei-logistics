@@ -8,6 +8,7 @@ import com.itxinfei.logistics.DTO.ComplaintCreateDTO;
 import com.itxinfei.logistics.DTO.OutletArrivalDTO;
 import com.itxinfei.logistics.DTO.OutletExceptionCmd;
 import com.itxinfei.logistics.DTO.OutletStatsDTO;
+import com.itxinfei.logistics.DTO.PickupLockDTO;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.PageQuery;
@@ -28,6 +29,7 @@ import com.itxinfei.logistics.mapper.OrderMapper;
 import com.itxinfei.logistics.service.IComplaintService;
 import com.itxinfei.logistics.service.IOrderService;
 import com.itxinfei.logistics.service.IOutletService;
+import com.itxinfei.logistics.service.support.PickupVerifyAttemptGuard;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -70,6 +72,9 @@ public class OutletServiceImpl implements IOutletService {
 
     @Autowired
     private EventPublisher eventPublisher;
+
+    @Autowired
+    private PickupVerifyAttemptGuard pickupVerifyAttemptGuard;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -243,9 +248,90 @@ public class OutletServiceImpl implements IOutletService {
     }
 
     /**
-     * 自提在库订单校验：仅「自提点订单 + 已入库 + 未核销（8/9）」可登记异常。
+     * 查询自取核销失败锁定状态（Q-V25 人工解封入口，只读）。
+     *
+     * <p>只读 Redis，不改计数、不动订单；归属校验失败直接抛错，避免管理端拿任意 orgId 探测他网点订单。</p>
      */
-    private Order requireOnPickup(OutletExceptionCmd cmd) {
+    @Override
+    public PickupLockDTO queryPickupLock(Long pickupOrgId, String orderId) {
+        Order order = requirePickupOrderOfOrg(pickupOrgId, orderId);
+        PickupVerifyAttemptGuard.PickupAttemptState state =
+                pickupVerifyAttemptGuard.check(order.getId(), order.getMemberId());
+        return toLockDto(order, state, state.locked());
+    }
+
+    /**
+     * 人工解除自取核销失败锁定（Q-V25，2026-12-31 拍板）。
+     *
+     * <p>清订单 + 会员两个维度：只清订单维度时会员维度仍达阈值，同一会员换单依旧取不出件。
+     * 解锁后回查一次状态，仍为锁定则报错（Redis 写入异常时会走到这里），不谎报成功。
+     * 冗余清理（本来就没锁）不报错，{@code lockedBefore=false} 供前端提示「本来就没锁」。</p>
+     */
+    @Override
+    public PickupLockDTO unlockPickupLock(Long pickupOrgId, String orderId, String operatorId) {
+        Order order = requirePickupOrderOfOrg(pickupOrgId, orderId);
+        PickupVerifyAttemptGuard.PickupAttemptState before =
+                pickupVerifyAttemptGuard.check(order.getId(), order.getMemberId());
+        pickupVerifyAttemptGuard.clear(order.getId(), order.getMemberId());
+        PickupVerifyAttemptGuard.PickupAttemptState after =
+                pickupVerifyAttemptGuard.check(order.getId(), order.getMemberId());
+        if (after.locked()) {
+            throw new XfException("解除锁定失败，请稍后重试或等待自动解锁");
+        }
+        log.warn("[自取核销] 人工解除锁定: orderId={}, orderNo={}, orgId={}, operatorId={}, "
+                        + "lockedBefore={}, failCountBefore={}",
+                order.getId(), order.getOrderNo(), pickupOrgId, operatorId, before.locked(), before.failCount());
+        return toLockDto(order, after, before.locked());
+    }
+
+    /**
+     * 解封入口的订单归属校验：必须是自提点自取、已入该自提点、且属于路径上的网点。
+     *
+     * <p>不限制订单状态：已核销订单也可能残留历史计数（理论已被清空），查询与清理都幂等，
+     * 卡状态只会让「核销前一刻锁定、随后被网点代取核销」这类真实场景查不到痕迹。</p>
+     */
+    private Order requirePickupOrderOfOrg(Long pickupOrgId, String orderId) {
+        if (pickupOrgId == null) {
+            throw new XfException("网点ID不能为空");
+        }
+        Long oid = IdUtils.parseOrNull(orderId);
+        if (oid == null) {
+            throw new XfException("订单ID格式错误");
+        }
+        Order order = orderService.getById(oid);
+        if (order == null) {
+            throw new XfException("订单不存在");
+        }
+        boolean selfPick = OrderDeliveryMode.PICKUP_POINT_SELF_PICK.getCode().equals(order.getDeliveryMode());
+        if (!selfPick || order.getPickupOrgId() == null) {
+            throw new XfException("仅自提点自取订单可查看取件锁定");
+        }
+        if (!pickupOrgId.equals(order.getPickupOrgId())) {
+            throw new XfException("订单不属于当前网点，不能操作取件锁定", 403);
+        }
+        return order;
+    }
+
+    private static PickupLockDTO toLockDto(Order order, PickupVerifyAttemptGuard.PickupAttemptState state,
+                                           boolean lockedBefore) {
+        PickupLockDTO dto = new PickupLockDTO();
+        dto.setOrderId(String.valueOf(order.getId()));
+        dto.setOrderNo(order.getOrderNo());
+        dto.setLocked(state.locked());
+        dto.setFailCount(state.failCount());
+        // guard 用 Integer.MAX_VALUE 表示「保护已关闭」，别把这个哨兵值透给前端
+        dto.setRemainingAttempts(state.remainingAttempts() == Integer.MAX_VALUE ? 0 : state.remainingAttempts());
+        dto.setRemainMinutes(state.remainMinutes());
+        dto.setLockedBefore(lockedBefore);
+        dto.setProtectionEnabled(state.remainingAttempts() != Integer.MAX_VALUE);
+        dto.setDegraded(state.degraded());
+        return dto;
+    }
+
+    /**
+     * 自提在库订单校验：仅「自提点订单 + 已入库 + 未核销（8/9）」可登记异常。
+
+     */    private Order requireOnPickup(OutletExceptionCmd cmd) {
         if (cmd == null || cmd.getOperatorOrgId() == null) {
             throw new XfException("操作人所属网点不能为空", 403);
         }

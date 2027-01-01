@@ -88,6 +88,26 @@ export interface OutletArrivalRow {
   pickupVerifyMethod?: string;
 }
 
+/** 自取核销失败锁定状态（《108》Q-V25 人工解封入口，oms `PickupVerifyAttemptGuard` 口径） */
+export interface PickupLockState {
+  orderId?: string;
+  orderNo?: string;
+  /** 是否锁定中 */
+  locked?: boolean;
+  /** 当前失败计数（订单与会员两维度取最大） */
+  failCount?: number;
+  /** 剩余可试次数（已锁定为 0） */
+  remainingAttempts?: number;
+  /** 锁定剩余分钟 */
+  remainMinutes?: number;
+  /** 本次操作前是否已锁定（解锁接口返回，用于提示「本来就没锁」） */
+  lockedBefore?: boolean;
+  /** 锁定保护是否启用（服务端阈值 <=0 时关闭） */
+  protectionEnabled?: boolean;
+  /** Redis 不可用按降级口径放行，状态不可信 */
+  degraded?: boolean;
+}
+
 const OutletAPI = {
   /** 三级网点库存汇总树（大屏/看板用，权限 sys:outlet:list；节点取该机构自身登记容量/库存，父不累加子孙） */
   summary() {
@@ -131,6 +151,20 @@ const OutletAPI = {
       url: `${MANAGER_OUTLET_BASE_URL}/${orgId}/arrivals`,
       method: "get",
       params,
+    });
+  },
+  /** 查询某自提件当前取件码失败锁定状态（Q-V25，只读；oms 校验订单归属该网点） */
+  pickupLock(orgId: number | string, orderId: string) {
+    return request<unknown, PickupLockState>({
+      url: `${MANAGER_OUTLET_BASE_URL}/${orgId}/arrivals/${orderId}/pickup-lock`,
+      method: "get",
+    });
+  },
+  /** 人工解除取件锁定（Q-V25，清订单 + 会员两个维度计数；需 sys:outlet:unlock-pickup） */
+  unlockPickup(orgId: number | string, orderId: string) {
+    return request<unknown, PickupLockState>({
+      url: `${MANAGER_OUTLET_BASE_URL}/${orgId}/arrivals/${orderId}/pickup-unlock`,
+      method: "post",
     });
   },
 };

@@ -2456,6 +2456,79 @@ function isWrite(method: string, url: string): boolean {
   return true;
 }
 
+/** 演示环境里已被人工解除锁定的订单（解封后再次查询要回未锁定，否则按钮点完没变化） */
+const demoUnlockedPickups = new Set<string>();
+
+/**
+ * 自提到货明细样本（A-6 /《108》§3.4）：orderId 与订单页一致，待取件行可演示「解除锁定」。
+ */
+function demoOutletArrivals(orgId: string): Record<string, unknown>[] {
+  if (orgId !== "42010202") return [];
+  return [
+    {
+      orderId: "2026123100000001",
+      orderNo: "XFTMS20261231001",
+      status: 9,
+      receiverName: "周慧敏",
+      receiverPhone: "13807112345",
+      pickupCode: "8823",
+      pickupOrgId: "42010202",
+      pickupArriveTime: fmt(dayOffset(-1), true),
+      pickupNoticeStatus: 0,
+      outletException: 0,
+      pickupVerifyTime: null,
+      pickupVerifyMethod: null,
+    },
+    {
+      orderId: "2026123100000002",
+      orderNo: "XFTMS20261231002",
+      status: 9,
+      receiverName: "李国强",
+      receiverPhone: "13971005678",
+      pickupCode: "6671",
+      pickupOrgId: "42010202",
+      pickupArriveTime: fmt(dayOffset(-2), true),
+      pickupNoticeStatus: 1,
+      outletException: 0,
+      pickupVerifyTime: null,
+      pickupVerifyMethod: null,
+    },
+    {
+      orderId: "2026123100000003",
+      orderNo: "XFTMS20261231003",
+      status: 10,
+      receiverName: "陈思远",
+      receiverPhone: "13627289012",
+      pickupCode: "3390",
+      pickupOrgId: "42010202",
+      pickupArriveTime: fmt(dayOffset(-3), true),
+      pickupNoticeStatus: 4,
+      outletException: 0,
+      pickupVerifyTime: fmt(dayOffset(-2), true),
+      pickupVerifyMethod: "PICKUP_CODE_PHONE",
+    },
+  ];
+}
+
+/**
+ * 取件锁定状态：演示口径 5 次阈值、锁定 30 分钟，第 1 行演示「锁定中」，
+ * 第 2 行演示「未锁定」提示，解除后统一回未锁定（锁定计数清零）。
+ */
+function demoPickupLock(orderId: string): Record<string, unknown> {
+  const locked = orderId === "2026123100000001" && !demoUnlockedPickups.has(orderId);
+  return {
+    orderId,
+    orderNo: `XFTMS2026123${orderId.slice(-4)}`,
+    locked,
+    failCount: locked ? 5 : 2,
+    remainingAttempts: locked ? 0 : 3,
+    remainMinutes: locked ? 22 : 0,
+    lockedBefore: locked,
+    protectionEnabled: true,
+    degraded: false,
+  };
+}
+
 export type DemoHit =
   | { data: unknown; persisted?: boolean }
   /** raw：接口本身不带 {code,data,msg} 壳（如面单分页 data 数组与 total 平级），原样返回 */
@@ -2628,6 +2701,35 @@ export function resolveDemo(config: any): DemoHit {
         },
       ],
     };
+  }
+
+  // 自提到货明细 + 核销统计 + 取件锁定解封（A-6 /《108》Q-V25）
+  const outletStatsMatch = url.match(/\/api\/manager\/outlet\/([^/]+)\/stats$/);
+  if (outletStatsMatch) {
+    return {
+      data: {
+        orgId: outletStatsMatch[1],
+        arrivedCount: 36,
+        verifiedCount: 28,
+        verifyRate: 0.78,
+        proxyVerifiedCount: 5,
+        proxyRatio: 0.14,
+        avgPickupMinutes: 62,
+        overdue7dCount: 2,
+        overdue7dRatio: 0.06,
+      },
+    };
+  }
+  const outletArrivalsMatch = url.match(/\/api\/manager\/outlet\/([^/]+)\/arrivals$/);
+  if (outletArrivalsMatch) return { data: pageShell(demoOutletArrivals(outletArrivalsMatch[1]), config) };
+  const outletLockMatch = url.match(/\/api\/manager\/outlet\/([^/]+)\/arrivals\/([^/]+)\/pickup-lock$/);
+  if (outletLockMatch) return { data: demoPickupLock(outletLockMatch[2]) };
+  const outletUnlockMatch = url.match(/\/api\/manager\/outlet\/([^/]+)\/arrivals\/([^/]+)\/pickup-unlock$/);
+  if (outletUnlockMatch && method === "post") {
+    const state = demoPickupLock(outletUnlockMatch[2]);
+    demoUnlockedPickups.add(outletUnlockMatch[2]);
+    // 解锁接口回报「操作前状态 + 解锁后状态」，页面据此提示「本来就没锁」
+    return { data: { ...state, locked: false, lockedBefore: state.locked, remainMinutes: 0, remainingAttempts: 5 } };
   }
 
   // 在线会话：token 用脱敏串，别把公司名顶进去
