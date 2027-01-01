@@ -31,4 +31,14 @@ public interface OrderExceptionFeign {
                 @RequestParam(value = "orderId", required = false) Long orderId,
                 @RequestParam(value = "exceptionType", required = false) Integer exceptionType,
                 @RequestParam(value = "handleStatus", required = false) Integer handleStatus);
+
+    /** ORD-04：查询订单当前状态与允许流转的目标状态 */
+    @GetMapping("/order/{orderId}/allowed-transitions")
+    Result allowedTransitions(@PathVariable("orderId") Long orderId);
+
+    /** ORD-04：人工干预流转（状态机校验 + 原状态→目标状态/原因/操作人留痕） */
+    @PostMapping("/{id}/intervene")
+    Result intervene(@PathVariable("id") Long id,
+                     @RequestParam("targetStatus") Integer targetStatus,
+                     @RequestParam("reason") String reason);
 }

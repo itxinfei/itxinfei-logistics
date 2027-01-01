@@ -308,4 +308,31 @@ public class PickupDispatchTaskController {
         return autoDispatchFallbackService.scanAndAssign(batch);
     }
 
+    /**
+     * 抢单（DIS-01 / D-56）：同网点快递员抢领「待人工分配」任务。
+     *
+     * <p>快递员身份与所属网点由 BFF 从登录态取得后传入，本端点不做前端入参透传；
+     * 并发安全由 Service 层条件更新（CAS）保证，冲突按 400 业务提示返回。</p>
+     *
+     * @param id        任务id
+     * @param courierId 抢单快递员（sys_user.id）
+     * @param orgId     快递员所属网点（sys_org.id）
+     * @return Result（code=0 成功，data=抢单后的任务；code=400 业务拒绝）
+     */
+    @Operation(summary = "取派任务抢单")
+    @PostMapping("/{id}/grab")
+    public Result grab(@PathVariable("id") Long id,
+                       @RequestParam("courierId") Long courierId,
+                       @RequestParam("orgId") Long orgId) {
+        try {
+            TaskPickupDispatch task = taskPickupDispatchService.grab(id, courierId, orgId);
+            TaskPickupDispatchDTO dto = new TaskPickupDispatchDTO();
+            BeanUtils.copyProperties(task, dto);
+            return Result.ok().put("data", dto);
+        } catch (IllegalArgumentException e) {
+            log.info("[抢单] 拒绝: id={}, courierId={}, orgId={}, msg={}", id, courierId, orgId, e.getMessage());
+            return Result.error(400, e.getMessage());
+        }
+    }
+
 }

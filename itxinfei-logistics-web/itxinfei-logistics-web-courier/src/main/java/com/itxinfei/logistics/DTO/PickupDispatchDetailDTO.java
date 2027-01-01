@@ -189,6 +189,24 @@ public class PickupDispatchDetailDTO implements Serializable {
     private BigDecimal actualWeight;
 
     /**
+     * 导航坐标-寄件地址经度/纬度（DIS-01：来自 oms_order_location.send_*，格式 "经度,纬度" 拆出；无则 null）
+     */
+    @Schema(description = "寄件地址经度")
+    private String senderLng;
+
+    @Schema(description = "寄件地址纬度")
+    private String senderLat;
+
+    /**
+     * 导航坐标-收件地址经度/纬度（DIS-01：来自 oms_order_location.receive_*；无则 null）
+     */
+    @Schema(description = "收件地址经度")
+    private String receiverLng;
+
+    @Schema(description = "收件地址纬度")
+    private String receiverLat;
+
+    /**
      * 详情装配工厂。
      * 必须是 static：本类同时存在无参构造器（JSON 反序列化用）与本方法，
      * 若写成实例构造器，Jackson 会把它当作 property-based creator 优先选用，

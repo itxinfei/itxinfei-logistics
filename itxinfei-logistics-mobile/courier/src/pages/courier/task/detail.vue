@@ -26,7 +26,7 @@
         <text class="addr-key">电话</text><text class="addr-val addr-link">{{ maskPhone(sender?.phoneNumber) }}</text>
       </view>
       <view class="addr-row"><text class="addr-key">单位</text><text class="addr-val">{{ sender?.company || '—' }}</text></view>
-      <view class="addr-row" hover-class="row-hover" @click="navTo(sender?.address)">
+      <view class="addr-row" hover-class="row-hover" @click="navTo(sender?.address, detail?.senderLng, detail?.senderLat)">
         <text class="addr-key">地址</text><text class="addr-val addr-link">{{ sender?.address || '—' }}</text>
       </view>
     </view>
@@ -42,7 +42,7 @@
         <text class="addr-key">电话</text><text class="addr-val addr-link">{{ maskPhone(receiver?.phoneNumber) }}</text>
       </view>
       <view class="addr-row"><text class="addr-key">单位</text><text class="addr-val">{{ receiver?.company || '—' }}</text></view>
-      <view class="addr-row" hover-class="row-hover" @click="navTo(receiver?.address)">
+      <view class="addr-row" hover-class="row-hover" @click="navTo(receiver?.address, detail?.receiverLng, detail?.receiverLat)">
         <text class="addr-key">地址</text><text class="addr-val addr-link">{{ receiver?.address || '—' }}</text>
       </view>
     </view>
@@ -175,6 +175,8 @@ const errorMsg = ref('')
 const loading = ref(false)
 // 扫码直达验视：由 onLoad 的 autoPickup=1 触发，仅消费一次
 const autoOpenPickup = ref(false)
+// DIS-01 列表「导航」直达：由 onLoad 的 autoNav=1 触发，详情加载完成后自动按任务目标地址调起导航，仅消费一次
+const autoNav = ref(false)
 
 const sender = computed(() => detail.value?.sender || null)
 const receiver = computed(() => detail.value?.receiver || null)
@@ -290,6 +292,10 @@ async function loadDetail() {
     detail.value = d || null
     routeList.value = normalizeRoute(r)
     errorMsg.value = ''
+    if (autoNav.value && detail.value) {
+      autoNav.value = false
+      openTaskNav(detail.value)
+    }
   } catch (e) {
     // 失败已由请求层统一提示；清空详情与路线并置内联错误，避免旧数据残留/白屏
     detail.value = null
@@ -490,14 +496,41 @@ async function callPhone(type: 'sender' | 'receiver') {
   }
 }
 
-// 地图导航（地址文本检索，任务侧无坐标契约）
-function navTo(address?: string) {
+// 地图导航（DIS-01）：有订单坐标优先按坐标调起地图（uni.openLocation / H5 高德标点），
+// 没坐标回落地址文本检索；H5 无坐标沿用高德搜索，App 端无坐标复制地址便于粘贴到地图 App
+function isValidCoord(v?: string | null): boolean {
+  return v != null && v !== '' && Number.isFinite(Number(v))
+}
+
+function navTo(address?: string, lng?: string | null, lat?: string | null) {
   const addr = (address || '').trim()
-  if (!addr) return
+  const hasCoord = isValidCoord(lng) && isValidCoord(lat)
   // #ifdef H5
+  if (hasCoord) {
+    window.open(`https://uri.amap.com/marker?position=${lng},${lat}&name=${encodeURIComponent(addr || '任务地址')}`, '_blank')
+    return
+  }
+  if (!addr) return
   window.open(`https://uri.amap.com/search?keyword=${encodeURIComponent(addr)}`, '_blank')
   // #endif
   // #ifndef H5
+  if (hasCoord) {
+    uni.openLocation({
+      latitude: Number(lat),
+      longitude: Number(lng),
+      name: addr || '任务地址',
+      address: addr,
+      fail: () => {
+        if (!addr) return
+        uni.setClipboardData({
+          data: addr,
+          success: () => uni.showToast({ title: '地址已复制', icon: 'none' }),
+        })
+      },
+    })
+    return
+  }
+  if (!addr) return
   uni.setClipboardData({
     data: addr,
     success: () => uni.showToast({ title: '地址已复制', icon: 'none' }),
@@ -505,10 +538,21 @@ function navTo(address?: string) {
   // #endif
 }
 
+// 列表「导航」直达：取件去寄件地、派件去收件地（详情已带坐标与完整地址）
+function openTaskNav(d: any) {
+  if (!d) return
+  if (d.taskType === 1) {
+    navTo(d.sender?.address, d.senderLng, d.senderLat)
+  } else {
+    navTo(d.receiver?.address, d.receiverLng, d.receiverLat)
+  }
+}
+
 // onLoad 直接接收页面参数（uni-app 自动注入，不能从 'vue' 导入）
 onLoad((options: any) => {
   id.value = options?.id || ''
   autoOpenPickup.value = options?.autoPickup === '1'
+  autoNav.value = options?.autoNav === '1'
   loadWatermark()
   loadDetail()
 })

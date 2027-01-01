@@ -54,4 +54,20 @@ public class ManagerOrderExceptionController {
                        @RequestParam(value = "handleStatus", required = false) Integer handleStatus) {
         return orderExceptionFeign.page(page, pageSize, orderId, exceptionType, handleStatus);
     }
+
+    @Operation(summary = "查询订单当前状态与允许流转的目标状态")
+    @GetMapping("/order/{orderId}/allowed-transitions")
+    @SaCheckPermission("order:exception")
+    public Result allowedTransitions(@PathVariable("orderId") Long orderId) {
+        return orderExceptionFeign.allowedTransitions(orderId);
+    }
+
+    @Operation(summary = "人工干预流转（状态机校验 + 原因/操作人留痕）")
+    @PostMapping("/{id}/intervene")
+    @SaCheckPermission("order:exception")
+    public Result intervene(@PathVariable("id") Long id,
+                            @RequestParam("targetStatus") Integer targetStatus,
+                            @RequestParam("reason") String reason) {
+        return orderExceptionFeign.intervene(id, targetStatus, reason);
+    }
 }

@@ -29,4 +29,16 @@ public class OrderExceptionFeignFallback implements OrderExceptionFeign {
         log.warn("远程调用 itxinfei-logistics-oms 失败: page(orderId={})", orderId);
         return Result.error("服务降级，分页查询失败");
     }
+
+    @Override
+    public Result allowedTransitions(Long orderId) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: allowedTransitions(orderId={})", orderId);
+        return Result.error("服务降级，可流转状态查询失败");
+    }
+
+    @Override
+    public Result intervene(Long id, Integer targetStatus, String reason) {
+        log.warn("远程调用 itxinfei-logistics-oms 失败: intervene(id={})", id);
+        return Result.error("服务降级，人工干预流转失败");
+    }
 }

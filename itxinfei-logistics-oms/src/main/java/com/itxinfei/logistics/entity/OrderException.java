@@ -64,6 +64,31 @@ public class OrderException implements Serializable {
      */
     private LocalDateTime handleTime;
 
+    /**
+     * 人工干预前订单状态（OrderStatus 1~12，ORD-04 人工流转留痕）
+     */
+    private Integer fromStatus;
+
+    /**
+     * 人工干预后订单状态（OrderStatus 1~12）
+     */
+    private Integer toStatus;
+
+    /**
+     * 人工干预原因（必填，可审计）
+     */
+    private String interveneReason;
+
+    /**
+     * 人工干预操作人（账号名）
+     */
+    private String interveneBy;
+
+    /**
+     * 人工干预时间
+     */
+    private LocalDateTime interveneTime;
+
     private Long createBy;
     private LocalDateTime createTime;
     private Long updateBy;

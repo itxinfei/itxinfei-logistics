@@ -3,6 +3,7 @@ package com.itxinfei.logistics.feign.fallback;
 import com.itxinfei.logistics.DTO.AutoDispatchResultDTO;
 import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
 import com.itxinfei.logistics.common.utils.PageResponse;
+import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.PickupDispatchTaskFeign;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -63,5 +64,11 @@ public class PickupDispatchTaskFeignFallback implements PickupDispatchTaskFeign 
     public AutoDispatchResultDTO autoAssign(Integer limit) {
         log.warn("远程调用 itxinfei-logistics-work 失败: autoAssign(limit={}), 返回空结果", limit);
         return new AutoDispatchResultDTO();
+    }
+
+    @Override
+    public Result grabTask(Long id, Long courierId, Long orgId) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: grabTask(id={}, courierId={}, orgId={})", id, courierId, orgId);
+        return Result.error("服务降级，抢单未执行，请稍后重试");
     }
 }

@@ -234,4 +234,10 @@ public class TaskPickupDispatchDTO implements Serializable {
      * orderId 列表
      */
     private List<Long> orderIds;
+
+    /**
+     * 快递员定位到任务地址（取件=寄件地 / 派件=收件地）的直线距离（米，DIS-01）。
+     * 仅聚合层 {@code CourierMapper} 携带定位入参查询时回填；无定位或无订单坐标时为 null。
+     */
+    private Integer distanceMeters;
 }

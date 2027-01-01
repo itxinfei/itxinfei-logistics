@@ -27,6 +27,35 @@
       <u-button size="mini" plain type="primary" text="扫单报异常" @click="onScanException"></u-button>
     </view>
 
+    <!-- 可抢任务（DIS-01 / D-56）：仅当本网点存在「待人工分配」任务（自动派兜底无人可派）时出现 -->
+    <view v-if="grabPoolList.length > 0" class="grab-wrap">
+      <view class="grab-head">
+        <text class="grab-title">待抢任务（{{ grabTotal }}）</text>
+        <text class="grab-tip">本网点无人可派，先到先得</text>
+      </view>
+      <view v-for="g in grabPoolList" :key="'grab-' + g.id" class="card task-card grab-card">
+        <view class="task-head">
+          <view class="task-no-wrap">
+            <text class="task-no">{{ g.orderNumber || g.id }}</text>
+          </view>
+          <u-tag :text="typeView(g.taskType).text" type="warning" plain size="mini" />
+        </view>
+        <view class="task-body">
+          <text class="task-line">任务地址：{{ g.address || '—' }}</text>
+          <text v-if="g.distanceText" class="task-line task-meta">{{ g.distanceText }}</text>
+        </view>
+        <view class="task-actions">
+          <u-button
+            size="small"
+            type="warning"
+            text="抢单"
+            :loading="grabLoadingId === g.id"
+            @click.stop="onGrab(g)"
+          ></u-button>
+        </view>
+      </view>
+    </view>
+
     <!-- 任务列表 -->
     <view class="list-wrap">
       <StatusBlock
@@ -55,6 +84,11 @@
           <text class="task-line">收件人：{{ maskName(item.receiver) }}</text>
           <text class="task-line">寄件地址：{{ item.senderAddress || '—' }}</text>
           <text class="task-line">收件地址：{{ item.receiverAddress || '—' }}</text>
+          <text v-if="item.distanceText" class="task-line task-meta">{{ item.distanceText }}</text>
+        </view>
+        <view class="task-actions">
+          <u-button size="small" plain type="primary" text="导航" @click.stop="onNavigate(item)"></u-button>
+          <u-button size="small" type="primary" text="去处理" @click.stop="goDetail(item.id)"></u-button>
         </view>
       </view>
       <u-loadmore v-if="list.length > 0" :status="loadStatus"></u-loadmore>
@@ -72,7 +106,7 @@
 // 取派任务列表：u-tabs 取件/派件双标签 + 分页 + 状态/类型 tag + 收寄件人脱敏
 import { ref, computed } from 'vue'
 import StatusBlock from '@/components/StatusBlock.vue'
-import { pickupDispatchPage } from '@/common/api/courier'
+import { pickupDispatchPage, grabPool, grabTask } from '@/common/api/courier'
 import { taskStatusView, taskTypeView } from '@/common/constants'
 import { maskName } from '@/common/utils/desensitive'
 import { onShow, onReachBottom, onPullDownRefresh } from '@dcloudio/uni-app'
@@ -109,6 +143,90 @@ function typeView(t?: number) {
   return taskTypeView(t)
 }
 
+// DIS-01 定位（gcj02）：拿到才传后端算距离/排序，失败或拒绝授权则按无定位运行，不阻断列表
+const coord = ref<{ lng: string; lat: string } | null>(null)
+function locate(): Promise<void> {
+  return new Promise((resolve) => {
+    uni.getLocation({
+      type: 'gcj02',
+      success: (res: any) => {
+        const lng = Number(res?.longitude)
+        const lat = Number(res?.latitude)
+        coord.value = Number.isFinite(lng) && Number.isFinite(lat)
+          ? { lng: lng.toFixed(6), lat: lat.toFixed(6) }
+          : null
+        resolve()
+      },
+      fail: () => {
+        coord.value = null
+        resolve()
+      },
+    })
+  })
+}
+
+// 距离与预计时长的展示文案（后端算好，前端只格式化）：约 X.X km · 约 N 分钟
+function withDistanceText(item: any) {
+  const meters = item?.distanceMeters
+  if (meters == null || !(meters > 0)) {
+    return { ...item, distanceText: '' }
+  }
+  const km = meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`
+  const eta = item?.estimatedMinutes ? ` · 约 ${item.estimatedMinutes} 分钟` : ''
+  return { ...item, distanceText: `距您约 ${km}${eta}` }
+}
+
+// 抢单池（DIS-01 / D-56）：仅本网点「待人工分配」任务；池为空时入口整块不渲染
+const grabPoolList = ref<any[]>([])
+const grabTotal = ref(0)
+const grabLoadingId = ref('')
+const grabPageSize = 5
+async function loadGrabPool() {
+  try {
+    const params: any = { page: 1, pagesize: grabPageSize }
+    if (coord.value) {
+      params.lng = coord.value.lng
+      params.lat = coord.value.lat
+    }
+    const res: any = await grabPool(params)
+    const items = (res && res.items) || []
+    grabPoolList.value = items.map(withDistanceText)
+    grabTotal.value = (res && res.counts) || 0
+  } catch (e) {
+    // 抢单池属增强入口，拉取失败不打断主列表，保持空池（不展示入口）
+    grabPoolList.value = []
+    grabTotal.value = 0
+  }
+}
+
+async function onGrab(g: any) {
+  if (!g?.id || grabLoadingId.value) return
+  grabLoadingId.value = g.id
+  try {
+    await grabTask(String(g.id))
+    uni.showToast({ title: '抢单成功', icon: 'success' })
+    // 抢到的任务进入我的列表、从池中消失：两边同时刷新
+    await Promise.all([loadData(), loadGrabPool()])
+  } catch (e) {
+    // 已被抢走/已指派等业务拒绝已由请求层提示，刷新池让列表回到真实状态
+    await loadGrabPool()
+  } finally {
+    grabLoadingId.value = ''
+  }
+}
+
+// 导航：跳详情由详情页用订单坐标调起系统地图（无坐标自动回落地址检索），避免列表页重复取坐标
+function onNavigate(item: any) {
+  if (!item?.id) return
+  uni.navigateTo({ url: '/pages/courier/task/detail?id=' + item.id + '&autoNav=1' })
+}
+
+// 定位完成后再拉列表，保证首屏即按距离排序；下拉刷新同口径
+async function refreshAll() {
+  await locate()
+  await Promise.all([loadData(), loadGrabPool()])
+}
+
 // 分页加载：pagesize 全小写，读取 res.items / res.counts
 async function loadData(refresh = true) {
   if (refresh) {
@@ -118,13 +236,19 @@ async function loadData(refresh = true) {
   loading.value = true
   error.value = false
   try {
-    const res = await pickupDispatchPage({
+    const params: any = {
       page: page.value,
       pagesize: pageSize,
       taskType: tabIndex.value + 1, // 1 取件 / 2 派件
       status: statusFilter.value ?? undefined,
-    })
-    const items = (res && res.items) || []
+    }
+    if (coord.value) {
+      params.lng = coord.value.lng
+      params.lat = coord.value.lat
+      params.sort = 'distance'
+    }
+    const res = await pickupDispatchPage(params)
+    const items = ((res && res.items) || []).map(withDistanceText)
     list.value = refresh ? items : list.value.concat(items)
     total.value = (res && res.counts) || 0
     loadStatus.value = list.value.length >= total.value ? 'nomore' : 'loadmore'
@@ -205,8 +329,8 @@ onReachBottom(() => {
   }
 })
 
-onShow(() => loadData())
-onPullDownRefresh(() => loadData())
+onShow(() => refreshAll())
+onPullDownRefresh(() => refreshAll())
 </script>
 
 <style lang="scss" scoped>
@@ -292,5 +416,37 @@ onPullDownRefresh(() => loadData())
   font-size: var(--f-aux);
   color: var(--c-text-2);
   margin-top: var(--s-1);
+}
+.task-meta {
+  color: var(--c-primary);
+  font-weight: var(--fw-semibold);
+}
+.task-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+}
+.grab-wrap {
+  margin-top: var(--s-3);
+  padding: 0 var(--s-4);
+}
+.grab-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: var(--s-2);
+}
+.grab-title {
+  font-size: var(--f-body);
+  color: var(--c-text-1);
+  font-weight: var(--fw-semibold);
+}
+.grab-tip {
+  font-size: var(--f-tip);
+  color: var(--c-text-2);
+}
+.grab-card {
+  margin-bottom: var(--s-3);
 }
 </style>

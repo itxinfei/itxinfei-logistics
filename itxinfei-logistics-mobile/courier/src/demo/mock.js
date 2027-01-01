@@ -341,6 +341,11 @@ export function resolveDemo(url = '', method = 'GET', data = {}) {
     return { items, counts: filtered.length };
   }
 
+  // 抢单池（DIS-01）：演示数据没有「待人工分配」任务，返回空池使入口不出现
+  if (path.includes('/courier/grabPool')) {
+    return { items: [], counts: 0, page: 1, pagesize: 10, pages: 0 };
+  }
+
   // 任务详情 / 路由
   if (path.includes('/courier/detail')) {
     return detailOf(data && data.id);

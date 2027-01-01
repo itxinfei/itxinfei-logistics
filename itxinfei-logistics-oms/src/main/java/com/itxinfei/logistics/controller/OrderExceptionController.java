@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.utils.IdConverter;
 import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.entity.OrderException;
 import com.itxinfei.logistics.service.IOrderExceptionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -87,5 +88,37 @@ public class OrderExceptionController {
         }
         IPage<OrderException> p = orderExceptionService.findByPage(page, pageSize, orderId, exceptionType, handleStatus);
         return Result.ok().put("data", p);
+    }
+
+    @Operation(summary = "查询订单当前状态与状态机允许流转的目标状态")
+    @GetMapping("/order/{orderId}/allowed-transitions")
+    public Result allowedTransitions(@PathVariable("orderId") Long orderId) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        try {
+            return Result.ok().put("data", orderExceptionService.allowedTransitions(orderId));
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        }
+    }
+
+    @Operation(summary = "人工干预流转（状态机校验 + 原状态→目标状态/原因/操作人留痕）")
+    @PostMapping("/{id}/intervene")
+    public Result intervene(@PathVariable("id") Long id,
+                            @RequestParam("targetStatus") Integer targetStatus,
+                            @RequestParam("reason") String reason) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        try {
+            OrderException entity = orderExceptionService.intervene(
+                    id, targetStatus, reason, currentOperator(), RequestContext.getUserName());
+            return Result.ok().put("data", entity);
+        } catch (IllegalArgumentException | XfException e) {
+            return Result.error(400, e.getMessage());
+        }
     }
 }

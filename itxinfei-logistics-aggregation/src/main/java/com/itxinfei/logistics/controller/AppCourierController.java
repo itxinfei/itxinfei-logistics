@@ -31,4 +31,10 @@ public class AppCourierController {
     public PageResponse<TaskPickupDispatchDTO> findByPage(@RequestBody AppCourierQueryDTO dto) {
         return courierService.findByPage(dto);
     }
+
+    @Operation(summary = "分页查询抢单池（同网点待人工分配任务）")
+    @PostMapping("/grabPool")
+    public PageResponse<TaskPickupDispatchDTO> grabPool(@RequestBody AppCourierQueryDTO dto) {
+        return courierService.grabPool(dto);
+    }
 }

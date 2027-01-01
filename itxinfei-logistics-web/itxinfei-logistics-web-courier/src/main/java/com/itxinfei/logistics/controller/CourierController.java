@@ -182,12 +182,16 @@ public class CourierController {
             @Parameter(name = "taskType", description = "类型", required = true, example = ""),
             @Parameter(name = "status", description = "状态", required = true, example = ""),
             @Parameter(name = "keyword", description = "搜索条件", required = false, example = ""),
-            @Parameter(name = "date", description = "时间", required = false, example = "")
+            @Parameter(name = "date", description = "时间", required = false, example = ""),
+            @Parameter(name = "lng", description = "快递员当前定位经度（DIS-01，不传则不算距离）", required = false, example = ""),
+            @Parameter(name = "lat", description = "快递员当前定位纬度（DIS-01，不传则不算距离）", required = false, example = ""),
+            @Parameter(name = "sort", description = "排序：distance=由近到远（须同时传 lng/lat）", required = false, example = "distance")
             //@Parameter(name = "statusArray", description = "批量状态", required = false, example = "")
     })
     @ResponseBody
     @GetMapping("pickupDispatch")
-    public Result pickupDispatch(Integer page, Integer pagesize, Integer taskType, Integer status, String keyword, String date) {
+    public Result pickupDispatch(Integer page, Integer pagesize, Integer taskType, Integer status, String keyword, String date,
+                                 String lng, String lat, String sort) {
 
         // D-05 分页规范化（《12》§8.4）：page>=1、pageSize<=500，非法入参回退默认，不再原样透传
         int[] pp = PageQuery.normalize(page, pagesize);
@@ -211,11 +215,98 @@ public class CourierController {
         if (StringUtils.isNotEmpty(date)) {
             appCourierQueryDTO.setDate(date);
         }
+        // DIS-01：定位与排序透传聚合层（聚合层校验坐标合法性，非法按无定位处理）
+        appCourierQueryDTO.setLng(lng);
+        appCourierQueryDTO.setLat(lat);
+        appCourierQueryDTO.setSort(sort);
         log.info("查询任务信息：{}", appCourierQueryDTO);
         PageResponse<TaskPickupDispatchDTO> result = appCourierFeign.findByPage(appCourierQueryDTO);
         if (result.getItems() == null || result.getItems().size() == 0) {
             return Result.ok().put("data", PageResponse.<PickupDispatchDTO>builder().page(result.getPage()).pagesize(result.getPagesize()).pages(result.getPages()).counts(result.getCounts()).build());
         }
+        return Result.ok().put("data", assembleDispatchPage(result));
+    }
+
+    /**
+     * 可抢任务池（DIS-01 / D-56）：只返回当前快递员所属网点的「待人工分配」任务。
+     *
+     * <p>快递员身份与网点一律取登录态（RequestContext），前端不传 courierId/orgId；
+     * 抢单池任务全部来自自动派兜底无候选人的场景，无池任务时前端不展示入口。</p>
+     */
+    @Operation(summary = "可抢任务池（同网点待人工分配）")
+    @Parameters({
+            @Parameter(name = "page", description = "当前页数", required = true, example = "1"),
+            @Parameter(name = "pagesize", description = "每页条数", required = true, example = "10"),
+            @Parameter(name = "taskType", description = "类型：1取件 2派件，不传为全部", required = false, example = ""),
+            @Parameter(name = "lng", description = "快递员当前定位经度（传则算距离并排序）", required = false, example = ""),
+            @Parameter(name = "lat", description = "快递员当前定位纬度（传则算距离并排序）", required = false, example = "")
+    })
+    @ResponseBody
+    @GetMapping("grabPool")
+    public Result grabPool(Integer page, Integer pagesize, Integer taskType, String lng, String lat) {
+        int[] pp = PageQuery.normalize(page, pagesize);
+        String courierId = RequestContext.getUserId();
+        if (StringUtils.isBlank(courierId)) {
+            return Result.error(401, "未登录");
+        }
+        Long orgId = RequestContext.getOrgId();
+        if (orgId == null) {
+            return Result.error(400, "无法确定快递员所属网点，暂不能查看可抢任务");
+        }
+        AppCourierQueryDTO query = new AppCourierQueryDTO();
+        query.setPage(pp[0]);
+        query.setPageSize(pp[1]);
+        query.setTaskType(taskType);
+        query.setOrgId(orgId);
+        query.setLng(lng);
+        query.setLat(lat);
+        PageResponse<TaskPickupDispatchDTO> result = appCourierFeign.grabPool(query);
+        if (result == null || result.getItems() == null || result.getItems().isEmpty()) {
+            return Result.ok().put("data", PageResponse.<PickupDispatchDTO>builder()
+                    .page(result == null ? pp[0] : result.getPage())
+                    .pagesize(result == null ? pp[1] : result.getPagesize())
+                    .pages(result == null ? 0L : result.getPages())
+                    .counts(result == null ? 0L : result.getCounts())
+                    .build());
+        }
+        return Result.ok().put("data", assembleDispatchPage(result));
+    }
+
+    /**
+     * 抢单（DIS-01 / D-56）：同网点快递员抢领「待人工分配」任务。
+     *
+     * <p>快递员 id 与所属网点只从登录态取，防越权抢他人/他网点任务；并发冲突与业务拒绝
+     * 由 work 侧条件更新判定，按 code=400 + 可读文案原样回传。</p>
+     */
+    @Operation(summary = "抢单")
+    @ResponseBody
+    @PostMapping("grab/{id}")
+    public Result grab(@PathVariable("id") String id) {
+        String courierId = RequestContext.getUserId();
+        if (StringUtils.isBlank(courierId)) {
+            return Result.error(401, "未登录");
+        }
+        Long orgId = RequestContext.getOrgId();
+        if (orgId == null) {
+            return Result.error(400, "无法确定快递员所属网点，暂不能抢单");
+        }
+        Long taskId = toLongOrNull(id);
+        Long courier = toLongOrNull(courierId);
+        if (taskId == null) {
+            return Result.error(400, "任务ID不合法");
+        }
+        if (courier == null) {
+            return Result.error(401, "快递员身份不合法");
+        }
+        Result result = pickupDispatchTaskFeign.grabTask(taskId, courier, orgId);
+        return result != null ? result : Result.error("抢单失败，请稍后重试");
+    }
+
+    /**
+     * 任务列表装配（DIS-01 抽取复用）：任务分页与抢单池共用同一套订单/运单/区划装配口径。
+     */
+    @SneakyThrows
+    private PageResponse<PickupDispatchDTO> assembleDispatchPage(PageResponse<TaskPickupDispatchDTO> result) {
         log.info("查询到任务信息：{}", result.getItems());
         // 构建orderId集合
         Set<Long> orderSet = result.getItems().stream().map(TaskPickupDispatchDTO::getOrderId).collect(Collectors.toSet());
@@ -243,13 +334,53 @@ public class CourierController {
         log.info("根据任务信息获取运单数据：{}，result:{}", orderSet, tranOrderMap);
         Map<Long, AreaDTO> areaMap = areaMapFuture.get();
 
-        List<PickupDispatchDTO> pickupDispatchDtos = result.getItems().stream().map(item -> new PickupDispatchDTO(item, tranOrderMap, orderMap, areaMap)).collect(Collectors.toList());
-        return Result.ok().put("data", PageResponse.<PickupDispatchDTO>builder()
+        List<PickupDispatchDTO> pickupDispatchDtos = result.getItems().stream().map(item -> {
+            PickupDispatchDTO dto = new PickupDispatchDTO(item, tranOrderMap, orderMap, areaMap);
+            applyEstimatedMinutes(dto);
+            return dto;
+        }).collect(Collectors.toList());
+        return PageResponse.<PickupDispatchDTO>builder()
                 .page(result.getPage())
                 .pagesize(result.getPagesize())
                 .pages(result.getPages()).counts(result.getCounts())
                 .items(pickupDispatchDtos)
-                .build());
+                .build();
+    }
+
+    /**
+     * DIS-01 预计时长：直线距离 × 道路系数 ÷ 平均速度（均走 sys_config，缺 key 用默认值）。
+     * 估算口径，仅用于任务卡「约 N 分钟」提示，不参与时效考核。
+     */
+    private void applyEstimatedMinutes(PickupDispatchDTO dto) {
+        Integer meters = dto.getDistanceMeters();
+        if (meters == null || meters <= 0) {
+            return;
+        }
+        double speed = cfgDouble("courier.eta.speed.kmh", 20.0);
+        double factor = cfgDouble("courier.eta.road.factor", 1.3);
+        if (speed <= 0 || factor <= 0) {
+            return;
+        }
+        long minutes = Math.max(1L, Math.round(meters / 1000.0 * factor / speed * 60.0));
+        dto.setEstimatedMinutes((int) minutes);
+    }
+
+    /** 读正数配置，失败/空/非正回落默认值（DIS-01 估算参数用） */
+    private double cfgDouble(String key, double defaultValue) {
+        if (dynamicConfigService == null) {
+            return defaultValue;
+        }
+        try {
+            String value = dynamicConfigService.get(key, String.valueOf(defaultValue));
+            if (StringUtils.isBlank(value)) {
+                return defaultValue;
+            }
+            double parsed = Double.parseDouble(value.trim());
+            return parsed > 0 ? parsed : defaultValue;
+        } catch (Exception e) {
+            log.warn("[DIS-01] 读取配置 {} 失败，回落默认值 {}: {}", key, defaultValue, e.getMessage());
+            return defaultValue;
+        }
     }
 
     @Operation(summary = "待取件/待妥投 数量")
@@ -340,7 +471,54 @@ public class CourierController {
 
         MemberDTO member = memberFeign.detail(orderDTO.getMemberId());
         log.info("查询发件人信息：{}", member);
-        return Result.ok().put("data", PickupDispatchDetailDTO.of(pickupDispatchTaskDTO, orderDTO, orderCargoDto, goodsType, areaMap, transportOrder, member));
+        PickupDispatchDetailDTO detailDTO = PickupDispatchDetailDTO.of(pickupDispatchTaskDTO, orderDTO, orderCargoDto, goodsType, areaMap, transportOrder, member);
+        fillNavCoords(detailDTO, orderId);
+        return Result.ok().put("data", detailDTO);
+    }
+
+    /**
+     * DIS-01：任务详情补寄/收件导航坐标（来源 oms_order_location，字符串 "经度,纬度" 拆两列）。
+     * 坐标缺失或 oms 降级时保持 null，前端回落地址检索导航，不阻断详情。
+     */
+    private void fillNavCoords(PickupDispatchDetailDTO dto, String orderId) {
+        try {
+            OrderLocationDto loc = orderFeign.selectByOrderId(orderId);
+            if (loc == null) {
+                return;
+            }
+            String[] send = splitCoord(loc.getSendLocation());
+            if (send != null) {
+                dto.setSenderLng(send[0]);
+                dto.setSenderLat(send[1]);
+            }
+            String[] receive = splitCoord(loc.getReceiveLocation());
+            if (receive != null) {
+                dto.setReceiverLng(receive[0]);
+                dto.setReceiverLat(receive[1]);
+            }
+        } catch (Exception e) {
+            log.warn("[DIS-01] 订单[{}]导航坐标查询失败（按无坐标处理）: {}", orderId, e.getMessage());
+        }
+    }
+
+    /** 拆分 "经度,纬度"，非数值/分段不符返回 null */
+    private static String[] splitCoord(String text) {
+        if (StringUtils.isBlank(text)) {
+            return null;
+        }
+        String[] parts = text.split(",");
+        if (parts.length != 2) {
+            return null;
+        }
+        String lng = parts[0].trim();
+        String lat = parts[1].trim();
+        try {
+            new BigDecimal(lng);
+            new BigDecimal(lat);
+            return new String[]{lng, lat};
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     /**

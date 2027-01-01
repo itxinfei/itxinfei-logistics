@@ -63,4 +63,21 @@ public interface ITaskPickupDispatchService extends IService<TaskPickupDispatch>
      * @return 实际更新的任务数
      */
     int saveCourierRoutePlan(Long courierId, List<TerminalRoutePlanPointDTO> points);
+
+    /**
+     * 抢单（DIS-01 / D-56）：快递员在兜底场景下抢领同网点「待人工分配」任务。
+     *
+     * <p>可抢条件（任一不满足即拒绝并抛 {@link IllegalArgumentException}）：开关
+     * {@code pickup.grab.enabled} 开启；任务属快递员当前网点（不跨网点、不跨平台）；
+     * 分配状态为待人工分配(3)且未绑定快递员；任务状态为待执行(1)。</p>
+     *
+     * <p>采用条件更新（CAS）防并发：{@code WHERE id=? AND assigned_status=3 AND courier_id IS NULL
+     * AND status=1}，更新 0 行视为已被他人抢走/改派，返回业务提示而非 500。</p>
+     *
+     * @param id        取派任务id
+     * @param courierId 抢单快递员（sys_user.id，由 BFF 从登录态取得）
+     * @param orgId     快递员所属网点（sys_org.id，由 BFF 从登录态取得）
+     * @return 抢单成功后的任务（已带 courierId / assignedStatus=2）
+     */
+    TaskPickupDispatch grab(Long id, Long courierId, Long orgId);
 }

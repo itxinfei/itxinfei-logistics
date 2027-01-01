@@ -8,14 +8,47 @@
          否则 courierId 过滤失效会造成快递员越权看到全员任务；
       3. deleted=0 过滤逻辑删除数据（0 未删 1 已删）；
       4. status / taskType 为 Integer，仅判 null。
+      5. DIS-01：携带快递员定位 lng/lat 时关联 oms_order_location 算直线距离（米），
+         取件取寄件坐标、派件取收件坐标；sort=distance 时由近到远（无坐标排最后）。
     -->
+
+    <!-- 订单坐标（一单一行，避免直接 JOIN 导致多行重复） -->
+    <sql id="orderLocationJoin">
+        LEFT JOIN (
+            SELECT order_id,
+                   MAX(send_longitude) AS send_lng,
+                   MAX(send_latitude) AS send_lat,
+                   MAX(receive_longitude) AS receive_lng,
+                   MAX(receive_latitude) AS receive_lat
+            FROM oms_order_location
+            WHERE deleted = 0
+            GROUP BY order_id
+        ) loc_ ON loc_.order_id = tpd_.order_id
+    </sql>
+
+    <!-- 直线距离（米）：POINT(经度, 纬度)；取件用寄件坐标 / 派件用收件坐标；无坐标返回 NULL -->
+    <sql id="distanceColumn">
+        <if test="params.lng != null and params.lng != '' and params.lat != null and params.lat != ''">
+            , ROUND(ST_Distance_Sphere(
+                POINT(CAST(#{params.lng} AS DECIMAL(12,6)), CAST(#{params.lat} AS DECIMAL(12,6))),
+                POINT(
+                    CASE WHEN tpd_.task_type = 1 THEN loc_.send_lng ELSE loc_.receive_lng END,
+                    CASE WHEN tpd_.task_type = 1 THEN loc_.send_lat ELSE loc_.receive_lat END
+                )
+            )) AS distanceMeters
+        </if>
+    </sql>
+
     <select id="findByPage" resultType="com.itxinfei.logistics.DTO.TaskPickupDispatchDTO"
             parameterType="com.itxinfei.logistics.DTO.AppCourierQueryDTO">
-        SELECT tpd_.* FROM work_pickup_dispatch_task tpd_
+        SELECT tpd_.*
+        <include refid="distanceColumn"/>
+        FROM work_pickup_dispatch_task tpd_
         LEFT JOIN oms_order o_
             ON tpd_.order_id = o_.id
         LEFT JOIN work_transport_order to_
             ON o_.id = to_.order_id
+        <include refid="orderLocationJoin"/>
         <where>
             tpd_.deleted = 0
             <if test="params.courierId != null and params.courierId != ''">
@@ -39,6 +72,38 @@
                 )
             </if>
         </where>
-        ORDER BY tpd_.create_time DESC
+        <choose>
+            <when test="params.sort == 'distance' and params.lng != null and params.lng != '' and params.lat != null and params.lat != ''">
+                ORDER BY (distanceMeters IS NULL) ASC, distanceMeters ASC, tpd_.create_time DESC
+            </when>
+            <otherwise>
+                ORDER BY tpd_.create_time DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <!-- 抢单池（DIS-01 / D-56）：同网点、待人工分配(3)、未绑定快递员、待执行(1)；不跨网点/不跨平台 -->
+    <select id="findGrabPool" resultType="com.itxinfei.logistics.DTO.TaskPickupDispatchDTO"
+            parameterType="com.itxinfei.logistics.DTO.AppCourierQueryDTO">
+        SELECT tpd_.*
+        <include refid="distanceColumn"/>
+        FROM work_pickup_dispatch_task tpd_
+        <include refid="orderLocationJoin"/>
+        WHERE tpd_.deleted = 0
+          AND tpd_.assigned_status = 3
+          AND tpd_.courier_id IS NULL
+          AND tpd_.status = 1
+          AND tpd_.org_id = #{params.orgId}
+        <if test="params.taskType != null">
+            AND tpd_.task_type = #{params.taskType}
+        </if>
+        <choose>
+            <when test="params.lng != null and params.lng != '' and params.lat != null and params.lat != ''">
+                ORDER BY (distanceMeters IS NULL) ASC, distanceMeters ASC, tpd_.create_time ASC
+            </when>
+            <otherwise>
+                ORDER BY tpd_.create_time ASC
+            </otherwise>
+        </choose>
     </select>
 </mapper>

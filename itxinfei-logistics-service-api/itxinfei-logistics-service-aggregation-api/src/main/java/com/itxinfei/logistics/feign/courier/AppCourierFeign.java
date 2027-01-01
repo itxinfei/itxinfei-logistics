@@ -22,4 +22,10 @@ public interface AppCourierFeign {
     @PostMapping("appCourier/page")
     PageResponse<TaskPickupDispatchDTO> findByPage(@RequestBody AppCourierQueryDTO dto);
 
+    /**
+     * 分页查询抢单池（DIS-01 / D-56：同网点待人工分配任务；orgId 必填）
+     */
+    @PostMapping("appCourier/grabPool")
+    PageResponse<TaskPickupDispatchDTO> grabPool(@RequestBody AppCourierQueryDTO dto);
+
 }

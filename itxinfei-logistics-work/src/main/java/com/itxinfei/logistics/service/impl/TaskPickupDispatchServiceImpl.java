@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.itxinfei.logistics.DTO.CourierRoutePointDTO;
 import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.DTO.TerminalRoutePlanPointDTO;
+import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import com.itxinfei.logistics.entity.TaskPickupDispatch;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskAssignedStatus;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskStatus;
@@ -48,6 +49,13 @@ public class TaskPickupDispatchServiceImpl
     /** 末端停靠点坐标解析（sys_org 经纬度）；失败降级为无坐标，不阻断路线查询 */
     @Autowired
     private OrgFeign orgFeign;
+
+    /** 抢单开关等配置读取（DynamicConfigService 约 30s 热生效，缺 key 回落默认值） */
+    @Autowired(required = false)
+    private DynamicConfigService dynamicConfigService;
+
+    /** 抢单池总开关：false 时关闭抢单入口与抢单动作，仅保留手动派 + 自动派兜底 */
+    private static final String CFG_GRAB_ENABLED = "pickup.grab.enabled";
 
     /**
      * 修改取派件任务（重写以接入状态流转校验，D7）
@@ -219,6 +227,78 @@ public class TaskPickupDispatchServiceImpl
             }
             return point;
         }).collect(Collectors.toList());
+    }
+
+    /**
+     * 抢单（DIS-01 / D-56）：同网点「待人工分配」任务由快递员自助抢领。
+     *
+     * <p>只处理兜底场景产生的任务（{@code assigned_status=3}，由自动派兜底找不到候选人时置位），
+     * 手动派与自动派兜底路径完全不受影响；更新用条件写防并发重复抢。</p>
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public TaskPickupDispatch grab(Long id, Long courierId, Long orgId) {
+        if (id == null) {
+            throw new IllegalArgumentException("任务ID不能为空");
+        }
+        if (courierId == null) {
+            throw new IllegalArgumentException("无法确定快递员身份");
+        }
+        if (orgId == null) {
+            throw new IllegalArgumentException("无法确定快递员所属网点，暂不能抢单");
+        }
+        if (!cfgBool(CFG_GRAB_ENABLED, true)) {
+            throw new IllegalArgumentException("抢单功能未开启");
+        }
+        TaskPickupDispatch task = getById(id);
+        if (task == null) {
+            throw new IllegalArgumentException("任务不存在或已删除");
+        }
+        if (!orgId.equals(task.getOrgId())) {
+            throw new IllegalArgumentException("该任务不属于您的网点，不可抢单");
+        }
+        if (task.getCourierId() != null
+                || !PickupDispatchTaskAssignedStatus.TO_BE_MANUAL_DISTRIBUTED.getCode().equals(task.getAssignedStatus())) {
+            throw new IllegalArgumentException("任务已被抢走或已指派");
+        }
+        if (!PickupDispatchTaskStatus.PENDING.getCode().equals(task.getStatus())) {
+            throw new IllegalArgumentException("任务已不是待执行状态，不可抢单");
+        }
+        LambdaUpdateWrapper<TaskPickupDispatch> update = new LambdaUpdateWrapper<TaskPickupDispatch>()
+                .eq(TaskPickupDispatch::getId, id)
+                .eq(TaskPickupDispatch::getAssignedStatus,
+                        PickupDispatchTaskAssignedStatus.TO_BE_MANUAL_DISTRIBUTED.getCode())
+                .isNull(TaskPickupDispatch::getCourierId)
+                .eq(TaskPickupDispatch::getStatus, PickupDispatchTaskStatus.PENDING.getCode())
+                .set(TaskPickupDispatch::getAssignedStatus, PickupDispatchTaskAssignedStatus.DISTRIBUTED.getCode())
+                .set(TaskPickupDispatch::getCourierId, courierId)
+                .set(TaskPickupDispatch::getUpdateTime, LocalDateTime.now());
+        if (baseMapper.update(null, update) <= 0) {
+            log.info("[抢单] 任务{}条件更新未命中（已被抢走/改派）: courierId={}, orgId={}", id, courierId, orgId);
+            throw new IllegalArgumentException("任务已被抢走或已指派");
+        }
+        task.setAssignedStatus(PickupDispatchTaskAssignedStatus.DISTRIBUTED.getCode());
+        task.setCourierId(courierId);
+        log.info("[抢单] 任务{}抢单成功: courierId={}, orgId={}", id, courierId, orgId);
+        return task;
+    }
+
+    /** 读布尔配置，失败或空回落默认值（与拆合单配置读取同口径） */
+    private boolean cfgBool(String key, boolean defaultValue) {
+        if (dynamicConfigService == null) {
+            return defaultValue;
+        }
+        try {
+            String value = dynamicConfigService.get(key, String.valueOf(defaultValue));
+            if (!StringUtils.hasText(value)) {
+                return defaultValue;
+            }
+            value = value.trim();
+            return "true".equalsIgnoreCase(value) || "1".equals(value);
+        } catch (Exception e) {
+            log.warn("[抢单] 读取配置 {} 失败，回落默认值 {}: {}", key, defaultValue, e.getMessage());
+            return defaultValue;
+        }
     }
 
     /**

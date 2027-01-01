@@ -30,7 +30,31 @@ export interface OrderExceptionRecord {
   handleResult?: string;
   handlerUser?: string;
   handleTime?: string;
+  /** 人工干预前订单状态（OrderStatus 1~12） */
+  fromStatus?: number;
+  /** 人工干预后订单状态（OrderStatus 1~12） */
+  toStatus?: number;
+  /** 人工干预原因 */
+  interveneReason?: string;
+  /** 人工干预操作人 */
+  interveneBy?: string;
+  /** 人工干预时间 */
+  interveneTime?: string;
   createTime?: string;
+}
+
+/** 状态机允许流转的目标状态（后端下发中文名，前端不硬编码状态数字） */
+export interface OrderTransitionOption {
+  code: number;
+  name: string;
+}
+
+/** 订单当前状态与可流转目标 */
+export interface AllowedTransitions {
+  orderId: string;
+  currentStatus: number;
+  currentStatusName: string;
+  allowed: OrderTransitionOption[];
 }
 
 /** 后端 IPage 分页结构（Result.data） */
@@ -74,6 +98,21 @@ const OrderExceptionAPI = {
       url: `${ORDER_EXCEPTION_BASE_URL}/page`,
       method: "get",
       params,
+    });
+  },
+  /** ORD-04：查询订单当前状态与允许流转的目标状态 */
+  allowedTransitions(orderId: string) {
+    return request<unknown, AllowedTransitions>({
+      url: `${ORDER_EXCEPTION_BASE_URL}/order/${orderId}/allowed-transitions`,
+      method: "get",
+    });
+  },
+  /** ORD-04：人工干预流转（状态机校验 + 原因/操作人留痕） */
+  intervene(id: string, targetStatus: number, reason: string) {
+    return request<unknown, OrderExceptionRecord>({
+      url: `${ORDER_EXCEPTION_BASE_URL}/${id}/intervene`,
+      method: "post",
+      params: { targetStatus, reason },
     });
   },
 };

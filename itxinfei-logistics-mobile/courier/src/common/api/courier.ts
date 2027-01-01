@@ -61,9 +61,17 @@ export function userProfile() {
 }
 
 // ============ 取派任务 ============
-// 任务分页：pagesize 全小写；返回 data.{items,counts}
+// 任务分页：pagesize 全小写；返回 data.{items,counts}；可选 lng/lat/sort=distance（DIS-01 距离与排序）
 export function pickupDispatchPage(params: any) {
   return get(BASE_URL + '/courier/pickupDispatch', params)
+}
+// 抢单池（DIS-01 / D-56）：只返回本网点「待人工分配」任务；快递员身份与网点取登录态，前端不传
+export function grabPool(params?: any) {
+  return get(BASE_URL + '/courier/grabPool', params)
+}
+// 抢单（DIS-01 / D-56）：并发冲突/已指派由后端返回业务错误码，请求层统一提示
+export function grabTask(id: string) {
+  return post(BASE_URL + '/courier/grab/' + encodeURIComponent(id))
 }
 export function taskDetail(id: string) {
   return get(BASE_URL + '/courier/detail', { id })

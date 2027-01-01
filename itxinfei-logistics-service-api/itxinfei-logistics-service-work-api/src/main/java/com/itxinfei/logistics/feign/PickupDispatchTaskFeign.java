@@ -3,6 +3,7 @@ package com.itxinfei.logistics.feign;
 import com.itxinfei.logistics.DTO.AutoDispatchResultDTO;
 import com.itxinfei.logistics.DTO.TaskPickupDispatchDTO;
 import com.itxinfei.logistics.common.utils.PageResponse;
+import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.fallback.PickupDispatchTaskFeignFallback;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.*;
@@ -76,4 +77,20 @@ public interface PickupDispatchTaskFeign {
      */
     @PostMapping("/pickup-dispatch-task/auto-assign")
     AutoDispatchResultDTO autoAssign(@RequestParam(value = "limit", required = false, defaultValue = "200") Integer limit);
+
+    /**
+     * 抢单（DIS-01 / D-56）：快递员抢领同网点「待人工分配」任务。
+     *
+     * <p>返回 {@code Result}：code=0 成功（data 为抢单后的任务）；code=400 业务拒绝
+     * （任务已被抢走/跨网点/非待人工分配/抢单开关关闭），msg 直接可展示给快递员。</p>
+     *
+     * @param id        任务id
+     * @param courierId 抢单快递员（由 BFF 从登录态取得，不接受前端传入）
+     * @param orgId     快递员所属网点（由 BFF 从登录态取得）
+     * @return Result（data=抢单后的 TaskPickupDispatchDTO）
+     */
+    @PostMapping("/pickup-dispatch-task/{id}/grab")
+    Result grabTask(@PathVariable("id") Long id,
+                    @RequestParam("courierId") Long courierId,
+                    @RequestParam("orgId") Long orgId);
 }

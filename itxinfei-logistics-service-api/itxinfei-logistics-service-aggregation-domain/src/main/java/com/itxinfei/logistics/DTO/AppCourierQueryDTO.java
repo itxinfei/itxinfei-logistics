@@ -19,4 +19,20 @@ public class AppCourierQueryDTO {
     private String date;
     @Schema(description = "快递员id")
     private String courierId;
+
+    /** 快递员当前定位经度（DIS-01 距离/排序用；不传则不算距离） */
+    @Schema(description = "快递员当前定位经度")
+    private String lng;
+
+    /** 快递员当前定位纬度（DIS-01 距离/排序用；不传则不算距离） */
+    @Schema(description = "快递员当前定位纬度")
+    private String lat;
+
+    /** 排序方式：distance=由近到远（须同时传 lng/lat）；其余按创建时间倒序 */
+    @Schema(description = "排序方式：distance=由近到远")
+    private String sort;
+
+    /** 抢单池范围：网点id（抢单池分页必填，只返回该网点「待人工分配」任务） */
+    @Schema(description = "抢单池网点id")
+    private Long orgId;
 }

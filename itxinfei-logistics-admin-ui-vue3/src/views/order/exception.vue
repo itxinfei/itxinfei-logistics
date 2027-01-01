@@ -70,8 +70,11 @@
                   {{ scope.row.handlerUser || "未处理" }}
                   <template v-if="scope.row.handleTime"><span class="handle-cell__time">{{ scope.row.handleTime }}</span></template>
                 </span>
-                <span class="handle-cell__result" :title="scope.row.handleResult || ''">
-                  {{ scope.row.handleResult || "-" }}
+                <span v-if="scope.row.fromStatus && scope.row.toStatus" class="handle-cell__flow">
+                  状态流转：{{ statusName(scope.row.fromStatus) }} → {{ statusName(scope.row.toStatus) }}
+                </span>
+                <span class="handle-cell__result" :title="scope.row.interveneReason || scope.row.handleResult || ''">
+                  {{ scope.row.interveneReason || scope.row.handleResult || "-" }}
                 </span>
               </div>
             </template>
@@ -153,16 +156,43 @@
         <el-descriptions-item label="订单号">{{ current?.orderId }}</el-descriptions-item>
         <el-descriptions-item label="异常类型">{{ typeLabel(current?.exceptionType) }}</el-descriptions-item>
         <el-descriptions-item label="异常描述">{{ current?.description }}</el-descriptions-item>
+        <el-descriptions-item label="当前订单状态">
+          <template v-if="transitionLoading">加载中...</template>
+          <template v-else-if="transitionError">加载失败，仅可记录处理</template>
+          <template v-else>{{ currentOrderStatusName || "-" }}</template>
+        </el-descriptions-item>
       </el-descriptions>
       <el-form label-width="90px" class="handle-form" @submit.prevent>
-        <el-form-item label="处理结果" required>
+        <el-form-item label="流转到">
+          <el-select
+            v-model="targetStatus"
+            class="w-full"
+            clearable
+            :disabled="transitionLoading || transitionError || allowedTargets.length === 0"
+            placeholder="不流转，仅记录处理"
+          >
+            <el-option
+              v-for="item in allowedTargets"
+              :key="item.code"
+              :value="item.code"
+              :label="item.name"
+            />
+          </el-select>
+          <div v-if="!transitionLoading && !transitionError && allowedTargets.length === 0" class="transition-tip">
+            当前状态无可流转目标，仅可记录处理结果
+          </div>
+          <div v-else-if="allowedTargets.length > 0" class="transition-tip">
+            仅可流转到状态机允许的下一状态，流转将同步修改订单状态并留痕
+          </div>
+        </el-form-item>
+        <el-form-item :label="targetStatus ? '干预原因' : '处理结果'" required>
           <el-input
             v-model="handleResult"
             type="textarea"
             :rows="4"
             maxlength="500"
             show-word-limit
-            placeholder="请填写处理结果（处理措施、责任归属、后续跟进等）"
+            :placeholder="targetStatus ? '请填写流转原因（必填，可审计）' : '请填写处理结果（处理措施、责任归属、后续跟进等）'"
           />
         </el-form-item>
       </el-form>
@@ -182,7 +212,9 @@ import OrderExceptionAPI, {
   OrderExceptionType,
   HandleStatus,
   type OrderExceptionRecord,
+  type OrderTransitionOption,
 } from "@/api/order-exception";
+import { OrderStatus } from "@/api/order";
 
 type TagType = "primary" | "success" | "info" | "warning" | "danger";
 
@@ -198,6 +230,24 @@ const typeLabel = (type?: number) =>
   EXCEPTION_TYPE_OPTIONS.find((item) => item.value === type)?.label ?? "其他";
 const typeTagType = (type?: number): TagType =>
   EXCEPTION_TYPE_OPTIONS.find((item) => item.value === type)?.type ?? "info";
+
+/** 订单状态中文名（仅用于展示历史干预记录；可流转目标由后端下发） */
+const ORDER_STATUS_LABELS: { value: OrderStatus; label: string }[] = [
+  { value: OrderStatus.PENDING_PICKUP, label: "待取件" },
+  { value: OrderStatus.PICKED_UP, label: "已取件" },
+  { value: OrderStatus.SELF_SHIPPED, label: "网点自寄" },
+  { value: OrderStatus.INBOUND, label: "网点入库" },
+  { value: OrderStatus.PENDING_LOADING, label: "待装车" },
+  { value: OrderStatus.TRANSPORTING, label: "运输中" },
+  { value: OrderStatus.OUTBOUND, label: "网点出库" },
+  { value: OrderStatus.PENDING_DELIVERY, label: "待派送" },
+  { value: OrderStatus.DELIVERING, label: "派送中" },
+  { value: OrderStatus.SIGNED, label: "已签收" },
+  { value: OrderStatus.REJECTED, label: "拒收" },
+  { value: OrderStatus.CANCELLED, label: "已取消" },
+];
+const statusName = (code?: number): string =>
+  ORDER_STATUS_LABELS.find((item) => item.value === code)?.label ?? (code ? String(code) : "-");
 
 /** 查询与列表状态 */
 const query = ref<{
@@ -300,23 +350,56 @@ async function submitRegister() {
 const handleVisible = ref(false);
 const current = ref<OrderExceptionRecord>();
 const handleResult = ref("");
+const targetStatus = ref<number | undefined>(undefined);
+const allowedTargets = ref<OrderTransitionOption[]>([]);
+const currentOrderStatusName = ref("");
+const transitionLoading = ref(false);
+const transitionError = ref(false);
+
+/** 查询订单当前状态与状态机允许流转的目标状态 */
+async function loadTransitions(orderId: string) {
+  transitionLoading.value = true;
+  transitionError.value = false;
+  allowedTargets.value = [];
+  currentOrderStatusName.value = "";
+  try {
+    const res = await OrderExceptionAPI.allowedTransitions(orderId);
+    allowedTargets.value = res?.allowed ?? [];
+    currentOrderStatusName.value = res?.currentStatusName ?? "";
+  } catch {
+    transitionError.value = true;
+  } finally {
+    transitionLoading.value = false;
+  }
+}
 
 function openHandle(row: OrderExceptionRecord) {
   current.value = row;
   handleResult.value = "";
+  targetStatus.value = undefined;
   handleVisible.value = true;
+  void loadTransitions(row.orderId);
 }
 
 async function submitHandle() {
   if (!handleResult.value.trim()) {
-    ElMessage.warning("请填写处理结果");
+    ElMessage.warning(targetStatus.value ? "请填写干预原因" : "请填写处理结果");
     return;
   }
   if (!current.value) return;
   submitting.value = true;
   try {
-    await OrderExceptionAPI.handle(current.value.id, handleResult.value.trim());
-    ElMessage.success("处理完成");
+    if (targetStatus.value) {
+      await OrderExceptionAPI.intervene(
+        current.value.id,
+        targetStatus.value,
+        handleResult.value.trim(),
+      );
+      ElMessage.success("流转成功");
+    } else {
+      await OrderExceptionAPI.handle(current.value.id, handleResult.value.trim());
+      ElMessage.success("处理完成");
+    }
     handleVisible.value = false;
     loadList();
   } catch {
@@ -389,6 +472,7 @@ onBeforeUnmount(() => unregisterScanHandler());
   text-align: left;
 
   &__who,
+  &__flow,
   &__result {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -400,6 +484,10 @@ onBeforeUnmount(() => unregisterScanHandler());
     color: var(--el-text-color-regular);
   }
 
+  &__flow {
+    color: var(--el-color-primary);
+  }
+
   &__time {
     margin-left: var(--space-2);
     color: var(--el-text-color-secondary);
@@ -408,5 +496,12 @@ onBeforeUnmount(() => unregisterScanHandler());
   &__result {
     color: var(--el-text-color-secondary);
   }
+}
+
+.transition-tip {
+  margin-top: var(--space-1);
+  font-size: var(--el-font-size-small);
+  color: var(--el-text-color-secondary);
+  line-height: 1.4;
 }
 </style>

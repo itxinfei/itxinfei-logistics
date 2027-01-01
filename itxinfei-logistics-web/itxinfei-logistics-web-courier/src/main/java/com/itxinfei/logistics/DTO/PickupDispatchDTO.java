@@ -98,6 +98,18 @@ public class PickupDispatchDTO implements Serializable {
     @Schema(description = "主键")
     private String id;
 
+    /**
+     * 距离（米，DIS-01）：快递员定位到任务地址的直线距离；无定位或无订单坐标时为 null
+     */
+    @Schema(description = "距离（米，直线距离）")
+    private Integer distanceMeters;
+
+    /**
+     * 预计时长（分钟，DIS-01）：直线距离 × 道路系数 ÷ 平均速度估算，界面展示「约 N 分钟」；无距离时为 null
+     */
+    @Schema(description = "预计时长（分钟，估算值）")
+    private Integer estimatedMinutes;
+
     public PickupDispatchDTO() {
 
     }
@@ -112,6 +124,8 @@ public class PickupDispatchDTO implements Serializable {
         }
         this.id = String.valueOf(item.getId());
         this.orderNumber = String.valueOf(item.getOrderId());
+        // DIS-01：聚合层按快递员定位算出的直线距离（米），无定位/无坐标时为 null
+        this.distanceMeters = item.getDistanceMeters();
         TransportOrderDTO tranOrder = tranOrderMap.get(item.getOrderId());
         this.tranOrderId = tranOrder != null ? String.valueOf(tranOrder.getId()) : "";
         this.taskType = item.getTaskType();
