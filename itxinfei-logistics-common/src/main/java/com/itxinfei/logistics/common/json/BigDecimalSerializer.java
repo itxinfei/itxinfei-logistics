@@ -40,7 +40,10 @@ public class BigDecimalSerializer extends ValueSerializer<BigDecimal> {
                 }
                 return bigDecimalSerializer;
             }
-            return serializerProvider.findValueSerializer(beanProperty.getType());
+            // 属性声明类型不是 BigDecimal（典型场景：Map<String,Object> / List<Object> 里的 BigDecimal 值）：
+            // 必须返回 BigDecimal 序列化器本身。此前返回 findValueSerializer(beanProperty.getType()) 会拿到
+            // 外层容器（如 Map）的序列化器，Jackson 用它去序列化 BigDecimal 直接 ClassCastException。
+            return new BigDecimalSerializer();
         }
         // 修改点：Map 值/根级序列化无 BeanProperty 上下文，必须返回可正常输出的默认序列化器；
         // 原实现返回 findNullValueSerializer 会把【非空】BigDecimal 写成 null

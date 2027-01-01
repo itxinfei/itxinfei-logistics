@@ -75,6 +75,27 @@ class BigDecimalJsonTest {
         assertFalse(json.contains("null"), json);
     }
 
+    /** Bean 属性为 Map&lt;String,Object&gt;，值里含 BigDecimal：回归 createContextual 误用外层属性类型 */
+    static class MapHolder {
+        public Map<String, Object> detail = new LinkedHashMap<>();
+
+        public MapHolder() {
+        }
+    }
+
+    @Test
+    @DisplayName("Map<String,Object> 属性值含 BigDecimal 正常输出（不被当成 Map 强转）")
+    void testMapObjectPropertyWithBigDecimalValue() throws Exception {
+        MapHolder holder = new MapHolder();
+        holder.detail.put("priceBasis", "RULE");
+        holder.detail.put("amount", new BigDecimal("44.00"));
+        holder.detail.put("totalWeight", new BigDecimal("5"));
+        String json = mapperWithBigdecimalModule().writeValueAsString(holder);
+        assertTrue(json.contains("\"priceBasis\":\"RULE\""), json);
+        assertTrue(json.contains("\"amount\":\"44.00\""), json);
+        assertTrue(json.contains("\"totalWeight\":\"5.00\""), json);
+    }
+
     @Test
     @DisplayName("反序列化剥离千分位逗号")
     void testDeserializeStripsComma() throws Exception {

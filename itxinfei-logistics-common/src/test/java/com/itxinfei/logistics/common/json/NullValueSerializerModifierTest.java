@@ -46,6 +46,44 @@ class NullValueSerializerModifierTest {
     }
 
     @Test
+    @DisplayName("Map 非空值含 BigDecimal 等非字符串值也能正常序列化")
+    void mapWithNonStringValues() throws Exception {
+        Bean bean = new Bean();
+        bean.map = new java.util.LinkedHashMap<>();
+        bean.map.put("priceBasis", "RULE");
+        bean.map.put("amount", new java.math.BigDecimal("44.00"));
+
+        JsonNode node = mapper().valueToTree(bean);
+        assertEquals("RULE", node.get("map").get("priceBasis").asString());
+        assertEquals("44.00", node.get("map").get("amount").asString());
+    }
+
+    @Test
+    @DisplayName("getter 暴露的 Map 属性含 BigDecimal 也能正常序列化")
+    void getterMapWithBigDecimal() throws Exception {
+        GetterBean bean = new GetterBean();
+        bean.setMap(new java.util.LinkedHashMap<>());
+        bean.getMap().put("priceBasis", "RULE");
+        bean.getMap().put("amount", new java.math.BigDecimal("44.00"));
+
+        JsonNode node = mapper().valueToTree(bean);
+        assertEquals("RULE", node.get("map").get("priceBasis").asString());
+        assertEquals("44.00", node.get("map").get("amount").asString());
+    }
+
+    static class GetterBean {
+        private Map<String, Object> map;
+
+        public Map<String, Object> getMap() {
+            return map;
+        }
+
+        public void setMap(Map<String, Object> map) {
+            this.map = map;
+        }
+    }
+
+    @Test
     @DisplayName("非空值不受影响")
     void nonNullValuesUnaffected() throws Exception {
         Bean bean = new Bean();
