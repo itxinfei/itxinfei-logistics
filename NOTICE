@@ -1,10 +1,14 @@
 心飞物流（itxinfei-logistics）
-Copyright 2026 itxinfei
+Copyright 2026 itxinfei（心飞为你飞）
 
 本产品依据 GNU Affero General Public License v3.0（AGPL-3.0，另有商业双许可，见 LICENSE-COMMERCIAL.md） 授权，许可证全文见仓库根目录 LICENSE 文件。
 
 上游来源：
 
 本项目包含源自 品达 的代码 / 设计元素。该部分原始著作权归原作者所有，许可以其上游发布时附带的许可证为准（原始许可尚待核实）；本仓 LICENSE 仅覆盖我方改写与新增部分，不构成对上游代码的再许可。
+
+字体：
+
+itxinfei-logistics-admin-ui-vue3/src/views/bigscreen/assets/fonts/ 下的 YouSheBiaoTiHei.woff / .woff2 为「优设标题黑」字体文件，由优设（uisdc.com）发布，官方发布口径为免费可商用；字体版权与商标归优设所有，本仓按该口径使用并在此声明来源。docs/demo/admin/fonts/ 下的同名副本随构建产物分发，归属相同。
 
 本 NOTICE 仅出于归属声明目的而提供，不替代、也不修改任何第三方的许可条款。
