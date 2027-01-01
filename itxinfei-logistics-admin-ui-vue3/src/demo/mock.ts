@@ -617,6 +617,253 @@ function estimateAmount(payload: any, distance: number): number {
   return Math.round((base + weight * unit) * 100) / 100;
 }
 
+/* ==================== 配载方案演示数据（POD-07 零担拼车运费分摊） ==================== */
+
+/** 演示清单行：件数/重量/体积齐全，已装＝计划（两个方案分别处于「装车中」「已卸车」） */
+function demoLoadPlanOrders(
+  specs: Array<{ orderId: string; transportOrderId: string; cargo: string; qty: number; weight: number; volume: number }>
+): Array<Record<string, unknown>> {
+  return specs.map((spec, index) => ({
+    loadSeq: index + 1,
+    orderId: spec.orderId,
+    transportOrderId: spec.transportOrderId,
+    cargoName: spec.cargo,
+    plannedQuantity: spec.qty,
+    plannedWeight: spec.weight,
+    plannedVolume: spec.volume,
+    loadedQuantity: spec.qty,
+    loadedWeight: spec.weight,
+    loadedVolume: spec.volume,
+    loadStatus: 1,
+    unloadStatus: 1,
+  }));
+}
+
+const DEMO_LOAD_PLANS: Array<Record<string, any>> = [
+  {
+    id: "LP20270101001",
+    planNo: "LP20270101001",
+    taskId: "T20270101008",
+    status: 3,
+    source: 2,
+    transportLineName: "武汉→广州",
+    tripsName: "武汉→广州 早班",
+    licensePlate: "鄂A·D1234",
+    truckTypeName: "9.6米高栏",
+    driverName: "张伟",
+    startOrgName: "武汉东西湖网点",
+    endOrgName: "广州白云网点",
+    plannedQuantity: 25,
+    plannedWeight: 1240,
+    plannedVolume: 5.1,
+    loadedQuantity: 25,
+    loadedWeight: 1240,
+    loadedVolume: 5.1,
+    weightUtilization: 62,
+    volumeUtilization: 51.5,
+    loadingStatus: 2,
+    sealNo: "",
+    planDepartureTime: "2027-01-01T08:30:00",
+    createTime: "2026-12-31 18:20:00",
+    orders: demoLoadPlanOrders([
+      { orderId: "100238", transportOrderId: "TO20261231001", cargo: "五金配件", qty: 12, weight: 620, volume: 2.4 },
+      { orderId: "100241", transportOrderId: "TO20261231002", cargo: "包装纸箱", qty: 8, weight: 380, volume: 1.6 },
+      { orderId: "100244", transportOrderId: "TO20261231003", cargo: "小家电", qty: 5, weight: 240, volume: 1.1 },
+    ]),
+  },
+  {
+    id: "LP20261231007",
+    planNo: "LP20261231007",
+    taskId: "T20261231112",
+    status: 5,
+    source: 1,
+    transportLineName: "武汉→长沙",
+    tripsName: "武汉→长沙 午班",
+    licensePlate: "鄂A·F6620",
+    truckTypeName: "4.2米厢车",
+    driverName: "李强",
+    startOrgName: "武汉江夏网点",
+    endOrgName: "长沙雨花网点",
+    plannedQuantity: 14,
+    plannedWeight: 860,
+    plannedVolume: 3.4,
+    loadedQuantity: 14,
+    loadedWeight: 900,
+    loadedVolume: 3.4,
+    weightUtilization: 45,
+    volumeUtilization: 41,
+    loadingStatus: 2,
+    sealNo: "SEAL20261231B",
+    planDepartureTime: "2026-12-31T13:00:00",
+    createTime: "2026-12-31 10:05:00",
+    orders: demoLoadPlanOrders([
+      { orderId: "100212", transportOrderId: "TO20261231011", cargo: "服装辅料", qty: 9, weight: 400, volume: 1.9 },
+      { orderId: "100215", transportOrderId: "TO20261231012", cargo: "办公耗材", qty: 5, weight: 500, volume: 1.5 },
+    ]),
+  },
+];
+
+/** 演示运维态：已确认的分摊结果（按方案ID存内存，刷新即重置） */
+const demoFreightSaved: Record<string, Record<string, any>> = {};
+
+/** 演示运维态：整车多点装卸的停靠序列（按方案ID存内存，刷新即重置） */
+const demoStopsSaved: Record<string, Array<Record<string, any>>> = {};
+
+/** 演示：按起止网点生成一装一卸（与 WORK 同口径：装点 seq1、卸点 seq2，全部订单挂点） */
+function demoGenerateStops(plan: Record<string, any>): Array<Record<string, any>> {
+  const orders = (plan.orders ?? []).filter((row: any) => row.orderId);
+  const items = (action: number) =>
+    orders.map((row: any) => ({
+      orderId: row.orderId,
+      transportOrderId: row.transportOrderId,
+      cargoName: row.cargoName,
+      action,
+      actionText: action === 1 ? "装货" : "卸货",
+      quantity: row.plannedQuantity,
+      weight: row.plannedWeight,
+      volume: row.plannedVolume,
+    }));
+  return [
+    {
+      id: `${plan.id}-S1`,
+      seq: 1,
+      stopType: 1,
+      stopTypeText: "装货",
+      orgId: plan.startOrgId,
+      orgName: plan.startOrgName,
+      planArriveTime: plan.planDepartureTime,
+      status: 0,
+      statusText: "待执行",
+      items: items(1),
+    },
+    {
+      id: `${plan.id}-S2`,
+      seq: 2,
+      stopType: 2,
+      stopTypeText: "卸货",
+      orgId: plan.endOrgId,
+      orgName: plan.endOrgName,
+      status: 0,
+      statusText: "待执行",
+      items: items(2),
+    },
+  ];
+}
+
+/** 演示：停靠序列视图组装（完成度、当前站、各站装卸量、已完成合计） */
+function demoStopsView(plan: Record<string, any>, stops: Array<Record<string, any>>) {
+  const rows: Array<Record<string, any>> = stops.map((stop) => {
+    const items = stop.items ?? [];
+    const loadRows = items.filter((item: any) => Number(item.action) === 1);
+    const unloadRows = items.filter((item: any) => Number(item.action) === 2);
+    const sum = (list: Array<any>, key: string) => list.reduce((acc, item) => acc + Number(item[key] ?? 0), 0);
+    return {
+      ...stop,
+      itemCount: items.length,
+      loadQuantity: sum(loadRows, "quantity"),
+      loadWeight: sum(loadRows, "weight"),
+      loadVolume: sum(loadRows, "volume"),
+      unloadQuantity: sum(unloadRows, "quantity"),
+    };
+  });
+  const done = rows.filter((stop) => Number(stop.status) === 2);
+  const skipped = rows.filter((stop) => Number(stop.status) === 3);
+  const current = rows.find((stop) => Number(stop.status) === 0 || Number(stop.status) === 1);
+  return {
+    planId: plan.id,
+    planNo: plan.planNo,
+    planStatus: plan.status,
+    startOrgId: plan.startOrgId,
+    endOrgId: plan.endOrgId,
+    allowableLoad: plan.allowableLoad,
+    allowableVolume: plan.allowableVolume,
+    stops: rows,
+    totalStops: rows.length,
+    stopsEmpty: rows.length === 0,
+    doneCount: done.length,
+    skippedCount: skipped.length,
+    pendingCount: rows.length - done.length - skipped.length,
+    currentSeq: current?.seq ?? null,
+    allFinished: rows.length > 0 && done.length + skipped.length === rows.length,
+    loadedQuantity: done.reduce((acc, stop) => acc + Number(stop.loadQuantity ?? 0), 0),
+    loadedWeight: done.reduce((acc, stop) => acc + Number(stop.loadWeight ?? 0), 0),
+    loadedVolume: done.reduce((acc, stop) => acc + Number(stop.loadVolume ?? 0), 0),
+    unloadedQuantity: done.reduce((acc, stop) => acc + Number(stop.unloadQuantity ?? 0), 0),
+  };
+}
+
+/** 最大余数法拆分（与后端 CostAllocationCalculator 同口径：末单吸收尾差） */
+function splitFreightCents(totalCents: number, ratios: number[]): number[] {
+  const raw = ratios.map((r) => totalCents * r);
+  const out = raw.map((v) => Math.floor(v));
+  let left = totalCents - out.reduce((sum, v) => sum + v, 0);
+  const byFraction = raw
+    .map((v, i) => ({ i, frac: v - Math.floor(v) }))
+    .sort((a, b) => b.frac - a.frac);
+  for (const entry of byFraction) {
+    if (left <= 0) break;
+    out[entry.i] += 1;
+    left -= 1;
+  }
+  let cursor = 0;
+  while (left > 0 && out.length > 0) {
+    out[cursor % out.length] += 1;
+    cursor += 1;
+    left -= 1;
+  }
+  return out;
+}
+
+/** 演示分摊：与 WORK 侧同口径（已装优先、计划回落，缺数据降级均摊） */
+function demoAllocateFreight(plan: Record<string, any>, totalFreight: number, strategy: string) {
+  const rows: Array<Record<string, any>> = (plan.orders ?? []).filter((row: any) => row.orderId);
+  const metricOf = (row: any): number | null => {
+    const pick = (loaded: unknown, planned: unknown) => {
+      const l = Number(loaded ?? 0);
+      if (l > 0) return l;
+      const p = Number(planned ?? 0);
+      return p > 0 ? p : 0;
+    };
+    if (strategy === "QUANTITY") return pick(row.loadedQuantity, row.plannedQuantity) || null;
+    if (strategy === "VOLUME") return pick(row.loadedVolume, row.plannedVolume) || null;
+    if (strategy === "WEIGHT") return pick(row.loadedWeight, row.plannedWeight) || null;
+    return null;
+  };
+  const weights: Array<number | null> = rows.map(metricOf);
+  const basisTotal = weights.reduce<number>((sum, w) => sum + (w ?? 0), 0);
+  const degraded = strategy === "EQUAL" || weights.some((w) => w == null) || basisTotal <= 0;
+  const effective = degraded ? "EQUAL" : strategy;
+  const ratios = degraded
+    ? rows.map(() => 1 / rows.length)
+    : weights.map((w) => (w as number) / basisTotal);
+  const cents = splitFreightCents(Math.round(totalFreight * 100), ratios);
+
+  const items = rows.map((row: any, i: number) => ({
+    orderId: row.orderId,
+    transportOrderId: row.transportOrderId,
+    basisValue: degraded ? null : weights[i],
+    shareRatio: Math.round(ratios[i] * 1_000_000) / 1_000_000,
+    shareAmount: cents[i] / 100,
+    strategy: effective,
+    degraded: degraded ? 1 : 0,
+    degradeReason: degraded ? "权重数据缺失或全为 0，已降级均摊" : null,
+  }));
+
+  return {
+    planId: plan.id,
+    requestedStrategy: strategy,
+    strategy: effective,
+    degraded,
+    degradeReason: degraded ? "权重数据缺失或全为 0，已降级均摊，可改按件数/重量/体积中已有数据的口径再试" : null,
+    totalFreight,
+    basisTotal: degraded ? null : basisTotal,
+    orderCount: items.length,
+    skipped: (plan.orders?.length ?? 0) - rows.length,
+    allocatedSum: items.reduce((sum, item) => sum + item.shareAmount, 0),
+    items,
+  };
+}
+
 /** 新建订单：生成单号、补全地址名称、按地址判断同城/城际，然后落库 */
 function createOrder(payload: any): any {
   const state = getState();
@@ -3026,6 +3273,120 @@ export function resolveDemo(config: any): DemoHit {
         { id: 3, name: "广州转运中心", type: 3, arriveTime: "2026-12-01 06:10:00", leaveTime: "", status: 1 },
       ],
     };
+  }
+  // ===== 配载方案（POD-07）：分页 / 详情 / 运费分摊读写 =====
+  if (url.endsWith("/api/manager/dispatch/load-plan/page")) {
+    return {
+      data: { items: DEMO_LOAD_PLANS, counts: DEMO_LOAD_PLANS.length, pages: 1, page: 1, pagesize: 10 },
+    };
+  }
+  // ===== 配载方案（FTL-01）：整车多点装卸的停靠序列读写与现场打卡 =====
+  const lpStopActionMatch = url.match(
+    /\/api\/manager\/dispatch\/load-plan\/([^/]+)\/stops\/([^/]+)\/(arrive|complete|skip)(?:\?\S*)?$/
+  );
+  if (lpStopActionMatch) {
+    const planId = lpStopActionMatch[1];
+    const stopId = lpStopActionMatch[2];
+    const action = lpStopActionMatch[3];
+    const plan = DEMO_LOAD_PLANS.find((item) => item.id === planId);
+    const stops = demoStopsSaved[planId];
+    if (!plan || !stops) {
+      return { data: { planId, stops: [], totalStops: 0, stopsEmpty: true } };
+    }
+    const target = stops.find((stop) => String(stop.id) === stopId);
+    if (target) {
+      const now = new Date().toISOString().slice(0, 19);
+      if (action === "arrive") {
+        target.status = 1;
+        target.statusText = "已到达";
+        target.actualArriveTime = now;
+      } else if (action === "complete") {
+        target.status = 2;
+        target.statusText = "已完成";
+        target.actualArriveTime = target.actualArriveTime ?? now;
+        target.actualLeaveTime = now;
+      } else {
+        target.status = 3;
+        target.statusText = "已跳过";
+        target.skipReason = String(config.params?.reason ?? "演示跳过");
+        target.actualLeaveTime = now;
+      }
+    }
+    return { data: demoStopsView(plan, stops), persisted: true };
+  }
+
+  const lpStopsMatch = url.match(/\/api\/manager\/dispatch\/load-plan\/([^/]+)\/stops(\/generate)?(?:\?\S*)?$/);
+  if (lpStopsMatch) {
+    const planId = lpStopsMatch[1];
+    const plan = DEMO_LOAD_PLANS.find((item) => item.id === planId);
+    if (!plan) {
+      return { data: { planId, stops: [], totalStops: 0, stopsEmpty: true } };
+    }
+    if (method === "get") {
+      return { data: demoStopsView(plan, demoStopsSaved[planId] ?? []) };
+    }
+    if (lpStopsMatch[2]) {
+      demoStopsSaved[planId] = demoGenerateStops(plan);
+      return { data: demoStopsView(plan, demoStopsSaved[planId]), persisted: true };
+    }
+    const payload = bodyOf(config);
+    const stops = (payload?.stops ?? []).map((stop: any, index: number) => ({
+      id: `${planId}-S${index + 1}`,
+      seq: index + 1,
+      stopType: Number(stop.stopType ?? 1),
+      stopTypeText: Number(stop.stopType) === 2 ? "卸货" : Number(stop.stopType) === 3 ? "装卸" : "装货",
+      orgId: stop.orgId,
+      orgName: stop.orgName,
+      address: stop.address,
+      contactName: stop.contactName,
+      contactPhone: stop.contactPhone,
+      planArriveTime: stop.planArriveTime,
+      status: 0,
+      statusText: "待执行",
+      remark: stop.remark,
+      items: (stop.items ?? []).map((item: any) => ({
+        ...item,
+        actionText: Number(item.action) === 1 ? "装货" : "卸货",
+      })),
+    }));
+    demoStopsSaved[planId] = stops;
+    return { data: demoStopsView(plan, stops), persisted: true };
+  }
+
+  const lpFreightMatch = url.match(/\/api\/manager\/dispatch\/load-plan\/([^/]+)\/freight(?:\/preview)?$/);
+  if (lpFreightMatch) {
+    const planId = lpFreightMatch[1];
+    const plan = DEMO_LOAD_PLANS.find((item) => item.id === planId);
+    if (!plan) {
+      return { data: { planId, items: [] } };
+    }
+    if (method === "get") {
+      return { data: demoFreightSaved[planId] ?? { planId, items: [] } };
+    }
+    const payload = bodyOf(config);
+    // 演示不做错误路径：负数由前端拦下，这里统一收敛到非负
+    const totalFreight = Math.max(0, Number(payload?.totalFreight ?? 0) || 0);
+    const strategy = String(payload?.strategy ?? "WEIGHT").toUpperCase();
+    const result = demoAllocateFreight(plan, totalFreight, strategy);
+    if (url.endsWith("/preview")) {
+      return { data: { ...result, preview: true } };
+    }
+    const batchNo = `POD07-${Date.now()}`;
+    const saved = {
+      ...result,
+      preview: false,
+      batchNo,
+      items: result.items.map((item) => ({ ...item, batchNo })),
+    };
+    demoFreightSaved[planId] = saved;
+    return { data: saved, persisted: true };
+  }
+  const lpDetailMatch = url.match(/\/api\/manager\/dispatch\/load-plan\/([^/]+)$/);
+  if (lpDetailMatch && method === "get") {
+    const plan = DEMO_LOAD_PLANS.find((item) => item.id === lpDetailMatch[1]);
+    if (plan) {
+      return { data: plan };
+    }
   }
   if (/\/api\/manager\/dispatch\/load-plan\/task\//.test(url)) {
     return {

@@ -3,16 +3,19 @@ package com.itxinfei.logistics.feign;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.DTO.LoadPlanAdjustDTO;
 import com.itxinfei.logistics.DTO.LoadPlanConfirmDTO;
+import com.itxinfei.logistics.DTO.LoadPlanFreightDTO;
 import com.itxinfei.logistics.DTO.LoadPlanQueryDTO;
 import com.itxinfei.logistics.DTO.LoadPlanReassignDTO;
 import com.itxinfei.logistics.DTO.LoadPlanScanDTO;
 import com.itxinfei.logistics.DTO.LoadPlanSealDTO;
+import com.itxinfei.logistics.DTO.LoadPlanStopSaveDTO;
 import com.itxinfei.logistics.feign.fallback.LoadPlanFeignFallback;
 import io.swagger.v3.oas.annotations.Hidden;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
@@ -92,6 +95,46 @@ public interface LoadPlanFeign {
      */
     @PostMapping("/{id}/reassign")
     Result reassign(@PathVariable("id") Long id, @RequestBody LoadPlanReassignDTO dto);
+
+    /** POD-07 运费分摊试算（不落库） */
+    @PostMapping("/{id}/freight/preview")
+    Result freightPreview(@PathVariable("id") Long id, @RequestBody LoadPlanFreightDTO dto);
+
+    /** POD-07 运费分摊确认（软删旧批次 + 落新批次，幂等覆盖） */
+    @PostMapping("/{id}/freight")
+    Result freightAllocate(@PathVariable("id") Long id, @RequestBody LoadPlanFreightDTO dto);
+
+    /** POD-07 查该方案当前运费分摊明细 */
+    @GetMapping("/{id}/freight")
+    Result freightList(@PathVariable("id") Long id);
+
+    // ==================== FTL-01 整车多点装卸 ====================
+
+    /** 查停靠序列（含每点明细、当前应执行点、完成度） */
+    @GetMapping("/{planId}/stops")
+    Result stopList(@PathVariable("planId") Long planId);
+
+    /** 生成初始停靠序列（一装一卸，全部订单挂点；已有未打卡序列需 overwrite=true） */
+    @PostMapping("/{planId}/stops/generate")
+    Result stopGenerate(@PathVariable("planId") Long planId,
+                        @RequestParam(value = "overwrite", required = false, defaultValue = "false") boolean overwrite);
+
+    /** 全量保存停靠序列（重排 + 明细重建） */
+    @PutMapping("/{planId}/stops")
+    Result stopSave(@PathVariable("planId") Long planId, @RequestBody LoadPlanStopSaveDTO dto);
+
+    /** 到达打卡：待执行 → 已到达 */
+    @PostMapping("/{planId}/stops/{stopId}/arrive")
+    Result stopArrive(@PathVariable("planId") Long planId, @PathVariable("stopId") Long stopId);
+
+    /** 完成打卡：按顺序执行，回写方案装载/卸货汇总 */
+    @PostMapping("/{planId}/stops/{stopId}/complete")
+    Result stopComplete(@PathVariable("planId") Long planId, @PathVariable("stopId") Long stopId);
+
+    /** 跳过停靠点（须填原因） */
+    @PostMapping("/{planId}/stops/{stopId}/skip")
+    Result stopSkip(@PathVariable("planId") Long planId, @PathVariable("stopId") Long stopId,
+                    @RequestParam(value = "reason", required = false) String reason);
 
     /**
      * 受影响可改派任务查询（《85》批 16 自动改派编排用，内部端点无身份校验）。

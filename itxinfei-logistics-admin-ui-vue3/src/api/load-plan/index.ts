@@ -257,6 +257,27 @@ export interface ReassignPendingTask {
   orderIds?: string[];
 }
 
+/**
+ * 车辆/司机状态联动预览（CAP-02 / C14b 第 10 步）。
+ * 与 ReassignPendingTask 配合，构成「源头状态 → 事件 → 挂起 → 改派」闭环。
+ */
+export interface StatusLinkageItem {
+  /** 档案主键 id（车辆 base_truck.id / 司机 base_truck_driver.id） */
+  id: string;
+  /** 展示名（车牌 / 司机姓名） */
+  name: string;
+  /** 司机关联账号 id */
+  userId?: string;
+}
+
+/** 状态联动聚合结果 */
+export interface StatusLinkageVO {
+  /** 故障中的车辆（fault=1） */
+  faultTrucks: StatusLinkageItem[];
+  /** 离岗中的司机（duty_status=0） */
+  offDutyDrivers: StatusLinkageItem[];
+}
+
 /** 方案分页查询条件 */
 export interface LoadPlanQuery {
   page?: number;
@@ -287,8 +308,166 @@ export interface LoadPlanResult<T = unknown> {
   data: T;
 }
 
+/** 运费分摊策略（POD-07 零担拼车拆分口径） */
+export enum FreightShareStrategy {
+  /** 按件数 */
+  QUANTITY = "QUANTITY",
+  /** 按重量（默认，零担计费主口径） */
+  WEIGHT = "WEIGHT",
+  /** 按体积 */
+  VOLUME = "VOLUME",
+  /** 均摊（兜底/降级） */
+  EQUAL = "EQUAL",
+}
+
+/** 运费分摊入参：整车运费总额 + 拆分口径 */
+export interface LoadPlanFreightParams {
+  /** 整车运费总额（元），必填且不得为负 */
+  totalFreight: number;
+  /** 拆分口径，留空后端按 WEIGHT */
+  strategy?: FreightShareStrategy;
+}
+
+/** 运费分摊明细行 */
+export interface LoadPlanFreightItem {
+  orderId?: string;
+  transportOrderId?: string;
+  /** 本单权重原始值（件数/重量kg/体积m³）；降级均摊时为空 */
+  basisValue?: number;
+  /** 分摊比例 0~1 */
+  shareRatio?: number;
+  /** 分摊运费（元） */
+  shareAmount?: number;
+  strategy?: string;
+  /** 1 表示缺数据降级为均摊 */
+  degraded?: number;
+  degradeReason?: string;
+  batchNo?: string;
+}
+
+/** 运费分摊结果（试算与落库同结构，preview=true 表示未落库） */
+export interface LoadPlanFreightView {
+  planId?: string;
+  requestedStrategy?: string;
+  strategy?: string;
+  degraded?: boolean;
+  degradeReason?: string;
+  totalFreight?: number;
+  basisTotal?: number;
+  orderCount?: number;
+  /** 无客户订单号、未参与拆分的清单行数 */
+  skipped?: number;
+  allocatedSum?: number;
+  batchNo?: string;
+  preview?: boolean;
+  items?: LoadPlanFreightItem[];
+}
+
+/** 停靠点类型（FTL-01 整车多点装卸） */
+export enum LoadPlanStopType {
+  /** 装货点 */
+  PICKUP = 1,
+  /** 卸货点 */
+  DELIVERY = 2,
+  /** 同点装卸 */
+  BOTH = 3,
+}
+
+/** 停靠点状态 */
+export enum LoadPlanStopStatus {
+  /** 待执行 */
+  PENDING = 0,
+  /** 已到达 */
+  ARRIVED = 1,
+  /** 已完成 */
+  DONE = 2,
+  /** 已跳过 */
+  SKIPPED = 3,
+}
+
+/** 停靠点装卸明细（action：1装货 2卸货） */
+export interface LoadPlanStopItem {
+  orderId?: string;
+  transportOrderId?: string;
+  cargoName?: string;
+  action?: number;
+  actionText?: string;
+  quantity?: number;
+  weight?: number;
+  volume?: number;
+}
+
+/** 停靠点（后端视图，含该点明细与件重体汇总） */
+export interface LoadPlanStop {
+  id?: string;
+  seq?: number;
+  stopType?: number;
+  stopTypeText?: string;
+  orgId?: string;
+  orgName?: string;
+  address?: string;
+  contactName?: string;
+  contactPhone?: string;
+  planArriveTime?: string;
+  actualArriveTime?: string;
+  actualLeaveTime?: string;
+  status?: number;
+  statusText?: string;
+  skipReason?: string;
+  remark?: string;
+  items?: LoadPlanStopItem[];
+  itemCount?: number;
+  loadQuantity?: number;
+  loadWeight?: number;
+  loadVolume?: number;
+  unloadQuantity?: number;
+}
+
+/** 停靠序列视图（一趟车一条序列） */
+export interface LoadPlanStopView {
+  planId?: string;
+  planNo?: string;
+  planStatus?: number;
+  startOrgId?: string;
+  endOrgId?: string;
+  allowableLoad?: number;
+  allowableVolume?: number;
+  stops?: LoadPlanStop[];
+  totalStops?: number;
+  stopsEmpty?: boolean;
+  doneCount?: number;
+  skippedCount?: number;
+  pendingCount?: number;
+  /** 当前应执行的停靠顺序（第一个未终态点），全部终态时为空 */
+  currentSeq?: number;
+  allFinished?: boolean;
+  loadedQuantity?: number;
+  loadedWeight?: number;
+  loadedVolume?: number;
+  unloadedQuantity?: number;
+}
+
+/** 停靠点保存入参（整批覆盖：按数组顺序落 seq 1..N） */
+export interface LoadPlanStopSaveItem {
+  stopType: number;
+  orgId?: string;
+  orgName?: string;
+  address?: string;
+  contactName?: string;
+  contactPhone?: string;
+  planArriveTime?: string;
+  remark?: string;
+  items: Array<{
+    orderId: string;
+    transportOrderId?: string;
+    action: number;
+    quantity?: number;
+    weight?: number;
+    volume?: number;
+  }>;
+}
+
 const LoadPlanAPI = {
-  /** 配载预览（不落库） */
   preview(data: LoadPlanPreviewParams) {
     return request<unknown, LoadPlanPreview>({
       url: `${LOAD_PLAN_BASE_URL}/preview`,
@@ -408,6 +587,14 @@ const LoadPlanAPI = {
     });
   },
 
+  /** 车辆/司机状态联动预览（CAP-02）：故障车辆与离岗司机名单，上游不可用时降级为空数组 */
+  statusLinkage() {
+    return request<unknown, StatusLinkageVO>({
+      url: `${LOAD_PLAN_BASE_URL}/status-linkage`,
+      method: "get",
+    });
+  },
+
   /**
    * 人工改派（换车／换人）。与 adjust 的分工：adjust 只用于未配载完成前的常规调整，
    * 本接口面向「车/人异常」场景——含已装车与在途任务，由调度填明原因码后强制改绑。
@@ -417,6 +604,88 @@ const LoadPlanAPI = {
       url: `${LOAD_PLAN_BASE_URL}/${id}/reassign`,
       method: "post",
       data,
+    });
+  },
+
+  /** 运费分摊试算（POD-07，不落库；降级信息在 degraded/degradeReason） */
+  freightPreview(id: string, data: LoadPlanFreightParams) {
+    return request<unknown, LoadPlanFreightView>({
+      url: `${LOAD_PLAN_BASE_URL}/${id}/freight/preview`,
+      method: "post",
+      data,
+    });
+  },
+
+  /** 运费分摊确认（幂等覆盖：软删旧批次后落新批次，复称后可重算） */
+  freightAllocate(id: string, data: LoadPlanFreightParams) {
+    return request<unknown, LoadPlanFreightView>({
+      url: `${LOAD_PLAN_BASE_URL}/${id}/freight`,
+      method: "post",
+      data,
+    });
+  },
+
+  /** 查该方案当前运费分摊明细（未分摊时 items 为空数组） */
+  freightList(id: string) {
+    return request<unknown, LoadPlanFreightView>({
+      url: `${LOAD_PLAN_BASE_URL}/${id}/freight`,
+      method: "get",
+    });
+  },
+
+  // ==================== FTL-01 整车多点装卸 ====================
+
+  /** 查停靠序列（含每点明细、当前应执行点、完成度；未排停靠点时 stops 为空数组） */
+  stops(id: string) {
+    return request<unknown, LoadPlanStopView>({
+      url: `${LOAD_PLAN_BASE_URL}/${id}/stops`,
+      method: "get",
+    });
+  },
+
+  /**
+   * 生成初始停靠序列（一装一卸，全部订单挂点）。
+   * 已有未打卡序列时须显式 overwrite=true（后端 409 拒绝静默覆盖）；已产生打卡记录时一律拒绝。
+   */
+  stopGenerate(id: string, overwrite = false) {
+    return request<unknown, LoadPlanStopView>({
+      url: `${LOAD_PLAN_BASE_URL}/${id}/stops/generate`,
+      method: "post",
+      params: { overwrite },
+    });
+  },
+
+  /** 全量保存停靠序列（重排 + 明细重建；已打卡不可重排） */
+  stopSave(id: string, stops: LoadPlanStopSaveItem[]) {
+    return request<unknown, LoadPlanStopView>({
+      url: `${LOAD_PLAN_BASE_URL}/${id}/stops`,
+      method: "put",
+      data: { stops },
+    });
+  },
+
+  /** 停靠点到达打卡 */
+  stopArrive(id: string, stopId: string) {
+    return request<unknown, LoadPlanStopView>({
+      url: `${LOAD_PLAN_BASE_URL}/${id}/stops/${stopId}/arrive`,
+      method: "post",
+    });
+  },
+
+  /** 停靠点完成打卡（按顺序执行，回写方案装载量） */
+  stopComplete(id: string, stopId: string) {
+    return request<unknown, LoadPlanStopView>({
+      url: `${LOAD_PLAN_BASE_URL}/${id}/stops/${stopId}/complete`,
+      method: "post",
+    });
+  },
+
+  /** 跳过停靠点（须填原因，跳点不计入装卸汇总） */
+  stopSkip(id: string, stopId: string, reason: string) {
+    return request<unknown, LoadPlanStopView>({
+      url: `${LOAD_PLAN_BASE_URL}/${id}/stops/${stopId}/skip`,
+      method: "post",
+      params: { reason },
     });
   },
 };

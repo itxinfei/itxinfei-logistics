@@ -7,10 +7,12 @@ import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.DTO.LoadPlanAdjustDTO;
 import com.itxinfei.logistics.DTO.LoadPlanConfirmDTO;
 import com.itxinfei.logistics.DTO.LoadPlanDTO;
+import com.itxinfei.logistics.DTO.LoadPlanFreightDTO;
 import com.itxinfei.logistics.DTO.LoadPlanQueryDTO;
 import com.itxinfei.logistics.DTO.LoadPlanReassignDTO;
 import com.itxinfei.logistics.DTO.LoadPlanScanDTO;
 import com.itxinfei.logistics.DTO.LoadPlanSealDTO;
+import com.itxinfei.logistics.DTO.LoadPlanStopSaveDTO;
 import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.DTO.transportline.TransportLineDto;
 import com.itxinfei.logistics.enums.loadplan.LoadPlanSource;
@@ -19,10 +21,12 @@ import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.TransportTaskFeign;
 import com.itxinfei.logistics.feign.transportline.TransportLineFeign;
 import com.itxinfei.logistics.service.LoadPlanPreviewService;
+import com.itxinfei.logistics.service.LoadPlanStatusLinkageService;
 import com.itxinfei.logistics.vo.dispatch.LoadPlanConfirmForm;
 import com.itxinfei.logistics.vo.dispatch.LoadPlanListVO;
 import com.itxinfei.logistics.vo.dispatch.LoadPlanPreviewForm;
 import com.itxinfei.logistics.vo.dispatch.LoadPlanPreviewVO;
+import com.itxinfei.logistics.vo.dispatch.StatusLinkageVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +34,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -60,17 +65,20 @@ public class ManagerLoadPlanController {
     private final TransportLineFeign transportLineFeign;
     private final OrgFeign orgFeign;
     private final TransportTaskFeign transportTaskFeign;
+    private final LoadPlanStatusLinkageService statusLinkageService;
 
     public ManagerLoadPlanController(LoadPlanPreviewService loadPlanPreviewService,
                               LoadPlanFeign loadPlanFeign,
                               TransportLineFeign transportLineFeign,
                               OrgFeign orgFeign,
-                              TransportTaskFeign transportTaskFeign) {
+                              TransportTaskFeign transportTaskFeign,
+                              LoadPlanStatusLinkageService statusLinkageService) {
         this.loadPlanPreviewService = loadPlanPreviewService;
         this.loadPlanFeign = loadPlanFeign;
         this.transportLineFeign = transportLineFeign;
         this.orgFeign = orgFeign;
         this.transportTaskFeign = transportTaskFeign;
+        this.statusLinkageService = statusLinkageService;
     }
 
     @Operation(summary = "配载预览：聚合订单货量 + 车辆资源，调规则引擎试算（不落库）")
@@ -176,6 +184,19 @@ public class ManagerLoadPlanController {
         return transportTaskFeign.reassignPending(limit);
     }
 
+    /**
+     * 车辆/司机状态联动预览（CAP-02 / C14b 第 10 步）：故障车辆 + 离岗司机当前名单。
+     *
+     * <p>与上面的「改派挂起中任务」配合使用：调度页「改派联动」面板先看源头状态，
+     * 再看受影响挂起任务，形成「状态 → 事件 → 挂起 → 改派」完整闭环。上游异常时降级为空列表。</p>
+     */
+    @Operation(summary = "车辆/司机状态联动预览（CAP-02）")
+    @GetMapping("/status-linkage")
+    @SaCheckPermission("loadplan:list")
+    public StatusLinkageVO statusLinkage() {
+        return statusLinkageService.statusLinkage();
+    }
+
     @Operation(summary = "发车前调整清单/车辆/车次")
     @PostMapping("/{id}/adjust")
     @SaCheckPermission("loadplan:operate")
@@ -240,6 +261,75 @@ public class ManagerLoadPlanController {
     public Result cancel(@PathVariable("id") Long id,
                          @RequestParam(value = "reason", required = false) String reason) {
         return loadPlanFeign.cancel(id, reason);
+    }
+
+    // ==================== POD-07 零担拼车运费按比例拆分 ====================
+
+    @Operation(summary = "运费分摊试算（整车运费按件/按重/按体积拆到各订单，不落库）")
+    @PostMapping("/{id}/freight/preview")
+    @SaCheckPermission("loadplan:operate")
+    public Result freightPreview(@PathVariable("id") Long id, @RequestBody LoadPlanFreightDTO dto) {
+        return loadPlanFeign.freightPreview(id, dto);
+    }
+
+    @Operation(summary = "运费分摊确认（幂等覆盖，装车重量变化后可重算）")
+    @PostMapping("/{id}/freight")
+    @SaCheckPermission("loadplan:operate")
+    public Result freightAllocate(@PathVariable("id") Long id, @RequestBody LoadPlanFreightDTO dto) {
+        return loadPlanFeign.freightAllocate(id, dto);
+    }
+
+    @Operation(summary = "查该方案当前运费分摊明细")
+    @GetMapping("/{id}/freight")
+    @SaCheckPermission("loadplan:list")
+    public Result freightList(@PathVariable("id") Long id) {
+        return loadPlanFeign.freightList(id);
+    }
+
+    // ==================== FTL-01 整车多点装卸 ====================
+
+    @Operation(summary = "查停靠序列（整票多点装卸，含每点明细与完成度）")
+    @GetMapping("/{id}/stops")
+    @SaCheckPermission("loadplan:list")
+    public Result stopList(@PathVariable("id") Long id) {
+        return loadPlanFeign.stopList(id);
+    }
+
+    @Operation(summary = "生成初始停靠序列（一装一卸，全部订单挂点）")
+    @PostMapping("/{id}/stops/generate")
+    @SaCheckPermission("loadplan:operate")
+    public Result stopGenerate(@PathVariable("id") Long id,
+                               @RequestParam(value = "overwrite", required = false, defaultValue = "false") boolean overwrite) {
+        return loadPlanFeign.stopGenerate(id, overwrite);
+    }
+
+    @Operation(summary = "全量保存停靠序列（重排 + 明细重建，已打卡不可重排）")
+    @PutMapping("/{id}/stops")
+    @SaCheckPermission("loadplan:operate")
+    public Result stopSave(@PathVariable("id") Long id, @RequestBody LoadPlanStopSaveDTO dto) {
+        return loadPlanFeign.stopSave(id, dto);
+    }
+
+    @Operation(summary = "停靠点到达打卡")
+    @PostMapping("/{id}/stops/{stopId}/arrive")
+    @SaCheckPermission("loadplan:operate")
+    public Result stopArrive(@PathVariable("id") Long id, @PathVariable("stopId") Long stopId) {
+        return loadPlanFeign.stopArrive(id, stopId);
+    }
+
+    @Operation(summary = "停靠点完成打卡（按顺序执行，回写方案装载量）")
+    @PostMapping("/{id}/stops/{stopId}/complete")
+    @SaCheckPermission("loadplan:operate")
+    public Result stopComplete(@PathVariable("id") Long id, @PathVariable("stopId") Long stopId) {
+        return loadPlanFeign.stopComplete(id, stopId);
+    }
+
+    @Operation(summary = "跳过停靠点（须填原因，跳点不计入装卸汇总）")
+    @PostMapping("/{id}/stops/{stopId}/skip")
+    @SaCheckPermission("loadplan:operate")
+    public Result stopSkip(@PathVariable("id") Long id, @PathVariable("stopId") Long stopId,
+                           @RequestParam(value = "reason", required = false) String reason) {
+        return loadPlanFeign.stopSkip(id, stopId, reason);
     }
 
     /**

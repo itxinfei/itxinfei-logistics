@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.itxinfei.logistics.DTO.LoadPlanAdjustDTO;
 import com.itxinfei.logistics.DTO.LoadPlanConfirmDTO;
 import com.itxinfei.logistics.DTO.LoadPlanDTO;
+import com.itxinfei.logistics.DTO.LoadPlanFreightDTO;
 import com.itxinfei.logistics.DTO.LoadPlanQueryDTO;
 import com.itxinfei.logistics.DTO.LoadPlanReassignDTO;
 import com.itxinfei.logistics.DTO.ReassignResultDTO;
@@ -14,6 +15,8 @@ import com.itxinfei.logistics.common.context.RequestContext;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.entity.loadplan.WorkLoadPlan;
+import com.itxinfei.logistics.entity.loadplan.WorkLoadPlanFreight;
+import com.itxinfei.logistics.service.loadplan.ILoadPlanFreightService;
 import com.itxinfei.logistics.service.loadplan.ILoadPlanReassignService;
 import com.itxinfei.logistics.service.loadplan.ILoadPlanService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,6 +50,7 @@ public class LoadPlanController {
 
     private final ILoadPlanService loadPlanService;
     private final ILoadPlanReassignService loadPlanReassignService;
+    private final ILoadPlanFreightService loadPlanFreightService;
 
     private Result denyIfNoIdentity() {
         if (StringUtils.isBlank(RequestContext.getUserId())) {
@@ -211,6 +215,87 @@ public class LoadPlanController {
         }
         boolean ok = loadPlanService.arrival(id);
         return ok ? Result.ok() : Result.error(400, "到车核验失败");
+    }
+
+    // ==================== POD-07 零担拼车运费按比例拆分 ====================
+
+    /**
+     * 运费分摊试算（不落库）。
+     *
+     * <p>整车运费总额由调度/财务按与客户的约定口径录入；策略留空默认按重量（零担计费主口径），
+     * 件数/体积可作为替代口径。降级时 {@code degraded=true} 并在 {@code degradeReason} 说明原因。</p>
+     */
+    @Operation(summary = "运费分摊试算（零担拼车，不落库）")
+    @PostMapping("/{id}/freight/preview")
+    public Result freightPreview(@PathVariable("id") Long id, @RequestBody LoadPlanFreightDTO dto) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        try {
+            return Result.ok().put("data", loadPlanFreightService.preview(
+                    id, dto == null ? null : dto.getTotalFreight(), dto == null ? null : dto.getStrategy()));
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        }
+    }
+
+    /**
+     * 运费分摊确认：软删该方案旧批次后落新批次，重复调用幂等覆盖。
+     *
+     * <p>落库后即成为该拼车组各订单的客户运费拆分口径，供下游账单/对账按订单归集；
+     * 装车重量变化（复称）后可随时按同口径重算。</p>
+     */
+    @Operation(summary = "运费分摊确认（零担拼车，幂等覆盖）")
+    @PostMapping("/{id}/freight")
+    public Result freightAllocate(@PathVariable("id") Long id, @RequestBody LoadPlanFreightDTO dto) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        if (dto == null) {
+            return Result.error(400, "请求体不能为空");
+        }
+        try {
+            return Result.ok().put("data", loadPlanFreightService.allocate(
+                    id, dto.getTotalFreight(), dto.getStrategy(), currentUserId()));
+        } catch (XfException e) {
+            return Result.error(e.getCode(), e.getMessage());
+        }
+    }
+
+    @Operation(summary = "查该方案当前运费分摊明细")
+    @GetMapping("/{id}/freight")
+    public Result freightList(@PathVariable("id") Long id) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        List<WorkLoadPlanFreight> items = loadPlanFreightService.listByPlan(id);
+        Map<String, Object> vo = new java.util.LinkedHashMap<>();
+        vo.put("planId", id);
+        vo.put("items", items);
+        vo.put("allocatedSum", items.stream()
+                .map(f -> f.getShareAmount() == null ? java.math.BigDecimal.ZERO : f.getShareAmount())
+                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add));
+        vo.put("totalFreight", items.isEmpty() ? null : items.get(0).getTotalFreight());
+        vo.put("batchNo", items.isEmpty() ? null : items.get(0).getBatchNo());
+        vo.put("degraded", !items.isEmpty() && Integer.valueOf(1).equals(items.get(0).getDegraded()));
+        vo.put("degradeReason", items.isEmpty() ? null : items.get(0).getDegradeReason());
+        return Result.ok().put("data", vo);
+    }
+
+    /** 操作人：请求头 userid；非数字（异常态）返回 null，不让审计字段把业务打 500 */
+    private Long currentUserId() {
+        String userId = RequestContext.getUserId();
+        if (StringUtils.isBlank(userId)) {
+            return null;
+        }
+        try {
+            return Long.valueOf(userId.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     /**

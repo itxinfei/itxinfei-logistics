@@ -3,10 +3,12 @@ package com.itxinfei.logistics.feign.fallback;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.DTO.LoadPlanAdjustDTO;
 import com.itxinfei.logistics.DTO.LoadPlanConfirmDTO;
+import com.itxinfei.logistics.DTO.LoadPlanFreightDTO;
 import com.itxinfei.logistics.DTO.LoadPlanQueryDTO;
 import com.itxinfei.logistics.DTO.LoadPlanReassignDTO;
 import com.itxinfei.logistics.DTO.LoadPlanScanDTO;
 import com.itxinfei.logistics.DTO.LoadPlanSealDTO;
+import com.itxinfei.logistics.DTO.LoadPlanStopSaveDTO;
 import com.itxinfei.logistics.feign.LoadPlanFeign;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -126,5 +128,66 @@ public class LoadPlanFeignFallback implements LoadPlanFeign {
         log.warn("远程调用 itxinfei-logistics-work 失败: internalReassign(id={},truckId={})",
                 id, dto == null ? null : dto.getTruckId());
         return Result.error("服务降级，自动改派失败，转人工处理");
+    }
+
+    @Override
+    public Result freightPreview(Long id, LoadPlanFreightDTO dto) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: freightPreview(id={},total={})",
+                id, dto == null ? null : dto.getTotalFreight());
+        return Result.error("服务降级，运费分摊试算失败");
+    }
+
+    @Override
+    public Result freightAllocate(Long id, LoadPlanFreightDTO dto) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: freightAllocate(id={},total={})",
+                id, dto == null ? null : dto.getTotalFreight());
+        return Result.error("服务降级，运费分摊确认失败");
+    }
+
+    @Override
+    public Result freightList(Long id) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: freightList(id={})", id);
+        // 展示型查询：返回空明细，前端呈现"未分摊"空态而不是报错挡住页面
+        return Result.ok().put("data", java.util.Collections.emptyMap());
+    }
+
+    // ==================== FTL-01 整车多点装卸 ====================
+
+    @Override
+    public Result stopList(Long planId) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: stopList(planId={})", planId);
+        // 展示型查询：返回空序列，前端呈现"未排停靠点"空态
+        return Result.ok().put("data", java.util.Collections.emptyMap());
+    }
+
+    @Override
+    public Result stopGenerate(Long planId, boolean overwrite) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: stopGenerate(planId={},overwrite={})", planId, overwrite);
+        return Result.error("服务降级，生成停靠序列失败，请稍后重试");
+    }
+
+    @Override
+    public Result stopSave(Long planId, LoadPlanStopSaveDTO dto) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: stopSave(planId={},stops={})",
+                planId, dto == null || dto.getStops() == null ? 0 : dto.getStops().size());
+        return Result.error("服务降级，保存停靠序列失败，请稍后重试");
+    }
+
+    @Override
+    public Result stopArrive(Long planId, Long stopId) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: stopArrive(planId={},stopId={})", planId, stopId);
+        return Result.error("服务降级，到达打卡失败，请稍后重试");
+    }
+
+    @Override
+    public Result stopComplete(Long planId, Long stopId) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: stopComplete(planId={},stopId={})", planId, stopId);
+        return Result.error("服务降级，完成打卡失败，请稍后重试");
+    }
+
+    @Override
+    public Result stopSkip(Long planId, Long stopId, String reason) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: stopSkip(planId={},stopId={})", planId, stopId);
+        return Result.error("服务降级，跳过停靠点失败，请稍后重试");
     }
 }

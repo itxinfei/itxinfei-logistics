@@ -202,29 +202,41 @@
           <div class="lp-detail__block">
             <div class="lp-detail__block-title">装车清单（{{ detail.orders?.length ?? 0 }}）</div>
             <AppTable :data="sortedOrders" border size="small">
-              <el-table-column prop="loadSeq" label="装车顺序" width="90" align="center" />
-              <el-table-column prop="orderId" label="订单ID" min-width="120" show-overflow-tooltip align="center"/>
-              <el-table-column prop="cargoName" label="货物" min-width="130" show-overflow-tooltip align="center">
+              <el-table-column prop="loadSeq" label="装车顺序" width="76" align="center" />
+              <el-table-column prop="orderId" label="订单ID" min-width="112" show-overflow-tooltip align="center"/>
+              <el-table-column prop="cargoName" label="货物" min-width="110" show-overflow-tooltip align="center">
                 <template #default="{ row }">{{ row.cargoName || "-" }}</template>
               </el-table-column>
-              <el-table-column label="计划" width="150" align="center">
+              <!-- 抽屉 720px：计划/已装两列合并为上下两行，给操作列留出空间，避免人工豁免被挤出可视区 -->
+              <el-table-column
+                v-if="!isNarrow"
+                label="计划 / 已装"
+                width="176"
+                align="center"
+              >
                 <template #default="{ row }">
-                  {{ row.plannedQuantity ?? 0 }} 件 · {{ num(row.plannedWeight) }}kg · {{ num(row.plannedVolume) }}m³
+                  <div class="lp-detail__cell-sub">
+                    计划 {{ row.plannedQuantity ?? 0 }}件 · {{ num(row.plannedWeight) }}kg · {{ num(row.plannedVolume) }}m³
+                  </div>
+                  <div class="lp-detail__cell-sub">
+                    已装 {{ row.loadedQuantity ?? 0 }}件 · {{ num(row.loadedWeight) }}kg · {{ num(row.loadedVolume) }}m³
+                  </div>
                 </template>
               </el-table-column>
-              <el-table-column label="已装" width="150" align="center">
-                <template #default="{ row }">
-                  {{ row.loadedQuantity ?? 0 }} 件 · {{ num(row.loadedWeight) }}kg · {{ num(row.loadedVolume) }}m³
-                </template>
-              </el-table-column>
-              <el-table-column label="装车状态" width="100" align="center">
+              <el-table-column label="装车状态" width="96" align="center">
                 <template #default="{ row }">
                   <el-tag :type="loadOrderTagType(row.loadStatus)" size="small">
                     {{ loadOrderLabel(row.loadStatus) }}
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column label="操作" width="90" align="center">
+              <el-table-column
+                label="操作"
+                width="90"
+                align="center"
+                class-name="lp-sticky-op"
+                label-class-name="lp-sticky-op"
+              >
                 <template #default="{ row }">
                   <el-button
                     v-if="row.loadStatus === LoadOrderStatus.EXCEPTION && canExempt"
@@ -241,6 +253,222 @@
                 <el-empty description="暂无装车清单" :image-size="48" />
               </template>
             </AppTable>
+          </div>
+
+          <!-- FTL-01 整车多点装卸：一趟车多个装/卸点，按序到达、完成、跳过 -->
+          <div class="lp-detail__block">
+            <div class="lp-detail__block-title">多点装卸（整车停靠顺序）</div>
+            <div class="lp-stops__bar">
+              <span class="lp-stops__summary">{{ stopsSummary }}</span>
+              <el-button
+                v-hasPerm="['loadplan:operate']"
+                size="small"
+                :loading="stopGenerating"
+                :disabled="stopsLocked || stopsLoading"
+                @click="handleStopGenerate"
+              >{{ stopsEmpty ? "生成停靠序列" : "重建序列" }}</el-button>
+            </div>
+            <div class="lp-stops__hint">
+              一趟车＝一条停靠序列：装货点必须在前、卸货点在后；现场按顺序到达/完成，已完成的点自动计入方案装载量。已产生打卡后不可重排。
+            </div>
+            <AppTable
+              v-if="stopRows.length"
+              v-loading="stopsLoading"
+              :data="stopRows"
+              row-key="id"
+              border
+              size="small"
+              class="lp-stops__table"
+            >
+              <el-table-column type="expand">
+                <template #default="{ row }">
+                  <div class="lp-stops__expand">
+                    <AppTable :data="(row as LoadPlanStop).items ?? []" size="small" border>
+                      <el-table-column label="订单ID" min-width="120" show-overflow-tooltip align="center">
+                        <template #default="{ row: item }">{{ item.orderId || "-" }}</template>
+                      </el-table-column>
+                      <el-table-column label="货物" min-width="120" show-overflow-tooltip align="center">
+                        <template #default="{ row: item }">{{ item.cargoName || "-" }}</template>
+                      </el-table-column>
+                      <el-table-column label="动作" width="80" align="center">
+                        <template #default="{ row: item }">{{ item.actionText || "-" }}</template>
+                      </el-table-column>
+                      <el-table-column label="件数" width="80" align="center">
+                        <template #default="{ row: item }">{{ item.quantity ?? "-" }}</template>
+                      </el-table-column>
+                      <el-table-column label="重量(kg)" width="110" align="center">
+                        <template #default="{ row: item }">{{ num(item.weight) }}</template>
+                      </el-table-column>
+                      <template #empty>
+                        <el-empty description="该站没有装卸明细" :image-size="40" />
+                      </template>
+                    </AppTable>
+                  </div>
+                </template>
+              </el-table-column>
+              <el-table-column label="顺序" width="62" align="center">
+                <template #default="{ row }">
+                  <span class="lp-stops__seq">{{ (row as LoadPlanStop).seq ?? "-" }}</span>
+                  <el-tag v-if="stopIsCurrent(row as LoadPlanStop)" size="small" type="primary" class="lp-stops__current">当前</el-tag>
+                </template>
+              </el-table-column>
+              <!-- 抽屉内宽度有限：类型 + 停靠机构 + 计划到达合为一列，避免操作列被挤出可视区 -->
+              <el-table-column label="停靠点" min-width="196" align="left">
+                <template #default="{ row }">
+                  <div class="lp-stops__cell">
+                    <div class="lp-stops__cell-main">
+                      <el-tag :type="stopTypeTagType((row as LoadPlanStop).stopType)" size="small">
+                        {{ stopTypeLabel((row as LoadPlanStop).stopType) }}
+                      </el-tag>
+                      <span class="lp-stops__cell-org">{{ orgText((row as LoadPlanStop).orgName, (row as LoadPlanStop).orgId) }}</span>
+                    </div>
+                    <div class="lp-stops__cell-sub">计划到达 {{ formatTime((row as LoadPlanStop).planArriveTime) }}</div>
+                  </div>
+                </template>
+              </el-table-column>
+              <el-table-column label="状态" width="80" align="center">
+                <template #default="{ row }">
+                  <el-tooltip
+                    :content="(row as LoadPlanStop).skipReason || ''"
+                    :disabled="!(row as LoadPlanStop).skipReason"
+                  >
+                    <el-tag :type="stopStatusTagType((row as LoadPlanStop).status)" size="small">
+                      {{ (row as LoadPlanStop).statusText || "-" }}
+                    </el-tag>
+                  </el-tooltip>
+                </template>
+              </el-table-column>
+              <el-table-column
+                v-if="!isNarrow"
+                label="装卸量"
+                width="104"
+                align="center"
+              >
+                <template #default="{ row }">
+                  <div v-for="line in stopMetricLines(row as LoadPlanStop)" :key="line" class="lp-stops__cell-sub">{{ line }}</div>
+                  <div v-if="!stopMetricLines(row as LoadPlanStop).length" class="lp-stops__cell-sub">-</div>
+                </template>
+              </el-table-column>
+              <el-table-column
+                label="操作"
+                width="140"
+                align="center"
+                class-name="lp-sticky-op"
+                label-class-name="lp-sticky-op"
+              >
+                <template #default="{ row }">
+                  <template v-if="stopPending(row as LoadPlanStop)">
+                    <el-button
+                      v-hasPerm="['loadplan:operate']"
+                      link
+                      type="primary"
+                      size="small"
+                      :loading="stopActing === String((row as LoadPlanStop).id)"
+                      :disabled="Number((row as LoadPlanStop).status ?? 0) !== LoadPlanStopStatus.PENDING"
+                      @click="handleStopArrive(row as LoadPlanStop)"
+                    >到达</el-button>
+                    <el-button
+                      v-hasPerm="['loadplan:operate']"
+                      link
+                      type="success"
+                      size="small"
+                      :loading="stopActing === String((row as LoadPlanStop).id)"
+                      @click="handleStopComplete(row as LoadPlanStop)"
+                    >完成</el-button>
+                    <el-button
+                      v-hasPerm="['loadplan:operate']"
+                      link
+                      type="warning"
+                      size="small"
+                      :loading="stopActing === String((row as LoadPlanStop).id)"
+                      @click="handleStopSkip(row as LoadPlanStop)"
+                    >跳过</el-button>
+                  </template>
+                  <span v-else class="lp-stops__readonly">—</span>
+                </template>
+              </el-table-column>
+              <template #empty>
+                <el-empty description="尚未排停靠点" :image-size="48" />
+              </template>
+            </AppTable>
+            <el-empty
+              v-else
+              :description="stopsLoading ? '正在加载停靠序列…' : '尚未排停靠点：点「生成停靠序列」按起止网点生成一装一卸，再按实际路线增点'"
+              :image-size="48"
+            />
+            <div v-if="stopsView?.allFinished" class="lp-stops__done">
+              全部停靠点已完成或已跳过，可进行到车/卸车核验。
+            </div>
+          </div>
+
+          <!-- POD-07 零担拼车运费按比例拆分：整车运费按件/按重/按体积拆到各订单 -->
+          <div class="lp-detail__block">
+            <div class="lp-detail__block-title">运费分摊（零担拼车）</div>
+            <div class="lp-freight__form">
+              <el-input-number
+                v-model="freightForm.totalFreight"
+                class="lp-freight__amount"
+                :min="0"
+                :precision="2"
+                :step="100"
+                :controls="false"
+                placeholder="整车运费总额（元）"
+              />
+              <el-select v-model="freightForm.strategy" class="lp-freight__strategy">
+                <el-option
+                  v-for="item in FREIGHT_STRATEGY_OPTIONS"
+                  :key="item.value"
+                  :value="item.value"
+                  :label="item.label"
+                />
+              </el-select>
+              <el-button :loading="freightPreviewing" @click="handleFreightPreview">试算</el-button>
+              <el-button
+                v-hasPerm="['loadplan:operate']"
+                type="primary"
+                :loading="freightSaving"
+                :disabled="!freightReady"
+                @click="handleFreightSave"
+              >确认分摊</el-button>
+            </div>
+            <div class="lp-freight__hint">权重取「已装」优先、未装车回落「计划」；合计恒等于整车运费，尾差由最后一单吸收。</div>
+            <el-alert
+              v-if="freight?.degraded"
+              class="lp-freight__alert"
+              type="warning"
+              :closable="false"
+              show-icon
+              :title="freight.degradeReason || '权重数据缺失，已降级均摊'"
+            />
+            <el-alert
+              v-if="freightSkipped > 0"
+              class="lp-freight__alert"
+              type="info"
+              :closable="false"
+              show-icon
+              :title="`有 ${freightSkipped} 行清单未关联订单号，未参与分摊`"
+            />
+            <AppTable v-if="freightItems.length" :data="freightItems" border size="small">
+              <el-table-column prop="orderId" label="订单ID" min-width="120" show-overflow-tooltip align="center" />
+              <el-table-column label="权重" width="110" align="center">
+                <template #default="{ row }">{{ freightWeightText(row as LoadPlanFreightItem) }}</template>
+              </el-table-column>
+              <el-table-column label="比例" width="90" align="center">
+                <template #default="{ row }">{{ freightRatioText(row.shareRatio) }}</template>
+              </el-table-column>
+              <el-table-column label="分摊运费" width="120" align="center">
+                <template #default="{ row }">¥{{ money(row.shareAmount) }}</template>
+              </el-table-column>
+              <template #empty>
+                <el-empty description="暂无分摊" :image-size="48" />
+              </template>
+            </AppTable>
+            <el-empty v-else description="尚未分摊：录入整车运费后先试算再确认" :image-size="48" />
+            <div v-if="freightItems.length" class="lp-freight__sum">
+              合计 <b>¥{{ money(freightAllocated) }}</b> · 整车 <b>¥{{ money(freight?.totalFreight) }}</b>
+              <span v-if="freight?.preview" class="lp-freight__badge">试算结果（未落库）</span>
+              <span v-else-if="freight?.batchNo" class="lp-freight__batch">批次 {{ freight.batchNo }}</span>
+            </div>
           </div>
         </template>
       </div>
@@ -341,7 +569,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { overlayDict } from "@/utils/dict-overlay";
 import { hasPerm } from "@/utils/auth";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -350,8 +578,16 @@ import LoadPlanAPI, {
   LoadPlanSource,
   LoadingStatus,
   LoadOrderStatus,
+  FreightShareStrategy,
+  LoadPlanStopStatus,
+  LoadPlanStopType,
   type LoadPlan,
   type LoadPlanQuery,
+  type LoadPlanFreightItem,
+  type LoadPlanFreightParams,
+  type LoadPlanFreightView,
+  type LoadPlanStop,
+  type LoadPlanStopView,
 } from "@/api/load-plan";
 import TruckAPI, { type TruckRecord } from "@/api/truck";
 import DriverAPI, { type DriverRecord } from "@/api/driver";
@@ -461,6 +697,291 @@ const detailLoading = ref(false);
 const detailError = ref(false);
 const detail = ref<LoadPlan | null>(null);
 
+/* ==================== FTL-01 多点装卸（整车停靠顺序） ==================== */
+
+const STOP_TYPE_OPTIONS: { value: LoadPlanStopType; label: string }[] = [
+  { value: LoadPlanStopType.PICKUP, label: "装货" },
+  { value: LoadPlanStopType.DELIVERY, label: "卸货" },
+  { value: LoadPlanStopType.BOTH, label: "装卸" },
+];
+
+const stopsView = ref<LoadPlanStopView | null>(null);
+const stopsLoading = ref(false);
+const stopGenerating = ref(false);
+/** 正在打卡的停靠点 id：只锁当前行按钮，避免整块表格一起转圈 */
+const stopActing = ref("");
+
+const stopRows = computed<LoadPlanStop[]>(() => stopsView.value?.stops ?? []);
+const stopsEmpty = computed(() => stopRows.value.length === 0);
+/** 已产生打卡记录（到达/完成/跳过）后后端禁止重排，前端提前禁用入口并说明原因 */
+const stopsLocked = computed(() =>
+  stopRows.value.some((row) => Number(row.status ?? 0) > LoadPlanStopStatus.PENDING)
+);
+const stopsSummary = computed(() => {
+  const view = stopsView.value;
+  if (!view || !view.totalStops) return "尚未排停靠点";
+  const head = `共 ${view.totalStops} 站 · 已完成 ${view.doneCount ?? 0} · 待执行 ${view.pendingCount ?? 0}`;
+  const skipped = Number(view.skippedCount ?? 0);
+  const current = view.currentSeq ? ` · 当前第 ${view.currentSeq} 站` : "";
+  return skipped > 0 ? `${head} · 已跳过 ${skipped}${current}` : `${head}${current}`;
+});
+
+const stopTypeLabel = (type?: number) =>
+  STOP_TYPE_OPTIONS.find((item) => item.value === type)?.label ?? "未知";
+const stopStatusTagType = (status?: number): TagType => {
+  switch (Number(status ?? 0)) {
+    case LoadPlanStopStatus.DONE:
+      return "success";
+    case LoadPlanStopStatus.ARRIVED:
+      return "primary";
+    case LoadPlanStopStatus.SKIPPED:
+      return "info";
+    default:
+      return "warning";
+  }
+};
+/** 未终态的点才可操作；全部完成/跳过的点只读 */
+const stopPending = (row: LoadPlanStop) =>
+  [LoadPlanStopStatus.PENDING, LoadPlanStopStatus.ARRIVED].includes(Number(row.status ?? 0) as LoadPlanStopStatus);
+const stopIsCurrent = (row: LoadPlanStop) => row.seq != null && row.seq === stopsView.value?.currentSeq;
+
+/** 装卸量按行拆开（抽屉内列宽窄，单行拼接会被截断） */
+const stopMetricLines = (row: LoadPlanStop): string[] => {
+  const lines: string[] = [];
+  if (Number(row.loadQuantity ?? 0) > 0) lines.push(`装 ${row.loadQuantity}件`);
+  if (Number(row.loadWeight ?? 0) > 0) lines.push(`${num(row.loadWeight)}kg`);
+  if (Number(row.unloadQuantity ?? 0) > 0) lines.push(`卸 ${row.unloadQuantity}件`);
+  return lines;
+};
+
+/** 停靠点类型配色：装货暖色、卸货主色、装卸通用色 */
+const stopTypeTagType = (stopType?: number) => {
+  if (Number(stopType) === LoadPlanStopType.PICKUP) return "warning";
+  if (Number(stopType) === LoadPlanStopType.DELIVERY) return "primary";
+  return "success";
+};
+
+/** 加载停靠序列；未排点时返回空数组，属正常态不提示错误 */
+async function loadStops(planId: string) {
+  stopsView.value = null;
+  stopsLoading.value = true;
+  try {
+    stopsView.value = await LoadPlanAPI.stops(planId);
+  } catch {
+    // 停靠序列属展示型附加信息，加载失败不阻断详情主流程
+  } finally {
+    stopsLoading.value = false;
+  }
+}
+
+async function handleStopGenerate() {
+  const planId = detail.value?.id;
+  if (!planId) return;
+  const rebuild = !stopsEmpty.value;
+  try {
+    await ElMessageBox.confirm(
+      rebuild
+        ? "按起止网点重排停靠序列（一装一卸，全部订单挂点）？现有未打卡的停靠点会被覆盖。"
+        : "按起止网点生成停靠序列（一装一卸，全部订单挂点）？生成后可按实际路线增点调整。",
+      rebuild ? "重建停靠序列" : "生成停靠序列",
+      { type: "warning", confirmButtonText: rebuild ? "覆盖重建" : "生成", cancelButtonText: "取消" }
+    );
+  } catch {
+    return;
+  }
+  stopGenerating.value = true;
+  try {
+    stopsView.value = await LoadPlanAPI.stopGenerate(planId, rebuild);
+    ElMessage.success(rebuild ? "停靠序列已重建" : "停靠序列已生成");
+  } catch {
+    return; // 失败由拦截器统一提示（含已打卡不可重建的 400）
+  } finally {
+    stopGenerating.value = false;
+  }
+}
+
+async function handleStopArrive(row: LoadPlanStop) {
+  const planId = detail.value?.id;
+  if (!planId || !row.id) return;
+  stopActing.value = String(row.id);
+  try {
+    stopsView.value = await LoadPlanAPI.stopArrive(planId, String(row.id));
+    ElMessage.success(`已记录到达：第 ${row.seq} 站 ${row.orgName || ""}`.trim());
+  } catch {
+    return;
+  } finally {
+    stopActing.value = "";
+  }
+}
+
+async function handleStopComplete(row: LoadPlanStop) {
+  const planId = detail.value?.id;
+  if (!planId || !row.id) return;
+  try {
+    await ElMessageBox.confirm(
+      `确认完成第 ${row.seq} 站（${row.orgName || row.orgId || "-"}）并离场？该站装卸量会计入方案装载汇总。`,
+      "完成停靠点",
+      { type: "info", confirmButtonText: "完成并离场", cancelButtonText: "取消" }
+    );
+  } catch {
+    return;
+  }
+  stopActing.value = String(row.id);
+  try {
+    stopsView.value = await LoadPlanAPI.stopComplete(planId, String(row.id));
+    ElMessage.success(`第 ${row.seq} 站已完成`);
+  } catch {
+    return;
+  } finally {
+    stopActing.value = "";
+  }
+}
+
+async function handleStopSkip(row: LoadPlanStop) {
+  const planId = detail.value?.id;
+  if (!planId || !row.id) return;
+  const input = await ElMessageBox.prompt(
+    `跳过第 ${row.seq} 站（${row.orgName || row.orgId || "-"}）？跳过的点不计入装卸汇总，须写明原因。`,
+    "跳过停靠点",
+    { inputPlaceholder: "如：客户临时取消、道路封闭无法送达", confirmButtonText: "跳过", cancelButtonText: "取消" }
+  ).catch(() => null);
+  const reason = (input?.value ?? "").trim();
+  if (!reason) {
+    if (input) ElMessage.warning("跳过原因不能为空");
+    return;
+  }
+  stopActing.value = String(row.id);
+  try {
+    stopsView.value = await LoadPlanAPI.stopSkip(planId, String(row.id), reason);
+    ElMessage.success(`第 ${row.seq} 站已跳过`);
+  } catch {
+    return;
+  } finally {
+    stopActing.value = "";
+  }
+}
+
+/* ==================== POD-07 运费分摊（零担拼车） ==================== */
+
+/** 拆分口径：默认按重量（零担计费主口径），件数/体积为替代口径 */
+const FREIGHT_STRATEGY_OPTIONS: { value: FreightShareStrategy; label: string }[] = [
+  { value: FreightShareStrategy.WEIGHT, label: "按重量" },
+  { value: FreightShareStrategy.QUANTITY, label: "按件数" },
+  { value: FreightShareStrategy.VOLUME, label: "按体积" },
+  { value: FreightShareStrategy.EQUAL, label: "均摊" },
+];
+
+const freightForm = ref<LoadPlanFreightParams>({
+  totalFreight: 0,
+  strategy: FreightShareStrategy.WEIGHT,
+});
+const freight = ref<LoadPlanFreightView | null>(null);
+const freightPreviewing = ref(false);
+const freightSaving = ref(false);
+
+const freightItems = computed<LoadPlanFreightItem[]>(() => freight.value?.items ?? []);
+const freightAllocated = computed(() =>
+  freightItems.value.reduce((sum, item) => sum + Number(item.shareAmount ?? 0), 0)
+);
+const freightSkipped = computed(() => Number(freight.value?.skipped ?? 0));
+/** 权重单位随实际生效策略切换（降级均摊时没有权重值） */
+const freightWeightUnit = computed(() => {
+  switch (freight.value?.strategy) {
+    case FreightShareStrategy.QUANTITY:
+      return " 件";
+    case FreightShareStrategy.WEIGHT:
+      return " kg";
+    case FreightShareStrategy.VOLUME:
+      return " m³";
+    default:
+      return "";
+  }
+});
+const freightWeightText = (row: LoadPlanFreightItem) =>
+  row.basisValue == null ? "-" : `${num(row.basisValue)}${freightWeightUnit.value}`;
+const freightRatioText = (ratio?: number) =>
+  ratio == null || !Number.isFinite(Number(ratio)) ? "-" : `${(Number(ratio) * 100).toFixed(1)}%`;
+/** 金额统一两位小数（与后端分口径一致），不复用 num() 的去尾零 */
+const money = (value?: number | string | null) => (Number.isFinite(Number(value ?? 0)) ? Number(value ?? 0).toFixed(2) : "0.00");
+
+/** 未试算或金额/口径已改动时不允许确认，避免把旧口径结果当作新输入落库 */
+const freightReady = computed(() => {
+  const current = freight.value;
+  if (!current) return false;
+  if (current.preview) return true;
+  return (
+    Number(current.totalFreight ?? -1) === Number(freightForm.value.totalFreight ?? -2) &&
+    (current.requestedStrategy ?? FreightShareStrategy.WEIGHT) === freightForm.value.strategy
+  );
+});
+
+/** 按方案回填已分摊状态；未分摊（items 为空）时保持"待录入"空态，不报错 */
+async function loadFreight(planId: string) {
+  freight.value = null;
+  try {
+    const res = await LoadPlanAPI.freightList(planId);
+    const items = res?.items ?? [];
+    if (!items.length) {
+      return;
+    }
+    freight.value = res;
+    freightForm.value = {
+      totalFreight: Number(res?.totalFreight ?? 0),
+      strategy: (res?.requestedStrategy as FreightShareStrategy) ?? FreightShareStrategy.WEIGHT,
+    };
+  } catch {
+    // 分摊明细属展示型附加信息，加载失败不阻断详情主流程
+  }
+}
+
+function freightPayload(): LoadPlanFreightParams | null {
+  const totalFreight = Number(freightForm.value.totalFreight);
+  if (!Number.isFinite(totalFreight) || totalFreight < 0) {
+    ElMessage.warning("请先录入整车运费总额（不得为负）");
+    return null;
+  }
+  return { totalFreight, strategy: freightForm.value.strategy ?? FreightShareStrategy.WEIGHT };
+}
+
+async function handleFreightPreview() {
+  const planId = detail.value?.id;
+  const payload = freightPayload();
+  if (!planId || !payload) return;
+  freightPreviewing.value = true;
+  try {
+    freight.value = await LoadPlanAPI.freightPreview(planId, payload);
+  } catch {
+    return; // 失败由拦截器统一提示
+  } finally {
+    freightPreviewing.value = false;
+  }
+}
+
+async function handleFreightSave() {
+  const planId = detail.value?.id;
+  const payload = freightPayload();
+  if (!planId || !payload) return;
+  try {
+    await ElMessageBox.confirm(
+      `确认按「${FREIGHT_STRATEGY_OPTIONS.find((o) => o.value === payload.strategy)?.label ?? "按重量"}」把整车运费 ¥${money(payload.totalFreight)} 分摊到各订单？已有分摊结果将被覆盖。`,
+      "运费分摊确认",
+      { type: "warning", confirmButtonText: "确认分摊", cancelButtonText: "取消" }
+    );
+  } catch {
+    return;
+  }
+  freightSaving.value = true;
+  try {
+    const res = await LoadPlanAPI.freightAllocate(planId, payload);
+    freight.value = res;
+    ElMessage.success("运费分摊已保存");
+  } catch {
+    return; // 失败由拦截器统一提示
+  } finally {
+    freightSaving.value = false;
+  }
+}
+
 const sortedOrders = computed(() =>
   [...(detail.value?.orders ?? [])].sort((a, b) => (a.loadSeq ?? 0) - (b.loadSeq ?? 0))
 );
@@ -519,8 +1040,16 @@ async function openDetail(row: LoadPlan) {
   detailError.value = false;
   detailLoading.value = true;
   detail.value = null;
+  // 换方案必须清掉上一份分摊结果与录入值，避免把 A 车运费误用到 B 车
+  freight.value = null;
+  freightForm.value = { totalFreight: 0, strategy: FreightShareStrategy.WEIGHT };
+  // 停靠序列同理：先清空再按新方案加载，避免看到上一车的停靠点
+  stopsView.value = null;
+  stopActing.value = "";
   try {
     detail.value = await LoadPlanAPI.detail(row.id);
+    void loadFreight(row.id);
+    void loadStops(row.id);
   } catch {
     detailError.value = true;
   } finally {
@@ -826,7 +1355,21 @@ function handlePrint() {
   window.print();
 }
 
-onMounted(loadList);
+/** 窄屏判定：详情抽屉在手机宽度下表格必然超宽，副信息列改为不渲染（隐藏单元格不能减列宽） */
+const isNarrow = ref(false);
+function syncNarrowLayout() {
+  isNarrow.value = window.innerWidth <= 768;
+}
+
+onMounted(() => {
+  syncNarrowLayout();
+  window.addEventListener("resize", syncNarrowLayout);
+  void loadList();
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", syncNarrowLayout);
+});
 </script>
 
 <style scoped lang="scss">
@@ -909,5 +1452,156 @@ onMounted(loadList);
   margin-left: var(--space-3);
   font-size: var(--font-tip);
   color: var(--el-text-color-secondary);
+}
+
+/* POD-07 运费分摊：录入区一行可收缩，窄屏自动换行，不挤操作按钮 */
+.lp-freight__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.lp-freight__amount {
+  width: var(--field-w-220);
+}
+
+.lp-freight__strategy {
+  width: var(--field-w-120);
+}
+
+.lp-freight__hint {
+  margin-top: var(--space-1);
+  font-size: var(--font-tip);
+  color: var(--el-text-color-secondary);
+}
+
+.lp-freight__alert {
+  margin-top: var(--space-2);
+}
+
+.lp-freight__sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: baseline;
+  justify-content: flex-end;
+  margin-top: var(--space-2);
+  font-size: var(--font-aux);
+  color: var(--el-text-color-secondary);
+}
+
+.lp-freight__sum b {
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-title);
+}
+
+.lp-freight__badge {
+  margin-left: var(--space-2);
+  color: var(--el-color-warning);
+}
+
+.lp-freight__batch {
+  margin-left: var(--space-2);
+  font-size: var(--font-tip);
+  color: var(--el-text-color-secondary);
+}
+
+/* FTL-01 多点装卸：摘要与操作同一行，窄屏换行不挤按钮；表格操作列不给 fixed */
+.lp-stops__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lp-stops__summary {
+  font-size: var(--font-aux);
+  color: var(--el-text-color-secondary);
+}
+
+.lp-stops__hint {
+  margin-top: var(--space-1);
+  font-size: var(--font-tip);
+  color: var(--el-text-color-secondary);
+  line-height: 1.6;
+}
+
+.lp-stops__table {
+  margin-top: var(--space-2);
+}
+
+.lp-stops__expand {
+  padding: var(--space-2) var(--space-3);
+}
+
+.lp-stops__seq {
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-title);
+}
+
+.lp-stops__current {
+  margin-left: var(--space-1);
+}
+
+/* 装车清单：计划/已装合并成上下两行，窄列不截断数值 */
+.lp-detail__cell-sub {  font-size: var(--font-tip);
+  color: var(--el-text-color-secondary);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* 停靠点单元格：类型标签 + 机构名一行，计划到达/装卸量小字分行，窄列不截断 */
+.lp-stops__cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lp-stops__cell-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
+}
+
+.lp-stops__cell-org {
+  color: var(--text-title);
+}
+
+.lp-stops__cell-sub {
+  font-size: var(--font-tip);
+  color: var(--el-text-color-secondary);
+  line-height: 1.5;
+}
+
+.lp-stops__readonly {
+  color: var(--el-text-color-placeholder);
+}
+
+.lp-stops__done {
+  margin-top: var(--space-2);
+  font-size: var(--font-tip);
+  color: var(--el-color-success);
+}
+</style>
+
+<style lang="scss">
+/*
+ * 窄屏（≤768px）操作列吸边：抽屉内表格必然超宽，让操作列常驻右侧，
+ * 避免横向滚动把"到达/完成/跳过""人工豁免"甩出可视区。
+ * 类名落在 Element Plus 生成的 th/td 上，scoped 命中不到，故独立全局块；
+ * 特异性要压过组件库自带的 .el-table td.el-table__cell{position:relative}。
+ */
+@media (max-width: 768px) {
+  .el-table .lp-sticky-op.el-table__cell {
+    position: sticky;
+    right: 0;
+    z-index: 3;
+    background: var(--el-bg-color);
+  }
 }
 </style>
