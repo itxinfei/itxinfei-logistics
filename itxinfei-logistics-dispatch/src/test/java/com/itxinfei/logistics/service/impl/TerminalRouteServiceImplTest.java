@@ -53,6 +53,7 @@ class TerminalRouteServiceImplTest {
     private WorkCourierRouteFeign workFeign;
     private OptimizerTerminalRouteFeign optimizerFeign;
     private WorkTerminalRouteSnapshotFeign snapshotFeign;
+    private SimpleMeterRegistry metricsRegistry;
     private TerminalRouteServiceImpl service;
 
     @BeforeEach
@@ -70,8 +71,9 @@ class TerminalRouteServiceImplTest {
         ReflectionTestUtils.setField(service, "workTerminalRouteSnapshotFeign", snapshotFeign);
         ReflectionTestUtils.setField(service, "terminalRouteSolver", new TerminalRouteSolver());
         ReflectionTestUtils.setField(service, "baiduGeoClient", geoClient);
+        metricsRegistry = new SimpleMeterRegistry();
         ReflectionTestUtils.setField(service, "terminalRouteMetrics",
-                new TerminalRouteMetrics(new SimpleMeterRegistry()));
+                new TerminalRouteMetrics(metricsRegistry));
     }
 
     @Test
@@ -97,6 +99,28 @@ class TerminalRouteServiceImplTest {
         assertEquals(List.of(1, 2, 3), plan.stream().map(TerminalRoutePlanPointDTO::getSeq).sorted().toList());
         assertEquals(3, plan.stream().map(TerminalRoutePlanPointDTO::getTaskId).distinct().count());
         assertTrue(plan.stream().allMatch(p -> p.getPlannedArriveTime() != null));
+    }
+
+    @Test
+    @DisplayName("偏离触发路径真实打点：原因/耗时/引擎/距离都可读（《113》未做清单第 6 条）")
+    void shouldRecordMetricsOnDeviateTrigger() {
+        when(workFeign.listCourierRoutePoints(7L)).thenReturn(points());
+        when(optimizerFeign.solveTerminalRoute(any()))
+                .thenReturn(new OptimizerTerminalRouteResponse("r3", "0", List.of(), 0L,
+                        "OR_TOOLS", "FAILED", "native lib unavailable", null, 1L));
+        when(workFeign.saveCourierRoutePlan(anyLong(), any())).thenReturn(3);
+
+        TerminalRouteResult result = service.recalculate(7L, ITerminalRouteService.REASON_DEVIATE);
+
+        assertEquals(1.0, metricsRegistry.get("tms.terminal.route.triggered")
+                .tag("reason", "COURIER_ROUTE_DEVIATE").counter().count(), "偏离原因应单独计数");
+        assertEquals(1, metricsRegistry.get("tms.terminal.route.solve.millis")
+                .summary().count(), "求解耗时应记 1 条");
+        assertEquals(1.0, metricsRegistry.get("tms.terminal.route.solved")
+                .tag("engine", "LOCAL_GREEDY").counter().count(), "降级引擎应计入 solved");
+        assertEquals((double) result.getTotalMeters(),
+                metricsRegistry.get("tms.terminal.route.meters").summary().totalAmount(),
+                0.001, "总距离应与回写结果一致");
     }
 
     @Test

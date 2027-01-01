@@ -55,8 +55,9 @@ public class TerminalRouteMetrics {
 
     /** 触发一次末端重算 */
     public void recordTriggered(String reason) {
+        // 必须 increment：只 register 不打点的话运行态读到的触发数恒为 0（2026-12-31 补测时发现）
         counter(triggeredByReason, "tms.terminal.route.triggered",
-                "末端路线重算触发次数（按原因）", "reason", String.valueOf(reason));
+                "末端路线重算触发次数（按原因）", "reason", String.valueOf(reason)).increment();
     }
 
     /** 求解并回写成功 */
