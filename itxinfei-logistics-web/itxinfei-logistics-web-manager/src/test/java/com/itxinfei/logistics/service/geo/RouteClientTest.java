@@ -106,6 +106,22 @@ class RouteClientTest {
     }
 
     @Test
+    @DisplayName("本地 QPS 闸：对齐百度免费档 3 次/秒，第 4 个不同 key 出网走直线降级")
+    void localQpsLimitThreePerSecond() {
+        when(baiduGeoClient.drivingRoute(anyString(), anyString(), any())).thenReturn(sampleRoute());
+        for (int i = 0; i < 3; i++) {
+            String origin = "116.4" + i + ",39.90";
+            String destination = "116.5" + i + ",39.95";
+            client.fetch(RouteCacheKey.of(origin, destination, null, 3), origin, destination, null);
+        }
+        String origin = "116.49,39.90";
+        String destination = "116.59,39.95";
+        DrivingRoute fourth = client.fetch(RouteCacheKey.of(origin, destination, null, 3), origin, destination, null);
+        assertTrue(fourth.getIsFallback());
+        verify(baiduGeoClient, times(3)).drivingRoute(anyString(), anyString(), any());
+    }
+
+    @Test
     @DisplayName("降级缓存命中：后续请求直接返回直线近似且不再调百度")
     void fallbackCacheShortCircuits() {
         store.put(KEY + ":fallback", JSON.toJSONString(RouteCacheKey.straightLineFallback(ORIGIN, DESTINATION)));

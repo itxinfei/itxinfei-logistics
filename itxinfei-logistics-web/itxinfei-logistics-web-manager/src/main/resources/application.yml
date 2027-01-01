@@ -106,9 +106,10 @@ resilience4j:
         limit-for-period: 5
         limit-refresh-period: 1s
         timeout-duration: 0s
-      # 百度 Web 服务配额保护（《88》§3.3.1）：5 次/秒，超限立即走直线降级（不排队）
+      # 百度 Web 服务配额保护（《88》§3.3.1）：个人开发者免费档并发 3 次/秒（2026-10 官方开发者权益页），
+      # 超限立即走直线降级（不排队）；日配额 5000 次/日由 sys_config baidu.map.daily-quota 配置
       baiduApi:
-        limit-for-period: 5
+        limit-for-period: 3
         limit-refresh-period: 1s
         timeout-duration: 0s
   circuitbreaker:
