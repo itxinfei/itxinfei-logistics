@@ -51,9 +51,12 @@ class OrderTraceAccessTest {
     @Mock
     private TraceFeign traceFeign;
 
+    @Mock
+    private com.itxinfei.logistics.feign.kpi.OpsKpiDayFeign opsKpiDayFeign;
+
     private OrderTraceController controller() {
         OrderAccess orderAccess = new OrderAccess(memberIdentityResolver, orderFeign);
-        return new OrderTraceController(orderFeign, transportOrderFeign, transportTaskFeign, traceFeign, orderAccess);
+        return new OrderTraceController(orderFeign, transportOrderFeign, transportTaskFeign, traceFeign, orderAccess, opsKpiDayFeign);
     }
 
     @Test
