@@ -21,8 +21,19 @@
       </el-empty>
     </el-card>
 
-    <!-- 主体：六阶段流程条 + 状态分布图表 -->
+    <!-- 主体：统计视图（六阶段流程条 + 状态分布图表） / 路径地图视图 -->
     <div v-else v-loading="loading" element-loading-text="加载中…" class="board-body">
+      <div class="board-view-switch">
+        <el-radio-group v-model="activeView" size="default">
+          <el-radio-button value="stats">统计视图</el-radio-button>
+          <el-radio-button value="map">路径地图</el-radio-button>
+        </el-radio-group>
+        <el-button v-if="activeView === 'map'" type="primary" :loading="mapLoading" @click="loadMapRoutes">
+          刷新路径
+        </el-button>
+      </div>
+
+      <template v-if="activeView === 'stats'">
       <el-row :gutter="12" class="stage-row">
         <el-col v-for="(stage, index) in board.stages" :key="stage.key" :xs="12" :sm="8" :md="4">
           <el-card
@@ -61,6 +72,31 @@
           </el-card>
         </el-col>
       </el-row>
+      </template>
+
+      <!-- 路径地图（《88》M1.8）：批量 RouteAPI 画每条运输任务路径 + 起终点 marker + 距离/时间 -->
+      <el-card v-else shadow="never" class="board-map-card">
+        <template #header>
+          <div class="board-map-card__header">
+            <span>运输任务路径（前 {{ MAX_MAP_TASKS }} 条）</span>
+            <span class="board-map-card__hint">实线=沿道路规划 · 虚线=降级直线</span>
+          </div>
+        </template>
+        <el-alert v-if="mapError" :title="mapError" type="warning" show-icon :closable="false" />
+        <div v-else-if="!mapLines.length && !mapLoading" class="board-map-card__empty">
+          <el-empty description="暂无可规划路径的运输任务" />
+        </div>
+        <div v-loading="mapLoading" element-loading-text="规划路径中…" class="board-map-card__wrap">
+          <MapContainer class="board-map-card__map" @ready="onMapReady" />
+        </div>
+        <div v-if="mapLines.length" class="board-map-card__list">
+          <div v-for="line in mapLines" :key="line.id" class="board-map-card__item">
+            <span class="board-map-card__name" :title="line.name">{{ line.name }}</span>
+            <span class="board-map-card__meta">{{ line.distanceKm }} km · {{ line.durationMin }} 分钟</span>
+            <el-tag v-if="line.fallback" size="small" type="warning">降级直线</el-tag>
+          </div>
+        </div>
+      </el-card>
     </div>
 
     <!-- 一级下钻抽屉（读操作，居右）：按阶段/状态过滤的任务或运单列表 -->
@@ -215,6 +251,9 @@ import { useVehicleLocationStore } from "@/stores/vehicleLocation";
 import { useWindowSize } from "@vueuse/core";
 import type { EChartsCoreOption } from "echarts/core";
 import ECharts from "@/components/ECharts/index.vue";
+import MapContainer from "@/components/MapContainer/index.vue";
+import GeoAPI, { type RoutePair } from "@/api/geo";
+import { fitViewport, wgs84ToBd09 } from "@/utils/baidu-map";
 import TransportBoardAPI, { type BoardStage, type StatusCount, type TransportBoard } from "@/api/transport-board";
 import TransportTaskAPI, {
   type TaskTransportDetail,
@@ -451,11 +490,153 @@ async function retryLoadDetail(): Promise<void> {
 const vehicleLocation = useVehicleLocationStore();
 const liveTruckCount = computed(() => Object.keys(vehicleLocation.locations).length);
 
+// ===== 路径地图（《88》M1.8：前 10 条运输任务批量沿道路规划） =====
+const MAX_MAP_TASKS = 10;
+const activeView = ref<"stats" | "map">("stats");
+const mapLoading = ref(false);
+const mapError = ref("");
+const mapLines = ref<Array<{
+  id: string;
+  name: string;
+  distanceKm: string;
+  durationMin: string;
+  fallback: boolean;
+}>>([]);
+let mapInstance: any = null;
+let BMapGlobal: any = null;
+let mapOverlays: any[] = [];
+
+function cssVar(name: string, fallback: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+}
+
+function clearMapOverlays() {
+  for (const overlay of mapOverlays) {
+    try {
+      mapInstance?.removeOverlay?.(overlay);
+    } catch {
+      // 地图实例已销毁时忽略
+    }
+  }
+  mapOverlays = [];
+}
+
+function addOverlay(overlay: any) {
+  if (!mapInstance || !overlay) return;
+  mapInstance.addOverlay(overlay);
+  mapOverlays.push(overlay);
+}
+
+function onMapReady(payload: { provider: any; map: any }) {
+  mapInstance = payload.map;
+  BMapGlobal = (window as any).BMapGL;
+  void loadMapRoutes();
+}
+
+async function loadMapRoutes() {
+  if (!mapInstance || !BMapGlobal) return;
+  mapLoading.value = true;
+  mapError.value = "";
+  clearMapOverlays();
+  mapLines.value = [];
+  try {
+    const page = await TransportTaskAPI.page({ page: 1, pageSize: MAX_MAP_TASKS });
+    const tasks = page.items ?? [];
+    if (!tasks.length) {
+      mapError.value = "暂无运输任务";
+      return;
+    }
+    const pointResults = await Promise.all(
+      tasks.map(async (task) => {
+        try {
+          return { task, points: await TransportTaskAPI.getPoints(task.id) };
+        } catch {
+          return { task, points: [] };
+        }
+      })
+    );
+    const pairs: RoutePair[] = [];
+    const meta: Array<{
+      id: string;
+      name: string;
+      startBd: { lng: number; lat: number };
+      endBd: { lng: number; lat: number };
+    }> = [];
+    for (const { task, points } of pointResults) {
+      const valid = points.filter((p) => p.markerPoint?.lng && p.markerPoint?.lat);
+      if (valid.length < 2) continue;
+      const first = valid[0].markerPoint!;
+      const last = valid[valid.length - 1].markerPoint!;
+      const sLng = Number(first.lng);
+      const sLat = Number(first.lat);
+      const eLng = Number(last.lng);
+      const eLat = Number(last.lat);
+      if (![sLng, sLat, eLng, eLat].every(Number.isFinite)) continue;
+      pairs.push({ origin: `${sLng},${sLat}`, destination: `${eLng},${eLat}` });
+      meta.push({
+        id: task.id,
+        name: `${task.startAgency?.name ?? valid[0].name ?? "起点"} → ${task.endAgency?.name ?? valid[valid.length - 1].name ?? "终点"}`,
+        startBd: wgs84ToBd09(sLng, sLat),
+        endBd: wgs84ToBd09(eLng, eLat),
+      });
+    }
+    if (!pairs.length) {
+      mapError.value = "所选运输任务缺少起终点坐标";
+      return;
+    }
+    const routes = await GeoAPI.drivingRouteBatch(pairs);
+    const viewportPoints: any[] = [];
+    routes.slice(0, meta.length).forEach((item, index) => {
+      const info = meta[index];
+      const route = item.route;
+      const points = route?.polylinePoints?.filter((p) => Array.isArray(p) && p.length >= 2) ?? [];
+      const fallback = Boolean(item.fallback || route?.isFallback || points.length < 2);
+      const linePoints = fallback
+        ? [info.startBd, info.endBd]
+        : points.map(([lng, lat]) => ({ lng, lat }));
+      if (linePoints.length >= 2) {
+        addOverlay(new BMapGlobal.Polyline(
+          linePoints.map((p) => new BMapGlobal.Point(p.lng, p.lat)),
+          {
+            strokeColor: fallback
+              ? cssVar("--el-text-color-placeholder", "#8A93A0")
+              : cssVar("--el-color-primary", "#CC0029"),
+            strokeWeight: 3,
+            strokeOpacity: 0.75,
+            strokeStyle: fallback ? "dashed" : "solid",
+          }
+        ));
+        for (const p of linePoints) viewportPoints.push(new BMapGlobal.Point(p.lng, p.lat));
+      }
+      addOverlay(new BMapGlobal.Marker(new BMapGlobal.Point(info.startBd.lng, info.startBd.lat)));
+      addOverlay(new BMapGlobal.Marker(new BMapGlobal.Point(info.endBd.lng, info.endBd.lat)));
+      const distanceKm = route?.distanceMeters ?? route?.distance;
+      const durationMin = route?.durationSeconds ?? route?.duration;
+      mapLines.value.push({
+        id: info.id,
+        name: info.name,
+        distanceKm: distanceKm != null ? (Number(distanceKm) / 1000).toFixed(1) : "-",
+        durationMin: durationMin != null ? Math.round(Number(durationMin) / 60).toString() : "-",
+        fallback,
+      });
+    });
+    if (viewportPoints.length) fitViewport(mapInstance, viewportPoints);
+  } catch {
+    mapError.value = "路径加载失败，请重试";
+  } finally {
+    mapLoading.value = false;
+  }
+}
+
 onMounted(() => {
   void loadBoard();
   vehicleLocation.start();
 });
-onBeforeUnmount(() => vehicleLocation.stop());
+onBeforeUnmount(() => {
+  clearMapOverlays();
+  mapInstance = null;
+  vehicleLocation.stop();
+});
 </script>
 
 <style lang="scss" scoped>
@@ -482,6 +663,81 @@ onBeforeUnmount(() => vehicleLocation.stop());
   gap: var(--space-3);
   min-height: 0;
   overflow: auto;
+}
+
+.board-view-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.board-map-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  &__hint {
+    font-size: var(--font-tip);
+    color: var(--el-text-color-secondary);
+  }
+
+  &__empty {
+    margin-block: var(--space-4);
+  }
+
+  &__wrap {
+    width: 100%;
+    min-height: 320px;
+    overflow: hidden;
+    border-radius: var(--radius-xs);
+  }
+
+  &__map {
+    width: 100%;
+    height: 100%;
+    min-height: 320px;
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+
+  &__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--font-body);
+    color: var(--el-text-color-regular);
+  }
+
+  &__name {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__meta {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-text-color-secondary);
+  }
 }
 
 .board-error {

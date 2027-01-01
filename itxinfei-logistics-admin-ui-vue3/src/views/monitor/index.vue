@@ -170,8 +170,10 @@ import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, 
 import { ElMessage } from "element-plus";
 import { Search, VideoPause, VideoPlay } from "@element-plus/icons-vue";
 import TraceAPI, { type LocationRecordItem } from "@/api/trace";
+import GeoAPI, { type RoutePair } from "@/api/geo";
 import MapContainer from "@/components/MapContainer/index.vue";
 import { isDemo } from "@/demo";
+import { bd09ToWgs84 } from "@/utils/baidu-map";
 import { createMapProvider, type LngLat, type MapProvider } from "@/utils/map";
 import { MarkerClusterLayer } from "@/utils/map/cluster";
 
@@ -181,6 +183,10 @@ defineOptions({ name: "Monitor" });
 const POLL_INTERVAL_MS = Number(import.meta.env.VITE_MAP_POLL_INTERVAL_MS || 10000);
 /** 回放全程归一播放时长：真实时间轴按比例压放至此时长（点距不均也匀速平滑） */
 const REPLAY_TOTAL_MS = Number(import.meta.env.VITE_MAP_REPLAY_TOTAL_MS || 30000);
+/** 轨迹段间沿道路规划的最小距离（米，《88》M1.9）：低于此值视为密集点，直接连线以免打满配额 */
+const ROAD_ALIGN_MIN_METERS = 500;
+/** 单次沿道路规划最多补的段数（与后端批量端点上限 10 对齐） */
+const ROAD_ALIGN_BATCH_LIMIT = 10;
 
 /** 在途监控监控车辆（type 别名 truck/courier 为接口契约） */
 const TRACE_TYPE = "truck" as const;
@@ -448,6 +454,70 @@ function openBatchDialog() {
   batchVisible.value = true;
 }
 
+/** Haversine 距离（米）：筛选值得沿道路补线的长段 */
+function haversineMeters(a: LngLat, b: LngLat): number {
+  const earthRadius = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2
+    + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * earthRadius * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * 轨迹相邻点（BD09）沿道路补线（《88》M1.9）：返回与每段一一对应的折线点数组。
+ * 仅对距离 ≥500m 的最长 10 段批量调 RouteAPI，失败/降级保留原直线。
+ */
+async function resolveRoadSegments(coords: LngLat[]): Promise<LngLat[][]> {
+  const segments: LngLat[][] = [];
+  if (coords.length < 2) return segments;
+  const candidates: Array<{ index: number; distance: number; pair: RoutePair }> = [];
+  for (let i = 0; i < coords.length - 1; i++) {
+    const from = bd09ToWgs84(coords[i].lng, coords[i].lat);
+    const to = bd09ToWgs84(coords[i + 1].lng, coords[i + 1].lat);
+    const distance = haversineMeters(from, to);
+    segments.push([coords[i], coords[i + 1]]);
+    if (distance >= ROAD_ALIGN_MIN_METERS) {
+      candidates.push({
+        index: i,
+        distance,
+        pair: {
+          origin: `${from.lng.toFixed(6)},${from.lat.toFixed(6)}`,
+          destination: `${to.lng.toFixed(6)},${to.lat.toFixed(6)}`,
+        },
+      });
+    }
+  }
+  if (!candidates.length) return segments;
+  const picked = candidates.sort((a, b) => b.distance - a.distance).slice(0, ROAD_ALIGN_BATCH_LIMIT);
+  try {
+    const routes = await GeoAPI.drivingRouteBatch(picked.map((c) => c.pair));
+    routes.forEach((item, i) => {
+      const pts = item.route?.polylinePoints?.filter((p) => Array.isArray(p) && p.length >= 2);
+      if (item.fallback || item.route?.isFallback || !pts?.length) return;
+      segments[picked[i].index] = pts.map(([lng, lat]) => ({ lng, lat }));
+    });
+  } catch {
+    // 规划失败保留原直线，回放不中断
+  }
+  return segments;
+}
+
+function flattenSegments(segments: LngLat[][]): LngLat[] {
+  const result: LngLat[] = [];
+  segments.forEach((seg, i) => {
+    if (!seg.length) return;
+    result.push(...(i === 0 ? seg : seg.slice(1)));
+  });
+  return result;
+}
+
+async function alignCoordsToRoad(coords: LngLat[]): Promise<LngLat[]> {
+  const segments = await resolveRoadSegments(coords);
+  return segments.length ? flattenSegments(segments) : coords;
+}
+
 /** 加载多车轨迹并逐车画折线（同车多段直接连线，不做插值动画） */
 async function loadBatchReplay() {
   if (!batchVehicleIds.value.length) {
@@ -467,17 +537,17 @@ async function loadBatchReplay() {
     const palette = batchPalette();
     const allPoints: LngLat[] = [];
     let idx = 0;
-    Object.entries(data || {}).forEach(([businessId, points]) => {
+    for (const [businessId, points] of Object.entries(data || {})) {
       const usable = (points || []).filter((p) => p.bd09Lng != null && p.bd09Lat != null);
       if (!usable.length) {
-        return;
+        continue;
       }
       const paletteIndex = idx % palette.length;
       const color = palette[paletteIndex];
       idx += 1;
       const vehicle = vehicles.value.find((v) => String(v.businessId) === businessId);
       const label = vehicle?.licensePlate || vehicle?.name || `车辆 ${businessId}`;
-      const coords = usable.map((p) => lngLatOf(p));
+      const coords = await alignCoordsToRoad(usable.map((p) => lngLatOf(p)));
       const overlay = provider.drawPolyline(map, coords, {
         strokeColor: color,
         strokeWeight: batchFocus.value === idx - 1 ? 6 : 4,
@@ -485,7 +555,7 @@ async function loadBatchReplay() {
       });
       batchSeries.value.push({ businessId, label, color, paletteIndex, points: usable, overlay });
       allPoints.push(...coords);
-    });
+    }
     if (!batchSeries.value.length) {
       ElMessage.info("所选车辆在该时间段内没有轨迹数据");
       return;
@@ -559,7 +629,7 @@ async function loadReplay(item: LocationRecordItem) {
     }
     clearReplayOverlays();
     replayPoints.value = usable;
-    buildTimeAxis();
+    await buildTimeAxis();
     drawReplay();
     renderReplayAt(0);
   } catch {
@@ -577,8 +647,8 @@ function parseTimeMs(value?: string): number {
   return Number.isNaN(ts) ? NaN : ts;
 }
 
-/** 构建时间轴：段时长 = 相邻上报点真实时差；时戳缺失/乱序按 1s 均分兜底（进度仍平滑） */
-function buildTimeAxis() {
+/** 构建时间轴：段时长 = 相邻上报点真实时差；时戳缺失/乱序按 1s 均分兜底，并按道路折线拆分对应段 */
+async function buildTimeAxis() {
   const times = replayPoints.value.map((p) => parseTimeMs(p.reportTime));
   segDurations = [];
   traceTotalMs = 0;
@@ -590,10 +660,28 @@ function buildTimeAxis() {
     segDurations.push(d);
     traceTotalMs += d;
   }
+  const baseCoords = replayPoints.value.map(lngLatOf);
+  const segments = await resolveRoadSegments(baseCoords);
+  if (!segments.length) {
+    replayCoords = baseCoords;
+    return;
+  }
+  // 沿道路折线替换原直线段，子段按数量均分原段时间，总时长与播放节奏不变
+  const alignedCoords: LngLat[] = [];
+  const alignedDurations: number[] = [];
+  segments.forEach((seg, i) => {
+    if (!seg.length) return;
+    const part = i === 0 ? seg : seg.slice(1);
+    alignedCoords.push(...part);
+    const subCount = Math.max(1, part.length - 1);
+    const share = (segDurations[i] ?? 1000) / subCount;
+    for (let k = 0; k < subCount; k++) alignedDurations.push(share);
+  });
+  replayCoords = alignedCoords;
+  segDurations = alignedDurations;
 }
 
 function drawReplay() {
-  replayCoords = replayPoints.value.map(lngLatOf);
   if (replayCoords.length >= 2) {
     // 已行驶（品牌红实线）+ 未行驶（灰弱线）双段：播放中只 setPath 不重建覆盖物
     playedLine = provider.drawPolyline(map, [replayCoords[0]], {
