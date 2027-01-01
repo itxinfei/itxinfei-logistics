@@ -3,6 +3,7 @@ package com.itxinfei.logistics.listener;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.itxinfei.logistics.client.ScopeBaseClient;
 import com.itxinfei.logistics.client.TruckBaseClient;
 import com.itxinfei.logistics.client.WorkCourierRouteClient;
@@ -11,16 +12,21 @@ import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.geo.GeoMath;
 import com.itxinfei.logistics.common.utils.PolygonFence;
 import com.itxinfei.logistics.config.GpsAlertSettings;
+import com.itxinfei.logistics.common.gps.StayPointCandidate;
 import com.itxinfei.logistics.event.GpsLocationUpdatedEvent;
 import com.itxinfei.logistics.controller.support.IdConverter;
+import com.itxinfei.logistics.entity.AlarmRecord;
 import com.itxinfei.logistics.entity.LocationEntity;
 import com.itxinfei.logistics.entity.LocationRecord;
+import com.itxinfei.logistics.enums.AlarmTypeEnum;
 import com.itxinfei.logistics.enums.BusinessType;
 import com.itxinfei.logistics.enums.CoordSystem;
 import com.itxinfei.logistics.enums.LocationSource;
+import com.itxinfei.logistics.mapper.AlarmRecordMapper;
 import com.itxinfei.logistics.service.CourierRouteDeviatePublisher;
 import com.itxinfei.logistics.service.GpsAlertService;
 import com.itxinfei.logistics.service.ILocationRecordService;
+import com.itxinfei.logistics.service.IStayPointService;
 import com.itxinfei.logistics.utils.CoordTransform;
 import com.itxinfei.logistics.utils.GpsLocationValidator;
 import com.rabbitmq.client.Channel;
@@ -108,6 +114,16 @@ public class RabbitGpsTraceConsumer {
      */
     @Autowired
     private CourierRouteDeviatePublisher courierRouteDeviatePublisher;
+
+    /**
+     * 停留点持久化（M7）：命中停留即写 iot_track_stay_point，best-effort，失败不影响轨迹主链路
+     */
+    @Autowired
+    private IStayPointService stayPointService;
+
+    /** 告警 Mapper：停留区间内是否有「车辆故障」上报（stay_type=FAULT 判定依据） */
+    @Autowired
+    private AlarmRecordMapper alarmRecordMapper;
 
     /**
      * 连续超围栏计数与「已到场打卡」标记的状态载体（P1 #5）。
@@ -1049,12 +1065,90 @@ public class RabbitGpsTraceConsumer {
                     && lngDiff < positionTolerance
                     && latDiff < positionTolerance) {
                 gpsAlertService.alert("STAY_TOO_LONG", current,
-                    String.format("长时间停留提醒: 停留时长=%d分钟, 位置=(%s, %s)",
+                        String.format("长时间停留提醒: 停留时长=%d分钟, 位置=(%s, %s)",
                         stayMinutes, current.getLng(), current.getLat()));
+                // M7：停留命中即持久化（只对车辆；快递员无停留点表语义），best-effort
+                persistStayPoint(current, recentPoints, first, last);
             }
         } catch (Exception e) {
             log.debug("[GPS消费] 时间格式解析失败，跳过停留检测");
         }
+    }
+
+    /**
+     * 停留点持久化（M7 第一批）：把命中停留的窗口事实交给 {@link IStayPointService}，
+     * 由它做去重、滚动刷新与类型推断。
+     *
+     * <p>坐标说明：{@code recentPoints} 里的点已在 {@link #buildLocationRecord} 落库边界统一为
+     * WGS84（入参对象被就地改写后进了 TRACE_CACHE），所以窗口平均中心直接就是存库口径，
+     * 不需要再走一次坐标系转换。</p>
+     *
+     * <p>为什么整段吞异常：本方法在 GPS 消费链路的异步检测线程里，落库失败只应该少一条停留记录，
+     * 绝不能向上冒泡打断轨迹落库与后续告警判定。</p>
+     */
+    private void persistStayPoint(LocationEntity current, List<LocationEntity> window,
+                                  LocationEntity first, LocationEntity last) {
+        if (!"truck".equalsIgnoreCase(current.getType())) {
+            return;
+        }
+        try {
+            LocalDateTime startTime = LocalDateTime.parse(first.getCurrentTime(), TIME_FORMATTER);
+            LocalDateTime endTime = LocalDateTime.parse(last.getCurrentTime(), TIME_FORMATTER);
+            double[] center = averageCenter(window);
+            int faultCount = countVehicleBreakdowns(current.getBusinessId(), startTime, endTime);
+            stayPointService.persistRealtime(new StayPointCandidate(
+                    current.getBusinessId(),
+                    current.getLicensePlate(),
+                    startTime,
+                    endTime,
+                    center[0],
+                    center[1],
+                    faultCount));
+        } catch (Exception e) {
+            log.debug("[GPS消费] 停留点持久化跳过（best-effort）: businessId={}, err={}",
+                    current.getBusinessId(), e.getMessage());
+        }
+    }
+
+    /** 窗口坐标平均值（WGS84）；空窗口返回 NaN，调用方需容忍 */
+    private double[] averageCenter(List<LocationEntity> window) {
+        double sumLng = 0.0;
+        double sumLat = 0.0;
+        int count = 0;
+        for (LocationEntity point : window) {
+            double lng = parseDouble(point.getLng());
+            double lat = parseDouble(point.getLat());
+            if (Double.isNaN(lng) || Double.isNaN(lat)) {
+                continue;
+            }
+            sumLng += lng;
+            sumLat += lat;
+            count++;
+        }
+        if (count == 0) {
+            return new double[]{Double.NaN, Double.NaN};
+        }
+        return new double[]{sumLng / count, sumLat / count};
+    }
+
+    /**
+     * 停留区间内的「车辆故障」上报条数（alarm_type=13，VEHICLE_BREAKDOWN）。
+     *
+     * <p>规格 §SPEC-3.6 写的 FAULT(2) 与现状不符——码 2 是 STAY_TOO_LONG（停留本身），
+     * 真正的一线上报故障码是 13；照抄规格会把每次停留都判成故障。这里以枚举为准。</p>
+     */
+    private int countVehicleBreakdowns(String truckId, LocalDateTime start, LocalDateTime end) {
+        Long id = IdConverter.toLong(truckId);
+        if (id == null || start == null || end == null) {
+            return 0;
+        }
+        LambdaQueryWrapper<AlarmRecord> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(AlarmRecord::getTruckId, id)
+                .eq(AlarmRecord::getAlarmType, AlarmTypeEnum.VEHICLE_BREAKDOWN.getCode())
+                .ge(AlarmRecord::getAlarmTime, start)
+                .le(AlarmRecord::getAlarmTime, end);
+        Long count = alarmRecordMapper.selectCount(wrapper);
+        return count == null ? 0 : count.intValue();
     }
 
     private void checkGeoFence(LocationEntity location, List<LocationEntity> tracePoints) {

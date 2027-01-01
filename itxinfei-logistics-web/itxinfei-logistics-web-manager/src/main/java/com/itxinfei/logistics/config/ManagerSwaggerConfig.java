@@ -48,6 +48,11 @@ public class ManagerSwaggerConfig implements WebMvcConfigurer {
         registry.addInterceptor(new TokenAuthInterceptor())
                 .addPathPatterns("/**")
                 .excludePathPatterns("/auth/anno/**", "/api/auth/anno/**", "/actuator/**", "/internal/**", "/error");
+        // T-SEC-04：/internal/** 不挂用户态权限码（系统态服务间调用无登录会话），但必须校验 Same-Token，
+        // 否则直连 8161 端口即可绕过网关调用内部端点。与 work/base/dispatch 的 SameTokenConfigure 同口径，
+        // 差别只在「只拦 /internal/**」——本 BFF 其余端点由网关注入登录态，全量拦会把正常请求打成 401。
+        registry.addInterceptor(new com.itxinfei.logistics.common.interceptor.SameTokenAuthInterceptor())
+                .addPathPatterns("/internal/**");
         // 操作审计（SYS-06 跨服务埋点）：写请求与「查看明文」…/plaintext 经 Feign 上报 itxinfei-logistics-auth，失败不影响业务
         registry.addInterceptor(operLogInterceptor)
                 .addPathPatterns("/**")

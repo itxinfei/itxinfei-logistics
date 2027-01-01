@@ -10,10 +10,10 @@ import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.controller.support.IdConverter;
 import com.itxinfei.logistics.entity.LocationRecord;
 import com.itxinfei.logistics.enums.BusinessType;
-import com.itxinfei.logistics.enums.CoordSystem;
 import com.itxinfei.logistics.security.TraceOwnershipQuery;
 import com.itxinfei.logistics.service.ILocationRecordService;
-import com.itxinfei.logistics.utils.CoordTransform;
+import com.itxinfei.logistics.service.ITrackService;
+import com.itxinfei.logistics.utils.CoordDisplayFiller;
 import com.itxinfei.logistics.common.utils.PageQuery;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,9 +27,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -75,6 +75,10 @@ public class GpsTraceController {
     /** 任务归属链只读查询（任务→运单→订单.member_id，同库跨模块只读） */
     @Autowired
     private TraceOwnershipQuery traceOwnershipQuery;
+
+    /** 轨迹纠偏与停留点查询（《93》§SPEC-3.5/4.2） */
+    @Autowired
+    private ITrackService trackService;
 
     /**
      * 轨迹回放：按业务ID（车辆/快递员）+ 类型查询完整轨迹（按上报时间升序）
@@ -339,6 +343,140 @@ public class GpsTraceController {
         return Result.ok().put("data", data);
     }
 
+    /** 轨迹查询入参时间格式（与全端 jackson date-format 一致） */
+    private static final DateTimeFormatter PARAM_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    /**
+     * 轨迹纠偏回放（《93》§SPEC-4.2，路径口径 = netty {@code /trace/route}）：
+     * 原始点抽稀后逐段取沿道路折线（L2 缓存 + web-manager 内部批量端点，失败降级直线），
+     * 同时返回该时间范围的停留点与归一后的原始点。
+     *
+     * <p>出参坐标系：{@code routePolyline.points} 与 {@code rawPoints.bd09Lng/bd09Lat} 为 BD09
+     * （管理端百度底图直渲染）；{@code rawPoints.longitude/latitude} 为 WGS84；
+     * 停留点 {@code centerLng/centerLat} 为 WGS84。</p>
+     *
+     * @param truckId       车辆ID
+     * @param startTime     起始时间（yyyy-MM-dd HH:mm:ss，可空=不限）
+     * @param endTime       结束时间（同上，可空=不限）
+     * @param simplifyLevel 抽稀档位 HIGH/MEDIUM/LOW（可空=按 smartSimplify 缺省档）
+     */
+    @Operation(summary = "轨迹纠偏回放（沿道路折线 + 停留点 + 原始点）")
+    @GetMapping("/route")
+    public Result trackRoute(@RequestParam("truckId") String truckId,
+                             @RequestParam(value = "startTime", required = false) String startTime,
+                             @RequestParam(value = "endTime", required = false) String endTime,
+                             @RequestParam(value = "simplifyLevel", required = false) String simplifyLevel) {
+        Long truckIdValue = IdConverter.toLong(truckId);
+        if (truckIdValue == null) {
+            return Result.error(400, "truckId不能为空且必须为数字");
+        }
+        Result denied = checkBusinessOwnership(BusinessType.TRUCK.getCode(), truckIdValue);
+        if (denied != null) {
+            return denied;
+        }
+        TimeWindow window = parseWindow(startTime, endTime);
+        if (window.error != null) {
+            return Result.error(400, window.error);
+        }
+        try {
+            return Result.ok().put("data",
+                    trackService.getTrackRoute(truckIdValue, window.start, window.end, simplifyLevel));
+        } catch (Exception e) {
+            log.warn("[轨迹纠偏] 生成失败: truckId={}, err={}", truckIdValue, e.getMessage(), e);
+            return Result.error(5000, "轨迹纠偏失败，请稍后重试");
+        }
+    }
+
+    /**
+     * 停留点列表（《93》§SPEC-4.2）：按车辆 + 时间范围查 iot_track_stay_point（升序）。
+     *
+     * @param truckId   车辆ID
+     * @param startTime 起始时间（停留开始时间 ≥ 该值，可空=不限）
+     * @param endTime   结束时间（停留开始时间 ≤ 该值，可空=不限）
+     */
+    @Operation(summary = "停留点列表")
+    @GetMapping("/stays")
+    public Result stays(@RequestParam("truckId") String truckId,
+                        @RequestParam(value = "startTime", required = false) String startTime,
+                        @RequestParam(value = "endTime", required = false) String endTime) {
+        Long truckIdValue = IdConverter.toLong(truckId);
+        if (truckIdValue == null) {
+            return Result.error(400, "truckId不能为空且必须为数字");
+        }
+        Result denied = checkBusinessOwnership(BusinessType.TRUCK.getCode(), truckIdValue);
+        if (denied != null) {
+            return denied;
+        }
+        TimeWindow window = parseWindow(startTime, endTime);
+        if (window.error != null) {
+            return Result.error(400, window.error);
+        }
+        return Result.ok().put("data", trackService.listStays(String.valueOf(truckIdValue), window.start, window.end));
+    }
+
+    /**
+     * 停留点详情（《93》§SPEC-4.2）：返回单条停留点（含 stay_type/inference_rule/manual_override）。
+     * 非管理端按「该停留归属车辆是否本人」判权，防止越权看别车停留。
+     *
+     * @param id 停留点主键（iot_track_stay_point.id）
+     */
+    @Operation(summary = "停留点详情")
+    @GetMapping("/stay/{id}")
+    public Result stayDetail(@org.springframework.web.bind.annotation.PathVariable("id") String id) {
+        Long stayId = IdConverter.toLong(id);
+        if (stayId == null) {
+            return Result.error(400, "id不能为空且必须为数字");
+        }
+        com.itxinfei.logistics.entity.StayPoint stay = trackService.getStayDetail(stayId);
+        if (stay == null) {
+            return Result.error(404, "停留点不存在");
+        }
+        if (!DataScopeGuard.isAdmin()) {
+            Long truckIdValue = IdConverter.toLong(stay.getTruckId());
+            Result denied = truckIdValue == null
+                    ? DataScopeGuard.deny("停留点缺少车辆信息，无法确认归属")
+                    : checkBusinessOwnership(BusinessType.TRUCK.getCode(), truckIdValue);
+            if (denied != null) {
+                return denied;
+            }
+        }
+        return Result.ok().put("data", stay);
+    }
+
+    /** 时间窗入参解析结果（error 非空表示参数非法，交由调用方返回 400） */
+    private record TimeWindow(LocalDateTime start, LocalDateTime end, String error) {
+    }
+
+    /**
+     * 解析时间窗：空白=null（不限）；容忍 yyyy-MM-dd（补 00:00:00）；
+     * 非法格式或起点晚于终点时置 error。
+     */
+    private TimeWindow parseWindow(String startTime, String endTime) {
+        try {
+            LocalDateTime start = parseParamTime(startTime);
+            LocalDateTime end = parseParamTime(endTime);
+            if (start != null && end != null && start.isAfter(end)) {
+                return new TimeWindow(null, null, "时间段起点不能晚于终点");
+            }
+            return new TimeWindow(start, end, null);
+        } catch (Exception e) {
+            return new TimeWindow(null, null, "时间格式须为 yyyy-MM-dd HH:mm:ss");
+        }
+    }
+
+    /** 解析入参时间：空白=null；yyyy-MM-dd 补当天 00:00:00 */
+    private LocalDateTime parseParamTime(String value) {
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+        String text = value.trim();
+        if (text.length() == 10) {
+            text = text + " 00:00:00";
+        }
+        return LocalDateTime.parse(text, PARAM_TIME_FORMAT);
+    }
+
     /**
      * 判定单个业务对象（车辆/快递员）的轨迹是不是当前登录用户本人的（C4 Step 2.1）。
      *
@@ -451,50 +589,9 @@ public class GpsTraceController {
     }
 
     /**
-     * 查询出参坐标归一化（不落库，按行标 coordSystem 分支）：
-     * <ul>
-     *   <li>{@code lng/lat} 恒为 <b>WGS84</b>：历史 BD09/GCJ02 行反解归一，移动三端
-     *       拿到后做 wgs84→gcj02 渲染才正确（2026-10-17 存库口径统一 WGS84 配套）；</li>
-     *   <li>{@code bd09Lng/bd09Lat} 恒为 <b>BD09</b>：管理端百度底图渲染直用，口径不变。</li>
-     * </ul>
-     *
-     * <p>先基于库内原值算 BD09 出参，再反解改写 lng/lat，避免串扰。
-     * 行标 4(CGCS2000) 按 WGS84 处理（民用与 WGS84 无实际差异）。</p>
+     * 查询出参坐标归一化（实现下沉 {@link CoordDisplayFiller}，与 M7 TrackService 同口径）。
      */
     private void fillDisplayCoords(List<LocationRecord> records) {
-        if (records == null || records.isEmpty()) {
-            return;
-        }
-        for (LocationRecord record : records) {
-            if (record.getLongitude() == null || record.getLatitude() == null) {
-                continue;
-            }
-            double srcLng = record.getLongitude().doubleValue();
-            double srcLat = record.getLatitude().doubleValue();
-            int coordCode = record.getCoordSystem() != null
-                    ? record.getCoordSystem() : CoordSystem.BD09.getNumericCode();
-
-            double[] bd09;
-            if (coordCode == CoordSystem.GCJ02.getNumericCode()) {
-                bd09 = CoordTransform.gcj02ToBd09(srcLng, srcLat);
-            } else if (coordCode == CoordSystem.WGS84.getNumericCode()
-                    || coordCode == CoordSystem.CGCS2000.getNumericCode()) {
-                bd09 = CoordTransform.wgs84ToBd09(srcLng, srcLat);
-            } else {
-                bd09 = new double[]{srcLng, srcLat};
-            }
-            record.setBd09Lng(BigDecimal.valueOf(bd09[0]).setScale(6, RoundingMode.HALF_UP));
-            record.setBd09Lat(BigDecimal.valueOf(bd09[1]).setScale(6, RoundingMode.HALF_UP));
-
-            if (coordCode == CoordSystem.BD09.getNumericCode()) {
-                double[] wgs = CoordTransform.bd09ToWgs84(srcLng, srcLat);
-                record.setLongitude(BigDecimal.valueOf(wgs[0]).setScale(6, RoundingMode.HALF_UP));
-                record.setLatitude(BigDecimal.valueOf(wgs[1]).setScale(6, RoundingMode.HALF_UP));
-            } else if (coordCode == CoordSystem.GCJ02.getNumericCode()) {
-                double[] wgs = CoordTransform.gcj02ToWgs84(srcLng, srcLat);
-                record.setLongitude(BigDecimal.valueOf(wgs[0]).setScale(6, RoundingMode.HALF_UP));
-                record.setLatitude(BigDecimal.valueOf(wgs[1]).setScale(6, RoundingMode.HALF_UP));
-            }
-        }
+        CoordDisplayFiller.fill(records);
     }
 }

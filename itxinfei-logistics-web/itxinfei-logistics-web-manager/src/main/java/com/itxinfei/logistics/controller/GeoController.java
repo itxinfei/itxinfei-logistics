@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -39,8 +38,8 @@ import java.util.List;
 @RequestMapping("geo")
 public class GeoController {
 
-    /** 批量路线单次上限（《88》§SPEC-4.2） */
-    public static final int BATCH_LIMIT = 10;
+    /** 批量路线单次上限（《88》§SPEC-4.2；实现已下沉 {@link DrivingRouteBatchSupport}，两端口径同源） */
+    public static final int BATCH_LIMIT = DrivingRouteBatchSupport.MAX_BATCH_SIZE;
 
     private final RouteService routeService;
 
@@ -116,48 +115,12 @@ public class GeoController {
         if (pairs.size() > BATCH_LIMIT) {
             return Result.error(400, "单次批量路线最多 " + BATCH_LIMIT + " 对");
         }
-        List<BatchRouteItem> items = new ArrayList<>(pairs.size());
-        for (RoutePair pair : pairs) {
-            BatchRouteItem item = new BatchRouteItem();
-            item.setOrigin(pair == null ? null : pair.getOrigin());
-            item.setDestination(pair == null ? null : pair.getDestination());
-            if (pair == null || StringUtils.isBlank(pair.getOrigin()) || StringUtils.isBlank(pair.getDestination())) {
-                item.setError("起点与终点坐标不能为空");
-                items.add(item);
-                continue;
-            }
-            String origin = pair.getOrigin().trim();
-            String destination = pair.getDestination().trim();
-            String via = StringUtils.isBlank(pair.getWaypoints()) ? null : pair.getWaypoints().trim();
-            try {
-                String key = cacheKey(origin, destination, via, precision, null);
-                DrivingRoute route = routeService.route(key, origin, destination, via);
-                item.setRoute(route);
-                item.setFallback(Boolean.TRUE.equals(route.getIsFallback()));
-            } catch (IllegalArgumentException e) {
-                item.setError(e.getMessage());
-            } catch (Exception e) {
-                log.warn("[地图代理] 批量单条失败 origin={} destination={}: {}", origin, destination, e.getMessage());
-                try {
-                    DrivingRoute fallback = RouteCacheKey.straightLineFallback(origin, destination);
-                    item.setRoute(fallback);
-                    item.setFallback(true);
-                } catch (IllegalArgumentException parseEx) {
-                    item.setError(parseEx.getMessage());
-                }
-            }
-            items.add(item);
-        }
+        List<BatchRouteItem> items = DrivingRouteBatchSupport.execute(routeService, pairs, precision);
         return Result.ok().put("data", items);
     }
 
     private static String cacheKey(String origin, String destination, String waypoints,
                                    Integer precision, String strategy) {
-        String key = RouteCacheKey.of(origin, destination, waypoints,
-                precision == null ? RouteCacheKey.PRECISION_PUBLIC : precision);
-        if (StringUtils.isNotBlank(strategy)) {
-            key = key + "_" + strategy.trim();
-        }
-        return key;
+        return DrivingRouteBatchSupport.cacheKey(origin, destination, waypoints, precision, strategy);
     }
 }

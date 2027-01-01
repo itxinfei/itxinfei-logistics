@@ -49,6 +49,17 @@ public class GpsAlertSettings {
     /** 末端路线重排总开关（关掉后不再发 COURIER_ROUTE_DEVIATE 事件） */
     public static final String KEY_COURIER_ROUTE_RECALC_ENABLED = "gps.alert.courier-route-recalc-enabled";
 
+    // ===== 《93》M7 轨迹停留点（2027-01-01 新增） =====
+
+    /** 停留点持久化总开关（关掉后停留命中仍只发 STAY_TOO_LONG 告警，不落 iot_track_stay_point） */
+    public static final String KEY_TRACK_STAY_ENABLED = "gps.track.stay.enabled";
+    /** 停留持续期间刷新 DB 的最小间隔（秒）：命中即插入，之后同一停留按此间隔滚动更新 end_time/时长 */
+    public static final String KEY_TRACK_STAY_UPDATE_INTERVAL_SECONDS = "gps.track.stay.update-interval-seconds";
+    /** 停留去重标记的 Redis TTL（分钟）：超过该时长没有新停留，标记自然过期，不残留 */
+    public static final String KEY_TRACK_STAY_CACHE_TTL_MINUTES = "gps.track.stay.cache-ttl-minutes";
+    /** 段间路线批量上限（调 M1 批量端点的单批对数，须与 web-manager BATCH_LIMIT 对齐） */
+    public static final String KEY_TRACK_ROUTE_BATCH_LIMIT = "gps.track.route.batch-limit";
+
     private final DynamicConfigService config;
 
     public boolean enabled() {
@@ -128,5 +139,40 @@ public class GpsAlertSettings {
     /** 末端路线重排总开关（默认开）：排查期可经 sys_config 临时关掉事件发布 */
     public boolean courierRouteRecalcEnabled() {
         return config.getBoolean(KEY_COURIER_ROUTE_RECALC_ENABLED, true);
+    }
+
+    // ===== 《93》M7 轨迹停留点 =====
+
+    /**
+     * 停留点持久化开关，默认开。
+     *
+     * <p>为什么可关：停留落库是增强项，写库抖动/字段口径调整期可整体降级回「只告警不落库」，
+     * 不必改代码或停消费线程。</p>
+     */
+    public boolean trackStayEnabled() {
+        return config.getBoolean(KEY_TRACK_STAY_ENABLED, true);
+    }
+
+    /**
+     * 同一停留刷新 DB 的最小间隔（秒，默认 300）。
+     *
+     * <p>命中即插入后，停留还没结束，之后每个轨迹点都算"同一停留"。若每点都 UPDATE，
+     * 一个 2 小时停留就是 720 次写；按 5 分钟合并后约 24 次，时长精度对运营统计无影响。</p>
+     */
+    public long trackStayUpdateIntervalSeconds() {
+        long seconds = config.getLong(KEY_TRACK_STAY_UPDATE_INTERVAL_SECONDS, 300L);
+        return seconds < 1 ? 1 : seconds;
+    }
+
+    /** 停留去重标记 TTL（分钟，默认 120），须大于一次合理停留的时长 */
+    public long trackStayCacheTtlMinutes() {
+        long minutes = config.getLong(KEY_TRACK_STAY_CACHE_TTL_MINUTES, 120L);
+        return minutes < 1 ? 1 : minutes;
+    }
+
+    /** 段间路线单批对数上限（默认 10，与 web-manager {@code GeoController.BATCH_LIMIT} 对齐） */
+    public int trackRouteBatchLimit() {
+        int limit = config.getInt(KEY_TRACK_ROUTE_BATCH_LIMIT, 10);
+        return limit < 1 ? 10 : limit;
     }
 }
