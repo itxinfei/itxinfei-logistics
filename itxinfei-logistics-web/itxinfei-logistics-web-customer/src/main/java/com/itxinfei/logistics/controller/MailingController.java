@@ -194,6 +194,13 @@ public class MailingController {
                     ? errorMsg.toString() : "运费试算失败，请稍后重试");
         }
         orderAddDto.setAmount(new BigDecimal(amount.toString()));
+        // ORD-03：把算价明细带回试算结果（仅展示，不落库）
+        Object priceDetail = map.get("priceDetail");
+        if (priceDetail instanceof Map) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> detailMap = (Map<String, Object>) priceDetail;
+            orderAddDto.setPriceDetail(detailMap);
+        }
         //费用计算在订单服务中
 //        orderAddDto.setAmount(new BigDecimal("23"));
         return orderAddDto;
@@ -287,6 +294,11 @@ public class MailingController {
         // FEAT-024：试算阶段同步判超区（fail-open），供客户端在下单前提示
         if (detectOutArea(orderAddDto)) {
             result.put("outArea", true);
+        }
+        // ORD-03：运费明细（首重/续重/计价依据/附加费分项），客户端试算页展示
+        if (orderAddDto.getPriceDetail() != null) {
+            result.put("priceDetail", orderAddDto.getPriceDetail());
+            result.put("priceBasis", org.apache.commons.lang3.StringUtils.defaultString(orderAddDto.getPriceBasis()));
         }
         log.info("返回结果：{}", result);
         return result;

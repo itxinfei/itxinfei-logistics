@@ -14,6 +14,9 @@ rule "1千克以内20元"
         addressRule : AddressRule(totalWeight <= 1.00)
         checkResult : AddressCheckResult()
     then
+        addressRule.setFirstFee(20.00);
+        addressRule.setFirstWeight(1.00);
+        addressRule.setContinuedFee(0.00);
         checkResult.setPostCodeResult(true);
         checkResult.setResult("20");
 end

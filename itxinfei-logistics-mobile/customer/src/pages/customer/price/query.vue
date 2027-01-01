@@ -78,6 +78,12 @@
           <text class="price-label">预估运费</text>
           <text class="price-value">¥{{ priceText }}</text>
         </view>
+        <view v-if="detailRows.length" class="price-detail">
+          <view v-for="(row, idx) in detailRows" :key="idx" class="detail-row">
+            <text class="detail-label">{{ row.label }}</text>
+            <text class="detail-value">{{ row.value }}</text>
+          </view>
+        </view>
         <view class="price-tip">试算结果仅供参考，实际运费以下单计费为准</view>
       </StatusBlock>
     </view>
@@ -130,9 +136,43 @@ const formRules = {
 };
 
 const price = ref(null);
+const priceDetail = ref(null);
 const errorMsg = ref('');
 const priceText = computed(() => (price.value !== null && price.value !== undefined ? price.value : '--'));
 const priceState = computed(() => (loading.value ? 'loading' : errorMsg.value ? 'fail' : 'success'));
+
+// ORD-03：把后端 priceDetail 转成可读明细行（首重/续重 / 协议价 / 费率卡与附加费）
+const formatNum = (v) => {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return v === undefined || v === null ? '--' : String(v);
+  return String(Number(n.toFixed(2)));
+};
+const detailRows = computed(() => {
+  const d = priceDetail.value;
+  if (!d) return [];
+  const rows = [];
+  if (d.priceBasis === 'RULE') {
+    if (d.firstWeight !== undefined && d.firstFee !== undefined) {
+      rows.push({ label: `首重 ${formatNum(d.firstWeight)}kg`, value: `¥${formatNum(d.firstFee)}` });
+    }
+    if (d.continuedWeight !== undefined && d.continuedFee !== undefined) {
+      rows.push({
+        label: `续重 ${formatNum(d.continuedWeight)}kg × ¥${formatNum(d.continuedFee)}/kg`,
+        value: `¥${formatNum(d.continuedFeeAmount)}`,
+      });
+    }
+  } else if (d.priceBasis === 'AGREEMENT') {
+    rows.push({ label: '客户协议价', value: `¥${formatNum(d.amount)}` });
+  } else if (d.priceBasis === 'RATE_CARD') {
+    rows.push({ label: d.cardNo ? `平台费率卡 ${d.cardNo}` : '平台费率卡', value: `¥${formatNum(d.amount)}` });
+    if (Array.isArray(d.fees)) {
+      d.fees.forEach((f) => {
+        rows.push({ label: f.feeName || f.feeCode || '附加费', value: `¥${formatNum(f.amount)}` });
+      });
+    }
+  }
+  return rows;
+});
 
 const goodsColumns = computed(() => [goodsTypes.value.map((g) => g.name || g.id || '未知类型')]);
 
@@ -189,13 +229,16 @@ const handleQuery = async () => {
     // 后端口径：参数不全/地址解析失败时 amount="0" 且带 errorMsg；正常返回字符串金额
     if (data && data.amount !== undefined && data.amount !== '0') {
       price.value = data.amount;
+      priceDetail.value = data.priceDetail || null;
       errorMsg.value = '';
     } else {
       price.value = null;
+      priceDetail.value = null;
       errorMsg.value = (data && data.errorMsg) || '暂时无法试算，请检查地址与货物信息';
     }
   } catch (e) {
     price.value = null;
+    priceDetail.value = null;
     errorMsg.value = '试算失败，请检查网络后重试';
   } finally {
     loading.value = false;
@@ -305,6 +348,25 @@ onUnmounted(() => {
   font-size: var(--f-display);
   font-weight: var(--fw-semibold);
   color: var(--c-primary);
+}
+.price-detail {
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--c-border);
+}
+.detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-1) 0;
+}
+.detail-label {
+  font-size: var(--f-tip);
+  color: var(--c-text-2);
+}
+.detail-value {
+  font-size: var(--f-tip);
+  color: var(--c-text-1);
 }
 .price-tip {
   margin-top: var(--s-2);

@@ -12,6 +12,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 订单 DTO（下单域，T-SEC-08/B4：必填/长度经 JSR-303 校验——仅 @Valid 生效处触发，
@@ -315,6 +316,13 @@ public class OrderDTO implements Serializable {
      * 协议回落原因（见 Order.FALLBACK_*）；null=未发生回落
      */
     private String fallbackReason;
+
+    /**
+     * 运费明细（ORD-03）：算价时按计价分支组装，仅用于试算/展示，不落库。
+     * RULE 分支含 totalWeight/firstWeight/firstFee/continuedWeight/continuedFee/continuedFeeAmount/amount/ruleVersion；
+     * AGREEMENT 分支含 amount/agreementId；RATE_CARD 分支含 amount/cardNo/fees。
+     */
+    private Map<String, Object> priceDetail;
 
     /**
      * 超区标记（FEAT-024）：1=发件或收件地址未落入任何机构作业范围；0/null=未超区或未判定。
