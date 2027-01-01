@@ -1,0 +1,1 @@
+import{t}from"./_baseClone.DkP0F1SG.js";function e(e){return t(e,5)}export{e as t};
