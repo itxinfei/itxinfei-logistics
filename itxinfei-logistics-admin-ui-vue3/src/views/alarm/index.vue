@@ -149,6 +149,14 @@
     <!-- 告警位置弹窗：destroy-on-close 保证每次打开都是干净的地图实例与标注 -->
     <el-dialog v-model="locDialogVisible" title="告警位置" width="720px" append-to-body destroy-on-close>
       <MapContainer class="alarm-page__map" @ready="onLocMapReady" />
+      <!-- 电子围栏图层：进入/离开围栏类告警强调触发围栏边界（fenceId 命中项加粗描边） -->
+      <FenceLayer
+        v-if="locMapReady"
+        :map="locMapInstance"
+        :provider="locMapProvider"
+        source="agency"
+        :focus-fence-id="currentRow?.fenceId"
+      />
       <div class="alarm-page__loc-meta">
         <div class="alarm-page__loc-address">
           {{ locAddress || (locAddressLoading ? "定位解析中…" : isDemoMode ? "演示环境未接入地图地址解析，请参考经纬度" : "未能解析出地址，请参考经纬度") }}
@@ -166,6 +174,7 @@ import { formatShortTime } from "@/utils/format";
 import AlarmAPI from "@/api/alarm";
 import TruckAPI from "@/api/truck";
 import MapContainer from "@/components/MapContainer/index.vue";
+import FenceLayer from "@/components/FenceLayer/index.vue";
 import MapConfigAPI from "@/api/map-config";
 import { isDemo } from "@/demo";
 import { createMapProvider, type MapProvider } from "@/utils/map";
@@ -286,9 +295,16 @@ const currentRow = ref<AlarmRecord | null>(null);
 const locAddress = ref("");
 const locAddressLoading = ref(false);
 const locCoordsText = ref("-");
+/** 弹窗地图与 provider：供电子围栏图层复用（SDK 全局单例，不重复加载） */
+const locMapReady = ref(false);
+const locMapInstance = ref<any>(null);
+const locMapProvider = ref<MapProvider | null>(null);
 
 function openLocation(row: AlarmRecord) {
   currentRow.value = row;
+  // 弹窗 destroy-on-close：先清就绪标志，避免上一次的围栏图层挂到新地图实例上
+  locMapReady.value = false;
+  locMapInstance.value = null;
   locAddress.value = addressByCoord[coordKey(row)] || "";
   // 演示模式没有地图与地址解析能力，直接落到文案，避免一直停在"定位解析中…"
   locAddressLoading.value = isDemoMode ? false : !locAddress.value;
@@ -303,6 +319,9 @@ function getCssVar(name: string, fallback: string): string {
 
 /** 弹窗地图就绪：按车牌标注告警点并放大到街道级；无缓存地址时顺带补一次逆编码 */
 function onLocMapReady({ provider, map }: { provider: MapProvider; map: any }) {
+  locMapInstance.value = map;
+  locMapProvider.value = provider;
+  locMapReady.value = true;
   const row = currentRow.value;
   if (!row || !hasLocation(row)) {
     return;

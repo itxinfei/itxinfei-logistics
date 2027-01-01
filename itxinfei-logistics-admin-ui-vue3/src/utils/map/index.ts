@@ -63,7 +63,18 @@ export interface LabelStyle {
 }
 
 /** 页面可订阅的地图事件（厂商事件名适配在 provider 内完成） */
-export type MapEventName = "zoomend" | "dragstart" | "dragend" | "click";
+export type MapEventName = "zoomend" | "moveend" | "dragstart" | "dragend" | "click";
+
+/**
+ * 当前视野外接矩形（WGS84，与后端 bounds 查询入参同口径）。
+ * 厂商经纬度坐标由实现内部转回 WGS84，页面不做二次换算。
+ */
+export interface Bounds {
+  minLng: number;
+  minLat: number;
+  maxLng: number;
+  maxLat: number;
+}
 
 export interface MapProvider {
   /** 厂商标识 */
@@ -89,6 +100,12 @@ export interface MapProvider {
   offMapEvent(map: any, name: MapEventName, handler: (event: any) => void): void;
   /** 当前缩放级别 */
   getZoom(map: any): number;
+
+  /**
+   * 当前视野范围（WGS84）。
+   * 用于按视野拉取围栏等覆盖物数据（bbox 粗筛，减少离屏渲染）；取不到时返回 null，调用方降级为全量。
+   */
+  getBounds(map: any): Bounds | null;
   /** 设置缩放级别 */
   setZoom(map: any, zoom: number): void;
 
@@ -125,6 +142,17 @@ export interface MapProvider {
   drawPolygon(map: any, points: LngLat[], style?: PolygonStyle): any;
   /** 更新面覆盖物的顶点（围栏绘制/微调实时同步） */
   setPolygonPath(overlay: any, points: LngLat[]): void;
+  /**
+   * 订阅/解绑覆盖物事件（hover、click）。
+   * 电子围栏的悬停高亮与点击信息窗依赖此能力；不支持事件的实现直接忽略即可，调用方不报错。
+   */
+  onOverlayEvent(overlay: any, name: string, handler: (event: any) => void): void;
+  offOverlayEvent(overlay: any, name: string, handler: (event: any) => void): void;
+  /**
+   * 覆盖物改样式（可选能力）：用于悬停高亮。
+   * 厂商未提供对应 setter 时实现内逐项判空跳过，调用方按「高亮可能不生效」降级，不阻断图层。
+   */
+  setPolygonStyle?(overlay: any, style?: PolygonStyle): void;
   /** 创建普通标注并加入地图 */
   createMarker(map: any, lngLat: LngLat): any;
   /** 创建文字标签并加入地图 */

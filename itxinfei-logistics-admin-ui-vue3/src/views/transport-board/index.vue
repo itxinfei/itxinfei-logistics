@@ -79,7 +79,7 @@
         <template #header>
           <div class="board-map-card__header">
             <span>运输任务路径（前 {{ MAX_MAP_TASKS }} 条）</span>
-            <span class="board-map-card__hint">实线=沿道路规划 · 虚线=降级直线</span>
+            <span class="board-map-card__hint">实线=沿道路规划 · 虚线=降级直线{{ fenceCount ? ` · 电子围栏 ${fenceCount}` : "" }}</span>
           </div>
         </template>
         <el-alert v-if="mapError" :title="mapError" type="warning" show-icon :closable="false" />
@@ -88,6 +88,14 @@
         </div>
         <div v-loading="mapLoading" element-loading-text="规划路径中…" class="board-map-card__wrap">
           <MapContainer class="board-map-card__map" @ready="onMapReady" />
+          <!-- 电子围栏图层：地图就绪后挂载，按视野拉取机构围栏 -->
+          <FenceLayer
+            v-if="fenceLayerReady"
+            :map="mapInstance"
+            :provider="boardMapProvider"
+            source="agency"
+            @loaded="fenceCount = $event"
+          />
         </div>
         <div v-if="mapLines.length" class="board-map-card__list">
           <div v-for="line in mapLines" :key="line.id" class="board-map-card__item">
@@ -252,8 +260,10 @@ import { useWindowSize } from "@vueuse/core";
 import type { EChartsCoreOption } from "echarts/core";
 import ECharts from "@/components/ECharts/index.vue";
 import MapContainer from "@/components/MapContainer/index.vue";
+import FenceLayer from "@/components/FenceLayer/index.vue";
 import GeoAPI, { type RoutePair } from "@/api/geo";
 import { fitViewport, wgs84ToBd09 } from "@/utils/baidu-map";
+import type { MapProvider } from "@/utils/map";
 import TransportBoardAPI, { type BoardStage, type StatusCount, type TransportBoard } from "@/api/transport-board";
 import TransportTaskAPI, {
   type TaskTransportDetail,
@@ -505,6 +515,10 @@ const mapLines = ref<Array<{
 let mapInstance: any = null;
 let BMapGlobal: any = null;
 let mapOverlays: any[] = [];
+/** 围栏图层：地图就绪标志与 provider 引用（provider 供图层复用，不重复加载 SDK） */
+const fenceLayerReady = ref(false);
+const boardMapProvider = ref<MapProvider | null>(null);
+const fenceCount = ref(0);
 
 function cssVar(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
@@ -530,6 +544,8 @@ function addOverlay(overlay: any) {
 function onMapReady(payload: { provider: any; map: any }) {
   mapInstance = payload.map;
   BMapGlobal = (window as any).BMapGL;
+  boardMapProvider.value = payload.provider ?? null;
+  fenceLayerReady.value = true;
   void loadMapRoutes();
 }
 
@@ -668,9 +684,9 @@ onBeforeUnmount(() => {
 .board-view-switch {
   display: flex;
   flex-wrap: wrap;
+  gap: var(--space-3);
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
 }
 
 .board-map-card {
@@ -682,9 +698,9 @@ onBeforeUnmount(() => {
   &__header {
     display: flex;
     flex-wrap: wrap;
+    gap: var(--space-3);
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-3);
   }
 
   &__hint {
@@ -698,7 +714,9 @@ onBeforeUnmount(() => {
 
   &__wrap {
     width: 100%;
-    min-height: 320px;
+    /* 必须给确定高度：内部百度容器用 height:100%，百分比高度依赖父级确定值，
+       只写 min-height 会让地图容器解析为 0 高（地图渲染成白板） */
+    height: 320px;
     overflow: hidden;
     border-radius: var(--radius-xs);
   }
@@ -706,7 +724,6 @@ onBeforeUnmount(() => {
   &__map {
     width: 100%;
     height: 100%;
-    min-height: 320px;
   }
 
   &__list {
@@ -719,8 +736,8 @@ onBeforeUnmount(() => {
   &__item {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     gap: var(--space-3);
+    align-items: center;
     font-size: var(--font-body);
     color: var(--el-text-color-regular);
   }

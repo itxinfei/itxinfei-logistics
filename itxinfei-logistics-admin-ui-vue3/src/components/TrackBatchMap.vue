@@ -9,10 +9,13 @@
  *
  * 坐标：用后端返回的 bd09Lng/bd09Lat（百度坐标系），geo 组件直接吃。
  */
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import * as echarts from "echarts";
 import chinaGeo from "@/views/bigscreen/assets/chinaGeoJSON.json";
 import type { LocationRecordItem } from "@/api/trace";
+import { loadFences } from "@/components/FenceLayer/fence-data";
+import { fencePaint } from "@/utils/map/tokens";
+import { wgs84ToBd09 } from "@/utils/baidu-map";
 
 /** 轨迹点（与 LocationRecordItem 子集对齐） */
 export interface TrailPoint {
@@ -37,6 +40,22 @@ const playing = ref(false);
 const currentIndex = ref(0);
 const speed = ref(3);
 const timer = ref<number | null>(null);
+
+/** 机构电子围栏（M5）：ECharts geo 无覆盖物概念，围栏以闭合折线系列表达 */
+const fenceCount = ref(0);
+const fences = ref<Awaited<ReturnType<typeof loadFences>>>([]);
+
+onMounted(async () => {
+  try {
+    // 回放页固定全国视角，直接全量拉取；失败静默降级为「不显示围栏」，不影响轨迹主流程
+    const items = await loadFences("agency", {});
+    fences.value = items;
+    fenceCount.value = items.length;
+  } catch {
+    fences.value = [];
+    fenceCount.value = 0;
+  }
+});
 
 const SPEEDS = [1, 2, 3, 5, 8] as const;
 const STEP_BASE = 220; // ms
@@ -166,6 +185,30 @@ const option = computed<echarts.EChartsCoreOption>(() => {
     }
   }
 
+  // 机构电子围栏：闭合折线（geo 坐标系为 BD09，围栏点位 WGS84 需转换）
+  fences.value.forEach((fence, index) => {
+    const paint = fencePaint(index);
+    for (const ring of fence.rings) {
+      const coords = ring.map((p) => {
+        const bd = wgs84ToBd09(p.lng, p.lat);
+        return [bd.lng, bd.lat];
+      });
+      if (coords.length < 3) continue;
+      // 首尾闭合，避免渲染成缺口的折线
+      coords.push(coords[0]);
+      series.push({
+        name: fence.name,
+        type: "lines",
+        coordinateSystem: "geo",
+        polyline: true,
+        zlevel: 2,
+        lineStyle: { width: 1.5, opacity: 0.9, color: paint.stroke },
+        emphasis: { lineStyle: { width: 3, opacity: 1 } },
+        data: [{ name: fence.name, fenceName: fence.name, coords }],
+      });
+    }
+  });
+
   // 图例：每辆车一个
   const legendData = ids.map((id) => ({
     name: labelOf(id),
@@ -191,6 +234,10 @@ const option = computed<echarts.EChartsCoreOption>(() => {
     tooltip: {
       trigger: "item",
       formatter: (p: any) => {
+        if (p.data?.fenceName) {
+          return `<div class="map-info__title">${p.data.fenceName}</div>` +
+            `<div class="map-info__desc">机构电子围栏</div>`;
+        }
         if (!p.data?.bizId && !p.name) return "";
         const id = p.data?.bizId ?? ids.find((k) => labelOf(k) === p.name);
         const label = id ? labelOf(id) : p.name;
@@ -294,6 +341,7 @@ defineExpose({ resize: () => chart?.resize() });
   <div class="batch-map">
     <div class="batch-map__bar">
       <div class="batch-map__legend">
+        <span v-if="fenceCount" class="batch-map__lg-item"><span class="batch-map__lg batch-map__lg--fence"></span>机构围栏 {{ fenceCount }}</span>
         <span class="batch-map__lg-item"><span class="batch-map__lg batch-map__lg--plan"></span>完整路径</span>
         <span class="batch-map__lg-item"><span class="batch-map__lg batch-map__lg--done"></span>已走过</span>
         <span class="batch-map__lg-item"><span class="batch-map__lg batch-map__lg--cur"></span>当前位置</span>
@@ -374,6 +422,7 @@ defineExpose({ resize: () => chart?.resize() });
   &__lg {
     width: 16px; height: 0; border-top-width: 2px;
     &--plan { border-top-color: rgba(140,190,245,0.7); border-top-style: dashed; }
+    &--fence { border-top-color: var(--brand); border-top-style: dashed; }
     &--done { border-top-color: var(--bs-cyan, #14b8a6); border-top-style: solid; }
     &--cur { border-top-color: var(--state-warning); border-top-style: solid; }
   }

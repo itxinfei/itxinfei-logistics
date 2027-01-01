@@ -35,6 +35,33 @@ export interface CourierUserRow {
   agencyName?: string;
 }
 
+/**
+ * 视野内围栏查询入参（bbox 粗筛）。
+ * 四个参数全不传＝查全部（后端口径），用于首屏全量渲染。
+ */
+export interface ScopeBoundsParams {
+  minLng?: number;
+  minLat?: number;
+  maxLng?: number;
+  maxLat?: number;
+}
+
+/**
+ * 视野内围栏行（bounds 接口直出，字段与后端 AgencyScopeDto/CourierScopeDto 对齐）。
+ * 注意：后端当前不回传围栏名称，name 由前端按 areaId 查行政区划补齐。
+ */
+export interface ScopeFenceRow {
+  id: string;
+  /** 机构 id（机构围栏） */
+  agencyId?: string;
+  /** 快递员 id（快递员围栏） */
+  userId?: string;
+  /** 行政区域 id（关联 dict_area，可解析出围栏名） */
+  areaId?: string;
+  /** 多边形环集合，每环是一组 {lng,lat}（坐标口径 WGS84，与档案一致） */
+  mutiPoints?: Array<Array<Record<string, unknown>>>;
+}
+
 const AGENCY_SCOPE_BASE_URL = "/api/manager/agency";
 const COURIER_SCOPE_BASE_URL = "/api/manager/business-hall/courier";
 
@@ -73,6 +100,29 @@ const ScopeAPI = {
   courierPage(params: { page: number; pageSize: number; name?: string; mobile?: string }) {
     return request<unknown, PageResponse<CourierUserRow>>({
       url: `${COURIER_SCOPE_BASE_URL}/page`,
+      method: "get",
+      params,
+    });
+  },
+
+  /**
+   * 视野内机构围栏（电子围栏可视化）。
+   * 后端权限沿用 sys:org:update（BFF 收敛，未新增独立权限码）；bbox 全空＝全部。
+   */
+  agencyScopeBounds(params: ScopeBoundsParams = {}) {
+    return request<unknown, ScopeFenceRow[]>({
+      url: `${AGENCY_SCOPE_BASE_URL}/scope/bounds`,
+      method: "get",
+      params,
+    });
+  },
+  /**
+   * 视野内快递员围栏（口径同上）。
+   * 后端权限沿用 courier:update；bbox 全空＝全部。
+   */
+  courierScopeBounds(params: ScopeBoundsParams = {}) {
+    return request<unknown, ScopeFenceRow[]>({
+      url: `${COURIER_SCOPE_BASE_URL}/scope/bounds`,
       method: "get",
       params,
     });

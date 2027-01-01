@@ -197,6 +197,7 @@
               <span><i class="dot dot--truck-duty" />在途车辆</span>
               <span><i class="dot dot--truck-off" />离线车辆</span>
               <span><i class="dot dot--line" />线路 {{ lines.length }}（勾选订单后展示）</span>
+              <span v-if="fenceCount">电子围栏 {{ fenceCount }}</span>
               <el-tag v-if="activeTruck" type="success" size="small" effect="dark">
                 已选车辆：{{ truckLabel(activeTruck) }}
               </el-tag>
@@ -220,6 +221,13 @@
         />
         <div v-else class="dispatch-board__map-wrap">
           <div ref="mapRef" v-loading="loading" class="dispatch-board__map"></div>
+          <!-- 电子围栏图层（M5）：复用页面地图实例，按视野拉取机构围栏；演示模式不渲染 -->
+          <FenceLayer
+            v-if="fenceLayerReady"
+            :map="map"
+            source="agency"
+            @loaded="fenceCount = $event"
+          />
           <!-- Shift + 拖拽框选矩形（《90》§SPEC-3.5） -->
           <div v-show="boxSelect.active" ref="boxRectRef" class="dispatch-board__box-select" />
           <!-- 框选批量操作栏 -->
@@ -510,6 +518,7 @@ import GeoAPI from "@/api/geo";
 import { useVehicleLocationStore } from "@/stores/vehicleLocation";
 import { isDemo } from "@/demo";
 import DemoMapCanvas from "@/demo/DemoMapCanvas.vue";
+import FenceLayer from "@/components/FenceLayer/index.vue";
 import {
   bd09ToWgs84,
   createLabeledMarker,
@@ -541,6 +550,9 @@ const mapRef = ref<HTMLElement>();
 /** 地图实例不进响应式（避免深层代理影响 BMap 内部状态） */
 const map = shallowRef<any>(null);
 let BMap: any = null;
+/** 围栏图层：地图实例就绪后挂载（电子围栏按视野拉取，见 components/FenceLayer） */
+const fenceLayerReady = ref(false);
+const fenceCount = ref(0);
 
 const loading = ref(false);
 const assigning = ref(false);
@@ -1518,6 +1530,7 @@ async function initMap() {
   instance.centerAndZoom(new BMap.Point(104.19, 35.86), 5);
   instance.enableScrollWheelZoom(true);
   map.value = instance;
+  fenceLayerReady.value = true;
   bindBoxSelectEvents();
 }
 

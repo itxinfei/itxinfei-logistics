@@ -14,6 +14,7 @@ import {
   wgs84ToBd09,
 } from "@/utils/baidu-map";
 import type {
+  Bounds,
   CreateMapOptions,
   LabelStyle,
   LabeledMarkerOptions,
@@ -96,6 +97,22 @@ export class BaiduMapProvider implements MapProvider {
     return map.getZoom();
   }
 
+  /**
+   * 视野外接矩形（WGS84）。GL 版 Bounds 的四个角点为 BD09，需经 fromVendorCoord 转回 WGS84，
+   * 与后端 bounds 入参口径一致；取不到视野时返回 null。
+   */
+  getBounds(map: any): Bounds | null {
+    const bounds = typeof map?.getBounds === "function" ? map.getBounds() : null;
+    const sw = bounds?.getSouthWest?.();
+    const ne = bounds?.getNorthEast?.();
+    if (!sw || !ne) {
+      return null;
+    }
+    const min = this.fromVendorCoord(sw.lng, sw.lat);
+    const max = this.fromVendorCoord(ne.lng, ne.lat);
+    return { minLng: min.lng, minLat: min.lat, maxLng: max.lng, maxLat: max.lat };
+  }
+
   setZoom(map: any, zoom: number): void {
     map.setZoom(zoom);
   }
@@ -168,6 +185,33 @@ export class BaiduMapProvider implements MapProvider {
     if (overlay && typeof overlay.setPath === "function") {
       overlay.setPath(points.map((p) => this.point(p)));
     }
+  }
+
+  /** 覆盖物事件（hover/click）：GL 版 Overlay 支持 addEventListener，缺失时静默跳过 */
+  onOverlayEvent(overlay: any, name: string, handler: (event: any) => void): void {
+    if (overlay && typeof overlay.addEventListener === "function") {
+      overlay.addEventListener(name, handler);
+    }
+  }
+
+  offOverlayEvent(overlay: any, name: string, handler: (event: any) => void): void {
+    if (overlay && typeof overlay.removeEventListener === "function") {
+      overlay.removeEventListener(name, handler);
+    }
+  }
+
+  /**
+   * 改面覆盖物样式：GL 版 Polygon 的 setter 逐项判空调用，老版本缺某项就跳过那一项，
+   * 全部缺失则整个高亮降级为无效果（图层本身不受影响）。
+   */
+  setPolygonStyle(overlay: any, style?: PolygonStyle): void {
+    if (!overlay || !style) return;
+    const { strokeColor, fillColor, strokeWeight, strokeOpacity, fillOpacity } = style;
+    if (strokeColor && typeof overlay.setStrokeColor === "function") overlay.setStrokeColor(strokeColor);
+    if (fillColor && typeof overlay.setFillColor === "function") overlay.setFillColor(fillColor);
+    if (strokeWeight != null && typeof overlay.setStrokeWeight === "function") overlay.setStrokeWeight(strokeWeight);
+    if (strokeOpacity != null && typeof overlay.setStrokeOpacity === "function") overlay.setStrokeOpacity(strokeOpacity);
+    if (fillOpacity != null && typeof overlay.setFillOpacity === "function") overlay.setFillOpacity(fillOpacity);
   }
 
   createMarker(map: any, lngLat: LngLat): any {
