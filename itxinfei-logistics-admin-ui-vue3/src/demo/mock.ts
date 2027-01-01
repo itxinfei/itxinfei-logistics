@@ -2780,6 +2780,75 @@ function demoPickupLock(orderId: string): Record<string, unknown> {
   };
 }
 
+/** EMS-04 快递对账演示账单（对账口径：一致 / 仅账单 / 仅系统 / 重量差异） */
+function demoReconcileBills(): Array<Record<string, unknown>> {
+  return [
+    {
+      id: "9100000000000001",
+      billNo: "RC202701001",
+      providerCode: "SF",
+      providerName: "顺丰速运",
+      billMonth: "2027-01",
+      totalCount: 12,
+      totalAmount: 386.4,
+      systemCount: 11,
+      matchCount: 9,
+      diffCount: 3,
+      status: 1,
+      reconcileTime: fmt(dayOffset(-2)),
+      remark: "渠道 1 月账单，差异 3 票待处理",
+    },
+    {
+      id: "9100000000000002",
+      billNo: "RC202612002",
+      providerCode: "ZTO",
+      providerName: "中通快递",
+      billMonth: "2026-12",
+      totalCount: 8,
+      totalAmount: 156.8,
+      systemCount: 8,
+      matchCount: 8,
+      diffCount: 0,
+      status: 3,
+      reconcileTime: fmt(dayOffset(-16)),
+      confirmTime: fmt(dayOffset(-15)),
+      settleTime: fmt(dayOffset(-12)),
+      remark: "上月账单无差异，已结算",
+    },
+  ];
+}
+
+/** EMS-04 对账明细演示数据 */
+function demoReconcileItems(billId: string): Array<Record<string, unknown>> {
+  if (billId !== "9100000000000001") {
+    return [
+      { id: `${billId}-1`, billId, waybillNo: "ZTO8801202601", billWeight: 6.5, billAmount: 19.6, systemWeight: 6.5, systemPieceCount: 1, systemFound: 1, diffType: 0, handleStatus: 0 },
+      { id: `${billId}-2`, billId, waybillNo: "ZTO8801202602", billWeight: 3.2, billAmount: 12.4, systemWeight: 3.2, systemPieceCount: 1, systemFound: 1, diffType: 0, handleStatus: 0 },
+      { id: `${billId}-3`, billId, waybillNo: "ZTO8801202603", billWeight: 18.9, billAmount: 42.0, systemWeight: 18.9, systemPieceCount: 3, systemFound: 1, diffType: 0, handleStatus: 0 },
+    ];
+  }
+  return [
+    { id: "9200000000000011", billId, waybillNo: "SF771200260101", billWeight: 10.2, billAmount: 26.0, systemWeight: 10.0, systemPieceCount: 1, systemFound: 1, diffType: 0, handleStatus: 0 },
+    { id: "9200000000000012", billId, waybillNo: "SF771200260102", billWeight: 2.4, billAmount: 9.5, systemWeight: 2.4, systemPieceCount: 1, systemFound: 1, diffType: 0, handleStatus: 0 },
+    { id: "9200000000000013", billId, waybillNo: "SF771200260103", billWeight: 30.0, billAmount: 68.0, systemWeight: 20.0, systemPieceCount: 2, systemFound: 1, diffType: 3, handleStatus: 0 },
+    { id: "9200000000000014", billId, waybillNo: "SF771200260104", billWeight: 5.0, billAmount: 12.0, systemWeight: null, systemPieceCount: null, systemFound: 0, diffType: 1, handleStatus: 0 },
+    { id: "9200000000000015", billId, waybillNo: "SF771200260105", billWeight: null, billAmount: null, systemWeight: 8.0, systemPieceCount: 1, systemFound: 1, diffType: 2, handleStatus: 2, handleRemark: "渠道确认下期补计费", handleTime: fmt(dayOffset(-2)) },
+  ];
+}
+
+/** EMS-04 对账单详情壳 */
+function demoReconcileDetail(billId: string): Record<string, unknown> | null {
+  const bill = demoReconcileBills().find((row) => String(row.id) === billId);
+  if (!bill) return null;
+  const items = demoReconcileItems(billId);
+  return {
+    bill,
+    items,
+    pendingDiff: items.filter((item) => Number(item.diffType) !== 0 && Number(item.handleStatus) === 0).length,
+    voided: Number(bill.status) === 4,
+  };
+}
+
 export type DemoHit =
   | { data: unknown; persisted?: boolean }
   /** raw：接口本身不带 {code,data,msg} 壳（如面单分页 data 数组与 total 平级），原样返回 */
@@ -2907,6 +2976,46 @@ export function resolveDemo(config: any): DemoHit {
 
   // 消息模板：列表只给正文预览，详情给全文，预览接口回渲染后的样例短信
   if (url.endsWith("/api/manager/message-template/page")) return { data: pageShell(messageTemplateRows, config) };
+
+  // EMS-04 快递对账：分页 → 详情 → 动作（顺序不可颠倒，/bill/page 会被详情正则误命中）
+  if (url.endsWith("/api/manager/ems/reconcile/bill/page")) {
+    const params: any = config?.params ?? {};
+    const providerCode = String(params.providerCode ?? "").trim();
+    const billMonth = String(params.billMonth ?? "").trim();
+    const status = params.status === undefined || params.status === null || params.status === "" ? null : Number(params.status);
+    const rows = demoReconcileBills().filter(
+      (row) =>
+        (!providerCode || String(row.providerCode).toUpperCase().includes(providerCode.toUpperCase())) &&
+        (!billMonth || String(row.billMonth) === billMonth) &&
+        (status === null || Number(row.status) === status)
+    );
+    return { data: pageShell(rows, config) };
+  }
+  if (url.endsWith("/api/manager/ems/reconcile/import")) {
+    const body: any = bodyOf(config) ?? {};
+    const items = Array.isArray(body.items) ? body.items : [];
+    return {
+      data: {
+        id: "9100000000000099",
+        billNo: "RC202701009",
+        providerCode: body.providerCode ?? "",
+        providerName: body.providerName ?? "",
+        billMonth: body.billMonth ?? "",
+        totalCount: items.length,
+        totalAmount: items.reduce((sum: number, item: any) => sum + Number(item.amount ?? 0), 0),
+        systemCount: items.length,
+        matchCount: items.length,
+        diffCount: 0,
+        status: 1,
+      },
+    };
+  }
+  const emsReconcileDetailMatch = url.match(/\/api\/manager\/ems\/reconcile\/bill\/([^/?]+)$/);
+  if (emsReconcileDetailMatch && method === "get") {
+    return { data: demoReconcileDetail(decodeURIComponent(emsReconcileDetailMatch[1])) };
+  }
+  if (url.includes("/api/manager/ems/reconcile/")) return { data: true };
+
   if (url.endsWith("/api/manager/message-template/preview")) {
     return {
       data: "演示预览：尊敬的张三，您的快件 XF20261229001 已到达江岸一元路网点，请凭取件码 6688 领取。",

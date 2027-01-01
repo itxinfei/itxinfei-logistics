@@ -232,6 +232,109 @@
             />
           </div>
         </el-tab-pane>
+
+        <!-- ============ EMS-04 快递对账 ============ -->
+        <el-tab-pane label="快递对账" name="reconcile">
+          <div class="page-toolbar">
+            <div class="page-toolbar__left">
+              <el-form :model="reconcileQuery" inline @submit.prevent>
+                <el-form-item label="渠道编码">
+                  <el-input
+                    v-model="reconcileQuery.providerCode"
+                    placeholder="如 SF"
+                    clearable
+                    @keyup.enter="handleReconcileSearch"
+                  />
+                </el-form-item>
+                <el-form-item label="账期">
+                  <el-date-picker
+                    v-model="reconcileQuery.billMonth"
+                    type="month"
+                    value-format="YYYY-MM"
+                    placeholder="选择账期"
+                  />
+                </el-form-item>
+                <el-form-item label="状态">
+                  <el-select v-model="reconcileQuery.status" placeholder="全部" clearable>
+                    <el-option
+                      v-for="(label, value) in RECONCILE_STATUS_LABELS"
+                      :key="value"
+                      :label="label"
+                      :value="Number(value)"
+                    />
+                  </el-select>
+                </el-form-item>
+                <el-form-item>
+                  <el-button type="primary" @click="handleReconcileSearch">查询</el-button>
+                  <el-button @click="handleReconcileReset">重置</el-button>
+                </el-form-item>
+              </el-form>
+            </div>
+            <div class="page-toolbar__right">
+              <el-button type="primary" @click="openReconcileImport">导入账单</el-button>
+            </div>
+          </div>
+          <el-alert
+            class="page-alert"
+            type="info"
+            :closable="false"
+            show-icon
+            title="对账口径：渠道月度账单逐票比对收件清单，一致 / 仅账单 / 仅系统 / 重量差异四分类；差异处理完才能确认，确认后才能结算"
+          />
+          <div class="page-table-wrapper">
+            <AppTable v-loading="reconcileLoading" :data="reconcileList" class="page-table" border>
+              <template #empty>
+                <el-empty v-if="reconcileLoadError" description="加载失败" :image-size="56">
+                  <el-button type="primary" @click="loadReconcileList">重试</el-button>
+                </el-empty>
+                <el-empty v-else description="暂无对账单，先导入渠道月度账单" :image-size="56" />
+              </template>
+              <el-table-column prop="billNo" label="对账单号" min-width="150" show-overflow-tooltip align="center" />
+              <el-table-column label="渠道" min-width="150" show-overflow-tooltip align="center">
+                <template #default="scope">
+                  {{ scope.row.providerName || scope.row.providerCode || "-" }}
+                </template>
+              </el-table-column>
+              <el-table-column prop="billMonth" label="账期" width="100" align="center" />
+              <el-table-column prop="totalCount" label="票数" width="80" align="center" />
+              <el-table-column label="账单金额" width="120" align="center">
+                <template #default="scope">{{ money(scope.row.totalAmount) }}</template>
+              </el-table-column>
+              <el-table-column label="命中/差异" width="110" align="center">
+                <template #default="scope">{{ scope.row.matchCount ?? 0 }} / {{ scope.row.diffCount ?? 0 }}</template>
+              </el-table-column>
+              <el-table-column label="状态" width="100" align="center">
+                <template #default="scope">
+                  <el-tag :type="RECONCILE_STATUS_TYPES[scope.row.status]" effect="light">
+                    {{ RECONCILE_STATUS_LABELS[scope.row.status] ?? "-" }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="对账时间" width="168" align="center">
+                <template #default="scope">
+                  <span class="page-cell-nowrap">{{ formatTime(scope.row.reconcileTime) }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="操作" width="90" align="center">
+                <template #default="scope">
+                  <el-button link type="primary" @click="openReconcileDetail(scope.row)">详情</el-button>
+                </template>
+              </el-table-column>
+            </AppTable>
+          </div>
+          <div class="page-pagination">
+            <el-pagination
+              v-model:current-page="reconcileQuery.page"
+              v-model:page-size="reconcileQuery.pageSize"
+              :page-sizes="[10, 20, 50, 100]"
+              :total="reconcileTotal"
+              background
+              layout="total, sizes, prev, pager, next, jumper"
+              @size-change="loadReconcileList"
+              @current-change="loadReconcileList"
+            />
+          </div>
+        </el-tab-pane>
       </el-tabs>
     </el-card>
 
@@ -367,12 +470,176 @@
         <el-button type="primary" :loading="handoverSubmitting" @click="submitHandover">确认交接</el-button>
       </template>
     </el-dialog>
+
+    <!-- EMS-04 导入账单弹窗 -->
+    <el-dialog v-model="reconcileImportVisible" title="导入快递渠道账单" width="720px" :close-on-click-modal="false">
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        title="每行一票：运单号 重量(kg) 金额，用空格、逗号或制表符分隔；导入后立即按收件清单完成一次匹配"
+      />
+      <el-form :model="reconcileImportForm" label-width="96px">
+        <el-form-item label="渠道编码" required>
+          <el-input v-model="reconcileImportForm.providerCode" placeholder="与快递渠道档案编码一致，如 SF" />
+        </el-form-item>
+        <el-form-item label="渠道名称">
+          <el-input v-model="reconcileImportForm.providerName" placeholder="选填，导入后作为快照留痕" />
+        </el-form-item>
+        <el-form-item label="账期" required>
+          <el-date-picker
+            v-model="reconcileImportForm.billMonth"
+            type="month"
+            value-format="YYYY-MM"
+            placeholder="选择账期"
+          />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="reconcileImportForm.remark" placeholder="选填" />
+        </el-form-item>
+        <el-form-item label="账单行" required>
+          <el-input
+            v-model="reconcileImportText"
+            type="textarea"
+            :rows="8"
+            placeholder="SF1234567890 10.5 18.00&#10;SF1234567891 2.3 9.50"
+          />
+        </el-form-item>
+        <el-form-item label="解析结果">
+          <span class="page-cell-nowrap">共 {{ reconcileImportRows.length }} 条有效行（空行自动跳过）</span>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="reconcileImportVisible = false">取消</el-button>
+        <el-button type="primary" :loading="reconcileImportSubmitting" @click="submitReconcileImport">
+          导入并匹配
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- EMS-04 对账单详情抽屉 -->
+    <el-drawer v-model="reconcileDetailVisible" title="对账单详情" size="76%" :destroy-on-close="true">
+      <div v-loading="reconcileDetailLoading" class="page-drawer">
+        <template v-if="reconcileDetail">
+          <el-descriptions :column="3" border size="small">
+            <el-descriptions-item label="对账单号">{{ reconcileDetail.bill.billNo }}</el-descriptions-item>
+            <el-descriptions-item label="渠道">
+              {{ reconcileDetail.bill.providerName || reconcileDetail.bill.providerCode || "-" }}
+            </el-descriptions-item>
+            <el-descriptions-item label="账期">{{ reconcileDetail.bill.billMonth }}</el-descriptions-item>
+            <el-descriptions-item label="账单票数">{{ reconcileDetail.bill.totalCount ?? 0 }}</el-descriptions-item>
+            <el-descriptions-item label="账单金额">{{ money(reconcileDetail.bill.totalAmount) }}</el-descriptions-item>
+            <el-descriptions-item label="命中系统">{{ reconcileDetail.bill.systemCount ?? 0 }}</el-descriptions-item>
+            <el-descriptions-item label="完全一致">{{ reconcileDetail.bill.matchCount ?? 0 }}</el-descriptions-item>
+            <el-descriptions-item label="差异票数">{{ reconcileDetail.bill.diffCount ?? 0 }}</el-descriptions-item>
+            <el-descriptions-item label="待处理差异">{{ reconcileDetail.pendingDiff ?? 0 }}</el-descriptions-item>
+            <el-descriptions-item label="状态">
+              <el-tag :type="RECONCILE_STATUS_TYPES[reconcileDetail.bill.status]" effect="light">
+                {{ RECONCILE_STATUS_LABELS[reconcileDetail.bill.status] ?? "-" }}
+              </el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="对账时间">
+              <span class="page-cell-nowrap">{{ formatTime(reconcileDetail.bill.reconcileTime) }}</span>
+            </el-descriptions-item>
+            <el-descriptions-item label="作废原因">{{ reconcileDetail.bill.voidReason || "-" }}</el-descriptions-item>
+          </el-descriptions>
+          <div class="page-toolbar">
+            <div class="page-toolbar__left">
+              <el-button
+                :disabled="reconcileDetail.voided"
+                :loading="reconcileActionLoading"
+                @click="runReconcileRerun"
+              >
+                重新匹配
+              </el-button>
+              <el-button
+                type="primary"
+                :disabled="reconcileDetail.voided || reconcileDetail.bill.status !== ReconcileBillStatus.RECONCILED"
+                :loading="reconcileActionLoading"
+                @click="runReconcileConfirm"
+              >
+                确认对账
+              </el-button>
+              <el-button
+                type="success"
+                :disabled="reconcileDetail.voided || reconcileDetail.bill.status !== ReconcileBillStatus.CONFIRMED"
+                :loading="reconcileActionLoading"
+                @click="runReconcileSettle"
+              >
+                标记已结算
+              </el-button>
+              <el-button
+                type="danger"
+                plain
+                :disabled="reconcileDetail.voided || reconcileDetail.bill.status >= ReconcileBillStatus.SETTLED"
+                :loading="reconcileActionLoading"
+                @click="runReconcileVoid"
+              >
+                作废
+              </el-button>
+            </div>
+            <div class="page-toolbar__right">
+              <el-tag effect="plain">明细最多展示 1000 条</el-tag>
+            </div>
+          </div>
+          <div class="page-table-wrapper">
+            <AppTable :data="reconcileDetail.items" class="page-table" border>
+              <template #empty>
+                <el-empty description="暂无对账明细" :image-size="56" />
+              </template>
+              <el-table-column prop="waybillNo" label="运单号" min-width="160" show-overflow-tooltip align="center" />
+              <el-table-column label="差异类型" width="110" align="center">
+                <template #default="scope">
+                  <el-tag :type="DIFF_TYPE_TYPES[scope.row.diffType]" effect="light">
+                    {{ DIFF_TYPE_LABELS[scope.row.diffType] ?? "-" }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="账单重量" width="110" align="center">
+                <template #default="scope">{{ money(scope.row.billWeight) }}</template>
+              </el-table-column>
+              <el-table-column label="系统重量" width="110" align="center">
+                <template #default="scope">{{ money(scope.row.systemWeight) }}</template>
+              </el-table-column>
+              <el-table-column label="件数" width="80" align="center">
+                <template #default="scope">{{ scope.row.systemPieceCount ?? "-" }}</template>
+              </el-table-column>
+              <el-table-column label="账单金额" width="110" align="center">
+                <template #default="scope">{{ money(scope.row.billAmount) }}</template>
+              </el-table-column>
+              <el-table-column label="处理状态" width="100" align="center">
+                <template #default="scope">
+                  {{ HANDLE_STATUS_LABELS[scope.row.handleStatus] ?? "-" }}
+                </template>
+              </el-table-column>
+              <el-table-column prop="handleRemark" label="处理说明" min-width="140" show-overflow-tooltip align="center" />
+              <el-table-column label="操作" width="150" align="center">
+                <template #default="scope">
+                  <template
+                    v-if="scope.row.diffType !== ReconcileDiffType.MATCH && scope.row.handleStatus === ReconcileHandleStatus.PENDING && !reconcileDetail?.voided"
+                  >
+                    <el-button link type="primary" @click="handleReconcileItem(scope.row, ReconcileHandleStatus.DONE)">
+                      已处理
+                    </el-button>
+                    <el-button link type="info" @click="handleReconcileItem(scope.row, ReconcileHandleStatus.IGNORED)">
+                      忽略
+                    </el-button>
+                  </template>
+                  <span v-else class="page-cell-nowrap">—</span>
+                </template>
+              </el-table-column>
+            </AppTable>
+          </div>
+        </template>
+        <el-empty v-else description="暂无明细" :image-size="56" />
+      </div>
+    </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, onBeforeUnmount } from "vue";
-import { ElMessage } from "element-plus";
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
 import OrderAPI from "@/api/order";
 import { registerScanHandler } from "@/utils/scan-bus";
 import { recognizeWaybill, disposeOcrWorker } from "@/utils/waybill-ocr";
@@ -383,9 +650,21 @@ import EmsAPI, {
   RULE_STATUS_LABELS,
   TimeLevel,
   TIME_LEVEL_LABELS,
+  DIFF_TYPE_LABELS,
+  DIFF_TYPE_TYPES,
+  HANDLE_STATUS_LABELS,
+  RECONCILE_STATUS_LABELS,
+  RECONCILE_STATUS_TYPES,
+  ReconcileBillStatus,
+  ReconcileDiffType,
+  ReconcileHandleStatus,
   type BatchIntakeItem,
   type HandoverRecord,
   type IntakeRecord,
+  type ReconcileBill,
+  type ReconcileBillDetail,
+  type ReconcileImportItem,
+  type ReconcileItem,
   type SortRule,
   type SortResult,
 } from "@/api/ems";
@@ -404,7 +683,7 @@ function formatTime(value?: string | null): string {
   return String(value).replace("T", " ").slice(0, 19);
 }
 
-const activeTab = ref<"intake" | "sort" | "handover">("intake");
+const activeTab = ref<"intake" | "sort" | "handover" | "reconcile">("intake");
 
 /** ---------- EMS-01 收件清单 ---------- */
 const intakeLoading = ref(false);
@@ -761,6 +1040,265 @@ async function submitHandover() {
   }
 }
 
+/** ---------- EMS-04 快递对账 ---------- */
+const reconcileLoading = ref(false);
+const reconcileLoadError = ref(false);
+const reconcileList = ref<ReconcileBill[]>([]);
+const reconcileTotal = ref(0);
+const reconcileQuery = ref<{
+  page: number;
+  pageSize: number;
+  providerCode?: string;
+  billMonth?: string;
+  status?: number;
+}>({ page: 1, pageSize: 10 });
+
+async function loadReconcileList() {
+  reconcileLoading.value = true;
+  reconcileLoadError.value = false;
+  try {
+    const res = await EmsAPI.reconcileBillPage(reconcileQuery.value);
+    reconcileList.value = res?.items ?? [];
+    reconcileTotal.value = res?.total ?? 0;
+  } catch {
+    // 失败由拦截器统一提示；清空旧数据并置错误态
+    reconcileLoadError.value = true;
+    reconcileList.value = [];
+    reconcileTotal.value = 0;
+  } finally {
+    reconcileLoading.value = false;
+  }
+}
+
+function handleReconcileSearch() {
+  reconcileQuery.value.page = 1;
+  loadReconcileList();
+}
+
+function handleReconcileReset() {
+  Object.assign(reconcileQuery.value, {
+    page: 1,
+    providerCode: "",
+    billMonth: "",
+    status: undefined,
+  });
+  loadReconcileList();
+}
+
+/** 导入账单弹窗 */
+const reconcileImportVisible = ref(false);
+const reconcileImportSubmitting = ref(false);
+const reconcileImportText = ref("");
+const reconcileImportForm = reactive<{
+  providerCode?: string;
+  providerName?: string;
+  billMonth?: string;
+  remark?: string;
+}>({});
+
+/** 解析粘贴的账单行：运单号 重量 金额（空格/逗号/分号/制表符分隔），缺列留空 */
+function parseReconcileLines(text: string): ReconcileImportItem[] {
+  return String(text ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .map((line) => {
+      const cols = line.split(/[\s,;\t]+/).filter((col) => col.length > 0);
+      const weight = cols[1] != null ? Number(cols[1]) : Number.NaN;
+      const amount = cols[2] != null ? Number(cols[2]) : Number.NaN;
+      return {
+        waybillNo: cols[0] ?? "",
+        weight: Number.isFinite(weight) ? weight : null,
+        amount: Number.isFinite(amount) ? amount : null,
+      };
+    })
+    .filter((row) => String(row.waybillNo ?? "").length > 0);
+}
+
+const reconcileImportRows = computed(() => parseReconcileLines(reconcileImportText.value));
+
+/** 当月账期 yyyy-MM */
+function currentBillMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function openReconcileImport() {
+  reconcileImportText.value = "";
+  Object.assign(reconcileImportForm, {
+    providerCode: "",
+    providerName: "",
+    billMonth: currentBillMonth(),
+    remark: "",
+  });
+  reconcileImportVisible.value = true;
+}
+
+async function submitReconcileImport() {
+  const providerCode = String(reconcileImportForm.providerCode ?? "").trim();
+  const billMonth = String(reconcileImportForm.billMonth ?? "").trim();
+  if (!providerCode) {
+    ElMessage.warning("渠道编码必填");
+    return;
+  }
+  if (!billMonth) {
+    ElMessage.warning("账期必填");
+    return;
+  }
+  if (reconcileImportRows.value.length === 0) {
+    ElMessage.warning("账单行不能为空，按「运单号 重量 金额」每行一票填写");
+    return;
+  }
+  reconcileImportSubmitting.value = true;
+  try {
+    const bill = await EmsAPI.reconcileImport({
+      providerCode,
+      providerName: String(reconcileImportForm.providerName ?? "").trim() || undefined,
+      billMonth,
+      remark: String(reconcileImportForm.remark ?? "").trim() || undefined,
+      items: reconcileImportRows.value,
+    });
+    ElMessage.success(
+      `账单 ${bill?.billNo ?? ""} 已导入：${bill?.totalCount ?? 0} 票，一致 ${bill?.matchCount ?? 0}，差异 ${bill?.diffCount ?? 0}`
+    );
+    reconcileImportVisible.value = false;
+    handleReconcileSearch();
+  } catch {
+    // 错误提示由请求拦截器统一弹出
+  } finally {
+    reconcileImportSubmitting.value = false;
+  }
+}
+
+/** 对账单详情抽屉 */
+const reconcileDetailVisible = ref(false);
+const reconcileDetailLoading = ref(false);
+const reconcileActionLoading = ref(false);
+const reconcileDetail = ref<ReconcileBillDetail | null>(null);
+
+async function loadReconcileDetail(billId: string) {
+  reconcileDetailLoading.value = true;
+  try {
+    reconcileDetail.value = (await EmsAPI.reconcileBillDetail(billId)) ?? null;
+  } catch {
+    reconcileDetail.value = null;
+  } finally {
+    reconcileDetailLoading.value = false;
+  }
+}
+
+function openReconcileDetail(row: ReconcileBill) {
+  reconcileDetail.value = null;
+  reconcileDetailVisible.value = true;
+  loadReconcileDetail(row.id);
+}
+
+/** 差异处理：带处理说明，处理完刷新详情与列表 */
+async function handleReconcileItem(item: ReconcileItem, handleStatus: number) {
+  const label = handleStatus === ReconcileHandleStatus.IGNORED ? "忽略" : "处理";
+  try {
+    const { value } = await ElMessageBox.prompt(
+      `请填写${label}说明（运单号 ${item.waybillNo}），最多 255 字`,
+      `${label}差异`,
+      { inputPlaceholder: "如：渠道确认漏计费 / 已按实重改单", inputValidator: (val) => (String(val ?? "").trim() ? true : "说明不能为空") }
+    );
+    await EmsAPI.reconcileHandleItem(item.id, handleStatus, String(value ?? "").trim());
+    ElMessage.success(`已标记${label}`);
+    if (reconcileDetail.value) await loadReconcileDetail(reconcileDetail.value.bill.id);
+    loadReconcileList();
+  } catch {
+    // 取消或接口失败：取消不提示，接口错误由拦截器统一提示
+  }
+}
+
+/** 重新匹配 */
+async function runReconcileRerun() {
+  if (!reconcileDetail.value) return;
+  reconcileActionLoading.value = true;
+  try {
+    await EmsAPI.reconcileRerun(reconcileDetail.value.bill.id);
+    ElMessage.success("已重新匹配");
+    await loadReconcileDetail(reconcileDetail.value.bill.id);
+    loadReconcileList();
+  } catch {
+    // 错误提示由请求拦截器统一弹出
+  } finally {
+    reconcileActionLoading.value = false;
+  }
+}
+
+/** 确认对账 */
+async function runReconcileConfirm() {
+  if (!reconcileDetail.value) return;
+  const pending = reconcileDetail.value.pendingDiff ?? 0;
+  if (pending > 0) {
+    ElMessage.warning(`还有 ${pending} 条差异未处理，处理或忽略后才能确认`);
+    return;
+  }
+  try {
+    await ElMessageBox.confirm("确认后差异不可再改，且才能结算，是否继续？", "确认对账", { type: "warning" });
+  } catch {
+    return;
+  }
+  reconcileActionLoading.value = true;
+  try {
+    await EmsAPI.reconcileConfirm(reconcileDetail.value.bill.id);
+    ElMessage.success("对账单已确认");
+    await loadReconcileDetail(reconcileDetail.value.bill.id);
+    loadReconcileList();
+  } catch {
+    // 错误提示由请求拦截器统一弹出
+  } finally {
+    reconcileActionLoading.value = false;
+  }
+}
+
+/** 标记已结算 */
+async function runReconcileSettle() {
+  if (!reconcileDetail.value) return;
+  try {
+    await ElMessageBox.confirm("结算即视为本账期与渠道的金额已确定，是否继续？", "标记已结算", { type: "warning" });
+  } catch {
+    return;
+  }
+  reconcileActionLoading.value = true;
+  try {
+    await EmsAPI.reconcileSettle(reconcileDetail.value.bill.id);
+    ElMessage.success("对账单已结算");
+    await loadReconcileDetail(reconcileDetail.value.bill.id);
+    loadReconcileList();
+  } catch {
+    // 错误提示由请求拦截器统一弹出
+  } finally {
+    reconcileActionLoading.value = false;
+  }
+}
+
+/** 作废 */
+async function runReconcileVoid() {
+  if (!reconcileDetail.value) return;
+  try {
+    const { value } = await ElMessageBox.prompt("请填写作废原因（最多 200 字），作废后明细清空、可重新导入", "作废对账单", {
+      inputPlaceholder: "如：渠道重复出账 / 账单口径错误",
+      inputValidator: (val) => (String(val ?? "").trim() ? true : "作废原因不能为空"),
+    });
+    const reason = String(value ?? "").trim();
+    if (reason.length > 200) {
+      ElMessage.warning("作废原因最多 200 字");
+      return;
+    }
+    reconcileActionLoading.value = true;
+    await EmsAPI.reconcileVoid(reconcileDetail.value.bill.id, reason);
+    ElMessage.success("对账单已作废");
+    await loadReconcileDetail(reconcileDetail.value.bill.id);
+    loadReconcileList();
+  } catch {
+    // 取消或接口失败：取消不提示，接口错误由拦截器统一提示
+  } finally {
+    reconcileActionLoading.value = false;
+  }
+}
+
 /** ---------- Tab 懒加载 ---------- */
 function handleTabChange(name: string | number) {
   if (name === "sort" && ruleList.value.length === 0) {
@@ -772,6 +1310,9 @@ function handleTabChange(name: string | number) {
       loadLineOptions();
     }
     loadHandoverList();
+  }
+  if (name === "reconcile" && reconcileList.value.length === 0) {
+    loadReconcileList();
   }
 }
 

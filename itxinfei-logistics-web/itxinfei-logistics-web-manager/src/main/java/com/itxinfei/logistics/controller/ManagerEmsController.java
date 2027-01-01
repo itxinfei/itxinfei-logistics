@@ -7,9 +7,11 @@
 package com.itxinfei.logistics.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.EmsHandoverFeign;
 import com.itxinfei.logistics.feign.EmsIntakeFeign;
+import com.itxinfei.logistics.feign.EmsReconcileFeign;
 import com.itxinfei.logistics.feign.EmsSortFeign;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -40,6 +42,7 @@ public class ManagerEmsController {
     private final EmsIntakeFeign emsIntakeFeign;
     private final EmsSortFeign emsSortFeign;
     private final EmsHandoverFeign emsHandoverFeign;
+    private final EmsReconcileFeign emsReconcileFeign;
 
     /** EMS-01 批量收件登记 */
     @Operation(summary = "批量收件登记")
@@ -126,5 +129,83 @@ public class ManagerEmsController {
                                @RequestParam(value = "pageSize", required = false) Integer pageSize,
                                @RequestParam(value = "lineId", required = false) Long lineId) {
         return emsHandoverFeign.handoverPage(page, pageSize, lineId);
+    }
+
+    // ==================== EMS-04 快递对账 ====================
+
+    /** EMS-04 导入渠道账单并完成一次匹配 */
+    @Operation(summary = "导入快递对账账单")
+    @PostMapping("/reconcile/import")
+    @SaCheckPermission("express:ems:reconcile:operate")
+    public Result reconcileImport(@RequestBody Map<String, Object> dto) {
+        return emsReconcileFeign.importBill(dto, currentOperator());
+    }
+
+    /** EMS-04 对账单分页 */
+    @Operation(summary = "对账单分页")
+    @GetMapping("/reconcile/bill/page")
+    @SaCheckPermission("express:ems:reconcile:list")
+    public Result reconcileBillPage(@RequestParam(value = "page", required = false) Integer page,
+                                    @RequestParam(value = "pageSize", required = false) Integer pageSize,
+                                    @RequestParam(value = "providerCode", required = false) String providerCode,
+                                    @RequestParam(value = "billMonth", required = false) String billMonth,
+                                    @RequestParam(value = "status", required = false) Integer status) {
+        return emsReconcileFeign.billPage(page, pageSize, providerCode, billMonth, status);
+    }
+
+    /** EMS-04 对账单详情（含逐票明细） */
+    @Operation(summary = "对账单详情")
+    @GetMapping("/reconcile/bill/{billId}")
+    @SaCheckPermission("express:ems:reconcile:list")
+    public Result reconcileBillDetail(@PathVariable("billId") Long billId) {
+        return emsReconcileFeign.billDetail(billId);
+    }
+
+    /** EMS-04 重新匹配 */
+    @Operation(summary = "重新匹配对账单")
+    @PostMapping("/reconcile/bill/{billId}/reconcile")
+    @SaCheckPermission("express:ems:reconcile:operate")
+    public Result reconcileRerun(@PathVariable("billId") Long billId) {
+        return emsReconcileFeign.reReconcile(billId, currentOperator());
+    }
+
+    /** EMS-04 处理单条差异 */
+    @Operation(summary = "处理对账差异")
+    @PostMapping("/reconcile/item/{itemId}/handle")
+    @SaCheckPermission("express:ems:reconcile:operate")
+    public Result reconcileHandleItem(@PathVariable("itemId") Long itemId,
+                                      @RequestParam("handleStatus") Integer handleStatus,
+                                      @RequestParam(value = "remark", required = false) String remark) {
+        return emsReconcileFeign.handleItem(itemId, handleStatus, remark, currentOperator());
+    }
+
+    /** EMS-04 确认对账单 */
+    @Operation(summary = "确认对账单")
+    @PostMapping("/reconcile/bill/{billId}/confirm")
+    @SaCheckPermission("express:ems:reconcile:operate")
+    public Result reconcileConfirm(@PathVariable("billId") Long billId) {
+        return emsReconcileFeign.confirm(billId, currentOperator());
+    }
+
+    /** EMS-04 结算对账单 */
+    @Operation(summary = "结算对账单")
+    @PostMapping("/reconcile/bill/{billId}/settle")
+    @SaCheckPermission("express:ems:reconcile:operate")
+    public Result reconcileSettle(@PathVariable("billId") Long billId) {
+        return emsReconcileFeign.settle(billId, currentOperator());
+    }
+
+    /** EMS-04 作废对账单 */
+    @Operation(summary = "作废对账单")
+    @PostMapping("/reconcile/bill/{billId}/void")
+    @SaCheckPermission("express:ems:reconcile:operate")
+    public Result reconcileVoid(@PathVariable("billId") Long billId,
+                                @RequestParam("reason") String reason) {
+        return emsReconcileFeign.voidBill(billId, reason, currentOperator());
+    }
+
+    /** 当前登录人ID（无登录态时留空，对账留痕允许为空） */
+    private Long currentOperator() {
+        return StpUtil.isLogin() ? StpUtil.getLoginIdAsLong() : null;
     }
 }
