@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
  * （同 {@link ReceiptSuspense}），实体不映射该列。一单一笔有效登记，order_id 唯一，
  * 司机重复上报幂等返回既有记录而非新建。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-25
  */
 @Data

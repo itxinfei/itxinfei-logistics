@@ -26,7 +26,7 @@ import java.time.LocalDateTime;
  * <p>幂等口径：一单一笔有效登记（uk_order_id），司机重复上报返回既有记录；
  * 状态机仅允许待核对 → 已确认 / 有争议，确认后不可再改，争议必须带原因。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-25
  */
 @Slf4j

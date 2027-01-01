@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
  * 流转由 {@code StateTransitionValidator#validateComplaintTransition} 统一校验，
  * 禁止在任何业务模块另建状态机（与 {@link ExceptionClaimStatus} 同纪律）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-22
  */
 public enum ComplaintStatus {

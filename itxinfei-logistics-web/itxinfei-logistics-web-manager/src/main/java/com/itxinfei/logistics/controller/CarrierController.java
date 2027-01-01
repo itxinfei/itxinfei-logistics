@@ -115,4 +115,48 @@ public class CarrierController {
                            @RequestParam(value = "minLoad", required = false) BigDecimal minLoad) {
         return carrierFeign.capacity(keyword, truckTypeId, minLoad);
     }
+
+    // ===== CAP-01 ④ 线路竞价 =====
+
+    @Operation(summary = "线路竞价-新增/修改报价")
+    @PostMapping("/bid")
+    @SaCheckPermission("base:carrier:bid")
+    public Result bidSave(@RequestBody Map<String, Object> body) {
+        return carrierFeign.bidSave(body);
+    }
+
+    @Operation(summary = "线路竞价-分页查询")
+    @GetMapping("/bid/page")
+    @SaCheckPermission("base:carrier:bid")
+    public Result bidPage(@RequestParam(value = "page", required = false) Integer page,
+                          @RequestParam(value = "pageSize", required = false) Integer pageSize,
+                          @RequestParam(value = "lineId", required = false) Long lineId,
+                          @RequestParam(value = "carrierId", required = false) Long carrierId,
+                          @RequestParam(value = "priceUnit", required = false) Integer priceUnit,
+                          @RequestParam(value = "status", required = false) Integer status) {
+        return carrierFeign.bidPage(page, pageSize, lineId, carrierId, priceUnit, status);
+    }
+
+    @Operation(summary = "线路竞价-启用/停用（1启用 0停用）")
+    @PostMapping("/bid/{id}/status")
+    @SaCheckPermission("base:carrier:bid")
+    public Result bidStatus(@PathVariable("id") Long id, @RequestParam("status") Integer status) {
+        return carrierFeign.bidStatus(id, status);
+    }
+
+    @Operation(summary = "线路竞价-择优比价")
+    @GetMapping("/bid/compare")
+    @SaCheckPermission("base:carrier:bid")
+    public Result bidCompare(@RequestParam("lineId") Long lineId,
+                             @RequestParam(value = "priceUnit", required = false) Integer priceUnit,
+                             @RequestParam(value = "maxHours", required = false) BigDecimal maxHours) {
+        return carrierFeign.bidCompare(lineId, priceUnit, maxHours);
+    }
+
+    @Operation(summary = "线路竞价-中标（同线路唯一）")
+    @PostMapping("/bid/{id}/award")
+    @SaCheckPermission("base:carrier:bid")
+    public Result bidAward(@PathVariable("id") Long id) {
+        return carrierFeign.bidAward(id);
+    }
 }

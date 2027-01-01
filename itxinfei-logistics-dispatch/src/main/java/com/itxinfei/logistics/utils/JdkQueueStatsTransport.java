@@ -15,7 +15,7 @@ import java.time.Duration;
  * <p>不走 Feign：RabbitMQ 管理接口是同机中间件的运维面，不是业务服务，
  * 不应进 Nacos 服务发现与业务熔断体系。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Slf4j

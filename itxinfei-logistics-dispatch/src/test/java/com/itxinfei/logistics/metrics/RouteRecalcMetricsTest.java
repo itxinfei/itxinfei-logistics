@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 /**
  * 只锁「打点名与 tag 是否符合口径」：SimpleMeterRegistry 零依赖，不启 Spring。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @DisplayName("路径重算指标")

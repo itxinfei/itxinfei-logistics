@@ -18,7 +18,7 @@ import java.util.Map;
  *
  * <p>读接口返回空结果，写接口返回失败 Result——绝不静默成功，避免 BFF 误判异常登记已生效。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-28
  */
 @Slf4j

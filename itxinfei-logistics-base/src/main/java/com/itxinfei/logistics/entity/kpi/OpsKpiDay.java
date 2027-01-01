@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
  * <p>口径真源：《55-功能需求详细规格》附录 B.1 / B.1.1（D-71 定案）。
  * {@code metricValue} 为 NULL 表示该日该指标无有效数据，页面必须显示「未采集」，禁止以 0 冒充。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Data

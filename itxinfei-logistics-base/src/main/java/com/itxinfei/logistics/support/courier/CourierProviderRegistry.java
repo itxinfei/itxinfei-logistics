@@ -20,7 +20,7 @@ import java.util.Set;
  * <p>两个兜底：承运商没配映射 → 走默认渠道；映射的渠道没注册 → 打 warn 走本地渲染。
  * 后者是刻意设计：渠道漏注册时面单必须照出，不能因为配置写错让签收方拿不到单子。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Slf4j

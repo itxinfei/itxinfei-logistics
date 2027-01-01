@@ -24,7 +24,7 @@ import java.util.Map;
 /**
  * 定时任务
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @RestController
 @RequestMapping("/schedule")

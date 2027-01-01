@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  * <p>开关默认 false：先随版本发布观察，再在 Nacos 打开（{@code pickup.auto-dispatch.enabled=true}），
  * 与《12》「开关默认 false」的灰度口径一致；超时阈值、扫描间隔、每轮条数均可经 Nacos 覆盖。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Slf4j
 @Component

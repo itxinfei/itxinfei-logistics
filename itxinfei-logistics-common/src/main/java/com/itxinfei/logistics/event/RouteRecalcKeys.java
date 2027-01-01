@@ -8,7 +8,7 @@ import java.time.Duration;
  * <p>集中在此是为了让「写的一方」（dispatch）与「读的一方」（auth 的待推箱端点）
  * 只有这一个真源，避免两边各拼前缀导致键分裂。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 public final class RouteRecalcKeys {

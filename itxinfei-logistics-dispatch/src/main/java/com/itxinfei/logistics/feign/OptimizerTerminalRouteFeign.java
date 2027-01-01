@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
  * {@code TerminalRouteServiceImpl} 捕获后降级本地贪心——这正是《109》§SPEC-0 的兜底入口，
  * 做成 fallback 反而会把「失败」伪装成「空响应」。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @FeignClient(name = "itxinfei-logistics-optimizer")

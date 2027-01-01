@@ -13,7 +13,7 @@ import java.math.BigDecimal;
  * <p>放 base-domain：base 的实现与管理端 BFF（经 Feign）共用同一份结构。
  * 只回传可维护字段，密钥本体不落库也不外泄，只看 {@code credentialRef} 的键名。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Data

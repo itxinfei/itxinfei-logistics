@@ -8,7 +8,7 @@ import java.util.Map;
 /**
  * 运营度量日快照服务（批 0 · 0.1 埋点）。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 public interface IOpsKpiDayService {

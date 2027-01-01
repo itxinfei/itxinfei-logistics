@@ -15,7 +15,7 @@ import java.util.List;
  * <p>只包含方案状态在 DRAFT/CONFIRMED/LOADING、且运输任务处于 PENDING/PROCESSING/CONFIRM 的记录
  * （与 work 挂起口径同源）；SEALED 起不进本列表——货已离手，自动链路不该再碰。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Data
 @Schema(description = "改派受影响任务视图")

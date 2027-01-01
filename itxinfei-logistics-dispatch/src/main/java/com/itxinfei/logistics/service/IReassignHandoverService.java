@@ -10,7 +10,7 @@ package com.itxinfei.logistics.service;
  * <p>拆分口径：扫描条件与货单/机构字段组装在 work（{@code /transport-task/internal/reassign-overdue}），
  * 登记动作在本域——异常单属 dispatch 的表，且登记接口按 orderId 幂等，天然容忍重扫。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 public interface IReassignHandoverService {
 

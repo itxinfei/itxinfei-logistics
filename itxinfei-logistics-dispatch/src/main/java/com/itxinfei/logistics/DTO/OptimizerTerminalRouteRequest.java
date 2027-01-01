@@ -15,7 +15,7 @@ import java.util.List;
  * @param depotIndex   起点下标
  * @param timeLimitMs  求解时间上限（毫秒，可空走 optimizer 默认）
  * @param closedRoute  是否闭环（末端派送为开放路线，固定 false）
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 public record OptimizerTerminalRouteRequest(

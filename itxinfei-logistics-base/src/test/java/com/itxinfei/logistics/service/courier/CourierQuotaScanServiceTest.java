@@ -23,7 +23,7 @@ import static org.mockito.Mockito.when;
 /**
  * 渠道配额扫描（111《111》§SPEC-2.3）：阈值判定边界 + 用满自动停用。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @ExtendWith(MockitoExtension.class)

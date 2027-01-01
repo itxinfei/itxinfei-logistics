@@ -22,7 +22,7 @@ import java.util.Map;
  * <p>只返回当前登录人自己的未处理提醒：ownerId 一律取 {@link RequestContext#getUserId()}，
  * 不接受前端传参，避免越权查看他人证照；租户隔离由 base 侧插件注入。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-09
  */
 @Controller

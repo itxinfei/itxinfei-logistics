@@ -22,7 +22,7 @@ import java.util.List;
  * <p>权限在 BFF 收敛：管理端经 web-manager 的 {@code dispatch:ops:rerun} 触发、
  * 快递员端经 web-courier 登录态查今日路线，本控制器不做重复鉴权（同 {@code RoutePlanController} 惯例）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Slf4j

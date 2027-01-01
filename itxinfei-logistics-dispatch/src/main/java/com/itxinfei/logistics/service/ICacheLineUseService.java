@@ -12,7 +12,7 @@ import com.itxinfei.logistics.entity.CacheLineUseEntity;
 /**
  * 缓冲使用表
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 public interface ICacheLineUseService extends IService<CacheLineUseEntity> {
 

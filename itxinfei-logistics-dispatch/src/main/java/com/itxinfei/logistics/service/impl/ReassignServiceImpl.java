@@ -36,7 +36,7 @@ import java.util.Optional;
  * <p><b>幂等</b>：重复事件重放时，work 侧改派会以 {@code SKIPPED_NO_CHANGE} 收敛；
  * 转人工用的异常单登记按 orderId 幂等。因此本服务可安全重跑。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Slf4j
 @Service

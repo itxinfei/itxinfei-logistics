@@ -27,7 +27,7 @@ import java.util.Map;
  * 管理端车辆维保/保险/违章登记（CMP，见《81》T3）—— 薄转发至 itxinfei-logistics-base，
  * 网关前缀 /api/manager/truck-maintenance。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-09
  */
 @RestController

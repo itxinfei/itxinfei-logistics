@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
  * 票据类型 {@code cost_type}=GAS/ETC/PICKUP/TIME_SLOT/OTHER。{@code tenant_id} 不映射，
  * 由多租户插件自动注入与过滤。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-27
  */
 @Data

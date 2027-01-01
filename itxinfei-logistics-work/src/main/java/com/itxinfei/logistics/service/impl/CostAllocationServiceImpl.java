@@ -41,7 +41,7 @@ import java.util.stream.Collectors;
  * 由 {@link CostAllocationCalculator} 自动降级 EQUAL 并在结果与明细上标注；算法本身已由单测覆盖，
  * 待运单货物指标/采集接入后只需在 {@link #resolveTargets(Long)} 填充 metricValue。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-27
  */
 @Slf4j

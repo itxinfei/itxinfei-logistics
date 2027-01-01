@@ -7,7 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 /**
  * 配载装车扫码事件 Mapper（只追加）
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-11-26
  */
 @Mapper

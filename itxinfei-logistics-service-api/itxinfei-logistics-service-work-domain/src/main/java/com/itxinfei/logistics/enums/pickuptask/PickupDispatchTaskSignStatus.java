@@ -5,7 +5,7 @@ import com.itxinfei.logistics.common.base.BaseStatusEnum;
 /**
  * 取派件任务签收状态
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 
 public enum PickupDispatchTaskSignStatus implements BaseStatusEnum<Integer, String> {

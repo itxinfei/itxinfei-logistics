@@ -12,7 +12,7 @@ package com.itxinfei.logistics.support.courier.courier100;
  * @param waybillNo     主单号（data.kuaidinum，失败时为 null）
  * @param childWaybillNo 子单号（data.childNum，多个时逗号分隔）
  * @param raw           原始响应（排障用，写日志前请截断）
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 public record Courier100Response(boolean success, int code, String message,

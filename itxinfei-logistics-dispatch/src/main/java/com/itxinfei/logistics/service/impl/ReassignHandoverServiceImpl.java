@@ -19,7 +19,7 @@ import java.util.Map;
  * <p>幂等与安全边界：登记接口按 orderId 幂等（同单已有待处理记录不重复登记），
  * 因此本服务可以反复重跑；只有「全部货单登记成功 + 清除宽限成功」才算该任务转人工完成。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Slf4j
 @Service

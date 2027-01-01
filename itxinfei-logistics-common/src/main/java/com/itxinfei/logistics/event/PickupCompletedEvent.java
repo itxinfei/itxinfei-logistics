@@ -9,7 +9,7 @@ import lombok.EqualsAndHashCode;
  * 触发时机: 快递员完成揽收，确认取件
  * 事件标识: PICKUP_COMPLETED
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-07-01
  */
 @Data

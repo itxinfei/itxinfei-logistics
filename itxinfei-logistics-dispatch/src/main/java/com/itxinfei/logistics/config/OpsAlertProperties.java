@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
  * <p>绑定前缀 {@code xinfei.ops.alert}，默认值即 dev 可用口径；
  * 连接 RabbitMQ 管理接口的账号与 AMQP 同源（dev 唯一管理员 {@code xf}，见《57》§1）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Data

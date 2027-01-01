@@ -13,7 +13,7 @@ import java.io.Serializable;
  * <p>卡 A-2 / C24：仅用于读取 {@code pickup_time_slot} 等字典档位，不做通用字典服务
  * （auth 模块已有面向登录用户的 DictService）。{@code tenant_id} 由多租户插件自动注入与过滤。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-29
  */
 @Data

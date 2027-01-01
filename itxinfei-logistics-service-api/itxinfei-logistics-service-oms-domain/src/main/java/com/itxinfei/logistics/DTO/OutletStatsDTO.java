@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
  * <p>口径：周期内按 {@code pickup_arrive_time} 归入到件；核销以 {@code pickup_verify_time} 非空为准，
  * 代取以 {@code pickup_verify_method='PROXY'} 为准。比率分母为 0 时返回 0，不抛异常。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-28
  */
 @Data

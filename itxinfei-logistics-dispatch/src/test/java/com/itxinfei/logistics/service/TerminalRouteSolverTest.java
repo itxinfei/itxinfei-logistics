@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 不启 Spring：纯算法，只锁顺序合法性、起点固定与 2-opt 不劣化。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @DisplayName("末端 TSP 本地求解器")

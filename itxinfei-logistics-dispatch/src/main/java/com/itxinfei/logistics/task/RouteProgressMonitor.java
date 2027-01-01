@@ -46,7 +46,7 @@ import java.util.regex.Pattern;
  * （执行器组沿用 xinfei-dispatch，建议每 10~15 分钟一次）。重复执行安全：频控（{@code @RouteRecalcRateLimit}）
  * 与既有「同排线待确认覆盖」语义共同保证不会刷屏。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Slf4j

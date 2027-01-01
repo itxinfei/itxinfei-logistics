@@ -17,7 +17,7 @@ import java.util.Map;
  * <p>策略口径见《96》§SPEC-4：EQUAL 均摊；RATIO 人工比例（cost_share_config）；
  * MILEAGE/DURATION/WEIGHT/VOLUME 依赖订单级权重数据，第一版采集缺失时自动降级 EQUAL 并标注。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-27
  */
 public final class CostAllocationCalculator {

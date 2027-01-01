@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
  * <p>事件标识：{@code ORDER_PICKUP_ARRIVED}；exchange {@code xinfei.domain.event.exchange}（topic），
  * 路由键同名。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-28
  */
 @Data

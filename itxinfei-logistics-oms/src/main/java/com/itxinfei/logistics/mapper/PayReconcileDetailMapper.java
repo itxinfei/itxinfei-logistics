@@ -10,7 +10,7 @@ import org.apache.ibatis.annotations.Mapper;
  * <p>批量匹配更新走 {@code baseMapper.update(补丁实体, 条件 Wrapper)}，
  * 聚合与查询一律走 Wrapper（由多租户插件注入 tenant_id），不写自定义 SQL。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Mapper

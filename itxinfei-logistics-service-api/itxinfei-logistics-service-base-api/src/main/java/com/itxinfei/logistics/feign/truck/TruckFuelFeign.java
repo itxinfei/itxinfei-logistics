@@ -20,7 +20,7 @@ import java.time.LocalDate;
  *
  * <p>Spring Cloud 2025 OpenFeign 禁止接口级 {@code @RequestMapping}，前缀下沉到方法路径。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-15
  */
 @FeignClient(name = "itxinfei-logistics-base")

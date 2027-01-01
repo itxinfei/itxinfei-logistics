@@ -65,7 +65,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * 4. 异常检测（超速、偏离路线、长时间停留）
  * 5. 车辆心跳（在线/离线闭环）
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-10-09
  */
 @Slf4j

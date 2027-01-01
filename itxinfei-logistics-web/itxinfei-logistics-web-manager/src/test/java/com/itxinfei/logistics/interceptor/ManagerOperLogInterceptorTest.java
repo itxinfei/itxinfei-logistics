@@ -26,7 +26,7 @@ import static org.mockito.Mockito.verify;
  * <p>锁死两条口径：① 写请求按方法记 新增/修改/删除；
  * ② GET 只有「查看明文」（URI 以 /plaintext 结尾）入审计，普通查询不入，避免日志被列表查询打爆。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-21
  */
 @ExtendWith(MockitoExtension.class)

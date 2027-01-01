@@ -40,7 +40,7 @@ import java.util.stream.Collectors;
  *   <li>维修频次：在 base 侧按 {@code base_truck_maintenance} 统计，由 web-manager 合并时拼装。</li>
  * </ul></p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-15
  */
 @RestController

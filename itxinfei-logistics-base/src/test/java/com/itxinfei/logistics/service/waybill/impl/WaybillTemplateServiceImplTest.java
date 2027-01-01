@@ -41,7 +41,7 @@ import static org.mockito.Mockito.when;
  *
  * <p>不依赖 Spring / 数据库：全部 mock，只验证编排与校验口径。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-28
  */
 @ExtendWith(MockitoExtension.class)

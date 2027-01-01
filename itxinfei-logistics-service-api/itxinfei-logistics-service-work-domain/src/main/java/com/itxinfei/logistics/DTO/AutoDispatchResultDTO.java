@@ -9,7 +9,7 @@ import java.io.Serializable;
  *
  * <p>用于定时任务日志与管理端手动触发回执，不入库。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Data
 public class AutoDispatchResultDTO implements Serializable {

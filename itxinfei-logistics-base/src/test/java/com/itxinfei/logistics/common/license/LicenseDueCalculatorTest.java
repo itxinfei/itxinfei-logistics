@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * {@link LicenseDueCalculator} 口径验证（CMP-01 扫描与禁派共用，防两处漂移）。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-09
  */
 class LicenseDueCalculatorTest {

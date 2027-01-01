@@ -12,7 +12,7 @@ import java.io.StringWriter;
 /**
  * Exception工具类
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 public class ExceptionUtils {
 

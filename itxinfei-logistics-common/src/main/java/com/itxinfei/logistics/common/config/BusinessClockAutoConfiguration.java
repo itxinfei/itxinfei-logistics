@@ -16,7 +16,7 @@ import java.time.ZoneId;
  *
  * <p>时区可用 {@code itxinfei-logistics.clock.zone} 覆盖；测试可注入固定 Clock 断言边界。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-26
  */
 @Configuration(proxyBeanMethods = false)

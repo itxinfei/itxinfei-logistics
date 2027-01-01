@@ -6,7 +6,7 @@ package com.itxinfei.logistics.enums;
  * <p>与干线重算 {@link RouteRecalcStatus} 是两套口径：干线重算的产物是「待调度确认的建议」，
  * 末端重算直接改快递员手上的执行顺序，没有确认闭环（快递员可在 App 内查看，调度可手动重排）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 public enum TerminalRouteStatus {

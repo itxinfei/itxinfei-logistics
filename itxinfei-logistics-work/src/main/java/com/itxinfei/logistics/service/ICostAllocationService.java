@@ -12,7 +12,7 @@ import java.util.Map;
  *
  * <p>纯后端能力，不触发资金结算、不写 oms_settlement_order；admin UI 后置。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-27
  */
 public interface ICostAllocationService {

@@ -44,7 +44,7 @@ import static org.mockito.Mockito.when;
  * <p>覆盖：DRAFT/CONFIRMED 直接改绑（含只换车）、LOADING 与在途强制改绑并留痕、
  * 原因码非法拒绝、留痕失败不回滚、封签后跳过、无任务跳过、重复请求幂等、入参校验。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 class LoadPlanReassignServiceImplTest {
 

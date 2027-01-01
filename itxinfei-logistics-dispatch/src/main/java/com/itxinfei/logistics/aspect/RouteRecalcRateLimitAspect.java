@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
  * <p>命中频控时短路返回 {@code RATE_LIMITED}，不进入取线路、评分、写建议等任何步骤；
  * 参数里找不到排线实体时放行并告警——切面只拦「已知排线的重算」，不做定位。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Slf4j

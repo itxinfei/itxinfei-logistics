@@ -42,7 +42,7 @@ import static org.mockito.Mockito.when;
  * C26 分摊引擎编排单测（纯 Mockito，不启容器、不连库）：
  * 按趟重算的软删+批量插入、合计精确、无订单中止、RATIO 配置保存与全局 RATIO 拦截。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-27
  */
 class CostAllocationServiceImplTest {

@@ -18,7 +18,7 @@ import java.util.List;
  * <p>返回裸类型（与 {@code CarrierFeign.carrierIdByPlate} 同口径，由 ResultUnwrapHandler 解包
  * {@code data}）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @FeignClient(value = "itxinfei-logistics-base", fallback = CourierProviderFeignFallback.class, path = "/courier-provider")

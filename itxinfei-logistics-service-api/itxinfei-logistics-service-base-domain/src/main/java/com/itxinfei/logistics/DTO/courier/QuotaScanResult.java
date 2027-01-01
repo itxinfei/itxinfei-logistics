@@ -11,7 +11,7 @@ import java.util.List;
  * <p>放在 base-domain：base 实现与 dispatch（经 Feign 调）共用同一个 DTO，
  * 避免 api 模块反向依赖实现模块。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Data

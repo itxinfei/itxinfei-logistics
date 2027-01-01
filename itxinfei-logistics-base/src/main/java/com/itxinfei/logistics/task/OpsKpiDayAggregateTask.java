@@ -17,7 +17,7 @@ import java.time.LocalDate;
  * <p>幂等：聚合是覆盖式（先删该日该指标旧行再插本轮结果），同一天重跑不产生重复行，
  * 也不会残留过期值。多租户一次性 GROUP BY 出全部租户，无需遍历 sys_tenant。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Slf4j

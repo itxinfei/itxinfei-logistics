@@ -31,7 +31,7 @@ import java.util.Map;
  *
  * <p>本类只管协议与解析，凭据校验/入参组装在 {@code Courier100Adapter}。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Slf4j

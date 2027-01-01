@@ -130,6 +130,69 @@ export interface CapacityItem {
   contractExpiry?: string | null;
 }
 
+/** 承运商线路竞价（CAP-01 ④） */
+
+/** 竞价报价状态（后端 XfCarrierBid 常量口径） */
+export enum BidStatus {
+  /** 停用 */
+  DISABLED = 0,
+  /** 启用 */
+  ENABLED = 1,
+}
+
+export const BID_STATUS_LABELS: Record<number, string> = {
+  [BidStatus.DISABLED]: "停用",
+  [BidStatus.ENABLED]: "启用",
+};
+
+/** 承运商线路竞价报价 */
+export interface CarrierBidRecord {
+  id: string;
+  lineId: string;
+  lineName?: string | null;
+  carrierId: string;
+  carrierName?: string | null;
+  /** 报价（元/趟） */
+  price: number;
+  /** 承诺时效（小时） */
+  estimatedHours: number;
+  validFrom?: string | null;
+  validTo?: string | null;
+  status: number;
+  /** 是否中标 0否 1是（同线路唯一） */
+  awarded: number;
+  awardTime?: string | null;
+  remark?: string | null;
+  createTime?: string;
+}
+
+/** 比价候选（后端已按 报价→时效→近一月准时率 排序，rank=1 为推荐） */
+export interface CarrierBidCompareItem {
+  rank: number;
+  recommended: boolean;
+  bidId: string;
+  lineId: string;
+  lineName?: string | null;
+  carrierId: string;
+  carrierName?: string | null;
+  price: number;
+  estimatedHours: number;
+  validFrom?: string | null;
+  validTo?: string | null;
+  awarded: number;
+  licenseExpiry?: string | null;
+  onTimeRate?: number | null;
+  statMonth?: string | null;
+}
+
+export interface CarrierBidQuery {
+  page: number;
+  pageSize: number;
+  lineId?: string;
+  carrierId?: string;
+  status?: number;
+}
+
 const CarrierAPI = {
   /** 新增/修改承运商（id 空=新增） */
   save(data: Partial<CarrierRecord>) {
@@ -187,6 +250,43 @@ const CarrierAPI = {
       method: "get",
       params,
     });
+  },
+
+  /** 线路竞价-分页查询（lineId/carrierId/status 过滤） */
+  bidPage(params: CarrierBidQuery) {
+    return request<unknown, IPageResult<CarrierBidRecord>>({
+      url: `${BASE_URL}/bid/page`,
+      method: "get",
+      params,
+    });
+  },
+
+  /** 线路竞价-新增/修改报价（id 空=新增） */
+  saveBid(data: Partial<CarrierBidRecord>) {
+    return request<unknown, unknown>({ url: `${BASE_URL}/bid`, method: "post", data });
+  },
+
+  /** 线路竞价-启用/停用 */
+  changeBidStatus(id: string, status: BidStatus) {
+    return request<unknown, unknown>({
+      url: `${BASE_URL}/bid/${id}/status`,
+      method: "post",
+      params: { status },
+    });
+  },
+
+  /** 线路竞价-择优比价（maxHours 可选：时效上限） */
+  compareBids(params: { lineId: string; maxHours?: number }) {
+    return request<unknown, CarrierBidCompareItem[]>({
+      url: `${BASE_URL}/bid/compare`,
+      method: "get",
+      params,
+    });
+  },
+
+  /** 线路竞价-中标（同线路唯一，原中标自动取消） */
+  awardBid(id: string) {
+    return request<unknown, unknown>({ url: `${BASE_URL}/bid/${id}/award`, method: "post" });
   },
 };
 

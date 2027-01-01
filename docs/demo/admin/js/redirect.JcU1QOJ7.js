@@ -1,1 +1,0 @@
-import{Et as e,Jo as t,Tt as n,Uo as r,ds as i}from"./index.odx-ek1J.js";var a=t({__name:`redirect`,setup(t){let a=n(),o=e(),s=a.params.path,c=Array.isArray(s)?s.join(`/`):s;return o.replace({path:`/${c||``}`,query:a.query}),(e,t)=>(i(),r(`div`))}});export{a as default};

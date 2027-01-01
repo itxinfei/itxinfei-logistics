@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
  * <p>安全约束：<b>只删 retain_until 已过期</b>，绝不动热表；
  * 每轮删除前后都记日志（行数 + 时间范围），满足「删除前有日志可查」。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-23
  */
 @Slf4j

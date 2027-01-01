@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  * <p>校验口径：三个字段全为 null 视为老客户端未传，回落「2 小时后」不断单；
  * 只要任一字段出现（含空串、半空、`start >= end`、`25:00` 等非法值）一律 400。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-26
  */
 public final class PickupTimeValidator {

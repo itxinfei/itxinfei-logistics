@@ -32,7 +32,7 @@ import org.springframework.stereotype.Component;
  *   <li>{@code work_sign_compensation}：0 待处理、1 成功、2 失败待人工</li>
  * </ul>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Component

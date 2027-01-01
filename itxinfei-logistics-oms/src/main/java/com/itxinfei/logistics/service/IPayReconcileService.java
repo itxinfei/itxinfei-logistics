@@ -12,7 +12,7 @@ import java.util.Map;
  * <p>只做「文件导入 + 逐笔匹配 + 差异留痕 + 人工确认核对」的登记态，
  * 不产生任何资金动作；差异处置复用已有线下/对公核销入口（POD-09）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 public interface IPayReconcileService {

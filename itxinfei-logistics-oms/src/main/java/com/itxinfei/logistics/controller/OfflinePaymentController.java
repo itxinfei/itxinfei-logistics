@@ -33,7 +33,7 @@ import java.util.Map;
  * <p>网关无 /api/oms 路由，对外由 web-manager BFF 经 Feign 聚合暴露
  * （{@code /api/manager/finance/offline-payment/**}）；写操作由 oms OperLogInterceptor 自动审计。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-26
  */
 @Slf4j

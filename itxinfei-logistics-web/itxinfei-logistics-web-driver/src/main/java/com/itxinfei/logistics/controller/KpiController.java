@@ -30,7 +30,7 @@ import java.util.Map;
  * 当月没归集过就返回 {@code collected=false}，页面显示"本月还没出结果"，
  * 不能拿 0 冒充"全部准时"。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-15
  */
 @Slf4j

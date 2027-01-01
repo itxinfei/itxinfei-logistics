@@ -11,7 +11,7 @@ import java.math.BigDecimal;
  * <p>网格型维度（TRUCK/ORDER/ALARM/STOP）只填 lng/lat/count；
  * TERMINAL 末端密度按网点直接打点，另带 overflowPct 与派件/待取计数。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-29
  */
 @Data

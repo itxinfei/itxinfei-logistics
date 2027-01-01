@@ -7,7 +7,7 @@ package com.itxinfei.logistics.service;
  * {@code cost_time_slot_rate}，命中即生成 PENDING 的 {@code cost_expense(type=TIME_SLOT)}，
  * bill_no = TS{订单id} 幂等，复用既有成本票据审核链。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-29
  */
 public interface ITimeSlotChargeService {

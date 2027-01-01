@@ -36,7 +36,7 @@ import java.util.Map;
  * <p>对外：管理端 CRUD 由 web-manager 薄转发聚合；调度侧经
  * {@code /customer-credit-limit/internal/summary} 批量取汇总（Same-Token 保护，不经网关）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-19
  */
 @Slf4j

@@ -23,7 +23,7 @@ import java.time.LocalDateTime;
  *
  * <p>{@code tenant_id} 不映射，由多租户插件自动注入与过滤。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Data

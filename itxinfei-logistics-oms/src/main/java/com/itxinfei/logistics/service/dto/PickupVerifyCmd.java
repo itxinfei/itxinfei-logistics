@@ -12,7 +12,7 @@ import lombok.Data;
  *   <li>{@code PICKUP_CODE} 单因子档仅保留给历史数据，新请求不再命中（2026-12-28 拍板强制双因子）</li>
  * </ul>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-28
  */
 @Data

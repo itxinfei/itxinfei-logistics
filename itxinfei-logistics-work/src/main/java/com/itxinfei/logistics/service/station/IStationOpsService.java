@@ -18,7 +18,7 @@ import java.util.List;
  * <p>轻表口径（用户拍板 opt_light_tables）：复用既有 work_load_plan / work_task_transport 主数据，
  * 不新建场站/月台重表。发车门禁读 {@link #isHandoverConfirmed(Long)}。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-20
  */
 public interface IStationOpsService {

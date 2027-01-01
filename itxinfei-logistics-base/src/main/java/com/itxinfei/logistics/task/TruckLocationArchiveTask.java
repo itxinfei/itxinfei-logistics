@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
  * {@code retain_until = report_time + 3 年}，业务侧认定违法驾驶/事故后把该值往后延，
  * 由 {@link TruckLocationPurgeTask} 按 retain_until 判定，避免归档阶段做业务判断。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-23
  */
 @Slf4j

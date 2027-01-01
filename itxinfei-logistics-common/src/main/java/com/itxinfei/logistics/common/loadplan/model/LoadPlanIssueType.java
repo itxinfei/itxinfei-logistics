@@ -5,7 +5,7 @@ package com.itxinfei.logistics.common.loadplan.model;
  *
  * <p>与调度侧人工提示一一对应；新增原因码须同步《07-数据字典与枚举口径》§15.6 表格，禁止前端自造。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-11-26
  */
 public enum LoadPlanIssueType {

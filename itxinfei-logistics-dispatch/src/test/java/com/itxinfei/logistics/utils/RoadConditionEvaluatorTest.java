@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 只锁 {@link RoadConditionEvaluator} 的纯函数口径，不启 Spring。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @DisplayName("T3 路况触发判定")

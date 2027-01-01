@@ -25,7 +25,7 @@ import java.util.Map;
  * 查看需 {@code finance:cash-receipt:page}，确认 / 争议分别需对应按钮权限；
  * 操作人由 oms 侧从网关注入的 userid 头解析，写操作经 oms OperLogInterceptor 自动审计。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-25
  */
 @Slf4j

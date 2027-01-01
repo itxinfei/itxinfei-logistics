@@ -23,7 +23,7 @@ import java.util.List;
  * <p>身份口径：courierId 一律取登录态 {@link RequestContext#getUserId()}，不接受前端传参，
  * 避免越权看他人路线（与 {@code CourierTaskAccess} 同精神）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Slf4j

@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  * 避免「同一 GPS 在线口径在两模块各写一份」。包名保持 {@code com.itxinfei.logistics.feign}，
  * 以兼容 work 的 {@code @EnableFeignClients(basePackages = "com.itxinfei.logistics.feign")} 扫描。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @FeignClient(name = "itxinfei-logistics-netty", path = "/trace")
 public interface NettyTraceFeign {

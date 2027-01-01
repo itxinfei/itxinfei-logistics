@@ -8,7 +8,7 @@ import java.util.List;
  * @param scannedQueues     本轮读到的队列数（探测失败为 0）
  * @param scannedDiskStores 本轮检查的磁盘挂载点数
  * @param alerts            命中的告警（为空表示本轮健康）
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 public record OpsAlertScanResult(int scannedQueues, int scannedDiskStores, List<OpsAlert> alerts) {

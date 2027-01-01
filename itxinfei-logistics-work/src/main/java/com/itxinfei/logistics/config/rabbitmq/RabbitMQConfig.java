@@ -23,7 +23,7 @@ import org.springframework.context.annotation.Configuration;
  * <p>交换机与 {@code common/mq/EventPublisher.EXCHANGE_DOMAIN_EVENT} 保持一致（topic、durable），
  * routingKey = eventType。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Slf4j
 @Configuration

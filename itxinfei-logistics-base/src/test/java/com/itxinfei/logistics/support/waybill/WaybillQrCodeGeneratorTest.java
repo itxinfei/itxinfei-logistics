@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 面单二维码单测（A-5 /《104》§3.2）：只编码 orderNo，可解码回读校验。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-26
  */
 @DisplayName("面单二维码：只编码订单号")

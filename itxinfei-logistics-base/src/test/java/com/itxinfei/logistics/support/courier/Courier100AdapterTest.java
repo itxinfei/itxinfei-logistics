@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
  *
  * <p>HTTP 层用 mock 替换：不需要真实凭据、不消耗面单额度，凭据到位后填配置即可真下单。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 class Courier100AdapterTest {

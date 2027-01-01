@@ -32,7 +32,7 @@ import org.springframework.core.env.Environment;
  * 可能误拦匿名公开端点；这两者维持现状，仅按需在 BFF 侧装配。
  * 详见《128-Java审查问题台账与修复清单》A-001。</p>
  *
- * @author catpaw
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-25
  */
 @AutoConfiguration

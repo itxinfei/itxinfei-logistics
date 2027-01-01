@@ -47,7 +47,7 @@ import java.util.stream.Collectors;
  * <p>幂等：目标车辆与当前一致且未指定新司机时返回 {@code SKIPPED_NO_CHANGE}，不重复建作业单。
  * 旧作业单只处理 PENDING/PROCESSING，已 REASSIGNED/COMPLETED 的不动。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Slf4j
 @Service

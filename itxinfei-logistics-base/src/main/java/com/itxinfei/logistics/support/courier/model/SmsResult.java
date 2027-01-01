@@ -8,7 +8,7 @@ import lombok.Data;
  * <p>默认实现返回 {@link #skip(String)}：不走渠道短信时是"主动跳过"，不是"发送失败"。
  * 短信本身属外部通道，按 2026-12-15 口径不默认开启。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Data

@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>发送失败只记日志不抛：GPS 主消费链路不能被重算这种增值能力拖垮（与 Webhook 同口径，R-netty-002）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Slf4j

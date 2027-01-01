@@ -31,7 +31,7 @@ import java.time.Duration;
  * <p><b>多租户</b>：消费线程无请求头，事件体 tenantId 由发布端补齐；入口建立
  * {@link TenantContextHolder} 系统态上下文供 MP 租户插件命中数据，finally 清理防线程复用串租户。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Slf4j
 @Component

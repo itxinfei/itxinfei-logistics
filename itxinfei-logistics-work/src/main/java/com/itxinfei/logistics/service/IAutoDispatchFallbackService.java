@@ -7,7 +7,7 @@ import com.itxinfei.logistics.DTO.AutoDispatchResultDTO;
  *
  * <p>只负责「超时未分配 → 同网点负载最低快递员」的兜底指派；抢单池不在本期范围。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 public interface IAutoDispatchFallbackService {
 

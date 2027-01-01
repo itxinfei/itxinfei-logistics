@@ -26,7 +26,7 @@ import java.util.List;
  * <p>Cron 建议在 xxl-job-admin 控制台按 JobHandler {@code routeRecalcApplyJob} 配置为
  * 每 1~5 分钟一次；重复执行安全（CAS 条件更新，已生效的不会二次处理）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Slf4j

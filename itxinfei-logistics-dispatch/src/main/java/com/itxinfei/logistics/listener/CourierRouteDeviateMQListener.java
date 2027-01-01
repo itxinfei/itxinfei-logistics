@@ -23,7 +23,7 @@ import tools.jackson.databind.ObjectMapper;
  * <p>失败策略：{@code recalculate} 自身吞掉所有异常并返回 FAILED 结论，正常不会抛；
  * 真抛出时（如反序列化失败）进死信队列，不静默丢触发。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Slf4j

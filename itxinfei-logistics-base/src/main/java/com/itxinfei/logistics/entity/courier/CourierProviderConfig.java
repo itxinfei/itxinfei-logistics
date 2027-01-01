@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
  * <p>只做"渠道台账 + 配额计量"：渠道实现类仍由 Spring 按 code 注入，本表 {@code adapter_class}
  * 仅用于诊断展示；密钥本体不落库，只留 {@code credential_ref} 指向配置键名。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Data

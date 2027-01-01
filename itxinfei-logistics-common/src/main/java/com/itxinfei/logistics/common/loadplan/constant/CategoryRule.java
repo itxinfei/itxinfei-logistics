@@ -16,7 +16,7 @@ import java.util.Set;
  *   <li>都有配置 → 检查 allowedCategories 是否包含 categoryCode</li>
  * </ol>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-13
  */
 public final class CategoryRule {

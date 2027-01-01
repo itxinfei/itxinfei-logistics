@@ -13,7 +13,7 @@ import java.math.RoundingMode;
  * {type}_{startTime}_{endTime}_{gridSize}_{swLat}_{swLng}_{neLat}_{neLng}）。
  * 未传的 bbox 分量用空串占位，保证 key 唯一且可读。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-29
  */
 @Data

@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 本地渲染渠道：面单号取值口径（111《111》§SPEC-2.1 兜底行为）。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 class LocalRenderCourierProviderTest {

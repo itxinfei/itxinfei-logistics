@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
  * <p><b>告警幂等</b>：node = 渠道code + "-" + 级别 + "-" + 日期，businessId = 日期（yyyyMMdd）。
  * 同一渠道同一级别一天只提醒一次，10 分钟一轮不会把管理员刷屏；跨天重新提醒。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Slf4j

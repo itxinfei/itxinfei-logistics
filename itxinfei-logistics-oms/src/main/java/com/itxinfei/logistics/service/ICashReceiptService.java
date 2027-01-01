@@ -11,7 +11,7 @@ import java.math.BigDecimal;
  *
  * <p>司机上报（幂等）+ 财务核对（确认 / 争议）状态机。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-25
  */
 public interface ICashReceiptService extends IService<CashReceipt> {

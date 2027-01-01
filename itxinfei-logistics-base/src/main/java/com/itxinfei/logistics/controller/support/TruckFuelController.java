@@ -28,7 +28,7 @@ import java.util.Map;
  *
  * <p>页面在管理端"报表 / 油耗"下，经 web-manager 聚合；本控制器只负责 base 域数据。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-15
  */
 @RestController

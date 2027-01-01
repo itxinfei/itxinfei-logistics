@@ -38,7 +38,7 @@ import java.util.List;
  * <p>扫描自身永不抛异常：单项依赖不可用只产出一条 WARN，其余项照常判，
  * 避免「RabbitMQ 挂了连 outbox 失败也一起看不到」。日志不打账号与口令。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Slf4j

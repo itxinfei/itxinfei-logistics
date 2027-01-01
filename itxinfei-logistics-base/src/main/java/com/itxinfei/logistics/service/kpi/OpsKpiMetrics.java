@@ -9,7 +9,7 @@ package com.itxinfei.logistics.service.kpi;
  * <p>命名口径订正（Q-Y26/Q-Y27）：「结算差异率」即<b>结算准确率</b>（对账差异笔数占比）；
  * 「调度时长」即<b>调度响应时长</b>。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 public final class OpsKpiMetrics {

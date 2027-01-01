@@ -11,7 +11,7 @@ import java.math.BigDecimal;
  * <p>bbox 为网格外接框 [swLat, swLng, neLat, neLng]；limit 缺省 10、上限 50。
  * 时间范围为可选增强（ORDER/ALARM/TERMINAL 计数口径），不传则不限时间。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-29
  */
 @Data

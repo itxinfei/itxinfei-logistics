@@ -32,7 +32,7 @@ import static io.gatling.javaapi.http.HttpDsl.status;
  *   <li>{@code perf.pageSpread} 页码随机上限（1..N，默认 20，避免所有请求打同一页缓存）</li>
  * </ul>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 public class OrderPageSimulation extends Simulation {

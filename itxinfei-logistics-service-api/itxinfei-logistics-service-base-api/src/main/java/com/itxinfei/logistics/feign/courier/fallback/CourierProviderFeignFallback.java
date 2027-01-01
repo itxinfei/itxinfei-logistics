@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * 渠道服务降级：base 不可用时返回空结果，不阻断 Job 调度，也不让管理端页白屏。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Slf4j

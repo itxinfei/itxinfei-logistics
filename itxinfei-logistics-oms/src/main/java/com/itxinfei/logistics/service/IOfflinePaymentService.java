@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 /**
  * 对公转账到账登记与结算单核销服务（C18-POD-09，《133》AC-3）。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-26
  */
 public interface IOfflinePaymentService {

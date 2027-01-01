@@ -16,7 +16,7 @@ import java.util.Map;
  * 该表属 work 域，扫描条件（宽限语义）与货单/机构字段的组装都在 work 侧完成，
  * 避免把 work 的表结构泄漏给调度域。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 public interface ITransportTaskReassignGraceService {
 

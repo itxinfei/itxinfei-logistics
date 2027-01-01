@@ -28,7 +28,7 @@ import static org.mockito.Mockito.when;
 /**
  * 改派挂起标志服务单测（《85》批 15/16）：纯 Mockito。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 class TransportTaskReassignFlagServiceImplTest {
 

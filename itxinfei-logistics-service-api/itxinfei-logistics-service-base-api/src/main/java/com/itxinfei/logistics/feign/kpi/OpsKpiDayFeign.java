@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  *
  * <p>聚合与落库都在 base（度量读模型独占写路径），BFF 只读；月报由 BFF 转给前端。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @FeignClient(name = "itxinfei-logistics-base")

@@ -18,7 +18,7 @@ import java.util.Map;
  *
  * <p>总开关 {@code itxinfei-logistics.demo-data.enabled} 默认关闭：生产库即使误建任务也不会写入数据。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-21
  */
 @Slf4j

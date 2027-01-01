@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
  * <p>与 {@link RouteAlarmEventPublisher} 同口径：发送失败只记日志不抛，
  * GPS 主消费链路不能被末端重排这种增值能力拖垮。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Slf4j

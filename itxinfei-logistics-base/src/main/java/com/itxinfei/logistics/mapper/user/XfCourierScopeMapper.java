@@ -9,7 +9,7 @@ import org.apache.ibatis.annotations.Mapper;
  * 快递员业务范围表  Mapper 接口
  * </p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2019-12-20
  */
 @Mapper

@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 人工调整入参（《77》§8.2）
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-11-26
  */
 @Data

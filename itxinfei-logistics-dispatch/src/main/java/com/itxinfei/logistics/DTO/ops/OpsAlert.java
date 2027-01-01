@@ -7,7 +7,7 @@ package com.itxinfei.logistics.DTO.ops;
  * @param severity 级别：{@code WARN} 或 {@code CRITICAL}
  * @param title    站内信标题
  * @param content  站内信正文（纯文本，不含明文凭据）
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 public record OpsAlert(String category, String severity, String title, String content) {

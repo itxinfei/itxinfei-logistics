@@ -8,7 +8,7 @@ import java.io.Serializable;
 /**
  * 场站到场签到入参（FEAT-027）
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-20
  */
 @Data

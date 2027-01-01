@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
  * {@code /pickup-dispatch-task}，快照写入属另一资源（{@code terminal_route_snapshot}），
  * 混在一个 Feign 里会让方法级路径绕类级前缀，可读性差。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @FeignClient(name = "itxinfei-logistics-work", path = "/terminal-route-snapshot")

@@ -38,7 +38,7 @@ import static io.gatling.javaapi.http.HttpDsl.status;
  *   <li>{@code perf.durationSeconds} 每个用户持续秒数，默认 60</li>
  * </ul>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 public class StockSyncSimulation extends Simulation {

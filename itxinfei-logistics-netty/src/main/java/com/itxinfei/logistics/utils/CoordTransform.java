@@ -17,7 +17,7 @@ import java.util.Locale;
  * 小于 GPS 本身定位精度）。本系统两个上报入口均已拒绝境外坐标，CoordTransform
  * 实际只处理境内数据。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-10-07
  */
 public final class CoordTransform {

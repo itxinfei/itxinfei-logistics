@@ -12,7 +12,7 @@ import com.itxinfei.logistics.common.geo.DrivingRoute;
  * <p><b>未知不等于畅通</b>：百度未返回路况字段时 {@code worstTrafficLevel} 为 null，一律判「不触发」。
  * 降级直线（{@code isFallback=true}）不含任何路况信息，同样不触发。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 public final class RoadConditionEvaluator {

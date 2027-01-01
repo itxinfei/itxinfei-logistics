@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * {@code NoClassDefFoundError: org/apache/ibatis/exceptions/PersistenceException}，整个上下文起不来。
  * 拆到本类并由 {@link ConditionalOnClass} 把关后，只有真正带 MyBatis 的服务才注册这条兜底。</p>
  *
- * @author catpaw
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-19
  */
 @Slf4j

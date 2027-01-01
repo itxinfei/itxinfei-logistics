@@ -23,7 +23,7 @@ import java.util.List;
  * <p>发送复用 {@link EventPublisher#sendRaw(String, String)}（单次、返回成败），
  * 重试/补发语义只此一处，避免进程内重试与表补偿双口径。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-09
  */
 @Slf4j

@@ -8,7 +8,7 @@ import java.io.Serializable;
 /**
  * 交接单确认入参（FEAT-028）：交方/接方各自确认，双方都确认后交接单才生效。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-20
  */
 @Data

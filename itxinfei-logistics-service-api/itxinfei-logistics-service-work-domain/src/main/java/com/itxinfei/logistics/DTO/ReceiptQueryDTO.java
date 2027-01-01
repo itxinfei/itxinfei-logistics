@@ -8,7 +8,7 @@ import java.io.Serializable;
 /**
  * 回单查询条件（FEAT-028）
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-20
  */
 @Data

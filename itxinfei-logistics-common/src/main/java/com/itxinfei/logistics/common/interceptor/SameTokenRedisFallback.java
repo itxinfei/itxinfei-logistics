@@ -24,7 +24,7 @@ package com.itxinfei.logistics.common.interceptor;
  * <p>非 Spring 组件（静态工具，同 {@link SameTokenAuthInterceptor} 的显式使用模式）。
  * sa-token-core 在 common 中为 optional 依赖，本类只在调用方确有 sa-token 时才被加载。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 public final class SameTokenRedisFallback {

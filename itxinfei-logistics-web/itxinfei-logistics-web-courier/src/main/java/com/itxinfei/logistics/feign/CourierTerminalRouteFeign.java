@@ -16,7 +16,7 @@ import java.util.List;
  * <p>为什么走 dispatch 而不是直连 work：顺序数据虽然落在 work，但「重排」是 dispatch 的职责，
  * 由它统一读同一份口径，避免 web-courier 直连 work 形成第二条取数路径。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @FeignClient(name = "${xinfei.feign.dispatch:itxinfei-logistics-dispatch}")

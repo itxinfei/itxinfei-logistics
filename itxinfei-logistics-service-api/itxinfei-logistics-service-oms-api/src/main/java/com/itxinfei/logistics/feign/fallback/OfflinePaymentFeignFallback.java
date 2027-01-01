@@ -10,7 +10,7 @@ import java.util.Map;
 /**
  * 对公到账 Feign 熔断降级（C18-POD-09）：一律返回失败，由 BFF 统一提示。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-26
  */
 @Slf4j

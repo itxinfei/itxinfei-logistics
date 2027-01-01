@@ -16,7 +16,7 @@ import static org.mockito.Mockito.mock;
 /**
  * 渠道路由（111《111》§SPEC-4「渠道切换可配置」）。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 class CourierProviderRegistryTest {

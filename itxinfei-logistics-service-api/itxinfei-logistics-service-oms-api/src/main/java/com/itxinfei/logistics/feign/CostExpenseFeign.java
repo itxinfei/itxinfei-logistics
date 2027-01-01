@@ -15,7 +15,7 @@ import java.util.Map;
 /**
  * 成本票据采集与审核归集内部 Feign（C23，《133》AC-6），对接 itxinfei-logistics-oms /cost-expense。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-27
  */
 @FeignClient(value = "itxinfei-logistics-oms", fallback = CostExpenseFeignFallback.class, path = "/cost-expense")

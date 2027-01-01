@@ -11,7 +11,7 @@ package com.itxinfei.logistics.DTO.ops;
  * @param ready     待消费条数
  * @param unacked   已投递未确认条数
  * @param consumers 消费者数量（0 表示无人消费）
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 public record RabbitQueueStat(String name, String state, long ready, long unacked, int consumers) {

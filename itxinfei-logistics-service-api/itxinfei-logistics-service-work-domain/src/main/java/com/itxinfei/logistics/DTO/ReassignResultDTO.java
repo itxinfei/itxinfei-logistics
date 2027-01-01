@@ -11,7 +11,7 @@ import java.io.Serializable;
  * <p>work 侧单一改派入口的返回体：不改调用方（dispatch 编排层）如何解释，
  * 只如实告知本方案的处理结果。outcome 取值见 {@link #REASSIGNED} 等常量。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Data
 @Schema(description = "配载改派结果")

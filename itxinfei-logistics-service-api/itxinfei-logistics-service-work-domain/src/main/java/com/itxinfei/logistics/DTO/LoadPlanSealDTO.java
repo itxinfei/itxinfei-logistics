@@ -8,7 +8,7 @@ import java.io.Serializable;
 /**
  * 封签/解封入参（《77》§8.6）
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-11-26
  */
 @Data

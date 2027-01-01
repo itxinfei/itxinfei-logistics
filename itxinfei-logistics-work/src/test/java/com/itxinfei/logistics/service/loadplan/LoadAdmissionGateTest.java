@@ -43,7 +43,7 @@ import static org.mockito.Mockito.when;
  * <p>只锁闸口自身口径：自有车反查 base_truck/GPS/用户中心/证照，外协走运力池口径；
  * 命中五项禁派项即拒绝，且不拦配载优化项。引擎判定本身在 common 的 LoadCapacityCalculatorTest 覆盖。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-26
  */
 @ExtendWith(MockitoExtension.class)

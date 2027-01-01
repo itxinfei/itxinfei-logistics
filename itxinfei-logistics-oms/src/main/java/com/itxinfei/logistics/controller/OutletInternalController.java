@@ -33,7 +33,7 @@ import java.util.Map;
  *
  * <p>承载异常件 4 类流转（拒收/退回触发/改址/破损）、到货分页与核销统计；只写 oms 自有字段。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-28
  */
 @Slf4j

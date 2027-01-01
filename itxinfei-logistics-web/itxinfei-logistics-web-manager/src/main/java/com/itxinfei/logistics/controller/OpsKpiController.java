@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <p><b>无数据口径</b>：指标无有效数据时快照无行（或 metricValue 为 null），
  * 前端必须显示「未采集」，禁止以 0 冒充（《55》附录 B.1.1 / D-64②）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Slf4j

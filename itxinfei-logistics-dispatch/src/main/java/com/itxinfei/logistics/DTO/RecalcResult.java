@@ -12,7 +12,7 @@ import java.math.BigDecimal;
  * <p>一次触发的处理结论。{@code status} 说明发生了什么，其余字段用于调度端展示与对账
  * （当前 vs 建议的线路与里程）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Data

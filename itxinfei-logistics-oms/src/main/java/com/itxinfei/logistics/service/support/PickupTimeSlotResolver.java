@@ -23,7 +23,7 @@ import java.util.List;
  * <p>交集判定用「距午夜分钟数」比较，避免 21-24 档的 24:00 边界被 LocalTime 表示成
  * 23:59:59.999... 而漏判。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-29
  */
 @Slf4j

@@ -27,7 +27,7 @@ import org.springframework.stereotype.Component;
  * partner-key / partner-secret / secret / print-type / pay-type / exp-type / kuaidicom / timeout-ms}，
  * 其中 endpoint、key、secret、partner-id 四项齐全才认为"已配置"。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Slf4j

@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>面单号取运输单号，没有运输单号取订单号——与 A-5 之前的口径一致。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Component

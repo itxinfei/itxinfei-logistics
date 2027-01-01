@@ -14,7 +14,7 @@ import java.util.Map;
  * 以及快递 100 的凭据引用。凭据本身只在这里放"引用/键名和开发默认值"，
  * 生产由环境变量覆盖，不落库（{@code courier_provider.credential_ref} 只存指向配置的键名）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Data

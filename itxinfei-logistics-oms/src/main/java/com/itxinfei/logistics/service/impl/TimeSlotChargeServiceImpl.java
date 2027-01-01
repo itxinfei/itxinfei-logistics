@@ -25,7 +25,7 @@ import java.util.Map;
  * <p>只在事务提交后由 {@code OrderServiceImpl.verifyPickupArrive} 调用；
  * 生成失败 fail-open——核销是主流程，不能因计费旁挂动作回滚或报错。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-29
  */
 @Slf4j

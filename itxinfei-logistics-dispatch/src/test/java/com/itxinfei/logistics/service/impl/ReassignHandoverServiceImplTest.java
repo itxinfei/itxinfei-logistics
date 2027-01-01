@@ -34,7 +34,7 @@ import static org.mockito.Mockito.when;
  * <p>重点覆盖「转人工」的安全边界：只要有一单没登记上就不清宽限（否则该单漏跟进）、
  * Feign 降级视为未处理、单任务异常不连坐其他任务。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @ExtendWith(MockitoExtension.class)
 class ReassignHandoverServiceImplTest {

@@ -29,7 +29,7 @@ import static org.mockito.Mockito.when;
  *
  * <p>重点验证幂等闸门语义：先查后做、成功后才占用窗口——保证消费异常进死信重投后仍能重试。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 class VehicleDriverStatusMQListenerTest {
 

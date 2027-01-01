@@ -35,7 +35,7 @@ import static org.mockito.Mockito.when;
  * <p>背景：{@code terminal_route_snapshot} 此前全仓只有 auth 侧只读入口、
  * 没有任何写入端，表恒 0 行、网点离线包永远取不到数据。本测试守住刚补上的写入端。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @DisplayName("末端路线快照写入")

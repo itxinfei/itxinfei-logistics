@@ -27,7 +27,7 @@ import java.util.Map;
  * <p>薄转发：签到/交接/回单透传 WORK，回单挂账透传 OMS；一律原样返回下游 {@link Result}，
  * 不做「失败当成功」兜底。权限码与 sys_menu 按钮 perm、前端 v-hasPerm 逐字一致。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Slf4j
 @RestController

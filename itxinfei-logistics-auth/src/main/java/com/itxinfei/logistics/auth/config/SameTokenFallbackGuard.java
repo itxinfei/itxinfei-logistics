@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
  * <p><b>安全边界</b>：真正的 Same-Token 不匹配（{@code SameTokenInvalidException}）照旧上抛，
  * 由 {@code SaTokenExceptionHandler} 转 401，不会被兜底变成放行口子。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Slf4j

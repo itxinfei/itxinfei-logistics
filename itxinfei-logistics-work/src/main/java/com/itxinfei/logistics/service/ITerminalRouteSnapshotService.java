@@ -9,7 +9,7 @@ import com.itxinfei.logistics.DTO.TerminalRouteSnapshotDTO;
  * 没有任何写入入口，导致表恒为 0 行、网点离线包永远取不到数据。本服务补上写入端：
  * dispatch 末端 TSP 求解回写 {@code route_seq} 后，经内部端点把当日完整路线交过来。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 public interface ITerminalRouteSnapshotService {

@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * 不会变（重排由本链路自己触发），60 秒延迟完全够用。失败一律返回空列表（fail-open）：
  * 判不了走廊就跳过偏离检测，绝不影响轨迹落库。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Slf4j

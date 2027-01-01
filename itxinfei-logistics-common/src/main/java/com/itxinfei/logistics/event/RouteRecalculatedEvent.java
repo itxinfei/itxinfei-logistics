@@ -17,7 +17,7 @@ import java.math.BigDecimal;
  * <p>发布走 dispatch outbox（D13 口径）：{@code eventId} 用于幂等，
  * {@code eventType} = {@code ROUTE_RECALCULATED} = MQ routingKey。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Data

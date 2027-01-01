@@ -14,7 +14,7 @@ import java.io.Serializable;
  * 证件号 {@code ........1234}），前端原样回传时必须能过校验，
  * 由 MemberController#stripMaskedFields 识别后跳过更新。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2020-3-30
  */
 @Data

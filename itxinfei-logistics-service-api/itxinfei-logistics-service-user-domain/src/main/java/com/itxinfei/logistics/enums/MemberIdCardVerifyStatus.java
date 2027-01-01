@@ -5,7 +5,7 @@ import com.itxinfei.logistics.common.base.BaseStatusEnum;
 /**
  * 身份证号验证状态
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 
 public enum MemberIdCardVerifyStatus implements BaseStatusEnum<Integer, String> {

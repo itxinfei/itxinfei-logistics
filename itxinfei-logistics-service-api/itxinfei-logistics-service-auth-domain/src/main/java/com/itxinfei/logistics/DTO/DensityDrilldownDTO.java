@@ -11,7 +11,7 @@ import java.math.BigDecimal;
  * <p>不同维度复用同一结构，未用到的字段留空：TRUCK=车牌/司机/位置；
  * ORDER=订单号/客户/地址；ALARM=告警类型/内容/关联车辆；TERMINAL=网点名/派件量/爆仓率。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-29
  */
 @Data

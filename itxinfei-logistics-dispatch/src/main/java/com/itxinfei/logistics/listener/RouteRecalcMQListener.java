@@ -23,7 +23,7 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>失败策略：整体异常抛出让消息进死信队列，不静默丢触发（重算建议可人工补，丢失则告警价值归零）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Slf4j

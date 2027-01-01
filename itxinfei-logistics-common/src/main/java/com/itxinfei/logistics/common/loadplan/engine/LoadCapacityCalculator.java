@@ -20,7 +20,7 @@ import java.util.Set;
  *
  * <p>纯函数、无状态，全部可被单元测试直接断言。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-11-26
  */
 public final class LoadCapacityCalculator {

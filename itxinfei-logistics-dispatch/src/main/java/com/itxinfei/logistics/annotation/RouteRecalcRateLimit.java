@@ -21,7 +21,7 @@ import java.lang.annotation.Target;
  * {@code itxinfei-logistics.route-recalc.rate-limit-count / -minutes / -downgrade-minutes}。
  * 切面只对返回 {@code RecalcResult} 的方法生效，命中限流时短路返回 {@code RATE_LIMITED}。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Target(ElementType.METHOD)

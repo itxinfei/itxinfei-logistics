@@ -11,7 +11,7 @@ import java.util.List;
  * <p>未接入轨迹的渠道返回 {@link #unsupported(String)}，调用方按"渠道不支持"处理，
  * 不要当成"没有轨迹"——两者对前端展示含义不同。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Data

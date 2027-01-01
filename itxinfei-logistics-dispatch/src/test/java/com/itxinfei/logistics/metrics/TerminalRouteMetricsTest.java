@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  * <p>对应《113》未做清单第 6 条：末端偏离触发的求解耗时/结果此前「只落日志与告警计数」，
  * 本测试保证 {@code tms.terminal.route.*} 五项指标真的可量化、可读数。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @DisplayName("末端路径重算指标")

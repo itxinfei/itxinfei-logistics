@@ -23,7 +23,7 @@ import java.util.Set;
  *
  * <p>2026-12-26（Q-X43）：由 dispatch 上移至 common，避免同一「GPS 在线」口径在两个模块各写一份。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Slf4j
 @Component

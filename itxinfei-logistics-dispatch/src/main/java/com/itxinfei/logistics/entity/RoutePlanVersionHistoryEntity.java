@@ -17,7 +17,7 @@ import java.util.Date;
  *
  * <p>主键雪花 Long；tenant_id 由 TenantLineInnerInterceptor 自动填充。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Data

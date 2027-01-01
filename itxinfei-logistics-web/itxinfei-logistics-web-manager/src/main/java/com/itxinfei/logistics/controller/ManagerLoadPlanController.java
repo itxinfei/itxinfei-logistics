@@ -47,7 +47,7 @@ import java.util.Map;
  * 写操作一律透传 WORK 的 {@link Result}（含 code/msg/data），由前端按 code 判成败；
  * BFF 不做"失败当成功"的兜底。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Slf4j
 @RestController

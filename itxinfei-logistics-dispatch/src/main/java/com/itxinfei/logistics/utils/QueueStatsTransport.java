@@ -6,7 +6,7 @@ package com.itxinfei.logistics.utils;
  * <p>抽成接口只为可单测：真实实现走 JDK {@code HttpClient}，
  * 单测里换成返回固定 JSON 的假实现，不需要起 broker 或打桩静态方法。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 public interface QueueStatsTransport {

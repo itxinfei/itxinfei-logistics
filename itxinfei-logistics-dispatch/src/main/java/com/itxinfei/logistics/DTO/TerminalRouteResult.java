@@ -12,7 +12,7 @@ import java.io.Serializable;
  * 总里程、实际回写条数。调度端与快递员端的「今日路线」都按回写后的 route_seq 读，
  * 本对象只用于触发瞬间的反馈与排查。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Data

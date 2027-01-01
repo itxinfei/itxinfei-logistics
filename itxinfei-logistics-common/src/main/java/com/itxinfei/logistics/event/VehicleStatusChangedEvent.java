@@ -11,7 +11,7 @@ import lombok.EqualsAndHashCode;
  *
  * <p>事件标识：VEHICLE_STATUS_CHANGED，routingKey 同名。changeType 取值见各常量。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

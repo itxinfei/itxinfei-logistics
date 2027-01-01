@@ -16,7 +16,7 @@ import java.util.List;
  * <p>调用方是 dispatch 编排层（选备用车 → 调本接口 → 留痕）。本服务不做备用车选择，
  * 只校验入参与方案状态。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 public interface ILoadPlanReassignService {
 

@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code /internal/**} 系列同惯例）：Feign 走 {@code /__svc/} 回环前缀，
  * 由 common 的 {@code SameTokenRequestInterceptor} 注入令牌。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Slf4j

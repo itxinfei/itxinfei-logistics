@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * 妥投本地消息补偿表 Mapper（C2 / SIG-006）
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-18
  */
 @Mapper

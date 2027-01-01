@@ -15,7 +15,7 @@ import java.util.Map;
 /**
  * 对公到账登记与核销内部 Feign（C18-POD-09），对接 itxinfei-logistics-oms /offline-payment。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-26
  */
 @FeignClient(value = "itxinfei-logistics-oms", fallback = OfflinePaymentFeignFallback.class, path = "/offline-payment")

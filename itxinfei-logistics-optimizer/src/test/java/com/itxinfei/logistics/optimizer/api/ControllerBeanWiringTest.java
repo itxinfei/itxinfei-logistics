@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 本测试按控制器构造参数逐个核对「依赖类型自身是否带 Spring 组件注解」，
  * 不启动上下文、不连 nacos/mysql，补上单测覆盖不到的装配空档。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 class ControllerBeanWiringTest {

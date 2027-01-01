@@ -24,7 +24,7 @@ import java.util.List;
  * 走 updateById 会撞 work 的状态流转校验；读也需要带出网点坐标与 seq，
  * 专用内部端点口径更贴合，避免把查询逻辑散在 dispatch。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @FeignClient(name = "itxinfei-logistics-work", path = "/pickup-dispatch-task")

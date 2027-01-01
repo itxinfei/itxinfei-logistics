@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>幂等键是「类别 + 日期」，同类多条若逐条推会被去重丢弃，故必须先合并；
  * 这里只测纯函数 {@link OpsAlertScanTask#mergeByCategory}，不启 Spring。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 class OpsAlertScanTaskTest {

@@ -11,7 +11,7 @@ package com.itxinfei.logistics.common.geo;
  * <p>精度口径：等距圆柱近似（equirectangular），在百米到几十公里尺度上误差远小于
  * 「直线距离 vs 实际道路」本身的差异，只用于排序与阈值判定，不作里程结算依据。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 public final class GeoMath {

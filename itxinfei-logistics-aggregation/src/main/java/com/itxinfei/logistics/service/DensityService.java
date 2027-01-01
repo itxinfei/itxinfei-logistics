@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * 热力图聚合（《92》§SPEC-3 / §4.2）。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-29
  */
 public interface DensityService {

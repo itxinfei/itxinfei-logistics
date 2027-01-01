@@ -23,7 +23,7 @@ import java.util.List;
  * <p>渠道表在 base 域，BFF 只做鉴权与转发；配额用满被扫描任务自动停用后，
  * 运营在这里改限额或重新启用，不必再连库改数据。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @RestController

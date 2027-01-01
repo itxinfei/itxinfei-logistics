@@ -28,7 +28,7 @@ import java.time.Duration;
  * <p><b>失败语义</b>：解析或编排异常一律抛给死信（不 requeue），不允许静默丢失——
  * 自动改派漏一次就等于故障车继续挂在调度里无人处理。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Slf4j
 @Component

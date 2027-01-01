@@ -42,7 +42,7 @@ import static org.mockito.Mockito.when;
  * <p>锁定口径：超时未分配任务进兜底；同网点选负载最低快递员；无候选人转「待人工分配」；
  * CAS 条件写防并发重复派；远程失败降级不抛异常。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @ExtendWith(MockitoExtension.class)
 class AutoDispatchFallbackServiceImplTest {

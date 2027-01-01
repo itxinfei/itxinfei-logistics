@@ -8,7 +8,7 @@ import lombok.Data;
  * <p>失败必须带 {@code reason}，调用方据此决定是否回落本地渲染；
  * 不允许"没取到号却返回成功"——面单是签收旁挂产物，宁可不带渠道号也不能造号。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Data

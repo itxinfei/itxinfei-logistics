@@ -26,7 +26,7 @@ import java.util.Map;
  * <p>返回类型用 {@code Map}：auth 不依赖 work 的 domain 模块（只有 service-auth-domain），
  * 拿不到 {@code TaskPickupDispatchDTO}，按裸对象反序列化成 Map 更省依赖。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @FeignClient(name = "itxinfei-logistics-work", path = "/pickup-dispatch-task")

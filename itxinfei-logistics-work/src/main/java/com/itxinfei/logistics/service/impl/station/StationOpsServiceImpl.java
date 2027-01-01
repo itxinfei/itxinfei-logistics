@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
  * <p>三张轻表与既有方案/任务主数据同库；租户与逻辑删除由 MyBatis-Plus 插件统一处理。
  * 签到/交接单按方案幂等，回单按「任务+运单+来源」幂等。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-20
  */
 @Slf4j

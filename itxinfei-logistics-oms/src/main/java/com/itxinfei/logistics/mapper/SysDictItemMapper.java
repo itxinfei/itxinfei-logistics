@@ -14,7 +14,7 @@ import java.util.List;
  * <p>只提供「按字典 code 取启用档位」这一只读查询；{@code sort_value} 升序保证
  * 「多档命中取优先级最高者」的判定在调用方按列表顺序取首个即可。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-29
  */
 @Mapper

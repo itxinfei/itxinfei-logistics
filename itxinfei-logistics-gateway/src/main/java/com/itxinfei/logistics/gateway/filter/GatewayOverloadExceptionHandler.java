@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 itxinfei. All rights reserved.
+ * Copyright (c) 2026 itxinfei（心飞为你飞）
  */
 package com.itxinfei.logistics.gateway.filter;
 

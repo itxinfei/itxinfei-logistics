@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
  * web-manager（财务核对）两个 BFF 经 Feign 聚合暴露。写操作（POST）由 oms 的
  * {@code OperLogInterceptor} 自动落 sys_operation_log 审计。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-25
  */
 @Slf4j

@@ -30,7 +30,7 @@ import org.springframework.context.annotation.Bean;
  * <p>改为自动配置后，凡 classpath 存在 openfeign 的服务（含 auth）都注册，口径唯一；
  * {@code @ConditionalOnMissingBean} 保证服务自定义同类型 Bean 时不被覆盖。</p>
  *
- * @author catpaw
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-24
  */
 @AutoConfiguration

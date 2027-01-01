@@ -14,7 +14,7 @@ import com.itxinfei.logistics.entity.RoutePlanEntity;
  * 「待调度确认」，由调度确认（{@link #confirm}）或超过确认窗口自动生效
  * （XXL-Job {@code routeRecalcApplyJob}）；驳回（{@link #reject}）保留原线路。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 public interface IRouteRecalculationService {

@@ -15,7 +15,7 @@ import com.itxinfei.logistics.support.courier.model.WaybillCreateResult;
  * <p>实现约束：<b>失败必须显式返回 fail</b>，不许静默返回"成功但没单号"。
  * 面单是签收旁挂产物，取号失败由调用方回落本地渲染，召唤造号是禁止的。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 public interface CourierProvider {

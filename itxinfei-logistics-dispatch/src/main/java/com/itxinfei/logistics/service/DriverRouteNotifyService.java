@@ -31,7 +31,7 @@ import java.util.List;
  * <p>两步都是「尽量送达」语义：任何异常只告警不抛——线路已经切成功了，
  * 不能因为通知失败让调度端看到生效异常。司机解析不到时同样跳过（排线未关联作业单）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Slf4j

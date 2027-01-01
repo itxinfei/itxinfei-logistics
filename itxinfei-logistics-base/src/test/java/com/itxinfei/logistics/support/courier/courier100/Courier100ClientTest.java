@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>不发真实请求，只验协议——真实取号要凭据且消耗面单额度，不进单测。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 class Courier100ClientTest {

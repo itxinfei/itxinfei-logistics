@@ -44,7 +44,7 @@ import static org.mockito.Mockito.when;
  * 锁三件事：optimizer 失败必须降级本地贪心且仍回写；点数不足不得写库；
  * optimizer 成功时必须采用它给出的顺序（不能自作主张再排一遍）。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @DisplayName("末端路径重算")

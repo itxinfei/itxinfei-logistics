@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 /**
  * 地址簿跨服务传输模型（R2④：不再继承 entity 副本，字段内联；与 itxinfei-logistics-user 内部实体字段保持一致）。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2020-3-30
  */
 @Data

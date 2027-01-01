@@ -28,7 +28,7 @@ import java.util.Set;
  *   <li>已签收(10)、拒收(11)、已取消(12) → 终态，不能流转</li>
  * </ul>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-10-12
  */
 public final class OrderStatusTransitions {

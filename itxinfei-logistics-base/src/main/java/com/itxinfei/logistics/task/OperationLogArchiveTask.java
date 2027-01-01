@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
  * <p>幂等性：归档用 {@code INSERT IGNORE}（归档表主键与主表 id 一致，重复归档自动跳过）；
  * 归档与删除按同一时间条件 + {@code ORDER BY id} 分批推进，单批失败重跑安全。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-23
  */
 @Slf4j

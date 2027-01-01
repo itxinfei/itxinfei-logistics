@@ -18,7 +18,7 @@ import java.time.LocalDate;
 /**
  * 车辆维保/保险/违章登记 Feign（CMP，见《81》T3）。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-09
  */
 @FeignClient(name = "itxinfei-logistics-base")

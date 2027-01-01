@@ -24,7 +24,7 @@ import java.util.List;
  *     <li>所有货物都挪入成功 → 从 bins 中释放；有一件挪不进去 → 整辆放弃，恢复原状</li>
  * </ol>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-13
  */
 @Slf4j

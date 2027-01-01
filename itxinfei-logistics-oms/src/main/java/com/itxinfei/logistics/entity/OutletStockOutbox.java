@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
  * <p>与 dispatch 的 {@code event_outbox} 同构但独立建表：库存事件属 oms 域，
  * 且不希望跨服务写同一张表。主键雪花 Long；tenant_id 显式落值（补发走 Job 线程，无请求上下文）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-21
  */
 @Data

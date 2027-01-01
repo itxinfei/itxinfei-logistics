@@ -18,7 +18,7 @@ import java.util.List;
  * <p>开放路线口径：终点自由（快递员送完即止），所以不做回到起点的闭环优化；
  * depot 固定为序列第 0 个点。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Component

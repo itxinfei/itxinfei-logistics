@@ -14,7 +14,7 @@ package com.itxinfei.logistics.service;
  * <p>留痕由 work 改派入口统一写（{@code TYPE_REASSIGN}），本服务不重复留痕；
  * 所有远程失败一律转人工，不阻塞、不静默成功。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 public interface IReassignService {
 

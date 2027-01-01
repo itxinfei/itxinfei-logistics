@@ -8,7 +8,7 @@ import java.io.Serializable;
 /**
  * 配载方案查询条件（《77》§8.3）
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-11-26
  */
 @Data

@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit;
  * <p>Redis 不可用时<b>放行</b>并告警：锁定是增值保护，不能因缓存故障让真实客户取不了件；
  * 每次锁定与超限拒绝打 warn 日志（含订单ID/会员ID/计数），供审计与网点排查。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Slf4j

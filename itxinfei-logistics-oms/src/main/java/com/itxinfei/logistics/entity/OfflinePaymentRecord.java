@@ -20,7 +20,7 @@ import java.time.LocalDateTime;
  *
  * <p>多租户：表含 tenant_id，由 oms TenantLineInnerInterceptor 自动注入与过滤，实体不映射该列。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-26
  */
 @Data

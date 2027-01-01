@@ -27,7 +27,7 @@ import static org.mockito.Mockito.when;
  * <p>覆盖：首次失败设窗口、达阈值锁定并改 TTL、锁定期不续期、check 读锁定与剩余分钟、
  * 成功清理、阈值 0 关闭保护、Redis 故障降级放行。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 public class PickupVerifyAttemptGuardTest {

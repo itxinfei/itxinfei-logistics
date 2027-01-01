@@ -28,7 +28,7 @@ import java.util.Map;
  * 执行器沿用既有 xinfei-dispatch，不新增执行器。失败语义：任一轮扫描失败即 handleFail，
  * 与「本轮没人收到提醒必须可见」的既有口径一致；单条发送失败计入失败统计。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-28
  */
 @Slf4j

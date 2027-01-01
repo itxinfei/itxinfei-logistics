@@ -19,7 +19,7 @@ import java.time.LocalDateTime;
  * 本表不参与线程级多租户过滤（见 oms 的 {@code OmsTenantLineHandler#ignoreTable}），
  * 否则补偿任务按线程租户（回落 0）永远扫不到 tenant_id=1 的待发行。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-24
  */
 @Data

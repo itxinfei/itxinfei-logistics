@@ -16,7 +16,7 @@ import java.util.Map;
  *
  * <p>状态流转唯一真源＝{@code StateTransitionValidator#PAY_REFUND_APPLY_TRANSITIONS}。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 public interface IPayRefundApplyService {

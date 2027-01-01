@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
  * web-manager 再到 work；每个租户结束都在 finally 清理，避免线程复用串租户。
  * 任一租户失败即 handleFail（部分失败必须可见，不能静默成功）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-29
  */
 @Slf4j

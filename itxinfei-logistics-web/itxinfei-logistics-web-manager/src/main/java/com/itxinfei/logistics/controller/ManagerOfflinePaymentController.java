@@ -24,7 +24,7 @@ import java.util.Map;
  * <p>外部路径经网关：{@code /api/manager/finance/offline-payment/**}（StripPrefix=2，按《133》拍板 3 统一命名）；
  * 薄转发 itxinfei-logistics-oms {@code /offline-payment}。操作人由 oms 从网关注入的 userid 头解析。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-26
  */
 @Slf4j

@@ -18,7 +18,7 @@ import java.util.List;
  * @param message        结论说明
  * @param algorithm      算法码（4=OR-Tools 路由求解）
  * @param solveDurationMs 求解耗时（毫秒）
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 public record OptimizerTerminalRouteResponse(

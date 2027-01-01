@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * 跨端状态联动结果：成功/失败计数 + 逐运单明细，供调用方做日志告警与补偿。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-13
  */
 public class StateSyncResult {

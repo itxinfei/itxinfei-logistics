@@ -31,7 +31,7 @@ import static org.mockito.Mockito.when;
  * <p>覆盖：故障事件触发编排、恢复事件不触发、Redis SETNX 去重挡住 MQ 重投、
  * 租户上下文建立后 finally 清理（防线程复用串租户）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 class VehicleDriverReassignMQListenerTest {
 

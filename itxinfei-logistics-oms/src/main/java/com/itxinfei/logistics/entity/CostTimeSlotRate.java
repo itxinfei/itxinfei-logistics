@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
  * 命中档位即生成待审 {@code cost_expense(type=TIME_SLOT)}，bill_no = TS{订单id} 幂等。
  * {@code tenant_id} 由多租户插件自动注入与过滤。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-29
  */
 @Data

@@ -59,6 +59,39 @@ public class CarrierFeignFallback implements CarrierFeign {
     }
 
     @Override
+    public Result bidSave(java.util.Map<String, Object> body) {
+        log.warn("远程调用 itxinfei-logistics-base 失败: carrier bidSave({}), 返回降级结果", body);
+        return Result.error("服务降级，竞价报价保存失败");
+    }
+
+    @Override
+    public Result bidPage(Integer page, Integer pageSize, Long lineId, Long carrierId,
+                          Integer priceUnit, Integer status) {
+        log.warn("远程调用 itxinfei-logistics-base 失败: carrier bidPage(page={}, pageSize={}, lineId={}, carrierId={}, priceUnit={}, status={}), 返回降级结果",
+                page, pageSize, lineId, carrierId, priceUnit, status);
+        return Result.error("服务降级，竞价报价分页查询失败");
+    }
+
+    @Override
+    public Result bidStatus(Long id, Integer status) {
+        log.warn("远程调用 itxinfei-logistics-base 失败: carrier bidStatus({}, {}), 返回降级结果", id, status);
+        return Result.error("服务降级，竞价报价状态变更失败");
+    }
+
+    @Override
+    public Result bidCompare(Long lineId, Integer priceUnit, BigDecimal maxHours) {
+        log.warn("远程调用 itxinfei-logistics-base 失败: carrier bidCompare(lineId={}, priceUnit={}, maxHours={}), 返回降级结果",
+                lineId, priceUnit, maxHours);
+        return Result.error("服务降级，择优比价查询失败");
+    }
+
+    @Override
+    public Result bidAward(Long id) {
+        log.warn("远程调用 itxinfei-logistics-base 失败: carrier bidAward({}), 返回降级结果", id);
+        return Result.error("服务降级，中标操作失败");
+    }
+
+    @Override
     public Long carrierIdByPlate(String licensePlate) {
         // 降级返回 null 等价于"该车不归属外协承运商"，应付归集会被跳过；此处必须留警告便于事后补生成
         log.warn("远程调用 itxinfei-logistics-base 失败: carrierIdByPlate({})，承运商应付归集将跳过该趟", licensePlate);

@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
  * 不复用枚举。其中 {@link #DAMAGE 货物破损} 工单可经 {@code /complaint/{id}/to-claim}
  * 一键转 EXC-01 理赔，并回填 claim_id（见《C19落地方案》D3）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-22
  */
 public enum ComplaintType {

@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * C26 分摊纯算法单测：六策略权重、缺数据/非法比例降级、最大余数法尾差不变量。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-27
  */
 class CostAllocationCalculatorTest {

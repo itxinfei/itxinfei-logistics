@@ -23,7 +23,7 @@ import java.time.YearMonth;
  * 执行明细（每客户/每承运商的生成、跳过、失败）由 oms 侧日志与返回汇总记录，
  * 本任务把两侧汇总打进 XXL-Job 执行日志，不新建留痕表。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Slf4j

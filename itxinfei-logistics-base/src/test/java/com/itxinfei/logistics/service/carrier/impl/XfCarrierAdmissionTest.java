@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>调度池只允许「合作中 + 许可证未过期」的承运商；未登记（null）不拦截，合同到期不参与判定。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-20
  */
 class XfCarrierAdmissionTest {

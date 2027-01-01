@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
  * <p>幂等口径：暂停只作用于尚未挂起的行（重复事件不刷新、不覆盖 grace_until）；
  * 恢复只清除挂起行，且会把宽限时间与原因一并清空。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Slf4j
 @Service

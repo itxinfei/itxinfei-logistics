@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
  * {@code OutletReminderJob}：本服务已完成「扫描 + 原子置状态」，调用方只负责发短信，
  * 避免跨服务分布式事务。字段刻意只带通知所需信息，不含敏感留痕字段。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-28
  */
 @Data

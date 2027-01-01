@@ -35,7 +35,7 @@ import static org.mockito.Mockito.when;
  * <p>锁定口径：只允许同网点「待人工分配(3)+待执行(1)+未绑定快递员」任务被抢；
  * 抢单成功 = CAS 更新为已分配(2)并绑定 courierId；并发冲突/已指派/跨网点/开关关闭一律业务拒绝。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @ExtendWith(MockitoExtension.class)
 class TaskPickupDispatchServiceImplGrabTest {

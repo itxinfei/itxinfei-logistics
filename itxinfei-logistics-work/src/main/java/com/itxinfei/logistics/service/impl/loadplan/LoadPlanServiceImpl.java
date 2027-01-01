@@ -81,7 +81,7 @@ import javax.sql.DataSource;
  * <p>所有写操作均在 WORK 本地事务内推进；状态校验统一走 {@link StateTransitionValidator}。
  * Feign 关键结果一律判空：读不到订单/任务按不可配载处理，写失败直接抛 {@link XfException} 回滚。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-11-26
  */
 @Slf4j

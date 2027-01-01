@@ -22,7 +22,7 @@ import java.util.Map;
  * <p>本控制器只做取数与触发聚合，不含权限校验（与 {@code CarrierKpiController} 同口径）：
  * 页面统一经 web-manager 访问，权限码在 BFF 侧挂（0.2 接看板时落 {@code xxx:kpi:view}）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Slf4j

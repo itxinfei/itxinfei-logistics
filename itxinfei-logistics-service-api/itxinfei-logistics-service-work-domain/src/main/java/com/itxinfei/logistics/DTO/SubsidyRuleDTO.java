@@ -13,7 +13,7 @@ import java.time.LocalDate;
  * <p>id 为空=新增，非空=更新。校验规则在 work 的 {@code SubsidyRuleServiceImpl} 边界完成：
  * 名称必填、本期仅允许按件、金额非负、生效起必填且不晚于生效止。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-29
  */
 @Data

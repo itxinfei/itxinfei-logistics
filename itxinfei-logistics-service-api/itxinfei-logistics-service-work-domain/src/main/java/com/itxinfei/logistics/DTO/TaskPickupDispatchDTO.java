@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * 取派件任务
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Data
 public class TaskPickupDispatchDTO implements Serializable {

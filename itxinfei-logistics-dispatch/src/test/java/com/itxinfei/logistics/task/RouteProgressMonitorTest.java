@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 只锁两件纯函数：进度阈值判定 {@code shouldTrigger} 与任务参数解析 {@code parseTenantIds}，
  * 不启 Spring（XXL-JobHelper 静态方法依赖执行上下文，runJob 走真实调度链路验证）。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @DisplayName("T2 时间窗口监控")

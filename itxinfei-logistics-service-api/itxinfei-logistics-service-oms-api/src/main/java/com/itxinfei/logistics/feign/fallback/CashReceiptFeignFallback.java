@@ -10,7 +10,7 @@ import java.util.Map;
 /**
  * 线下现金收款 Feign 熔断降级（C18）：一律返回失败，由 BFF 按各自语义提示。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-25
  */
 @Slf4j

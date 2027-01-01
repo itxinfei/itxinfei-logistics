@@ -24,6 +24,7 @@
         <div class="page-toolbar__right">
           <el-button v-hasPerm="'base:carrier:save'" type="primary" @click="openForm()">新增承运商</el-button>
           <el-button v-hasPerm="'base:carrier:capacity'" @click="capacityVisible = true">运力池查询</el-button>
+          <el-button v-hasPerm="'base:carrier:bid'" @click="openBidDrawer">线路竞价</el-button>
         </div>
       </div>
 
@@ -401,6 +402,232 @@
         </template>
       </AppTable>
     </el-drawer>
+
+    <!-- 线路竞价抽屉（CAP-01 ④：报价台账 + 比价择优 + 中标） -->
+    <el-drawer v-model="bidVisible" title="承运商线路竞价" size="960px" append-to-body>
+      <el-form class="bid-search" :model="bidQuery" inline @submit.prevent>
+        <el-form-item label="线路">
+          <el-select v-model="bidQuery.lineId" placeholder="全部" clearable filterable class="field-w180">
+            <el-option v-for="l in bidLineOptions" :key="l.id" :value="l.id" :label="l.name" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="承运商">
+          <el-select v-model="bidQuery.carrierId" placeholder="全部" clearable filterable class="field-w160">
+            <el-option v-for="c in bidCarrierOptions" :key="c.id" :value="c.id" :label="c.name" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="bidQuery.status" placeholder="全部" clearable class="field-w100">
+            <el-option v-for="(label, value) in BID_STATUS_LABELS" :key="value" :value="value" :label="label" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="handleBidSearch">查询</el-button>
+          <el-button @click="handleBidReset">重置</el-button>
+        </el-form-item>
+      </el-form>
+
+      <div class="page-toolbar">
+        <div class="page-toolbar__right">
+          <el-button type="primary" size="small" @click="openBidForm()">新增报价</el-button>
+          <el-button size="small" :loading="bidCompareLoading" @click="handleBidCompare">比价择优</el-button>
+        </div>
+      </div>
+
+      <!-- 比价结果：先选线路，第 1 名为推荐 -->
+      <div v-if="bidCompareVisible" class="bid-compare-panel">
+        <div class="bid-compare-head">
+          <span class="bid-compare-title">比价结果（报价升序 → 时效升序 → 近一月准时率降序）</span>
+          <el-input-number
+            v-model="bidCompareMaxHours"
+            :min="1"
+            :max="720"
+            size="small"
+            controls-position="right"
+            class="bid-compare-hours"
+            @change="loadBidCompare"
+          />
+          <span class="page-text-sub">时效上限(小时)，留空不限</span>
+        </div>
+        <AppTable v-loading="bidCompareLoading" :data="bidCompareList" border size="small" max-height="260">
+          <el-table-column prop="rank" label="排名" width="56" align="center" />
+          <el-table-column prop="carrierName" label="承运商" min-width="120" show-overflow-tooltip align="center" />
+          <el-table-column label="报价(元/趟)" width="104" align="center">
+            <template #default="scope">{{ formatBidMoney(scope.row.price) }}</template>
+          </el-table-column>
+          <el-table-column label="时效(小时)" width="86" align="center">
+            <template #default="scope">{{ scope.row.estimatedHours ?? "-" }}</template>
+          </el-table-column>
+          <el-table-column label="近一月准时率" width="104" align="center">
+            <template #default="scope">{{ formatBidRate(scope.row.onTimeRate) }}</template>
+          </el-table-column>
+          <el-table-column label="建议" width="86" align="center">
+            <template #default="scope">
+              <el-tag v-if="scope.row.recommended" type="success" effect="plain">推荐</el-tag>
+              <el-tag v-else-if="scope.row.awarded === 1" type="warning" effect="plain">已中标</el-tag>
+              <span v-else class="page-text-sub">-</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="76" align="center">
+            <template #default="scope">
+              <el-button
+                v-if="scope.row.awarded !== 1"
+                link
+                type="primary"
+                @click="handleBidAward({ id: scope.row.bidId, carrierName: scope.row.carrierName })"
+              >
+                中标
+              </el-button>
+              <span v-else class="page-text-sub">已中标</span>
+            </template>
+          </el-table-column>
+          <template #empty>
+            <el-empty :description="bidCompareEmptyText" :image-size="50" />
+          </template>
+        </AppTable>
+      </div>
+
+      <div class="page-table-wrapper">
+        <AppTable v-loading="bidLoading" :data="bidList" class="page-table" border size="small">
+          <el-table-column prop="lineName" label="线路" min-width="120" show-overflow-tooltip align="center" />
+          <el-table-column prop="carrierName" label="承运商" min-width="110" show-overflow-tooltip align="center" />
+          <el-table-column label="报价(元/趟)" width="100" align="center">
+            <template #default="scope">{{ formatBidMoney(scope.row.price) }}</template>
+          </el-table-column>
+          <el-table-column label="时效(小时)" width="86" align="center">
+            <template #default="scope">{{ scope.row.estimatedHours ?? "-" }}</template>
+          </el-table-column>
+          <el-table-column label="有效期" min-width="170" align="center">
+            <template #default="scope">{{ formatBidValidity(scope.row as CarrierBidRecord) }}</template>
+          </el-table-column>
+          <el-table-column label="状态" width="86" align="center">
+            <template #default="scope">
+              <el-tag v-if="scope.row.awarded === 1" type="success" effect="plain">已中标</el-tag>
+              <el-tag v-else :type="scope.row.status === BidStatus.ENABLED ? 'primary' : 'info'" effect="plain">
+                {{ BID_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="150" align="center">
+            <template #default="scope">
+              <div class="table-actions">
+                <el-button link type="primary" @click="openBidForm(scope.row as CarrierBidRecord)">编辑</el-button>
+                <el-button
+                  v-if="scope.row.status === BidStatus.ENABLED"
+                  link
+                  type="primary"
+                  @click="handleBidStatus(scope.row as CarrierBidRecord, BidStatus.DISABLED)"
+                >
+                  停用
+                </el-button>
+                <el-button
+                  v-else
+                  link
+                  type="primary"
+                  @click="handleBidStatus(scope.row as CarrierBidRecord, BidStatus.ENABLED)"
+                >
+                  启用
+                </el-button>
+                <el-button
+                  v-if="scope.row.awarded !== 1 && scope.row.status === BidStatus.ENABLED"
+                  link
+                  type="primary"
+                  @click="handleBidAward(scope.row as CarrierBidRecord)"
+                >
+                  中标
+                </el-button>
+              </div>
+            </template>
+          </el-table-column>
+          <template #empty>
+            <el-empty v-if="bidLoadError" description="加载失败">
+              <el-button type="primary" @click="loadBidList">重试</el-button>
+            </el-empty>
+            <el-empty v-else description="暂无报价" :image-size="60" />
+          </template>
+        </AppTable>
+      </div>
+
+      <div class="page-pagination">
+        <el-pagination
+          v-model:current-page="bidQuery.page"
+          v-model:page-size="bidQuery.pageSize"
+          :page-sizes="[10, 20, 50, 100]"
+          :total="bidTotal"
+          background
+          small
+          layout="total, sizes, prev, pager, next"
+          @size-change="handleBidSizeChange"
+          @current-change="loadBidList"
+        />
+      </div>
+    </el-drawer>
+
+    <!-- 报价新增/编辑弹窗 -->
+    <el-dialog v-model="bidFormVisible" :title="bidForm.id ? '编辑报价' : '新增报价'" width="520px" append-to-body>
+      <el-form ref="bidFormRef" :model="bidForm" :rules="bidRules" label-width="110px" @submit.prevent>
+        <el-form-item label="线路" prop="lineId">
+          <el-select
+            v-model="bidForm.lineId"
+            placeholder="请选择线路"
+            filterable
+            class="w-full"
+            :disabled="!!bidForm.id"
+          >
+            <el-option v-for="l in bidLineOptions" :key="l.id" :value="l.id" :label="l.name" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="承运商" prop="carrierId">
+          <el-select
+            v-model="bidForm.carrierId"
+            placeholder="请选择承运商"
+            filterable
+            class="w-full"
+            :disabled="!!bidForm.id"
+          >
+            <el-option v-for="c in bidCarrierOptions" :key="c.id" :value="c.id" :label="c.name" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="报价(元/趟)" prop="price">
+          <el-input-number v-model="bidForm.price" :min="0.01" :precision="2" controls-position="right" class="w-full" />
+        </el-form-item>
+        <el-form-item label="时效(小时)" prop="estimatedHours">
+          <el-input-number
+            v-model="bidForm.estimatedHours"
+            :min="0.1"
+            :max="720"
+            :precision="1"
+            controls-position="right"
+            class="w-full"
+          />
+        </el-form-item>
+        <el-form-item label="生效日" prop="validFrom">
+          <el-date-picker
+            v-model="bidForm.validFrom"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="不填=不限"
+            class="w-full"
+          />
+        </el-form-item>
+        <el-form-item label="失效日" prop="validTo">
+          <el-date-picker
+            v-model="bidForm.validTo"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="不填=不限"
+            class="w-full"
+          />
+        </el-form-item>
+        <el-form-item label="备注" prop="remark">
+          <el-input v-model="bidForm.remark" type="textarea" :rows="2" maxlength="200" show-word-limit />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="bidFormVisible = false">取消</el-button>
+        <el-button type="primary" :loading="bidSaving" @click="handleSaveBid">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -410,17 +637,22 @@ import { useIsMobile } from "@/layouts/composables/useLayoutDevice";
 import { formatShortTime } from "@/utils/format";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import CarrierAPI, {
+  BID_STATUS_LABELS,
+  BidStatus,
   CARRIER_MEMBER_STATUS_LABELS,
   CARRIER_STATUS_LABELS,
   CarrierMemberStatus,
   CarrierStatus,
   SETTLE_TYPE_LABELS,
   SettleType,
+  type CarrierBidCompareItem,
+  type CarrierBidRecord,
   type CarrierDriverRecord,
   type CarrierRecord,
   type CarrierTruckRecord,
 } from "@/api/carrier";
 import TruckTypeAPI, { type TruckTypeRecord } from "@/api/truck-type";
+import TransportLineAPI, { type TransportLineRecord } from "@/api/transport-line";
 
 /** 许可证到期预警天数（默认 30 天，仅前端提示，不阻断） */
 const LICENSE_EXPIRY_WARN_DAYS = 30;
@@ -474,6 +706,39 @@ const capacityQuery = reactive<{ keyword: string; truckTypeId: number | string |
 });
 
 const truckTypes = ref<(TruckTypeRecord & { id: string })[]>([]);
+
+// ===== 线路竞价（CAP-01 ④） =====
+const bidVisible = ref(false);
+const bidLoading = ref(false);
+const bidLoadError = ref(false);
+const bidSaving = ref(false);
+const bidList = ref<CarrierBidRecord[]>([]);
+const bidTotal = ref(0);
+const bidQuery = reactive({
+  page: 1,
+  pageSize: 10,
+  lineId: undefined as string | undefined,
+  carrierId: undefined as string | undefined,
+  status: undefined as number | undefined,
+});
+const bidLineOptions = ref<TransportLineRecord[]>([]);
+const bidCarrierOptions = ref<CarrierRecord[]>([]);
+
+const bidFormVisible = ref(false);
+const bidFormRef = ref<FormInstance>();
+const bidForm = reactive<Partial<CarrierBidRecord>>({});
+const bidRules: FormRules = {
+  lineId: [{ required: true, message: "请选择线路", trigger: "change" }],
+  carrierId: [{ required: true, message: "请选择承运商", trigger: "change" }],
+  price: [{ required: true, message: "请输入报价", trigger: "blur" }],
+  estimatedHours: [{ required: true, message: "请输入承诺时效", trigger: "blur" }],
+};
+
+const bidCompareVisible = ref(false);
+const bidCompareLoading = ref(false);
+const bidCompareList = ref<CarrierBidCompareItem[]>([]);
+const bidCompareMaxHours = ref<number | undefined>(undefined);
+const bidCompareEmptyText = ref("暂无符合条件的启用报价");
 
 const rules: FormRules = {
   code: [{ required: true, message: "请输入承运商编码", trigger: "blur" }],
@@ -693,6 +958,201 @@ async function loadTruckTypes() {
   }
 }
 
+function formatBidMoney(value?: number | string | null): string {
+  if (value == null) return "-";
+  return Number(value).toFixed(2);
+}
+
+function formatBidRate(value?: number | null): string {
+  if (value == null) return "-";
+  return `${Number(value).toFixed(1)}%`;
+}
+
+function formatBidValidity(row: CarrierBidRecord): string {
+  if (!row.validFrom && !row.validTo) return "长期有效";
+  return `${row.validFrom ?? "不限"} ~ ${row.validTo ?? "不限"}`;
+}
+
+async function openBidDrawer() {
+  bidVisible.value = true;
+  bidQuery.page = 1;
+  bidCompareVisible.value = false;
+  bidCompareList.value = [];
+  bidCompareMaxHours.value = undefined;
+  await Promise.all([loadBidOptions(), loadBidList()]);
+}
+
+async function loadBidOptions() {
+  if (!bidLineOptions.value.length) {
+    try {
+      const res = await TransportLineAPI.page({ page: 1, pageSize: 200 });
+      bidLineOptions.value = res?.items ?? [];
+    } catch {
+      // 失败由拦截器统一提示；线路下拉留空，不影响报价列表
+      bidLineOptions.value = [];
+    }
+  }
+  if (!bidCarrierOptions.value.length) {
+    try {
+      const res = await CarrierAPI.page({ page: 1, pageSize: 100 });
+      bidCarrierOptions.value = res?.records ?? [];
+    } catch {
+      bidCarrierOptions.value = [];
+    }
+  }
+}
+
+async function loadBidList() {
+  bidLoading.value = true;
+  bidLoadError.value = false;
+  try {
+    const res = await CarrierAPI.bidPage({
+      page: bidQuery.page,
+      pageSize: bidQuery.pageSize,
+      lineId: bidQuery.lineId || undefined,
+      carrierId: bidQuery.carrierId || undefined,
+      status: bidQuery.status,
+    });
+    bidList.value = res?.records ?? [];
+    bidTotal.value = res?.total ?? 0;
+  } catch {
+    bidLoadError.value = true;
+    bidList.value = [];
+    bidTotal.value = 0;
+  } finally {
+    bidLoading.value = false;
+  }
+}
+
+function handleBidSearch() {
+  bidQuery.page = 1;
+  loadBidList();
+}
+
+function handleBidReset() {
+  bidQuery.lineId = undefined;
+  bidQuery.carrierId = undefined;
+  bidQuery.status = undefined;
+  handleBidSearch();
+}
+
+function handleBidSizeChange() {
+  bidQuery.page = 1;
+  loadBidList();
+}
+
+function resetBidForm() {
+  bidForm.id = undefined;
+  bidForm.lineId = undefined;
+  bidForm.carrierId = undefined;
+  bidForm.price = undefined;
+  bidForm.estimatedHours = undefined;
+  bidForm.validFrom = null;
+  bidForm.validTo = null;
+  bidForm.remark = "";
+}
+
+function openBidForm(row?: CarrierBidRecord) {
+  resetBidForm();
+  if (row) {
+    Object.assign(bidForm, row);
+  } else {
+    bidForm.lineId = bidQuery.lineId;
+    bidForm.carrierId = bidQuery.carrierId;
+  }
+  bidFormVisible.value = true;
+}
+
+async function handleSaveBid() {
+  const valid = await bidFormRef.value?.validate().catch(() => false);
+  if (!valid) return;
+  bidSaving.value = true;
+  try {
+    await CarrierAPI.saveBid({ ...bidForm });
+    ElMessage.success("保存成功");
+    bidFormVisible.value = false;
+    loadBidList();
+    if (bidCompareVisible.value) loadBidCompare();
+  } catch {
+    // 失败由拦截器统一提示；保持弹窗供修正重试
+  } finally {
+    bidSaving.value = false;
+  }
+}
+
+async function handleBidStatus(row: CarrierBidRecord, status: BidStatus) {
+  const action = status === BidStatus.ENABLED ? "启用" : "停用";
+  const tip = status === BidStatus.DISABLED && row.awarded === 1
+    ? "该报价当前已中标，停用将同时取消中标标记。"
+    : "";
+  try {
+    await ElMessageBox.confirm(
+      `确认${action}「${row.carrierName ?? ""}」在线路「${row.lineName ?? ""}」的报价？${tip}`,
+      `${action}报价`,
+      { type: "warning" },
+    );
+  } catch {
+    return; // 用户取消
+  }
+  try {
+    await CarrierAPI.changeBidStatus(row.id, status);
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
+  ElMessage.success(`${action}成功`);
+  loadBidList();
+  if (bidCompareVisible.value) loadBidCompare();
+}
+
+async function handleBidCompare() {
+  if (!bidQuery.lineId) {
+    ElMessage.warning("请先选择线路再比价");
+    return;
+  }
+  bidCompareVisible.value = true;
+  await loadBidCompare();
+}
+
+async function loadBidCompare() {
+  if (!bidQuery.lineId) return;
+  bidCompareLoading.value = true;
+  try {
+    const res = await CarrierAPI.compareBids({
+      lineId: bidQuery.lineId,
+      maxHours: bidCompareMaxHours.value ?? undefined,
+    });
+    bidCompareList.value = res ?? [];
+    bidCompareEmptyText.value = bidCompareList.value.length
+      ? ""
+      : "暂无可比价的启用报价（只统计有效期内、合作中且许可证未过期的承运商）";
+  } catch {
+    bidCompareList.value = [];
+    bidCompareEmptyText.value = "比价失败，请稍后重试";
+  } finally {
+    bidCompareLoading.value = false;
+  }
+}
+
+async function handleBidAward(row: { id: string; carrierName?: string | null }) {
+  try {
+    await ElMessageBox.confirm(
+      `确认将承运商「${row.carrierName ?? ""}」的报价设为该线路中标？同线路原中标报价将自动取消。`,
+      "中标确认",
+      { type: "warning" },
+    );
+  } catch {
+    return; // 用户取消
+  }
+  try {
+    await CarrierAPI.awardBid(row.id);
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
+  ElMessage.success("中标成功");
+  loadBidList();
+  if (bidCompareVisible.value) loadBidCompare();
+}
+
 onMounted(() => {
   loadList();
   loadTruckTypes();
@@ -725,6 +1185,33 @@ onMounted(() => {
   padding: var(--page-gap) 0;
   font-size: var(--el-font-size-base);
   color: var(--el-text-color-secondary);
+}
+
+/* 线路竞价抽屉：查询区、比价结果块 */
+.bid-search {
+  margin-bottom: var(--space-2);
+}
+.bid-compare-panel {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--radius-md);
+  background: var(--el-fill-color-lighter);
+}
+.bid-compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+.bid-compare-title {
+  font-size: var(--el-font-size-base);
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.bid-compare-hours {
+  width: 110px;
 }
 </style>
 

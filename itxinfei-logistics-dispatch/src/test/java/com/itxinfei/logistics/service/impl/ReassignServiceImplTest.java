@@ -33,7 +33,7 @@ import static org.mockito.Mockito.when;
  * <p>覆盖状态机四分支：未发车 DRAFT/CONFIRMED 自动改绑、LOADING 转人工、在途 PROCESSING 转人工、
  * 司机离岗同车换人、无备用车转人工、work 返回 NEED_MANUAL/SKIPPED_NO_CHANGE 的处置、Feign 异常兜底。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 class ReassignServiceImplTest {
 

@@ -26,7 +26,7 @@ import java.util.Map;
  * <p>调用 oms 内部端点 {@code /outlet/internal/**}（不经网关）。日期参数统一用
  * ISO 字符串 {@code yyyy-MM-dd}，服务端按 {@code LocalDate} 绑定。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-28
  */
 @FeignClient(value = "itxinfei-logistics-oms", fallback = OutletOmsFeignFallback.class, path = "/outlet")

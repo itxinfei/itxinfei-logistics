@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
  * 三张待发箱/补偿表的租户条件由 MyBatis 拦截器按线程租户追加，故 Mapper 方法不带租户参数
  * （{@code event_outbox} 例外，仍显式传租户）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 class OpsAlertScanServiceTest {

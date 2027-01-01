@@ -16,7 +16,7 @@ import java.util.List;
  *
  * <p>写入口径由 web-manager 算好后整批提交，base 只落库；读侧同结构返回。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-15
  */
 @FeignClient(name = "itxinfei-logistics-base")

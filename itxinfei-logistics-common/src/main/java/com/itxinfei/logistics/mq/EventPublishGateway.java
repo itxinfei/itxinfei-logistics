@@ -24,7 +24,7 @@ import java.util.function.Function;
  *       （结算消费者支持幂等重放），并在日志打 [降级直发] 便于人工核对。</li>
  * </ul>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-09
  */
 @Slf4j

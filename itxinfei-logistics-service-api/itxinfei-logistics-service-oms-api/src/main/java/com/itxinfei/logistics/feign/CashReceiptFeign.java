@@ -17,7 +17,7 @@ import java.util.Map;
  * <p>写入方：web-driver 司机上报；读取/核对方：web-manager 财务核对。
  * 实体在 oms 服务模块，api 包不反向依赖，故出入参用 Map / 基础类型。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-25
  */
 @FeignClient(value = "itxinfei-logistics-oms", fallback = CashReceiptFeignFallback.class, path = "/cash-receipt")

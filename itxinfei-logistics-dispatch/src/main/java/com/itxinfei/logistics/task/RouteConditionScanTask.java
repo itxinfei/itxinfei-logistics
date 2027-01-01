@@ -52,7 +52,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p><b>Cron 配置</b>：执行器组沿用 xinfei-dispatch，建议每 15~30 分钟一次。
  * 重复执行安全：本地按排线维度的检查间隔去重 + {@code @RouteRecalcRateLimit} 频控双层保护。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Slf4j

@@ -10,7 +10,7 @@ package com.itxinfei.logistics.service.loadplan;
  * <p>本服务<b>不做改派决策</b>：选备用车、留痕、异常单都在 dispatch 编排层，
  * 这里只负责把「这辆车/这个人的活先挂起来」这件事做干净（幂等、可恢复）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 public interface ITransportTaskReassignFlagService {
 

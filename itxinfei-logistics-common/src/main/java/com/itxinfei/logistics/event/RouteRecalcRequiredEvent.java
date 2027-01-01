@@ -16,7 +16,7 @@ import lombok.EqualsAndHashCode;
  *
  * <p>事件标识：ROUTE_RECALC_REQUIRED；routingKey = eventType，dispatch 侧按队列绑定消费。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Data

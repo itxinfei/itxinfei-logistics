@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
  * <p>用 JDK 自带 {@link HttpClient}，不引第三方 HTTP 客户端；每次请求单独设超时
  * （{@code xinfei.courier.courier100.timeout-ms}），渠道抖动时尽快失败让调用方回落本地渲染。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Component

@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
  * data.address?.city?.text
  * </p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @date: 2019-06-11 10:40
  */
 public class FieldAccessDescriptor {

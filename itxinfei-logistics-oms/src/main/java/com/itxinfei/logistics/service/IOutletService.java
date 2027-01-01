@@ -16,7 +16,7 @@ import java.util.List;
  * {@code pickup_org_id}），不跨模块改 work；异常类型一律复用现有 12 态，不新增订单状态
  * （《130》Q-V01 拍板守红线）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-28
  */
 public interface IOutletService {

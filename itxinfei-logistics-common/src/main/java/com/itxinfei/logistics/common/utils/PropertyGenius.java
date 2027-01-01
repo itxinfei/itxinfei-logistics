@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 /**
  * 封装对属性的访问
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @date: 2019-05-10 16:09
  */
 @Component

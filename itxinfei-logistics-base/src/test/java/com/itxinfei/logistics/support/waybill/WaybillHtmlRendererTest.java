@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 面单 HTML 渲染单测（A-5 / PI-01）：模板注入防护 + 白名单键不转义 + 缺参兜底。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-26
  */
 @DisplayName("面单 HTML 渲染：转义与白名单")

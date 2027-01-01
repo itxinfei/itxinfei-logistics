@@ -32,7 +32,7 @@ import java.util.Map;
  * <p>授权在 BFF：本控制器不加 {@code @SaCheckPermission}，操作人由 BFF 透传的
  * 登录态解密得到（{@link RequestContext#getUserId()}）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Slf4j

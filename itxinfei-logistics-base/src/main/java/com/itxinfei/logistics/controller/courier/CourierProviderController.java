@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
  * 返回用 {@code Result.ok().put("data", ...)}——{@code Result} 是裸类，不带泛型、
  * 也没有 success 方法，别想当然。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @RestController

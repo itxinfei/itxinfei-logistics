@@ -13,7 +13,7 @@ import java.io.Serializable;
  * <p>坐标来源：任务所属网点 {@code sys_org.longitude/latitude}。网点未维护坐标时
  * lat/lng 为 null，由调用方跳过该点（不参与求解），不阻断整条路线。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Data

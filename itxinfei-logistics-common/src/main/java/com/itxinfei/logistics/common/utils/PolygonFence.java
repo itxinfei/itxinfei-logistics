@@ -19,7 +19,7 @@ import java.util.Map;
  * 100 票订单要逐单判定 20 次网点围栏），可复用同一个 PolygonFence 实例，
  * 避免每次重新构造 Path2D 与重复解析顶点。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-13
  */
 @Slf4j

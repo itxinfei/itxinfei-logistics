@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * 单看数字 id 有理论撞号可能，因此对外暴露的 {@link FenceView#key()} 带来源前缀做状态键，
  * {@code id} 原样透出供告警落库。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-29
  */
 @Slf4j

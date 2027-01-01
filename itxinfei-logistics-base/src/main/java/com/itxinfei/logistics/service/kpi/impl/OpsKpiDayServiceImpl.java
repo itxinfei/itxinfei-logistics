@@ -28,7 +28,7 @@ import java.util.Map;
  * <p><b>覆盖式语义</b>：每次聚合先删该 (stat_date, metric_code) 的旧行再插本轮结果。
  * 因此「本日无数据」表现为<b>无行</b>，读取端据此显示「未采集」，绝不落 0。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-30
  */
 @Slf4j

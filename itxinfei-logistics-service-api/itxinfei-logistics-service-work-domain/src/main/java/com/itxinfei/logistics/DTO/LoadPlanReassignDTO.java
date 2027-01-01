@@ -11,7 +11,7 @@ import java.io.Serializable;
  * <p>由调度侧（dispatch）编排后调用：备用车与备用司机由调度按线路/车型门禁选出，
  * work 只负责落库与状态门禁。允许「只换车不换人」（driverId 留空＝沿用方案现值）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 @Data
 @Schema(description = "配载改派入参")

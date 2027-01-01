@@ -12,7 +12,7 @@ import lombok.Data;
  * <p>解锁范围＝该订单 + 该订单所属会员两个维度：只清订单维度的话，会员维度仍达阈值，
  * 同一会员换单也取不出件，现场等于没解开。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
  */
 @Data

@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>PDFBox 必须显式注入中文字体，开发机未装 Noto Sans SC 时该用例自动跳过——
  * 不静默产出方块面单（缺字体时渲染器会直接抛错）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2026-12-26
  */
 @DisplayName("面单 PDF 渲染")

@@ -13,7 +13,7 @@ import java.util.List;
  * <p>
  * 新认证契约下 Feign 为裸返回（不再有 R 包装），{@link #data} 即对结果做 null 安全透传。
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  */
 public final class CourierRx {
     private CourierRx() {
