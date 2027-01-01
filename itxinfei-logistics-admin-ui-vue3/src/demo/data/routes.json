@@ -190,6 +190,18 @@
           "keepAlive": true
         },
         "children": []
+      },
+      {
+        "path": "/carrier-route-monthly",
+        "name": "CarrierRouteMonthly",
+        "component": "dispatch/carrierRouteMonthly/index",
+        "meta": {
+          "title": "固定路线包月",
+          "icon": "el-icon-Tickets",
+          "hidden": false,
+          "keepAlive": true
+        },
+        "children": []
       }
     ]
   },

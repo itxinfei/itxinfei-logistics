@@ -3274,6 +3274,10 @@ export function resolveDemo(config: any): DemoHit {
       ],
     };
   }
+  // ===== 承运商固定路线包月（FTL-02）：协议 / 月度试算 / 出账 / 核销单状态流转 =====
+  if (url.includes("/api/manager/dispatch/carrier-route-monthly")) {
+    return demoRouteMonthly(url, method, config);
+  }
   // ===== 配载方案（POD-07）：分页 / 详情 / 运费分摊读写 =====
   if (url.endsWith("/api/manager/dispatch/load-plan/page")) {
     return {
@@ -3710,4 +3714,351 @@ export function resolveDemo(config: any): DemoHit {
 
   // 剩余读接口统一空分页，表格显示标准空态
   return { data: emptyPage(config) };
+}
+
+// ==================== FTL-02 承运商固定路线包月：演示数据与处理 ====================
+
+function demoMonthDay(offsetMonths: number, day: number): string {
+  return fmt(new Date(TODAY.getFullYear(), TODAY.getMonth() + offsetMonths, day), false);
+}
+
+/** 当月 yyyy-MM */
+function demoBillingMonth(offsetMonths = 0): string {
+  return demoMonthDay(offsetMonths, 1).slice(0, 7);
+}
+
+/**
+ * 包月协议样例：覆盖「含趟次 + 超趟单价」与「不限趟」两种计费形态，状态覆盖生效与已终止。
+ * 承运商/线路名称取演示口径真实名称，避免出现「承运商 undefined」这类空值格。
+ */
+const DEMO_ROUTE_MONTHLY: Array<Record<string, any>> = [
+  {
+    id: "RM2027001",
+    carrierId: "C3001",
+    carrierName: "武汉捷运物流有限公司",
+    transportLineId: "L307",
+    transportLineName: "武汉江岸-武昌",
+    tripsId: "T407",
+    tripsName: "江岸-武昌 08:00 班次",
+    periodStart: demoMonthDay(-6, 1),
+    periodEnd: demoMonthDay(6, 28),
+    monthlyAmount: 12000,
+    includedTrips: 2,
+    excessUnitPrice: 480,
+    settleDay: 5,
+    status: 1,
+    remark: "月结，含每月 2 趟，超出按 480 元/趟加收",
+    createTime: `${demoMonthDay(-6, 2)} 09:20:00`,
+  },
+  {
+    id: "RM2027002",
+    carrierId: "C3002",
+    carrierName: "湖北顺驰运输有限公司",
+    transportLineId: "L301",
+    transportLineName: "京沪干线",
+    tripsId: null,
+    tripsName: null,
+    periodStart: demoMonthDay(-3, 1),
+    periodEnd: demoMonthDay(9, 28),
+    monthlyAmount: 36000,
+    includedTrips: null,
+    excessUnitPrice: null,
+    settleDay: 8,
+    status: 1,
+    remark: "整条线路所有车次不限趟，月包干",
+    createTime: `${demoMonthDay(-3, 2)} 10:05:00`,
+  },
+  {
+    id: "RM2026009",
+    carrierId: "C3003",
+    carrierName: "鄂州安达货运部",
+    transportLineId: "L314",
+    transportLineName: "武汉枢纽-鄂州接驳",
+    tripsId: "T411",
+    tripsName: "鄂州接驳 14:00 班次",
+    periodStart: demoMonthDay(-9, 1),
+    periodEnd: demoMonthDay(-1, 28),
+    monthlyAmount: 6800,
+    includedTrips: 20,
+    excessUnitPrice: 320,
+    settleDay: 10,
+    status: 0,
+    terminateReason: "承运商线路调整，改走区域支线",
+    terminateTime: `${demoMonthDay(-1, 20)} 16:40:00`,
+    remark: "已终止，历史核销单保留",
+    createTime: `${demoMonthDay(-9, 3)} 08:30:00`,
+  },
+];
+
+/** 核销单样例：上月一张已确认，用于演示详情与结算入口 */
+const DEMO_ROUTE_BILLS: Array<Record<string, any>> = (() => {
+  const lastMonth = demoBillingMonth(-1);
+  const monthly = DEMO_ROUTE_MONTHLY[0];
+  return [
+    {
+      id: "RB2026010001",
+      billNo: `RTM${lastMonth.replace("-", "")}001`,
+      monthlyId: monthly.id,
+      carrierId: monthly.carrierId,
+      carrierName: monthly.carrierName,
+      transportLineId: monthly.transportLineId,
+      transportLineName: monthly.transportLineName,
+      billingMonth: lastMonth,
+      billingStart: `${lastMonth}-01`,
+      billingEnd: `${lastMonth}-28`,
+      monthlyAmount: 12000,
+      includedTrips: 2,
+      excessUnitPrice: 480,
+      tripCount: 3,
+      excessTrips: 1,
+      excessAmount: 480,
+      totalAmount: 12480,
+      status: 1,
+      confirmTime: `${demoMonthDay(-1, 28)} 11:15:00`,
+      remark: monthly.remark,
+      createTime: `${demoMonthDay(-1, 27)} 18:05:00`,
+    },
+  ];
+})();
+
+/** 核销单逐趟明细（键＝核销单 id） */
+const demoRouteBillDetails: Record<string, Array<Record<string, any>>> = {};
+
+/** 本期趟次样例：按协议趟次数量造已发车趟次（演示口径，不与配载方案联动） */
+function demoRouteTripRows(monthly: Record<string, any>, billingMonth: string): Array<Record<string, any>> {
+  const count = monthly.id === "RM2027002" ? 4 : 3;
+  const rows: Array<Record<string, any>> = [];
+  for (let i = 0; i < count; i += 1) {
+    const day = String(3 + i * 2).padStart(2, "0");
+    rows.push({
+      loadPlanId: `${monthly.id}-LP${i + 1}`,
+      planNo: `LP${billingMonth.replace("-", "")}${101 + i}`,
+      truckId: `T${501 + i}`,
+      departTime: `${billingMonth}-${day} 08:00:00`,
+      tripSeq: i + 1,
+    });
+  }
+  return rows;
+}
+
+/** 月度试算：超趟数＝max(0, 趟次−含趟次)，不限趟不产超趟费 */
+function demoRoutePreview(monthly: Record<string, any>, billingMonth: string): Record<string, any> {
+  const included = monthly.includedTrips ?? null;
+  const unitPrice = Number(monthly.excessUnitPrice ?? 0);
+  const monthlyAmount = Number(monthly.monthlyAmount ?? 0);
+  const baseTrips = demoRouteTripRows(monthly, billingMonth);
+  const excessTrips = included == null ? 0 : Math.max(0, baseTrips.length - included);
+  const excessAmount = Number((excessTrips * unitPrice).toFixed(2));
+  const trips = baseTrips.map((row, index) => {
+    const isExcess = included != null && index + 1 > included;
+    return { ...row, excessFlag: isExcess ? 1 : 0, amount: isExcess ? unitPrice.toFixed(2) : "0.00" };
+  });
+  const lastDay = new Date(Number(billingMonth.slice(0, 4)), Number(billingMonth.slice(5, 7)), 0).getDate();
+  return {
+    monthlyId: monthly.id,
+    carrierId: monthly.carrierId,
+    carrierName: monthly.carrierName,
+    transportLineId: monthly.transportLineId,
+    transportLineName: monthly.transportLineName,
+    tripsId: monthly.tripsId ?? null,
+    tripsName: monthly.tripsName ?? null,
+    billingMonth,
+    billingStart: `${billingMonth}-01`,
+    billingEnd: `${billingMonth}-${String(lastDay).padStart(2, "0")}`,
+    monthlyAmount,
+    includedTrips: included,
+    excessUnitPrice: monthly.excessUnitPrice ?? null,
+    tripCount: trips.length,
+    excessTrips,
+    excessAmount,
+    totalAmount: Number((monthlyAmount + excessAmount).toFixed(2)),
+    settledExcludedCount: 0,
+    trips,
+  };
+}
+
+/** MyBatis-Plus Page 形态（records/total/current/size/pages），与后端分页壳保持一致 */
+function mpPageShell(rows: Array<Record<string, any>>, config: any): Record<string, any> {
+  const params = config?.params ?? {};
+  const page = Number(params.page ?? 1) || 1;
+  const size = Number(params.pageSize ?? 10) || 10;
+  const start = (page - 1) * size;
+  return {
+    records: rows.slice(start, start + size),
+    total: rows.length,
+    size,
+    current: page,
+    pages: Math.max(1, Math.ceil(rows.length / size)),
+  };
+}
+
+function demoRouteMonthly(url: string, method: string, config: any): { data: any; persisted?: boolean } {
+  const BASE = "/api/manager/dispatch/carrier-route-monthly";
+  const path = url.split("?")[0];
+  const params = config?.params ?? {};
+
+  // 核销单分页（必须先于 /bill/{id} 详情匹配）
+  if (path.endsWith(`${BASE}/bill/page`)) {
+    let rows = DEMO_ROUTE_BILLS.slice();
+    if (params.carrierId) rows = rows.filter((row) => String(row.carrierId) === String(params.carrierId));
+    if (params.billingMonth) rows = rows.filter((row) => row.billingMonth === String(params.billingMonth));
+    if (params.monthlyId) rows = rows.filter((row) => String(row.monthlyId) === String(params.monthlyId));
+    if (params.status !== undefined && params.status !== null && params.status !== "") {
+      rows = rows.filter((row) => String(row.status) === String(params.status));
+    }
+    return { data: mpPageShell(rows, config) };
+  }
+
+  // 协议分页
+  if (path.endsWith(`${BASE}/page`)) {
+    let rows = DEMO_ROUTE_MONTHLY.slice();
+    if (params.carrierId) rows = rows.filter((row) => String(row.carrierId) === String(params.carrierId));
+    if (params.transportLineId) {
+      rows = rows.filter((row) => String(row.transportLineId) === String(params.transportLineId));
+    }
+    if (params.status !== undefined && params.status !== null && params.status !== "") {
+      rows = rows.filter((row) => String(row.status) === String(params.status));
+    }
+    if (params.keyword) {
+      const keyword = String(params.keyword);
+      rows = rows.filter((row) =>
+        [row.carrierName, row.transportLineName, row.tripsName, row.remark].some((value) =>
+          String(value ?? "").includes(keyword)
+        )
+      );
+    }
+    return { data: mpPageShell(rows, config) };
+  }
+
+  // 新增 / 编辑协议
+  if (path.endsWith(`${BASE}/save`) && method === "post") {
+    const payload = bodyOf(config) ?? {};
+    const id = String(payload.id ?? `RM${Date.now()}`);
+    const exists = DEMO_ROUTE_MONTHLY.find((row) => String(row.id) === id);
+    const record: Record<string, any> = {
+      id,
+      carrierId: payload.carrierId,
+      carrierName: payload.carrierName ?? exists?.carrierName ?? `承运商 ${payload.carrierId}`,
+      transportLineId: payload.transportLineId,
+      transportLineName: payload.transportLineName ?? exists?.transportLineName ?? `线路 ${payload.transportLineId}`,
+      tripsId: payload.tripsId ?? null,
+      tripsName: payload.tripsName ?? null,
+      periodStart: payload.periodStart,
+      periodEnd: payload.periodEnd,
+      monthlyAmount: Number(payload.monthlyAmount ?? 0),
+      includedTrips: payload.includedTrips ?? null,
+      excessUnitPrice: payload.includedTrips ? payload.excessUnitPrice ?? null : null,
+      settleDay: payload.settleDay ?? null,
+      status: exists?.status ?? 1,
+      terminateReason: exists?.terminateReason ?? null,
+      terminateTime: exists?.terminateTime ?? null,
+      remark: payload.remark ?? "",
+      createTime: exists?.createTime ?? fmt(new Date()),
+    };
+    if (exists) {
+      DEMO_ROUTE_MONTHLY.splice(DEMO_ROUTE_MONTHLY.indexOf(exists), 1, record);
+    } else {
+      DEMO_ROUTE_MONTHLY.unshift(record);
+    }
+    return { data: record, persisted: true };
+  }
+
+  // 终止协议
+  const terminateMatch = path.match(/carrier-route-monthly\/([^/]+)\/terminate$/);
+  if (terminateMatch && method === "post") {
+    const monthly = DEMO_ROUTE_MONTHLY.find((row) => String(row.id) === terminateMatch[1]);
+    if (monthly) {
+      monthly.status = 0;
+      monthly.terminateReason = String(params.reason ?? "演示环境终止");
+      monthly.terminateTime = fmt(new Date());
+    }
+    return { data: Boolean(monthly), persisted: true };
+  }
+
+  // 月度试算
+  const previewMatch = path.match(/carrier-route-monthly\/([^/]+)\/bill-preview$/);
+  if (previewMatch && method === "get") {
+    const monthly = DEMO_ROUTE_MONTHLY.find((row) => String(row.id) === previewMatch[1]);
+    if (!monthly) {
+      return { data: null };
+    }
+    return { data: demoRoutePreview(monthly, String(params.billingMonth ?? demoBillingMonth())) };
+  }
+
+  // 出核销单
+  const generateMatch = path.match(/carrier-route-monthly\/([^/]+)\/bill$/);
+  if (generateMatch && method === "post") {
+    const monthly = DEMO_ROUTE_MONTHLY.find((row) => String(row.id) === generateMatch[1]);
+    if (!monthly) {
+      return { data: null };
+    }
+    const billingMonth = String(params.billingMonth ?? demoBillingMonth());
+    const preview = demoRoutePreview(monthly, billingMonth);
+    const seq = String(DEMO_ROUTE_BILLS.length + 1).padStart(3, "0");
+    const bill: Record<string, any> = {
+      id: `RB${Date.now()}`,
+      billNo: `RTM${billingMonth.replace("-", "")}${seq}`,
+      monthlyId: monthly.id,
+      carrierId: monthly.carrierId,
+      carrierName: monthly.carrierName,
+      transportLineId: monthly.transportLineId,
+      transportLineName: monthly.transportLineName,
+      billingMonth,
+      billingStart: preview.billingStart,
+      billingEnd: preview.billingEnd,
+      monthlyAmount: preview.monthlyAmount,
+      includedTrips: preview.includedTrips,
+      excessUnitPrice: preview.excessUnitPrice,
+      tripCount: preview.tripCount,
+      excessTrips: preview.excessTrips,
+      excessAmount: preview.excessAmount,
+      totalAmount: preview.totalAmount,
+      status: 0,
+      remark: monthly.remark,
+      createTime: fmt(new Date()),
+    };
+    DEMO_ROUTE_BILLS.unshift(bill);
+    demoRouteBillDetails[bill.id] = preview.trips;
+    return { data: bill, persisted: true };
+  }
+
+  // 核销单状态流转：确认 / 登记结算 / 作废
+  const billActionMatch = path.match(/carrier-route-monthly\/bill\/([^/]+)\/(confirm|settle|void)$/);
+  if (billActionMatch && method === "post") {
+    const bill = DEMO_ROUTE_BILLS.find((row) => String(row.id) === billActionMatch[1]);
+    if (!bill) {
+      return { data: false };
+    }
+    if (billActionMatch[2] === "confirm") {
+      bill.status = 1;
+      bill.confirmTime = fmt(new Date());
+    } else if (billActionMatch[2] === "settle") {
+      bill.status = 2;
+      bill.settleTime = fmt(new Date());
+    } else {
+      bill.status = 3;
+      bill.voidReason = String(params.reason ?? "演示环境作废");
+      bill.voidTime = fmt(new Date());
+      delete demoRouteBillDetails[bill.id];
+    }
+    return { data: true, persisted: true };
+  }
+
+  // 核销单详情（含逐趟明细）
+  const billDetailMatch = path.match(/carrier-route-monthly\/bill\/([^/]+)$/);
+  if (billDetailMatch && method === "get") {
+    const bill = DEMO_ROUTE_BILLS.find((row) => String(row.id) === billDetailMatch[1]) ?? DEMO_ROUTE_BILLS[0];
+    if (!bill) {
+      return { data: { bill: null, details: [] } };
+    }
+    const details =
+      demoRouteBillDetails[bill.id] ??
+      demoRoutePreview(
+        DEMO_ROUTE_MONTHLY.find((row) => String(row.id) === String(bill.monthlyId)) ?? DEMO_ROUTE_MONTHLY[0],
+        String(bill.billingMonth),
+      ).trips;
+    return { data: { bill, details } };
+  }
+
+  return { data: null };
 }
