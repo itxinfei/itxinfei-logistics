@@ -1,1 +1,0 @@
-import{Q as e,W as t,lt as n,ws as r,zo as i}from"./index.C7PMHa-e.js";var a=992;function o(){let o=t(),{width:s}=e(),c=i(()=>s.value>=768),l=i(()=>s.value>=a);return r(()=>{let e=c.value?n.DESKTOP:n.MOBILE;o.toggleDevice(e),l.value?o.openSidebar():o.closeSidebar()}),{isDesktop:c}}function s(){let{width:t}=e();return i(()=>t.value<768)}export{o as n,s as t};

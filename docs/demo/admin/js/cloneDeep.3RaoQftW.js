@@ -1,0 +1,1 @@
+import{t}from"./_baseClone.Bi6mjsUf.js";function e(e){return t(e,5)}export{e as t};
