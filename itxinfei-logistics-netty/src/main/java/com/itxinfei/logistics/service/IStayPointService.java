@@ -33,4 +33,16 @@ public interface IStayPointService extends IService<StayPoint> {
      * @param end     结束时间（可空=不限）
      */
     List<StayPoint> listByTruck(String truckId, LocalDateTime start, LocalDateTime end);
+
+    /**
+     * 按订单号查询停留点（升序，逻辑删除已由插件过滤）。
+     *
+     * <p>订单号来自 work 任务→运单→{@code oms_order.order_no} 的解析结果，
+     * 落库在 {@code related_order_id}；供 112 轨迹聚合按订单串起「装/卸两次停留」。</p>
+     *
+     * @param orderNo 订单号（精确匹配）
+     * @param start   起始时间（可空=不限）
+     * @param end     结束时间（可空=不限）
+     */
+    List<StayPoint> listByOrderNo(String orderNo, LocalDateTime start, LocalDateTime end);
 }

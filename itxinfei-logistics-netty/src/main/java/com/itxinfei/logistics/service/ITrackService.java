@@ -31,6 +31,13 @@ public interface ITrackService {
      */
     List<StayPoint> listStays(String truckId, LocalDateTime start, LocalDateTime end);
 
+    /**
+     * 按订单号查停留点（升序）。
+     *
+     * @param orderNo 订单号（{@code oms_order.order_no}）
+     */
+    List<StayPoint> listStaysByOrderNo(String orderNo, LocalDateTime start, LocalDateTime end);
+
     /** 停留点详情；不存在返回 null（多租户条件由插件自动追加） */
     StayPoint getStayDetail(Long id);
 }

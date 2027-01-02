@@ -6,6 +6,7 @@ import com.itxinfei.logistics.client.StayLoadContextClient;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.context.TenantResolver;
 import com.itxinfei.logistics.common.gps.StayContextSelector;
+import com.itxinfei.logistics.common.gps.StayLoadCandidate;
 import com.itxinfei.logistics.common.gps.StayPointCandidate;
 import com.itxinfei.logistics.common.gps.StayTypeEnum;
 import com.itxinfei.logistics.common.gps.StayTypeClassifier;
@@ -123,6 +124,23 @@ public class StayPointServiceImpl extends ServiceImpl<StayPointMapper, StayPoint
         return list(wrapper);
     }
 
+    @Override
+    public List<StayPoint> listByOrderNo(String orderNo, LocalDateTime start, LocalDateTime end) {
+        if (orderNo == null || orderNo.isBlank()) {
+            return List.of();
+        }
+        LambdaQueryWrapper<StayPoint> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(StayPoint::getRelatedOrderId, orderNo.trim());
+        if (start != null) {
+            wrapper.ge(StayPoint::getStartTime, start);
+        }
+        if (end != null) {
+            wrapper.le(StayPoint::getStartTime, end);
+        }
+        wrapper.orderByAsc(StayPoint::getStartTime);
+        return list(wrapper);
+    }
+
     /** 首次插入：构造实体 + 分类；唯一键冲突时转为刷新既有行 */
     private void insertIgnoreDuplicate(StayPointCandidate candidate) {
         StayPoint entity = buildEntity(candidate);
@@ -136,7 +154,7 @@ public class StayPointServiceImpl extends ServiceImpl<StayPointMapper, StayPoint
         }
     }
 
-    /** 刷新既有停留行的滚动字段（end_time/时长/类型），按唯一键定位 */
+    /** 刷新既有停留行的滚动字段（end_time/时长/类型/订单归属），按唯一键定位 */
     private void refreshExisting(StayPointCandidate candidate) {
         StayPoint existing = findByKey(candidate.truckId(), candidate.startTime());
         if (existing == null) {
@@ -144,12 +162,16 @@ public class StayPointServiceImpl extends ServiceImpl<StayPointMapper, StayPoint
             save(buildEntity(candidate));
             return;
         }
-        StayTypeClassifier.Result result = classify(candidate);
+        Classification classification = resolveClassification(candidate);
         Long duration = StayTypeClassifier.durationSeconds(candidate);
         existing.setEndTime(candidate.endTime());
         existing.setDurationSeconds(duration == null ? null : duration.intValue());
-        existing.setStayType(result.type().name());
-        existing.setInferenceRule(result.ruleCode());
+        existing.setStayType(classification.result().type().name());
+        existing.setInferenceRule(classification.result().ruleCode());
+        // 首次落库时跨域上下文还没就绪（任务锚点未回填）会留空，这里补一次
+        if (existing.getRelatedOrderId() == null && classification.orderNo() != null) {
+            existing.setRelatedOrderId(classification.orderNo());
+        }
         updateById(existing);
     }
 
@@ -172,29 +194,39 @@ public class StayPointServiceImpl extends ServiceImpl<StayPointMapper, StayPoint
         entity.setDurationSeconds(duration == null ? null : duration.intValue());
         entity.setCenterLng(candidate.centerLng());
         entity.setCenterLat(candidate.centerLat());
-        StayTypeClassifier.Result result = classify(candidate);
-        entity.setStayType(result.type().name());
-        entity.setInferenceRule(result.ruleCode());
+        Classification classification = resolveClassification(candidate);
+        entity.setStayType(classification.result().type().name());
+        entity.setInferenceRule(classification.result().ruleCode());
+        entity.setRelatedOrderId(classification.orderNo());
         // manual_override/deleted 走 DB 默认值（MP 不写 null 列）
         return entity;
     }
 
+    /** 一次定性同时拿到类型与订单归属，避免同一窗口重复打 work */
+    private record Classification(StayTypeClassifier.Result result, String orderNo) {
+    }
+
     /**
-     * 定性：接入跨域上下文（M7 第二批）——work 任务时间锚点推导装/卸相位，auth 网点坐标判覆盖。
+     * 定性：接入跨域上下文（M7 第二批）——work 任务时间锚点推导装/卸相位，auth 网点坐标判覆盖；
+     * 同时按「最近候选」取订单号回填 related_order_id（M7 收尾）。
      *
      * <p>取数失败（work/auth 不可用、租户缺失、车辆ID非法）一律退回无上下文判定，
-     * 只可能少判 LOADING/UNLOADING/POSSIBLE_LOAD，不会让停留落库失败。</p>
+     * 只可能少判 LOADING/UNLOADING/POSSIBLE_LOAD 且订单号留空，不会让停留落库失败。</p>
      */
-    private StayTypeClassifier.Result classify(StayPointCandidate candidate) {
+    private Classification resolveClassification(StayPointCandidate candidate) {
         StayLoadContextClient.WindowContext context = fetchContext(candidate);
+        List<StayLoadCandidate> candidates =
+                context == null ? List.of() : context.candidates();
+        String orderNo = StayContextSelector.selectOrderNo(
+                candidates, candidate.centerLng(), candidate.centerLat());
         if (context == null) {
-            return StayTypeClassifier.classify(candidate, null, null);
+            return new Classification(StayTypeClassifier.classify(candidate, null, null), orderNo);
         }
         StayTypeClassifier.LoadContext load = StayContextSelector.select(
-                context.candidates(), candidate.centerLng(), candidate.centerLat());
+                candidates, candidate.centerLng(), candidate.centerLat());
         StayTypeClassifier.StationContext station =
                 new StayTypeClassifier.StationContext(context.nearStation());
-        return StayTypeClassifier.classify(candidate, load, station);
+        return new Classification(StayTypeClassifier.classify(candidate, load, station), orderNo);
     }
 
     /** 取跨域上下文；车辆ID非数字时返回 null（历史脏数据不阻断） */

@@ -21,11 +21,18 @@ public record StayLoadWindowResult(String start, String end,
     /**
      * 一条装/卸候选。
      *
-     * @param phase  相位：PICKUP / DELIVERY
-     * @param taskId 来源运输任务ID
-     * @param lng    该相位地址经度（WGS84）；缺坐标时为 null
-     * @param lat    该相位地址纬度（WGS84）；缺坐标时为 null
+     * @param phase   相位：PICKUP / DELIVERY
+     * @param taskId  来源运输任务ID
+     * @param lng     该相位地址经度（WGS84）；缺坐标时为 null
+     * @param lat     该相位地址纬度（WGS84）；缺坐标时为 null
+     * @param orderNo 该任务归属订单号（{@code oms_order.order_no}）；任务未挂运单时为 null
+     *                （供写入侧回填 related_order_id，该列存订单号字符串）
      */
-    public record Candidate(String phase, Long taskId, Double lng, Double lat) {
+    public record Candidate(String phase, Long taskId, Double lng, Double lat, String orderNo) {
+
+        /** 兼容旧口径（无订单解析）：等价于 orderNo=null */
+        public Candidate(String phase, Long taskId, Double lng, Double lat) {
+            this(phase, taskId, lng, lat, null);
+        }
     }
 }

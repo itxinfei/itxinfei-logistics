@@ -79,4 +79,34 @@ public interface TaskTransportMapper extends BaseMapper<TaskTransport> {
                                           @Param("truckId") Long truckId,
                                           @Param("from") LocalDateTime from,
                                           @Param("to") LocalDateTime to);
+
+    /**
+     * 批量解析运输任务归属的订单号（《93》M7 收尾：停留点回填 related_order_id 的取数口径）。
+     *
+     * <p><b>链路</b>：{@code work_task_transport} --(work_transport_order_task)--> {@code work_transport_order}
+     * --(order_id)--> {@code oms_order.order_no}。之所以落到订单号而不是订单主键：
+     * 停留点表 {@code related_order_id} 列是 VARCHAR(32)，语义就是「关联订单号」
+     * （见建表 SQL 注释），前端按订单号检索。</p>
+     *
+     * <p><b>为什么放 TaskTransportMapper</b>：跨模块只读 join 且要自带租户条件
+     * （调用方是系统态，没有网关注入的租户头），与 {@link #selectStayAnchors} 同口径。
+     * 不做 {@code @InterceptorIgnore}：显式拼 tenant_id，不走插件更可控。</p>
+     *
+     * @param tenantId 租户ID
+     * @param taskIds  运输任务ID集合（非空）
+     * @return 二元素数组列表：{@code [0]=task_id(Long), [1]=order_no(String)}；
+     *         无命中的任务不出现在结果里（一个任务挂多张运单时取首行）
+     */
+    @Select("<script>"
+            + "SELECT tt.task_id AS task_id, o.order_no AS order_no "
+            + "FROM work_transport_order_task tt "
+            + "JOIN work_transport_order wo ON wo.id = tt.transport_order_id "
+            + "AND wo.deleted = 0 AND wo.tenant_id = #{tenantId} "
+            + "JOIN oms_order o ON o.id = wo.order_id "
+            + "AND o.deleted = 0 AND o.tenant_id = #{tenantId} "
+            + "WHERE tt.tenant_id = #{tenantId} AND tt.deleted = 0 AND tt.task_id IN "
+            + "<foreach collection='taskIds' item='id' open='(' separator=',' close=')'>#{id}</foreach>"
+            + "</script>")
+    List<Object[]> selectOrderNosByTaskIds(@Param("tenantId") Long tenantId,
+                                           @Param("taskIds") java.util.Collection<Long> taskIds);
 }

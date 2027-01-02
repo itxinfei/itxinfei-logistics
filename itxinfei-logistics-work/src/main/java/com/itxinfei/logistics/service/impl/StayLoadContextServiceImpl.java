@@ -15,7 +15,9 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 停留点装卸货上下文服务实现（《93》§SPEC-3.6 / M7 第二批）。
@@ -24,6 +26,9 @@ import java.util.List;
  * 卸货锚点取 {@code actual_delivery_time ?? plan_delivery_time}；落在窗口内即产出一条候选。
  * 这里<b>只给候选、不卡距离</b>——「够不够近」由 common 的 {@code StayContextSelector} 挑选后
  * 交给分类器的 500m 半径判定，两处口径不重复。</p>
+ *
+ * <p><b>订单号（M7 收尾）</b>：候选额外带 {@code orderNo}（任务→运单→{@code oms_order.order_no}），
+ * 供写入侧回填 {@code related_order_id}，让停留点可按订单检索（112 轨迹聚合的直接输入）。</p>
  *
  * <p><b>为什么按租户显式过滤</b>：调用方是系统态（netty 消费者线程 / base 定时任务），
  * 既没有登录态也没有网关注入的租户头，SQL 必须自带租户条件，否则回落 0 恒查空。</p>
@@ -90,15 +95,51 @@ public class StayLoadContextServiceImpl implements IStayLoadContextService {
         }
         List<TaskTransport> tasks = taskTransportMapper.selectStayAnchors(
                 query.tenantId(), query.truckId(), from, to);
+        Map<Long, String> orderNos = resolveOrderNos(query.tenantId(), tasks);
         List<double[]> stations = loadStations();
 
         List<StayLoadWindowResult> results = new ArrayList<>(parsed.size());
         for (ParsedWindow window : parsed) {
             results.add(new StayLoadWindowResult(window.rawStart, window.rawEnd,
                     nearStation(stations, window.centerLng, window.centerLat),
-                    deriveCandidates(tasks, window.start, window.end)));
+                    deriveCandidates(tasks, orderNos, window.start, window.end)));
         }
         return results;
+    }
+
+    /**
+     * 批量解析任务→订单号（一次查询供本次全部窗口复用，不逐窗口打库）。
+     *
+     * <p>解析不到的任务在 map 里缺席，候选的 {@code orderNo} 自然是 null——
+     * 「拿不到」与「没有」都不阻断停留识别。</p>
+     */
+    private Map<Long, String> resolveOrderNos(Long tenantId, List<TaskTransport> tasks) {
+        if (tasks == null || tasks.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Long> taskIds = tasks.stream().map(TaskTransport::getId)
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        if (taskIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, String> links = new java.util.HashMap<>();
+        try {
+            List<Object[]> rows = taskTransportMapper.selectOrderNosByTaskIds(tenantId, taskIds);
+            if (rows != null) {
+                for (Object[] row : rows) {
+                    if (row == null || row.length < 2 || row[0] == null || row[1] == null) {
+                        continue;
+                    }
+                    // 一个任务挂多张运单时取首行：按订单检索是"命中任一即算"
+                    links.putIfAbsent(((Number) row[0]).longValue(), String.valueOf(row[1]));
+                }
+            }
+        } catch (Exception e) {
+            // 订单归属是增强项：查失败只当"未解析"，不影响相位判定与停留落库
+            log.warn("[停留上下文] 任务→订单解析失败，本次候选不带订单号: tenantId={}, err={}",
+                    tenantId, e.getMessage());
+        }
+        return links;
     }
 
     /** 解析后的窗口（rawStart/rawEnd 原样回显） */
@@ -112,21 +153,24 @@ public class StayLoadContextServiceImpl implements IStayLoadContextService {
      * <p>规格字面写「PICKUP/DELIVERED 状态订单」，实际 work 状态机无这两个值，
      * 故改用时间锚点推导相位（已在《93》§SPEC-3.6 记注偏差）。</p>
      */
-    private List<Candidate> deriveCandidates(List<TaskTransport> tasks,
+    private List<Candidate> deriveCandidates(List<TaskTransport> tasks, Map<Long, String> orderNos,
                                              LocalDateTime start, LocalDateTime end) {
         List<Candidate> candidates = new ArrayList<>();
         for (TaskTransport task : tasks) {
+            String orderNo = task.getId() == null ? null : orderNos.get(task.getId());
             LocalDateTime pickupAnchor = task.getActualPickUpTime() != null
                     ? task.getActualPickUpTime() : task.getPlanPickUpTime();
             if (within(pickupAnchor, start, end)) {
                 candidates.add(new Candidate(PHASE_PICKUP, task.getId(),
-                        doubleValue(task.getPickupLongitude()), doubleValue(task.getPickupLatitude())));
+                        doubleValue(task.getPickupLongitude()), doubleValue(task.getPickupLatitude()),
+                        orderNo));
             }
             LocalDateTime deliveryAnchor = task.getActualDeliveryTime() != null
                     ? task.getActualDeliveryTime() : task.getPlanDeliveryTime();
             if (within(deliveryAnchor, start, end)) {
                 candidates.add(new Candidate(PHASE_DELIVERY, task.getId(),
-                        doubleValue(task.getDeliverLongitude()), doubleValue(task.getDeliverLatitude())));
+                        doubleValue(task.getDeliverLongitude()), doubleValue(task.getDeliverLatitude()),
+                        orderNo));
             }
         }
         return candidates;

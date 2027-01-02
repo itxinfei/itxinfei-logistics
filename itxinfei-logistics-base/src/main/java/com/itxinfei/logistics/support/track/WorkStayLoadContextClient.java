@@ -174,7 +174,8 @@ public class WorkStayLoadContextClient {
                     }
                     list.add(new StayLoadCandidate(candidate.getString("phase"), candidate.getLong("taskId"),
                             candidate.getDouble("lng") == null ? Double.NaN : candidate.getDouble("lng"),
-                            candidate.getDouble("lat") == null ? Double.NaN : candidate.getDouble("lat")));
+                            candidate.getDouble("lat") == null ? Double.NaN : candidate.getDouble("lat"),
+                            candidate.getString("orderNo")));
                 }
             }
             contexts.add(new WindowContext(list, nearStation));

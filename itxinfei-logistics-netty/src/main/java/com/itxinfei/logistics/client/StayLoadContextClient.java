@@ -188,7 +188,8 @@ public class StayLoadContextClient {
                 }
                 list.add(new StayLoadCandidate(item.getString("phase"), item.getLong("taskId"),
                         item.getDouble("lng") == null ? Double.NaN : item.getDouble("lng"),
-                        item.getDouble("lat") == null ? Double.NaN : item.getDouble("lat")));
+                        item.getDouble("lat") == null ? Double.NaN : item.getDouble("lat"),
+                        item.getString("orderNo")));
             }
         }
         return new WindowContext(list, nearStation);

@@ -19,6 +19,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -166,5 +167,43 @@ class StayLoadContextServiceImplTest {
         verify(mapper).selectStayAnchors(eq(TENANT_ID), eq(TRUCK_ID), from.capture(), to.capture());
         assertEquals(LocalDateTime.of(2027, 1, 1, 10, 0), from.getValue());
         assertEquals(LocalDateTime.of(2027, 1, 1, 15, 0), to.getValue());
+    }
+
+    @Test
+    @DisplayName("候选携带任务归属订单号（任务→运单→oms_order.order_no）")
+    void candidateCarriesOrderNo() {
+        TaskTransport task = task(21L);
+        task.setPlanPickUpTime(LocalDateTime.of(2027, 1, 1, 10, 30));
+        task.setPickupLongitude(BigDecimal.valueOf(116.0));
+        task.setPickupLatitude(BigDecimal.valueOf(39.0));
+        when(mapper.selectStayAnchors(any(), any(), any(), any())).thenReturn(List.of(task));
+        when(mapper.selectOrderNosByTaskIds(eq(TENANT_ID), any()))
+                .thenReturn(Collections.singletonList(new Object[]{21L, "DEMO-ORD-1"}));
+        when(orgFeign.list(any(), any(), any(), any(), any())).thenReturn(Collections.emptyList());
+
+        List<StayLoadWindowResult> results = service.loadContext(
+                query(LocalDateTime.of(2027, 1, 1, 10, 0), LocalDateTime.of(2027, 1, 1, 11, 0), 116.0, 39.0));
+
+        assertEquals(1, results.get(0).candidates().size());
+        assertEquals("DEMO-ORD-1", results.get(0).candidates().get(0).orderNo());
+    }
+
+    @Test
+    @DisplayName("任务→订单解析失败 → 候选照常产出、订单号为 null（增强项降级）")
+    void orderResolveFailureDoesNotBlockCandidates() {
+        TaskTransport task = task(22L);
+        task.setPlanPickUpTime(LocalDateTime.of(2027, 1, 1, 10, 30));
+        task.setPickupLongitude(BigDecimal.valueOf(116.0));
+        task.setPickupLatitude(BigDecimal.valueOf(39.0));
+        when(mapper.selectStayAnchors(any(), any(), any(), any())).thenReturn(List.of(task));
+        when(mapper.selectOrderNosByTaskIds(eq(TENANT_ID), any()))
+                .thenThrow(new RuntimeException("db down"));
+        when(orgFeign.list(any(), any(), any(), any(), any())).thenReturn(Collections.emptyList());
+
+        List<StayLoadWindowResult> results = service.loadContext(
+                query(LocalDateTime.of(2027, 1, 1, 10, 0), LocalDateTime.of(2027, 1, 1, 11, 0), 116.0, 39.0));
+
+        assertEquals(1, results.get(0).candidates().size());
+        assertNull(results.get(0).candidates().get(0).orderNo());
     }
 }

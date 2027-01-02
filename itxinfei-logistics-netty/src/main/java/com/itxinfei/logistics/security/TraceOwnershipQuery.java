@@ -74,6 +74,31 @@ public class TraceOwnershipQuery {
     }
 
     /**
+     * 解析订单归属的 member_id（按订单号查停留点/轨迹时的客户判权）。
+     *
+     * <p>口径：{@code oms_order.order_no}（同租户、未删除）。订单号不存在时返回 null，
+     * 调用方从严拒绝——与 {@link #listTaskOwners}「查不到链路就不放行」一致。</p>
+     *
+     * @return 下单会员 member_id；查不到返回 null
+     */
+    public Long resolveOrderOwner(Long tenantId, String orderNo) {
+        if (tenantId == null || orderNo == null || orderNo.isBlank()) {
+            return null;
+        }
+        String sql = "SELECT o.member_id FROM oms_order o "
+                + "WHERE o.order_no = ? AND o.tenant_id = ? AND o.deleted = 0 LIMIT 1";
+        try {
+            List<Long> ids = jdbcTemplate.query(sql,
+                    (rs, rowNum) -> rs.getObject("member_id", Long.class),
+                    orderNo.trim(), tenantId);
+            return ids.isEmpty() ? null : ids.get(0);
+        } catch (Exception e) {
+            log.warn("[轨迹归属] 解析订单[{}]归属失败，按拒绝处理", orderNo, e);
+            return null;
+        }
+    }
+
+    /**
      * 解析当前登录用户在会员侧的 member_id（客户端角色判归属用）。
      *
      * <p>口径：{@code sys_user.mobile = member_info.phone}（同租户、未删除）。

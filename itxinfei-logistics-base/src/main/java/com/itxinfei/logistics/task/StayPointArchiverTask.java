@@ -79,7 +79,7 @@ public class StayPointArchiverTask {
                 (id, tenant_id, truck_id, plate, start_time, end_time, duration_seconds,
                  center_lat, center_lng, stay_type, related_order_id, related_station_id,
                  inference_rule, manual_override, deleted, create_time, update_time)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, 0, 0, NOW(), NOW())
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, 0, NOW(), NOW())
             ON DUPLICATE KEY UPDATE
                 end_time = IF(manual_override = 1, end_time, VALUES(end_time)),
                 duration_seconds = IF(manual_override = 1, duration_seconds, VALUES(duration_seconds)),
@@ -87,6 +87,9 @@ public class StayPointArchiverTask {
                 inference_rule = IF(manual_override = 1, inference_rule, VALUES(inference_rule)),
                 center_lat = IF(manual_override = 1, center_lat, VALUES(center_lat)),
                 center_lng = IF(manual_override = 1, center_lng, VALUES(center_lng)),
+                -- 订单归属是增强项：只在「未被人工标注且此前为空」时补写，不覆盖既有值
+                related_order_id = IF(manual_override = 1 OR related_order_id IS NOT NULL,
+                        related_order_id, VALUES(related_order_id)),
                 update_time = NOW()
             """;
 
@@ -255,16 +258,19 @@ public class StayPointArchiverTask {
         StayPointCandidate candidate = new StayPointCandidate(
                 String.valueOf(truckId), span.plate == null ? "" : span.plate,
                 span.start, span.end, span.centerLng, span.centerLat, faults);
-        // 与在线识别同一口径：候选选最近的，覆盖标记来自 work 代查的 auth 网点坐标
+        // 与在线识别同一口径：候选选最近的，覆盖标记来自 work 代查的 auth 网点坐标；
+        // 订单号取同一条最近候选（M7 收尾），写进 related_order_id 供按订单检索
         StayTypeClassifier.LoadContext load = context == null ? null
                 : StayContextSelector.select(context.candidates(), span.centerLng, span.centerLat);
         StayTypeClassifier.StationContext station = context == null ? null
                 : new StayTypeClassifier.StationContext(context.nearStation());
         StayTypeClassifier.Result result = StayTypeClassifier.classify(candidate, load, station);
+        String orderNo = context == null ? null
+                : StayContextSelector.selectOrderNo(context.candidates(), span.centerLng, span.centerLat);
         jdbcTemplate.update(SQL_UPSERT,
                 IdWorker.getId(), tenantId, String.valueOf(truckId), span.plate == null ? "" : span.plate,
                 span.start, span.end, durationSeconds,
-                span.centerLat, span.centerLng, result.type().name(), result.ruleCode());
+                span.centerLat, span.centerLng, result.type().name(), orderNo, result.ruleCode());
     }
 
     /** 目标日内有轨迹的车辆清单（tenantId + truckId） */

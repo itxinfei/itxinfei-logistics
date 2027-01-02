@@ -10,20 +10,33 @@ package com.itxinfei.logistics.common.gps;
  *
  * <p>phase 取值与 {@link StayTypeClassifier} 的判定词表对齐：{@code PICKUP} / {@code DELIVERY}。</p>
  *
- * @param phase  相位：{@link #PHASE_PICKUP}（去装货/装货中）或 {@link #PHASE_DELIVERY}（去卸货/已送达）
- * @param taskId 来源运输任务ID（仅用于排查与日志，可为 null）
- * @param lng    该相位地址经度（WGS84）
- * @param lat    该相位地址纬度（WGS84）
+ * @param phase   相位：{@link #PHASE_PICKUP}（去装货/装货中）或 {@link #PHASE_DELIVERY}（去卸货/已送达）
+ * @param taskId  来源运输任务ID（仅用于排查与日志，可为 null）
+ * @param lng     该相位地址经度（WGS84）
+ * @param lat     该相位地址纬度（WGS84）
+ * @param orderNo 该任务归属的订单号（work 由 任务→运单→订单 解析 {@code oms_order.order_no}；
+ *                解析不到为 null，供写入侧回填 iot_track_stay_point.related_order_id——
+ *                该列口径是订单号字符串而非数字主键，见 DDL 注释）
  * @author itxinfei（心飞为你飞）
  * @since 2027-01-01
  */
-public record StayLoadCandidate(String phase, Long taskId, double lng, double lat) {
+public record StayLoadCandidate(String phase, Long taskId, double lng, double lat, String orderNo) {
 
     /** 装货相位（classifier 判定词：PICKUP / 揽收 → LOADING） */
     public static final String PHASE_PICKUP = "PICKUP";
 
     /** 卸货相位（classifier 判定词：DELIVERY / DELIVERED / 签收 → UNLOADING） */
     public static final String PHASE_DELIVERY = "DELIVERY";
+
+    /**
+     * 兼容旧口径的四参构造（订单未解析时）。
+     *
+     * <p>保留它而不是给所有调用点补第五个参数：跨域数据是增强项，
+     * 拿不到订单号的场景（老版本消费端、离线纯本地判定）仍应能产出候选。</p>
+     */
+    public StayLoadCandidate(String phase, Long taskId, double lng, double lat) {
+        this(phase, taskId, lng, lat, null);
+    }
 
     /** 是否有可用于距离判定的坐标 */
     public boolean hasCoordinate() {

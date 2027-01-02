@@ -96,6 +96,11 @@ public class TrackServiceImpl implements ITrackService {
     }
 
     @Override
+    public List<StayPoint> listStaysByOrderNo(String orderNo, LocalDateTime start, LocalDateTime end) {
+        return stayPointService.listByOrderNo(orderNo, start, end);
+    }
+
+    @Override
     public StayPoint getStayDetail(Long id) {
         if (id == null) {
             return null;

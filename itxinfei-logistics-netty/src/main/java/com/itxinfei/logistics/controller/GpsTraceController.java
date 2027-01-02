@@ -416,6 +416,57 @@ public class GpsTraceController {
     }
 
     /**
+     * 按订单查停留点（《93》§SPEC-3.7 / M7 收尾，供 112 轨迹聚合直接接）：
+     * 返回该订单关联的装/卸停留点（升序），订单号来自 work 任务→运单→oms_order.order_no 解析。
+     *
+     * <p><b>归属门控</b>：管理端放行；客户仅限本人会员下的订单
+     * （订单.member_id == 当前登录用户 member_id，与 checkTaskOwnership 同口径）；
+     * 司机/快递员及其他角色拒绝——他们没有订单维度身份。</p>
+     *
+     * @param orderNo   订单号（oms_order.order_no）
+     * @param startTime 起始时间（停留开始时间 ≥ 该值，可空=不限）
+     * @param endTime   结束时间（停留开始时间 ≤ 该值，可空=不限）
+     */
+    @Operation(summary = "按订单查停留点")
+    @GetMapping("/staysByOrder")
+    public Result staysByOrder(@RequestParam("orderNo") String orderNo,
+                               @RequestParam(value = "startTime", required = false) String startTime,
+                               @RequestParam(value = "endTime", required = false) String endTime) {
+        if (StringUtils.isBlank(orderNo)) {
+            return Result.error(400, "orderNo不能为空");
+        }
+        String normalized = orderNo.trim();
+        Result denied = checkOrderOwnership(normalized);
+        if (denied != null) {
+            return denied;
+        }
+        TimeWindow window = parseWindow(startTime, endTime);
+        if (window.error != null) {
+            return Result.error(400, window.error);
+        }
+        return Result.ok().put("data",
+                trackService.listStaysByOrderNo(normalized, window.start, window.end));
+    }
+
+    /**
+     * 判定订单是否归属当前登录用户（C4 Step 2.1 的订单维度延伸）。
+     */
+    private Result checkOrderOwnership(String orderNo) {
+        if (DataScopeGuard.isAdmin()) {
+            return null;
+        }
+        if (!DataScopeGuard.hasRole(DataScopeGuard.CUSTOMER)) {
+            return DataScopeGuard.deny("当前角色不能按订单查询停留点");
+        }
+        Long tenantId = com.itxinfei.logistics.common.context.TenantResolver.getTenantId();
+        Long userId = currentUserIdValue();
+        Long memberId = traceOwnershipQuery.resolveMemberId(tenantId, userId);
+        Long ownerMemberId = traceOwnershipQuery.resolveOrderOwner(tenantId, orderNo);
+        boolean mine = memberId != null && ownerMemberId != null && memberId.equals(ownerMemberId);
+        return DataScopeGuard.allowOr(mine, "只能查询本人订单的停留点");
+    }
+
+    /**
      * 停留点详情（《93》§SPEC-4.2）：返回单条停留点（含 stay_type/inference_rule/manual_override）。
      * 非管理端按「该停留归属车辆是否本人」判权，防止越权看别车停留。
      *

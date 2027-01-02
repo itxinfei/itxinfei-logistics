@@ -55,4 +55,30 @@ class StayContextSelectorTest {
                 new StayLoadCandidate(StayLoadCandidate.PHASE_PICKUP, 1L, LNG, LAT));
         assertNull(StayContextSelector.select(candidates, Double.NaN, LAT));
     }
+
+    @Test
+    @DisplayName("selectOrderNo 与 select 选同一条最近候选，返回其订单号")
+    void selectOrderNoUsesNearestCandidate() {
+        List<StayLoadCandidate> candidates = List.of(
+                new StayLoadCandidate(StayLoadCandidate.PHASE_PICKUP, 1L, LNG, LAT + OFFSET_900M, "NO-FAR"),
+                new StayLoadCandidate(StayLoadCandidate.PHASE_DELIVERY, 2L, LNG, LAT + OFFSET_100M, "NO-NEAR"));
+
+        assertEquals("NO-NEAR", StayContextSelector.selectOrderNo(candidates, LNG, LAT));
+        // 最近那条没解析出订单时留空，不拿远候选的订单号凑数
+        List<StayLoadCandidate> nearestWithoutOrder = List.of(
+                new StayLoadCandidate(StayLoadCandidate.PHASE_DELIVERY, 2L, LNG, LAT + OFFSET_100M, null),
+                new StayLoadCandidate(StayLoadCandidate.PHASE_PICKUP, 1L, LNG, LAT + OFFSET_900M, "NO-FAR"));
+        assertNull(StayContextSelector.selectOrderNo(nearestWithoutOrder, LNG, LAT));
+    }
+
+    @Test
+    @DisplayName("selectOrderNo：空集 / 全缺坐标 / 中心非法 → null")
+    void selectOrderNoReturnsNullOnEmpty() {
+        assertNull(StayContextSelector.selectOrderNo(null, LNG, LAT));
+        assertNull(StayContextSelector.selectOrderNo(List.of(), LNG, LAT));
+        assertNull(StayContextSelector.selectOrderNo(List.of(
+                new StayLoadCandidate(StayLoadCandidate.PHASE_PICKUP, 1L, Double.NaN, LAT, "NO-1")), LNG, LAT));
+        assertNull(StayContextSelector.selectOrderNo(List.of(
+                new StayLoadCandidate(StayLoadCandidate.PHASE_PICKUP, 1L, LNG, LAT, "NO-1")), Double.NaN, LAT));
+    }
 }
