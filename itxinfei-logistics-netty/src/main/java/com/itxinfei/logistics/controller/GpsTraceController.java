@@ -450,13 +450,25 @@ public class GpsTraceController {
 
     /**
      * 判定订单是否归属当前登录用户（C4 Step 2.1 的订单维度延伸）。
+     *
+     * <p><b>为什么不要求 CUSTOMER 角色</b>：{@code sys_role} 现网只有 1~10 号角色
+     * （ADMIN/OPS_DISPATCHER/ROLE_DRIVER/ROLE_COURIER/WAREHOUSE/CUSTOMER_SERVICE/FINANCE/
+     * FLEET_MANAGER/OPERATIONS_MANAGER/OUTLET_STAFF），<b>没有 CUSTOMER</b>
+     * （DataScopeGuard 里该码注释「dev 库暂未分配，预留」）。客户小程序登录的是 sys_user，
+     * token-session 角色列表为空——若硬性要求 CUSTOMER 角色，真实客户会被全部拒绝
+     * （2027-01-02 开工 112 时实测发现并修正，批次4 旧实现有此缺陷）。</p>
+     *
+     * <p>现行口径：管理端放行；司机/快递员端直接拒绝（他们没有订单维度的会员身份）；
+     * 其余调用方（客户为主）按 {@code sys_user.mobile → member_info.id} 与
+     * {@code oms_order.member_id} 比对判定，与 web-customer {@code OrderAccess.requireOwned}
+     * 同口径；解析不出会员归属即从严拒绝。</p>
      */
     private Result checkOrderOwnership(String orderNo) {
         if (DataScopeGuard.isAdmin()) {
             return null;
         }
-        if (!DataScopeGuard.hasRole(DataScopeGuard.CUSTOMER)) {
-            return DataScopeGuard.deny("当前角色不能按订单查询停留点");
+        if (DataScopeGuard.hasRole(DataScopeGuard.DRIVER) || DataScopeGuard.hasRole(DataScopeGuard.COURIER)) {
+            return DataScopeGuard.deny("司机/快递员端不支持按订单查询停留点");
         }
         Long tenantId = com.itxinfei.logistics.common.context.TenantResolver.getTenantId();
         Long userId = currentUserIdValue();

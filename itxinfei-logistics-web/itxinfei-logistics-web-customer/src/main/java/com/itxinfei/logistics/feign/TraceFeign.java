@@ -25,4 +25,22 @@ public interface TraceFeign {
     @GetMapping("/trace/byTasks")
     Result byTasks(@RequestParam("taskIds") List<String> taskIds);
 
+    /**
+     * 按订单号查停留点（《93》§SPEC-3.7 / M7 批次4 供给，112 全链路轨迹聚合消费）。
+     *
+     * <p>调用链与 {@link #byTasks} 一致：经 {@code SameTokenRequestInterceptor} 透传用户 token，
+     * netty 侧除 Same-Token 外还要求登录态；归属由 netty 按会员判定
+     * （管理端放行 / 司机·快递员拒绝 / 其余按 {@code oms_order.member_id} 比对），
+     * BFF 侧另有 {@code OrderAccess.requireOwned} 兜底，两层同口径。</p>
+     *
+     * @param orderNo   订单号（oms_order.order_no）
+     * @param startTime 起始时间（yyyy-MM-dd HH:mm:ss，可空=不限）
+     * @param endTime   结束时间（同上，可空=不限）
+     * @return Result.data 为停留点列表（升序），元素是通用 Map 结构
+     */
+    @GetMapping("/trace/staysByOrder")
+    Result staysByOrder(@RequestParam("orderNo") String orderNo,
+                        @RequestParam(value = "startTime", required = false) String startTime,
+                        @RequestParam(value = "endTime", required = false) String endTime);
+
 }
