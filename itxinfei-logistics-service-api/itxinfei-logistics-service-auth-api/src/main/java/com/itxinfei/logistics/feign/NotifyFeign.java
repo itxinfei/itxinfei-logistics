@@ -1,8 +1,13 @@
 package com.itxinfei.logistics.feign;
 
+import com.itxinfei.logistics.feign.dto.AuthPageResult;
+import com.itxinfei.logistics.feign.dto.NotifyRecordDTO;
 import com.itxinfei.logistics.feign.fallback.NotifyFeignFallback;
 import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
@@ -49,4 +54,26 @@ public interface NotifyFeign {
                        @RequestParam("title") String title,
                        @RequestParam(value = "content", required = false) String content,
                        @RequestParam(value = "ackRequired", required = false) Boolean ackRequired);
+
+    /**
+     * 我的站内信分页（MSG-01 消息中心合并用；用户身份由公共拦截器透传 userid 头）。
+     * readFlag 0 未读 / 1 已读，type 1 订单节点 / 2 调度指令 / 3 系统，均可不传。
+     */
+    @GetMapping("/notify/page")
+    AuthPageResult<NotifyRecordDTO> page(@RequestParam("pageNum") long pageNum,
+                                         @RequestParam("pageSize") long pageSize,
+                                         @RequestParam(value = "readFlag", required = false) Integer readFlag,
+                                         @RequestParam(value = "type", required = false) Integer type);
+
+    /**
+     * 单条站内信已读。
+     */
+    @PutMapping("/notify/{id}/read")
+    void read(@PathVariable("id") Long id);
+
+    /**
+     * 当前用户未读站内信条数。
+     */
+    @GetMapping("/notify/unread-count")
+    Long unreadCount();
 }

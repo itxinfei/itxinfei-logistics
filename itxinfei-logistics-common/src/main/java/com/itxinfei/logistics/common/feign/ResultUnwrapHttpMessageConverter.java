@@ -99,6 +99,15 @@ public final class ResultUnwrapHttpMessageConverter implements GenericHttpMessag
         // code 非数字（如 "500" 被写成字符串、或返回体结构异常）时 Jackson 的 asInt(0) 会静默当成功，
         // 使失败响应被当成 data 拆包返回；这里显式判类型，非法即按远程异常抛出。
         JsonNode codeNode = root.path("code");
+        // auth v1 体系成功码是字符串 "00000"（auth ApiResult.SUCCESS），精确匹配放行拆包；
+        // 其它字符串 code（A0230/B0000 等）仍按异常抛出，不静默把失败体当成功
+        if (codeNode.isTextual() && "00000".equals(codeNode.asText())) {
+            JsonNode okData = root.get("data");
+            if (okData == null || okData.isNull() || isDeclaredResultType(type)) {
+                return delegateRead(type, contextClass, bytes, inputMessage.getHeaders());
+            }
+            return delegateRead(type, contextClass, STRUCT_MAPPER.writeValueAsBytes(okData), inputMessage.getHeaders());
+        }
         if (!codeNode.isNumber()) {
             throw new FeignResultException(500,
                     root.path("msg").asString("远程服务响应格式异常"));

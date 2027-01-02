@@ -21,4 +21,8 @@ public class MessageVo implements Serializable {
     private String messageType;
     @Schema(description = "消息状态：0是已读，1是未读")
     private Integer status;
+    @Schema(description = "消息来源：notice公告 / notify站内信（MSG-01 合并视图）")
+    private String source;
+    @Schema(description = "站内信业务类型（公告为空）")
+    private String businessType;
 }
