@@ -1,4 +1,4 @@
-package com.itxinfei.logistics.vo;
+package com.itxinfei.logistics.track;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 

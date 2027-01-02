@@ -1,7 +1,7 @@
-package com.itxinfei.logistics.vo;
+package com.itxinfei.logistics.track;
 
 /**
- * 全链路轨迹节点类型（《112》§SPEC-2.2 / §SPEC-3.7，v1 客户版）。
+ * 全链路轨迹节点类型（《112》§SPEC-2.2 / §SPEC-3.7，v1）。
  *
  * <p>规格列了 PICKUP / OUTLET_ARRIVED / PICKUP_COMPLETED / DELIVERED / GPS_POINT 等类型；
  * v1 按现网可取的数据源落地其中 6 种：业务时间线节点（下单 / 到自提点 / 核销签收 / 取消）
@@ -9,6 +9,9 @@ package com.itxinfei.logistics.vo;
  * （无订单状态历史表、OUTLETS_WAREHOUSE 末端事件属 108 未落地），留待后续版本补。</p>
  *
  * <p><b>不要在此硬编码中文名以外的口径</b>：label 由 BFF 组装，便于后续随文案调整。</p>
+ *
+ * <p>放在 service-oms-api 而非各 BFF：客户侧与管理端返回同一种节点结构，
+ * 必须共用同一套类型，避免两套口径漂移（管理端 2027-01-02 接入）。</p>
  *
  * @author itxinfei（心飞为你飞）
  * @since 2027-01-02

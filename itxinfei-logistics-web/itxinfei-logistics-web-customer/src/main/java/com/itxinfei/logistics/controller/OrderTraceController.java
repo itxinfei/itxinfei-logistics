@@ -3,19 +3,16 @@ package com.itxinfei.logistics.controller;
 import com.itxinfei.logistics.DTO.OrderDTO;
 import com.itxinfei.logistics.DTO.TaskTransportDTO;
 import com.itxinfei.logistics.DTO.TransportOrderDTO;
-import com.itxinfei.logistics.common.gps.StayTypeEnum;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.component.OrderAccess;
 import com.itxinfei.logistics.component.OrderAccessException;
-import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.TraceFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
 import com.itxinfei.logistics.feign.TransportTaskFeign;
 import com.itxinfei.logistics.feign.kpi.OpsKpiDayFeign;
-import com.itxinfei.logistics.vo.TrackFullVO;
-import com.itxinfei.logistics.vo.TrackNodeVO;
-import com.itxinfei.logistics.vo.TrackNodeType;
+import com.itxinfei.logistics.track.TrackAssembler;
+import com.itxinfei.logistics.track.TrackFullVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -25,11 +22,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,12 +41,6 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("orderTrace")
 public class OrderTraceController {
-
-    /**
-     * 停留点入全链路里程碑的时长门槛（《93》§SPEC-3.7 规则1：duration ≥ 30min）。
-     * 短于该时长的停留（等红灯、短休）不进链路，避免时间线被噪声淹没。
-     */
-    private static final long MIN_STAY_SECONDS = 1800L;
 
     private final OrderFeign orderFeign;
     private final TransportOrderFeign transportOrderFeign;
@@ -197,117 +184,51 @@ public class OrderTraceController {
     }
 
     /**
-     * 全链路轨迹聚合（《112》§SPEC-2.3 / §SPEC-3.7 v1）。
+     * 全链路轨迹聚合（《112》§SPEC-2.3 / §SPEC-3.7 v1；2027-01-02 起聚合口径下沉到
+     * service-oms-api 的 {@link TrackAssembler}，管理端 full/batch 复用同一实现）。
      *
-     * <p>顺序：业务时间线节点（oms_order 时间字段）→ 停留点（netty staysByOrder）
-     * → GPS 点（netty byTasks），最后按时间升序合并——即规格 Step4「mergeByTime」。</p>
+     * <p>本方法只负责取数与降级：停留点/GPS 任一查询失败都只丢那一段，不整体报错——
+     * 移动端「有订单就能看轨迹」的既有口径不变。</p>
      */
     private TrackFullVO doTraceFull(String orderId, OrderDTO order) {
-        List<TrackNodeVO> nodes = new ArrayList<>();
-
-        // 1) 业务时间线节点：现网可取的时间字段（无坐标，进时间线不上图）
-        addMilestone(nodes, TrackNodeType.ORDER_CREATED, order.getCreateTime(), "已下单", order.getOrderNo());
-        addMilestone(nodes, TrackNodeType.OUTLET_ARRIVED, order.getPickupArriveTime(), "已到自提点", null);
-        addMilestone(nodes, TrackNodeType.DELIVERED, order.getPickupVerifyTime(), "已核销签收", null);
-        if (order.getStatus() != null && order.getStatus().equals(OrderStatus.CANCELLED.getCode())) {
-            addMilestone(nodes, TrackNodeType.CANCELLED, order.getCancelTime(), "已取消", order.getCancelReason());
-        }
-
-        // 2) 停留点（M7 §SPEC-3.7：duration ≥ 30min 才作为里程碑入链）
-        appendStayNodes(nodes, order.getOrderNo());
-
-        // 3) GPS 轨迹点
-        appendGpsNodes(nodes, orderId);
-
-        // 4) 时间升序合并（时间为空的排最后，保证 currentNodeIndex 指向最新的有效节点）
-        nodes.sort(Comparator.comparing(TrackNodeVO::time, Comparator.nullsLast(Comparator.naturalOrder())));
-        int currentIndex = nodes.isEmpty() ? -1 : nodes.size() - 1;
-
-        return new TrackFullVO(orderId, order.getOrderNo(), order.getStatus(),
-                OrderStatus.labelOf(order.getStatus()), nodes, currentIndex);
-    }
-
-    /** 加入时间线节点（时间为空则跳过——没有时间的节点进不了时间线） */
-    private void addMilestone(List<TrackNodeVO> nodes, TrackNodeType type, LocalDateTime time,
-                              String label, String subLabel) {
-        if (time == null) {
-            return;
-        }
-        nodes.add(new TrackNodeVO(type.name(), time, null, null, label, subLabel));
+        return TrackAssembler.assemble(order, fetchStays(order.getOrderNo()), fetchGps(orderId));
     }
 
     /**
-     * 追加上停留点节点（netty `/trace/staysByOrder`）。
+     * 取停留点原始行（netty `/trace/staysByOrder`）。
      *
-     * <p>失败降级为空：轨迹接口的一贯口径是「有订单就能看」，停留点是增强项，
-     * 不能因它不可用让整条链路挂掉。</p>
+     * <p>失败降级为空：停留点是增强项，不能因它不可用让整条链路挂掉。</p>
      */
-    private void appendStayNodes(List<TrackNodeVO> nodes, String orderNo) {
+    private List<?> fetchStays(String orderNo) {
         if (StringUtils.isBlank(orderNo)) {
-            return;
+            return Collections.emptyList();
         }
-        List<?> stays;
         try {
             Result result = traceFeign.staysByOrder(orderNo.trim(), null, null);
-            if (result == null || !(result.get("data") instanceof List<?> list) || list.isEmpty()) {
-                return;
+            if (result != null && result.get("data") instanceof List<?> list) {
+                return list;
             }
-            stays = list;
         } catch (Exception e) {
             log.warn("[全链路轨迹] 停留点查询失败，降级为无停留点: orderNo={}, err={}", orderNo, e.getMessage());
-            return;
         }
-        for (Object item : stays) {
-            if (!(item instanceof Map<?, ?> stay)) {
-                continue;
-            }
-            Long duration = asLong(stay.get("durationSeconds"));
-            if (duration == null || duration < MIN_STAY_SECONDS) {
-                continue;
-            }
-            String stayType = asString(stay.get("stayType"));
-            nodes.add(new TrackNodeVO(TrackNodeType.STAY.name(), parseTime(stay.get("startTime")),
-                    asDouble(stay.get("centerLng")), asDouble(stay.get("centerLat")),
-                    "停留·" + StayTypeEnum.ofName(stayType).getDescription() + " " + formatDuration(duration),
-                    null));
-        }
+        return Collections.emptyList();
     }
 
-    /** 追加 GPS 轨迹点节点（与 {@link #doTrace} 同数据源；失败降级为仅业务节点） */
-    private void appendGpsNodes(List<TrackNodeVO> nodes, String orderId) {
+    /** 取 GPS 轨迹点原始行（与 {@link #doTrace} 同数据源；失败降级为空） */
+    private List<?> fetchGps(String orderId) {
         List<String> taskIds = toTaskIds(resolveTraceSource(orderId).tasks());
         if (taskIds.isEmpty()) {
-            return;
+            return Collections.emptyList();
         }
-        List<?> points;
         try {
-            Result traceResult = traceFeign.byTasks(taskIds);
-            if (traceResult == null || !(traceResult.get("data") instanceof List<?> list) || list.isEmpty()) {
-                return;
+            Result result = traceFeign.byTasks(taskIds);
+            if (result != null && result.get("data") instanceof List<?> list) {
+                return list;
             }
-            points = list;
         } catch (Exception e) {
             log.warn("[全链路轨迹] GPS 轨迹查询失败，降级为仅业务节点: orderId={}, err={}", orderId, e.getMessage());
-            return;
         }
-        for (Object item : points) {
-            if (!(item instanceof Map<?, ?> point)) {
-                continue;
-            }
-            LocalDateTime time = parseTime(point.get("reportTime"));
-            if (time == null) {
-                time = parseTime(point.get("time"));
-            }
-            Double lng = asDouble(point.get("lng"));
-            if (lng == null) {
-                lng = asDouble(point.get("longitude"));
-            }
-            Double lat = asDouble(point.get("lat"));
-            if (lat == null) {
-                lat = asDouble(point.get("latitude"));
-            }
-            nodes.add(new TrackNodeVO(TrackNodeType.GPS_POINT.name(), time, lng, lat, null, null));
-        }
+        return Collections.emptyList();
     }
 
     /**
@@ -335,69 +256,6 @@ public class OrderTraceController {
                 .distinct()
                 .map(String::valueOf)
                 .collect(Collectors.toList());
-    }
-
-    /** 停留点时长文案：「45分钟」/「2小时10分」/「3小时” */
-    private static String formatDuration(long seconds) {
-        long hours = seconds / 3600;
-        long minutes = (seconds % 3600) / 60;
-        if (hours <= 0) {
-            return minutes + "分钟";
-        }
-        return minutes == 0 ? hours + "小时" : hours + "小时" + minutes + "分";
-    }
-
-    /** 下游时间字段解析：兼容 ISO（Jackson 默认）与 "yyyy-MM-dd HH:mm:ss"（含可选毫秒） */
-    private static LocalDateTime parseTime(Object value) {
-        String text = asString(value);
-        if (text == null || text.isBlank()) {
-            return null;
-        }
-        String normalized = text.trim();
-        List<DateTimeFormatter> formatters = List.of(
-                DateTimeFormatter.ISO_LOCAL_DATE_TIME,
-                DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS"),
-                DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-        for (DateTimeFormatter formatter : formatters) {
-            try {
-                return LocalDateTime.parse(normalized, formatter);
-            } catch (Exception ignored) {
-                // 换上一种格式再试
-            }
-        }
-        return null;
-    }
-
-    private static Long asLong(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
-        try {
-            return Long.parseLong(String.valueOf(value).trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    private static Double asDouble(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof Number number) {
-            return number.doubleValue();
-        }
-        try {
-            return Double.parseDouble(String.valueOf(value).trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    private static String asString(Object value) {
-        return value == null ? null : String.valueOf(value);
     }
 
     /** 订单轨迹的运单/任务解析结果（避免两条端点各查一遍下游） */
