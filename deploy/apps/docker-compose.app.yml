@@ -428,6 +428,14 @@ services:
       <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       # 真实使用 rabbit（调度事件消费）→ 显式开启其健康指标（连接参数在 Nacos itxinfei-logistics-dispatch.yml）
       MANAGEMENT_HEALTH_RABBIT_ENABLED: "true"
+      # RabbitMQ 连接参数（2027-01-02 补）：本服务块此前未注入 RABBITMQ_*，
+      # 容器内只能靠 Nacos 配置的内联默认值兜底——host 回落到 localhost（容器自身）、
+      # username 是 2026-12-24 已删除的旧账号，口令去掉默认值后更是直接解析不出来，
+      # 三者叠加导致本服务连不上 MQ、领域事件监听器收不到消息。
+      # 容器内 127.0.0.1 指向容器自身，必须显式指向宿主映射端口，故与 oms 段同样取 DEPLOY_HOST。
+      RABBITMQ_HOST: ${DEPLOY_HOST:-192.168.20.88}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-xf}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?缺少 .env 里的 RABBITMQ_PASSWORD}
       # XXL-Job 执行器注册（2026-10-11 接入）：token 必须与 xxl-job-admin 容器启动参数同值，
       # 否则 admin 注册接口回 "The access token is wrong."、执行器地址列表恒为 null（42 次空转根因）。
       # 值在服务器 compose 同目录 .env(0600) 的 XXL_JOB_ACCESS_TOKEN（与 /data/ci/apps.env 同值），不进 Git。
@@ -470,6 +478,14 @@ services:
       <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       # 真实使用 rabbit（GPS/告警上报消费）→ 显式开启其健康指标（连接参数在 Nacos itxinfei-logistics-netty.yml）
       MANAGEMENT_HEALTH_RABBIT_ENABLED: "true"
+      # RabbitMQ 连接参数（2027-01-02 补）：本服务块此前未注入 RABBITMQ_*，
+      # 容器内只能靠 Nacos 配置的内联默认值兜底——host 回落到 localhost（容器自身）、
+      # username 是 2026-12-24 已删除的旧账号，口令去掉默认值后更是直接解析不出来，
+      # 三者叠加导致本服务连不上 MQ、GPS/告警上报消费链断掉。
+      # 容器内 127.0.0.1 指向容器自身，必须显式指向宿主映射端口，故与 oms 段同样取 DEPLOY_HOST。
+      RABBITMQ_HOST: ${DEPLOY_HOST:-192.168.20.88}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-xf}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?缺少 .env 里的 RABBITMQ_PASSWORD}
       # netty TCP 长连接吃堆外内存，显式恢复 256m（覆盖 jvm-core 锚点的 128m）
       JAVA_OPTS: "-Xms96m -Xmx192m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:MaxMetaspaceSize=192m -XX:MaxDirectMemorySize=256m -Xss512k -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp -Dmybatis-plus.mapper-locations=classpath*:/mapper/**/*.xml -Dmybatis-plus.typeAliasesPackage=com.itxinfei.logistics.entity -Dmybatis-plus.configuration.map-underscore-to-camel-case=true -Dmybatis-plus.configuration.cache-enabled=true -Dmybatis-plus.configuration.call-setters-on-nulls=false -Dmybatis-plus.configuration.jdbc-type-for-null=NULL -Dmybatis-plus.global-config.db-config.id-type=ASSIGN_ID -Dmybatis-plus.global-config.banner=false"
       # 单库 xinfei_tms 后 netty 的 iot_alarm_record/iot_truck_location* 与其他表同库，URL 由 jar 内 application.yml 给出
