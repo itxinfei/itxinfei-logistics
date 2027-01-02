@@ -194,6 +194,7 @@ async function loadGrabPool() {
     grabTotal.value = (res && res.counts) || 0
   } catch (e) {
     // 抢单池属增强入口，拉取失败不打断主列表，保持空池（不展示入口）
+    // guard-allow R1: 失败提示由请求层统一 toast，此处刻意静默降级，不二次弹窗打断主列表
     grabPoolList.value = []
     grabTotal.value = 0
   }
@@ -209,6 +210,7 @@ async function onGrab(g: any) {
     await Promise.all([loadData(), loadGrabPool()])
   } catch (e) {
     // 已被抢走/已指派等业务拒绝已由请求层提示，刷新池让列表回到真实状态
+    // guard-allow R1: 业务拒绝文案由请求层 toast，这里只静默刷新池、不重复提示
     await loadGrabPool()
   } finally {
     grabLoadingId.value = ''

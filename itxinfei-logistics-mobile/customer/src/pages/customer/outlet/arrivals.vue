@@ -70,7 +70,7 @@ import { arrivals } from '../../../common/api/outlet.js';
 import { fmtTime } from '../../../common/utils/order.js';
 import { maskName, maskPhone } from '../../../common/utils/mask.js';
 import { useUserStore } from '../../../stores/user.js';
-import { createInFlight, requestSafe, RequestState, pageParams, pagePayload } from '../../../common/request/safe.js';
+import { createInFlight, requestSafe, RequestState, pageParams, pagePayload, debounce } from '../../../common/request/safe.js';
 import StatusBlock from '../../../components/StatusBlock.vue';
 import AppTabBar from '../../../components/AppTabBar.vue';
 import { safeReLaunch } from '../../../common/nav.js';
@@ -107,11 +107,12 @@ const statusTabs = [
 const statusKey = ref('all');
 const statusTabItems = computed(() => statusTabs.map((t) => ({ key: t.key, text: t.text })));
 
-const switchStatus = (key) => {
+// 切换档位会立即触发 reload，防抖避免连点重复请求（R10）
+const switchStatus = debounce((key) => {
   if (statusKey.value === key) return;
   statusKey.value = key;
   reload();
-};
+}, 300);
 
 /** 状态标签：颜色跟随 §2.1 状态—颜色固定映射（待处理=warning / 已完成=success） */
 const tagOf = (item) => (item.pickupVerifyTime || item.status === 10)

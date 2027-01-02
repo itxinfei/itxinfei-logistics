@@ -51,7 +51,7 @@
 import { ref } from 'vue';
 import { onShow, onPullDownRefresh } from '@dcloudio/uni-app';
 import { nearby } from '../../../common/api/outlet.js';
-import { requestSafe, RequestState } from '../../../common/request/safe.js';
+import { requestSafe, RequestState, debounce } from '../../../common/request/safe.js';
 import StatusBlock from '../../../components/StatusBlock.vue';
 import AppTabBar from '../../../components/AppTabBar.vue';
 
@@ -74,11 +74,12 @@ const list = ref([]);
 const FALLBACK_COORDS = { latitude: 30.5928, longitude: 114.3055 };
 let coords = { ...FALLBACK_COORDS };
 
-function switchRadius(key) {
+// 切换半径会立即触发 reload，防抖避免连点重复请求（R10）
+const switchRadius = debounce((key) => {
   if (radius.value === key) return;
   radius.value = key;
   reload();
-}
+}, 300);
 
 function locate() {
   locating.value = true;
