@@ -258,17 +258,17 @@ onMounted(loadList);
 <style scoped>
 .courier-toolbar {
   display: flex;
+  gap: var(--space-4);
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
   margin-bottom: var(--space-4);
 }
 .courier-toolbar__hint {
   flex: 1 1 auto;
   min-width: 0;
-  color: var(--el-text-color-secondary);
   font-size: var(--el-font-size-small);
   line-height: 1.6;
+  color: var(--el-text-color-secondary);
 }
 .courier-usage {
   display: flex;
@@ -277,10 +277,10 @@ onMounted(loadList);
   padding-block: var(--space-1);
 }
 .courier-usage__text {
-  color: var(--el-text-color-regular);
   font-size: var(--el-font-size-small);
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
+  color: var(--el-text-color-regular);
 }
 .courier-usage__text--muted {
   color: var(--el-text-color-secondary);
@@ -290,8 +290,8 @@ onMounted(loadList);
 }
 .courier-form-tip {
   margin-left: var(--space-3);
-  color: var(--el-text-color-secondary);
   font-size: var(--el-font-size-small);
+  color: var(--el-text-color-secondary);
 }
 
 @media (max-width: 767px) {

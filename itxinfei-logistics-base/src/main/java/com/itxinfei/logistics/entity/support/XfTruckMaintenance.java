@@ -40,6 +40,9 @@ public class XfTruckMaintenance {
     /** 下次到期日（维保下次保养、保险到期日） */
     private LocalDate nextDate;
 
+    /** 保险单号（type=2 保险时登记；展示脱敏 CMP-03④，《55》§6.22） */
+    private String policyNo;
+
     /** 金额（维保/保险费用） */
     private BigDecimal amount;
 

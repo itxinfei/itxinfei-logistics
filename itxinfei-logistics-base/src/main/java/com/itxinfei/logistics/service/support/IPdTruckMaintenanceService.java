@@ -53,4 +53,16 @@ public interface IPdTruckMaintenanceService extends IService<XfTruckMaintenance>
      * 取单车车牌（单条新增/修改回显用）；车辆不存在或无车牌时返回 null。
      */
     String loadPlate(Long truckId);
+
+    /**
+     * 按车辆ID批量取每车「最近一条」维保/保险登记的下次到期日（CMP-03③ 配载禁派装配用）。
+     *
+     * <p>口径：每车每类型（1 维保 / 2 保险）取 record_date、id 最大的一条的 {@code nextDate}
+     * ——下次到期日以最新登记为准（最新一次保养决定了下次保养日；续保同理）。
+     * 车辆无对应类型登记时 Map 中不含该键（装配侧视为未登记，不拦截）。</p>
+     *
+     * @param truckIds 车辆ID列表
+     * @return truckId → (type=1 → maintenanceDue, type=2 → insuranceExpire)
+     */
+    Map<Long, Map<Integer, LocalDate>> latestDueByTruckIds(List<Long> truckIds);
 }

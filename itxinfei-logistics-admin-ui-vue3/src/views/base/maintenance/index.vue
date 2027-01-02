@@ -68,6 +68,10 @@
           <el-table-column label="下次到期日" width="120" align="center">
             <template #default="scope">{{ scope.row.nextDate || "-" }}</template>
           </el-table-column>
+          <el-table-column label="保险单号" width="160" align="center">
+            <!-- CMP-03④：后端统一脱敏返回，仅保险记录有值 -->
+            <template #default="scope">{{ scope.row.type === MaintenanceType.INSURANCE ? scope.row.policyNo || "-" : "-" }}</template>
+          </el-table-column>
           <el-table-column prop="amount" label="金额(元)" width="110" align="center">
             <template #default="scope">{{ scope.row.amount ?? "-" }}</template>
           </el-table-column>
@@ -144,6 +148,13 @@
         </el-form-item>
         <el-form-item label="下次到期日" prop="nextDate">
           <el-date-picker v-model="form.nextDate" type="date" value-format="YYYY-MM-DD" />
+        </el-form-item>
+        <el-form-item v-if="form.type === MaintenanceType.INSURANCE" label="保险单号" prop="policyNo">
+          <el-input
+            v-model="form.policyNo"
+            placeholder="保险单号（列表展示为脱敏值）"
+            maxlength="64"
+          />
         </el-form-item>
         <el-form-item label="金额(元)" prop="amount">
           <el-input-number v-model="form.amount" :min="0" :precision="2" controls-position="right" />
@@ -275,10 +286,19 @@ async function handleSave() {
   }
   saving.value = true;
   try {
+    // CMP-03④：列表返回的保险单号是脱敏值（含 •），编辑不改动时剔除该字段，
+    // 后端 updateById 只更新非 null 字段，避免掩码覆盖库内明文
+    const payload: Partial<TruckMaintenanceRecord> = { ...form };
+    if (payload.policyNo?.includes("•")) {
+      delete payload.policyNo;
+    }
+    if (payload.type !== MaintenanceType.INSURANCE) {
+      delete payload.policyNo;
+    }
     if (form.id) {
-      await TruckMaintenanceAPI.update(form.id, { ...form });
+      await TruckMaintenanceAPI.update(form.id, payload);
     } else {
-      await TruckMaintenanceAPI.save({ ...form });
+      await TruckMaintenanceAPI.save(payload);
     }
     ElMessage.success("保存成功");
     formVisible.value = false;

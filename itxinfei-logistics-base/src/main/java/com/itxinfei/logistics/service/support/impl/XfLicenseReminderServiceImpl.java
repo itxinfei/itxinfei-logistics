@@ -9,11 +9,13 @@ import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.enums.LicenseReminderStatus;
 import com.itxinfei.logistics.common.enums.LicenseTypes;
 import com.itxinfei.logistics.common.license.LicenseDueCalculator;
+import com.itxinfei.logistics.entity.carrier.XfCarrier;
 import com.itxinfei.logistics.entity.support.XfLicenseReminder;
 import com.itxinfei.logistics.entity.support.XfTruckMaintenance;
 import com.itxinfei.logistics.entity.truck.XfTruck;
 import com.itxinfei.logistics.entity.truck.XfTruckLicense;
 import com.itxinfei.logistics.entity.user.XfTruckDriverLicense;
+import com.itxinfei.logistics.mapper.carrier.XfCarrierMapper;
 import com.itxinfei.logistics.mapper.support.XfLicenseReminderMapper;
 import com.itxinfei.logistics.mapper.support.XfTruckMaintenanceMapper;
 import com.itxinfei.logistics.mapper.truck.XfTruckLicenseMapper;
@@ -61,6 +63,10 @@ public class XfLicenseReminderServiceImpl extends ServiceImpl<XfLicenseReminderM
     /** 维保/保险登记（CMP-03）：到期日来源之一 */
     @Autowired
     private XfTruckMaintenanceMapper truckMaintenanceMapper;
+
+    /** 承运商档案（CAP-01）：道路运输许可证到期日来源 */
+    @Autowired
+    private XfCarrierMapper carrierMapper;
 
     /**
      * 业务统一时钟（2026-12-26 拍板 Q-X39）：扫描基准日按东八区取，禁跟随宿主机时区。
@@ -200,6 +206,18 @@ public class XfLicenseReminderServiceImpl extends ServiceImpl<XfLicenseReminderM
             truckMaintenanceMapper.updateById(record);
             return;
         }
+        if (LicenseTypes.SOURCE_CARRIER == reminder.getSourceType()) {
+            // CAP-01：承运商道路运输许可证的权威到期日就是 base_carrier.license_expiry
+            XfCarrier carrier = carrierMapper.selectById(reminder.getLicenseId());
+            if (carrier == null) {
+                throw new IllegalArgumentException("承运商记录不存在: " + reminder.getLicenseId());
+            }
+            XfCarrier update = new XfCarrier();
+            update.setId(carrier.getId());
+            update.setLicenseExpiry(newDueDate);
+            carrierMapper.updateById(update);
+            return;
+        }
         throw new IllegalArgumentException("未知提醒来源: " + reminder.getSourceType());
     }
 
@@ -230,8 +248,25 @@ public class XfLicenseReminderServiceImpl extends ServiceImpl<XfLicenseReminderM
                 checkMaintenance(today, thresholds, record, truckPlateMap);
             });
         }
-        log.info("[证照提醒] 扫描完成: 车辆={} 司机={} 维保/保险={}",
-                trucks.size(), drivers.size(), maintenances.size());
+
+        // CAP-01：承运商道路运输许可证有效期（base_carrier.license_expiry，仅合作中且已登记）
+        List<XfCarrier> carriers = carrierMapper.selectAllForScan();
+        for (XfCarrier carrier : carriers) {
+            runInTenant(carrier.getTenantId(), () -> checkCarrier(today, thresholds, carrier));
+        }
+        log.info("[证照提醒] 扫描完成: 车辆={} 司机={} 维保/保险={} 承运商={}",
+                trucks.size(), drivers.size(), maintenances.size(), carriers.size());
+    }
+
+    /**
+     * 承运商道路运输许可证到期检查（CAP-01）。
+     *
+     * <p>来源 5「道路运输许可证」；licenseId 用承运商 id（提醒按承运商档案逐户一条），
+     * ownerName 存承运商名称便于列表直接展示。</p>
+     */
+    private void checkCarrier(LocalDate today, List<Integer> thresholds, XfCarrier carrier) {
+        check(today, thresholds, LicenseTypes.SOURCE_CARRIER, LicenseTypes.CARRIER_LICENSE,
+                carrier.getId(), carrier.getId(), carrier.getLicenseExpiry(), carrier.getName());
     }
 
     /**

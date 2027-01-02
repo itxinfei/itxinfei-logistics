@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.feign.truck;
 
 import com.itxinfei.logistics.DTO.truck.TruckMaintenanceDto;
+import com.itxinfei.logistics.DTO.truck.TruckMaintenanceDueDto;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * 车辆维保/保险/违章登记 Feign（CMP，见《81》T3）。
@@ -66,4 +68,13 @@ public interface TruckMaintenanceFeign {
                      @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate startDate,
                      @RequestParam(name = "endDate", required = false)
                      @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate endDate);
+
+    /**
+     * 按车辆ID批量取每车最近一条维保/保险的下次到期日（CMP-03③ 配载禁派装配用）。
+     *
+     * <p>type：1 维保 / 2 保险；每车每类型只返回最新登记的一条；
+     * 无登记的车辆不出现在结果中（装配侧视为未登记，不拦截）。</p>
+     */
+    @GetMapping("base/truck-maintenance/latest-due")
+    List<TruckMaintenanceDueDto> latestDue(@RequestParam(name = "truckIds") List<String> truckIds);
 }

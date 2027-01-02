@@ -2,8 +2,10 @@ package com.itxinfei.logistics.controller.support;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.itxinfei.logistics.DTO.truck.TruckMaintenanceDto;
+import com.itxinfei.logistics.DTO.truck.TruckMaintenanceDueDto;
 import com.itxinfei.logistics.common.utils.PageResponse;
 import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.common.utils.SensitiveMasker;
 import com.itxinfei.logistics.entity.support.XfTruckMaintenance;
 import com.itxinfei.logistics.service.support.IPdTruckMaintenanceService;
 import org.springframework.beans.BeanUtils;
@@ -167,6 +169,33 @@ public class TruckMaintenanceController {
         dto.setId(IdConverter.toStr(entity.getId()));
         dto.setTruckId(IdConverter.toStr(entity.getTruckId()));
         dto.setTruckPlate(truckPlate);
+        // CMP-03④：保险单号属敏感信息，展示层统一脱敏（库内明文，写入端录入完整值）
+        if (Integer.valueOf(2).equals(entity.getType())) {
+            dto.setPolicyNo(SensitiveMasker.maskCertNo(entity.getPolicyNo()));
+        }
         return dto;
+    }
+
+    /**
+     * 按车辆ID批量取每车最近一条维保/保险的下次到期日（CMP-03③ 配载禁派装配用）。
+     *
+     * <p>type：1 维保 / 2 保险；每车每类型只返回最新登记的一条；
+     * 无登记的车辆不出现在结果中（装配侧视为未登记，不拦截）。</p>
+     */
+    @GetMapping("/latest-due")
+    public List<TruckMaintenanceDueDto> latestDue(@RequestParam(name = "truckIds") List<String> truckIds) {
+        Map<Long, Map<Integer, LocalDate>> dueMap =
+                truckMaintenanceService.latestDueByTruckIds(IdConverter.toLongList(truckIds));
+        List<TruckMaintenanceDueDto> rows = new java.util.ArrayList<>();
+        for (Map.Entry<Long, Map<Integer, LocalDate>> entry : dueMap.entrySet()) {
+            for (Map.Entry<Integer, LocalDate> due : entry.getValue().entrySet()) {
+                TruckMaintenanceDueDto row = new TruckMaintenanceDueDto();
+                row.setTruckId(IdConverter.toStr(entry.getKey()));
+                row.setType(due.getKey());
+                row.setNextDate(due.getValue());
+                rows.add(row);
+            }
+        }
+        return rows;
     }
 }

@@ -10,7 +10,7 @@ const BASE_URL = "/api/manager/license-reminder";
  * - PUT  /license-reminder/{id}/deal   处理（body 可带 newDueDate 登记新到期日自动消警）
  */
 
-/** 来源：1 车辆 / 2 司机 / 3 维保 / 4 保险 */
+/** 来源：1 车辆 / 2 司机 / 3 维保 / 4 保险 / 5 承运商 */
 export enum ReminderSource {
   /** 车辆 */
   VEHICLE = 1,
@@ -20,6 +20,8 @@ export enum ReminderSource {
   MAINTENANCE = 3,
   /** 车辆保险 */
   INSURANCE = 4,
+  /** 承运商道路运输许可证（CAP-01） */
+  CARRIER = 5,
 }
 
 export const REMINDER_SOURCE_LABELS: Record<number, string> = {
@@ -27,6 +29,7 @@ export const REMINDER_SOURCE_LABELS: Record<number, string> = {
   [ReminderSource.DRIVER]: "司机",
   [ReminderSource.MAINTENANCE]: "维保",
   [ReminderSource.INSURANCE]: "保险",
+  [ReminderSource.CARRIER]: "承运商",
 };
 
 /** 预警档位：0 已过期 / 7 / 15 / 30 */
@@ -64,7 +67,7 @@ export const REMINDER_STATUS_LABELS: Record<number, string> = {
   [ReminderStatus.HANDLED]: "已处理",
 };
 
-/** 证照类型（后端扫描写入的字面量，禁随意扩展；后两项来自维保/保险登记 next_date） */
+/** 证照类型（后端扫描写入的字面量，禁随意扩展；后三项来自维保/保险/承运商登记） */
 export const LICENSE_TYPES = [
   "行驶证",
   "检验有效期",
@@ -74,6 +77,7 @@ export const LICENSE_TYPES = [
   "从业资格证",
   "维保到期",
   "保险到期",
+  "道路运输许可证",
 ] as const;
 
 /** 证照到期提醒记录（base XfLicenseReminder 直出，ID 为 String） */

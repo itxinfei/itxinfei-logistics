@@ -39,6 +39,15 @@ public class TruckMaintenanceDto implements Serializable {
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate nextDate;
 
+    /**
+     * 保险单号（type=2 保险时登记）。
+     *
+     * <p>CMP-03④：保险单号属敏感信息，列表/详情返回前统一经
+     * {@link com.itxinfei.logistics.common.utils.SensitiveMasker#maskCertNo} 展示脱敏，
+     * 库内保留明文；写入接口不做脱敏（录入端需要完整值）。</p>
+     */
+    private String policyNo;
+
     /** 金额 */
     private BigDecimal amount;
 

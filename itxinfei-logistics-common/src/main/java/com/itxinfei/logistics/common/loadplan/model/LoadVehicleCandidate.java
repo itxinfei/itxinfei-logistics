@@ -170,6 +170,22 @@ public class LoadVehicleCandidate {
     private LocalDate qualificationValidUntil;
 
     /**
+     * 保险到期日（CMP-03③，base_truck_maintenance type=2 最新登记的 next_date）。
+     *
+     * <p>由装配侧从维保/保险登记表批量填充，缺失视为未登记不拦截；
+     * 保险过期禁派（漏保是运输企业主要合规风险）。保险续保申请在途（RENEWING）
+     * 且原到期日未过时豁免、超期未补录恢复禁派——与证照 Q-X40 同机制。</p>
+     */
+    private LocalDate insuranceExpire;
+
+    /**
+     * 维保到期日（CMP-03③，base_truck_maintenance type=1 最新登记的 next_date）。
+     *
+     * <p>口径同 {@link #insuranceExpire}：过期禁派，续保在途豁免同 Q-X40 机制。</p>
+     */
+    private LocalDate maintenanceDue;
+
+    /**
      * 「换证在途」的证照类型集合（2026-12-26 拍板 Q-X40）。
      *
      * <p>由装配侧从 {@code base_license_reminder}（status=换证在途）批量填充，元素取

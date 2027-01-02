@@ -15,6 +15,7 @@ import com.itxinfei.logistics.feign.carrier.CarrierFeign;
 import com.itxinfei.logistics.DTO.UserDTO;
 import com.itxinfei.logistics.DTO.truck.TruckDto;
 import com.itxinfei.logistics.DTO.truck.TruckLicenseDto;
+import com.itxinfei.logistics.DTO.truck.TruckMaintenanceDueDto;
 import com.itxinfei.logistics.DTO.truck.TruckTypeDto;
 import com.itxinfei.logistics.DTO.user.TruckDriverDto;
 import com.itxinfei.logistics.DTO.user.TruckDriverLicenseDto;
@@ -28,6 +29,7 @@ import com.itxinfei.logistics.DTO.transportline.TransportLineDto;
 import com.itxinfei.logistics.feign.transportline.TransportTripsFeign;
 import com.itxinfei.logistics.feign.truck.TruckFeign;
 import com.itxinfei.logistics.feign.truck.TruckLicenseFeign;
+import com.itxinfei.logistics.feign.truck.TruckMaintenanceFeign;
 import com.itxinfei.logistics.feign.truck.TruckTypeFeign;
 import com.itxinfei.logistics.feign.user.DriverFeign;
 import com.itxinfei.logistics.utils.IdConvert;
@@ -99,6 +101,10 @@ public class LoadCandidateAssembler {
 
     @Autowired
     private TruckLicenseFeign truckLicenseFeign;
+
+    /** CMP-03③：每车最近一条维保/保险登记的下次到期日（配载禁派输入） */
+    @Autowired
+    private TruckMaintenanceFeign truckMaintenanceFeign;
 
     @Autowired
     private DriverFeign driverFeign;
@@ -352,6 +358,9 @@ public class LoadCandidateAssembler {
         Set<String> onlineTruckIds = gpsOnlineFilter.onlineTruckIds(truckIdSet);
         Map<String, TruckLicenseDto> truckLicenseMap = queryTruckLicenses(truckIdSet);
         Map<String, TruckDriverLicenseDto> driverLicenseMap = queryDriverLicenses(driverIdSet);
+        // CMP-03③：每车最近一条维保/保险登记的下次到期日（保险/维保过期禁派）。
+        // 查询失败按「未登记」降级（null 不拦截），与证照缺失同一口径
+        Map<String, Map<Integer, LocalDate>> maintenanceDueMap = queryMaintenanceDues(truckIdSet);
         // Q-X40：换证在途的证照类型（按车主/司机归属分组）。查询失败按「无在途」降级，维持禁派口径
         Map<Long, Set<String>> renewingTypesByOwner = loadRenewingLicenseTypes();
 
@@ -375,6 +384,10 @@ public class LoadCandidateAssembler {
                             ? truck.getAllowableVolume() : (type == null ? null : type.getAllowableVolume());
                     TruckLicenseDto vehicleLicense = truckLicenseMap.get(binding.getTruckId().trim());
                     TruckDriverLicenseDto driverLicense = driverLicenseMap.get(IdConvert.toStr(driverId));
+                    // CMP-03③：该车最新登记的维保(type=1)/保险(type=2)到期日（无登记为 null 不拦截）
+                    Map<Integer, LocalDate> dueByType = maintenanceDueMap.get(binding.getTruckId().trim());
+                    LocalDate maintenanceDue = dueByType == null ? null : dueByType.get(1);
+                    LocalDate insuranceExpire = dueByType == null ? null : dueByType.get(2);
                     lineCandidates.add(LoadVehicleCandidate.builder()
                             .tripsId(IdConvert.toLong(tripsId))
                             .truckId(truckId)
@@ -405,6 +418,9 @@ public class LoadCandidateAssembler {
                             .licenseValidUntil(driverLicense == null ? null : driverLicense.getLicenseValidUntil())
                             .qualificationValidUntil(driverLicense == null
                                     ? null : driverLicense.getQualificationValidUntil())
+                            // CMP-03③：维保/保险过期禁派输入（无登记 null 不拦截）
+                            .maintenanceDue(maintenanceDue)
+                            .insuranceExpire(insuranceExpire)
                             // Q-X40：该车的车辆证照 + 该司机的驾驶证照，命中在途的类型合并透传
                             .renewingLicenseTypes(mergeRenewingTypes(renewingTypesByOwner, truckId, driverId))
                             // P2-⑤ 货物混装约束透传
@@ -607,6 +623,34 @@ public class LoadCandidateAssembler {
                     .collect(Collectors.toMap(TruckLicenseDto::getTruckId, d -> d, (a, b) -> a));
         } catch (Exception e) {
             log.warn("[C8] 行驶证查询失败，本次不做过期禁派: {}", e.getMessage());
+            return Collections.emptyMap();
+        }
+    }
+
+    /**
+     * 批量查每车最近一条维保/保险登记的下次到期日（CMP-03③）；异常/空结果降级为空 Map，
+     * 本轮不按维保/保险禁派。
+     *
+     * <p>返回 truckId → (type=1 维保到期日, type=2 保险到期日)；每车每类型只留最新登记的一条。</p>
+     */
+    private Map<String, Map<Integer, LocalDate>> queryMaintenanceDues(Set<String> truckIdSet) {
+        try {
+            List<TruckMaintenanceDueDto> list = truckMaintenanceFeign.latestDue(new ArrayList<>(truckIdSet));
+            if (CollectionUtils.isEmpty(list)) {
+                return Collections.emptyMap();
+            }
+            Map<String, Map<Integer, LocalDate>> result = new java.util.LinkedHashMap<>();
+            for (TruckMaintenanceDueDto dto : list) {
+                if (dto == null || StringUtils.isBlank(dto.getTruckId())
+                        || dto.getType() == null || dto.getNextDate() == null) {
+                    continue;
+                }
+                result.computeIfAbsent(dto.getTruckId(), k -> new java.util.HashMap<>())
+                        .put(dto.getType(), dto.getNextDate());
+            }
+            return result;
+        } catch (Exception e) {
+            log.warn("[C8] 维保/保险到期查询失败，本次不按维保/保险禁派: {}", e.getMessage());
             return Collections.emptyMap();
         }
     }

@@ -8,7 +8,7 @@ package com.itxinfei.logistics.common.enums;
  * （{@code LoadCandidateAssembler}）必须共用本类，禁止各处再写字面量造成两套口径。</p>
  *
  * <p>来源 3/4（维保、保险，CMP-03）只做到期提醒与登记新到期日，<b>不参与</b>派车换证在途豁免：
- * 豁免口径仍只有来源 1/2 的 6 类证照。</p>
+ * 豁免口径仍只有来源 1/2 的 6 类证照。来源 5（承运商道路运输许可证，CAP-01）同属只提醒不豁免。</p>
  *
  * @author itxinfei（心飞为你飞）
  * @since 2026-12-26
@@ -26,6 +26,9 @@ public final class LicenseTypes {
 
     /** 来源：车辆保险（CMP-03，来自 base_truck_maintenance.type=2 的保险到期日） */
     public static final int SOURCE_INSURANCE = 4;
+
+    /** 来源：承运商（CAP-01，来自 base_carrier.license_expiry 道路运输许可证有效期） */
+    public static final int SOURCE_CARRIER = 5;
 
     /** 行驶证（车辆） */
     public static final String VEHICLE_LICENSE = "行驶证";
@@ -50,6 +53,9 @@ public final class LicenseTypes {
 
     /** 保险到期（车辆，CMP-03） */
     public static final String INSURANCE_DUE = "保险到期";
+
+    /** 道路运输许可证（承运商，CAP-01） */
+    public static final String CARRIER_LICENSE = "道路运输许可证";
 
     private LicenseTypes() {
     }

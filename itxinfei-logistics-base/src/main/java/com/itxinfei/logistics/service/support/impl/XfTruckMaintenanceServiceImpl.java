@@ -88,4 +88,32 @@ public class XfTruckMaintenanceServiceImpl
         XfTruck truck = truckMapper.selectById(truckId);
         return truck == null ? null : truck.getLicensePlate();
     }
+
+    @Override
+    public Map<Long, Map<Integer, LocalDate>> latestDueByTruckIds(List<Long> truckIds) {
+        if (truckIds == null || truckIds.isEmpty()) {
+            return Map.of();
+        }
+        // 只取两类：1 维保 / 2 保险（3 违章与到期无关）
+        List<XfTruckMaintenance> records = list(new LambdaQueryWrapper<XfTruckMaintenance>()
+                .in(XfTruckMaintenance::getTruckId, truckIds)
+                .in(XfTruckMaintenance::getType, List.of(1, 2))
+                .isNotNull(XfTruckMaintenance::getNextDate)
+                .orderByDesc(XfTruckMaintenance::getRecordDate)
+                .orderByDesc(XfTruckMaintenance::getId));
+        Map<Long, Map<Integer, LocalDate>> result = new java.util.LinkedHashMap<>();
+        for (XfTruckMaintenance record : records) {
+            if (record.getTruckId() == null || record.getType() == null || record.getNextDate() == null) {
+                continue;
+            }
+            // 内存兜底：只认 1 维保 / 2 保险（3 违章与到期无关；SQL 已过滤，此处双保险防回归）
+            if (record.getType() != 1 && record.getType() != 2) {
+                continue;
+            }
+            // 列表已按 record_date,id 倒序：每车每类型首见即最新登记，跳过其余（putIfAbsent）
+            result.computeIfAbsent(record.getTruckId(), k -> new java.util.HashMap<>())
+                    .putIfAbsent(record.getType(), record.getNextDate());
+        }
+        return result;
+    }
 }

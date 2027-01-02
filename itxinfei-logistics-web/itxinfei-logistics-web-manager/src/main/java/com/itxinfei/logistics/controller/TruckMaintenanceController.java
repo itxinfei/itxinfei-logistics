@@ -85,6 +85,8 @@ public class TruckMaintenanceController {
         dto.setItem(FormValueParser.str(body.get("item")));
         dto.setRecordDate(FormValueParser.localDate(body.get("recordDate"), "维保日期"));
         dto.setNextDate(FormValueParser.localDate(body.get("nextDate"), "下次维保日期"));
+        // CMP-03④：保险单号（仅 type=2 保险登记；展示脱敏在 base 侧返回时统一处理）
+        dto.setPolicyNo(FormValueParser.str(body.get("policyNo")));
         dto.setAmount(FormValueParser.decimal(body.get("amount"), "费用"));
         dto.setRemark(FormValueParser.str(body.get("remark")));
         return dto;

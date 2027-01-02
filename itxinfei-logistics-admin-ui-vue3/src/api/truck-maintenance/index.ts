@@ -38,6 +38,8 @@ export interface TruckMaintenanceRecord {
   item: string;
   recordDate: string;
   nextDate?: string | null;
+  /** 保险单号（type=2 保险时登记；列表/详情返回脱敏值 CMP-03④） */
+  policyNo?: string | null;
   amount?: number | null;
   remark?: string | null;
 }

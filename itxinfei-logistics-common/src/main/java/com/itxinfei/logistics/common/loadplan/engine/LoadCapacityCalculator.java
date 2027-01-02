@@ -217,6 +217,11 @@ public final class LoadCapacityCalculator {
                 new LicenseDue(LicenseTypes.TRANSPORT_CERTIFICATE, vehicle.getTransportCertificateValidUntil()),
                 new LicenseDue(LicenseTypes.DRIVER_LICENSE, vehicle.getLicenseValidUntil()),
                 new LicenseDue(LicenseTypes.QUALIFICATION_CERTIFICATE, vehicle.getQualificationValidUntil()),
+                // CMP-03③：维保/保险过期禁派（漏保/过期维保是运输企业主要合规风险）。
+                // 保险/维保登记在 base_license_reminder 同样可产生「换证在途」（续保申请），
+                // 与证照同一机制：原到期日未过豁免、超期未补录恢复禁派（Q-X40）
+                new LicenseDue(LicenseTypes.MAINTENANCE_DUE, vehicle.getMaintenanceDue()),
+                new LicenseDue(LicenseTypes.INSURANCE_DUE, vehicle.getInsuranceExpire()),
                 new LicenseDue(null, vehicle.getCarrierLicenseExpiry()));
     }
 

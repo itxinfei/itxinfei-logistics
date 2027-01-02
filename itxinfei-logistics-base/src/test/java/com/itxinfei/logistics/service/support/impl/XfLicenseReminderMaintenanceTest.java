@@ -34,7 +34,7 @@ import static org.mockito.Mockito.verify;
  *
  * <p>不依赖 Spring / 数据库：spy 服务实例，反射注入桩 mapper 与固定业务时钟。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2027-01-01
  */
 @DisplayName("CMP-03 维保/保险到期提醒")
@@ -56,14 +56,18 @@ class XfLicenseReminderMaintenanceTest {
         XfTruckLicenseMapper truckLicenseMapper = Mockito.mock(XfTruckLicenseMapper.class);
         XfTruckDriverLicenseMapper driverLicenseMapper = Mockito.mock(XfTruckDriverLicenseMapper.class);
         XfTruckMapper truckMapper = Mockito.mock(XfTruckMapper.class);
+        com.itxinfei.logistics.mapper.carrier.XfCarrierMapper carrierMapper =
+                Mockito.mock(com.itxinfei.logistics.mapper.carrier.XfCarrierMapper.class);
         Mockito.when(truckLicenseMapper.selectAllForScan()).thenReturn(List.of());
         Mockito.when(driverLicenseMapper.selectAllForScan()).thenReturn(List.of());
         Mockito.when(truckMapper.selectIdAndPlateAll()).thenReturn(List.of());
+        Mockito.when(carrierMapper.selectAllForScan()).thenReturn(List.of());
 
         setField("truckLicenseMapper", truckLicenseMapper);
         setField("driverLicenseMapper", driverLicenseMapper);
         setField("truckMapper", truckMapper);
         setField("truckMaintenanceMapper", maintenanceMapper);
+        setField("carrierMapper", carrierMapper);
         setField("bizClock", CLOCK);
     }
 

@@ -60,7 +60,7 @@
             </template>
           </el-table-column>
           <el-table-column prop="licenseType" label="证照类型" min-width="106" show-overflow-tooltip align="center"/>
-          <el-table-column label="车辆/司机" min-width="134" show-overflow-tooltip align="center">
+          <el-table-column label="车辆/司机/承运商" min-width="140" show-overflow-tooltip align="center">
             <template #default="scope">{{ ownerText(scope.row) }}</template>
           </el-table-column>
           <el-table-column prop="dueDate" label="到期日" width="115" align="center" />
@@ -125,7 +125,7 @@
           {{ REMINDER_SOURCE_LABELS[current.sourceType] ?? current.sourceType }}
         </el-descriptions-item>
         <el-descriptions-item label="证照类型">{{ current.licenseType }}</el-descriptions-item>
-        <el-descriptions-item label="车辆/司机">{{ ownerText(current) }}</el-descriptions-item>
+        <el-descriptions-item label="车辆/司机/承运商">{{ ownerText(current) }}</el-descriptions-item>
         <el-descriptions-item label="原到期日">{{ current.dueDate }}</el-descriptions-item>
         <el-descriptions-item label="备注" :span="2">{{ current.handleRemark || "-" }}</el-descriptions-item>
       </el-descriptions>
@@ -203,17 +203,25 @@ const dealRules: FormRules = {
   ],
 };
 
-/** 来源标签配色：车辆证件主色，司机中性，维保/保险（CMP-03）用警示色区分 */
+/** 来源标签配色：车辆证件主色，司机中性，维保/保险/承运商（CMP-03、CAP-01）用警示色区分 */
 function sourceTagType(sourceType: number): "primary" | "info" | "warning" {
   if (sourceType === ReminderSource.VEHICLE) return "primary";
-  if (sourceType === ReminderSource.MAINTENANCE || sourceType === ReminderSource.INSURANCE) return "warning";
+  if (
+    sourceType === ReminderSource.MAINTENANCE ||
+    sourceType === ReminderSource.INSURANCE ||
+    sourceType === ReminderSource.CARRIER
+  ) {
+    return "warning";
+  }
   return "info";
 }
 
 function ownerText(row: LicenseReminderRecord): string {
   if (row.ownerName) return row.ownerName;
-  // 司机姓名在 auth 域 sys_user，扫描未冗余时回退展示司机档案 id
-  return row.sourceType === ReminderSource.DRIVER ? `司机 ${row.ownerId}` : `车辆 ${row.ownerId}`;
+  if (row.sourceType === ReminderSource.DRIVER) return `司机 ${row.ownerId}`;
+  if (row.sourceType === ReminderSource.CARRIER) return `承运商 ${row.ownerId}`;
+  // 车辆证件/维保/保险的 ownerId 均为车辆 id
+  return `车辆 ${row.ownerId}`;
 }
 
 function remainingText(row: LicenseReminderRecord): string {
