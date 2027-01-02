@@ -13,7 +13,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -32,6 +34,10 @@ import java.util.regex.Pattern;
  * <p>逐租户绑定 {@link TenantContextHolder} 后调用，Feign 出站拦截器会把 tenantId 透传到
  * web-manager 再到 work；每个租户结束都在 finally 清理，避免线程复用串租户。
  * 任一租户失败即 handleFail（部分失败必须可见，不能静默成功）。</p>
+ *
+ * <p>月结结果的站内信同样逐租户绑定后各发一条：{@code sys_notify_record} 是多租户表，
+ * 不带上下文投递会落成 tenant_id=0，被本租户收件箱过滤掉，等于通知丢失
+ * （详见 {@link #dispatchNotices}）。</p>
  *
  * @author itxinfei（心飞为你飞）
  * @since 2026-12-29
@@ -78,6 +84,7 @@ public class SubsidySettlementJob {
 
         int success = 0;
         List<String> failures = new ArrayList<>();
+        Map<Long, String> failureByTenant = new LinkedHashMap<>();
         for (Long tenantId : tenantIds) {
             TenantContextHolder.setTenantId(tenantId);
             try {
@@ -89,10 +96,12 @@ public class SubsidySettlementJob {
                 } else {
                     String msg = r == null ? "无响应" : String.valueOf(r.get("msg"));
                     failures.add("租户" + tenantId + ":" + msg);
+                    failureByTenant.put(tenantId, msg);
                 }
             } catch (Exception e) {
                 log.error("[补贴月结] 租户{}执行异常", tenantId, e);
                 failures.add("租户" + tenantId + ":" + e.getMessage());
+                failureByTenant.put(tenantId, e.getMessage());
             } finally {
                 TenantContextHolder.clear();
             }
@@ -103,40 +112,73 @@ public class SubsidySettlementJob {
         if (!failures.isEmpty()) {
             summary += "；失败明细：" + String.join("；", failures);
             log.error("[补贴月结] {}", summary);
-            // 失败也要让财务知道（node 用 -fail，避免与成功通知的幂等键撞车）
-            notifyFinance(month, tenantIds.size(), success, failures, "monthly-fail");
+        } else {
+            log.warn("[补贴月结] {}", summary);
+        }
+        dispatchNotices(month, tenantIds, failureByTenant);
+
+        // 任一租户失败即整任务失败（部分失败必须可见，不能静默成功）
+        if (!failures.isEmpty()) {
             XxlJobHelper.handleFail(summary);
             return;
         }
-        log.warn("[补贴月结] {}", summary);
-        notifyFinance(month, tenantIds.size(), success, failures, "monthly");
         XxlJobHelper.handleSuccess(summary);
     }
 
     /**
-     * 月结结果站内信（111《111》§SPEC-3.2）：只发财务角色，成员由 auth 解析。
+     * 逐租户投递月结结果站内信。
      *
-     * <p>幂等键 = 业务类型 + 账期数字 + node，同一账期重跑不会重复打扰财务；
-     * 通知属附加动作，投递失败只记日志，不改月结任务的成败结论。</p>
-     *
-     * @param node monthly=全成功 / monthly-fail=有失败，两者分开避免互相幂等掉
+     * <p><b>为什么必须逐租户</b>：{@code sys_notify_record} 是多租户表，auth 侧 insert 时按
+     * {@link com.itxinfei.logistics.common.context.TenantResolver} 回落值补 tenant_id；本任务线程
+     * 没有请求头也没有登录态，若不带上下文投递，记录会落成 tenant_id=0 —— 该租户的财务在收件箱里
+     * 根本查不到这条消息（列表查询同样带 tenant_id 条件），通知等于静默丢失。反过来若绑了某一个租户，
+     * 又会把含其它租户的结算结果发给这个租户（越权）。因此这里每个租户单独绑定、单独发一条，
+     * 且正文只写本租户自己的结果。</p>
      */
-    private void notifyFinance(String month, int tenantCount, int success, List<String> failures, String node) {
-        String period = (month == null || month.isBlank()) ? "上一自然月" : month;
-        long bizId = monthToBizId(month);
-        String title = "补贴月结" + (failures.isEmpty() ? "已完成" : "部分失败") + "（" + period + "）";
-        StringBuilder content = new StringBuilder()
-                .append("账期：").append(period)
-                .append("；租户：").append(tenantCount).append(" 个，成功 ").append(success).append(" 个。");
-        if (!failures.isEmpty()) {
-            content.append("失败：").append(String.join("；", failures)).append("。");
-        }
-        content.append("请到「财务结算 → 应付与结算 → 补贴月结」复核并审核（0 待审 → 1 已审）。");
-
+    private void dispatchNotices(String month, List<Long> tenantIds, Map<Long, String> failureByTenant) {
         if (noticeRoleCodes == null || noticeRoleCodes.isBlank()) {
             log.warn("[补贴月结] 未配置通知角色，跳过站内信");
             return;
         }
+        for (Long tenantId : tenantIds) {
+            boolean ok = !failureByTenant.containsKey(tenantId);
+            TenantContextHolder.setTenantId(tenantId);
+            try {
+                notifyFinance(month, tenantId, ok, failureByTenant.get(tenantId),
+                        ok ? "monthly" : "monthly-fail");
+            } catch (Exception e) {
+                // 通知是附加动作：一个租户发不出去不能拖累其余租户与月结结论
+                log.warn("[补贴月结] 租户{}站内信投递异常，不影响月结结果", tenantId, e);
+            } finally {
+                TenantContextHolder.clear();
+            }
+        }
+    }
+
+    /**
+     * 单租户的月结结果站内信（111《111》§SPEC-3.2）：只发财务角色，成员由 auth 解析。
+     *
+     * <p>幂等键 = 租户 + 业务类型 + 账期数字 + node + 接收人，同一账期重跑不会重复打扰财务；
+     * 成功与失败用不同 node（monthly / monthly-fail），互不幂等掉——修好后重跑仍能看到完成通知。
+     * 投递失败只记日志，不改月结任务的成败结论。</p>
+     *
+     * @param tenantId    收件租户（调用方已绑定上下文）
+     * @param ok          该租户本次是否成功
+     * @param failMessage 失败原因，成功时传 null
+     * @param node        monthly=该租户成功 / monthly-fail=该租户失败
+     */
+    private void notifyFinance(String month, Long tenantId, boolean ok, String failMessage, String node) {
+        String period = (month == null || month.isBlank()) ? "上一自然月" : month;
+        long bizId = monthToBizId(month);
+        String title = (ok ? "补贴月结已完成" : "补贴月结执行失败") + "（" + period + "）";
+        StringBuilder content = new StringBuilder().append("账期：").append(period).append("；");
+        if (ok) {
+            content.append("本租户补贴月结已执行完成。");
+        } else {
+            content.append("本租户补贴月结执行失败：").append(failMessage).append("。");
+        }
+        content.append("请到「财务结算 → 应付与结算 → 补贴月结」复核并审核（0 待审 → 1 已审）。");
+
         for (String raw : noticeRoleCodes.split(",")) {
             String roleCode = raw.trim();
             if (roleCode.isEmpty()) {
@@ -145,9 +187,9 @@ public class SubsidySettlementJob {
             try {
                 Integer n = notifyFeign.pushToRole(roleCode, NOTICE_TYPE_SYSTEM, NOTICE_BUSINESS_TYPE,
                         bizId, node, title, content.toString(), Boolean.FALSE);
-                log.info("[补贴月结] 站内信投递 roleCode={} 条数={}", roleCode, n == null ? 0 : n);
+                log.info("[补贴月结] 租户{}站内信投递 roleCode={} 条数={}", tenantId, roleCode, n == null ? 0 : n);
             } catch (Exception e) {
-                log.warn("[补贴月结] 站内信投递异常 roleCode={}，不影响月结结果", roleCode, e);
+                log.warn("[补贴月结] 租户{}站内信投递异常 roleCode={}，不影响月结结果", tenantId, roleCode, e);
             }
         }
     }
