@@ -2,6 +2,7 @@ package com.itxinfei.logistics.controller;
 
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.component.MemberIdentityResolver;
+import com.itxinfei.logistics.feign.AuthOutletFeign;
 import com.itxinfei.logistics.feign.OutletOmsFeign;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -36,6 +38,22 @@ public class OutletController {
 
     @Autowired
     private MemberIdentityResolver memberIdentityResolver;
+
+    @Autowired
+    private AuthOutletFeign authOutletFeign;
+
+    /**
+     * 附近自提点（《55》§6.20 VLG-02）：透传 auth 半径查询，登录态即可、无需会员身份。
+     */
+    @Operation(summary = "附近自提点（VLG-02）")
+    @GetMapping("/nearby")
+    public Result nearby(@RequestParam BigDecimal latitude,
+                         @RequestParam BigDecimal longitude,
+                         @RequestParam(value = "radiusKm", required = false) BigDecimal radiusKm) {
+        var rows = authOutletFeign.nearby(latitude, longitude, radiusKm);
+        // Feign 降级返回 null 也按正常空态呈现，不让客户端吃 500
+        return Result.ok().put("data", rows == null ? List.of() : rows);
+    }
 
     /**
      * 我的到件分页。

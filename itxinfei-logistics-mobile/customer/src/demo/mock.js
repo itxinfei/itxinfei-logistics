@@ -556,6 +556,24 @@ export function resolveDemo(url = '', method = 'GET', data = {}) {
   if (path.includes('/agency/page')) {
     return pageOf(AGENCIES, data);
   }
+  // 附近自提点（VLG-02）：演示集按查询半径过滤 AGENCIES 的距离字段，
+  // 出参字段对齐 auth OutletNearbyVO（distanceKm/serviceRadiusKm/businessHours/contactName）
+  if (path.includes('/outlet/nearby')) {
+    const radius = Number(data && data.radiusKm) || 5;
+    const rows = AGENCIES.map((a) => ({
+      id: a.id,
+      name: a.name,
+      address: a.address,
+      level: 3,
+      bizMode: 1,
+      distanceKm: Number(String(a.distance || '').replace('km', '')) || null,
+      serviceRadiusKm: 5,
+      businessHours: a.businessHours,
+      contactName: '网点值班',
+      contractNumber: a.phone,
+    })).filter((r) => r.distanceKm != null && r.distanceKm <= radius);
+    return rows;
+  }
   if (path.includes('/goodsType/all')) {
     return GOODS_TYPES;
   }

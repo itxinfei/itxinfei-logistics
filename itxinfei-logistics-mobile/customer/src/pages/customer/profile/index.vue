@@ -89,6 +89,8 @@ const goInvoice = () => uni.navigateTo({ url: '/pages/customer/invoice/list' });
 const goAgency = () => uni.navigateTo({ url: '/pages/customer/agency/list' });
 // 「我的到件」：《108》§4.2 A-6，自提点到件 + 取件码核销入口（BFF /web-customer/outlet/arrivals）
 const goArrivals = () => uni.navigateTo({ url: '/pages/customer/outlet/arrivals' });
+// 「附近自提点」：《55》§6.20 VLG-02，按定位半径查可用自提点（BFF /web-customer/outlet/nearby）
+const goNearbyOutlet = () => uni.navigateTo({ url: '/pages/customer/outlet/nearby' });
 const goAbout = () => uni.showToast({ title: '心飞物流 v1.0', icon: 'none' });
 const goService = () => uni.navigateTo({ url: '/pages/customer/complaint/list' });
 
@@ -99,6 +101,7 @@ const menuGroups = [
     items: [
       { text: '我的运单', icon: 'order', click: goMailingList },
       { text: '我的到件', icon: 'shopping-cart', click: goArrivals },
+      { text: '附近自提点', icon: 'map', click: goNearbyOutlet },
       { text: '我的账单', icon: 'rmb', click: goStatement },
       { text: '我的发票', icon: 'file-text', click: goInvoice },
       { text: '网点查询', icon: 'map', click: goAgency },

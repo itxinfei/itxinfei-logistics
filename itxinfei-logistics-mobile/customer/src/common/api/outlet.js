@@ -10,3 +10,12 @@ import { request } from '../request/index.js';
  *   待取件 = 8/9（自提点入库后订单状态不推进，见 oms markPickupArrive），已取件 = 10。
  */
 export const arrivals = (params) => request({ url: '/web-customer/outlet/arrivals', data: params });
+
+/**
+ * 附近自提点 GET /outlet/nearby（《55》§6.20 VLG-02）
+ *
+ * web-customer BFF 透传 auth /outlet/nearby；半径 km 缺省 5，最多 20 条，按距离升序。
+ * @param {Object} params { latitude, longitude, radiusKm? }
+ */
+export const nearby = (params) =>
+  request({ url: '/web-customer/outlet/nearby', data: params });

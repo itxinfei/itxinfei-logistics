@@ -74,6 +74,14 @@
 			}
 		},
 		{
+			"path": "pages/customer/outlet/nearby",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "附近自提点",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
 			"path": "pages/customer/waybill/detail",
 			"style": {
 				"navigationStyle": "custom",
