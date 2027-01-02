@@ -2780,6 +2780,66 @@ function demoPickupLock(orderId: string): Record<string, unknown> {
   };
 }
 
+/**
+ * 管理端订单全链路轨迹演示数据（《112》§3.2 管理端 full / batch）
+ * 口径与后端 TrackAssembler 一致：业务节点 + 停留点（≥30min）+ GPS 点，时间升序，
+ * 缺时间的点不落时间线；坐标为 WGS84 原样透传（管理端地图自行转 BD09）。
+ */
+function demoOrderTrack(orderId: string): Record<string, unknown> | null {
+  const order = SEED_ORDERS.find((item) => String(item.id) === orderId);
+  if (!order) return null;
+  const status = Number(order.status ?? 1);
+  const statusLabel = (DICT_ITEMS.order_status.find((item) => item[0] === String(status)) ?? ["", ""])[1];
+  // 光谷软件园（发件）→ 江岸一元路（收件）：武汉城区真实走向，供地图连线用
+  const route: Array<[number, number]> = [
+    [114.4075, 30.4567],
+    [114.3861, 30.5012],
+    [114.3416, 30.5324],
+    [114.3109, 30.5612],
+    [114.2916, 30.5932],
+  ];
+  const start = new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() - 1, 9, 12, 0);
+  const at = (min: number) => fmt(new Date(start.getTime() + min * 60000));
+  const gpsAt = (idx: number, min: number) => ({
+    type: "GPS_POINT",
+    time: at(min),
+    lng: route[idx][0],
+    lat: route[idx][1],
+    label: null,
+    subLabel: null,
+  });
+
+  const nodes: Array<Record<string, unknown>> = [
+    { type: "ORDER_CREATED", time: at(0), label: "下单成功", subLabel: orderId, lng: null, lat: null },
+  ];
+  if (status >= 2) {
+    nodes.push(gpsAt(0, 18), gpsAt(1, 42));
+    nodes.push({ type: "STAY", time: at(58), label: "停留·装货 1小时5分", subLabel: null, lng: route[1][0], lat: route[1][1] });
+  }
+  if (status >= 4) {
+    nodes.push({ type: "OUTLET_ARRIVED", time: at(126), label: "到达江汉转运中心", subLabel: null, lng: null, lat: null });
+    nodes.push(gpsAt(2, 158), gpsAt(3, 196), gpsAt(4, 232));
+  }
+  if (status >= 9) {
+    nodes.push({ type: "OUTLET_ARRIVED", time: at(258), label: "到达江岸一元路网点", subLabel: null, lng: null, lat: null });
+  }
+  if (status === 10) {
+    nodes.push({ type: "DELIVERED", time: at(294), label: "已签收", subLabel: "签收时间以运单回单为准", lng: null, lat: null });
+  }
+  if (status === 12) {
+    nodes.push({ type: "CANCELLED", time: at(294), label: "订单已取消", subLabel: "客户取消", lng: null, lat: null });
+  }
+
+  return {
+    orderId,
+    orderNo: orderId,
+    orderStatus: status,
+    orderStatusLabel: statusLabel,
+    nodes,
+    currentNodeIndex: nodes.length - 1,
+  };
+}
+
 /** EMS-01/02/03 快递作业演示数据：收件清单 / 路由规则 / 装车清单 / 发运交接 */
 function demoEmsIntakeRows(): Array<Record<string, unknown>> {
   return [
@@ -3009,6 +3069,20 @@ export function resolveDemo(config: any): DemoHit {
 
   // 消息模板：列表只给正文预览，详情给全文，预览接口回渲染后的样例短信
   if (url.endsWith("/api/manager/message-template/page")) return { data: pageShell(messageTemplateRows, config) };
+
+  // 管理端订单全链路轨迹：batch（调度大屏，逗号分隔 orderIds）先判，再判 full/{orderId}
+  if (url.includes("/api/manager/orderTrace/batch")) {
+    const rawIds = String((config?.params ?? {}).orderIds ?? "");
+    const ids = rawIds.split(",").map((item) => item.trim()).filter(Boolean).slice(0, 100);
+    return {
+      data: ids.map((id) => demoOrderTrack(id) ?? { orderId: id, orderNo: id, nodes: [], currentNodeIndex: -1 }),
+    };
+  }
+  const orderTraceMatch = url.match(/\/api\/manager\/orderTrace\/full\/([^/?]+)$/);
+  if (orderTraceMatch) {
+    const traceOrderId = decodeURIComponent(orderTraceMatch[1]);
+    return { data: demoOrderTrack(traceOrderId) ?? { orderId: traceOrderId, orderNo: traceOrderId, nodes: [], currentNodeIndex: -1 } };
+  }
 
   // EMS-01/02/03 快递作业：收件清单 / 路由规则 / 装车清单 / 发运交接（page 分支必须排在无 page 的分支前）
   if (url.endsWith("/api/manager/ems/intake/page")) return { data: pageShell(demoEmsIntakeRows(), config) };
