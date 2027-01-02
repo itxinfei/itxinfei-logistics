@@ -1,0 +1,1 @@
+import{At as a,Lt as t,Pt as s,St as r,X as e}from"./index-DxHAMcas.js";var o={__name:"ActionBar",setup:o=>(o,l)=>{const n=e;return a(),r(n,{class:"action-bar",role:"group","aria-label":"底部操作栏"},{default:t(()=>[s(o.$slots,"default")]),_:3})}};export{o as t};

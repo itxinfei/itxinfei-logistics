@@ -1,0 +1,1 @@
+import{Ns as e,zo as t}from"./index.mu341kmw.js";function n(){let n=e([]);return{selectedIds:n,selectedCount:t(()=>n.value.length),hasSelection:t(()=>n.value.length>0),handleSelectionChange:function(e){n.value=e.flatMap(e=>e.id===void 0||e.id===null?[]:[e.id])},clearSelection:function(){n.value=[]},isSelected:function(e){return n.value.includes(e)}}}export{n as t};

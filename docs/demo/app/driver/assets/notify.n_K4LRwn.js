@@ -1,0 +1,1 @@
+import{E as n,O as r}from"./index-BCNdqaWc.js";var t="/api/auth/notify";function a(){return n(`${t}/unread-count`)}function u(r){return n(`${t}/page`,r)}function e(n){return r(`${t}/${n}/read`)}function o(n){return r(`${t}/${n}/ack`)}function i(){return r(`${t}/read-all`)}function s(){return n(`${t}/last-route-update`)}export{i as a,e as i,s as n,a as o,u as r,o as t};

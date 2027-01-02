@@ -1,0 +1,1 @@
+import{Qt as a,Tt as s,on as t,pn as r,un as o}from"./index-BCNdqaWc.js";var e={__name:"ActionBar",setup:e=>(e,n)=>{const l=s;return t(),a(l,{class:"action-bar",role:"group","aria-label":"底部操作栏"},{default:r(()=>[o(e.$slots,"default")]),_:3})}};export{e as t};

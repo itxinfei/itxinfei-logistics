@@ -1,0 +1,1 @@
+import{r}from"./request.Dusvr_Ao.js";var t=t=>r({url:"/web-customer/outlet/arrivals",data:t}),a=t=>r({url:"/web-customer/outlet/nearby",data:t});export{a as n,t};
