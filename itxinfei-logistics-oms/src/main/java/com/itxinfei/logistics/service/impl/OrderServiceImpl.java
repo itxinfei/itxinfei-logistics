@@ -16,6 +16,7 @@ import com.itxinfei.logistics.common.utils.IdConverter;
 import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.entity.Order;
 import com.itxinfei.logistics.entity.OrderCargo;
+import com.itxinfei.logistics.entity.OrderStatusHistory;
 import com.itxinfei.logistics.entity.fact.AddressCheckResult;
 import com.itxinfei.logistics.entity.fact.AddressRule;
 import com.itxinfei.logistics.enums.OrderDeliveryMode;
@@ -32,6 +33,7 @@ import com.itxinfei.logistics.mq.EventPublisher;
 import com.itxinfei.logistics.service.IRateCardService;
 import com.itxinfei.logistics.service.IOrderFeeService;
 import com.itxinfei.logistics.service.IOrderService;
+import com.itxinfei.logistics.service.IOrderStatusHistoryService;
 import com.itxinfei.logistics.service.ISettlementOutboxService;
 import com.itxinfei.logistics.service.ITimeSlotChargeService;
 import com.itxinfei.logistics.service.SettlementService;
@@ -151,6 +153,24 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     @Autowired
     private PickupVerifyAttemptGuard pickupVerifyAttemptGuard;
 
+    // 《112》末端节点数据源：订单状态流转历史（唯一收口在本类的 updateById，见下方埋点）
+    @Autowired
+    private IOrderStatusHistoryService orderStatusHistoryService;
+
+    /**
+     * 取当前操作人ID（请求头 userid，网关注入；非 Web 上下文返回 null）。
+     *
+     * <p>用于状态历史留痕；解析失败一律回落 null，绝不因日志需求影响订单更新。</p>
+     */
+    private Long currentOperatorId() {
+        try {
+            String userId = RequestContext.getUserId();
+            return userId == null || userId.trim().isEmpty() ? null : Long.valueOf(userId.trim());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /**
      * 修改订单（重写以接入状态流转校验）
      *
@@ -200,6 +220,13 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             }
         } else {
             updated = super.updateById(order);
+        }
+
+        // 《112》§3.2 末端节点数据源：状态真正变化才落一行历史（含「网点入库(4)」）。
+        // 失败在 Recorder 内部降级为告警，不阻断状态变更——轨迹少一行可事后对账补，业务回滚代价更大。
+        if (updated && statusChanged) {
+            orderStatusHistoryService.record(order.getId(), existing.getStatus(), newStatus,
+                    currentOperatorId(), OrderStatusHistory.SOURCE_UPDATE_BY_ID);
         }
 
         // 签收成功后触发结算：签收的 Feign 回写必经此处，是不依赖 MQ 配置的同步触发点，
