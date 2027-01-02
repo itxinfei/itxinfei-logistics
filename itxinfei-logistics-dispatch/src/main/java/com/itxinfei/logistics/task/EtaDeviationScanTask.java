@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.task;
 
+import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.context.TenantJobSupport;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.feign.NettyAlarmFeign;
@@ -83,10 +84,21 @@ public class EtaDeviationScanTask {
                     failed++;
                     continue;
                 }
+                Long tenantId = toLong(row.get("tenantId"));
+                if (tenantId == null || tenantId <= 0) {
+                    // work 侧未回填租户：宁可记失败也不让 netty 落进回落租户 0（脏数据）
+                    failed++;
+                    log.warn("[ETA偏离] 任务{}缺租户标识，跳过本轮", taskId);
+                    continue;
+                }
                 Long truckId = toLong(row.get("truckId"));
                 Long delayMinutes = toLong(row.get("delayMinutes"));
                 Object planArrivalTime = row.get("planArrivalTime");
                 try {
+                    // 本任务跨租户扫描（work 侧 @InterceptorIgnore 取全量候选），
+                    // 必须逐条绑定租户，出站 Feign 才会带正确的 tenantId 头，
+                    // netty 的 iot_alarm_record.tenant_id 才不会落成解析器回落值。
+                    TenantContextHolder.setTenantId(tenantId);
                     Result result = nettyAlarmFeign.etaDeviation(taskId, truckId, delayMinutes,
                             planArrivalTime == null ? null : String.valueOf(planArrivalTime));
                     if (result == null || !Integer.valueOf(0).equals(result.get("code"))) {
@@ -103,6 +115,9 @@ public class EtaDeviationScanTask {
                     // 单条失败不影响其余任务；本轮结束后若有失败，任务标记为失败以便控制台可见
                     failed++;
                     log.warn("[ETA偏离] 任务{}告警落库失败", taskId, e);
+                } finally {
+                    // 线程复用会串租户：无论成功/失败/幂等，本轮上下文必须清干净
+                    TenantContextHolder.clear();
                 }
             }
 

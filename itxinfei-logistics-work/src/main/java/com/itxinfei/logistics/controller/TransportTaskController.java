@@ -275,8 +275,9 @@ public class TransportTaskController {
      * 落 ETA_DEVIATION 告警。此处<b>只读不改</b>：告警属轨迹域的表，由 netty 写；
      * 任务状态也不因"晚点"自动变化（晚点不是业务事件，人工确认到达才算）。</p>
      *
-     * <p>返回字段刻意压到最小（任务ID/车辆ID/计划到达/超时分钟），
-     * 消费端只用来拼告警文案，不需要订单、客户等业务字段。</p>
+     * <p>返回字段刻意压到最小（任务ID/租户ID/车辆ID/计划到达/超时分钟），
+     * 消费端只用来拼告警文案；其中 {@code tenantId} 是必须的——dispatch 侧逐条绑定租户后
+     * 再调 netty，否则 netty 的 {@code iot_alarm_record} 会落进解析器回落值（租户 0）。</p>
      *
      * @param thresholdMinutes 超时阈值（分钟），空或非法时服务内部按默认 60 分钟兜底
      * @param limit            单次上限，空则按 500 兜底
@@ -292,6 +293,7 @@ public class TransportTaskController {
         for (TaskTransport task : overdue) {
             Map<String, Object> row = new HashMap<>(8);
             row.put("taskId", task.getId());
+            row.put("tenantId", task.getTenantId());
             row.put("truckId", task.getTruckId());
             row.put("planArrivalTime", task.getPlanArrivalTime());
             row.put("delayMinutes", Duration.between(task.getPlanArrivalTime(), now).toMinutes());

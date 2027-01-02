@@ -225,6 +225,13 @@ public class TaskTransport implements Serializable {
     private LocalDateTime updateTime;
 
     /**
+     * 租户ID：仅用于「跨租户扫描」场景回填（如 ETA 偏离扫描 {@code selectEtaOverdue}
+     * 用 {@code @InterceptorIgnore} 取全量候选后由上层按行绑定租户），
+     * 常规业务读写不依赖本字段——多租户插件在 insert 时会强制改写为解析值，不会被实体值覆盖。
+     */
+    private Long tenantId;
+
+    /**
      * 逻辑删除：0 未删 1 已删
      */
     @TableLogic
