@@ -19,7 +19,7 @@ import java.time.LocalDateTime;
  * <p>一行 = 某承运商对某条线路的一次报价；中标标记 {@code awarded} 同线路唯一，
  * 由服务层在事务内保证。创建口径见 {@code sql/V20270101_1100_carrier_bid.sql}。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2027-01-01
  */
 @Data

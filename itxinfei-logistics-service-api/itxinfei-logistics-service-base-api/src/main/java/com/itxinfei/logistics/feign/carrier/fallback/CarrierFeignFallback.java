@@ -92,6 +92,25 @@ public class CarrierFeignFallback implements CarrierFeign {
     }
 
     @Override
+    public Result contractSave(java.util.Map<String, Object> body) {
+        log.warn("远程调用 itxinfei-logistics-base 失败: carrier contractSave({}), 返回降级结果", body);
+        return Result.error("服务降级，合同保存失败");
+    }
+
+    @Override
+    public Result contractList(Long carrierId) {
+        log.warn("远程调用 itxinfei-logistics-base 失败: carrier contractList(carrierId={}), 返回降级结果", carrierId);
+        return Result.error("服务降级，合同列表查询失败");
+    }
+
+    @Override
+    public Result contractTerminate(Long id, String reason) {
+        log.warn("远程调用 itxinfei-logistics-base 失败: carrier contractTerminate(id={}, reason={}), 返回降级结果",
+                id, reason);
+        return Result.error("服务降级，合同终止失败");
+    }
+
+    @Override
     public Long carrierIdByPlate(String licensePlate) {
         // 降级返回 null 等价于"该车不归属外协承运商"，应付归集会被跳过；此处必须留警告便于事后补生成
         log.warn("远程调用 itxinfei-logistics-base 失败: carrierIdByPlate({})，承运商应付归集将跳过该趟", licensePlate);

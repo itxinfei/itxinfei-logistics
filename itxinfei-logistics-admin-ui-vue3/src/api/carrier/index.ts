@@ -145,6 +145,22 @@ export const BID_STATUS_LABELS: Record<number, string> = {
   [BidStatus.ENABLED]: "启用",
 };
 
+/** 竞价计价单位（后端 XfCarrierBid.PRICE_UNIT_* 口径） */
+export enum BidPriceUnit {
+  /** 元/趟 */
+  TRIP = 1,
+  /** 元/吨 */
+  TON = 2,
+  /** 元/方 */
+  VOLUME = 3,
+}
+
+export const BID_PRICE_UNIT_LABELS: Record<number, string> = {
+  [BidPriceUnit.TRIP]: "元/趟",
+  [BidPriceUnit.TON]: "元/吨",
+  [BidPriceUnit.VOLUME]: "元/方",
+};
+
 /** 承运商线路竞价报价 */
 export interface CarrierBidRecord {
   id: string;
@@ -152,14 +168,18 @@ export interface CarrierBidRecord {
   lineName?: string | null;
   carrierId: string;
   carrierName?: string | null;
-  /** 报价（元/趟） */
+  /** 计价单位 1元/趟 2元/吨 3元/方（编辑时不可改） */
+  priceUnit: number;
+  /** 计价单位名称（后端返回，列表展示用） */
+  priceUnitName?: string | null;
+  /** 报价（按 priceUnit 计价） */
   price: number;
   /** 承诺时效（小时） */
   estimatedHours: number;
   validFrom?: string | null;
   validTo?: string | null;
   status: number;
-  /** 是否中标 0否 1是（同线路唯一） */
+  /** 是否中标 0否 1是（同线路同计价单位唯一） */
   awarded: number;
   awardTime?: string | null;
   remark?: string | null;
@@ -175,6 +195,8 @@ export interface CarrierBidCompareItem {
   lineName?: string | null;
   carrierId: string;
   carrierName?: string | null;
+  priceUnit?: number;
+  priceUnitName?: string | null;
   price: number;
   estimatedHours: number;
   validFrom?: string | null;
@@ -185,12 +207,63 @@ export interface CarrierBidCompareItem {
   statMonth?: string | null;
 }
 
+/** 比价结果：当前有效中标摘要 */
+export interface CarrierBidAwarded {
+  bidId: string;
+  carrierId: string;
+  carrierName?: string | null;
+  price: number;
+  estimatedHours: number;
+  validTo?: string | null;
+}
+
+/** 比价结果（按线路 + 计价单位） */
+export interface CarrierBidCompareResult {
+  lineId: string;
+  lineName?: string | null;
+  priceUnit: number;
+  priceUnitName?: string | null;
+  awarded: CarrierBidAwarded | null;
+  candidates: CarrierBidCompareItem[];
+}
+
 export interface CarrierBidQuery {
   page: number;
   pageSize: number;
   lineId?: string;
   carrierId?: string;
+  priceUnit?: number;
   status?: number;
+}
+
+/** 合同状态（后端 XfCarrierContract 常量口径） */
+export enum ContractStatus {
+  /** 已终止 */
+  TERMINATED = 0,
+  /** 履行中 */
+  ACTIVE = 1,
+}
+
+export const CONTRACT_STATUS_LABELS: Record<number, string> = {
+  [ContractStatus.TERMINATED]: "已终止",
+  [ContractStatus.ACTIVE]: "履行中",
+};
+
+/** 承运商合同台账记录（base XfCarrierContract 实体直出） */
+export interface CarrierContractRecord {
+  id: string;
+  carrierId: string;
+  contractNo: string;
+  contractName?: string | null;
+  signDate?: string | null;
+  startDate: string;
+  endDate: string;
+  amount?: number | string | null;
+  status: number;
+  terminateReason?: string | null;
+  terminateTime?: string | null;
+  remark?: string | null;
+  createTime?: string;
 }
 
 const CarrierAPI = {
@@ -252,7 +325,7 @@ const CarrierAPI = {
     });
   },
 
-  /** 线路竞价-分页查询（lineId/carrierId/status 过滤） */
+  /** 线路竞价-分页查询（lineId/carrierId/priceUnit/status 过滤） */
   bidPage(params: CarrierBidQuery) {
     return request<unknown, IPageResult<CarrierBidRecord>>({
       url: `${BASE_URL}/bid/page`,
@@ -275,18 +348,41 @@ const CarrierAPI = {
     });
   },
 
-  /** 线路竞价-择优比价（maxHours 可选：时效上限） */
-  compareBids(params: { lineId: string; maxHours?: number }) {
-    return request<unknown, CarrierBidCompareItem[]>({
+  /** 线路竞价-择优比价（按线路 + 计价单位；maxHours 可选：时效上限） */
+  compareBids(params: { lineId: string; priceUnit?: number; maxHours?: number }) {
+    return request<unknown, CarrierBidCompareResult>({
       url: `${BASE_URL}/bid/compare`,
       method: "get",
       params,
     });
   },
 
-  /** 线路竞价-中标（同线路唯一，原中标自动取消） */
+  /** 线路竞价-中标（同线路同计价单位唯一，原中标自动取消） */
   awardBid(id: string) {
     return request<unknown, unknown>({ url: `${BASE_URL}/bid/${id}/award`, method: "post" });
+  },
+
+  /** 合同台账-某承运商合同列表 */
+  contractList(carrierId: string) {
+    return request<unknown, CarrierContractRecord[]>({
+      url: `${BASE_URL}/contract/list`,
+      method: "get",
+      params: { carrierId },
+    });
+  },
+
+  /** 合同台账-新增/修改合同（id 空=新增） */
+  saveContract(data: Partial<CarrierContractRecord>) {
+    return request<unknown, unknown>({ url: `${BASE_URL}/contract`, method: "post", data });
+  },
+
+  /** 合同台账-终止合同（原因必填，不可逆） */
+  terminateContract(id: string, reason: string) {
+    return request<unknown, unknown>({
+      url: `${BASE_URL}/contract/${id}/terminate`,
+      method: "post",
+      params: { reason },
+    });
   },
 };
 

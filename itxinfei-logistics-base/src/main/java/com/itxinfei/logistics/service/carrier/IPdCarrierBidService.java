@@ -10,7 +10,7 @@ import java.util.Map;
 /**
  * 承运商线路竞价报价服务（CAP-01 ④）
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2027-01-01
  */
 public interface IPdCarrierBidService extends IService<XfCarrierBid> {

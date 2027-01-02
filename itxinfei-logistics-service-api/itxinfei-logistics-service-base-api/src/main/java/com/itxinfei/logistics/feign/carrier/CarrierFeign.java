@@ -70,6 +70,17 @@ public interface CarrierFeign {
     @PostMapping("/bid/{id}/award")
     Result bidAward(@PathVariable("id") Long id);
 
+    // ===== CAP-01 合同台账 =====
+
+    @PostMapping("/contract")
+    Result contractSave(@RequestBody java.util.Map<String, Object> body);
+
+    @GetMapping("/contract/list")
+    Result contractList(@RequestParam("carrierId") Long carrierId);
+
+    @PostMapping("/contract/{id}/terminate")
+    Result contractTerminate(@PathVariable("id") Long id, @RequestParam("reason") String reason);
+
     /**
      * 按车牌号反查承运商 id（《79》卡 D ① 承运商应付归集）。
      *

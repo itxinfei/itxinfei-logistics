@@ -34,6 +34,10 @@ public class XfCarrier {
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
+    /** 租户ID（仅跨租户扫描查询回填，非表字段，不参与增改 SQL） */
+    @TableField(exist = false)
+    private Long tenantId;
+
     /** 承运商编码（租户内唯一） */
     private String code;
 

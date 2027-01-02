@@ -47,7 +47,7 @@ import java.util.stream.Collectors;
  *   <li>sort：报价升序 → 时效升序 → 近一月准时率降序（无快照排最后）。</li>
  * </ul>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2027-01-01
  */
 @Slf4j
@@ -170,12 +170,13 @@ public class XfCarrierBidServiceImpl extends ServiceImpl<XfCarrierBidMapper, XfC
             }
             checkOverlap(exists.getLineId(), exists.getCarrierId(), exists.getPriceUnit(),
                     exists.getValidFrom(), exists.getValidTo(), id, exists.getLineName());
-            XfCarrierBid update = new XfCarrierBid();
-            update.setId(id);
-            update.setStatus(XfCarrierBid.STATUS_ENABLED);
-            update.setUpdateBy(operator);
-            update.setUpdateTime(now);
-            return updateById(update);
+            // 用显式 set 只改状态列：部分字段实体 updateById 会把 ALWAYS 策略的 validFrom/validTo/remark 清空
+            return lambdaUpdate()
+                    .eq(XfCarrierBid::getId, id)
+                    .set(XfCarrierBid::getStatus, XfCarrierBid.STATUS_ENABLED)
+                    .set(XfCarrierBid::getUpdateBy, operator)
+                    .set(XfCarrierBid::getUpdateTime, now)
+                    .update();
         }
         // 停用：若该报价当前中标，同步取消中标标记，避免中标指向停用记录
         boolean wasAwarded = exists.getAwarded() != null && exists.getAwarded() == XfCarrierBid.AWARDED_YES;
@@ -323,13 +324,14 @@ public class XfCarrierBidServiceImpl extends ServiceImpl<XfCarrierBidMapper, XfC
                 .set(XfCarrierBid::getUpdateBy, operator)
                 .set(XfCarrierBid::getUpdateTime, now)
                 .update();
-        XfCarrierBid update = new XfCarrierBid();
-        update.setId(id);
-        update.setAwarded(XfCarrierBid.AWARDED_YES);
-        update.setAwardTime(now);
-        update.setUpdateBy(operator);
-        update.setUpdateTime(now);
-        return updateById(update);
+        // 只改中标列（显式 set），避免部分实体 updateById 清空 validFrom/validTo/remark
+        return lambdaUpdate()
+                .eq(XfCarrierBid::getId, id)
+                .set(XfCarrierBid::getAwarded, XfCarrierBid.AWARDED_YES)
+                .set(XfCarrierBid::getAwardTime, now)
+                .set(XfCarrierBid::getUpdateBy, operator)
+                .set(XfCarrierBid::getUpdateTime, now)
+                .update();
     }
 
     /**

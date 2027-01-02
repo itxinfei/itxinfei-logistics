@@ -26,7 +26,7 @@ import java.math.BigDecimal;
  * <p>数据/服务层，网关无 /carrier 路由；对外由 itxinfei-logistics-web-manager 聚合
  * {@code /api/manager/carrier/bid/*} 暴露（见 CarrierFeign）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2027-01-01
  */
 @Slf4j

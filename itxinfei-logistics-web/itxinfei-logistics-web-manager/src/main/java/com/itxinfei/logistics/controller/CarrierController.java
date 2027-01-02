@@ -159,4 +159,27 @@ public class CarrierController {
     public Result bidAward(@PathVariable("id") Long id) {
         return carrierFeign.bidAward(id);
     }
+
+    // ===== CAP-01 合同台账 =====
+
+    @Operation(summary = "承运商合同-新增/修改")
+    @PostMapping("/contract")
+    @SaCheckPermission("base:carrier:contract")
+    public Result contractSave(@RequestBody Map<String, Object> body) {
+        return carrierFeign.contractSave(body);
+    }
+
+    @Operation(summary = "承运商合同-列表")
+    @GetMapping("/contract/list")
+    @SaCheckPermission("base:carrier:contract")
+    public Result contractList(@RequestParam("carrierId") Long carrierId) {
+        return carrierFeign.contractList(carrierId);
+    }
+
+    @Operation(summary = "承运商合同-终止（原因必填）")
+    @PostMapping("/contract/{id}/terminate")
+    @SaCheckPermission("base:carrier:contract")
+    public Result contractTerminate(@PathVariable("id") Long id, @RequestParam("reason") String reason) {
+        return carrierFeign.contractTerminate(id, reason);
+    }
 }

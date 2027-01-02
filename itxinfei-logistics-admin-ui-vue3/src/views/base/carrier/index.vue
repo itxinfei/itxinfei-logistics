@@ -241,7 +241,7 @@
           <span v-else class="page-text-sub">证件号已显示明文</span>
         </div>
 
-        <el-tabs v-model="activeTab" class="detail-tabs">
+        <el-tabs v-model="activeTab" class="detail-tabs" @tab-change="handleDetailTabChange">
           <el-tab-pane label="挂靠车辆" name="trucks">
             <div class="tab-toolbar">
               <el-button
@@ -306,6 +306,66 @@
                 <template #default="scope">
                   <el-button v-hasPerm="'base:carrier:save'" link type="primary" @click="openDriverForm(scope.row as CarrierDriverRecord)">
                     编辑
+                  </el-button>
+                </template>
+              </el-table-column>
+            </AppTable>
+          </el-tab-pane>
+          <el-tab-pane v-if="canManageContract" label="合同台账" name="contracts">
+            <div class="tab-toolbar">
+              <el-button
+                v-hasPerm="'base:carrier:contract'"
+                type="primary"
+                size="small"
+                @click="openContractForm()"
+              >
+                新增合同
+              </el-button>
+              <span class="page-text-sub">履行中的合同按到期日展示；新增/终止后自动回写档案合同编号与到期日</span>
+            </div>
+            <AppTable v-loading="contractLoading" :data="contracts" border size="small" max-height="380">
+              <template #empty>
+                <el-empty v-if="contractLoadError" description="加载失败">
+                  <el-button type="primary" size="small" @click="loadContracts">重试</el-button>
+                </el-empty>
+                <el-empty v-else description="暂无合同" />
+              </template>
+              <el-table-column prop="contractNo" label="合同编号" min-width="112" show-overflow-tooltip align="center"/>
+              <el-table-column label="合同名称" min-width="110" show-overflow-tooltip align="center">
+                <template #default="scope">{{ scope.row.contractName || "-" }}</template>
+              </el-table-column>
+              <el-table-column label="有效期" min-width="160" align="center">
+                <template #default="scope">{{ scope.row.startDate }} ~ {{ scope.row.endDate }}</template>
+              </el-table-column>
+              <el-table-column label="金额(元)" width="92" align="center">
+                <template #default="scope">{{ formatContractAmount(scope.row.amount) }}</template>
+              </el-table-column>
+              <el-table-column label="状态" width="76" align="center">
+                <template #default="scope">
+                  <el-tag :type="contractStatusTagType(scope.row.status)" effect="plain">
+                    {{ CONTRACT_STATUS_LABELS[scope.row.status] ?? scope.row.status }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="操作" width="108" align="center">
+                <template #default="scope">
+                  <el-button
+                    v-hasPerm="'base:carrier:contract'"
+                    link
+                    type="primary"
+                    :disabled="scope.row.status !== ContractStatus.ACTIVE"
+                    @click="openContractForm(scope.row as CarrierContractRecord)"
+                  >
+                    编辑
+                  </el-button>
+                  <el-button
+                    v-hasPerm="'base:carrier:contract'"
+                    link
+                    type="danger"
+                    :disabled="scope.row.status !== ContractStatus.ACTIVE"
+                    @click="handleTerminateContract(scope.row as CarrierContractRecord)"
+                  >
+                    终止
                   </el-button>
                 </template>
               </el-table-column>
@@ -434,10 +494,13 @@
         </div>
       </div>
 
-      <!-- 比价结果：先选线路，第 1 名为推荐 -->
+      <!-- 比价结果：先选线路与计价单位，第 1 名为推荐 -->
       <div v-if="bidCompareVisible" class="bid-compare-panel">
         <div class="bid-compare-head">
           <span class="bid-compare-title">比价结果（报价升序 → 时效升序 → 近一月准时率降序）</span>
+          <el-select v-model="bidCompareUnit" size="small" class="bid-compare-unit" @change="loadBidCompare">
+            <el-option v-for="(label, value) in BID_PRICE_UNIT_LABELS" :key="value" :value="Number(value)" :label="label" />
+          </el-select>
           <el-input-number
             v-model="bidCompareMaxHours"
             :min="1"
@@ -449,10 +512,21 @@
           />
           <span class="page-text-sub">时效上限(小时)，留空不限</span>
         </div>
+        <div class="bid-compare-awarded">
+          <template v-if="bidCompareAwarded">
+            <span>当前中标：</span>
+            <strong>{{ bidCompareAwarded.carrierName }}</strong>
+            <span>{{ formatBidMoney(bidCompareAwarded.price) }} {{ bidCompareUnitName }}</span>
+            <span class="page-text-sub">
+              时效 {{ bidCompareAwarded.estimatedHours }} 小时，有效期至 {{ bidCompareAwarded.validTo || "不限" }}
+            </span>
+          </template>
+          <span v-else class="page-text-sub">当前中标：暂无</span>
+        </div>
         <AppTable v-loading="bidCompareLoading" :data="bidCompareList" border size="small" max-height="260">
           <el-table-column prop="rank" label="排名" width="56" align="center" />
           <el-table-column prop="carrierName" label="承运商" min-width="120" show-overflow-tooltip align="center" />
-          <el-table-column label="报价(元/趟)" width="104" align="center">
+          <el-table-column :label="`报价(${bidCompareUnitName})`" width="118" align="center">
             <template #default="scope">{{ formatBidMoney(scope.row.price) }}</template>
           </el-table-column>
           <el-table-column label="时效(小时)" width="86" align="center">
@@ -474,7 +548,7 @@
                 v-if="scope.row.awarded !== 1"
                 link
                 type="primary"
-                @click="handleBidAward({ id: scope.row.bidId, carrierName: scope.row.carrierName })"
+                @click="handleBidAward({ id: scope.row.bidId, carrierName: scope.row.carrierName, priceUnit: scope.row.priceUnit, priceUnitName: scope.row.priceUnitName })"
               >
                 中标
               </el-button>
@@ -491,8 +565,8 @@
         <AppTable v-loading="bidLoading" :data="bidList" class="page-table" border size="small">
           <el-table-column prop="lineName" label="线路" min-width="120" show-overflow-tooltip align="center" />
           <el-table-column prop="carrierName" label="承运商" min-width="110" show-overflow-tooltip align="center" />
-          <el-table-column label="报价(元/趟)" width="100" align="center">
-            <template #default="scope">{{ formatBidMoney(scope.row.price) }}</template>
+          <el-table-column label="报价" width="118" align="center">
+            <template #default="scope">{{ formatBidPrice(scope.row as CarrierBidRecord) }}</template>
           </el-table-column>
           <el-table-column label="时效(小时)" width="86" align="center">
             <template #default="scope">{{ scope.row.estimatedHours ?? "-" }}</template>
@@ -588,7 +662,12 @@
             <el-option v-for="c in bidCarrierOptions" :key="c.id" :value="c.id" :label="c.name" />
           </el-select>
         </el-form-item>
-        <el-form-item label="报价(元/趟)" prop="price">
+        <el-form-item label="计价单位" prop="priceUnit">
+          <el-select v-model="bidForm.priceUnit" class="w-full" :disabled="!!bidForm.id">
+            <el-option v-for="(label, value) in BID_PRICE_UNIT_LABELS" :key="value" :value="Number(value)" :label="label" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="`报价(${bidFormPriceUnitName})`" prop="price">
           <el-input-number v-model="bidForm.price" :min="0.01" :precision="2" controls-position="right" class="w-full" />
         </el-form-item>
         <el-form-item label="时效(小时)" prop="estimatedHours">
@@ -628,25 +707,81 @@
         <el-button type="primary" :loading="bidSaving" @click="handleSaveBid">保存</el-button>
       </template>
     </el-dialog>
+
+    <!-- 合同新增/编辑弹窗（CAP-01 合同台账） -->
+    <el-dialog v-model="contractFormVisible" :title="contractForm.id ? '编辑合同' : '新增合同'" width="520px" append-to-body>
+      <el-form ref="contractFormRef" :model="contractForm" :rules="contractRules" label-width="100px" @submit.prevent>
+        <el-form-item label="合同编号" prop="contractNo">
+          <el-input v-model="contractForm.contractNo" placeholder="如 HT-2027-001" maxlength="64" />
+        </el-form-item>
+        <el-form-item label="合同名称" prop="contractName">
+          <el-input v-model="contractForm.contractName" placeholder="选填" maxlength="128" />
+        </el-form-item>
+        <el-form-item label="生效日" prop="startDate">
+          <el-date-picker
+            v-model="contractForm.startDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="请选择生效日"
+            class="w-full"
+          />
+        </el-form-item>
+        <el-form-item label="到期日" prop="endDate">
+          <el-date-picker
+            v-model="contractForm.endDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="请选择到期日"
+            class="w-full"
+          />
+        </el-form-item>
+        <el-form-item label="签订日期" prop="signDate">
+          <el-date-picker
+            v-model="contractForm.signDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="选填"
+            class="w-full"
+          />
+        </el-form-item>
+        <el-form-item label="合同金额(元)" prop="amount">
+          <el-input-number v-model="contractForm.amount" :min="0" :precision="2" controls-position="right" class="w-full" />
+        </el-form-item>
+        <el-form-item label="备注" prop="remark">
+          <el-input v-model="contractForm.remark" type="textarea" :rows="2" maxlength="200" show-word-limit />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="contractFormVisible = false">取消</el-button>
+        <el-button type="primary" :loading="contractSaving" @click="handleSaveContract">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { useIsMobile } from "@/layouts/composables/useLayoutDevice";
 import { formatShortTime } from "@/utils/format";
+import { hasPerm } from "@/utils/auth";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import CarrierAPI, {
+  BID_PRICE_UNIT_LABELS,
   BID_STATUS_LABELS,
+  BidPriceUnit,
   BidStatus,
   CARRIER_MEMBER_STATUS_LABELS,
   CARRIER_STATUS_LABELS,
+  CONTRACT_STATUS_LABELS,
   CarrierMemberStatus,
   CarrierStatus,
+  ContractStatus,
   SETTLE_TYPE_LABELS,
   SettleType,
   type CarrierBidCompareItem,
+  type CarrierBidCompareResult,
   type CarrierBidRecord,
+  type CarrierContractRecord,
   type CarrierDriverRecord,
   type CarrierRecord,
   type CarrierTruckRecord,
@@ -692,6 +827,39 @@ const truckFormVisible = ref(false);
 const truckFormRef = ref<FormInstance>();
 const truckForm = reactive<Partial<CarrierTruckRecord>>({});
 
+// ===== 合同台账（CAP-01） =====
+const canManageContract = computed(() => hasPerm("base:carrier:contract"));
+const contracts = ref<CarrierContractRecord[]>([]);
+const contractLoading = ref(false);
+const contractLoadError = ref(false);
+const contractFormVisible = ref(false);
+const contractSaving = ref(false);
+const contractFormRef = ref<FormInstance>();
+const contractForm = reactive<{
+  id?: string;
+  carrierId?: string;
+  contractNo: string;
+  contractName: string;
+  signDate?: string;
+  startDate: string;
+  endDate: string;
+  amount?: number;
+  remark: string;
+}>({
+  contractNo: "",
+  contractName: "",
+  signDate: undefined,
+  startDate: "",
+  endDate: "",
+  amount: undefined,
+  remark: "",
+});
+const contractRules: FormRules = {
+  contractNo: [{ required: true, message: "请输入合同编号", trigger: "blur" }],
+  startDate: [{ required: true, message: "请选择生效日", trigger: "change" }],
+  endDate: [{ required: true, message: "请选择到期日", trigger: "change" }],
+};
+
 const driverFormVisible = ref(false);
 const driverFormRef = ref<FormInstance>();
 const driverForm = reactive<Partial<CarrierDriverRecord>>({});
@@ -727,18 +895,31 @@ const bidCarrierOptions = ref<CarrierRecord[]>([]);
 const bidFormVisible = ref(false);
 const bidFormRef = ref<FormInstance>();
 const bidForm = reactive<Partial<CarrierBidRecord>>({});
+const bidFormPriceUnitName = computed(
+  () => BID_PRICE_UNIT_LABELS[bidForm.priceUnit ?? BidPriceUnit.TRIP] ?? "元/趟",
+);
 const bidRules: FormRules = {
   lineId: [{ required: true, message: "请选择线路", trigger: "change" }],
   carrierId: [{ required: true, message: "请选择承运商", trigger: "change" }],
+  priceUnit: [{ required: true, message: "请选择计价单位", trigger: "change" }],
   price: [{ required: true, message: "请输入报价", trigger: "blur" }],
   estimatedHours: [{ required: true, message: "请输入承诺时效", trigger: "blur" }],
 };
 
 const bidCompareVisible = ref(false);
 const bidCompareLoading = ref(false);
+const bidCompareResult = ref<CarrierBidCompareResult | null>(null);
 const bidCompareList = ref<CarrierBidCompareItem[]>([]);
+const bidCompareUnit = ref<number>(BidPriceUnit.TRIP);
 const bidCompareMaxHours = ref<number | undefined>(undefined);
 const bidCompareEmptyText = ref("暂无符合条件的启用报价");
+const bidCompareAwarded = computed(() => bidCompareResult.value?.awarded ?? null);
+const bidCompareUnitName = computed(
+  () =>
+    bidCompareResult.value?.priceUnitName
+    || BID_PRICE_UNIT_LABELS[bidCompareUnit.value]
+    || "元/趟",
+);
 
 const rules: FormRules = {
   code: [{ required: true, message: "请输入承运商编码", trigger: "blur" }],
@@ -848,6 +1029,15 @@ async function handleSave() {
   }
 }
 
+function formatContractAmount(value?: number | string | null): string {
+  if (value == null || value === "") return "-";
+  return Number(value).toFixed(2);
+}
+
+function contractStatusTagType(status: number): "success" | "info" {
+  return status === ContractStatus.ACTIVE ? "success" : "info";
+}
+
 async function openDetail(row: CarrierRecord) {
   let res: Awaited<ReturnType<typeof CarrierAPI.detail>>;
   try {
@@ -861,7 +1051,97 @@ async function openDetail(row: CarrierRecord) {
   detail.value = res ?? null;
   certRevealed.value = false;
   activeTab.value = "trucks";
+  contracts.value = [];
+  contractLoadError.value = false;
   detailVisible.value = true;
+}
+
+function handleDetailTabChange(name: string | number) {
+  if (name === "contracts") {
+    loadContracts();
+  }
+}
+
+async function loadContracts() {
+  const carrierId = detail.value?.carrier.id;
+  if (!carrierId || !canManageContract.value) {
+    contracts.value = [];
+    return;
+  }
+  contractLoading.value = true;
+  contractLoadError.value = false;
+  try {
+    const res = await CarrierAPI.contractList(carrierId);
+    contracts.value = res ?? [];
+  } catch {
+    // 失败由拦截器统一提示；展示错误态供重试
+    contractLoadError.value = true;
+    contracts.value = [];
+  } finally {
+    contractLoading.value = false;
+  }
+}
+
+function openContractForm(row?: CarrierContractRecord) {
+  contractForm.id = row?.id;
+  contractForm.carrierId = detail.value?.carrier.id;
+  contractForm.contractNo = row?.contractNo ?? "";
+  contractForm.contractName = row?.contractName ?? "";
+  contractForm.signDate = row?.signDate ?? undefined;
+  contractForm.startDate = row?.startDate ?? "";
+  contractForm.endDate = row?.endDate ?? "";
+  contractForm.amount = row?.amount == null || row.amount === "" ? undefined : Number(row.amount);
+  contractForm.remark = row?.remark ?? "";
+  contractFormVisible.value = true;
+}
+
+async function refreshAfterContractChange() {
+  await loadContracts();
+  if (!detail.value?.carrier.id) return;
+  try {
+    const res = await CarrierAPI.detail(detail.value.carrier.id);
+    if (res) detail.value = res;
+  } catch {
+    // 回写刷新失败不阻断合同台账操作
+  }
+  loadList();
+}
+
+async function handleSaveContract() {
+  const valid = await contractFormRef.value?.validate().catch(() => false);
+  if (!valid || !detail.value?.carrier.id) return;
+  contractSaving.value = true;
+  try {
+    await CarrierAPI.saveContract({ ...contractForm, carrierId: detail.value.carrier.id });
+    ElMessage.success("保存成功");
+    contractFormVisible.value = false;
+    await refreshAfterContractChange();
+  } catch {
+    // 失败由拦截器统一提示；保持弹窗供修正重试
+  } finally {
+    contractSaving.value = false;
+  }
+}
+
+async function handleTerminateContract(row: CarrierContractRecord) {
+  let reason = "";
+  try {
+    const res = await ElMessageBox.prompt("请输入终止原因（必填）", `终止合同 ${row.contractNo}`, {
+      inputPlaceholder: "如：双方协商提前解除",
+      inputValidator: (value) => (value && value.trim() ? true : "终止原因不能为空"),
+      type: "warning",
+    });
+    reason = (res.value ?? "").trim();
+  } catch {
+    return; // 用户取消
+  }
+  try {
+    await CarrierAPI.terminateContract(row.id, reason);
+  } catch {
+    return; // 失败由拦截器统一提示
+  }
+  ElMessage.success("合同已终止");
+  await refreshAfterContractChange();
 }
 
 async function handleChangeStatus(row: CarrierRecord, status: CarrierStatus) {
@@ -963,6 +1243,11 @@ function formatBidMoney(value?: number | string | null): string {
   return Number(value).toFixed(2);
 }
 
+function formatBidPrice(row: CarrierBidRecord): string {
+  const unit = row.priceUnitName || BID_PRICE_UNIT_LABELS[row.priceUnit] || "";
+  return `${formatBidMoney(row.price)} ${unit}`.trim();
+}
+
 function formatBidRate(value?: number | null): string {
   if (value == null) return "-";
   return `${Number(value).toFixed(1)}%`;
@@ -977,7 +1262,9 @@ async function openBidDrawer() {
   bidVisible.value = true;
   bidQuery.page = 1;
   bidCompareVisible.value = false;
+  bidCompareResult.value = null;
   bidCompareList.value = [];
+  bidCompareUnit.value = BidPriceUnit.TRIP;
   bidCompareMaxHours.value = undefined;
   await Promise.all([loadBidOptions(), loadBidList()]);
 }
@@ -1045,6 +1332,7 @@ function resetBidForm() {
   bidForm.id = undefined;
   bidForm.lineId = undefined;
   bidForm.carrierId = undefined;
+  bidForm.priceUnit = BidPriceUnit.TRIP;
   bidForm.price = undefined;
   bidForm.estimatedHours = undefined;
   bidForm.validFrom = null;
@@ -1119,13 +1407,16 @@ async function loadBidCompare() {
   try {
     const res = await CarrierAPI.compareBids({
       lineId: bidQuery.lineId,
+      priceUnit: bidCompareUnit.value,
       maxHours: bidCompareMaxHours.value ?? undefined,
     });
-    bidCompareList.value = res ?? [];
+    bidCompareResult.value = res ?? null;
+    bidCompareList.value = res?.candidates ?? [];
     bidCompareEmptyText.value = bidCompareList.value.length
       ? ""
-      : "暂无可比价的启用报价（只统计有效期内、合作中且许可证未过期的承运商）";
+      : "暂无符合条件的启用报价（只统计有效期内、合作中且许可证已登记未过期的承运商）";
   } catch {
+    bidCompareResult.value = null;
     bidCompareList.value = [];
     bidCompareEmptyText.value = "比价失败，请稍后重试";
   } finally {
@@ -1133,10 +1424,17 @@ async function loadBidCompare() {
   }
 }
 
-async function handleBidAward(row: { id: string; carrierName?: string | null }) {
+async function handleBidAward(row: {
+  id: string;
+  carrierName?: string | null;
+  priceUnit?: number;
+  priceUnitName?: string | null;
+}) {
+  const unit = row.priceUnitName || BID_PRICE_UNIT_LABELS[row.priceUnit ?? BidPriceUnit.TRIP] || "";
+  const unitText = unit ? `（${unit}）` : "";
   try {
     await ElMessageBox.confirm(
-      `确认将承运商「${row.carrierName ?? ""}」的报价设为该线路中标？同线路原中标报价将自动取消。`,
+      `确认将承运商「${row.carrierName ?? ""}」的报价${unitText}设为该线路中标？同线路同计价单位原中标报价将自动取消。`,
       "中标确认",
       { type: "warning" },
     );
@@ -1192,11 +1490,11 @@ onMounted(() => {
   margin-bottom: var(--space-2);
 }
 .bid-compare-panel {
-  margin-bottom: var(--space-4);
   padding: var(--space-3);
+  margin-bottom: var(--space-4);
+  background: var(--el-fill-color-lighter);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: var(--radius-md);
-  background: var(--el-fill-color-lighter);
 }
 .bid-compare-head {
   display: flex;
@@ -1212,6 +1510,18 @@ onMounted(() => {
 }
 .bid-compare-hours {
   width: 110px;
+}
+.bid-compare-unit {
+  width: 100px;
+}
+.bid-compare-awarded {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-2);
+  font-size: var(--el-font-size-base);
+  color: var(--el-text-color-primary);
 }
 </style>
 
