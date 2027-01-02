@@ -806,8 +806,8 @@ onBeforeUnmount(() => {
 .basis-cell {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: var(--space-1);
+  align-items: center;
 }
 
 .alloc-cards {

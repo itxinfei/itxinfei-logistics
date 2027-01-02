@@ -501,7 +501,7 @@ onBeforeUnmount(() => unregisterScanHandler());
 .transition-tip {
   margin-top: var(--space-1);
   font-size: var(--el-font-size-small);
-  color: var(--el-text-color-secondary);
   line-height: 1.4;
+  color: var(--el-text-color-secondary);
 }
 </style>

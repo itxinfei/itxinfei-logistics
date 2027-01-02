@@ -319,9 +319,9 @@ async function handleSaveAdjust() {
   flex-direction: column;
   gap: var(--space-2);
   max-height: 50vh;
+  padding-right: var(--space-1);
   margin-top: var(--space-3);
   overflow-y: auto;
-  padding-right: var(--space-1);
 }
 
 .adjust-item {
@@ -352,9 +352,9 @@ async function handleSaveAdjust() {
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--el-font-size-base);
   color: var(--el-text-color-primary);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

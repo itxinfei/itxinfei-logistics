@@ -385,13 +385,13 @@ onMounted(loadList);
 .outlet-arrivals__stack {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: var(--space-1);
+  align-items: center;
   line-height: 1.4;
 }
 
 .outlet-arrivals__stack-sub {
-  color: var(--el-text-color-secondary);
   font-size: var(--el-font-size-small);
+  color: var(--el-text-color-secondary);
 }
 </style>
