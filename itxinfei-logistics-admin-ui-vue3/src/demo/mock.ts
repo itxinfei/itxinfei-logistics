@@ -3587,6 +3587,33 @@ export function resolveDemo(config: any): DemoHit {
   if (url.endsWith("/api/manager/order-manager/order/create")) {
     return { data: createOrder(bodyOf(config)), persisted: true };
   }
+  // 订单的拼车运费分摊依据（POD-07）：跨全部已分摊方案按订单聚合，一个客户可跨多车
+  const orderFreightShareMatch = url.match(
+    /\/api\/manager\/order-manager\/order\/([^/]+)\/freight-share(?:\?\S*)?$/
+  );
+  if (orderFreightShareMatch && method === "get") {
+    const orderId = orderFreightShareMatch[1];
+    const items: Array<Record<string, any>> = [];
+    for (const saved of Object.values(demoFreightSaved)) {
+      for (const item of saved.items ?? []) {
+        if (String(item.orderId) !== String(orderId)) continue;
+        items.push({
+          ...item,
+          planId: saved.planId,
+          totalFreight: saved.totalFreight,
+          basisTotal: saved.basisTotal,
+        });
+      }
+    }
+    return {
+      data: {
+        orderId,
+        planCount: new Set(items.map((item) => item.planId)).size,
+        allocatedSum: items.reduce((sum, item) => sum + Number(item.shareAmount ?? 0), 0),
+        items,
+      },
+    };
+  }
   const orderActionMatch = url.match(/\/api\/manager\/order-manager\/order\/([^/]+)\/(cancel|pay|reprice)$/);
   if (orderActionMatch) {
     const [, id, action] = orderActionMatch;

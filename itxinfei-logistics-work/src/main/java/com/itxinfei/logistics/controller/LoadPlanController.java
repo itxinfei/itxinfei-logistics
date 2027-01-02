@@ -285,6 +285,34 @@ public class LoadPlanController {
         return Result.ok().put("data", vo);
     }
 
+    /**
+     * 查某订单的拼车运费分摊依据（POD-07 需求②「账单透明」/ 需求④「多对多分摊」）。
+     *
+     * <p>一个客户可跨多车（同一订单在多个拼车方案里各分摊一次），故按订单聚合返回全部方案的分摊明细；
+     * 比例可复算：{@code shareRatio × totalFreight = shareAmount}（尾差由末单吸收）。</p>
+     */
+    @Operation(summary = "查订单的拼车运费分摊依据（跨方案）")
+    @GetMapping("/freight/order/{orderId}")
+    public Result freightListByOrder(@PathVariable("orderId") Long orderId) {
+        Result deny = denyIfNoIdentity();
+        if (deny != null) {
+            return deny;
+        }
+        List<WorkLoadPlanFreight> items = loadPlanFreightService.listByOrder(orderId);
+        Map<String, Object> vo = new java.util.LinkedHashMap<>();
+        vo.put("orderId", orderId);
+        vo.put("items", items);
+        vo.put("planCount", items.stream()
+                .map(WorkLoadPlanFreight::getPlanId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .count());
+        vo.put("allocatedSum", items.stream()
+                .map(f -> f.getShareAmount() == null ? java.math.BigDecimal.ZERO : f.getShareAmount())
+                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add));
+        return Result.ok().put("data", vo);
+    }
+
     /** 操作人：请求头 userid；非数字（异常态）返回 null，不让审计字段把业务打 500 */
     private Long currentUserId() {
         String userId = RequestContext.getUserId();

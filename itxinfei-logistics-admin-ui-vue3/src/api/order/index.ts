@@ -305,6 +305,45 @@ export interface OrderImportSubmitResult {
   rows: OrderImportResult[];
 }
 
+/**
+ * 拼车运费分摊明细行（POD-07 零担拼车按比例拆分运费）
+ *
+ * <p>该订单在某个拼车方案（车辆）下的分摊口径与金额；一个客户可跨多车，故同一订单可有多行。</p>
+ */
+export interface OrderFreightShareItem {
+  /** 配载方案ID（拼车组/车辆） */
+  planId?: string;
+  orderId?: string;
+  transportOrderId?: string;
+  /** 实际使用策略 QUANTITY/WEIGHT/VOLUME/EQUAL（降级后为 EQUAL） */
+  strategy?: string;
+  /** 分摊比例 0~1 */
+  shareRatio?: number;
+  /** 分摊运费（元） */
+  shareAmount?: number;
+  /** 本单权重原始值快照（件数/重量kg/体积m³） */
+  basisValue?: number;
+  /** 权重分母快照（方案合计） */
+  basisTotal?: number;
+  /** 整车运费总额快照（元） */
+  totalFreight?: number;
+  /** 1 表示缺数据降级为均摊 */
+  degraded?: number;
+  degradeReason?: string;
+  /** 重算批次号 */
+  batchNo?: string;
+}
+
+/** 订单的拼车运费分摊依据（账单透明：比例可复算——比例 × 整车运费 = 分摊额） */
+export interface OrderFreightShareView {
+  orderId?: string;
+  /** 该订单命中的拼车方案数（跨多车时 >1） */
+  planCount?: number;
+  /** 各方案分摊额合计（元） */
+  allocatedSum?: number;
+  items?: OrderFreightShareItem[];
+}
+
 const OrderAPI = {
   /** 订单分页（POST body 提交查询条件） */
   page(data: OrderPageQuery) {
@@ -318,6 +357,16 @@ const OrderAPI = {
   getDetail(id: string) {
     return request<unknown, OrderDetail>({
       url: `${ORDER_BASE_URL}/${id}`,
+      method: "get",
+    });
+  },
+  /**
+   * 订单的拼车运费分摊依据（POD-07）
+   * 一个客户可跨多车，返回该订单在全部拼车方案下的分摊明细；无分摊时 items 为空数组
+   */
+  freightShare(id: string) {
+    return request<unknown, OrderFreightShareView>({
+      url: `${ORDER_BASE_URL}/${id}/freight-share`,
       method: "get",
     });
   },

@@ -142,6 +142,18 @@ public class LoadPlanFreightServiceImpl implements ILoadPlanFreightService {
                 .orderByAsc(WorkLoadPlanFreight::getId));
     }
 
+    @Override
+    public List<WorkLoadPlanFreight> listByOrder(Long orderId) {
+        if (orderId == null) {
+            throw new XfException("订单ID不能为空", 400);
+        }
+        // 按方案倒序、方案内按 id 升序：同一订单跨多车时，最近一次分摊排在前面
+        return freightMapper.selectList(new LambdaQueryWrapper<WorkLoadPlanFreight>()
+                .eq(WorkLoadPlanFreight::getOrderId, orderId)
+                .orderByDesc(WorkLoadPlanFreight::getPlanId)
+                .orderByAsc(WorkLoadPlanFreight::getId));
+    }
+
     // ============================ 内部方法 ============================
 
     /** 视图对象公共部分：入参回显 + 实际策略 + 降级标注 + 合计快照 */

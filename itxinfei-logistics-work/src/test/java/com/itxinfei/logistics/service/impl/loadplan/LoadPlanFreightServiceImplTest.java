@@ -269,4 +269,51 @@ class LoadPlanFreightServiceImplTest {
         assertEquals(400, badStrategy.getCode());
         assertFalse(badStrategy.getMessage().isEmpty());
     }
+
+    @Test
+    @DisplayName("按订单查分摊依据：一个客户跨多车时返回全部方案的分摊明细（需求④多对多）")
+    void listByOrderAcrossPlans() {
+        WorkLoadPlanFreight first = new WorkLoadPlanFreight();
+        first.setId(1L);
+        first.setPlanId(PLAN_ID);
+        first.setOrderId(501L);
+        first.setTransportOrderId(601L);
+        first.setShareAmount(new BigDecimal("60.00"));
+        first.setTotalFreight(new BigDecimal("200.00"));
+        first.setStrategy(WorkLoadPlanFreight.STRATEGY_WEIGHT);
+        first.setShareRatio(new BigDecimal("0.300000"));
+
+        WorkLoadPlanFreight second = new WorkLoadPlanFreight();
+        second.setId(2L);
+        second.setPlanId(888L);
+        second.setOrderId(501L);
+        second.setTransportOrderId(602L);
+        second.setShareAmount(new BigDecimal("30.00"));
+        second.setTotalFreight(new BigDecimal("100.00"));
+        second.setStrategy(WorkLoadPlanFreight.STRATEGY_QUANTITY);
+        second.setShareRatio(new BigDecimal("0.300000"));
+
+        when(freightMapper.selectList(ArgumentMatchers.<Wrapper<WorkLoadPlanFreight>>any()))
+                .thenReturn(Arrays.asList(first, second));
+
+        List<WorkLoadPlanFreight> items = service.listByOrder(501L);
+
+        assertEquals(2, items.size(), "跨两车应返回两条分摊明细");
+        assertEquals(Long.valueOf(PLAN_ID), items.get(0).getPlanId());
+        assertEquals(Long.valueOf(888L), items.get(1).getPlanId());
+        assertEquals(0, new BigDecimal("90.00").compareTo(sum(items)), "跨车分摊额合计应等于两车分摊额之和");
+    }
+
+    @Test
+    @DisplayName("按订单查分摊：订单ID为空 → 400；无分摊记录 → 空列表（不报错）")
+    void listByOrderGuard() {
+        XfException ex = assertThrows(XfException.class, () -> service.listByOrder(null));
+        assertEquals(400, ex.getCode());
+
+        when(freightMapper.selectList(ArgumentMatchers.<Wrapper<WorkLoadPlanFreight>>any()))
+                .thenReturn(new ArrayList<>());
+        List<WorkLoadPlanFreight> items = service.listByOrder(501L);
+        assertNotNull(items);
+        assertTrue(items.isEmpty());
+    }
 }

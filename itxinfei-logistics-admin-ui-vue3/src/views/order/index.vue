@@ -275,6 +275,10 @@
             <OrderFeePanel :order-id="detail.id" />
           </div>
 
+          <div class="order-detail__block">
+            <OrderFreightSharePanel :order-id="detail.id" />
+          </div>
+
           <el-descriptions title="收件信息" :column="2" border class="order-detail__block">
             <el-descriptions-item label="收件人">{{ detail.receiverName || "-" }}</el-descriptions-item>
             <el-descriptions-item label="电话">{{ displayPhone(detail.receiverPhone) }}</el-descriptions-item>
@@ -762,6 +766,7 @@ import OrgAPI, { type OrgNode } from "@/api/org";
 import CommonSimpleAPI, { type GoodsTypeSimple } from "@/api/common-simple";
 import CargoPanel from "./components/CargoPanel.vue";
 import OrderFeePanel from "./components/OrderFeePanel.vue";
+import OrderFreightSharePanel from "./components/OrderFreightSharePanel.vue";
 import ShareLinkDialog from "./components/ShareLinkDialog.vue";
 import OrderImportDialog from "./components/OrderImportDialog.vue";
 import RefundSubmitDialog from "./components/RefundSubmitDialog.vue";
@@ -1944,8 +1949,8 @@ onBeforeUnmount(() => {
 .order-detail__longtext {
   display: inline-block;
   max-width: 100%;
-  white-space: pre-wrap;
   word-break: break-word;
+  white-space: pre-wrap;
 }
 
 .order-detail__muted {

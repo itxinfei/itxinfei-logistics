@@ -41,4 +41,15 @@ public interface ILoadPlanFreightService {
 
     /** 查该方案当前有效分摊明细（跨批次，仅 deleted=0） */
     List<WorkLoadPlanFreight> listByPlan(Long planId);
+
+    /**
+     * 查某订单的全部有效分摊记录（POD-07 需求②「账单透明」/ 需求④「多对多分摊」）。
+     *
+     * <p>一个客户可跨多车（同一订单在多个拼车方案里各分摊一次），反之一个方案可含多客户，
+     * 故按订单维度聚合查询，返回按方案分组的分摊明细——调用方据此展示「这单运费怎么分来的」，
+     * 比例可复算（{@code shareRatio × totalFreight}）。无分摊记录时返回空列表（不报错）。</p>
+     *
+     * @param orderId 订单ID（oms_order.id）
+     */
+    List<WorkLoadPlanFreight> listByOrder(Long orderId);
 }

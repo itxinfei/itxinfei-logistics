@@ -20,6 +20,7 @@ import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskStatus;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskType;
 import com.itxinfei.logistics.feign.AreaFeign;
 import com.itxinfei.logistics.feign.CargoFeign;
+import com.itxinfei.logistics.feign.LoadPlanFeign;
 import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.PickupDispatchTaskFeign;
@@ -70,6 +71,8 @@ public class ManagerOrderController {
     private UserFeign userFeign;
     @Autowired
     private TransportOrderFeign transportOrderFeign;
+    @Autowired
+    private LoadPlanFeign loadPlanFeign;
 
     @Operation(summary = "运费试算（透传 itxinfei-logistics-oms Drools 计费）")
     @PostMapping("/orderMsg")
@@ -159,6 +162,24 @@ public class ManagerOrderController {
             }
         }
         return vo;
+    }
+
+    /**
+     * 订单的拼车运费分摊依据（POD-07 需求②「账单透明」/ 需求④「多对多分摊」）。
+     *
+     * <p>暴露在订单域而非配载域：账单透明是客户侧能查的账，按订单详情权限（{@code order:detail}）
+     * 控制即可，不额外要求配载域权限——否则只看订单的财务/客服角色打开详情会 403。
+     * 一个客户可跨多车，返回该订单在全部拼车方案下的分摊明细，比例可复算。</p>
+     */
+    @Operation(summary = "订单的拼车运费分摊依据（跨拼车方案）")
+    @GetMapping("/{id}/freight-share")
+    @SaCheckPermission("order:detail")
+    public Result freightShare(@PathVariable(name = "id") String id) {
+        Long orderId = IdUtils.parseOrNull(id);
+        if (orderId == null) {
+            return Result.error(400, "订单ID非法");
+        }
+        return loadPlanFeign.freightListByOrder(orderId);
     }
 
     /**
