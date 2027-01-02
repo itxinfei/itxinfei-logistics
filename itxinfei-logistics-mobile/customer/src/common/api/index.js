@@ -16,5 +16,8 @@ export const areaSimple = (parentId) => request({ url: '/web-customer/common/are
 /** 我的资料 GET /user/profile */
 export const profile = () => request({ url: '/web-customer/user/profile' });
 
-/** 按订单查轨迹 GET /orderTrace/trace?orderId= */
-export const trace = (orderId) => request({ url: '/web-customer/orderTrace/trace', data: { orderId } });
+/**
+ * 客户全链路轨迹 GET /orderTrace/full/{orderId}
+ * 出参 TrackFullVO：nodes 已按时间升序合并订单业务节点 + 停留点（≥30min）+ GPS 点，坐标 WGS84。
+ */
+export const traceFull = (orderId) => request({ url: `/web-customer/orderTrace/full/${orderId}` });

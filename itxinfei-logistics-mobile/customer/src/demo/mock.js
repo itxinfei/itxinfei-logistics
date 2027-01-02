@@ -582,15 +582,41 @@ export function resolveDemo(url = '', method = 'GET', data = {}) {
     return AREAS[pid] || [];
   }
 
-  // 轨迹
-  if (path.includes('/orderTrace/trace')) {
-    const order = pickOrder({ id: data.orderId });
+  // 全链路轨迹（GPS 点 + 停留点 + 订单业务节点；后端 nodes 升序、坐标 WGS84、业务节点无坐标）
+  if (path.includes('/orderTrace/full/')) {
+    const matched = /\/orderTrace\/full\/([^/]+)/.exec(path);
+    const order = pickOrder({ id: matched ? matched[1] : undefined });
+    const nodes = [
+      {
+        type: 'ORDER_CREATED',
+        time: order.createTime || daysAgo(0, 8, 5),
+        label: '已下单',
+        subLabel: order.orderNo || order.tranOrderId || '',
+      },
+      ...TRACKS.map((t) => ({
+        type: 'GPS_POINT',
+        time: t.time,
+        lng: t.lng,
+        lat: t.lat,
+        label: t.msg,
+        subLabel: t.location,
+      })),
+      {
+        type: 'STAY',
+        time: daysAgo(0, 16, 10),
+        lng: TRACKS[3].lng,
+        lat: TRACKS[3].lat,
+        label: '停留·装货 40分钟',
+        subLabel: '武汉 青山服务区',
+      },
+    ].sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
     return {
       orderId: order.id,
+      orderNo: order.orderNo || order.tranOrderId,
       orderStatus: order.status,
-      transportOrderId: order.tranOrderId,
-      transportOrderStatus: 6,
-      tracks: TRACKS,
+      orderStatusLabel: '运输中',
+      nodes,
+      currentNodeIndex: nodes.length - 1,
     };
   }
 

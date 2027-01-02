@@ -20,6 +20,8 @@ export const CANVAS_MASK = 'rgba(0,0,0,0.45)'
 export const MAP_SUCCESS = '#00B42A'
 export const MAP_PRIMARY = '#CC0029'
 export const MAP_LINE = '#CC0029'
+/** 停留点 marker：与 tokens.scss 的 $c-warning 同值（原生 map 只吃 hex，故在此登记） */
+export const MAP_STAY = '#FF7D00'
 
 /** 静态路线示意图（内联 SVG 占位图）专用色，与 tokens.scss 中性色一一对应 */
 export const SVG_FILL = '#F2F3F5'

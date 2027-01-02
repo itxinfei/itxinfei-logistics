@@ -42,7 +42,7 @@
         </view>
         <view class="panel-row">
           <text class="panel-label">订单状态</text>
-          <text class="panel-value">{{ statusInfo(orderStatus).label }}</text>
+          <text class="panel-value">{{ statusText }}</text>
         </view>
       </view>
 
@@ -77,10 +77,10 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app';
-import { trace } from '../../../common/api/index.js';
+import { traceFull } from '../../../common/api/index.js';
 import { safeToGcj02 } from '../../../common/utils/coord.js';
 import { statusInfo } from '../../../common/utils/order.js';
-import { MAP_SUCCESS, MAP_PRIMARY, MAP_LINE, SVG_FILL, SVG_TRACK, SVG_DOT, SVG_INK, SVG_SUB, SVG_SUCCESS } from '../../../common/theme.js';
+import { MAP_SUCCESS, MAP_PRIMARY, MAP_LINE, MAP_STAY, SVG_FILL, SVG_TRACK, SVG_DOT, SVG_INK, SVG_SUB, SVG_SUCCESS } from '../../../common/theme.js';
 import { isDemo } from '../../../demo/mock.js';
 
 // 演示站不加载第三方地图（无 key、无外网依赖）：用本地静态路线示意图替代
@@ -108,11 +108,29 @@ const loading = ref(false);
 // 轮询失败保留旧轨迹并给出常驻可见提示，不每 10 秒弹一次窗
 const errorMsg = ref('');
 const orderStatus = ref(null);
-const tracks = ref([]);
-const latestMsg = ref('加载中...');
+// 状态文案以后端 orderStatusLabel 为唯一真源，本地枚举仅作老数据兜底（避免两套口径）
+const orderStatusLabel = ref('');
+// 全链路节点：订单业务节点 + 停留点 + GPS 点，后端已按时间升序
+const nodes = ref([]);
+const latestMsg = ref('暂无轨迹数据');
 
 /** 轨迹轮询间隔（与司机端/快递员端 10s 口径一致） */
 const POLL_INTERVAL = 10000;
+/** 地图停留点 marker 上限（与管理端单车 200 同口径；超出仍完整进时间线） */
+const MAX_STAY_MARKERS = 200;
+
+/** 节点类型 → 展示文案（后端只给 label，GPS 点 label 为空时用此兜底） */
+const NODE_TYPE_TEXT = {
+  ORDER_CREATED: '已下单',
+  OUTLET_ARRIVED: '已到自提点',
+  DELIVERED: '已核销签收',
+  CANCELLED: '已取消',
+  STAY: '停留',
+  GPS_POINT: '位置更新',
+};
+
+const nodeText = (node) => node.label || NODE_TYPE_TEXT[node.type] || node.type || '';
+
 let pollTimer = null;
 
 const stopPolling = () => {
@@ -127,32 +145,32 @@ const startPolling = () => {
   pollTimer = setInterval(() => load({ silent: true }), POLL_INTERVAL);
 };
 
-const hasTrack = computed(() => tracks.value && tracks.value.length > 0);
+const hasTrack = computed(() => nodes.value.length > 0);
 
-// 时间线倒序（最新在上）；只做映射副本，不改动 tracks 原数组——地图 markers/polyline 仍按正序坐标
+// 时间线倒序（最新在上）；只做映射副本，不改动 nodes 原数组——地图 markers/polyline 仍按正序坐标
 const timeline = computed(() => {
-  const list = Array.isArray(tracks.value) ? tracks.value : [];
+  const list = Array.isArray(nodes.value) ? nodes.value : [];
   return list
-    .map((t) => ({
-      time: t.time || t.trackTime || t.createTime || '',
-      location: t.location || t.address || t.siteName || t.stationName || '',
-      msg:
-        t.msg
-        || t.content
-        || t.desc
-        || t.statusText
-        || (t.status !== undefined && t.status !== null ? statusInfo(t.status).label : '轨迹更新'),
+    .map((n) => ({
+      type: n.type,
+      time: n.time || '',
+      msg: nodeText(n),
+      location: n.subLabel || '',
     }))
     .reverse();
 });
 
-// 轨迹点（后端 WGS84）→ 地图点（GCJ-02）
+// 有坐标节点（GPS 点 + 停留点；业务节点坐标为空）→ 地图点（GCJ-02）
 const points = computed(() => {
   if (!hasTrack.value) return [];
-  return tracks.value
-    .map((t) => safeToGcj02(t.lng ?? t.longitude, t.lat ?? t.latitude))
+  return nodes.value
+    .filter((n) => n.lng != null && n.lat != null)
+    .map((n) => safeToGcj02(n.lng, n.lat))
     .filter((p) => p !== null);
 });
+
+// 状态文案唯一真源＝后端 orderStatusLabel；本地枚举只兜底老数据/异常缺字段
+const statusText = computed(() => orderStatusLabel.value || statusInfo(orderStatus.value).label);
 
 const center = computed(() => {
   const p = points.value[points.value.length - 1] || { lng: 114.3055, lat: 30.5928 };
@@ -185,6 +203,22 @@ const markers = computed(() => {
       label: { content: '当前位置', color: MAP_PRIMARY, fontSize: 12, anchorX: -20, anchorY: -34 },
     });
   }
+  // 停留点 marker（§SPEC-3.7 规则3）：标签直接展示「类型 + 时长」，与管理端同口径
+  // 注：uni map marker 的 fontSize/anchor 只接受 px 数值，无法走 CSS 变量，属原生 API 限制
+  const stays = nodes.value
+    .filter((n) => n.type === 'STAY' && n.lng != null && n.lat != null)
+    .slice(0, MAX_STAY_MARKERS);
+  stays.forEach((n, i) => {
+    const text = String(nodeText(n)).replace(/^停留[·・]?/, '') || '停留';
+    arr.push({
+      id: 100 + i,
+      latitude: n.lat,
+      longitude: n.lng,
+      width: 16,
+      height: 16,
+      label: { content: text, color: MAP_STAY, fontSize: 11, anchorX: -12, anchorY: -24 },
+    });
+  });
   return arr;
 });
 
@@ -201,21 +235,27 @@ const polyline = computed(() => {
 });
 
 const load = async ({ silent = false } = {}) => {
+  // 入口缺 orderId（如门户页跳转未带参）时直接提示，不发起请求
+  if (!id.value) {
+    errorMsg.value = '缺少订单信息，请从订单详情进入';
+    nodes.value = [];
+    return;
+  }
   if (!silent) loading.value = true;
   try {
-    const data = await trace(id.value);
+    const data = await traceFull(id.value);
+    const list = (data && Array.isArray(data.nodes)) ? data.nodes : [];
+    nodes.value = list;
     orderStatus.value = data ? data.orderStatus : null;
-    tracks.value = (data && data.tracks) || [];
-    if (tracks.value.length > 0) {
-      const last = tracks.value[tracks.value.length - 1];
-      latestMsg.value = `更新于 ${last.time || ''}`;
-    } else if (!silent) {
-      latestMsg.value = '暂无轨迹数据';
-    }
+    orderStatusLabel.value = (data && data.orderStatusLabel) || '';
+    const last = list.length ? list[list.length - 1] : null;
+    latestMsg.value = last
+      ? `${nodeText(last)}${last.time ? ` · ${last.time}` : ''}`
+      : '暂无轨迹数据';
   } catch (e) {
     errorMsg.value = silent ? "轨迹刷新失败，显示的是上次结果" : "轨迹加载失败，请稍后重试";
-    // 首次失败清空展示空态；轮询失败静默保留旧轨迹
-    if (!silent) tracks.value = [];
+    // 首次失败清空展示空态；轮询失败静默保留旧数据
+    if (!silent) nodes.value = [];
   } finally {
     if (!silent) loading.value = false;
   }
