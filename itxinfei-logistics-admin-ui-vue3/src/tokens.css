@@ -118,6 +118,9 @@
   --space-9: 40px;
   --space-10: 48px;
 
+  /* 最小触控热区：地图工具条的小按钮视觉可小于它，点击区不得小于 44px（DESIGN.md §布局门禁） */
+  --hit-min: 44px;
+
   /* 字号（DESIGN.md §3） */
   --font-display: 28px;
   --font-hero: 24px;

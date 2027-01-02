@@ -7,10 +7,14 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
-import TraceAPI, { type BatchReplayQuery } from "@/api/trace";
+import TraceAPI, {
+  type BatchReplayQuery,
+  type LocationRecordItem,
+  type StayPointItem,
+  type TrackSegment,
+} from "@/api/trace";
 import TruckAPI, { type TruckRecord } from "@/api/truck";
 import TrackBatchMap from "@/components/TrackBatchMap.vue";
-import type { LocationRecordItem } from "@/api/trace";
 
 const MAX_VEHICLES = 20; // 服务端硬上限
 
@@ -19,6 +23,12 @@ const vehicles = ref<TruckRecord[]>([]);
 const selectedIds = ref<string[]>([]); // 穿梭框右侧目标（选中的车辆）
 const dateRange = ref<[string, string] | null>(null);
 const trails = ref<Record<string, LocationRecordItem[]>>({});
+/** M7：沿道路分段与停留点（逐车 /trace/route）；请求中=true，供地图显示加载态 */
+const segments = ref<Record<string, TrackSegment[]>>({});
+const stays = ref<Record<string, StayPointItem[]>>({});
+const routeLoading = ref(false);
+/** 纠偏降级车辆ID：这些车用原始点折线，需提示不可计费 */
+const fallbackVehicles = ref<string[]>([]);
 
 // ============ 加载车辆全量 ============
 const loadVehicles = async () => {
@@ -75,13 +85,50 @@ const doQuery = async () => {
     };
     const res = await TraceAPI.batchReplay(q);
     trails.value = (res as unknown as Record<string, LocationRecordItem[]>) ?? {};
+    const ids = Object.keys(trails.value);
 
-    const totalVehicles = Object.keys(trails.value).length;
+    // M7：原始点已能回放；再逐车补「沿道路 + 停留点」。
+    // 单台失败只降级该台（画原始点折线），不阻断其余车与回放。
+    segments.value = {};
+    stays.value = {};
+    fallbackVehicles.value = [];
+    if (ids.length > 0) {
+      routeLoading.value = true;
+      const results = await Promise.all(ids.map(async (id) => {
+        try {
+          const route = await TraceAPI.trackRoute({
+            truckId: id,
+            startTime: dateRange.value?.[0],
+            endTime: dateRange.value?.[1],
+          });
+          return { id, route };
+        } catch {
+          return { id, route: null };
+        }
+      }));
+      const segMap: Record<string, TrackSegment[]> = {};
+      const stayMap: Record<string, StayPointItem[]> = {};
+      for (const r of results) {
+        segMap[r.id] = r.route?.routePolyline ?? [];
+        stayMap[r.id] = r.route?.stayPoints ?? [];
+        if (!r.route) fallbackVehicles.value.push(r.id);
+      }
+      segments.value = segMap;
+      stays.value = stayMap;
+      routeLoading.value = false;
+    }
+
+    const totalVehicles = ids.length;
     const totalPoints = Object.values(trails.value).reduce((a, arr) => a + arr.length, 0);
     if (totalVehicles === 0) {
       ElMessage.info("所选时间范围内无轨迹数据");
+    } else if (fallbackVehicles.value.length > 0) {
+      ElMessage.warning(
+        `已加载 ${totalVehicles} 辆车 / ${totalPoints} 个轨迹点；`
+        + `${fallbackVehicles.value.length} 辆沿道路纠偏失败，已降级为原始点折线`,
+      );
     } else {
-      ElMessage.success(`已加载 ${totalVehicles} 辆车 / ${totalPoints} 个轨迹点`);
+      ElMessage.success(`已加载 ${totalVehicles} 辆车 / ${totalPoints} 个轨迹点（含沿道路纠偏与停留点）`);
     }
   } catch (e: any) {
     ElMessage.error("查询失败: " + (e?.message ?? e));
@@ -192,6 +239,9 @@ const batchMapRef = ref<InstanceType<typeof TrackBatchMap> | null>(null);
         ref="batchMapRef"
         :trails="trails"
         :vehicle-labels="vehicleLabels"
+        :segments="segments"
+        :stays="stays"
+        :loading="routeLoading"
       />
       <div v-else class="batch-replay__empty">
         <el-icon class="batch-replay__empty-icon"><Pointer /></el-icon>

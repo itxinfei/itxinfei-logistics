@@ -81,8 +81,73 @@ export interface BatchReplayQuery {
   pointsPerVehicle?: number;
 }
 
+/** 停留类型（《93》§SPEC-3.6 决策树五级 + UNKNOWN） */
+export type StayType =
+  | "LOADING"
+  | "UNLOADING"
+  | "REST"
+  | "SHORT_REST"
+  | "FAULT"
+  | "POSSIBLE_LOAD"
+  | "UNKNOWN";
+
+/** 停留点（iot_track_stay_point，坐标为 WGS84，时间格式 yyyy-MM-dd HH:mm:ss） */
+export interface StayPointItem {
+  id: string;
+  truckId: string;
+  plate?: string;
+  startTime?: string;
+  endTime?: string;
+  durationSeconds?: number;
+  /** 停留中心纬度（WGS84） */
+  centerLat?: number;
+  /** 停留中心经度（WGS84） */
+  centerLng?: number;
+  stayType?: StayType;
+  /** 关联订单号（自动推断命中时带回） */
+  relatedOrderId?: string;
+  /** 距网点≤500m 自动关联的站点ID */
+  relatedStationId?: string;
+  /** 命中规则码 R1_LOAD/R2_FAULT/R3_REST/R3_SHORT_REST/R4_POSSIBLE_LOAD/R9_UNKNOWN */
+  inferenceRule?: string;
+  /** 运营手动标注覆盖自动推断：0否 1是 */
+  manualOverride?: number;
+}
+
+/**
+ * 沿道路轨迹的一段（《93》§SPEC-3.5）
+ *
+ * points 为 BD09，可直接上图；fallback=true 表示该段路径规划降级成直线，
+ * 前端必须画虚线并禁止按该段里程计费。
+ */
+export interface TrackSegment {
+  points: number[][];
+  fallback: boolean;
+}
+
+/** 轨迹纠偏出参（《93》§SPEC-4.2） */
+export interface TrackRouteVO {
+  /** 沿道路分段（顺序即行驶顺序，BD09） */
+  routePolyline: TrackSegment[];
+  /** 该时间范围的停留点（升序，WGS84） */
+  stayPoints: StayPointItem[];
+  /** 原始 GPS 点（升序，含 bd09Lng/bd09Lat） */
+  rawPoints: LocationRecordItem[];
+}
+
+/** 轨迹纠偏回放查询条件 */
+export interface TrackRouteQuery {
+  truckId: string;
+  /** 起始时间（yyyy-MM-dd HH:mm:ss，可空=不限） */
+  startTime?: string;
+  /** 结束时间（同上，可空=不限） */
+  endTime?: string;
+  /** 抽稀档位 HIGH/MEDIUM/LOW（可空=按 smartSimplify 缺省档） */
+  simplifyLevel?: "HIGH" | "MEDIUM" | "LOW";
+}
+
 const TraceAPI = {
-  /** 轨迹分页查询（按入库时间倒序） */  page(data: TracePageQuery) {
+  /** 轨迹分页查询（按入库时间倒序） */ page(data: TracePageQuery) {
     return request<unknown, TracePageResult>({
       url: `${TRACE_BASE_URL}/page`,
       method: "post",
@@ -117,6 +182,40 @@ const TraceAPI = {
       url: `${TRACE_BASE_URL}/batchReplay`,
       method: "post",
       data,
+    });
+  },
+
+  /**
+   * 轨迹纠偏回放（《93》§SPEC-4.2，M7）：沿道路折线 + 停留点 + 原始点
+   *
+   * 与 batchReplay 的分工：batchReplay 一次拉多车原始点（快，用于批量回放动画）；
+   * 本接口逐车给「沿道路」结果，段内已带 Redis/段缓存，重复查很快。
+   */
+  trackRoute(params: TrackRouteQuery) {
+    return request<unknown, TrackRouteVO>({
+      url: `${TRACE_BASE_URL}/route`,
+      method: "get",
+      params,
+      // 失败静默：批量回放按车并发调用，降级提示由页面汇总弹一次
+      silent: true,
+    });
+  },
+
+  /** 停留点列表（按停留开始时间升序） */
+  stays(params: { truckId: string; startTime?: string; endTime?: string }) {
+    return request<unknown, StayPointItem[]>({
+      url: `${TRACE_BASE_URL}/stays`,
+      method: "get",
+      params,
+    });
+  },
+
+  /** 停留点详情（含 stay_type/inference_rule/manual_override）；失败静默，由调用页提示 */
+  stayDetail(id: string) {
+    return request<unknown, StayPointItem>({
+      url: `${TRACE_BASE_URL}/stay/${id}`,
+      method: "get",
+      silent: true,
     });
   },
 };
