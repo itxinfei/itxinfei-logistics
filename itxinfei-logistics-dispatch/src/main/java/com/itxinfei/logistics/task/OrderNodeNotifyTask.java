@@ -14,8 +14,6 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * 订单节点触达扫描任务（MSG-02 扩面：《55》MSG-02，xxl-job handler {@code orderNodeNotifyTask}，建议每 1 分钟）。
@@ -40,10 +38,6 @@ import java.util.regex.Pattern;
 @Component
 public class OrderNodeNotifyTask {
 
-    private static final Pattern TENANT_IDS_PATTERN =
-            // 比 opsAlertScanTask 多容忍逗号后的空白（控制台填参常写成 "tenantIds=1, 2"）
-            Pattern.compile("tenantIds\\s*=\\s*([0-9,\\s\\-]+)", Pattern.CASE_INSENSITIVE);
-
     @Autowired
     private OrderNodeNotifyService orderNodeNotifyService;
 
@@ -61,7 +55,7 @@ public class OrderNodeNotifyTask {
             return;
         }
         String param = XxlJobHelper.getJobParam();
-        List<Long> tenantIds = parseTenantIds(param);
+        List<Long> tenantIds = TenantJobSupport.parseTenantIds(param);
         if (tenantIds.isEmpty()) {
             log.error("[节点触达] 缺少 tenantIds 参数，拒绝带租户0执行，param={}", param);
             XxlJobHelper.handleFail("缺少 tenantIds 参数（示例：tenantIds=1）");
@@ -98,33 +92,5 @@ public class OrderNodeNotifyTask {
             log.info("[节点触达] {}", summary);
         }
         XxlJobHelper.handleSuccess(summary);
-    }
-
-    /**
-     * 解析 tenantIds（逗号分隔，允许空格）；非法项忽略，全部非法视为缺失。
-     *
-     * @param jobParam xxl-job 任务参数原文
-     * @return 去重后的合法租户列表（只保留 &gt; 0）
-     */
-    static List<Long> parseTenantIds(String jobParam) {
-        List<Long> ids = new ArrayList<>();
-        if (jobParam == null || jobParam.isBlank()) {
-            return ids;
-        }
-        Matcher matcher = TENANT_IDS_PATTERN.matcher(jobParam.trim());
-        if (!matcher.find()) {
-            return ids;
-        }
-        for (String part : matcher.group(1).split(",")) {
-            try {
-                long v = Long.parseLong(part.trim());
-                if (v > 0 && !ids.contains(v)) {
-                    ids.add(v);
-                }
-            } catch (NumberFormatException ignored) {
-                // 单个非法项忽略，不阻断其余租户
-            }
-        }
-        return ids;
     }
 }
