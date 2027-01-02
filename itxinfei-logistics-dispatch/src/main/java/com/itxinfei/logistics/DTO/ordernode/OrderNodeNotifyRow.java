@@ -13,7 +13,7 @@ import java.io.Serializable;
  * <p>列别名由 {@code OrderNodeNotifyMapper} 的 SQL 显式给出（{@code AS order_id} 等），
  * 依赖 MyBatis 的下划线转驼峰映射，改名时两边要同步。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2027-01-01
  */
 @Data

@@ -45,6 +45,30 @@
             :title="reassignError"
             class="dispatch-board__alert"
           />
+          <!-- 车辆/司机源头状态（CAP-02 / C14b 第 10 步）：与下方挂起任务共同构成状态联动闭环 -->
+          <div class="dispatch-board__linkage-status">
+            <span class="dispatch-board__linkage-label">车辆/司机状态</span>
+            <el-tag type="danger" size="small" effect="plain">
+              故障车辆 {{ statusLinkage.faultTrucks.length }}
+            </el-tag>
+            <el-tag type="warning" size="small" effect="plain">
+              离岗司机 {{ statusLinkage.offDutyDrivers.length }}
+            </el-tag>
+            <el-tooltip
+              v-if="statusLinkage.faultTrucks.length"
+              :content="statusLinkage.faultTrucks.map((item) => item.name).join('、')"
+              placement="top"
+            >
+              <el-button link type="primary" size="small">故障车辆</el-button>
+            </el-tooltip>
+            <el-tooltip
+              v-if="statusLinkage.offDutyDrivers.length"
+              :content="statusLinkage.offDutyDrivers.map((item) => item.name).join('、')"
+              placement="top"
+            >
+              <el-button link type="primary" size="small">离岗司机</el-button>
+            </el-tooltip>
+          </div>
           <AppTable :data="reassignPendingList" border size="small" class="dispatch-board__reassign-table">
             <el-table-column label="任务ID" width="110" align="center">
               <template #default="{ row }">
@@ -510,7 +534,11 @@ import DispatchAPI, {
   type DispatchLine,
   type DispatchOrderPoint,
 } from "@/api/dispatch";
-import LoadPlanAPI, { type LoadPlanPreview, type ReassignPendingTask } from "@/api/load-plan";
+import LoadPlanAPI, {
+  type LoadPlanPreview,
+  type ReassignPendingTask,
+  type StatusLinkageVO,
+} from "@/api/load-plan";
 import TraceAPI, { type LocationRecordItem } from "@/api/trace";
 import TruckAPI, { type TruckRecord } from "@/api/truck";
 import MapConfigAPI from "@/api/map-config";
@@ -1304,6 +1332,7 @@ const reassignLoading = ref(false);
 const reassignError = ref("");
 const reassignLoaded = ref(false);
 const reassignPendingList = ref<ReassignPendingTask[]>([]);
+const statusLinkage = ref<StatusLinkageVO>({ faultTrucks: [], offDutyDrivers: [] });
 const reassignNow = ref(Date.now());
 let reassignClock: number | null = null;
 
@@ -1346,6 +1375,14 @@ function toggleReassignPanel() {
 async function loadReassignPending() {
   reassignLoading.value = true;
   reassignError.value = "";
+  // 车辆/司机源头状态独立降级：任一查询失败不影响挂起任务清单的展示与重试
+  void LoadPlanAPI.statusLinkage()
+    .then((result) => {
+      statusLinkage.value = result ?? { faultTrucks: [], offDutyDrivers: [] };
+    })
+    .catch(() => {
+      statusLinkage.value = { faultTrucks: [], offDutyDrivers: [] };
+    });
   try {
     // 上限 200：面板只作「发现入口」，全量由配载方案页/后台处理
     reassignPendingList.value = (await LoadPlanAPI.reassignPending(200)) ?? [];
@@ -2469,6 +2506,19 @@ onBeforeUnmount(() => {
       font-weight: var(--font-weight-semibold);
       color: var(--el-color-danger);
     }
+  }
+
+  &__linkage-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    margin-bottom: var(--space-2);
+  }
+
+  &__linkage-label {
+    font-size: var(--font-tip);
+    color: var(--el-text-color-secondary);
   }
 
   &__reassign-tip {

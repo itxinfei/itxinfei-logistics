@@ -28,7 +28,7 @@ import java.util.List;
  * 显式带 {@code #{tenantId}}——拦截器若也追加一次，两个条件同值不冲突；若不追加，
  * 也不至于把判重漏到别的租户。绝不写死常量 tenant_id（会变成恒空条件）。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2027-01-01
  */
 @Component

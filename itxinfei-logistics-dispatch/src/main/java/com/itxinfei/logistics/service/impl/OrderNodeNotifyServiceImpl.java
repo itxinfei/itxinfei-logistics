@@ -27,7 +27,7 @@ import java.util.Map;
  * 本轮窗口内不再重试；而 {@code SmsNotificationService} 对「渠道未配/未成功」只告警不抛异常，
  * 这类哑火本来也无法靠重试解决。短信通道自身的 Redis 去重（30 分钟）仍在，不会重复骚扰客户。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2027-01-01
  */
 @Slf4j

@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
  * <p>由 {@code OrderNodeNotifyTask} 按租户调用；实现只做「扫库 → 逐单投站内信+短信」，
  * 不碰租户上下文（Job 已绑定），便于单测。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2027-01-01
  */
 public interface OrderNodeNotifyService {

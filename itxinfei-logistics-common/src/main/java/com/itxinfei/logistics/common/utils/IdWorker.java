@@ -166,6 +166,14 @@ public class IdWorker {
                 id = 1L;
             } else {
                 byte[] mac = network.getHardwareAddress();
+                // 网卡存在但读不到硬件地址（虚拟网卡 / 硬件地址不可用 / 地址随机化）时 getHardwareAddress() 返回 null，
+                // 直接取 mac[mac.length-1] 会抛 NPE。降级口径与 network == null 分支一致取 1，
+                // 并按 WARN 记录——这是可控降级，不是启动失败（2026-01-02 单体启动实测命中该分支，误报 ERROR）。
+                if (mac == null || mac.length < 2) {
+                    log.warn("[IdWorker] 网卡 {} 未提供可用硬件地址(MAC)，datacenterId降级为1，请通过-Dsnowflake.datacenter.id指定",
+                            network.getName());
+                    return 1L;
+                }
                 id = ((0x000000FF & (long) mac[mac.length - 1])
                         | (0x0000FF00 & (((long) mac[mac.length - 2]) << 8))) >> 6;
                 id = id % (maxDatacenterId + 1);

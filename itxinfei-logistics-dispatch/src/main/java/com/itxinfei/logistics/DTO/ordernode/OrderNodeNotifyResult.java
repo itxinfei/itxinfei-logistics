@@ -8,7 +8,7 @@ package com.itxinfei.logistics.DTO.ordernode;
  * @param notified  实际新投递的订单数
  * @param skipped   跳过数（无下单会员 / 幂等命中 / 参数不全）
  * @param failures  逐单失败明细（不为空即本轮未完全成功，Job 侧据此回执失败）
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2027-01-01
  */
 public record OrderNodeNotifyResult(int nodeCount, int scanned, int notified, int skipped,

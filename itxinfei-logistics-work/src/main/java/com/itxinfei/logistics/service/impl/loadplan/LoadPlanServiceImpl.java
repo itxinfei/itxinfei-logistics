@@ -692,6 +692,12 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
         if (loading && LoadPlanStatus.CONFIRMED.getCode().equals(plan.getStatus())) {
             transitionPlan(plan, LoadPlanStatus.LOADING.getCode());
         }
+        // ASS-04② 装载结果回写运单装载状态：装车扫码成功即置运单已装车（LOADED），
+        // 提交后执行避免本地事务内跨服务写；失败只告警，发运 syncDepartureRemoteState 会兜底回写。
+        // 卸车不在此回写（到达/签收链路已有 arrival 推进运单），人工豁免行也不置已装车。
+        if (loading) {
+            registerAfterCommit(() -> syncTransportOrderLoaded(plan.getId(), dto.getTransportOrderId()));
+        }
         recalcPlan(id);
         return true;
     }
@@ -947,6 +953,37 @@ public class LoadPlanServiceImpl extends ServiceImpl<WorkLoadPlanMapper, WorkLoa
             } catch (Exception e) {
                 log.warn("发运回写异常 planId={}, transportOrderId={}：{}", planId, po.getTransportOrderId(), e.getMessage(), e);
             }
+        }
+    }
+
+    /**
+     * 装车扫码成功后回写运单装载状态（ASS-04②）：运单 → 已装车（LOADED）。
+     * 逐条容错只告警，不回滚本地扫码结果；发运 syncDepartureRemoteState 会兜底补写。
+     */
+    private void syncTransportOrderLoaded(Long planId, Long transportOrderId) {
+        try {
+            TransportOrder to = transportOrderMapper.selectById(transportOrderId);
+            if (to == null) {
+                log.warn("装车回写跳过：运单不存在 planId={}, transportOrderId={}", planId, transportOrderId);
+                return;
+            }
+            if (TransportOrderStatus.LOADED.getCode().equals(to.getStatus())) {
+                // 幂等：发运回写或历史扫码已置已装车，跳过
+                return;
+            }
+            TransportOrderDTO updateDto = new TransportOrderDTO();
+            updateDto.setId(to.getId());
+            updateDto.setStatus(TransportOrderStatus.LOADED.getCode());
+            TransportOrderDTO updated = transportOrderFeign.updateById(to.getId(), updateDto);
+            // OMS/Feign 失败返回错误体时解析成 id 为空的 DTO，不能只判 null
+            if (updated == null || updated.getId() == null) {
+                log.warn("装车回写失败：运单[{}]置为已装车未成功，待人工核查（发运时会再次兜底回写）", to.getId());
+            } else {
+                log.info("[装车回写] 运单[{}] → 已装车(LOADED) planId={}", to.getId(), planId);
+            }
+        } catch (Exception e) {
+            log.warn("装车回写异常 planId={}, transportOrderId={}：{}（发运时会再次兜底回写）",
+                    planId, transportOrderId, e.getMessage(), e);
         }
     }
 

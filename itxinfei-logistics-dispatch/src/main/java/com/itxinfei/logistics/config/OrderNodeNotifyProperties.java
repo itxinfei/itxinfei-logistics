@@ -16,7 +16,7 @@ import java.util.List;
  * update_time 近似），但放太大会让同一单在窗口内被反复捞出；重复由站内信 uk_biz_node
  * 幂等挡住，实际不会重复投递，只是多几次空查。节点列表可在配置里裁剪，未登记的节点码会被跳过并告警。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2027-01-01
  */
 @Data

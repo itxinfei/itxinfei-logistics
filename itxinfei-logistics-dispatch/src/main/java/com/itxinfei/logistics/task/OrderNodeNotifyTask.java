@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
  * SQL 也用同一口径先排除一轮；短信侧由 {@code OrderCustomerNotifier} 的「订单+模板」30 分钟 Redis 键去重。
  * 同一节点只会触达一次。</p>
  *
- * @author itxinfei
+ * @author itxinfei（心飞为你飞）
  * @since 2027-01-01
  */
 @Slf4j
