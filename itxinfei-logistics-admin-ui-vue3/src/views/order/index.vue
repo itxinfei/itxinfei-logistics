@@ -226,6 +226,12 @@
             </el-timeline>
           </div>
 
+          <!-- 全链路轨迹：业务节点 + 停留点 + GPS（《112》§3.2 管理端 full；数据源见 OrderTrackPanel） -->
+          <div class="order-detail__block">
+            <div class="order-detail__title">全链路轨迹</div>
+            <OrderTrackPanel v-if="detail.id" :order-id="detail.id" />
+          </div>
+
           <el-descriptions title="基本信息" :column="2" border>
             <el-descriptions-item label="订单号" :span="2">
               {{ detail.id }}
@@ -765,6 +771,7 @@ import AreaAPI, { type Area } from "@/api/area";
 import OrgAPI, { type OrgNode } from "@/api/org";
 import CommonSimpleAPI, { type GoodsTypeSimple } from "@/api/common-simple";
 import CargoPanel from "./components/CargoPanel.vue";
+import OrderTrackPanel from "./components/OrderTrackPanel.vue";
 import OrderFeePanel from "./components/OrderFeePanel.vue";
 import OrderFreightSharePanel from "./components/OrderFreightSharePanel.vue";
 import ShareLinkDialog from "./components/ShareLinkDialog.vue";
@@ -1949,7 +1956,7 @@ onBeforeUnmount(() => {
 .order-detail__longtext {
   display: inline-block;
   max-width: 100%;
-  word-break: break-word;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
