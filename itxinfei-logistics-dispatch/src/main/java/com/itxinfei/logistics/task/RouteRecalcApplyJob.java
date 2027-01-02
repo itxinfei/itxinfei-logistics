@@ -2,7 +2,6 @@ package com.itxinfei.logistics.task;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
-import com.itxinfei.logistics.common.context.TenantJobSupport;
 import com.itxinfei.logistics.entity.RoutePlanEntity;
 import com.itxinfei.logistics.mapper.RoutePlanMapper;
 import com.itxinfei.logistics.service.IRoutePlanService;
@@ -49,12 +48,14 @@ public class RouteRecalcApplyJob {
     @Autowired
     private IRouteRecalculationService routeRecalculationService;
 
+    /**
+     * 本任务<b>不适用</b> {@code TenantJobSupport.canRun} 门禁：它自己用
+     * {@code selectPendingTenantIds}（Mapper 侧忽略租户过滤）取「有待确认排线」的租户集合并逐个
+     * {@code setTenantId} 执行，不依赖线程上下文。加门禁会让严格模式把「超窗口自动生效」整条链路跳过，
+     * 待确认建议将永远停在 PENDING（与本任务设计目标直接冲突）。
+     */
     @XxlJob("routeRecalcApplyJob")
     public void runJob() {
-        if (!TenantJobSupport.canRun("routeRecalcApplyJob")) {
-            XxlJobHelper.handleSuccess("无租户上下文，严格模式下跳过本轮");
-            return;
-        }
         LocalDateTime deadline = LocalDateTime.now().minusMinutes(confirmWindowMinutes);
         int total = 0;
         try {

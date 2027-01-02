@@ -40,8 +40,6 @@ import java.util.regex.Pattern;
 @Component
 public class SubsidySettlementJob {
 
-    private static final Pattern TENANT_IDS_PATTERN =
-            Pattern.compile("tenantIds\\s*=\\s*([0-9,\\-]+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern MONTH_PATTERN =
             Pattern.compile("(?:^|&)month\\s*=\\s*(\\d{4}-\\d{2})(?:&|$)", Pattern.CASE_INSENSITIVE);
 
@@ -70,7 +68,7 @@ public class SubsidySettlementJob {
             return;
         }
         String param = XxlJobHelper.getJobParam();
-        List<Long> tenantIds = parseTenantIds(param);
+        List<Long> tenantIds = TenantJobSupport.parseTenantIds(param);
         if (tenantIds.isEmpty()) {
             log.error("[补贴月结] 缺少 tenantIds 参数，拒绝带租户0执行，param={}", param);
             XxlJobHelper.handleFail("缺少 tenantIds 参数（示例：tenantIds=1&month=2026-11）");
@@ -164,31 +162,6 @@ public class SubsidySettlementJob {
         } catch (NumberFormatException e) {
             return 0L;
         }
-    }
-
-    /**
-     * 解析 tenantIds（逗号分隔，允许空格）；非法项忽略，全部非法视为缺失。
-     */
-    private List<Long> parseTenantIds(String jobParam) {
-        List<Long> ids = new ArrayList<>();
-        if (jobParam == null || jobParam.isBlank()) {
-            return ids;
-        }
-        Matcher matcher = TENANT_IDS_PATTERN.matcher(jobParam.trim());
-        if (!matcher.find()) {
-            return ids;
-        }
-        for (String part : matcher.group(1).split(",")) {
-            try {
-                long v = Long.parseLong(part.trim());
-                if (v > 0 && !ids.contains(v)) {
-                    ids.add(v);
-                }
-            } catch (NumberFormatException ignored) {
-                // 单个非法项忽略，不阻断其余租户
-            }
-        }
-        return ids;
     }
 
     /**

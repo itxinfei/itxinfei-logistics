@@ -10,15 +10,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 只锁两件纯函数：进度阈值判定 {@code shouldTrigger} 与任务参数解析 {@code parseTenantIds}，
+ * 只锁进度阈值判定 {@code shouldTrigger} 这一个纯函数，
  * 不启 Spring（XXL-JobHelper 静态方法依赖执行上下文，runJob 走真实调度链路验证）。
+ * tenantIds 解析口径已收口到 {@code TenantJobSupport}，用例见 {@code TenantJobSupportTest}。
  *
  * @author itxinfei（心飞为你飞）
  * @since 2026-12-31
@@ -70,14 +69,4 @@ class RouteProgressMonitorTest {
         assertTrue(RouteProgressMonitor.shouldTrigger(100, BigDecimal.valueOf(100), 1.0));
     }
 
-    @Test
-    @DisplayName("tenantIds 解析：逗号分隔去重、忽略非法与非正、大小写不敏感")
-    void parseTenantIdsRobust() {
-        assertEquals(List.of(1L, 2L), RouteProgressMonitor.parseTenantIds("tenantIds=1,2"));
-        assertEquals(List.of(1L, 2L), RouteProgressMonitor.parseTenantIds("TENANTIDS=1, 2 ,x,0,-3"));
-        assertEquals(List.of(7L), RouteProgressMonitor.parseTenantIds("其他=abc;tenantIds=7"));
-        assertTrue(RouteProgressMonitor.parseTenantIds(null).isEmpty());
-        assertTrue(RouteProgressMonitor.parseTenantIds("").isEmpty());
-        assertTrue(RouteProgressMonitor.parseTenantIds("foo=1,2").isEmpty());
-    }
 }

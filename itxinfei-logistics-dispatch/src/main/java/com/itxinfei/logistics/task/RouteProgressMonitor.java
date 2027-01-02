@@ -23,8 +23,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * T2 时间窗口预警扫描（《113》§SPEC-2.1 T2，xxl-job handler {@code routeProgressMonitorTask}）。
@@ -52,9 +50,6 @@ import java.util.regex.Pattern;
 @Slf4j
 @Component
 public class RouteProgressMonitor {
-
-    private static final Pattern TENANT_IDS_PATTERN =
-            Pattern.compile("tenantIds\\s*=\\s*([0-9,\\-][0-9,\\-\\s]*)", Pattern.CASE_INSENSITIVE);
 
     @Autowired
     private IRoutePlanService routePlanService;
@@ -95,7 +90,7 @@ public class RouteProgressMonitor {
         }
 
         String param = XxlJobHelper.getJobParam();
-        List<Long> tenantIds = parseTenantIds(param);
+        List<Long> tenantIds = TenantJobSupport.parseTenantIds(param);
         if (tenantIds.isEmpty()) {
             log.error("[T2时间窗口] 缺少 tenantIds 参数，拒绝带租户0执行，param={}", param);
             XxlJobHelper.handleFail("缺少 tenantIds 参数（示例：tenantIds=1）");
@@ -215,31 +210,6 @@ public class RouteProgressMonitor {
         BigDecimal elapsed = BigDecimal.valueOf(elapsedMinutes);
         BigDecimal threshold = totalEstimatedMinutes.multiply(BigDecimal.valueOf(thresholdRatio));
         return elapsed.compareTo(threshold) >= 0;
-    }
-
-    /**
-     * 解析 tenantIds（逗号分隔，允许空格）；非法项忽略，全部非法视为缺失。
-     */
-    static List<Long> parseTenantIds(String jobParam) {
-        List<Long> ids = new ArrayList<>();
-        if (jobParam == null || jobParam.isBlank()) {
-            return ids;
-        }
-        Matcher matcher = TENANT_IDS_PATTERN.matcher(jobParam.trim());
-        if (!matcher.find()) {
-            return ids;
-        }
-        for (String part : matcher.group(1).split(",")) {
-            try {
-                long v = Long.parseLong(part.trim());
-                if (v > 0 && !ids.contains(v)) {
-                    ids.add(v);
-                }
-            } catch (NumberFormatException ignored) {
-                // 单个非法项忽略，不阻断其余租户
-            }
-        }
-        return ids;
     }
 
     /**

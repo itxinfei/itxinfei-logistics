@@ -17,7 +17,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -31,10 +30,10 @@ import static org.mockito.Mockito.when;
 /**
  * 改派宽限扫描任务单测（《85》批 16 第 9 步 · 租户缺口修复）。
  *
- * <p>两类断言：① {@link ReassignGraceScanTask#parseTenantIds} 纯函数口径；
- * ② {@code scan()} 主流程必须逐租户设置 {@link TenantContextHolder} ——
+ * <p>锁死 {@code scan()} 主流程必须逐租户设置 {@link TenantContextHolder} ——
  * Job 线程没有请求头，漏设会回落租户 0，而 dev 库 work_task_transport 全部行 tenant_id=1，
- * 带 0 扫必然恒空（本轮缺陷根因，故主流程一并锁死）。</p>
+ * 带 0 扫必然恒空（本轮缺陷根因，故主流程一并锁死）。
+ * tenantIds 解析口径已收口到 {@code TenantJobSupport}，纯函数用例见 {@code TenantJobSupportTest}。</p>
  *
  * @author itxinfei（心飞为你飞）
  * @since 2027-01-01
@@ -48,44 +47,6 @@ class ReassignGraceScanTaskTest {
 
     @InjectMocks
     private ReassignGraceScanTask task;
-
-    // ---------- parseTenantIds 纯函数 ----------
-
-    @Test
-    @DisplayName("单个租户")
-    void singleTenant() {
-        assertEquals(List.of(1L), ReassignGraceScanTask.parseTenantIds("tenantIds=1"));
-    }
-
-    @Test
-    @DisplayName("多租户逗号分隔，允许空格；去重且保持顺序")
-    void multipleTenantsDedupedInOrder() {
-        assertEquals(List.of(1L, 2L, 3L),
-                ReassignGraceScanTask.parseTenantIds("tenantIds=1, 2,3,2"));
-    }
-
-    @Test
-    @DisplayName("与 limit 混排时只取本段（tenantIds 段不含换行/limit）")
-    void parsesAlongsideLimit() {
-        assertEquals(List.of(1L, 2L), ReassignGraceScanTask.parseTenantIds("tenantIds=1,2\nlimit=200"));
-        assertEquals(List.of(1L), ReassignGraceScanTask.parseTenantIds("limit=200 tenantIds=1"));
-    }
-
-    @Test
-    @DisplayName("非法项（0、负数）忽略，不阻断合法项")
-    void invalidPartsIgnored() {
-        assertEquals(List.of(5L), ReassignGraceScanTask.parseTenantIds("tenantIds=0,-1,5"));
-        assertEquals(List.of(1L), ReassignGraceScanTask.parseTenantIds("tenantIds=1,x,9"));
-    }
-
-    @Test
-    @DisplayName("缺参 / 空串 / 无 tenantIds 一律视为缺失（Job 会拒绝执行）")
-    void missingParamRejected() {
-        assertTrue(ReassignGraceScanTask.parseTenantIds(null).isEmpty());
-        assertTrue(ReassignGraceScanTask.parseTenantIds("").isEmpty());
-        assertTrue(ReassignGraceScanTask.parseTenantIds("   ").isEmpty());
-        assertTrue(ReassignGraceScanTask.parseTenantIds("limit=200").isEmpty());
-    }
 
     // ---------- scan() 主流程 ----------
 

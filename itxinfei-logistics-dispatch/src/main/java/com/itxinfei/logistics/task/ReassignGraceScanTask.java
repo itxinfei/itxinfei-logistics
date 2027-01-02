@@ -49,7 +49,7 @@ public class ReassignGraceScanTask {
         }
 
         String param = jobParam();
-        List<Long> tenantIds = parseTenantIds(param);
+        List<Long> tenantIds = TenantJobSupport.parseTenantIds(param);
         if (tenantIds.isEmpty()) {
             log.error("[改派宽限] 缺少 tenantIds 参数，拒绝带租户0执行，param={}", param);
             XxlJobHelper.handleFail("缺少 tenantIds 参数（示例：tenantIds=1）");
@@ -90,13 +90,6 @@ public class ReassignGraceScanTask {
      */
     String jobParam() {
         return XxlJobHelper.getJobParam();
-    }
-
-    /**
-     * 解析 tenantIds：统一走 {@link TenantJobSupport#parseTenantIds(String)}（多租户任务唯一口径）。
-     */
-    static List<Long> parseTenantIds(String jobParam) {
-        return TenantJobSupport.parseTenantIds(jobParam);
     }
 
     /**

@@ -47,7 +47,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 打开前请先按《113》§0.3 的实测结论确认字段真实可得。</p>
  *
  * <p><b>任务参数</b>（必填 tenantIds）：<pre>tenantIds=1,2</pre>
- * 解析复用 {@link RouteProgressMonitor#parseTenantIds(String)}（同族任务同一份拼写，避免两套口径）。
+ * 解析复用 {@link TenantJobSupport#parseTenantIds(String)}（同族任务同一份拼写，避免两套口径）。
  *
  * <p><b>Cron 配置</b>：执行器组沿用 xinfei-dispatch，建议每 15~30 分钟一次。
  * 重复执行安全：本地按排线维度的检查间隔去重 + {@code @RouteRecalcRateLimit} 频控双层保护。
@@ -115,7 +115,7 @@ public class RouteConditionScanTask {
             return;
         }
         String param = XxlJobHelper.getJobParam();
-        List<Long> tenantIds = RouteProgressMonitor.parseTenantIds(param);
+        List<Long> tenantIds = TenantJobSupport.parseTenantIds(param);
         if (tenantIds.isEmpty()) {
             log.error("[T3路况] 缺少 tenantIds 参数，拒绝带租户0执行，param={}", param);
             XxlJobHelper.handleFail("缺少 tenantIds 参数（示例：tenantIds=1）");

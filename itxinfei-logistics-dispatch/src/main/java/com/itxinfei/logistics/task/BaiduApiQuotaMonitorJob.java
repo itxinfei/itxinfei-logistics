@@ -2,7 +2,6 @@ package com.itxinfei.logistics.task;
 
 import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
 import com.itxinfei.logistics.common.context.TenantContextHolder;
-import com.itxinfei.logistics.common.context.TenantJobSupport;
 import com.itxinfei.logistics.feign.NotifyFeign;
 import com.xxl.job.core.context.XxlJobHelper;
 import com.xxl.job.core.handler.annotation.XxlJob;
@@ -50,12 +49,13 @@ public class BaiduApiQuotaMonitorJob {
     @Autowired
     private NotifyFeign notifyFeign;
 
+    /**
+     * 本任务<b>不适用</b> {@code TenantJobSupport.canRun} 门禁：它不查业务表、只读 Redis 计数与动态配置，
+     * 投递时按 {@code baidu.map.quota.alert-tenant-id} 显式绑定租户，跨租户误扫风险为零。
+     * 加上门禁反而会让严格模式把告警与降级闸一起跳过（配额打满却无人知晓），故刻意不拦。
+     */
     @XxlJob("baiduApiQuotaMonitorJob")
     public void runJob() {
-        if (!TenantJobSupport.canRun("baiduApiQuotaMonitorJob")) {
-            XxlJobHelper.handleSuccess("无租户上下文，严格模式下跳过本轮");
-            return;
-        }
         try {
             long dailyQuota = dynamicConfig.getLong(CONFIG_QUOTA, 0L);
             if (dailyQuota <= 0) {
