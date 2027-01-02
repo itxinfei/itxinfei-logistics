@@ -6,7 +6,7 @@
   "mcpName": "io.github.itxinfei/itxinfei-logistics-mcp",
   "repository": {
     "type": "git",
-    "url": "https://github.com/itxinfei/itxinfei-logistics.git",
+    "url": "git+https://github.com/itxinfei/itxinfei-logistics.git",
     "directory": "mcp-server"
   },
   "homepage": "https://github.com/itxinfei/itxinfei-logistics/tree/master/mcp-server#readme",

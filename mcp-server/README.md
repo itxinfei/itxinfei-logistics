@@ -36,20 +36,22 @@ token 过期后重新取一次即可，不需要重启服务。
 
 ## 安装
 
-Node.js ≥ 18，从 npm 装：
+Node.js ≥ 18。
+
+**当前尚未发布到 npm Registry**（`itxinfei-logistics-mcp` 在 registry 上还查不到），请从源码安装：
+
+```bash
+cd mcp-server
+npm install && npm run build
+node dist/index.js            # 或 npm start
+```
+
+发布到 npm 之后，可以改用免安装方式：
 
 ```bash
 npm install -g itxinfei-logistics-mcp      # 全局
 # 或免安装直接跑
 npx itxinfei-logistics-mcp
-```
-
-本地开发（克隆本仓）：
-
-```bash
-cd mcp-server
-npm install && npm run build
-node dist/index.js
 ```
 
 ## 配置
