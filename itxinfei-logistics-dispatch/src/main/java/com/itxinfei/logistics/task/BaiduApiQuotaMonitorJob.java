@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.task;
 
 import com.itxinfei.logistics.common.config.dynamic.DynamicConfigService;
+import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.context.TenantJobSupport;
 import com.itxinfei.logistics.feign.NotifyFeign;
 import com.xxl.job.core.context.XxlJobHelper;
@@ -24,6 +25,11 @@ import java.time.format.DateTimeFormatter;
  * 微服务/单体共享同一 Redis，无需进程内 CircuitBreakerRegistry。</p>
  *
  * <p>未配置配额分母时只记录不告警，避免把个人档配额误当系统口径（修《88》Q-M10）。</p>
+ *
+ * <p>租户口径：告警接收人（{@code baidu.map.quota.alert-user-id}）与其所属租户
+ * （{@code baidu.map.quota.alert-tenant-id}，默认 1）都走动态配置；投递前显式绑定该租户，
+ * 否则 {@code sys_notify_record.tenant_id} 落 0，接收人按自己租户查消息列表看不到本条告警
+ * （audit_19 收口：2027-01-02 拍板「配置化租户」，只投一次，不做逐租户广播）。</p>
  */
 @Slf4j
 @Component
@@ -34,6 +40,8 @@ public class BaiduApiQuotaMonitorJob {
     private static final String CONFIG_QUOTA = "baidu.map.daily-quota";
     private static final String CONFIG_ALERT_PERCENT = "baidu.map.quota.alert-percent";
     private static final String CONFIG_ALERT_USER = "baidu.map.quota.alert-user-id";
+    /** 告警接收人所属租户：站内信落 sys_notify_record.tenant_id，取上下文；Job 线程无请求头会回落 0 */
+    private static final String CONFIG_ALERT_TENANT = "baidu.map.quota.alert-tenant-id";
 
     @Autowired
     private StringRedisTemplate redisTemplate;
@@ -78,16 +86,23 @@ public class BaiduApiQuotaMonitorJob {
     private void openQuotaBreaker(long used, long dailyQuota, double ratio, int alertPercent) {
         redisTemplate.opsForValue().set(QUOTA_OPEN_KEY, "1", Duration.ofHours(24));
         long receiverId = dynamicConfig.getLong(CONFIG_ALERT_USER, 1L);
+        // 站内信租户取自 TenantContextHolder（Feign 头透传），Job 线程必须显式绑定接收人所属租户，
+        // 否则记录落 tenant_id=0，接收人按自己租户查消息列表时看不到这条告警（audit_19 收口修复）。
+        Long alertTenantId = dynamicConfig.getLong(CONFIG_ALERT_TENANT, 1L);
         String title = "百度地图 API 日配额告警";
         String content = "当日调用 " + used + " / " + dailyQuota + "（" + String.format("%.1f%%", ratio)
                 + "），已达告警线 " + alertPercent + "%，已自动打开路线降级闸，请核查配额或优化缓存。";
         try {
+            TenantContextHolder.setTenantId(alertTenantId);
             Boolean delivered = notifyFeign.push(1, receiverId, 1, "BAIDU_QUOTA", 0L,
                     "QUOTA_" + alertPercent, title, content, false);
-            log.warn("[百度配额监控] 达 {}% 告警线，已打开降级闸，站内信投递={}", alertPercent, delivered);
+            log.warn("[百度配额监控] 达 {}% 告警线，已打开降级闸，站内信投递={}（租户={}）",
+                    alertPercent, delivered, alertTenantId);
         } catch (Exception e) {
             // 通知失败不影响降级闸生效
             log.error("[百度配额监控] 站内信投递失败（降级闸已打开）", e);
+        } finally {
+            TenantContextHolder.clear();
         }
     }
 }
