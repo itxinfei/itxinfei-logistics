@@ -55,4 +55,14 @@ public class OrgDTO {
 
     /** 归属村（dict_area.id，level=4；可空，仅自提点使用） */
     private Long villageId;
+
+    /**
+     * 行政层级：1县级 2镇级 3村级（与 orgType 经营类型正交）。
+     *
+     * <p>2027-01-02 M7 批次11 补：《112》§SPEC-2.2 的 OUTLETS_WAREHOUSE(level) 末端节点需要按
+     * 层级出文案，原 DTO 未暴露该字段（实体 CoreOrg 有）。同名同类型，mapOrgFields 的
+     * copyProperties 自动带出，无需手工赋值。</p>
+     */
+    @Schema(description = "行政层级 1县级 2镇级 3村级（与 orgType 正交，可空）")
+    private Integer level;
 }

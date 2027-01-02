@@ -2,13 +2,17 @@ package com.itxinfei.logistics.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.itxinfei.logistics.DTO.OrderDTO;
+import com.itxinfei.logistics.DTO.OrderStatusHistoryDTO;
+import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.DTO.TaskTransportDTO;
 import com.itxinfei.logistics.DTO.TransportOrderDTO;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
+import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.feign.ManagerTraceFeign;
 import com.itxinfei.logistics.feign.OrderFeign;
+import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
 import com.itxinfei.logistics.feign.TransportTaskFeign;
 import com.itxinfei.logistics.track.TrackAssembler;
@@ -23,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -36,6 +41,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.Collectors;
 
 /**
  * 管理端订单全链路轨迹（《112》§SPEC-3.2 接口清单第 2、3 行：full / batch）。
@@ -83,15 +89,18 @@ public class ManagerOrderTraceController {
     private final TransportOrderFeign transportOrderFeign;
     private final TransportTaskFeign transportTaskFeign;
     private final ManagerTraceFeign traceFeign;
+    private final OrgFeign orgFeign;
 
     public ManagerOrderTraceController(OrderFeign orderFeign,
                                        TransportOrderFeign transportOrderFeign,
                                        TransportTaskFeign transportTaskFeign,
-                                       ManagerTraceFeign traceFeign) {
+                                       ManagerTraceFeign traceFeign,
+                                       OrgFeign orgFeign) {
         this.orderFeign = orderFeign;
         this.transportOrderFeign = transportOrderFeign;
         this.transportTaskFeign = transportTaskFeign;
         this.traceFeign = traceFeign;
+        this.orgFeign = orgFeign;
     }
 
     /**
@@ -135,6 +144,11 @@ public class ManagerOrderTraceController {
         }
         Map<Long, OrderDTO> orderMap = indexOrders(fetchOrders(ids));
 
+        // 阶段0：末端「网点入库」节点原始行（状态历史一次 IN + 网点信息一次 list）。
+        // 必须在主线程取——租户上下文只在请求线程可用（详见 assemble(order, taskIds, outletRows) 注释）
+        Map<Long, List<Map<String, Object>>> outletByOrder =
+                fetchOutletArrivedGrouped(new ArrayList<>(orderMap.values()));
+
         // 阶段1：并行解析各单的运输任务ID（单挂只丢该单 GPS，不拖累整批）
         Map<Long, List<String>> taskIdsByOrder = new HashMap<>();
         runAll(ids.stream()
@@ -175,7 +189,8 @@ public class ManagerOrderTraceController {
                 try {
                     result.set(index, TrackAssembler.assemble(order,
                             fetchStays(order.getOrderNo()),
-                            gpsByOrder.getOrDefault(id, Collections.emptyList())));
+                            gpsByOrder.getOrDefault(id, Collections.emptyList()),
+                            outletByOrder.getOrDefault(id, Collections.emptyList())));
                 } catch (Exception e) {
                     log.warn("[批量轨迹] 单订单聚合失败，占位返回: orderId={}, err={}", id, e.getMessage());
                     result.set(index, emptyTrack(id));
@@ -187,9 +202,24 @@ public class ManagerOrderTraceController {
         return Result.ok().put("data", result);
     }
 
-    /** 单个订单聚合（full 与 batch 阶段3 共用） */
+    /** 单个订单聚合（full 用）：末端「网点入库」节点现场取数，取不到就降级为无该节点 */
     private TrackFullVO assemble(OrderDTO order, List<String> taskIds) {
-        return TrackAssembler.assemble(order, fetchStays(order.getOrderNo()), fetchGps(taskIds));
+        Map<Long, List<Map<String, Object>>> outletByOrder = fetchOutletArrivedGrouped(List.of(order));
+        Long id = IdUtils.parseOrNull(order.getId());
+        List<?> outletRows = id == null ? Collections.emptyList()
+                : outletByOrder.getOrDefault(id, Collections.emptyList());
+        return assemble(order, taskIds, outletRows);
+    }
+
+    /**
+     * 单个订单聚合（batch 阶段3 用）：末端行由调用方在主线程批量取好传入。
+     *
+     * <p>为什么不在并行线程里现场取：状态历史表被 OMS 多租户插件强制按 tenantId 过滤，
+     * 而线程池线程没有请求上下文（Feign 出站拦截器取不到 tenantId 头）会回落 0 → 查空。
+     * 取数必须留在主线程。</p>
+     */
+    private TrackFullVO assemble(OrderDTO order, List<String> taskIds, List<?> outletRows) {
+        return TrackAssembler.assemble(order, fetchStays(order.getOrderNo()), fetchGps(taskIds), outletRows);
     }
 
     /** 订单 → 运单 → 运输任务ID；任一步缺失都返回空列表（下单后、调度前无运单属正常） */
@@ -212,6 +242,113 @@ public class ManagerOrderTraceController {
                 .distinct()
                 .map(String::valueOf)
                 .toList();
+    }
+
+    /**
+     * 取末端「网点入库」节点原始行（《112》§SPEC-2.2 OUTLETS_WAREHOUSE；M7 批次11）。
+     *
+     * <p>口径（用户拍板①「只做最后一跳」）：取该单状态历史中<b>最后一次</b>进入状态 4
+     * （OUTLETS_WAREHOUSE）的时间，配上 {@code oms_order.current_org_id} 对应网点的名称/层级/坐标。
+     * level 缺失时聚合器只出「已到网点」，不编造县/镇/村级词（现网 sys_org.level 覆盖不全）。</p>
+     *
+     * <p>两处降级：状态历史整体失败 → 返回空 Map（该批订单没有末端节点，轨迹仍完整）；
+     * 网点信息查询失败 → 该单只出时间、无坐标（进时间线不上图）。</p>
+     */
+    private Map<Long, List<Map<String, Object>>> fetchOutletArrivedGrouped(List<OrderDTO> orders) {
+        Map<Long, List<Map<String, Object>>> result = new HashMap<>();
+        if (orders == null || orders.isEmpty()) {
+            return result;
+        }
+        List<Long> ids = new ArrayList<>();
+        Set<Long> seen = new HashSet<>();
+        for (OrderDTO order : orders) {
+            Long id = IdUtils.parseOrNull(order.getId());
+            if (id != null && seen.add(id)) {
+                ids.add(id);
+            }
+        }
+        if (ids.isEmpty()) {
+            return result;
+        }
+
+        // 1) 状态历史（一次 IN）：每单只留最后一次进入「网点入库(4)」的行
+        Map<Long, OrderStatusHistoryDTO> lastInWarehouse = new HashMap<>();
+        try {
+            String joined = ids.stream().map(String::valueOf).collect(Collectors.joining(","));
+            List<OrderStatusHistoryDTO> rows = orderFeign.statusHistories(joined);
+            if (rows != null) {
+                Integer warehouseStatus = OrderStatus.OUTLETS_WAREHOUSE.getCode();
+                for (OrderStatusHistoryDTO row : rows) {
+                    if (row.getOrderId() == null || !Integer.valueOf(warehouseStatus).equals(row.getToStatus())) {
+                        continue;
+                    }
+                    OrderStatusHistoryDTO prev = lastInWarehouse.get(row.getOrderId());
+                    if (prev == null || isLater(row.getChangeTime(), prev.getChangeTime())) {
+                        lastInWarehouse.put(row.getOrderId(), row);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[全链路轨迹] 状态历史查询失败，降级为无末端节点: orderIds={}, err={}", ids, e.getMessage());
+            return result;
+        }
+        if (lastInWarehouse.isEmpty()) {
+            return result;
+        }
+
+        // 2) 网点信息（一次 list）：取不到只是少坐标/层级词，不影响节点本身
+        Set<Long> orgIds = new HashSet<>();
+        for (OrderDTO order : orders) {
+            Long orgId = parseOrgId(order.getCurrentAgencyId());
+            if (orgId != null) {
+                orgIds.add(orgId);
+            }
+        }
+        Map<Long, OrgDTO> orgMap = new HashMap<>();
+        if (!orgIds.isEmpty()) {
+            try {
+                List<OrgDTO> orgs = orgFeign.list(null, new ArrayList<>(orgIds), null, null, null);
+                if (orgs != null) {
+                    for (OrgDTO org : orgs) {
+                        if (org != null && org.getId() != null) {
+                            orgMap.put(org.getId(), org);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("[全链路轨迹] 网点信息查询失败，末端节点降级为无坐标: orgIds={}, err={}", orgIds, e.getMessage());
+            }
+        }
+
+        // 3) 组装原始行（键约定见 TrackAssembler#assemble 的 outletArrivedRows 说明）
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        for (OrderDTO order : orders) {
+            Long id = IdUtils.parseOrNull(order.getId());
+            OrderStatusHistoryDTO row = id == null ? null : lastInWarehouse.get(id);
+            if (row == null) {
+                continue;
+            }
+            Long orgId = parseOrgId(order.getCurrentAgencyId());
+            OrgDTO org = orgId == null ? null : orgMap.get(orgId);
+            Map<String, Object> node = new HashMap<>();
+            node.put("changeTime", row.getChangeTime() == null ? null : row.getChangeTime().format(formatter));
+            node.put("outletName", org == null ? null : org.getName());
+            node.put("level", org == null ? null : org.getLevel());
+            node.put("lng", org == null ? null : org.getLongitude());
+            node.put("lat", org == null ? null : org.getLatitude());
+            result.put(id, List.of(node));
+        }
+        return result;
+    }
+
+    /** changeTime 比较：候选非空且晚于已存则替换；已存为空时同样接受候选 */
+    private static boolean isLater(java.time.LocalDateTime candidate, java.time.LocalDateTime current) {
+        return candidate != null && (current == null || candidate.isAfter(current));
+    }
+
+    /** currentAgencyId 是 String 过渡口径（与 OrderDTO.id 一致），非法值返回 null */
+    private static Long parseOrgId(String raw) {
+        return IdUtils.parseOrNull(raw);
     }
 
     /** 取停留点原始行（netty staysByOrder）；失败降级为空——停留点是增强项，不能让它挂掉整条链路 */

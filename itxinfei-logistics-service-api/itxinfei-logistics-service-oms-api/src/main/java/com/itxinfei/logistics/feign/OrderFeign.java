@@ -7,6 +7,7 @@ import com.itxinfei.logistics.DTO.OrderImportResultDTO;
 import com.itxinfei.logistics.DTO.OrderImportSubmitResultDTO;
 import com.itxinfei.logistics.DTO.OrderLocationDto;
 import com.itxinfei.logistics.DTO.OrderSearchDTO;
+import com.itxinfei.logistics.DTO.OrderStatusHistoryDTO;
 import com.itxinfei.logistics.DTO.PickupReminderDTO;
 import com.itxinfei.logistics.DTO.dashboard.OrderOverviewDTO;
 import com.itxinfei.logistics.DTO.dashboard.OrderTrendDTO;
@@ -236,5 +237,17 @@ public interface OrderFeign {
      */
     @GetMapping("/dashboard/pending")
     List<PendingOrderDTO> dashboardPending(@RequestParam(name = "limit", defaultValue = "5") Integer limit);
+
+    /**
+     * 批量取订单状态流转历史（《112》§SPEC-3.2 末端节点数据源；M7 批次11）。
+     *
+     * <p>全链路轨迹用：BFF 取每单最后一次进入「网点入库(4)」的时间，生成 OUTLETS_WAREHOUSE
+     * 轨迹节点。一次 {@code IN} 查询，批量场景不逐单调。</p>
+     *
+     * @param orderIds 逗号分隔订单ID（服务端去空、忽略非法项）
+     * @return 命中的历史行（时间升序）；无命中返回空列表
+     */
+    @GetMapping("/internal/status-history")
+    List<OrderStatusHistoryDTO> statusHistories(@RequestParam(name = "orderIds") String orderIds);
 
 }

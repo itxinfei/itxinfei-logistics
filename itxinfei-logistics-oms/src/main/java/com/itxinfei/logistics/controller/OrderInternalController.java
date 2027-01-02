@@ -1,5 +1,6 @@
 package com.itxinfei.logistics.controller;
 
+import com.itxinfei.logistics.DTO.OrderStatusHistoryDTO;
 import com.itxinfei.logistics.common.exception.XfException;
 import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
@@ -7,9 +8,11 @@ import com.itxinfei.logistics.entity.OrderFee;
 import com.itxinfei.logistics.service.IOrderFeeService;
 import com.itxinfei.logistics.service.IOrderCargoService;
 import com.itxinfei.logistics.service.IOrderService;
+import com.itxinfei.logistics.service.IOrderStatusHistoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,7 +22,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 订单内部端点（BFF 专用，VLG-03）
@@ -42,12 +51,15 @@ public class OrderInternalController {
     private final IOrderService orderService;
     private final IOrderFeeService orderFeeService;
     private final IOrderCargoService orderCargoService;
+    private final IOrderStatusHistoryService orderStatusHistoryService;
 
     public OrderInternalController(IOrderService orderService, IOrderFeeService orderFeeService,
-                                   IOrderCargoService orderCargoService) {
+                                   IOrderCargoService orderCargoService,
+                                   IOrderStatusHistoryService orderStatusHistoryService) {
         this.orderService = orderService;
         this.orderFeeService = orderFeeService;
         this.orderCargoService = orderCargoService;
+        this.orderStatusHistoryService = orderStatusHistoryService;
     }
 
     /**
@@ -207,6 +219,47 @@ public class OrderInternalController {
             log.error("取货物总件数失败 orderId={}", id, e);
             return Result.error(500, "取货物总件数失败");
         }
+    }
+
+    /**
+     * 批量取订单状态流转历史（《112》§SPEC-3.2 末端节点数据源；M7 批次11）。
+     *
+     * <p>供 BFF 生成 OUTLETS_WAREHOUSE（映射 OUTLET_ARRIVED）轨迹节点：取每单最后一次进入
+     * 「网点入库(4)」的时间。一次 {@code IN} 查询，避免批量轨迹逐单调 Feign。</p>
+     *
+     * <p>租户由 OMS 租户插件按入站 tenantId 头过滤（Feign 出站拦截器透传），
+     * 调用方无需自行收窄；越权面与既有内部端点一致（BFF 专用、不经网关暴露）。</p>
+     *
+     * @param orderIds 逗号分隔订单ID（去空、非法项忽略、保序去重）
+     * @return 命中的历史行（按 change_time 升序）；无命中返回空列表
+     */
+    @Operation(summary = "批量取订单状态流转历史（末端节点数据源）")
+    @GetMapping("/status-history")
+    public List<OrderStatusHistoryDTO> statusHistory(
+            @RequestParam(name = "orderIds", required = false) String orderIds) {
+        List<Long> ids = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String part : StringUtils.split(orderIds, ',')) {
+            Long id = IdUtils.parseOrNull(part);
+            if (id != null && seen.add(String.valueOf(id))) {
+                ids.add(id);
+            }
+        }
+        if (ids.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return orderStatusHistoryService.listByOrderIds(ids).stream()
+                .map(row -> {
+                    OrderStatusHistoryDTO dto = new OrderStatusHistoryDTO();
+                    dto.setOrderId(row.getOrderId());
+                    dto.setFromStatus(row.getFromStatus());
+                    dto.setToStatus(row.getToStatus());
+                    dto.setChangeTime(row.getChangeTime());
+                    dto.setOperatorId(row.getOperatorId());
+                    dto.setSource(row.getSource());
+                    return dto;
+                })
+                .collect(Collectors.toList());
     }
 
     /**

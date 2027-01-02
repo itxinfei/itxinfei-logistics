@@ -44,6 +44,23 @@ public final class TrackAssembler {
      * @param gpsPoints GPS 点原始行（可空；无运输任务时传空表）
      */
     public static TrackFullVO assemble(OrderDTO order, List<?> stayRows, List<?> gpsPoints) {
+        return assemble(order, stayRows, gpsPoints, null);
+    }
+
+    /**
+     * 聚合成一条全链路轨迹（含末端节点）。
+     *
+     * @param order            订单现态（不做归属校验，判权由调用方 BFF 负责）
+     * @param stayRows         停留点原始行（可空；调用方按 orderNo 取，orderNo 为空时传空表）
+     * @param gpsPoints        GPS 点原始行（可空；无运输任务时传空表）
+     * @param outletArrivedRows 末端「网点入库」原始行（可空；M7 批次11）。调用方取该单最后一次进入
+     *                          状态 4（OUTLETS_WAREHOUSE）的时间，并拼上网点名称/层级/坐标传入；
+     *                          聚合器只做纯拼接，不查库、不推断层级。约定键：
+     *                          {@code changeTime}（String 或 LocalDateTime）、{@code outletName}、
+     *                          {@code level}（1县级 2镇级 3村级，可空）、{@code lng}/{@code lat}（WGS84）
+     */
+    public static TrackFullVO assemble(OrderDTO order, List<?> stayRows, List<?> gpsPoints,
+                                       List<?> outletArrivedRows) {
         List<TrackNodeVO> nodes = new ArrayList<>();
 
         // 1) 业务时间线节点：现网可取的时间字段（无坐标，进时间线不上图）
@@ -60,7 +77,10 @@ public final class TrackAssembler {
         // 3) GPS 轨迹点
         appendGpsNodes(nodes, gpsPoints);
 
-        // 4) 时间升序合并（时间为空的排最后，保证 currentNodeIndex 指向最新的有效节点）
+        // 4) 末端节点：到网点入库（《112》§SPEC-2.2 OUTLETS_WAREHOUSE → OUTLET_ARRIVED）
+        appendOutletArrivedNodes(nodes, outletArrivedRows);
+
+        // 5) 时间升序合并（时间为空的排最后，保证 currentNodeIndex 指向最新的有效节点）
         nodes.sort(Comparator.comparing(TrackNodeVO::time, Comparator.nullsLast(Comparator.naturalOrder())));
         int currentIndex = nodes.isEmpty() ? -1 : nodes.size() - 1;
 
@@ -122,6 +142,51 @@ public final class TrackAssembler {
             }
             nodes.add(new TrackNodeVO(TrackNodeType.GPS_POINT.name(), time, lng, lat, null, null));
         }
+    }
+
+    /**
+     * 追加上末端节点（M7 批次11）。
+     *
+     * <p>调用方已按「最后一次进入状态 4」挑好行并拼上网点信息；这里只做字段提取与文案拼装。
+     * 层级缺失或为其它值时只出「已到网点」，<b>不编造</b>县级/镇级/村级——现网 sys_org.level
+     * 覆盖不全（dev 库被订单引用的 29 个组织里 15 个为 NULL），宁可少一层信息也不给错口径。</p>
+     */
+    private static void appendOutletArrivedNodes(List<TrackNodeVO> nodes, List<?> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        for (Object item : rows) {
+            if (!(item instanceof Map<?, ?> row)) {
+                continue;
+            }
+            // 与业务里程碑同口径：没有时间的节点进不了时间线，直接跳过
+            LocalDateTime time = parseTime(row.get("changeTime"));
+            if (time == null) {
+                continue;
+            }
+            String outletName = asString(row.get("outletName"));
+            nodes.add(new TrackNodeVO(TrackNodeType.OUTLET_ARRIVED.name(),
+                    time,
+                    asDouble(row.get("lng")), asDouble(row.get("lat")),
+                    outletLevelLabel(asLong(row.get("level"))), outletName));
+        }
+    }
+
+    /** 末端节点文案：level 1/2/3 → 已到县/镇/村网点；其余（含缺失）→ 已到网点 */
+    private static String outletLevelLabel(Long level) {
+        if (level != null) {
+            switch (level.intValue()) {
+                case 1:
+                    return "已到县网点";
+                case 2:
+                    return "已到镇网点";
+                case 3:
+                    return "已到村网点";
+                default:
+                    break;
+            }
+        }
+        return "已到网点";
     }
 
     /** 停留点时长文案：「45分钟」/「2小时10分」/「3小时” */

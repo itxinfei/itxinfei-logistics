@@ -35,6 +35,13 @@
             <!--<scope>provided</scope>-->
         </dependency>
 
+        <!-- 聚合器单测（M7 批次11）：版本由 Spring Boot BOM 托管，同 web-manager 写法 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 
 </project>

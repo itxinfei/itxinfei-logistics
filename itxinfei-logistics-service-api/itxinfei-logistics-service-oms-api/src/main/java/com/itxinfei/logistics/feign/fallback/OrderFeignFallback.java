@@ -7,6 +7,7 @@ import com.itxinfei.logistics.DTO.OrderImportResultDTO;
 import com.itxinfei.logistics.DTO.OrderImportSubmitResultDTO;
 import com.itxinfei.logistics.DTO.OrderLocationDto;
 import com.itxinfei.logistics.DTO.OrderSearchDTO;
+import com.itxinfei.logistics.DTO.OrderStatusHistoryDTO;
 import com.itxinfei.logistics.DTO.PickupReminderDTO;
 import com.itxinfei.logistics.DTO.dashboard.OrderOverviewDTO;
 import com.itxinfei.logistics.DTO.dashboard.OrderTrendDTO;
@@ -193,6 +194,13 @@ public class OrderFeignFallback implements OrderFeign {
     @Override
     public List<PickupReminderDTO> remindScan(Integer overdueDays, Integer limit) {
         log.warn("远程调用 itxinfei-logistics-oms 失败: remindScan({}, {}), 返回空列表", overdueDays, limit);
+        return Collections.emptyList();
+    }
+
+    @Override
+    public List<OrderStatusHistoryDTO> statusHistories(String orderIds) {
+        // 末端节点只是增强项：取不到历史就退回「无末端节点」，不能拖垮整条轨迹
+        log.warn("远程调用 itxinfei-logistics-oms 失败: statusHistories({}), 返回空列表", orderIds);
         return Collections.emptyList();
     }
 }

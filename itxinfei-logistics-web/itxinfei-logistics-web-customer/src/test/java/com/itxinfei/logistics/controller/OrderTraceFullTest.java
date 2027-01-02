@@ -7,6 +7,8 @@
 package com.itxinfei.logistics.controller;
 
 import com.itxinfei.logistics.DTO.OrderDTO;
+import com.itxinfei.logistics.DTO.OrderStatusHistoryDTO;
+import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.DTO.TaskTransportDTO;
 import com.itxinfei.logistics.DTO.TransportOrderDTO;
 import com.itxinfei.logistics.common.utils.Result;
@@ -14,6 +16,7 @@ import com.itxinfei.logistics.component.MemberIdentityResolver;
 import com.itxinfei.logistics.component.OrderAccess;
 import com.itxinfei.logistics.component.OrderAccessException;
 import com.itxinfei.logistics.feign.OrderFeign;
+import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.TraceFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
 import com.itxinfei.logistics.feign.TransportTaskFeign;
@@ -61,11 +64,13 @@ class OrderTraceFullTest {
     private TraceFeign traceFeign;
     @Mock
     private OpsKpiDayFeign opsKpiDayFeign;
+    @Mock
+    private OrgFeign orgFeign;
 
     private OrderTraceController controller() {
         OrderAccess orderAccess = new OrderAccess(memberIdentityResolver, orderFeign);
         return new OrderTraceController(orderFeign, transportOrderFeign, transportTaskFeign,
-                traceFeign, orderAccess, opsKpiDayFeign);
+                traceFeign, orderAccess, opsKpiDayFeign, orgFeign);
     }
 
     /** 本人订单基础数据：已下单 + 运输中，运单 500、任务 7 */
@@ -145,6 +150,45 @@ class OrderTraceFullTest {
         // 坐标口径 WGS84 原样透传，不在服务端做偏移
         assertThat(vo.nodes()).anySatisfy(node ->
                 assertThat(node.lng()).isEqualTo(116.0D));
+    }
+
+    @Test
+    void full_includesLastOutletArrivedNode_withLevelLabel() {
+        given(memberIdentityResolver.requireCurrentMemberId()).willReturn(MEMBER_ID);
+        OrderDTO order = ownedOrder();
+        order.setCurrentAgencyId("9");
+        given(orderFeign.findById(ORDER_ID)).willReturn(order);
+
+        // 两次进入「网点入库(4)」，只取最后一次的时间
+        OrderStatusHistoryDTO first = new OrderStatusHistoryDTO();
+        first.setOrderId(Long.valueOf(ORDER_ID));
+        first.setToStatus(4);
+        first.setChangeTime(LocalDateTime.parse("2027-01-02T09:10:00"));
+        OrderStatusHistoryDTO last = new OrderStatusHistoryDTO();
+        last.setOrderId(Long.valueOf(ORDER_ID));
+        last.setToStatus(4);
+        last.setChangeTime(LocalDateTime.parse("2027-01-02T12:40:00"));
+        given(orderFeign.statusHistories(ORDER_ID)).willReturn(List.of(first, last));
+
+        OrgDTO org = new OrgDTO();
+        org.setId(9L);
+        org.setName("镇网点");
+        org.setLevel(2);
+        org.setLongitude("116.40");
+        org.setLatitude("39.90");
+        given(orgFeign.list(null, List.of(9L), null, null, null)).willReturn(List.of(org));
+
+        Object data = controller().traceFull(ORDER_ID).get("data");
+
+        assertThat(data).isInstanceOf(TrackFullVO.class);
+        TrackFullVO vo = (TrackFullVO) data;
+        assertThat(vo.nodes()).anySatisfy(node -> {
+            assertThat(node.type()).isEqualTo(TrackNodeType.OUTLET_ARRIVED.name());
+            assertThat(node.label()).isEqualTo("已到镇网点");
+            assertThat(node.subLabel()).isEqualTo("镇网点");
+            assertThat(node.time()).isEqualTo(LocalDateTime.parse("2027-01-02T12:40:00"));
+            assertThat(node.hasCoordinate()).isTrue();
+        });
     }
 
     @Test

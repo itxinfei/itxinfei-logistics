@@ -58,4 +58,16 @@ public class OrderStatusHistoryServiceImpl
                 .orderByAsc(OrderStatusHistory::getChangeTime)
                 .list();
     }
+
+    @Override
+    public List<OrderStatusHistory> listByOrderIds(List<Long> orderIds) {
+        // 空集合直接返回：MP 的 in(Collection) 遇空会拼出 IN ()，MySQL 语法错误
+        if (orderIds == null || orderIds.isEmpty()) {
+            return List.of();
+        }
+        return lambdaQuery()
+                .in(OrderStatusHistory::getOrderId, orderIds)
+                .orderByAsc(OrderStatusHistory::getChangeTime)
+                .list();
+    }
 }

@@ -31,4 +31,15 @@ public interface IOrderStatusHistoryService {
 
     /** 按订单查历史（时间升序），供聚合器生成末端节点；订单无历史时返回空表 */
     List<OrderStatusHistory> listByOrderId(Long orderId);
+
+    /**
+     * 批量按订单查历史（时间升序，一次 {@code IN} 查询）。
+     *
+     * <p>供 BFF 的全链路轨迹批量场景（管理端 batch 一次最多 100 单）使用，避免逐单调 Feign；
+     * 入参为空直接返回空表，不产生 {@code IN ()} 语法错误。</p>
+     *
+     * @param orderIds 订单ID集合（可空/空集合）
+     * @return 命中的历史行（按 change_time 升序）；无命中返回空表
+     */
+    List<OrderStatusHistory> listByOrderIds(List<Long> orderIds);
 }

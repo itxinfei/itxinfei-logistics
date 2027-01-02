@@ -5,6 +5,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -71,5 +73,15 @@ public class OrderStatusHistoryServiceImplTest {
         assertTrue(service.listByOrderId(null).isEmpty());
         // 非空入参走 lambdaQuery 链（MP 链式 wrapper 不便纯 Mockito 复现），
         // 交由下一批接入聚合器时用 dev 库真实 SQL 冒烟验证
+    }
+
+    @Test
+    @DisplayName("批量查历史：null / 空集合直接返回空表，避免拼出 IN () 语法错误")
+    void listByOrderIdsReturnsEmptyForBlankInput() {
+        OrderStatusHistoryServiceImpl service = spy(new OrderStatusHistoryServiceImpl());
+
+        assertTrue(service.listByOrderIds(null).isEmpty());
+        assertTrue(service.listByOrderIds(List.of()).isEmpty());
+        // 非空入参的 SQL 行为交由 dev 库真实冒烟（见《112》§3.2 批次11 记录）
     }
 }

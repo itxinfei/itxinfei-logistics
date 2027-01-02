@@ -11,6 +11,7 @@ import com.itxinfei.logistics.component.MemberIdentityResolver;
 import com.itxinfei.logistics.component.OrderAccess;
 import com.itxinfei.logistics.component.OrderAccessException;
 import com.itxinfei.logistics.feign.OrderFeign;
+import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.TraceFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
 import com.itxinfei.logistics.feign.TransportTaskFeign;
@@ -54,9 +55,13 @@ class OrderTraceAccessTest {
     @Mock
     private com.itxinfei.logistics.feign.kpi.OpsKpiDayFeign opsKpiDayFeign;
 
+    @Mock
+    private OrgFeign orgFeign;
+
     private OrderTraceController controller() {
         OrderAccess orderAccess = new OrderAccess(memberIdentityResolver, orderFeign);
-        return new OrderTraceController(orderFeign, transportOrderFeign, transportTaskFeign, traceFeign, orderAccess, opsKpiDayFeign);
+        return new OrderTraceController(orderFeign, transportOrderFeign, transportTaskFeign,
+                traceFeign, orderAccess, opsKpiDayFeign, orgFeign);
     }
 
     @Test

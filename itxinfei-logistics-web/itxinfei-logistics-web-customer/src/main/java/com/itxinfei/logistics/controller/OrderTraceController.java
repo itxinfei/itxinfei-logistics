@@ -1,12 +1,17 @@
 package com.itxinfei.logistics.controller;
 
 import com.itxinfei.logistics.DTO.OrderDTO;
+import com.itxinfei.logistics.DTO.OrderStatusHistoryDTO;
+import com.itxinfei.logistics.DTO.OrgDTO;
 import com.itxinfei.logistics.DTO.TaskTransportDTO;
 import com.itxinfei.logistics.DTO.TransportOrderDTO;
+import com.itxinfei.logistics.common.utils.IdUtils;
 import com.itxinfei.logistics.common.utils.Result;
 import com.itxinfei.logistics.component.OrderAccess;
 import com.itxinfei.logistics.component.OrderAccessException;
+import com.itxinfei.logistics.enums.OrderStatus;
 import com.itxinfei.logistics.feign.OrderFeign;
+import com.itxinfei.logistics.feign.OrgFeign;
 import com.itxinfei.logistics.feign.TraceFeign;
 import com.itxinfei.logistics.feign.TransportOrderFeign;
 import com.itxinfei.logistics.feign.TransportTaskFeign;
@@ -22,6 +27,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -48,19 +54,22 @@ public class OrderTraceController {
     private final TraceFeign traceFeign;
     private final OrderAccess orderAccess;
     private final OpsKpiDayFeign opsKpiDayFeign;
+    private final OrgFeign orgFeign;
 
     public OrderTraceController(OrderFeign orderFeign,
                                 TransportOrderFeign transportOrderFeign,
                                 TransportTaskFeign transportTaskFeign,
                                 TraceFeign traceFeign,
                                 OrderAccess orderAccess,
-                                OpsKpiDayFeign opsKpiDayFeign) {
+                                OpsKpiDayFeign opsKpiDayFeign,
+                                OrgFeign orgFeign) {
         this.orderFeign = orderFeign;
         this.transportOrderFeign = transportOrderFeign;
         this.transportTaskFeign = transportTaskFeign;
         this.traceFeign = traceFeign;
         this.orderAccess = orderAccess;
         this.opsKpiDayFeign = opsKpiDayFeign;
+        this.orgFeign = orgFeign;
     }
 
     @Operation(summary = "按订单查轨迹")
@@ -191,7 +200,60 @@ public class OrderTraceController {
      * 移动端「有订单就能看轨迹」的既有口径不变。</p>
      */
     private TrackFullVO doTraceFull(String orderId, OrderDTO order) {
-        return TrackAssembler.assemble(order, fetchStays(order.getOrderNo()), fetchGps(orderId));
+        return TrackAssembler.assemble(order, fetchStays(order.getOrderNo()), fetchGps(orderId),
+                fetchOutletArrived(orderId, order));
+    }
+
+    /**
+     * 取末端「网点入库」节点原始行（《112》§SPEC-2.2；M7 批次11，与本仓管理端同口径）。
+     *
+     * <p>口径：状态历史里最后一次进入状态 4（OUTLETS_WAREHOUSE）的时间 + 订单当前所属网点
+     * （{@code current_org_id}）的名称/层级/坐标。level 缺失时聚合器只出「已到网点」，
+     * 不编造层级词。查询失败一律降级为空表——末端节点是增强项，不能拖垮整条轨迹。</p>
+     */
+    private List<?> fetchOutletArrived(String orderId, OrderDTO order) {
+        Long id = IdUtils.parseOrNull(orderId);
+        if (id == null) {
+            return Collections.emptyList();
+        }
+        try {
+            List<OrderStatusHistoryDTO> rows = orderFeign.statusHistories(String.valueOf(id));
+            OrderStatusHistoryDTO last = null;
+            if (rows != null) {
+                Integer warehouseStatus = OrderStatus.OUTLETS_WAREHOUSE.getCode();
+                for (OrderStatusHistoryDTO row : rows) {
+                    if (!Integer.valueOf(warehouseStatus).equals(row.getToStatus())) {
+                        continue;
+                    }
+                    if (last == null || (row.getChangeTime() != null
+                            && (last.getChangeTime() == null || row.getChangeTime().isAfter(last.getChangeTime())))) {
+                        last = row;
+                    }
+                }
+            }
+            if (last == null) {
+                return Collections.emptyList();
+            }
+            Long orgId = IdUtils.parseOrNull(order.getCurrentAgencyId());
+            OrgDTO org = null;
+            if (orgId != null) {
+                List<OrgDTO> orgs = orgFeign.list(null, Collections.singletonList(orgId), null, null, null);
+                if (orgs != null && !orgs.isEmpty()) {
+                    org = orgs.get(0);
+                }
+            }
+            Map<String, Object> node = new HashMap<>();
+            node.put("changeTime", last.getChangeTime() == null ? null
+                    : last.getChangeTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+            node.put("outletName", org == null ? null : org.getName());
+            node.put("level", org == null ? null : org.getLevel());
+            node.put("lng", org == null ? null : org.getLongitude());
+            node.put("lat", org == null ? null : org.getLatitude());
+            return List.of(node);
+        } catch (Exception e) {
+            log.warn("[全链路轨迹] 末端节点取数失败，降级为无末端节点: orderId={}, err={}", orderId, e.getMessage());
+            return Collections.emptyList();
+        }
     }
 
     /**
