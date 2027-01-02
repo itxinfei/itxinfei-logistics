@@ -29,7 +29,9 @@ public interface TaskTransportMapper extends BaseMapper<TaskTransport> {
      * <p><b>为什么在这里裸写 SQL 并跳租户插件</b>：调用方是 dispatch 的 XXL 定时任务，
      * 属于"系统级扫描"，请求头里没有登录态也没有 tenantId，走多租户拦截器会拼出
      * {@code tenant_id = 0} 而恒查不到数据。所以此处显式 {@code @InterceptorIgnore(tenantLine = "true")}
-     * 跨租户扫描，由上层按记录回填租户（ETC 告警按任务维度落库，本身不带租户过滤需求）。</p>
+     * 跨租户扫描，返回行携带 tenant_id，由上层（dispatch {@code etaDeviationScanTask}）逐条回填租户后再调下游——
+     * netty 的 {@code iot_alarm_record} 由多租户插件补 tenant_id，上层不带上下文就会落成解析器回落值 0
+     * （dev 实测曾出现 10 行 tenant_id=0 的脏数据）。</p>
      *
      * <p>判定口径：在途（status=2 PROCESSING）+ 尚未到达（actual_arrival_time 为空）
      * + 有计划到达时间且已早于"当前时间 − 阈值分钟"。只判时间维度，
