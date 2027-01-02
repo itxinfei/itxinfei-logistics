@@ -401,6 +401,12 @@ services:
     environment:
       MYSQL_PASSWORD: "${MYSQL_PASSWORD:?缺少 .env 里的 MYSQL_PASSWORD}"
       <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
+      # RabbitMQ 连接参数（2027-01-02 补）：本服务消费车辆状态与司机状态事件，此前
+      # application.yml 与 Nacos 配置均无 spring.rabbitmq 段，只能连 localhost:5672，
+      # 容器内该地址指向容器自身，两个监听器必然连不上。
+      RABBITMQ_HOST: ${DEPLOY_HOST:-192.168.20.88}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-xf}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?缺少 .env 里的 RABBITMQ_PASSWORD}
 
     volumes: *log-vol
   itxinfei-logistics-user:

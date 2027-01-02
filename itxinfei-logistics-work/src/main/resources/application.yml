@@ -9,6 +9,15 @@ server:
 spring:
   application:
     name: itxinfei-logistics-work
+  # RabbitMQ（2027-01-02 补）：本服务消费车辆状态与司机状态事件，此前 application.yml 与
+  # Nacos 配置均无 spring.rabbitmq 段，只能吃 Spring 默认值（localhost:5672 + guest/guest），
+  # 容器内 127.0.0.1 指向容器自身，两个监听器必然连不上。口径与其余服务对齐。
+  rabbitmq:
+    host: ${RABBITMQ_HOST:192.168.20.88}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:xf}
+    password: ${RABBITMQ_PASSWORD}
+    virtual-host: ${RABBITMQ_VHOST:/}
   # 环境 dev|test|prod|docker；容器镜像由 src/main/docker/Dockerfile 的 CMD 显式指定 docker
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}

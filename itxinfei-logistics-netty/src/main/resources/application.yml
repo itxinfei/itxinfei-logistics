@@ -56,7 +56,7 @@ spring:
     # dev 统一口令默认值（口径见 CLAUDE.md §5.2 /《57-账号密码与凭据总表》）；线上由环境变量覆盖。
     # R-netty-018（2026-12-25 拍板）：弱口令仅供 dev；启动期由本模块 config/CredentialGuard 拦截——
     # profile 含 prod 或 docker 时仍为默认 123456 即拒绝启动（common 的 WeakCredentialGuard 为全仓通用兜底）
-    password: ${RABBITMQ_PASSWORD:123456}
+    password: ${RABBITMQ_PASSWORD}
     virtual-host: ${RABBITMQ_VHOST:/}
     listener:
       simple:

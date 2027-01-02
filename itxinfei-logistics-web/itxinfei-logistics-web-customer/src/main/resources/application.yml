@@ -71,7 +71,7 @@ spring:
     host: ${RABBITMQ_HOST:192.168.20.88}
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME:xf}
-    password: ${RABBITMQ_PASSWORD:123456}
+    password: ${RABBITMQ_PASSWORD}
     virtual-host: ${RABBITMQ_VHOST:/}
   # Redis：BFF 需与网关/itxinfei-logistics-auth/itxinfei-logistics-netty 接同一个 db0，InternalAuthRequestInterceptor 才能
   # 读到网关签发的 Same-Token（容器内 REDIS_* 由 compose 注入，本地走默认值）

@@ -14,7 +14,7 @@ spring:
     host: ${RABBITMQ_HOST:192.168.20.88}
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME:xf}
-    password: ${RABBITMQ_PASSWORD:123456}
+    password: ${RABBITMQ_PASSWORD}
     virtual-host: ${RABBITMQ_VHOST:/}
   # 环境 dev|test|prod|docker；容器镜像由 src/main/docker/Dockerfile 的 CMD 显式指定 docker
   profiles:

@@ -14,7 +14,7 @@ spring:
     host: ${RABBITMQ_HOST:192.168.20.88}
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME:xf}
-    password: ${RABBITMQ_PASSWORD:123456}
+    password: ${RABBITMQ_PASSWORD}
     virtual-host: ${RABBITMQ_VHOST:/}
     # 发送可靠性（R-dispatch-003）：convertAndSend 同步返回≠broker 已接收。
     # correlated = 异步确认回调；returns = 消息不可路由（无队列绑定）时回调告警。

@@ -97,6 +97,9 @@ services:
     environment:
       <<: [*jvm-core, *nacos-env, *db-env, *redis-env, *log-env]
       SPRING_PROFILES_ACTIVE: "dev"
+      # 本编排为 dev 演示/验收用，复用宿主机中间件，口令沿用该共享栈的值；
+      # 生产与异地部署走 deploy/apps 编排，那边缺变量直接报错不兜底。
+      RABBITMQ_PASSWORD: "${RABBITMQ_PASSWORD:-123456}"
 
     volumes: *log-vol
   itxinfei-logistics-gateway:

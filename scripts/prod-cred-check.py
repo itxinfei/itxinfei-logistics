@@ -23,8 +23,12 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BASELINE_DEV = 71  # 2026-12-31 两次收紧：75 →（nacos 快照 3 处改裸占位符）72 →（修 bash ${VAR:-}
-                   # 空默认被误计为泄露的假阳性，见《142》§二十一）71。只降不升。
+BASELINE_DEV = 65  # 2026-12-31 两次收紧：75 →（nacos 快照 3 处改裸占位符）72 →（修 bash ${VAR:-}
+                   # 空默认被误计为泄露的假阳性，见《142》§二十一）71。
+                   # 2027-01-02 三次收紧：71 →（base/dispatch/netty/oms/web-manager/web-courier/
+                   # web-customer 七个服务的 RabbitMQ 口令去掉 :123456 内联默认值，
+                   # 改由环境变量强制注入）64 →（deploy/docker-compose.min.yml 为演示编排
+                   # 补 web-manager 的 RabbitMQ 口令注入，沿用该文件既有的 dev 兜底写法）65。只降不升。
 CFG_EXT = ('.yml', '.yaml', '.properties', '.env', '.sh', '.ps1')
 NAME_RE = re.compile(r'(PASSWORD|SECRET|TOKEN|ACCESS_?KEY)', re.I)
 USE_RE = re.compile(r'\$\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*:([^}?][^}]*)\}')
@@ -118,7 +122,9 @@ def check_compose_bare_interp():
     return len(hits) > BASELINE_BARE
 
 
-BASELINE_BARE = 1  # 2026-12-31 实测全仓仅 1 处，见《142》Q-Z25
+BASELINE_BARE = 0  # 2026-12-31 实测全仓仅 1 处，见《142》Q-Z25。
+                   # 2027-01-02 归零：原先唯一的裸插值是 oms 的 RABBITMQ_PASSWORD，
+                   # 已改成 ${RABBITMQ_PASSWORD:?...} 强制注入形式，裸插值不再存在。
 
 def check_injection_contract():
     """轨 3：本地 .env 注入链契约（修《142》Q-Z23）。
