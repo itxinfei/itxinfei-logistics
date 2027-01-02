@@ -317,6 +317,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?缺少 .env 里的 MYSQL_PASSWORD}"
       <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       # JWT 签名密钥对的外部来源。
       #
@@ -352,6 +353,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8185; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?缺少 .env 里的 MYSQL_PASSWORD}"
       <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       # XXL-Job 执行器注册（对齐 dispatch 块）：token 必须与 xxl-job-admin/执行器组同值，
       # 否则注册被拒（"The access token is wrong."）、地址列表恒为 null；IP 固定宿主 IP，
@@ -370,6 +372,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8186; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?缺少 .env 里的 MYSQL_PASSWORD}"
       <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       # 真实使用 rabbit（消费 ORDER_DELIVERED 触发结算）→ 显式开启其健康指标
       MANAGEMENT_HEALTH_RABBIT_ENABLED: "true"
@@ -389,6 +392,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8187; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?缺少 .env 里的 MYSQL_PASSWORD}"
       <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
 
     volumes: *log-vol
@@ -402,6 +406,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8189; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?缺少 .env 里的 MYSQL_PASSWORD}"
       <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
 
     volumes: *log-vol
@@ -419,6 +424,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8190; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?缺少 .env 里的 MYSQL_PASSWORD}"
       <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       # 真实使用 rabbit（调度事件消费）→ 显式开启其健康指标（连接参数在 Nacos itxinfei-logistics-dispatch.yml）
       MANAGEMENT_HEALTH_RABBIT_ENABLED: "true"
@@ -441,6 +447,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8191; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?缺少 .env 里的 MYSQL_PASSWORD}"
       <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       # 2026-10-10：原破环变量 SPRING_DATASOURCE_DRUID_URL 指向已删除的 pd_aggregation 库，
       # 库名统一走单库 xinfei_tms，URL 由 jar 内 application.yml 的 ${MYSQL_DATABASE} 给出。
@@ -459,6 +466,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8192; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?缺少 .env 里的 MYSQL_PASSWORD}"
       <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
       # 真实使用 rabbit（GPS/告警上报消费）→ 显式开启其健康指标（连接参数在 Nacos itxinfei-logistics-netty.yml）
       MANAGEMENT_HEALTH_RABBIT_ENABLED: "true"
@@ -506,6 +514,7 @@ services:
       <<: *hc-common
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8195; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?缺少 .env 里的 MYSQL_PASSWORD}"
       <<: [*jvm-small, *nacos-env, *redis-env, *log-env]
       # 查看 URL 前缀随部署宿主 IP 变化（Spring 松弛绑定 -> xinfei.file.public-base-url）
       XINFEI_FILE_PUBLIC_BASE_URL: http://${DEPLOY_HOST:-192.168.20.88}:8760/api/file/view

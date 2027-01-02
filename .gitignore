@@ -164,7 +164,12 @@ codeback/
 
 # ===== 2026-10-10 前端工程规范化（公开仓库卫生） =====
 # AI 工具本地配置（Claude Code / Atom / 创意设计 / Gitea 操作配置，含本地路径与内部命令，禁止提交）
-.claude/
+.claude/*
+# 2026-12-31 豁免（修《142》Q-Z20）：生效机制本体原先随目录整体忽略 ⇒ 新 clone 里门禁不存在且不报 FAIL
+!.claude/settings.json
+!.claude/hooks/
+!.claude/hooks/*.sh
+.claude/settings.local.json
 .atomcode/
 .creative-design/
 # Playwright MCP 工具的日志/页面快照输出（工具私域，非项目代码）
@@ -187,7 +192,14 @@ mvn_build*
 docs/sql/
 
 # 本地文档自检脚本（00-索引 §六 命令真源，AI/人工本地工具，不进 git；2026-10-18 P3）
-/scripts/
+/scripts/*
+# 2026-12-31 豁免（修《142》Q-Z20）：只放门禁脚本，本机一次性/涉密脚本仍忽略
+!/scripts/doc-check.sh
+!/scripts/prod-cred-check.py
+!/scripts/sql-state-check.py
+!/scripts/dev-env.sh
+!/scripts/run-dev.sh
+!/scripts/dev-cred-unbind.py
 
 # 坚果云同步残留（空占位文件，非源码）
 *.nssyncsc
@@ -397,6 +409,8 @@ TMS深度调研_*/
 
 # ---------- 本地文档备份快照（含《57》凭据总表等敏感件），严禁入库/推送 ----------
 .docs-backup-*/
+.recovery-*/
+.dev-cred-backup-*/
 
 # ---------- Nacos 运行时配置快照（含 dev 口令默认值，只留本地；口令台账见 docs/需求文档/57） ----------
 docs/中间件和数据库/data/nacos-configs/
