@@ -3,8 +3,8 @@
 server:
   port: 8187
 
-# dev 测试数据生成器开关（三把锁之一，仅 dev 配置存在；生产无此 key 即不装配，见 com.itxinfei.logistics.mock.MockGuardCondition）
-xinfei:
-  mock:
-    generator:
-      enabled: true
+# 2027-01-02：原此处有 dev 测试数据生成器开关 xinfei.mock.generator.enabled=true。
+# 本文件 dev 与生产共用同一份 Nacos 配置（同一命名空间 1cb93ce4 / xinfei-tms 组），
+# key 会一并导入生产，故移除；dev 侧改由本模块 application.yml 以 on-profile 条件段提供，
+# 容器（docker profile）不装配该段，生产侧彻底不含此 key。
+# 守门见 com.itxinfei.logistics.mock.MockGuardCondition（prod/production/docker 一票否决）。

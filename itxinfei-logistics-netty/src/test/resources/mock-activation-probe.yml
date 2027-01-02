@@ -1,0 +1,12 @@
+probe:
+  base: true
+---
+# 与各服务 application.yml 末尾的条件段结构完全一致，用于验证 on-profile 表达式解析。
+spring:
+  config:
+    activate:
+      on-profile: '!docker & !prod & !production'
+xinfei:
+  mock:
+    generator:
+      enabled: true

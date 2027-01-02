@@ -14,16 +14,30 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
  *   <li>系统环境变量 {@code XINFEI_MOCK_ENABLED=true}——仅 dev compose 注入，
  *       走 {@link System#getenv} 而非 Spring Environment，与 Nacos 配置完全隔离，
  *       防止 dev 配置被导出/复制到生产时单点失效；</li>
- *   <li>激活 profile 含 prod 时一票否决（即使前两把锁同时误配）。</li>
+ *   <li>激活 profile 命中生产名单时一票否决（即使前两把锁同时误配）。</li>
  * </ol>
+ *
+ * <p>2027-01-02 修正：原实现只认 {@code prod} profile，但本项目容器部署实际激活的是
+ * {@code docker} profile（各模块 Dockerfile 的 CMD {@code --spring.profiles.active=docker}，
+ * 与 {@code deploy/apps/docker-compose.app.yml} 一致），生产从不激活 {@code prod}，
+ * 导致第三把锁形同虚设、mock 只剩环境变量一把锁兜着。现改为生产名单同时含
+ * {@code prod}/{@code production}/{@code docker}，dev（不带 profile 或 dev/test）不受影响。</p>
  */
 public class MockGuardCondition implements Condition {
+
+    /**
+     * 生产名单：命中任一即一票否决 mock 装配。
+     * docker 在列——生产容器激活的是 docker profile 而非 prod（见类注释）。
+     */
+    private static final String[] PRODUCTION_PROFILES = {"prod", "production", "docker"};
 
     @Override
     public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
         for (String profile : context.getEnvironment().getActiveProfiles()) {
-            if ("prod".equalsIgnoreCase(profile)) {
-                return false;
+            for (String production : PRODUCTION_PROFILES) {
+                if (production.equalsIgnoreCase(profile)) {
+                    return false;
+                }
             }
         }
         boolean nacosSwitch = "true".equalsIgnoreCase(

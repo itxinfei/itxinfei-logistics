@@ -177,3 +177,20 @@ logging:
       max-history: 180
       max-file-size: 512MB
       total-size-cap: 20GB
+
+---
+# dev 测试数据生成器开关（2027-01-02 从 Nacos 共享配置迁到这里）。
+# 起因：Nacos 那份配置 dev 与生产同命名空间（1cb93ce4 / xinfei-tms 组），
+# key 会一并导入生产，故从 Nacos 侧移除，改由本文件条件段提供——
+# 仅在非生产 profile 生效：dev（不带 profile 或 dev/test）装配 mock 生成器，
+# 容器（docker profile）不装配该段，生产侧彻底不含此 key。
+# 另需环境变量 XINFEI_MOCK_ENABLED=true，且 profile 不在 prod/production/docker 名单内，
+# 三把锁全过才注册 mock 包，见 com.itxinfei.logistics.mock.MockGuardCondition。
+spring:
+  config:
+    activate:
+      on-profile: '!docker & !prod & !production'
+xinfei:
+  mock:
+    generator:
+      enabled: true

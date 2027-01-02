@@ -355,6 +355,13 @@ services:
     environment:
       MYSQL_PASSWORD: "${MYSQL_PASSWORD:?缺少 .env 里的 MYSQL_PASSWORD}"
       <<: [*jvm-core, *nacos-env, *redis-env, *log-env]
+      # RabbitMQ 连接参数（2027-01-02 补）：本服务消费面单签收等事件，此前未注入 RABBITMQ_*，
+      # 只能靠 jar 内 application.yml 的内联默认值兜底——口令是公开可见的弱口令，
+      # 生产 .env 若设 XF_SECURITY_WEAKCREDENTIALCHECK=strict，WeakCredentialGuard 会直接拒绝启动。
+      # 容器内 127.0.0.1 指向容器自身，host 须显式指向宿主映射端口，故与 oms 段同样取 DEPLOY_HOST。
+      RABBITMQ_HOST: ${DEPLOY_HOST:-192.168.20.88}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-xf}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?缺少 .env 里的 RABBITMQ_PASSWORD}
       # XXL-Job 执行器注册（对齐 dispatch 块）：token 必须与 xxl-job-admin/执行器组同值，
       # 否则注册被拒（"The access token is wrong."）、地址列表恒为 null；IP 固定宿主 IP，
       # 否则 admin 跨 Docker 网回调到容器网 IP 会超时离线。值在服务器 .env，不进 Git。
@@ -379,7 +386,7 @@ services:
       # RabbitMQ 在 xinfei-infra 网络，跨网走宿主 IP（rabbitmq 在 xinfei-infra_default、itxinfei-logistics-oms 在 xinfei-apps_default）
       RABBITMQ_HOST: ${DEPLOY_HOST:-192.168.20.88}
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-xf}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?缺少 .env 里的 RABBITMQ_PASSWORD}
 
     volumes: *log-vol
   itxinfei-logistics-work:
@@ -547,6 +554,13 @@ services:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8161; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
       <<: [*jvm-small, *nacos-env, *redis-env, *log-env]
+      # RabbitMQ 连接参数（2027-01-02 补）：本服务消费 GPS 实时与路径重算事件，
+      # 此前未注入 RABBITMQ_*，只能靠 jar 内 application.yml 的内联默认值兜底——
+      # 口令是公开可见的弱口令，生产 .env 若设 XF_SECURITY_WEAKCREDENTIALCHECK=strict，
+      # WeakCredentialGuard 会直接拒绝启动。host 须指向宿主映射端口（容器内 127.0.0.1 指向自己）。
+      RABBITMQ_HOST: ${DEPLOY_HOST:-192.168.20.88}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-xf}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?缺少 .env 里的 RABBITMQ_PASSWORD}
 
     volumes: *log-vol
   itxinfei-logistics-web-driver:
@@ -573,6 +587,12 @@ services:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8163; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
       <<: [*jvm-small, *nacos-env, *redis-env, *log-env]
+      # RabbitMQ 连接参数（2027-01-02 补）：本服务当前无 MQ 监听，但 jar 内 application.yml
+      # 仍带 spring.rabbitmq 段，其内联弱口令默认值会被 WeakCredentialGuard 判为弱凭据——
+      # 生产 .env 设 XF_SECURITY_WEAKCREDENTIALCHECK=strict 时会直接拒绝启动。显式注入真实口令。
+      RABBITMQ_HOST: ${DEPLOY_HOST:-192.168.20.88}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-xf}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?缺少 .env 里的 RABBITMQ_PASSWORD}
 
     volumes: *log-vol
   itxinfei-logistics-web-customer:
@@ -586,6 +606,12 @@ services:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8164; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\">&3; read -r L<&3; [[ $$L == *200* ]]' || exit 1"]
     environment:
       <<: [*jvm-small, *nacos-env, *redis-env, *log-env]
+      # RabbitMQ 连接参数（2027-01-02 补）：本服务当前无 MQ 监听，但 jar 内 application.yml
+      # 仍带 spring.rabbitmq 段，其内联弱口令默认值会被 WeakCredentialGuard 判为弱凭据——
+      # 生产 .env 设 XF_SECURITY_WEAKCREDENTIALCHECK=strict 时会直接拒绝启动。显式注入真实口令。
+      RABBITMQ_HOST: ${DEPLOY_HOST:-192.168.20.88}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-xf}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?缺少 .env 里的 RABBITMQ_PASSWORD}
       # Feign 客户端 UserClient 的 base url：web-customer 经 compose 网络直连 itxinfei-logistics-user:8189。
       # client.user.url 在 Nacos 缺失，这里用环境变量注入（CLIENT_USER_URL 经 Spring 松弛绑定映射到 client.user.url）。
       CLIENT_USER_URL: "http://itxinfei-logistics-user:8189"
