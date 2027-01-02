@@ -66,13 +66,21 @@ public class DriverSettlementServiceImpl extends ServiceImpl<DriverSettlementMap
     @Transactional(rollbackFor = Exception.class)
     public DriverSettlement generate(Long driverId, LocalDate periodStart, LocalDate periodEnd,
                                      BigDecimal baseWage, BigDecimal allowance,
-                                     BigDecimal deduction, String remark, Long operatorId) {
+                                     BigDecimal deduction, Integer payMode,
+                                     BigDecimal rateValue, String remark, Long operatorId) {
         if (driverId == null || periodStart == null || periodEnd == null) {
             throw new IllegalArgumentException("司机/账期起止必填");
         }
         if (periodStart.isAfter(periodEnd)) {
             throw new IllegalArgumentException("账期起不能晚于账期止");
         }
+        int mode = payMode == null ? DriverSettlement.PAY_MODE_FIXED : payMode;
+        if (mode != DriverSettlement.PAY_MODE_FIXED
+                && mode != DriverSettlement.PAY_MODE_MILEAGE
+                && mode != DriverSettlement.PAY_MODE_COMMISSION) {
+            throw new IllegalArgumentException("计酬模式仅支持 1固定每趟 / 2按里程 / 3按提成");
+        }
+        BigDecimal rate = resolveRate(mode, rateValue);
         baseWage = nonNegative(baseWage, "底薪");
         allowance = nonNegative(allowance, "补贴");
         deduction = nonNegative(deduction, "扣款");
@@ -92,22 +100,50 @@ public class DriverSettlementServiceImpl extends ServiceImpl<DriverSettlementMap
             throw new IllegalArgumentException("该司机在账期内无可结算趟次");
         }
 
-        BigDecimal tripFee = tripFeePerTrip == null ? BigDecimal.ZERO : tripFeePerTrip;
-        BigDecimal total = baseWage.add(tripFee.multiply(BigDecimal.valueOf(jobs.size())))
-                .add(allowance).subtract(deduction);
+        // 按模式一次性取本批趟次的计酬基数，避免逐趟 N+1 查询
+        Map<Long, BigDecimal> basisByTask = basisValues(mode, jobs);
+        List<DriverSettlementDetail> details = new ArrayList<>(jobs.size());
+        BigDecimal tripFeeTotal = BigDecimal.ZERO;
+        LocalDateTime now = LocalDateTime.now();
+        for (DriverJob job : jobs) {
+            BigDecimal basis = basisOf(mode, job.getTaskTransportId(), basisByTask);
+            BigDecimal amount = amountOf(mode, basis, rate);
+            tripFeeTotal = tripFeeTotal.add(amount);
+
+            DriverSettlementDetail d = new DriverSettlementDetail();
+            d.setTaskTransportId(job.getTaskTransportId());
+            d.setDriverJobId(job.getId());
+            d.setBasisValue(basis);
+            d.setPayMode(mode);
+            d.setRateValue(rate);
+            d.setAmount(amount);
+            if (mode != DriverSettlement.PAY_MODE_FIXED && basis.compareTo(BigDecimal.ZERO) == 0) {
+                d.setRemark(mode == DriverSettlement.PAY_MODE_MILEAGE
+                        ? "线路里程未登记或为0，本趟计酬0" : "该趟无关联订单金额，本趟计酬0");
+            }
+            d.setCreateBy(operatorId);
+            d.setUpdateBy(operatorId);
+            d.setCreateTime(now);
+            d.setUpdateTime(now);
+            details.add(d);
+        }
+
+        BigDecimal total = baseWage.add(tripFeeTotal).add(allowance).subtract(deduction);
         if (total.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("应发金额不能为负，请核对扣款");
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime settleNow = LocalDateTime.now();
         DriverSettlement settlement = new DriverSettlement();
-        settlement.setSettleNo(nextSettleNo(now));
+        settlement.setSettleNo(nextSettleNo(settleNow));
         settlement.setDriverId(driverId);
         settlement.setPeriodStart(periodStart);
         settlement.setPeriodEnd(periodEnd);
         settlement.setTripCount(jobs.size());
+        settlement.setPayMode(mode);
+        settlement.setRateValue(rate);
         settlement.setBaseWage(baseWage);
-        settlement.setTripFee(tripFee.multiply(BigDecimal.valueOf(jobs.size())));
+        settlement.setTripFee(tripFeeTotal);
         settlement.setAllowance(allowance);
         settlement.setDeduction(deduction);
         settlement.setTotalAmount(total);
@@ -115,8 +151,8 @@ public class DriverSettlementServiceImpl extends ServiceImpl<DriverSettlementMap
         settlement.setRemark(remark);
         settlement.setCreateBy(operatorId);
         settlement.setUpdateBy(operatorId);
-        settlement.setCreateTime(now);
-        settlement.setUpdateTime(now);
+        settlement.setCreateTime(settleNow);
+        settlement.setUpdateTime(settleNow);
         try {
             baseMapper.insert(settlement);
         } catch (DuplicateKeyException e) {
@@ -127,18 +163,8 @@ public class DriverSettlementServiceImpl extends ServiceImpl<DriverSettlementMap
             throw new IllegalArgumentException("该司机在此账期已有结算单，请勿重复提交");
         }
 
-        List<DriverSettlementDetail> details = new ArrayList<>(jobs.size());
-        for (DriverJob job : jobs) {
-            DriverSettlementDetail d = new DriverSettlementDetail();
+        for (DriverSettlementDetail d : details) {
             d.setSettlementId(settlement.getId());
-            d.setTaskTransportId(job.getTaskTransportId());
-            d.setDriverJobId(job.getId());
-            d.setAmount(tripFee);
-            d.setCreateBy(operatorId);
-            d.setUpdateBy(operatorId);
-            d.setCreateTime(now);
-            d.setUpdateTime(now);
-            details.add(d);
         }
         try {
             details.forEach(detailMapper::insert);
@@ -147,9 +173,86 @@ public class DriverSettlementServiceImpl extends ServiceImpl<DriverSettlementMap
             log.info("司机结算明细并发写入触发唯一键: settleNo={}, size={}", settlement.getSettleNo(), details.size());
             throw new IllegalArgumentException("趟次明细写入冲突，请重试");
         }
-        log.info("[司机结算] 生成成功: settleNo={}, driverId={}, period={}~{}, trips={}, total={}",
-                settlement.getSettleNo(), driverId, periodStart, periodEnd, jobs.size(), total);
+        log.info("[司机结算] 生成成功: settleNo={}, driverId={}, period={}~{}, trips={}, payMode={}, total={}",
+                settlement.getSettleNo(), driverId, periodStart, periodEnd, jobs.size(), mode, total);
         return settlement;
+    }
+
+    /** 固定模式缺省单价回落 yml 配置；里程/提成必须显式传单价（禁硬编码） */
+    private BigDecimal resolveRate(int mode, BigDecimal rateValue) {
+        if (rateValue == null) {
+            if (mode == DriverSettlement.PAY_MODE_FIXED) {
+                return tripFeePerTrip == null ? BigDecimal.ZERO : tripFeePerTrip;
+            }
+            throw new IllegalArgumentException("计酬单价必填（按里程=元/km，按提成=0~1比例）");
+        }
+        if (rateValue.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("计酬单价不能为负");
+        }
+        if (mode == DriverSettlement.PAY_MODE_COMMISSION && rateValue.compareTo(BigDecimal.ONE) > 0) {
+            throw new IllegalArgumentException("提成比例不能超过 1（即 100%）");
+        }
+        return rateValue;
+    }
+
+    /** 仅里程/提成模式查询基数，固定模式不触发额外 SQL（兼容既有单测与调用） */
+    private Map<Long, BigDecimal> basisValues(int mode, List<DriverJob> jobs) {
+        List<Long> taskIds = jobs.stream().map(DriverJob::getTaskTransportId)
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        if (taskIds.isEmpty()) {
+            return java.util.Collections.emptyMap();
+        }
+        String inClause = taskIds.stream().map(x -> "?").collect(Collectors.joining(","));
+        Object[] params = taskIds.toArray();
+        if (mode == DriverSettlement.PAY_MODE_MILEAGE) {
+            // 线路里程：作业单 → 运输任务 → 车次 → 线路 distance(km)
+            String sql = "SELECT t.id AS task_id, l.distance AS basis_value "
+                    + "FROM work_task_transport t "
+                    + "JOIN base_transport_trips tr ON tr.id = t.trips_id AND tr.deleted = 0 "
+                    + "JOIN base_transport_line l ON l.id = tr.transport_line_id AND l.deleted = 0 "
+                    + "WHERE t.deleted = 0 AND t.id IN (" + inClause + ")";
+            return queryBasis(sql, params);
+        }
+        if (mode == DriverSettlement.PAY_MODE_COMMISSION) {
+            // 订单运费合计：清单行关联 oms_order.amount（一趟多单汇总）
+            String sql = "SELECT o.task_id AS task_id, SUM(ord.amount) AS basis_value "
+                    + "FROM work_load_plan_order o "
+                    + "JOIN oms_order ord ON ord.id = o.order_id AND ord.deleted = 0 "
+                    + "WHERE o.deleted = 0 AND o.task_id IN (" + inClause + ") "
+                    + "GROUP BY o.task_id";
+            return queryBasis(sql, params);
+        }
+        return java.util.Collections.emptyMap();
+    }
+
+    private Map<Long, BigDecimal> queryBasis(String sql, Object[] params) {
+        Map<Long, BigDecimal> result = new HashMap<>();
+        try {
+            jdbc().query(sql, rs -> {
+                long taskId = rs.getLong("task_id");
+                BigDecimal basis = rs.getBigDecimal("basis_value");
+                if (basis != null) {
+                    result.put(taskId, basis);
+                }
+            }, params);
+        } catch (Exception e) {
+            log.warn("[司机结算] 计酬基数查询失败，未命中趟次按 0 计酬: {}", e.getMessage());
+        }
+        return result;
+    }
+
+    private static BigDecimal basisOf(int mode, Long taskId, Map<Long, BigDecimal> basisByTask) {
+        if (mode == DriverSettlement.PAY_MODE_FIXED) {
+            return BigDecimal.ONE;
+        }
+        if (taskId == null) {
+            return BigDecimal.ZERO;
+        }
+        return basisByTask.getOrDefault(taskId, BigDecimal.ZERO);
+    }
+
+    private static BigDecimal amountOf(int mode, BigDecimal basis, BigDecimal rate) {
+        return basis.multiply(rate).setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
     @Override

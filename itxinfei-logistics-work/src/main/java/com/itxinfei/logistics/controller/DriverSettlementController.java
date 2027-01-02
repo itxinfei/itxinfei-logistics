@@ -58,6 +58,8 @@ public class DriverSettlementController {
                            @RequestParam(value = "baseWage", required = false) BigDecimal baseWage,
                            @RequestParam(value = "allowance", required = false) BigDecimal allowance,
                            @RequestParam(value = "deduction", required = false) BigDecimal deduction,
+                           @RequestParam(value = "payMode", required = false) Integer payMode,
+                           @RequestParam(value = "rateValue", required = false) BigDecimal rateValue,
                            @RequestParam(value = "remark", required = false) String remark) {
         Result deny = denyIfNoIdentity();
         if (deny != null) {
@@ -65,7 +67,7 @@ public class DriverSettlementController {
         }
         try {
             DriverSettlement s = driverSettlementService.generate(driverId, periodStart, periodEnd,
-                    baseWage, allowance, deduction, remark, operatorId());
+                    baseWage, allowance, deduction, payMode, rateValue, remark, operatorId());
             return Result.ok().put("data", s);
         } catch (IllegalArgumentException e) {
             return Result.error(400, e.getMessage());

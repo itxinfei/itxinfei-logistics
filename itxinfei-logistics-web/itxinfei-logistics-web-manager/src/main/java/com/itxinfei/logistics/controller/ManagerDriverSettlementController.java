@@ -54,9 +54,11 @@ public class ManagerDriverSettlementController {
                            @RequestParam(value = "baseWage", required = false) BigDecimal baseWage,
                            @RequestParam(value = "allowance", required = false) BigDecimal allowance,
                            @RequestParam(value = "deduction", required = false) BigDecimal deduction,
+                           @RequestParam(value = "payMode", required = false) Integer payMode,
+                           @RequestParam(value = "rateValue", required = false) BigDecimal rateValue,
                            @RequestParam(value = "remark", required = false) String remark) {
         Result r = driverSettlementFeign.generate(driverId, periodStart, periodEnd,
-                baseWage, allowance, deduction, remark);
+                baseWage, allowance, deduction, payMode, rateValue, remark);
         enrichSingle(r);
         return r;
     }

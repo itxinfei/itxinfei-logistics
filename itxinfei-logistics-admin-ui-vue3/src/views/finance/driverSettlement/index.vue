@@ -74,8 +74,12 @@
           <el-table-column type="expand">
             <template #default="scope">
               <div class="expand-row">
+                <span class="expand-row__item">
+                  计酬 <b>{{ PAY_MODE_LABELS[scope.row.payMode ?? DriverPayMode.FIXED] }}</b>
+                  <template v-if="scope.row.rateValue">（{{ rateLabelOf(scope.row.payMode) }} {{ scope.row.rateValue }}）</template>
+                </span>
                 <span class="expand-row__item">底薪 <b>{{ money(scope.row.baseWage) }}</b></span>
-                <span class="expand-row__item">趟次费 <b>{{ money(scope.row.tripFee) }}</b></span>
+                <span class="expand-row__item">计酬合计 <b>{{ money(scope.row.tripFee) }}</b></span>
                 <span class="expand-row__item">补贴 <b>{{ money(scope.row.allowance) }}</b></span>
                 <span class="expand-row__item">扣款 <b>{{ money(scope.row.deduction) }}</b></span>
                 <span class="expand-row__formula">应发 = 底薪 + 趟次费 + 补贴 − 扣款</span>
@@ -197,7 +201,47 @@
         </el-form-item>
       </el-form>
 
-      <div class="gen-section-title">② 金额调整（元，选填调差项）</div>
+      <div class="gen-section-title">② 计酬模式（POD-05）</div>
+      <el-form :model="generateForm" label-width="90px" @submit.prevent>
+        <el-row :gutter="12">
+          <el-col :span="12">
+            <el-form-item label="计酬模式">
+              <el-select v-model="generateForm.payMode" class="w-full">
+                <el-option
+                  v-for="(label, mode) in PAY_MODE_LABELS"
+                  :key="mode"
+                  :label="label"
+                  :value="Number(mode)"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item :label="rateLabel">
+              <el-input-number
+                v-model="generateForm.rateValue"
+                :min="0"
+                :max="generateForm.payMode === DriverPayMode.COMMISSION ? 1 : undefined"
+                :precision="generateForm.payMode === DriverPayMode.COMMISSION ? 4 : 2"
+                :step="generateForm.payMode === DriverPayMode.COMMISSION ? 0.05 : 1"
+                :disabled="generateForm.payMode === DriverPayMode.FIXED"
+                class="w-full"
+              />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <div class="gen-section-hint">
+          {{
+            generateForm.payMode === DriverPayMode.FIXED
+              ? "固定每趟：单价留空时回落系统配置费率；基数=1 趟。"
+              : generateForm.payMode === DriverPayMode.MILEAGE
+                ? "按里程：单价=元/公里，基数取运输任务对应线路里程；未登记线路里程的趟次计 0。"
+                : "按提成：单价=0~1 提成比例（如 0.15 即 15%），基数取该趟关联订单运费合计。"
+          }}
+        </div>
+      </el-form>
+
+      <div class="gen-section-title">③ 金额调整（元，选填调差项）</div>
       <el-form :model="generateForm" label-width="70px" @submit.prevent>
         <el-row :gutter="12">
           <el-col :span="8">
@@ -222,20 +266,22 @@
       </el-form>
 
       <!-- 应发实时预览：趟次费由后端按系统费率归集，前端只预览手工项 -->
-      <div class="gen-section-title">③ 应发预览</div>
+      <div class="gen-section-title">④ 应发预览</div>
       <div class="gen-preview" :class="{ 'is-negative': manualSubtotal < 0 }">
         <div class="gen-preview__line">
           <span>底薪 +{{ money(generateForm.baseWage) }}</span>
           <span>补贴 +{{ money(generateForm.allowance) }}</span>
           <span>扣款 −{{ money(generateForm.deduction) }}</span>
-          <span v-if="selectedCandidate" class="gen-preview__trip">趟次费：{{ selectedCandidate.tripCount }} 趟 × 系统费率</span>
-          <span v-else class="gen-preview__trip">趟次费：选择司机后按系统费率归集</span>
+          <span v-if="selectedCandidate" class="gen-preview__trip">
+            计酬：{{ selectedCandidate.tripCount }} 趟 × {{ PAY_MODE_LABELS[generateForm.payMode] }}
+          </span>
+          <span v-else class="gen-preview__trip">计酬：选择司机后按计酬模式归集</span>
         </div>
         <div class="gen-preview__total">
           预计应发
           <b>{{ money(manualSubtotal) }}</b>
           <span class="gen-preview__unit">元</span>
-          <em>（不含趟次费，生成时自动计入）</em>
+          <em>（不含计酬金额，生成时自动计入）</em>
         </div>
         <div v-if="manualSubtotal < 0" class="gen-preview__warn">扣款已超过底薪 + 补贴，请核对金额</div>
       </div>
@@ -266,9 +312,15 @@
         <el-descriptions :column="2" border size="small">
           <el-descriptions-item label="司机">{{ detail.settlement.driverName ?? detail.settlement.driverId }}</el-descriptions-item>
           <el-descriptions-item label="完成趟次">{{ detail.settlement.tripCount }}</el-descriptions-item>
+          <el-descriptions-item label="计酬模式">
+            {{ PAY_MODE_LABELS[detail.settlement.payMode ?? DriverPayMode.FIXED] }}
+            <template v-if="detail.settlement.rateValue">
+              · {{ rateLabelOf(detail.settlement.payMode) }} {{ detail.settlement.rateValue }}
+            </template>
+          </el-descriptions-item>
           <el-descriptions-item label="账期" :span="2">{{ detail.settlement.periodStart }} ~ {{ detail.settlement.periodEnd }}</el-descriptions-item>
           <el-descriptions-item label="底薪(元)">{{ money(detail.settlement.baseWage) }}</el-descriptions-item>
-          <el-descriptions-item label="趟次费(元)">{{ money(detail.settlement.tripFee) }}</el-descriptions-item>
+          <el-descriptions-item label="计酬合计(元)">{{ money(detail.settlement.tripFee) }}</el-descriptions-item>
           <el-descriptions-item label="补贴(元)">{{ money(detail.settlement.allowance) }}</el-descriptions-item>
           <el-descriptions-item label="扣款(元)">{{ money(detail.settlement.deduction) }}</el-descriptions-item>
           <el-descriptions-item label="生成时间" :span="2">{{ detail.settlement.createTime ?? "-" }}</el-descriptions-item>
@@ -287,8 +339,19 @@
         <AppTable :data="detail.details ?? []" border size="small" max-height="360">
           <el-table-column prop="taskTransportId" label="运输任务" min-width="150" show-overflow-tooltip align="center"/>
           <el-table-column prop="driverJobId" label="司机作业单" min-width="150" show-overflow-tooltip align="center"/>
+          <el-table-column label="计酬基数" width="110" align="center">
+            <template #default="scope">
+              {{ scope.row.basisValue ?? "-" }}
+              <span v-if="scope.row.payMode === DriverPayMode.MILEAGE"> km</span>
+              <span v-else-if="scope.row.payMode === DriverPayMode.COMMISSION"> 元</span>
+              <span v-else> 趟</span>
+            </template>
+          </el-table-column>
           <el-table-column label="金额(元)" width="100" align="center">
             <template #default="scope">{{ money(scope.row.amount) }}</template>
+          </el-table-column>
+          <el-table-column label="说明" min-width="150" show-overflow-tooltip align="center">
+            <template #default="scope">{{ scope.row.remark || "-" }}</template>
           </el-table-column>
         </AppTable>
       </div>
@@ -301,6 +364,8 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { Plus } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import DriverSettlementAPI, {
+  DriverPayMode,
+  PAY_MODE_LABELS,
   SETTLEMENT_STATUS_LABELS,
   SettlementStatus,
   type CandidateDriver,
@@ -490,6 +555,8 @@ const generateForm = reactive<{
   baseWage: number;
   allowance: number;
   deduction: number;
+  payMode: DriverPayMode;
+  rateValue: number | undefined;
   remark: string;
 }>({
   period: undefined,
@@ -497,8 +564,18 @@ const generateForm = reactive<{
   baseWage: 0,
   allowance: 0,
   deduction: 0,
+  payMode: DriverPayMode.FIXED,
+  rateValue: undefined,
   remark: "",
 });
+
+/** 单价字段标签随计酬模式变化 */
+function rateLabelOf(mode?: DriverPayMode): string {
+  if (mode === DriverPayMode.MILEAGE) return "元/公里";
+  if (mode === DriverPayMode.COMMISSION) return "提成比例";
+  return "元/趟";
+}
+const rateLabel = computed(() => rateLabelOf(generateForm.payMode));
 
 const generateRules: FormRules = {
   period: [{ required: true, message: "请选择账期", trigger: "change" }],
@@ -542,6 +619,8 @@ function resetGenerate() {
   generateForm.baseWage = 0;
   generateForm.allowance = 0;
   generateForm.deduction = 0;
+  generateForm.payMode = DriverPayMode.FIXED;
+  generateForm.rateValue = undefined;
   generateForm.remark = "";
   candidates.value = [];
 }
@@ -558,6 +637,8 @@ async function handleGenerate() {
       baseWage: generateForm.baseWage || undefined,
       allowance: generateForm.allowance || undefined,
       deduction: generateForm.deduction || undefined,
+      payMode: generateForm.payMode,
+      rateValue: generateForm.payMode === DriverPayMode.FIXED ? undefined : generateForm.rateValue,
       remark: generateForm.remark.trim() || undefined,
     });
     ElMessage.success("结算单已生成");
@@ -745,6 +826,12 @@ onMounted(() => {
   &:first-child {
     margin-top: 0;
   }
+}
+
+.gen-section-hint {
+  margin: calc(-1 * var(--space-1)) 0 var(--space-2);
+  font-size: var(--font-tip);
+  color: var(--el-text-color-secondary);
 }
 
 .gen-empty-alert {

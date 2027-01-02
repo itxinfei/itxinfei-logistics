@@ -31,6 +31,13 @@ public class DriverSettlement implements Serializable {
     /** 已发放 */
     public static final int STATUS_PAID = 2;
 
+    /** 计酬模式：固定每趟（默认，兼容存量行） */
+    public static final int PAY_MODE_FIXED = 1;
+    /** 计酬模式：按里程（元/公里 × 线路里程） */
+    public static final int PAY_MODE_MILEAGE = 2;
+    /** 计酬模式：按提成（订单运费 × 提成比例） */
+    public static final int PAY_MODE_COMMISSION = 3;
+
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
@@ -49,10 +56,16 @@ public class DriverSettlement implements Serializable {
     /** 完成趟次数 */
     private Integer tripCount;
 
+    /** 计酬模式：1固定每趟 2按里程 3按提成（《07》§11.3） */
+    private Integer payMode;
+
+    /** 计酬单价：固定=元/趟，里程=元/km，提成=比例0~1 */
+    private BigDecimal rateValue;
+
     /** 底薪（生成时手工项） */
     private BigDecimal baseWage;
 
-    /** 趟次费合计（=Σ明细 amount） */
+    /** 计酬合计（=Σ明细 amount；原语义「趟次费合计」沿用列名，POD-05 扩为三种模式） */
     private BigDecimal tripFee;
 
     /** 补贴（油补/过路/餐补，手工项） */

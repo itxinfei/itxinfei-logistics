@@ -65,6 +65,7 @@ public final class CostAllocationCalculator {
             case WorkCostAllocation.STRATEGY_MILEAGE,
                  WorkCostAllocation.STRATEGY_DURATION,
                  WorkCostAllocation.STRATEGY_WEIGHT,
+                 WorkCostAllocation.STRATEGY_QUANTITY,
                  WorkCostAllocation.STRATEGY_VOLUME -> metric(strategy, targets);
             default -> equal(n, WorkCostAllocation.STRATEGY_EQUAL, true,
                     "未知分摊策略「" + requested + "」，降级均摊");
@@ -217,6 +218,7 @@ public final class CostAllocationCalculator {
             case WorkCostAllocation.STRATEGY_DURATION -> "时长";
             case WorkCostAllocation.STRATEGY_WEIGHT -> "重量";
             case WorkCostAllocation.STRATEGY_VOLUME -> "体积";
+            case WorkCostAllocation.STRATEGY_QUANTITY -> "件数";
             default -> "指标";
         };
     }

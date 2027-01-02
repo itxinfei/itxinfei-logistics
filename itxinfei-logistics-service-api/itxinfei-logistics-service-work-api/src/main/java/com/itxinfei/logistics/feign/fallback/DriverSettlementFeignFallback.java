@@ -16,7 +16,8 @@ public class DriverSettlementFeignFallback implements DriverSettlementFeign {
 
     @Override
     public Result generate(Long driverId, String periodStart, String periodEnd,
-                           BigDecimal baseWage, BigDecimal allowance, BigDecimal deduction, String remark) {
+                           BigDecimal baseWage, BigDecimal allowance, BigDecimal deduction,
+                           Integer payMode, BigDecimal rateValue, String remark) {
         log.warn("远程调用 itxinfei-logistics-work 失败: generate(driverId={}, period={}~{})", driverId, periodStart, periodEnd);
         return Result.error("服务降级，结算单生成失败");
     }

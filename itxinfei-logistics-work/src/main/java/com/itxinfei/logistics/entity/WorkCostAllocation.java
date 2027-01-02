@@ -40,6 +40,8 @@ public class WorkCostAllocation implements Serializable {
     public static final String STRATEGY_WEIGHT = "WEIGHT";
     /** 策略：体积 */
     public static final String STRATEGY_VOLUME = "VOLUME";
+    /** 策略：件数（POD-07 零担拼车运费按件拆分复用同一套权重与尾差算法） */
+    public static final String STRATEGY_QUANTITY = "QUANTITY";
 
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;

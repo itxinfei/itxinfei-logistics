@@ -33,6 +33,22 @@ export const SETTLEMENT_STATUS_LABELS: Record<number, string> = {
   [SettlementStatus.PAID]: "已发放",
 };
 
+/** 计酬模式（《07》§11.3，POD-05） */
+export enum DriverPayMode {
+  /** 固定每趟：rateValue=元/趟 */
+  FIXED = 1,
+  /** 按里程：rateValue=元/km，基数取线路距离 */
+  MILEAGE = 2,
+  /** 按提成：rateValue=0~1 比例，基数取该趟订单运费合计 */
+  COMMISSION = 3,
+}
+
+export const PAY_MODE_LABELS: Record<number, string> = {
+  [DriverPayMode.FIXED]: "固定每趟",
+  [DriverPayMode.MILEAGE]: "按里程",
+  [DriverPayMode.COMMISSION]: "按提成",
+};
+
 /** 应发 = 底薪 + 趟次费 + 补贴 − 扣款 */
 export interface DriverSettlementRecord {
   id: string;
@@ -44,7 +60,12 @@ export interface DriverSettlementRecord {
   periodStart: string;
   periodEnd: string;
   tripCount: number;
+  /** 计酬模式（存量单为 1 固定每趟） */
+  payMode?: DriverPayMode;
+  /** 计酬单价：固定=元/趟，里程=元/km，提成=0~1 比例 */
+  rateValue?: number;
   baseWage: number;
+  /** 计酬合计（原「趟次费」，POD-05 起含三种模式） */
   tripFee: number;
   allowance: number;
   deduction: number;
@@ -63,6 +84,10 @@ export interface SettlementDetailRecord {
   taskTransportId: string;
   driverJobId: string;
   amount: number;
+  /** 本趟计酬基数：固定=1 趟，里程=km，提成=元 */
+  basisValue?: number;
+  payMode?: DriverPayMode;
+  rateValue?: number;
   remark?: string;
   createTime?: string;
 }
@@ -95,6 +120,10 @@ export interface GenerateParams {
   baseWage?: number;
   allowance?: number;
   deduction?: number;
+  /** 计酬模式，缺省 1 固定每趟 */
+  payMode?: DriverPayMode;
+  /** 计酬单价：固定=元/趟（空回落系统费率），里程=元/km，提成=0~1 比例 */
+  rateValue?: number;
   remark?: string;
 }
 
