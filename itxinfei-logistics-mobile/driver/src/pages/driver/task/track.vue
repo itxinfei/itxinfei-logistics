@@ -55,6 +55,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onUnmounted } from 'vue'
 import { traceLatest, traceReplay } from '@/common/api/driver'
+import { LOCATION_REPORT_INTERVAL_MS } from '@/common/config'
 import { wgs84ToGcj02 } from '@/common/utils/coord'
 import { MAP_LINE } from '@/common/theme.js'
 import ErrorBar from '@shared/ui/ErrorBar.vue'
@@ -164,7 +165,7 @@ function togglePolling() {
   polling.value = !polling.value
   if (polling.value) {
     refreshLatest()
-    timer = setInterval(refreshLatest, 10000)
+    timer = setInterval(refreshLatest, LOCATION_REPORT_INTERVAL_MS)
   } else if (timer) {
     clearInterval(timer)
     timer = null
@@ -178,7 +179,7 @@ onLoad((opt: any) => {
   // 有车才开实时刷新；无车时保持错误态等用户返回列表重新进入
   if (truckId.value) {
     polling.value = true
-    timer = setInterval(refreshLatest, 10000)
+    timer = setInterval(refreshLatest, LOCATION_REPORT_INTERVAL_MS)
   }
 })
 onUnmounted(() => {

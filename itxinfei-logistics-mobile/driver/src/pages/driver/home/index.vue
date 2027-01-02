@@ -28,7 +28,7 @@
       />
     </view>
     <view class="report-switch">
-      <text class="t-body">每 10 秒自动上报位置</text>
+      <text class="t-body">每 {{ locationIntervalSeconds }} 秒自动上报位置</text>
       <u-switch :value="reporting" activeColor="var(--c-primary)" @change="toggleReportDebounced" />
     </view>
 
@@ -166,7 +166,6 @@ import {
   cargoWait,
   cargoOnTheWay,
   cargoHistory,
-  locationPush,
   userProfile,
   licenseReminderMy,
   licenseRenewApply,
@@ -183,6 +182,14 @@ import {
 } from '@/common/api/notify'
 import { hasShownRouteChange, markRouteChangeShown } from '@/common/utils/routeChangeShown'
 import { flushQueue } from '@/common/utils/flushQueue'
+import { LOCATION_REPORT_INTERVAL_MS } from '@/common/config'
+import {
+  isLocationReporterEnabled,
+  reportNowOnce,
+  setLocationReporterEnabled,
+  subscribeLocationStatus,
+  type LocationStatus,
+} from '@/common/utils/backgroundLocation'
 import { useUserStore } from '@/common/store/user'
 import { maskName } from '@/common/utils/desensitive'
 import { safeReLaunch } from '@/common/nav.js'
@@ -361,15 +368,19 @@ function onRouteLater() {
   markAndClose()
 }
 
-// ============ 定位上报：状态条 + 离线队列 ============
-const reporting = ref(false)
+// ============ 定位上报：全局后台守护状态条 + 离线队列 ============
+// 定时采集与上报由 backgroundLocation 统一负责，页面只订阅状态与控制开关，
+// 切后台后不依赖本页定时器（DRV-02）。
+const reporting = ref(isLocationReporterEnabled())
 const pushing = ref(false)
 // 补传互斥锁：silentFlush（onShow 自动）与 flushAndReport（手动）共用，避免并发重复发送同 id
 const flushing = ref(false)
-const reportStatus = ref<'idle' | 'ok' | 'delay' | 'offline'>('idle')
+const reportStatus = ref<LocationStatus['state']>('idle')
+const locationMessage = ref('')
 const offlineCount = ref(0)
 const lastPushAt = ref('')
-let timer: any = null
+const locationIntervalSeconds = Math.round(LOCATION_REPORT_INTERVAL_MS / 1000)
+let unsubscribeStatus: (() => void) | null = null
 
 const statusTitle = computed(() => {
   if (reportStatus.value === 'ok') return '定位上报正常'
@@ -379,7 +390,7 @@ const statusTitle = computed(() => {
 })
 const statusDesc = computed(() => {
   if (reportStatus.value === 'ok') return lastPushAt.value ? `最近上报 ${lastPushAt.value}` : '车辆位置已同步'
-  if (reportStatus.value === 'delay') return '请检查定位权限与 GPS 信号'
+  if (reportStatus.value === 'delay') return locationMessage.value || '请检查定位权限与 GPS 信号'
   if (reportStatus.value === 'offline') return '网络恢复后点「立即上报」补传'
   return '开启自动上报，或点「立即上报」手动同步一次'
 })
@@ -388,6 +399,18 @@ const primaryCtaText = computed(() =>
 )
 const ctaStyle = { height: 'var(--s-13)', minHeight: 'var(--s-13)', fontSize: 'var(--f-sub)' }
 
+function clockText(ts = Date.now()) {
+  const d = new Date(ts)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+function applyLocationStatus(next: LocationStatus) {
+  reportStatus.value = next.state
+  lastPushAt.value = next.lastPushAt ? clockText(next.lastPushAt) : ''
+  locationMessage.value = next.message
+  if (next.message) errorMsg.value = next.message
+}
+
 function refreshQueue() {
   try {
     offlineCount.value = getOfflineQueue().length
@@ -395,54 +418,16 @@ function refreshQueue() {
     offlineCount.value = 0
     errorMsg.value = '离线队列读取失败，请重启应用后重试'
   }
-  if (offlineCount.value > 0) reportStatus.value = 'offline'
+  if (offlineCount.value > 0 && reportStatus.value !== 'delay') reportStatus.value = 'offline'
 }
 
-function getLocation(): Promise<{ lng: number; lat: number }> {
-  return new Promise((resolve, reject) => {
-    uni.getLocation({
-      type: 'wgs84',
-      success: (res) => resolve({ lng: res.longitude, lat: res.latitude }),
-      fail: () => reject(new Error('定位获取失败')),
-    })
-  })
-}
-
-function clockText() {
-  const d = new Date()
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
-
-// manual=true 时给一次确证反馈；定时上报只更新状态条，避免每 10 秒弹窗
+// manual=true 时给一次确证反馈；定时上报由后台守护完成，不弹窗
 async function pushOnce(manual = false) {
   if (pushing.value) return
   pushing.value = true
   try {
-    const loc = await getLocation()
-    await locationPush({
-      businessId: userInfo.value?.id || '',
-      name: userInfo.value?.name || '',
-      phone: userInfo.value?.phone || '',
-      licensePlate: userInfo.value?.licensePlate || '',
-      type: 'truck',
-      lng: loc.lng,
-      lat: loc.lat,
-      currentTime: new Date().toISOString(),
-      team: userInfo.value?.team || '',
-      transportTaskId: '',
-      coordSystem: 'WGS84',
-      source: 'MOBILE',
-    })
-    errorMsg.value = ''
-    reportStatus.value = 'ok'
-    lastPushAt.value = clockText()
+    await reportNowOnce()
     if (manual) uni.showToast({ title: '位置已上报', icon: 'success' })
-  } catch (e: any) {
-    const locationFailed = /定位获取失败/.test(String(e?.message || ''))
-    errorMsg.value = locationFailed
-      ? '定位获取失败，请检查定位权限与 GPS 信号'
-      : '上报失败，已加入离线队列，待网络恢复补传'
-    reportStatus.value = locationFailed ? 'delay' : 'offline'
   } finally {
     pushing.value = false
     refreshQueue()
@@ -488,7 +473,7 @@ async function flushAndReportLocked() {
   await pushOnce(false)
 }
 
-// 防抖：开关连点不重复起定时器，也不重复立即上报
+// 防抖：开关连点不重复触发启停
 function debounce<T extends (...args: any[]) => void>(fn: T, wait = 300) {
   let t: any = null
   return (...args: Parameters<T>) => {
@@ -499,16 +484,8 @@ function debounce<T extends (...args: any[]) => void>(fn: T, wait = 300) {
 
 function toggleReport(val: boolean) {
   reporting.value = val
-  if (timer) {
-    clearInterval(timer)
-    timer = null
-  }
-  if (val) {
-    pushOnce(false)
-    timer = setInterval(() => pushOnce(false), 10000)
-  } else {
-    reportStatus.value = 'idle'
-  }
+  setLocationReporterEnabled(val)
+  if (!val) refreshQueue()
 }
 const toggleReportDebounced = debounce((val: boolean) => toggleReport(val), 300)
 
@@ -615,9 +592,13 @@ onShow(() => {
   maybePopupRouteChange()
   refreshQueue()
   silentFlush()
+  reporting.value = isLocationReporterEnabled()
+  if (unsubscribeStatus) unsubscribeStatus()
+  unsubscribeStatus = subscribeLocationStatus(applyLocationStatus)
 })
 onUnmounted(() => {
-  if (timer) clearInterval(timer)
+  if (unsubscribeStatus) unsubscribeStatus()
+  unsubscribeStatus = null
 })
 </script>
 

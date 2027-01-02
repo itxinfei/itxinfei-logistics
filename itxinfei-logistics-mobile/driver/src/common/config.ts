@@ -31,6 +31,25 @@ export const TENANT_CODE = 'xinfei'
 // 修改点：司机端角色改为 DRIVER
 export const ROLE = 'DRIVER'
 
+// ============ 后台持续定位（DRV-02）============
+// 上报间隔必须外部化配置（红线：禁止在业务代码里硬编码轮询间隔）。
+// 构建期由 VITE_LOCATION_REPORT_INTERVAL_MS 注入，缺省 10000ms；超出允许区间回落缺省值。
+export {
+  DEFAULT_LOCATION_REPORT_INTERVAL_MS,
+  MIN_LOCATION_REPORT_INTERVAL_MS,
+  MAX_LOCATION_REPORT_INTERVAL_MS,
+  parseLocationIntervalMs,
+} from './utils/locationUtils'
+import { parseLocationIntervalMs } from './utils/locationUtils'
+
+export const LOCATION_REPORT_INTERVAL_MS = parseLocationIntervalMs(
+  import.meta.env.VITE_LOCATION_REPORT_INTERVAL_MS
+)
+// 单次定位超时不超过间隔 2 倍，且封顶 30s，避免弱信号时回调堆积
+export const LOCATION_POSITION_TIMEOUT_MS = Math.min(30000, LOCATION_REPORT_INTERVAL_MS * 2)
+// 上报开关持久化键（登录态关闭时清除）
+export const LOCATION_REPORT_ENABLED_KEY = 'itxinfei_logistics_location_report_enabled'
+
 export const CAPTCHA_URL = AUTH_BASE + '/anno/captcha'
 export const LOGIN_URL = AUTH_BASE + '/anno/login'
 export const LOGOUT_URL = AUTH_BASE + '/anno/logout'

@@ -44,7 +44,12 @@
                     "<uses-permission android:name=\"android.permission.WAKE_LOCK\"/>",
                     "<uses-permission android:name=\"android.permission.FLASHLIGHT\"/>",
                     "<uses-feature android:name=\"android.hardware.camera\"/>",
-                    "<uses-permission android:name=\"android.permission.WRITE_SETTINGS\"/>"
+                    "<uses-permission android:name=\"android.permission.WRITE_SETTINGS\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_BACKGROUND_LOCATION\"/>",
+                    "<uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\"/>",
+                    "<uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_LOCATION\"/>"
                 ]
             },
             /* ios打包配置 */
@@ -54,6 +59,12 @@
                     "ipad" : "static/logo-76.png",
                     "ipadpro" : "static/logo-167.png",
                     "iphone" : "static/logo-120.png"
+                },
+                "UIBackgroundModes" : "location",
+                "privacyDescription" : {
+                    "NSLocationWhenInUseUsageDescription" : "用于运输任务期间的位置上报",
+                    "NSLocationAlwaysUsageDescription" : "用于切到后台后持续上报车辆位置",
+                    "NSLocationAlwaysAndWhenInUseUsageDescription" : "用于运输途中前后台持续上报车辆位置"
                 }
             },
             /* SDK配置 */
