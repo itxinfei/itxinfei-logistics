@@ -15,6 +15,18 @@
         <!-- 概要：订单号与当前状态均取后端出参，前端不硬编码状态文案 -->
         <div v-if="summaryText" class="order-track__summary">{{ summaryText }}</div>
 
+        <!-- 轨迹地图：仅当有带坐标的节点（GPS/停留）才挂载；SDK/AK 失败由 MapContainer 自带错误态，不拖累下方时间线 -->
+        <div v-if="hasCoords" class="order-track__map-block">
+          <div class="order-track__section-title">轨迹地图</div>
+          <MapContainer class="order-track__map" @ready="onMapReady" />
+          <div class="order-track__legend">
+            <span class="order-track__lg"><i class="order-track__lg-dot order-track__lg-dot--route" />行驶轨迹</span>
+            <span class="order-track__lg"><i class="order-track__lg-dot order-track__lg-dot--stay" />停留点</span>
+            <span class="order-track__lg"><i class="order-track__lg-dot order-track__lg-dot--end" />起点 / 终点</span>
+          </div>
+        </div>
+        <div v-else class="order-track__map-empty">该订单暂无可上图的位置数据，仅展示节点时间线</div>
+
         <!-- 关键节点：业务事件 + 停留点（数量有限，全量展示，最新在上） -->
         <template v-if="milestonesDesc.length">
           <div class="order-track__section-title">关键节点（{{ milestonesDesc.length }}）</div>
@@ -70,8 +82,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import MapContainer from "@/components/MapContainer/index.vue";
 import OrderTraceAPI, { type TrackFullVO, type TrackNodeVO, type TrackNodeType } from "@/api/orderTrace";
+import type { LabelStyle, LngLat, MapProvider } from "@/utils/map";
+import { cssVar } from "@/utils/map/tokens";
 
 /**
  * 订单全链路轨迹面板（《112》§3.2 管理端 full；后端 web-manager ManagerOrderTraceController#full）
@@ -88,15 +104,61 @@ const props = defineProps<{
 /** 定位点默认展示条数（超出部分折叠，需用户主动展开） */
 const GPS_PREVIEW_LIMIT = 20;
 
+/** 折线最多画点：超出等距抽样并保留首尾，防长轨迹把地图渲染拖垮 */
+const MAX_POLYLINE_POINTS = 500;
+
+/** 停留点最多上图个数（与客户端 track.vue 同口径） */
+const MAX_STAY_MARKERS = 200;
+
+/** 节点是否带可上图的坐标（业务节点无坐标，天然被排除） */
+function hasCoordinate(node: TrackNodeVO): boolean {
+  return node.lng != null && node.lat != null;
+}
+
+/** 等距抽样并保留末点，避免截断在最后一段之前 */
+function sampleByStep<T>(list: T[], max: number): T[] {
+  if (list.length <= max) {
+    return list;
+  }
+  const step = Math.ceil(list.length / max);
+  const result: T[] = [];
+  for (let i = 0; i < list.length; i += step) {
+    result.push(list[i]);
+  }
+  if (result[result.length - 1] !== list[list.length - 1]) {
+    result.push(list[list.length - 1]);
+  }
+  return result;
+}
+
 const loading = ref(false);
 const loadError = ref(false);
 const track = ref<TrackFullVO>();
 const gpsExpanded = ref(false);
 
+/** 地图句柄：由 MapContainer ready 事件注入，未 ready 前不画任何覆盖物 */
+const mapProvider = ref<MapProvider | null>(null);
+const mapInstance = ref<any>(null);
+const overlays: any[] = [];
+
 const nodes = computed(() => track.value?.nodes ?? []);
 const hasNodes = computed(() => nodes.value.length > 0);
 const milestonesDesc = computed(() => nodes.value.filter((node) => node.type !== "GPS_POINT").reverse());
 const gpsDesc = computed(() => nodes.value.filter((node) => node.type === "GPS_POINT").reverse());
+
+/** 带坐标的节点（GPS + 停留），保持后端时间升序——折线顺序不能倒 */
+const coordNodes = computed(() => nodes.value.filter(hasCoordinate));
+const hasCoords = computed(() => coordNodes.value.length > 0);
+/** 折线取 GPS 点并抽样；无 GPS 时用停留点兜底，保证有轨迹可画 */
+const routeNodes = computed(() =>
+  sampleByStep(
+    coordNodes.value.filter((node) => node.type === "GPS_POINT"),
+    MAX_POLYLINE_POINTS
+  )
+);
+const stayNodesForMap = computed(() =>
+  coordNodes.value.filter((node) => node.type === "STAY").slice(0, MAX_STAY_MARKERS)
+);
 const gpsVisible = computed(() =>
   gpsExpanded.value ? gpsDesc.value : gpsDesc.value.slice(0, GPS_PREVIEW_LIMIT)
 );
@@ -155,6 +217,108 @@ function toggleGps(): void {
   gpsExpanded.value = !gpsExpanded.value;
 }
 
+/** provider 的覆盖物方法吃「厂商坐标」，页面必须先把 WGS84 转过去（档案坐标口径见 utils/map） */
+function toVendorPoint(provider: MapProvider, node: TrackNodeVO): LngLat {
+  return provider.toVendorCoord(Number(node.lng), Number(node.lat));
+}
+
+/** 起终点标签：createLabel 自带默认样式，只覆盖底色 */
+function endpointStyle(background: string): LabelStyle {
+  return { background };
+}
+
+/** 停留标签口径与客户端一致：去掉「停留·」前缀（如「装货 1小时」） */
+function stayMarkerText(node: TrackNodeVO): string {
+  return (node.label || "停留").replace(/^停留·/, "");
+}
+
+/** 信息窗内容为后端下发文案，先转义再拼 HTML，避免脏数据变注入点 */
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function showStayInfo(point: LngLat, node: TrackNodeVO): void {
+  const map = mapInstance.value;
+  const provider = mapProvider.value;
+  if (!map || !provider) {
+    return;
+  }
+  const lines = [node.time || "-", escapeHtml(stayMarkerText(node))].filter(Boolean);
+  provider.openInfoWindow(map, point, lines.join("<br/>"), { width: 200 });
+}
+
+/** 重绘前清场：切换订单或重复 ready 时不能把上一单的覆盖物留在图上 */
+function clearOverlays(): void {
+  const map = mapInstance.value;
+  const provider = mapProvider.value;
+  if (!map || !provider) {
+    return;
+  }
+  for (const overlay of overlays) {
+    provider.removeOverlay(map, overlay);
+  }
+  overlays.length = 0;
+}
+
+function drawTrack(): void {
+  const map = mapInstance.value;
+  const provider = mapProvider.value;
+  if (!map || !provider) {
+    return;
+  }
+  clearOverlays();
+
+  const route = routeNodes.value.map((node) => toVendorPoint(provider, node));
+  if (route.length >= 2) {
+    overlays.push(
+      provider.drawPolyline(map, route, {
+        strokeColor: cssVar("--brand", "#CC0029"),
+        strokeWeight: 4,
+        strokeOpacity: 0.85,
+      })
+    );
+  }
+  // 起终点：只有首尾两点的短轨迹不标，避免标签互相压住
+  if (route.length >= 2) {
+    overlays.push(
+      provider.createLabel(map, "起点", route[0], endpointStyle(cssVar("--state-success", "#00B42A")))
+    );
+    overlays.push(
+      provider.createLabel(
+        map,
+        "终点",
+        route[route.length - 1],
+        endpointStyle(cssVar("--brand", "#CC0029"))
+      )
+    );
+  }
+
+  for (const node of stayNodesForMap.value) {
+    const point = toVendorPoint(provider, node);
+    overlays.push(
+      provider.createLabeledMarker(map, point, stayMarkerText(node), {
+        background: cssVar("--state-warning", "#FF7D00"),
+        onClick: () => showStayInfo(point, node),
+      })
+    );
+  }
+
+  const viewport = route.length ? route : stayNodesForMap.value.map((node) => toVendorPoint(provider, node));
+  if (viewport.length) {
+    provider.fitViewport(map, viewport);
+  }
+}
+
+function onMapReady(payload: { provider: MapProvider; map: any }): void {
+  mapProvider.value = payload.provider;
+  mapInstance.value = payload.map;
+  drawTrack();
+}
+
 async function load(): Promise<void> {
   if (!props.orderId) {
     track.value = undefined;
@@ -180,10 +344,23 @@ watch(
       return;
     }
     gpsExpanded.value = false;
+    // 换单先清掉上一单留在图上的覆盖物与句柄，避免新旧轨迹叠在一起
+    clearOverlays();
+    mapProvider.value = null;
+    mapInstance.value = null;
     void load();
   },
   { immediate: true }
 );
+
+/** 同一面板内数据刷新（如重新加载）：地图已 ready 则直接重绘 */
+watch(track, () => {
+  drawTrack();
+});
+
+onBeforeUnmount(() => {
+  clearOverlays();
+});
 </script>
 
 <style lang="scss" scoped>
@@ -250,5 +427,52 @@ watch(
   font-size: var(--font-tip);
   color: var(--text-caption);
   overflow-wrap: anywhere;
+}
+
+/* 地图高度沿用管理端既有页面口径（alarm 页 420px、批量回放 320px）；
+   守卫清单不含 height，此处不引入新的尺寸 token */
+.order-track__map {
+  height: 320px;
+}
+
+.order-track__map-empty {
+  margin-bottom: var(--space-2);
+  font-size: var(--font-tip);
+  color: var(--text-placeholder);
+}
+
+/* 图例色点取语义 token：轨迹=品牌红、停留=warning、起终点=success */
+.order-track__legend {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  margin-top: var(--space-2);
+}
+
+.order-track__lg {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--font-tip);
+  color: var(--text-caption);
+}
+
+.order-track__lg-dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  background: var(--line-strong);
+  border-radius: var(--radius-round);
+}
+
+.order-track__lg-dot--route {
+  background: var(--brand);
+}
+
+.order-track__lg-dot--stay {
+  background: var(--state-warning);
+}
+
+.order-track__lg-dot--end {
+  background: var(--state-success);
 }
 </style>
