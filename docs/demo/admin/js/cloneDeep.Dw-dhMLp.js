@@ -1,0 +1,1 @@
+import{t}from"./_baseClone.Bp-PtvmN.js";function e(e){return t(e,5)}export{e as t};

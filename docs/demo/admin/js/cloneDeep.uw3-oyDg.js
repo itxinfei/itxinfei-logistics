@@ -1,1 +1,0 @@
-import{t}from"./_baseClone.CSn7k2No.js";function e(e){return t(e,5)}export{e as t};

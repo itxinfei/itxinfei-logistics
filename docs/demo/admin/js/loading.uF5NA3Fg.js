@@ -1,1 +1,0 @@
-import{n,t}from"./directive.cNIxyvCT.js";var e={install(e){n._context=e._context,t._context=e._context,e.directive(`loading`,t),e.config.globalProperties.$loading=n},directive:t,service:n};export{e as t};
