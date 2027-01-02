@@ -1,6 +1,7 @@
 package com.itxinfei.logistics.task;
 
 import com.itxinfei.logistics.DTO.PickupReminderDTO;
+import com.itxinfei.logistics.common.context.TenantContextHolder;
 import com.itxinfei.logistics.common.context.TenantJobSupport;
 import com.itxinfei.logistics.feign.OrderFeign;
 import com.itxinfei.logistics.service.MessageTemplateService;
@@ -12,6 +13,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,9 +26,13 @@ import java.util.Map;
  * 扫描与状态置位都在 oms（{@code /order/internal/pickup/remind-scan}，逐条 CAS），
  * 本任务只按返回结果发信——避免在 dispatch 复制订单查询与状态口径。</p>
  *
+ * <p>任务参数：<b>tenantIds 必填</b>（逗号分隔，可多租户）。缺参直接 handleFail：
+ * oms 端 {@code lambdaQuery()} 受多租户拦截器约束，Job 线程无请求头会回落租户 0，
+ * 每档都扫成空列表还报「本轮无到件需提醒」（2027-01-01 核查发现并修复）。</p>
+ *
  * <p>Cron 在 xxl-job-admin 控制台按 JobHandler {@code outletReminderJob} 配置（建议每天一次），
- * 执行器沿用既有 xinfei-dispatch，不新增执行器。失败语义：任一轮扫描失败即 handleFail，
- * 与「本轮没人收到提醒必须可见」的既有口径一致；单条发送失败计入失败统计。</p>
+ * 执行器沿用既有 xinfei-dispatch，不新增执行器。失败语义：任一轮扫描/发送失败即 handleFail，
+ * 与「本轮没人收到提醒必须可见」的既有口径一致。</p>
  *
  * @author itxinfei（心飞为你飞）
  * @since 2026-12-28
@@ -55,28 +61,58 @@ public class OutletReminderJob {
             XxlJobHelper.handleSuccess("无租户上下文，严格模式下跳过本轮");
             return;
         }
-        try {
-            int first = runStage(7, "order.pickup.remind7", "一催");
-            int second = runStage(14, "order.pickup.remind14", "二催");
-            int returned = runStage(15, "order.pickup.returning", "退回标记");
-            String summary = "7天提醒=" + first + ", 14天提醒=" + second + ", 退回标记=" + returned;
-            log.warn("[到件提醒] 本轮完成：{}", summary);
-            XxlJobHelper.handleSuccess(summary);
-        } catch (Exception e) {
-            log.error("[到件提醒] 任务异常", e);
-            XxlJobHelper.handleFail("到件提醒任务异常：" + e.getMessage());
+        String param = jobParam();
+        List<Long> tenantIds = TenantJobSupport.parseTenantIds(param);
+        if (tenantIds.isEmpty()) {
+            log.error("[到件提醒] 缺少 tenantIds 参数，拒绝带租户0执行，param={}", param);
+            XxlJobHelper.handleFail("缺少 tenantIds 参数（示例：tenantIds=1）");
+            return;
         }
+
+        int first = 0;
+        int second = 0;
+        int returned = 0;
+        List<String> failures = new ArrayList<>();
+        for (Long tenantId : tenantIds) {
+            // 出站 Feign 的 tenantId 头与 oms 侧 SQL 过滤都取自这里，必须逐租户绑定
+            TenantContextHolder.setTenantId(tenantId);
+            try {
+                first += runStage(7, "一催");
+                second += runStage(14, "二催");
+                returned += runStage(15, "退回标记");
+            } catch (Exception e) {
+                log.error("[到件提醒] 租户{}本轮失败", tenantId, e);
+                failures.add("租户" + tenantId + ":" + e.getMessage());
+            } finally {
+                TenantContextHolder.clear();
+            }
+        }
+
+        String summary = "7天提醒=" + first + ", 14天提醒=" + second + ", 退回标记=" + returned
+                + "（租户 " + tenantIds + "）";
+        if (!failures.isEmpty()) {
+            summary += "；失败明细：" + String.join("；", failures);
+            log.error("[到件提醒] {}", summary);
+            XxlJobHelper.handleFail(summary);
+            return;
+        }
+        log.warn("[到件提醒] 本轮完成：{}", summary);
+        XxlJobHelper.handleSuccess(summary);
+    }
+
+    /** 读任务参数：单独抽方法便于单测覆写注入，避免测试依赖 XxlJobHelper 运行时。 */
+    String jobParam() {
+        return XxlJobHelper.getJobParam();
     }
 
     /**
      * 跑一个提醒档位：拉取已跃迁订单 → 逐条发短信。
      *
      * @param overdueDays 滞留天数阈值（7 / 14 / 15）
-     * @param tplCode     后台短信模板编码（未配置用内置文案）
      * @param scene       场景名（日志用）
      * @return 成功发出短信的条数
      */
-    private int runStage(int overdueDays, String tplCode, String scene) {
+    private int runStage(int overdueDays, String scene) {
         List<PickupReminderDTO> orders;
         try {
             orders = orderFeign.remindScan(overdueDays, BATCH_LIMIT);

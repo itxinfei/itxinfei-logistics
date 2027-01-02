@@ -2,6 +2,13 @@ package com.itxinfei.logistics.common.context;
 
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /**
  * 系统任务（XXL-Job / MQ / @Scheduled）的租户前置判定（C4 Step 3）。
  *
@@ -20,6 +27,49 @@ public final class TenantJobSupport {
 
     private TenantJobSupport() {
     }
+
+    /**
+     * 解析任务参数里的 {@code tenantIds}（多租户系统任务的唯一租户口径）。
+     *
+     * <p>写法：{@code tenantIds=1,2}，容忍逗号后空白；非法片段（字母、0、负数）忽略；
+     * 结果去重且保持出现顺序。返回空列表＝没写或全是非法值，调用方必须据此
+     * {@code handleFail}，不得回落租户 0 执行——否则 {@code TenantLineInnerInterceptor}
+     * 会把 SQL 拼成 {@code tenant_id = 0}，任务恒扫 0 行还报成功（静默空转）。</p>
+     *
+     * <p>收口在此处的原因：改派宽限（reassignGraceScanTask）、异常调度单重试、月结、到件提醒
+     * 等多个 Job 都要同一套解析口径，各自复制一份必然走样。</p>
+     *
+     * @param jobParam XXL-Job 任务参数原文，可为 null
+     * @return 租户数组（&gt;0、去重、保序）；缺参或全非法时为空列表
+     */
+    public static List<Long> parseTenantIds(String jobParam) {
+        Set<Long> result = new LinkedHashSet<>();
+        if (jobParam == null || jobParam.isBlank()) {
+            return new ArrayList<>();
+        }
+        Matcher matcher = TENANT_IDS_PATTERN.matcher(jobParam);
+        while (matcher.find()) {
+            for (String part : matcher.group(1).split(",")) {
+                String trimmed = part.trim();
+                if (trimmed.isEmpty()) {
+                    continue;
+                }
+                try {
+                    long value = Long.parseLong(trimmed);
+                    if (value > 0) {
+                        result.add(value);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // 非法片段（如 tenantIds=1,x）只忽略该片段，不否定整条参数
+                }
+            }
+        }
+        return new ArrayList<>(result);
+    }
+
+    /** 与历史各 Job 同款：容忍逗号后空白，允许多次出现（循环累加）。 */
+    private static final Pattern TENANT_IDS_PATTERN =
+            Pattern.compile("tenantIds\\s*=\\s*([0-9,\\s\\-]+)", Pattern.CASE_INSENSITIVE);
 
     /**
      * 判断当前系统任务能否执行。
