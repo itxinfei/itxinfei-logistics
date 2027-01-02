@@ -46,15 +46,21 @@ public interface ILoadPlanStopService {
 
     /**
      * 到达打卡：待执行 → 已到达，写实际到达时间。
+     *
+     * @param picture 到达凭证（逗号分隔的多张图片 URL，可空）
      */
-    Map<String, Object> arrive(Long planId, Long stopId, Long operatorId);
+    Map<String, Object> arrive(Long planId, Long stopId, String picture, Long operatorId);
 
     /**
      * 完成打卡：写实际离开时间，并按已完成点重算方案装载/卸货汇总。
      *
-     * <p>必须按顺序执行：前面还有未完成且未跳过的点时拒绝。</p>
+     * <p>必须按顺序执行：前面还有未完成且未跳过的点时拒绝。
+     * 未到达直接完成时，内部先补一次「待执行 → 已到达」再流转到「已完成」，
+     * 两步都过状态机校验，保证不出现越过 ARRIVED 的跳变。</p>
+     *
+     * @param picture 离点凭证（逗号分隔的多张图片 URL，可空）
      */
-    Map<String, Object> complete(Long planId, Long stopId, Long operatorId);
+    Map<String, Object> complete(Long planId, Long stopId, String picture, Long operatorId);
 
     /**
      * 跳过停靠点（现场无法送达等），必须填写原因；跳过的点不计入装卸汇总。

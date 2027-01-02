@@ -313,15 +313,17 @@ public class ManagerLoadPlanController {
     @Operation(summary = "停靠点到达打卡")
     @PostMapping("/{id}/stops/{stopId}/arrive")
     @SaCheckPermission("loadplan:operate")
-    public Result stopArrive(@PathVariable("id") Long id, @PathVariable("stopId") Long stopId) {
-        return loadPlanFeign.stopArrive(id, stopId);
+    public Result stopArrive(@PathVariable("id") Long id, @PathVariable("stopId") Long stopId,
+                             @RequestParam(value = "picture", required = false) String picture) {
+        return loadPlanFeign.stopArrive(id, stopId, picture);
     }
 
     @Operation(summary = "停靠点完成打卡（按顺序执行，回写方案装载量）")
     @PostMapping("/{id}/stops/{stopId}/complete")
     @SaCheckPermission("loadplan:operate")
-    public Result stopComplete(@PathVariable("id") Long id, @PathVariable("stopId") Long stopId) {
-        return loadPlanFeign.stopComplete(id, stopId);
+    public Result stopComplete(@PathVariable("id") Long id, @PathVariable("stopId") Long stopId,
+                               @RequestParam(value = "picture", required = false) String picture) {
+        return loadPlanFeign.stopComplete(id, stopId, picture);
     }
 
     @Operation(summary = "跳过停靠点（须填原因，跳点不计入装卸汇总）")

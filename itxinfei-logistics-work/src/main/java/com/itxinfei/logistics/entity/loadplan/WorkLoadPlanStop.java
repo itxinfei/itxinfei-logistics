@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.itxinfei.logistics.enums.loadplan.LoadPlanStopStatus;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -39,13 +40,13 @@ public class WorkLoadPlanStop implements Serializable {
     public static final int TYPE_BOTH = 3;
 
     /** 状态：待执行 */
-    public static final int STATUS_PENDING = 0;
+    public static final int STATUS_PENDING = LoadPlanStopStatus.PENDING.getCode();
     /** 状态：已到达 */
-    public static final int STATUS_ARRIVED = 1;
+    public static final int STATUS_ARRIVED = LoadPlanStopStatus.ARRIVED.getCode();
     /** 状态：已完成（已离开） */
-    public static final int STATUS_DONE = 2;
+    public static final int STATUS_DONE = LoadPlanStopStatus.DONE.getCode();
     /** 状态：已跳过（现场无法送达/临时取消） */
-    public static final int STATUS_SKIPPED = 3;
+    public static final int STATUS_SKIPPED = LoadPlanStopStatus.SKIPPED.getCode();
 
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
@@ -82,6 +83,19 @@ public class WorkLoadPlanStop implements Serializable {
 
     /** 实际离开时间（完成打卡写入） */
     private LocalDateTime actualLeaveTime;
+
+    /**
+     * 到达凭证（逗号分隔的多张图片 URL）。
+     *
+     * <p>口径：《55》§6.23 FTL-01 规则②「每点独立记录时间与凭证（复用 POD-01 凭证机制）」。
+     * 存法与 POD-01 的 {@code signPictures} 一致（逗号分隔多张，单张也兼容）。</p>
+     */
+    private String arrivePicture;
+
+    /**
+     * 离点凭证（逗号分隔的多张图片 URL），口径同 {@link #arrivePicture}。
+     */
+    private String leavePicture;
 
     /** 状态 0待执行 1已到达 2已完成 3已跳过 */
     private Integer status;

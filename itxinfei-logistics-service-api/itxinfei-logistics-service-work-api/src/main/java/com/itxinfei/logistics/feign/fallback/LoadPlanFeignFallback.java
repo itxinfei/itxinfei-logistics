@@ -151,6 +151,18 @@ public class LoadPlanFeignFallback implements LoadPlanFeign {
         return Result.ok().put("data", java.util.Collections.emptyMap());
     }
 
+    @Override
+    public Result freightListByOrder(Long orderId) {
+        log.warn("远程调用 itxinfei-logistics-work 失败: freightListByOrder(orderId={})", orderId);
+        // 展示型查询：降级为空明细，前端呈现"无分摊记录"空态，不挡住订单详情页
+        java.util.Map<String, Object> empty = new java.util.LinkedHashMap<>();
+        empty.put("orderId", orderId);
+        empty.put("items", java.util.Collections.emptyList());
+        empty.put("planCount", 0L);
+        empty.put("allocatedSum", java.math.BigDecimal.ZERO);
+        return Result.ok().put("data", empty);
+    }
+
     // ==================== FTL-01 整车多点装卸 ====================
 
     @Override
@@ -174,13 +186,13 @@ public class LoadPlanFeignFallback implements LoadPlanFeign {
     }
 
     @Override
-    public Result stopArrive(Long planId, Long stopId) {
+    public Result stopArrive(Long planId, Long stopId, String picture) {
         log.warn("远程调用 itxinfei-logistics-work 失败: stopArrive(planId={},stopId={})", planId, stopId);
         return Result.error("服务降级，到达打卡失败，请稍后重试");
     }
 
     @Override
-    public Result stopComplete(Long planId, Long stopId) {
+    public Result stopComplete(Long planId, Long stopId, String picture) {
         log.warn("远程调用 itxinfei-logistics-work 失败: stopComplete(planId={},stopId={})", planId, stopId);
         return Result.error("服务降级，完成打卡失败，请稍后重试");
     }

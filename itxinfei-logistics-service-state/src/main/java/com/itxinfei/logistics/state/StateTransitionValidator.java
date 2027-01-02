@@ -8,6 +8,7 @@ import com.itxinfei.logistics.enums.exception.ComplaintStatus;
 import com.itxinfei.logistics.enums.exception.ExceptionClaimStatus;
 import com.itxinfei.logistics.enums.finance.FreightApprovalStatus;
 import com.itxinfei.logistics.enums.loadplan.LoadPlanStatus;
+import com.itxinfei.logistics.enums.loadplan.LoadPlanStopStatus;
 import com.itxinfei.logistics.enums.pickuptask.PickupDispatchTaskStatus;
 import com.itxinfei.logistics.enums.transportorder.TransportOrderSchedulingStatus;
 import com.itxinfei.logistics.enums.transportorder.TransportOrderStatus;
@@ -120,6 +121,35 @@ public class StateTransitionValidator {
      */
     private static final Map<Integer, Set<Integer>> PAY_RECONCILE_BATCH_TRANSITIONS = new HashMap<>();
 
+    /**
+     * 配载方案停靠点状态流转图（FTL-01 整车多点装卸，《55》§6.23）
+     *
+     * <p>PENDING(0) → ARRIVED(1) / SKIPPED(3)；
+     * ARRIVED(1) → DONE(2) / SKIPPED(3)；
+     * DONE(2) / SKIPPED(3) 为终态。倒退/跳变一律拒绝。</p>
+     *
+     * <p>口径：《55》§6.23 规则③「状态机扩展需走 StateTransitionValidator（禁止新建状态机）」，
+     * 故停靠点状态不另立校验逻辑，统一登记在本类。</p>
+     */
+    private static final Map<Integer, Set<Integer>> LOAD_PLAN_STOP_TRANSITIONS = new HashMap<>();
+
+    /**
+     * 初始化配载方案停靠点状态流转规则（FTL-01）
+     */
+    private static void initLoadPlanStopTransitions() {
+        // 待执行 → 已到达 / 已跳过
+        LOAD_PLAN_STOP_TRANSITIONS.put(LoadPlanStopStatus.PENDING.getCode(), new HashSet<>(Arrays.asList(
+            LoadPlanStopStatus.ARRIVED.getCode(),
+            LoadPlanStopStatus.SKIPPED.getCode()
+        )));
+
+        // 已到达 → 已完成 / 已跳过
+        LOAD_PLAN_STOP_TRANSITIONS.put(LoadPlanStopStatus.ARRIVED.getCode(), new HashSet<>(Arrays.asList(
+            LoadPlanStopStatus.DONE.getCode(),
+            LoadPlanStopStatus.SKIPPED.getCode()
+        )));
+    }
+
     static {
         // 初始化运单状态流转规则（状态维度与调度状态维度分离，避免 code 冲突）
         initTransportOrderStatusTransitions();
@@ -147,6 +177,9 @@ public class StateTransitionValidator {
         initPayRefundApplyTransitions();
         initPayReconcileBatchTransitions();
 
+        // 初始化配载方案停靠点状态流转规则（FTL-01 整车多点装卸）
+        initLoadPlanStopTransitions();
+
         // 全部流转图对外只读：防止调用方拿到内部可变 Set 后改坏唯一的状态机真源（R-state-002）
         TRANSPORT_ORDER_STATUS_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
         TRANSPORT_ORDER_SCHEDULING_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
@@ -158,6 +191,7 @@ public class StateTransitionValidator {
         FREIGHT_APPROVAL_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
         PAY_REFUND_APPLY_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
         PAY_RECONCILE_BATCH_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
+        LOAD_PLAN_STOP_TRANSITIONS.replaceAll((k, v) -> Collections.unmodifiableSet(v));
     }
 
     /**
@@ -762,6 +796,45 @@ public class StateTransitionValidator {
      */
     public Set<Integer> getAllowedNextLoadPlanStatuses(Integer currentStatus) {
         return LOAD_PLAN_TRANSITIONS.getOrDefault(currentStatus, Collections.emptySet());
+    }
+
+    /**
+     * 校验配载方案停靠点状态流转是否合法（FTL-01 整车多点装卸，《55》§6.23 规则③）
+     *
+     * @param currentStatus 当前状态（LoadPlanStopStatus.code）
+     * @param targetStatus  目标状态（LoadPlanStopStatus.code）
+     * @return 是否允许流转
+     */
+    public boolean validateLoadPlanStopTransition(Integer currentStatus, Integer targetStatus) {
+        if (currentStatus == null || targetStatus == null) {
+            log.warn("停靠点状态校验失败：状态值不能为空");
+            return false;
+        }
+
+        Set<Integer> allowedTransitions = LOAD_PLAN_STOP_TRANSITIONS.get(currentStatus);
+        if (allowedTransitions == null) {
+            log.warn("停靠点状态校验失败：当前状态[{}]不存在或为终态", currentStatus);
+            return false;
+        }
+
+        boolean allowed = allowedTransitions.contains(targetStatus);
+        if (!allowed) {
+            log.warn("停靠点状态流转非法：当前状态[{}]不能流转到目标状态[{}]",
+                    LoadPlanStopStatus.label(currentStatus),
+                    LoadPlanStopStatus.label(targetStatus));
+        }
+
+        return allowed;
+    }
+
+    /**
+     * 获取配载方案停靠点允许的下一个状态（FTL-01）
+     *
+     * @param currentStatus 当前状态（LoadPlanStopStatus.code）
+     * @return 允许的下一个状态集合
+     */
+    public Set<Integer> getAllowedNextLoadPlanStopStatuses(Integer currentStatus) {
+        return LOAD_PLAN_STOP_TRANSITIONS.getOrDefault(currentStatus, Collections.emptySet());
     }
 
     /**

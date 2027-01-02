@@ -8,13 +8,16 @@ import com.itxinfei.logistics.entity.loadplan.WorkLoadPlan;
 import com.itxinfei.logistics.entity.loadplan.WorkLoadPlanOrder;
 import com.itxinfei.logistics.entity.loadplan.WorkLoadPlanStop;
 import com.itxinfei.logistics.entity.loadplan.WorkLoadPlanStopOrder;
+import com.itxinfei.logistics.enums.loadplan.LoadPlanStopStatus;
 import com.itxinfei.logistics.mapper.loadplan.WorkLoadPlanMapper;
 import com.itxinfei.logistics.mapper.loadplan.WorkLoadPlanOrderMapper;
 import com.itxinfei.logistics.mapper.loadplan.WorkLoadPlanStopMapper;
 import com.itxinfei.logistics.mapper.loadplan.WorkLoadPlanStopOrderMapper;
 import com.itxinfei.logistics.mapper.SysOrgProjectionMapper;
 import com.itxinfei.logistics.service.loadplan.ILoadPlanStopService;
+import com.itxinfei.logistics.state.StateTransitionValidator;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,6 +66,13 @@ public class LoadPlanStopServiceImpl implements ILoadPlanStopService {
     private WorkLoadPlanStopOrderMapper stopOrderMapper;
     @Autowired
     private SysOrgProjectionMapper orgMapper;
+    /**
+     * 状态流转校验器（全项目唯一状态机真源）。
+     *
+     * <p>《55》§6.23 FTL-01 规则③：状态机扩展必须走本校验器，禁止在业务层另写状态判断。</p>
+     */
+    @Autowired
+    private StateTransitionValidator stateTransitionValidator;
 
     // ============================ 查询 ============================
 
@@ -140,15 +150,17 @@ public class LoadPlanStopServiceImpl implements ILoadPlanStopService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> arrive(Long planId, Long stopId, Long operatorId) {
+    public Map<String, Object> arrive(Long planId, Long stopId, String picture, Long operatorId) {
         WorkLoadPlan plan = requirePlan(planId);
         WorkLoadPlanStop stop = requireStop(planId, stopId);
-        if (stop.getStatus() == null || stop.getStatus() != WorkLoadPlanStop.STATUS_PENDING) {
-            throw new XfException("该停靠点当前状态为「" + statusText(stop.getStatus()) + "」，不能重复到达打卡", 400);
-        }
+        // 状态机校验：待执行 → 已到达（已到达/已完成/已跳过一律被流转图拒绝）
+        assertTransition(stop, LoadPlanStopStatus.ARRIVED);
         LocalDateTime now = LocalDateTime.now();
-        stop.setStatus(WorkLoadPlanStop.STATUS_ARRIVED);
+        stop.setStatus(LoadPlanStopStatus.ARRIVED.getCode());
         stop.setActualArriveTime(now);
+        if (StringUtils.isNotBlank(picture)) {
+            stop.setArrivePicture(picture.trim());
+        }
         stop.setOperatorId(operatorId);
         stop.setUpdateBy(operatorId);
         stop.setUpdateTime(now);
@@ -159,13 +171,13 @@ public class LoadPlanStopServiceImpl implements ILoadPlanStopService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> complete(Long planId, Long stopId, Long operatorId) {
+    public Map<String, Object> complete(Long planId, Long stopId, String picture, Long operatorId) {
         WorkLoadPlan plan = requirePlan(planId);
         WorkLoadPlanStop stop = requireStop(planId, stopId);
-        if (stop.getStatus() != null
-                && (stop.getStatus() == WorkLoadPlanStop.STATUS_DONE
-                || stop.getStatus() == WorkLoadPlanStop.STATUS_SKIPPED)) {
-            throw new XfException("该停靠点已完成或已跳过，不能重复完成", 400);
+        int current = stop.getStatus() == null ? LoadPlanStopStatus.PENDING.getCode() : stop.getStatus();
+        // 状态机校验：已完成/已跳过是终态，流转图里没有它们，直接拒绝
+        if (current == LoadPlanStopStatus.DONE.getCode() || current == LoadPlanStopStatus.SKIPPED.getCode()) {
+            throw new XfException("该停靠点当前状态为「" + LoadPlanStopStatus.label(current) + "」，不能重复完成", 400);
         }
         // 顺序约束：前面还有未完成且未跳过的点时不许跳着完成
         WorkLoadPlanStop blocking = firstUnfinishedBefore(planId, stop.getSeq());
@@ -175,11 +187,21 @@ public class LoadPlanStopServiceImpl implements ILoadPlanStopService {
         }
 
         LocalDateTime now = LocalDateTime.now();
+        // 未到达直接完成：先补一次「待执行 → 已到达」，再走「已到达 → 已完成」，两步都过校验器
+        if (current == LoadPlanStopStatus.PENDING.getCode()) {
+            assertTransition(stop, LoadPlanStopStatus.ARRIVED);
+            stop.setStatus(LoadPlanStopStatus.ARRIVED.getCode());
+        }
+        // 到达时间兜底：正常路径由到达打卡写入；这里补的是历史数据缺时间的情况
         if (stop.getActualArriveTime() == null) {
             stop.setActualArriveTime(now);
         }
-        stop.setStatus(WorkLoadPlanStop.STATUS_DONE);
+        assertTransition(stop, LoadPlanStopStatus.DONE);
+        stop.setStatus(LoadPlanStopStatus.DONE.getCode());
         stop.setActualLeaveTime(now);
+        if (StringUtils.isNotBlank(picture)) {
+            stop.setLeavePicture(picture.trim());
+        }
         stop.setOperatorId(operatorId);
         stop.setUpdateBy(operatorId);
         stop.setUpdateTime(now);
@@ -199,13 +221,10 @@ public class LoadPlanStopServiceImpl implements ILoadPlanStopService {
         }
         WorkLoadPlan plan = requirePlan(planId);
         WorkLoadPlanStop stop = requireStop(planId, stopId);
-        if (stop.getStatus() != null
-                && (stop.getStatus() == WorkLoadPlanStop.STATUS_DONE
-                || stop.getStatus() == WorkLoadPlanStop.STATUS_SKIPPED)) {
-            throw new XfException("该停靠点已完成或已跳过，不能重复操作", 400);
-        }
+        // 状态机校验：待执行/已到达 → 已跳过；已完成/已跳过是终态，流转图会拒绝
+        assertTransition(stop, LoadPlanStopStatus.SKIPPED);
         LocalDateTime now = LocalDateTime.now();
-        stop.setStatus(WorkLoadPlanStop.STATUS_SKIPPED);
+        stop.setStatus(LoadPlanStopStatus.SKIPPED.getCode());
         stop.setSkipReason(reason.trim());
         stop.setActualLeaveTime(now);
         stop.setOperatorId(operatorId);
@@ -220,6 +239,19 @@ public class LoadPlanStopServiceImpl implements ILoadPlanStopService {
     }
 
     // ============================ 内部：校验与落库 ============================
+
+    /**
+     * 状态流转合法性断言（《55》§6.23 FTL-01 规则③：统一走状态机真源）。
+     *
+     * <p>非法流转一律拒绝并给出中文提示，此处不另写状态判断分支。</p>
+     */
+    private void assertTransition(WorkLoadPlanStop stop, LoadPlanStopStatus target) {
+        int current = stop.getStatus() == null ? LoadPlanStopStatus.PENDING.getCode() : stop.getStatus();
+        if (!stateTransitionValidator.validateLoadPlanStopTransition(current, target.getCode())) {
+            throw new XfException("该停靠点当前状态为「" + LoadPlanStopStatus.label(current)
+                    + "」，不能流转到「" + target.getValue() + "」", 400);
+        }
+    }
 
     /** 校验入参 + 软删旧序列 + 落新序列，返回视图（generate 与 save 共用） */
     private Map<String, Object> persist(WorkLoadPlan plan, List<LoadPlanStopDTO> stops, Long operatorId) {
@@ -496,6 +528,8 @@ public class LoadPlanStopServiceImpl implements ILoadPlanStopService {
             vo.put("planArriveTime", stop.getPlanArriveTime());
             vo.put("actualArriveTime", stop.getActualArriveTime());
             vo.put("actualLeaveTime", stop.getActualLeaveTime());
+            vo.put("arrivePicture", stop.getArrivePicture());
+            vo.put("leavePicture", stop.getLeavePicture());
             vo.put("status", stop.getStatus());
             vo.put("statusText", statusText(stop.getStatus()));
             vo.put("skipReason", stop.getSkipReason());
@@ -715,16 +749,7 @@ public class LoadPlanStopServiceImpl implements ILoadPlanStopService {
     }
 
     private String statusText(Integer status) {
-        if (status == null) {
-            return "待执行";
-        }
-        return switch (status) {
-            case WorkLoadPlanStop.STATUS_PENDING -> "待执行";
-            case WorkLoadPlanStop.STATUS_ARRIVED -> "已到达";
-            case WorkLoadPlanStop.STATUS_DONE -> "已完成";
-            case WorkLoadPlanStop.STATUS_SKIPPED -> "已跳过";
-            default -> "未知";
-        };
+        return LoadPlanStopStatus.label(status);
     }
 
     private String actionText(Integer action) {

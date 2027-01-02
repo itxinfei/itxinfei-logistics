@@ -15,6 +15,7 @@ import com.itxinfei.logistics.mapper.loadplan.WorkLoadPlanOrderMapper;
 import com.itxinfei.logistics.mapper.loadplan.WorkLoadPlanStopMapper;
 import com.itxinfei.logistics.mapper.loadplan.WorkLoadPlanStopOrderMapper;
 import com.itxinfei.logistics.mapper.SysOrgProjectionMapper;
+import com.itxinfei.logistics.state.StateTransitionValidator;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +34,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -90,6 +92,8 @@ class LoadPlanStopServiceImplTest {
         ReflectionTestUtils.setField(service, "stopMapper", stopMapper);
         ReflectionTestUtils.setField(service, "stopOrderMapper", stopOrderMapper);
         ReflectionTestUtils.setField(service, "orgMapper", orgMapper);
+        // 状态机真源：纯逻辑组件，直接注入真实实例，测试才真正验证流转合法性
+        ReflectionTestUtils.setField(service, "stateTransitionValidator", new StateTransitionValidator());
 
         // 停靠点机构名补全：sys_org 只读投影（202 上海转运中心 / 205 杭州转运中心）
         when(orgMapper.selectBatchIds(any())).thenAnswer(inv -> {
@@ -380,7 +384,7 @@ class LoadPlanStopServiceImplTest {
         givenStops(s1, s2);
         givenStopOrders();
 
-        XfException e = assertThrows(XfException.class, () -> service.complete(PLAN_ID, 7002L, OPERATOR));
+        XfException e = assertThrows(XfException.class, () -> service.complete(PLAN_ID, 7002L, null, OPERATOR));
         assertTrue(e.getMessage().contains("请先完成或跳过第 1 个停靠点"));
         verify(stopMapper, never()).updateById(ArgumentMatchers.<WorkLoadPlanStop>any());
     }
@@ -400,7 +404,7 @@ class LoadPlanStopServiceImplTest {
                 stopOrder(7003L, 90104L, WorkLoadPlanStopOrder.ACTION_UNLOAD, 4, "8000", "0.20"),
                 stopOrder(7003L, 90105L, WorkLoadPlanStopOrder.ACTION_UNLOAD, 2, "4000", "0.08"));
 
-        Map<String, Object> vo = service.complete(PLAN_ID, 7003L, OPERATOR);
+        Map<String, Object> vo = service.complete(PLAN_ID, 7003L, null, OPERATOR);
 
         assertNotNull(s3.getActualLeaveTime());
         assertNotNull(s3.getActualArriveTime(), "未到达直接完成时补实际到达时间");
@@ -448,14 +452,51 @@ class LoadPlanStopServiceImplTest {
         givenStops(s1);
         givenStopOrders();
 
-        XfException e = assertThrows(XfException.class, () -> service.arrive(PLAN_ID, 7001L, OPERATOR));
-        assertTrue(e.getMessage().contains("不能重复到达打卡"));
+        // 已到达 → 已到达 不是合法流转，由状态机真源拒绝
+        XfException e = assertThrows(XfException.class, () -> service.arrive(PLAN_ID, 7001L, null, OPERATOR));
+        assertTrue(e.getMessage().contains("不能流转到"));
 
         WorkLoadPlanStop s2 = stop("7002", 2, WorkLoadPlanStop.TYPE_DELIVERY, WorkLoadPlanStop.STATUS_PENDING);
         givenStops(s1, s2);
-        service.arrive(PLAN_ID, 7002L, OPERATOR);
+        service.arrive(PLAN_ID, 7002L, null, OPERATOR);
         assertEquals(WorkLoadPlanStop.STATUS_ARRIVED, s2.getStatus());
         assertNotNull(s2.getActualArriveTime());
+    }
+
+    @Test
+    @DisplayName("凭证：到达凭证与离点凭证分别落到各自列（FTL-01 规则② 每点独立记录时间与凭证）")
+    void credentialsArePersistedPerStop() {
+        WorkLoadPlanStop s1 = stop("7001", 1, WorkLoadPlanStop.TYPE_PICKUP, WorkLoadPlanStop.STATUS_PENDING);
+        WorkLoadPlanStop s2 = stop("7002", 2, WorkLoadPlanStop.TYPE_DELIVERY, WorkLoadPlanStop.STATUS_PENDING);
+        givenStops(s1, s2);
+        givenStopOrders();
+
+        service.arrive(PLAN_ID, 7001L, "https://file/a1.jpg,https://file/a2.jpg", OPERATOR);
+        assertEquals("https://file/a1.jpg,https://file/a2.jpg", s1.getArrivePicture());
+        assertEquals(WorkLoadPlanStop.STATUS_ARRIVED, s1.getStatus());
+
+        service.complete(PLAN_ID, 7001L, "https://file/l1.jpg", OPERATOR);
+        assertEquals("https://file/l1.jpg", s1.getLeavePicture());
+        assertEquals(WorkLoadPlanStop.STATUS_DONE, s1.getStatus());
+
+        // 凭证为空白时不写入（不覆盖已有值，也不写空串）
+        service.arrive(PLAN_ID, 7002L, "  ", OPERATOR);
+        assertNull(s2.getArrivePicture());
+    }
+
+    @Test
+    @DisplayName("状态机：终态点（已完成/已跳过）不能再完成或跳过，流转图直接拒绝")
+    void terminalStopsRejectFurtherTransitions() {
+        WorkLoadPlanStop done = stop("7001", 1, WorkLoadPlanStop.TYPE_PICKUP, WorkLoadPlanStop.STATUS_DONE);
+        WorkLoadPlanStop skipped = stop("7002", 2, WorkLoadPlanStop.TYPE_DELIVERY, WorkLoadPlanStop.STATUS_SKIPPED);
+        givenStops(done, skipped);
+        givenStopOrders();
+
+        XfException e1 = assertThrows(XfException.class, () -> service.complete(PLAN_ID, 7001L, null, OPERATOR));
+        assertTrue(e1.getMessage().contains("不能重复完成"));
+
+        XfException e2 = assertThrows(XfException.class, () -> service.skip(PLAN_ID, 7002L, "临时取消", OPERATOR));
+        assertTrue(e2.getMessage().contains("不能流转到"));
     }
 
     // ============================ 视图 ============================

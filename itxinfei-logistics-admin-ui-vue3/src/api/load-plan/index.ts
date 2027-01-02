@@ -332,8 +332,14 @@ export interface LoadPlanFreightParams {
 export interface LoadPlanFreightItem {
   orderId?: string;
   transportOrderId?: string;
+  /** 配载方案ID（拼车组/车辆） */
+  planId?: string;
   /** 本单权重原始值（件数/重量kg/体积m³）；降级均摊时为空 */
   basisValue?: number;
+  /** 权重分母快照（方案合计） */
+  basisTotal?: number;
+  /** 整车运费总额快照（元） */
+  totalFreight?: number;
   /** 分摊比例 0~1 */
   shareRatio?: number;
   /** 分摊运费（元） */
@@ -411,6 +417,10 @@ export interface LoadPlanStop {
   planArriveTime?: string;
   actualArriveTime?: string;
   actualLeaveTime?: string;
+  /** 到达凭证，逗号分隔的多张图片 URL */
+  arrivePicture?: string;
+  /** 离点凭证，逗号分隔的多张图片 URL */
+  leavePicture?: string;
   status?: number;
   statusText?: string;
   skipReason?: string;
@@ -664,19 +674,21 @@ const LoadPlanAPI = {
     });
   },
 
-  /** 停靠点到达打卡 */
-  stopArrive(id: string, stopId: string) {
+  /** 停靠点到达打卡（picture 为到达凭证，逗号分隔多张图片 URL） */
+  stopArrive(id: string, stopId: string, picture?: string) {
     return request<unknown, LoadPlanStopView>({
       url: `${LOAD_PLAN_BASE_URL}/${id}/stops/${stopId}/arrive`,
       method: "post",
+      params: { picture },
     });
   },
 
-  /** 停靠点完成打卡（按顺序执行，回写方案装载量） */
-  stopComplete(id: string, stopId: string) {
+  /** 停靠点完成打卡（按顺序执行，回写方案装载量；picture 为离点凭证） */
+  stopComplete(id: string, stopId: string, picture?: string) {
     return request<unknown, LoadPlanStopView>({
       url: `${LOAD_PLAN_BASE_URL}/${id}/stops/${stopId}/complete`,
       method: "post",
+      params: { picture },
     });
   },
 

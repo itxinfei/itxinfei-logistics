@@ -108,6 +108,12 @@ public interface LoadPlanFeign {
     @GetMapping("/{id}/freight")
     Result freightList(@PathVariable("id") Long id);
 
+    /**
+     * POD-07 查某订单的拼车运费分摊依据（跨方案，需求②账单透明 / 需求④多对多分摊）。
+     */
+    @GetMapping("/freight/order/{orderId}")
+    Result freightListByOrder(@PathVariable("orderId") Long orderId);
+
     // ==================== FTL-01 整车多点装卸 ====================
 
     /** 查停靠序列（含每点明细、当前应执行点、完成度） */
@@ -123,13 +129,15 @@ public interface LoadPlanFeign {
     @PutMapping("/{planId}/stops")
     Result stopSave(@PathVariable("planId") Long planId, @RequestBody LoadPlanStopSaveDTO dto);
 
-    /** 到达打卡：待执行 → 已到达 */
+    /** 到达打卡：待执行 → 已到达（picture 为到达凭证，逗号分隔多张图片 URL） */
     @PostMapping("/{planId}/stops/{stopId}/arrive")
-    Result stopArrive(@PathVariable("planId") Long planId, @PathVariable("stopId") Long stopId);
+    Result stopArrive(@PathVariable("planId") Long planId, @PathVariable("stopId") Long stopId,
+                      @RequestParam(value = "picture", required = false) String picture);
 
-    /** 完成打卡：按顺序执行，回写方案装载/卸货汇总 */
+    /** 完成打卡：按顺序执行，回写方案装载/卸货汇总（picture 为离点凭证） */
     @PostMapping("/{planId}/stops/{stopId}/complete")
-    Result stopComplete(@PathVariable("planId") Long planId, @PathVariable("stopId") Long stopId);
+    Result stopComplete(@PathVariable("planId") Long planId, @PathVariable("stopId") Long stopId,
+                        @RequestParam(value = "picture", required = false) String picture);
 
     /** 跳过停靠点（须填原因） */
     @PostMapping("/{planId}/stops/{stopId}/skip")

@@ -303,6 +303,36 @@
                         <el-empty description="该站没有装卸明细" :image-size="40" />
                       </template>
                     </AppTable>
+                    <div class="lp-stops__cert">
+                      <div class="lp-stops__cert-group">
+                        <span class="lp-stops__cert-label">到达凭证</span>
+                        <div v-if="stopCertUrls((row as LoadPlanStop).arrivePicture).length" class="lp-stops__cert-list">
+                          <el-image
+                            v-for="url in stopCertUrls((row as LoadPlanStop).arrivePicture)"
+                            :key="url"
+                            :src="url"
+                            :preview-src-list="stopCertUrls((row as LoadPlanStop).arrivePicture)"
+                            fit="cover"
+                            class="lp-stops__cert-img"
+                          />
+                        </div>
+                        <span v-else class="lp-stops__cell-sub">无</span>
+                      </div>
+                      <div class="lp-stops__cert-group">
+                        <span class="lp-stops__cert-label">离点凭证</span>
+                        <div v-if="stopCertUrls((row as LoadPlanStop).leavePicture).length" class="lp-stops__cert-list">
+                          <el-image
+                            v-for="url in stopCertUrls((row as LoadPlanStop).leavePicture)"
+                            :key="url"
+                            :src="url"
+                            :preview-src-list="stopCertUrls((row as LoadPlanStop).leavePicture)"
+                            fit="cover"
+                            class="lp-stops__cert-img"
+                          />
+                        </div>
+                        <span v-else class="lp-stops__cell-sub">无</span>
+                      </div>
+                    </div>
                   </div>
                 </template>
               </el-table-column>
@@ -565,6 +595,29 @@
         <el-button type="primary" :loading="reassignSubmitting" @click="submitReassign">确认改派</el-button>
       </template>
     </el-dialog>
+
+    <!-- FTL-01 停靠点凭证上传：到达/离点各一次，凭证可留空 -->
+    <el-dialog
+      v-model="stopCertVisible"
+      :title="stopCertMode === 'arrive' ? '到达打卡' : '完成打卡'"
+      width="480px"
+      :close-on-click-modal="false"
+      destroy-on-close
+    >
+      <div class="lp-cert">
+        <p class="lp-cert__tip">
+          第 {{ stopCertTarget?.seq ?? "-" }} 站（{{ stopCertTarget?.orgName || stopCertTarget?.orgId || "-" }}）
+          的{{ stopCertMode === "arrive" ? "到达" : "离点" }}凭证，可上传多张现场照片（留空表示暂无凭证）。
+        </p>
+        <MultiImageUpload v-model="stopCertPictures" :limit="6" />
+      </div>
+      <template #footer>
+        <el-button @click="stopCertVisible = false">取消</el-button>
+        <el-button type="primary" :loading="stopCertSubmitting" @click="submitStopCert">
+          {{ stopCertMode === "arrive" ? "确认到达" : "确认完成并离场" }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -591,6 +644,7 @@ import LoadPlanAPI, {
 } from "@/api/load-plan";
 import TruckAPI, { type TruckRecord } from "@/api/truck";
 import DriverAPI, { type DriverRecord } from "@/api/driver";
+import MultiImageUpload from "@/components/Upload/MultiImageUpload.vue";
 
 type TagType = "primary" | "success" | "info" | "warning" | "danger";
 
@@ -711,6 +765,13 @@ const stopGenerating = ref(false);
 /** 正在打卡的停靠点 id：只锁当前行按钮，避免整块表格一起转圈 */
 const stopActing = ref("");
 
+/** 停靠点凭证弹窗：当前打卡目标、模式（arrive/leave）、已选图片、提交中 */
+const stopCertVisible = ref(false);
+const stopCertSubmitting = ref(false);
+const stopCertMode = ref<"arrive" | "leave">("arrive");
+const stopCertTarget = ref<LoadPlanStop | null>(null);
+const stopCertPictures = ref<string[]>([]);
+
 const stopRows = computed<LoadPlanStop[]>(() => stopsView.value?.stops ?? []);
 const stopsEmpty = computed(() => stopRows.value.length === 0);
 /** 已产生打卡记录（到达/完成/跳过）后后端禁止重排，前端提前禁用入口并说明原因 */
@@ -800,41 +861,56 @@ async function handleStopGenerate() {
   }
 }
 
-async function handleStopArrive(row: LoadPlanStop) {
+/**
+ * 停靠点凭证：逗号分隔的图片 URL ↔ 字符串数组互转（后端存法与 POD-01 的 signPictures 一致）
+ */
+function stopCertUrls(picture?: string): string[] {
+  if (!picture) return [];
+  return picture
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+}
+
+/** 打开凭证弹窗：mode=arrive 到达打卡，mode=leave 完成打卡 */
+function openStopCert(row: LoadPlanStop, mode: "arrive" | "leave") {
+  stopCertTarget.value = row;
+  stopCertMode.value = mode;
+  stopCertPictures.value = [];
+  stopCertVisible.value = true;
+}
+
+/** 凭证弹窗确认：带上凭证提交打卡 */
+async function submitStopCert() {
   const planId = detail.value?.id;
-  if (!planId || !row.id) return;
+  const row = stopCertTarget.value;
+  if (!planId || !row?.id) return;
+  const picture = stopCertPictures.value.join(",");
+  stopCertSubmitting.value = true;
   stopActing.value = String(row.id);
   try {
-    stopsView.value = await LoadPlanAPI.stopArrive(planId, String(row.id));
-    ElMessage.success(`已记录到达：第 ${row.seq} 站 ${row.orgName || ""}`.trim());
+    if (stopCertMode.value === "arrive") {
+      stopsView.value = await LoadPlanAPI.stopArrive(planId, String(row.id), picture);
+      ElMessage.success(`已记录到达：第 ${row.seq} 站 ${row.orgName || ""}`.trim());
+    } else {
+      stopsView.value = await LoadPlanAPI.stopComplete(planId, String(row.id), picture);
+      ElMessage.success(`第 ${row.seq} 站已完成`);
+    }
+    stopCertVisible.value = false;
   } catch {
     return;
   } finally {
+    stopCertSubmitting.value = false;
     stopActing.value = "";
   }
 }
 
-async function handleStopComplete(row: LoadPlanStop) {
-  const planId = detail.value?.id;
-  if (!planId || !row.id) return;
-  try {
-    await ElMessageBox.confirm(
-      `确认完成第 ${row.seq} 站（${row.orgName || row.orgId || "-"}）并离场？该站装卸量会计入方案装载汇总。`,
-      "完成停靠点",
-      { type: "info", confirmButtonText: "完成并离场", cancelButtonText: "取消" }
-    );
-  } catch {
-    return;
-  }
-  stopActing.value = String(row.id);
-  try {
-    stopsView.value = await LoadPlanAPI.stopComplete(planId, String(row.id));
-    ElMessage.success(`第 ${row.seq} 站已完成`);
-  } catch {
-    return;
-  } finally {
-    stopActing.value = "";
-  }
+function handleStopArrive(row: LoadPlanStop) {
+  openStopCert(row, "arrive");
+}
+
+function handleStopComplete(row: LoadPlanStop) {
+  openStopCert(row, "leave");
 }
 
 async function handleStopSkip(row: LoadPlanStop) {
@@ -1580,6 +1656,49 @@ onBeforeUnmount(() => {
 
 .lp-stops__readonly {
   color: var(--el-text-color-placeholder);
+}
+
+/* 停靠点凭证：到达/离点两组，缩略图横排 */
+.lp-stops__cert {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.lp-stops__cert-group {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.lp-stops__cert-label {
+  flex-shrink: 0;
+  font-size: var(--font-tip);
+  color: var(--el-text-color-secondary);
+  line-height: 1.5;
+}
+
+.lp-stops__cert-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.lp-stops__cert-img {
+  width: var(--space-9);
+  height: var(--space-9);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+/* 凭证上传弹窗 */
+.lp-cert__tip {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-tip);
+  color: var(--el-text-color-secondary);
+  line-height: 1.6;
 }
 
 .lp-stops__done {

@@ -95,13 +95,14 @@ public class LoadPlanStopController {
 
     @Operation(summary = "到达打卡")
     @PostMapping("/{stopId}/arrive")
-    public Result arrive(@PathVariable("planId") Long planId, @PathVariable("stopId") Long stopId) {
+    public Result arrive(@PathVariable("planId") Long planId, @PathVariable("stopId") Long stopId,
+                         @RequestParam(value = "picture", required = false) String picture) {
         Result deny = denyIfNoIdentity();
         if (deny != null) {
             return deny;
         }
         try {
-            return Result.ok().put("data", loadPlanStopService.arrive(planId, stopId, currentUserId()));
+            return Result.ok().put("data", loadPlanStopService.arrive(planId, stopId, picture, currentUserId()));
         } catch (XfException e) {
             return Result.error(e.getCode(), e.getMessage());
         }
@@ -109,13 +110,14 @@ public class LoadPlanStopController {
 
     @Operation(summary = "完成打卡（按顺序执行，回写方案装载量）")
     @PostMapping("/{stopId}/complete")
-    public Result complete(@PathVariable("planId") Long planId, @PathVariable("stopId") Long stopId) {
+    public Result complete(@PathVariable("planId") Long planId, @PathVariable("stopId") Long stopId,
+                            @RequestParam(value = "picture", required = false) String picture) {
         Result deny = denyIfNoIdentity();
         if (deny != null) {
             return deny;
         }
         try {
-            return Result.ok().put("data", loadPlanStopService.complete(planId, stopId, currentUserId()));
+            return Result.ok().put("data", loadPlanStopService.complete(planId, stopId, picture, currentUserId()));
         } catch (XfException e) {
             return Result.error(e.getCode(), e.getMessage());
         }
